@@ -52,6 +52,8 @@ WINDOW_CLASSES = [
     lm.SpeedWindow,
     lm.GearWindow,
     lm.RpmWindow,
+    lm.RpmDialWindow,
+    lm.SpeedDialWindow,
     lm.GapAheadWindow,
     lm.GapBehindWindow,
     lm.TyreRiskWindow,

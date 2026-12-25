@@ -92,7 +92,8 @@ OVERLAY_CARD = QColor(15, 15, 18)  # the background of every module
 OVERLAY_BORDER = QColor(255, 255, 255, 48)  # its hairline, so that it reads on dark tarmac
 OVERLAY_INSET = QColor(46, 47, 56)  # bar tracks, dial faces, lights that are off
 OVERLAY_LINE = QColor(104, 106, 118)  # rings, ticks and axes of a dial
-OVERLAY_METAL = QColor(214, 218, 226)  # the ring of a flag lamp, where the light falls
+OVERLAY_METAL = QColor(214, 218, 226)  # the ring of a flag lamp or a dial, where the light falls
+OVERLAY_NEEDLE = QColor(236, 52, 62)  # the needle of a dial, red as in the cars
 # The theoretical line of the live map. Chosen with tools/colour_palette.py: apart from
 # every arrow of that map, also for readers who confuse red and green, and clear of its road.
 OVERLAY_GUIDE = QColor("#6de0fb")
@@ -655,6 +656,7 @@ __all__ = [
     "OVERLAY_INSET",
     "OVERLAY_LINE",
     "OVERLAY_METAL",
+    "OVERLAY_NEEDLE",
     "OVERLAY_PAST",
     "OVERLAY_TEXT",
     "PANEL_COLOR",

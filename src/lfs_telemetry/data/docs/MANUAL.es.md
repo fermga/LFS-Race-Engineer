@@ -964,12 +964,12 @@ su aspecto antes de entrar en pista.
 Si eres espectador, marca **Cámara de espectador** para
 [cambiar la cámara de LFS](#109-cámara-de-espectador). Este panel de
 escritorio independiente funciona sin captura. Los siguientes pasos
-corresponden a las 17 capas de pilotaje.
+corresponden a las 19 capas de pilotaje.
 
 1. En **Capas**, pulsa el nombre de una capa para leer su descripción y
    probar los ajustes en la **Vista previa con datos de ejemplo**.
    Seleccionar el nombre deja la ventana en su estado actual.
-2. Marca la casilla para mostrar la capa. **Marcar todas** activa las 17
+2. Marca la casilla para mostrar la capa. **Marcar todas** activa las 19
    capas de pilotaje. **Desmarcar todas** oculta las ventanas. Con
    **Recuperar selección** vuelves a la selección anterior, incluso después
    de reiniciar Studio.
@@ -982,7 +982,7 @@ en práctica. En carrera puedes añadir **Radar**, **Banderas** y
 **Vueltas de combustible**. La aplicación recuerda las capas marcadas,
 su posición, tamaño y opacidad.
 
-### 10.1. Las 17 capas
+### 10.1. Las 19 capas
 
 **Tiempos**
 
@@ -1015,9 +1015,11 @@ puede quedar solo la distancia.
 | --- | --- |
 | **Marcha** | Marchas hacia delante en blanco, punto muerto (`N`) en celeste y marcha atrás (`R`) en amarillo. |
 | **Barra de RPM** | Cifra y barra con marcas cada 1000 rpm. Una flecha sobre fondo amarillo aparece al alcanzar el 84 % de la línea roja configurada. Desde el 95 % verás dos flechas sobre fondo rojo. |
+| **Cuentarrevoluciones** | Esfera con aguja, numerada en miles de rpm, y debajo la cifra exacta. El amarillo y el rojo empiezan en el 84 % y el 95 % de la línea roja configurada, como en **Barra de RPM**. |
 | **Velocidad** | Velocidad en km/h. Un `0` con el coche detenido es una lectura válida. |
-| **Combustible %** | Nivel con marcas cada cuarto de depósito. Amarillo por debajo del 15 % y rojo por debajo del 5 %. |
-| **Vueltas de combustible** | Autonomía según el consumo reciente. Si se puede estimar el combustible al terminar la carrera, el color de aviso refleja el margen en meta. Ese margen se oculta en la calle de boxes. |
+| **Velocímetro** | Esfera con aguja, en km/h, y debajo la cifra exacta. Si pasas del final de la escala, la aguja espera ahí y la cifra sigue subiendo. |
+| **Combustible %** | Nivel junto a un surtidor, sobre una tira con marcas cada cuarto de depósito. Amarillo por debajo del 15 % y rojo por debajo del 5 %. |
+| **Vueltas de combustible** | Junto al surtidor, la autonomía según el consumo reciente. Si se puede estimar el combustible al terminar la carrera, debajo aparece el margen en meta, junto a una bandera a cuadros, y su color es el aviso. Ese margen se oculta en la calle de boxes. |
 | **Agarre** | Cuatro porcentajes centrales con tres pilotos en el lado exterior de cada rueda. La sección 10.5 explica los colores y los símbolos. |
 | **Medidor de g** | El punto combina la aceleración longitudinal y la lateral. Cada anillo representa medio g. El punto es verde por debajo de 0,5 g, amarillo desde 0,5 g y naranja desde 1 g. Si llega al borde, la cifra sigue indicando el total. |
 
@@ -1058,9 +1060,11 @@ muestran **SIN DATOS**. Comprueba que la captura sigue activa y que LFS
 está enviando telemetría.
 
 Las ventanas usan letras dibujadas para esta aplicación al estilo de las
-que muestra LFS mientras conduces. En **Información de sesión**, tus tres
-tiempos de vuelta usan los dígitos de un cronómetro. Los caracteres que no
-están en estas fuentes, como los chinos, usan una fuente del sistema.
+que muestra LFS mientras conduces. Tus tres tiempos de vuelta en
+**Información de sesión**, los segundos de las capas de diferencias, las
+vueltas de combustible y las cifras de las dos esferas usan los dígitos de
+un cronómetro. Los caracteres que no están en estas fuentes, como los
+chinos, usan una fuente del sistema.
 
 ### 10.3. Ajustar una capa
 
@@ -1072,7 +1076,8 @@ opacas y llevan un contorno oscuro cuando el fondo es tenue.
 | Capa | Ajuste | Valor inicial y margen de ajuste |
 | --- | --- | --- |
 | **Barra de delta** | **Fondo de escala (±)** | 2000 ms a cada lado. Admite de 200 a 10 000 ms. |
-| **Barra de RPM** | **Línea roja** | 8000 rpm. Admite de 2000 a 20 000 rpm. Determina el final de la barra y los avisos de cambio. |
+| **Barra de RPM**, **Cuentarrevoluciones** | **Línea roja** | 8000 rpm. Admite de 2000 a 20 000 rpm. Es la misma para las dos capas. Determina dónde acaban sus escalas y dónde empiezan el amarillo y el rojo. |
+| **Velocímetro** | **Fondo de escala** | 300 km/h. Admite de 100 a 500 km/h. Es el último valor de la esfera. |
 | **Medidor de g** | **Fondo de escala** | 2 g en el borde. Admite de 0,5 a 4 g. |
 | **Limitador de boxes** | **Límite de velocidad** | 80 km/h. Admite de 20 a 200 km/h. Ajusta el valor al límite de la sesión. Este control solo cambia la indicación. |
 | **Radar** | **Escala** | 30 m. Admite de 5 a 200 m. |
@@ -1126,13 +1131,13 @@ saltos de nivel o datos ausentes se excluyen. Mientras solo se muestra
 la autonomía, el amarillo avisa por debajo de dos vueltas y el rojo por
 debajo de una.
 
-En una carrera a un número fijo de vueltas, **EN META** estima cuánto
-sobraría o faltaría si mantuvieras ese consumo. Se calcula al pasar por
-meta con el combustible de ese instante. Por eso puede mantenerse
-estable mientras baja la autonomía. Un margen de `+0.9` equivale a casi
-una vuelta de sobra. De cero a menos de media vuelta aparece en amarillo
-y un déficit como `−0.4`, en rojo. El margen se oculta si vas doblado,
-ya has terminado o faltan datos fiables.
+En una carrera a un número fijo de vueltas, la cifra junto a la bandera a
+cuadros estima cuánto sobraría o faltaría si mantuvieras ese consumo. Se
+calcula al pasar por meta con el combustible de ese instante. Por eso puede
+mantenerse estable mientras baja la autonomía. Un margen de `+0.9` equivale
+a casi una vuelta de sobra. De cero a menos de media vuelta aparece en
+amarillo y un déficit como `−0.4`, en rojo. El margen se oculta si vas
+doblado, ya has terminado o faltan datos fiables.
 
 ### 10.7. Distinguir rivales y tráfico
 

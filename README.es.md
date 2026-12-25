@@ -75,7 +75,7 @@ segundo.
 | Área | Uso |
 | --- | --- |
 | **Análisis** | Abre cualquiera de las nueve pestañas de la tabla siguiente. Al volver desde otra área se recupera la última que utilizaste. |
-| **Overlay** | Elige entre 17 ventanas independientes de tiempos, coche y carrera. Previsualiza cada módulo, colócalo sobre LFS o duplícalo en SteamVR. |
+| **Overlay** | Elige entre 19 ventanas independientes de tiempos, coche y carrera. Previsualiza cada módulo, colócalo sobre LFS o duplícalo en SteamVR. |
 | **Observador** | Sigue los tiempos como espectador o comparte tu telemetría con un ingeniero de carrera. Usa un enlace privado por Internet para dos navegadores como máximo o una red local de confianza. Cada navegador empieza en modo de solo lectura. |
 | **Canales de telemetría** | Examina señales concretas. Hay dos vistas integradas. *Vista inicial* agrupa Pedales, Contacto, Cargas, Dirección, Fuerzas y Transmisión. *Vista en blanco* empieza con una gráfica vacía. |
 
@@ -388,7 +388,7 @@ conduces.
 | Grupo | Guía para el piloto |
 | --- | --- |
 | Tiempos | *Barra de delta* y *Delta de velocidad* comparan tu paso por ese punto con tu mejor vuelta de la sesión en directo. *Información de sesión* alterna entre un resumen compacto y la clasificación. *Diferencia delante* y *Diferencia detrás* se refieren a los coches contiguos en la clasificación. |
-| Coche | Consulta marcha, RPM, velocidad, porcentaje y vueltas estimadas de combustible, agarre y aceleración. *Agarre* indica qué parte de la zona de contacto de cada neumático conserva adherencia. Los pilotos laterales indican bloqueo, patinaje y deslizamiento lateral. Pueden encenderse varios a la vez. |
+| Coche | Consulta marcha, RPM, velocidad, porcentaje y vueltas estimadas de combustible, agarre y aceleración. Puedes ver las RPM y la velocidad en cifras, en las esferas *Cuentarrevoluciones* y *Velocímetro*, o de las dos formas. *Agarre* indica qué parte de la zona de contacto de cada neumático conserva adherencia. Los pilotos laterales indican bloqueo, patinaje y deslizamiento lateral. Pueden encenderse varios a la vez. |
 | Carrera | *Radar* cubre los 360° alrededor del coche. *Tráfico en pista* y *Mapa del circuito* ayudan a buscar un hueco. *Banderas* tiene dos luces piloto que se encienden con las banderas azules y amarillas. *Limitador de boxes* se mantiene visible mientras esté marcada la casilla. En pista, con el limitador apagado, solo muestra *LIMITADOR APAGADO* y el límite de velocidad de boxes. En la calle de boxes o con el limitador activo añade tu velocidad, la diferencia y un aviso si vas demasiado rápido. |
 
 ### Mapa y tráfico en pista

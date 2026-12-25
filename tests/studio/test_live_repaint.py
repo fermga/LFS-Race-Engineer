@@ -99,11 +99,11 @@ def test_only_the_modules_that_show_a_change_repaint(qapp, overlay):
     assert _repainted(before, _counts(windows)) == set()
 
     # Out on the track with the limiter off, the pit limiter window shows the
-    # limit and nothing of the speed: only the speed window follows it.
+    # limit and nothing of the speed: only the two speed windows follow it.
     before = _counts(windows)
     source.feed(dict(changed, view_fuel_pct=47.31, view_speed_kmh=31.0))
     qapp.processEvents()
-    assert _repainted(before, _counts(windows)) == {"speed"}
+    assert _repainted(before, _counts(windows)) == {"speed", "speed_dial"}
 
     # In the pit lane it shows the speed against the limit, limiter or not.
     in_pits = real_snapshot(view_gear=3, view_fuel_pct=47.31, view_speed_kmh=31.0)
@@ -114,7 +114,7 @@ def test_only_the_modules_that_show_a_change_repaint(qapp, overlay):
     before = _counts(windows)
     source.feed(dict(in_pits, view_speed_kmh=36.0))
     qapp.processEvents()
-    assert _repainted(before, _counts(windows)) == {"speed", "pit_limiter"}
+    assert _repainted(before, _counts(windows)) == {"speed", "speed_dial", "pit_limiter"}
 
 
 def test_a_setting_or_a_resize_changes_the_picture(qapp, overlay):

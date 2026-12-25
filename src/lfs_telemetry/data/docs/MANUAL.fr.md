@@ -967,14 +967,14 @@ pouvez essayer les commandes avant de prendre la piste.
 
 Si vous êtes spectateur, cochez **Caméra spectateur** pour
 [commander la caméra de LFS](#109-caméra-spectateur). Ce panneau indépendant sur
-le bureau fonctionne sans capture. Les étapes ci-dessous concernent les 17 calques
+le bureau fonctionne sans capture. Les étapes ci-dessous concernent les 19 calques
 de pilotage.
 
 1. Dans **Calques**, sélectionnez un nom pour lire la description et essayer les
    paramètres dans l’**Aperçu avec des données d’exemple**. Sélectionner un nom ne
    modifie pas la fenêtre en direct.
 2. Cochez la case pour afficher un calque. **Tout sélectionner** active les
-   17 calques de pilotage. **Tout désélectionner** masque les fenêtres.
+   19 calques de pilotage. **Tout désélectionner** masque les fenêtres.
    **Rétablir la sélection** retrouve les calques cochés auparavant, même
    après le redémarrage de Studio.
 3. Appuyez sur **● CAPTURE** dans la barre du haut pour recevoir les données en
@@ -986,7 +986,7 @@ Pour une disposition simple en essais, essayez **Barre de delta** et
 **Autonomie en tours**. Studio mémorise les calques cochés, leur position, leur
 taille et leur opacité.
 
-### 10.1. Les 17 calques
+### 10.1. Les 19 calques
 
 **Chronos**
 
@@ -1020,9 +1020,11 @@ s’afficher.
 | --- | --- |
 | **Rapport** | Rapports de marche avant en blanc, point mort (`N`) en bleu clair et marche arrière (`R`) en jaune. |
 | **Barre de régime** | Valeur et barre graduée tous les 1 000 tr/min. À 84 % du régime de zone rouge configuré, un chevron apparaît sur fond jaune. À partir de 95 %, deux chevrons apparaissent sur fond rouge. |
+| **Compte-tours** | Cadran à aiguille chiffré en milliers de tr/min, avec la valeur exacte en dessous. Le jaune et le rouge commencent à 84 % et 95 % du régime de zone rouge configuré, comme sur la **Barre de régime**. |
 | **Vitesse** | Vitesse en km/h. Une voiture à l’arrêt peut donner une mesure valide de `0`. |
-| **Carburant %** | Niveau de carburant avec des graduations par quart de réservoir. Jaune sous 15 % et rouge sous 5 %. |
-| **Autonomie en tours** | Autonomie selon votre consommation récente. Quand une estimation à l’arrivée est disponible, la couleur de l’alerte reflète la marge au drapeau à damier. La marge disparaît dans la voie des stands. |
+| **Compteur de vitesse** | Cadran à aiguille en km/h, avec la valeur exacte en dessous. Au-delà de la fin de l’échelle, l’aiguille y reste et la valeur continue d’augmenter. |
+| **Carburant %** | Niveau de carburant à côté d’une pompe, au-dessus d’une bande graduée par quart de réservoir. Jaune sous 15 % et rouge sous 5 %. |
+| **Autonomie en tours** | À côté de la pompe, l’autonomie selon votre consommation récente. Quand une estimation à l’arrivée est disponible, la marge apparaît en dessous, à côté d’un drapeau à damier, et sa couleur sert d’alerte. La marge disparaît dans la voie des stands. |
 | **Adhérence** | Quatre pourcentages au centre et trois voyants du côté extérieur de chaque roue. La section 10.5 explique les couleurs et les symboles. |
 | **Accéléromètre** | Le point combine les accélérations longitudinale et latérale. Chaque anneau représente un demi-g. Le point est vert sous 0,5 g, jaune à partir de 0,5 g et orange à partir de 1 g. S’il atteint le bord, le chiffre indique toujours le total. |
 
@@ -1063,11 +1065,12 @@ Si les données cessent d’arriver pendant environ 1,5 s, les fenêtres
 s’assombrissent et affichent **AUCUNE DONNÉE**. Vérifiez que la capture
 tourne et que LFS envoie la télémétrie.
 
-Les fenêtres utilisent des lettres dessinées pour cette application, dans le
-style de celles que LFS affiche pendant la conduite. Dans **Infos de session**,
-vos trois temps au tour utilisent les chiffres d’un chronomètre. Les
-caractères absents de ces polices, comme les caractères chinois, utilisent
-une police du système.
+Les fenêtres utilisent des lettres dessinées pour cette application, dans le style
+de celles que LFS affiche pendant la conduite. Vos trois temps au tour dans
+**Infos de session**, les secondes des calques d’écart, l’autonomie en tours et
+les valeurs des deux cadrans utilisent les chiffres d’un chronomètre. Les
+caractères absents de ces polices, comme les caractères chinois, utilisent une
+police du système.
 
 ### 10.3. Régler un calque
 
@@ -1079,7 +1082,8 @@ initiale même si le calque est masqué.
 | Calque | Réglage | Valeur par défaut et plage de réglage |
 | --- | --- | --- |
 | **Barre de delta** | **Pleine échelle (±)** | 2 000 ms de chaque côté. De 200 à 10 000 ms. |
-| **Barre de régime** | **Zone rouge** | 8 000 tr/min. De 2 000 à 20 000 tr/min. Fixe l’extrémité de la barre et les alertes de changement de rapport. |
+| **Barre de régime**, **Compte-tours** | **Zone rouge** | 8 000 tr/min. De 2 000 à 20 000 tr/min. Commune aux deux calques. Fixe la fin de leurs échelles et le début du jaune et du rouge. |
+| **Compteur de vitesse** | **Pleine échelle** | 300 km/h. De 100 à 500 km/h. La dernière valeur du cadran. |
 | **Accéléromètre** | **Pleine échelle** | 2 g au bord. De 0,5 à 4 g. |
 | **Limiteur de stands** | **Limite de vitesse** | 80 km/h. De 20 à 200 km/h. Alignez-la sur la limite de la session. Ce réglage modifie uniquement l’affichage. |
 | **Radar** | **Échelle** | 30 m. De 5 à 200 m. |
@@ -1131,13 +1135,13 @@ tours avec ravitaillement, variation soudaine du niveau ou mesures manquantes so
 exclus. Quand seule l’autonomie s’affiche, le jaune avertit sous deux tours et le
 rouge sous un tour.
 
-En course sur un nombre de tours fixe, **À L’ARRIVÉE** estime l’excédent ou le
-manque à ce rythme de consommation. Le calcul utilise le carburant au dernier
-passage sur la ligne, ce qui explique que la marge puisse rester stable alors que
-l’autonomie baisse. Une marge de `+0.9` signifie presque un tour de réserve. Une
-marge de zéro à moins d’un demi-tour apparaît en jaune et un manque tel que `−0.4`
-en rouge. La marge disparaît dès que vous avez un tour de retard, que vous avez
-terminé ou que les données ne sont plus fiables.
+En course sur un nombre de tours fixe, la valeur à côté du drapeau à damier estime
+l’excédent ou le manque à ce rythme de consommation. Le calcul utilise le
+carburant au dernier passage sur la ligne, ce qui explique que la marge puisse
+rester stable alors que l’autonomie baisse. Une marge de `+0.9` signifie presque
+un tour de réserve. Une marge de zéro à moins d’un demi-tour apparaît en jaune et
+un manque tel que `−0.4` en rouge. La marge disparaît dès que vous avez un tour de
+retard, que vous avez terminé ou que les données ne sont plus fiables.
 
 ### 10.7. Distinguer les rivaux du trafic
 

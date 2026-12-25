@@ -11,7 +11,6 @@ pytest.importorskip("pyqtgraph")
 
 from lfs_telemetry.studio import theme
 from lfs_telemetry.studio.app import create_app
-from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
 from lfs_telemetry.studio.widgets.live_modules import (
     FuelLapsRemainingWindow,
@@ -56,16 +55,18 @@ def test_drive_readouts_keep_their_roles_and_positions(qapp, scale, monkeypatch)
                 assert seen["km/h"][0] == unit
             unit = seen["km/h"][0]
 
+        # No words: a pump and a chequered flag say what the figures are.
+        seen.clear()
         source.feed(real_snapshot(fuel_laps_remaining=18.0, fuel_margin_laps=-0.02))
         fuel.render_to_image()
-        assert seen[tr("RANGE (LAPS)")][0].right() < seen[tr("AT FINISH")][0].left()
+        assert set(seen) == {"18.0", "−0.02"}
         assert seen["18.0"][1] == theme.OVERLAY_TEXT
         assert seen["−0.02"][1] == theme.OVERLAY_BAD
-        assert seen["18.0"][0].right() < seen["−0.02"][0].left()
+        assert seen["18.0"][0].bottom() <= seen["−0.02"][0].top()
         seen.clear()
         source.feed(real_snapshot(fuel_laps_remaining=18.0))
         fuel.render_to_image()
-        assert tr("AT FINISH") not in seen and "18.0" in seen
+        assert set(seen) == {"18.0"}
     finally:
         dispose(speed, gear, fuel)
 

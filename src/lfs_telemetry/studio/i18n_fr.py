@@ -2471,6 +2471,8 @@ FR: dict[str, str] = {
     "No other cars on track": "Aucune autre voiture en piste",
     "Speed delta": "Écart de vitesse",
     "RPM bar": "Barre de régime",
+    "Rev counter": "Compte-tours",
+    "Speedometer": "Compteur de vitesse",
     "Fuel %": "Carburant %",
     "Laps of fuel": "Autonomie en tours",
     "Grip": "Adhérence",
@@ -2494,11 +2496,11 @@ FR: dict[str, str] = {
     "Engine speed and shift warnings relative to your redline": (
         "Régime moteur et alertes de changement de rapport selon la zone rouge"
     ),
+    "Engine speed on a round dial with a needle, as in the car, and as a figure. Yellow and red start where they do on the RPM bar.": "Régime moteur sur un cadran à aiguille, comme dans la voiture, et en chiffres. Le jaune et le rouge commencent au même endroit que sur la barre de régime.",
     "Speed in km/h": "Vitesse en km/h",
+    "Speed in km/h on a round dial with a needle, as in the car, and as a figure": "Vitesse en km/h sur un cadran à aiguille, comme dans la voiture, et en chiffres",
     "Fuel left in the tank": "Carburant restant dans le réservoir",
-    "Laps the fuel lasts and, in a race, the margin at the flag": (
-        "Autonomie en tours et, en course, marge à l’arrivée"
-    ),
+    "Beside the pump, the laps the fuel lasts. In a race, beside the chequered flag, the laps of fuel left over at the finish.": "À côté de la pompe, l’autonomie en tours. En course, à côté du drapeau à damier, les tours de carburant qui resteront à l’arrivée.",
     ("Remaining grip at each wheel. The side lights identify the type of slip."): (
         "Part de la surface de contact de chaque pneu qui adhère encore à la piste. Les "
         "voyants latéraux signalent les blocages, les patinages et les glisses latérales."
@@ -2665,9 +2667,6 @@ FR: dict[str, str] = {
     ),
     # --- Overlay modules (short texts: they are drawn in small windows) ----
     "NO DATA": "AUCUNE DONNÉE",
-    "FUEL": "CARBURANT",
-    "RANGE (LAPS)": "AUTONOMIE (T)",
-    "AT FINISH": "À L’ARRIVÉE",
     "SPEED": "VITESSE",
     "SPEED DELTA": "ÉCART VITESSE",
     "AHEAD": "DEVANT",

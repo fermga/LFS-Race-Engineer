@@ -2187,6 +2187,8 @@ DE: dict[str, str] = {
     "No other cars on track": "Keine weiteren Fahrzeuge auf der Strecke",
     "Speed delta": "Tempodelta",
     "RPM bar": "Drehzahlbalken",
+    "Rev counter": "Drehzahlmesser",
+    "Speedometer": "Tachometer",
     "Fuel %": "Kraftstoff %",
     "Laps of fuel": "Reichweite in Runden",
     "Grip": "Grip",
@@ -2198,9 +2200,11 @@ DE: dict[str, str] = {
     "Seconds and metres to the car behind you in the standings": "Sekunden und Meter zum Fahrzeug hinter dir im Klassement",
     "The gear, as one big digit": "Eingelegter Gang als große Ziffer",
     "Engine speed and shift warnings relative to your redline": "Motordrehzahl und Schalthinweise bezogen auf die Drehzahlgrenze",
+    "Engine speed on a round dial with a needle, as in the car, and as a figure. Yellow and red start where they do on the RPM bar.": "Motordrehzahl auf einem Rundinstrument mit Zeiger wie im Auto und zusätzlich als Zahl. Gelb und Rot beginnen an denselben Stellen wie im Drehzahlbalken.",
     "Speed in km/h": "Geschwindigkeit in km/h",
+    "Speed in km/h on a round dial with a needle, as in the car, and as a figure": "Geschwindigkeit in km/h auf einem Rundinstrument mit Zeiger wie im Auto und zusätzlich als Zahl",
     "Fuel left in the tank": "Restkraftstoff im Tank",
-    "Laps the fuel lasts and, in a race, the margin at the flag": "Reichweite in Runden und im Rennen die Reserve im Ziel",
+    "Beside the pump, the laps the fuel lasts. In a race, beside the chequered flag, the laps of fuel left over at the finish.": "Neben der Zapfsäule die Runden, die der Kraftstoff reicht. Im Rennen neben der Zielflagge die Runden, für die im Ziel noch Kraftstoff übrig ist.",
     "Remaining grip at each wheel. The side lights identify the type of slip.": (
         "Zeigt, wie viel der Aufstandsfläche jedes Reifens noch haftet. Die seitlichen "
         "Leuchten zeigen Blockieren, Durchdrehen und seitliches Rutschen an."
@@ -2340,9 +2344,6 @@ DE: dict[str, str] = {
     "Capture stopped. Last file: {path}": "Aufnahme beendet. Letzte Datei: {path}",
     "Set up layers at any time. Press Capture above for live data.": "Ebenen jederzeit einrichten. Für Live-Daten oben „Aufnehmen“ drücken.",
     "NO DATA": "KEINE DATEN",
-    "FUEL": "KRAFTSTOFF",
-    "RANGE (LAPS)": "REICHWEITE (RD.)",
-    "AT FINISH": "IM ZIEL",
     "SPEED": "TEMPO",
     "SPEED DELTA": "TEMPODELTA",
     "AHEAD": "DAVOR",

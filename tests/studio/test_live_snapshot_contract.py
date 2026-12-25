@@ -88,8 +88,8 @@ READERS: dict[str, tuple[str, ...]] = {
     "view_brake": (OBSERVER,),
     "view_clutch": (OBSERVER,),
     "view_steer_deg": (OBSERVER,),
-    "view_rpm": ("rpm",),
-    "view_speed_kmh": ("speed", "pit_limiter", "grip", DASHBOARD, OBSERVER),
+    "view_rpm": ("rpm", "rpm_dial"),
+    "view_speed_kmh": ("speed", "speed_dial", "pit_limiter", "grip", DASHBOARD, OBSERVER),
     # Pace, sectors, consumption and tyre readings for the observer.
     "pace_3_ms": (OBSERVER,),
     "view_previous_best_sectors_ms": (OBSERVER,),

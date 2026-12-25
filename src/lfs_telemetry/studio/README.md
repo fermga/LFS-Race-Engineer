@@ -374,12 +374,15 @@ all share), `_layout.py` (where a module appears the first time it is
 shown), `radar.py`, `track_traffic.py`, `track_map.py`,
 `diagnostics.py` (flags, pit limiter, G-meter),
 `delta_bar.py`, `session.py`, `tyre_risk.py`, `gaps.py`, `inputs.py`
-(gear, revs) and `simple.py` (speed, fuel). A module is written in two
+(gear, RPM bar), `dials.py` (rev counter, speedometer) and `simple.py`
+(speed, fuel, with the signs of `_symbols.py`). A module is written in two
 halves: one turns the snapshot into the values it shows, the other
 paints them, so what a module shows is tested as data. A module is
 designed at its default size and painted at one scale, with the fonts
 and helpers of the base window and the `OVERLAY_*` colours of
-`theme.py`, each of which has one meaning in every module.
+`theme.py`, each of which has one meaning in every module. The needle of a
+dial glides to each reading, so the parts of a dial that do not move are
+drawn once and kept as images until the window changes size or look.
 `widgets/live_tab.py` lists them (`_MODULES`), and keeps what is ticked
 and every setting in the application settings under `overlay/…`.
 The layer picker separates visibility from selection. Selecting a name
