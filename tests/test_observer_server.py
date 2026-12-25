@@ -158,6 +158,100 @@ def test_only_the_built_in_appearance_reaches_live_and_waiting_viewers(server):
     assert "appearance" not in state
 
 
+def test_a_custom_skin_reaches_viewers_as_plain_colours_and_typeface_names(server):
+    from dataclasses import replace
+
+    from lfs_telemetry.app.observer_appearance import CUSTOM_COLOURS
+    from lfs_telemetry.appearance import SKINS, custom_skin, custom_values
+
+    state = observer_state({})
+    server.set_state(state)
+    guest = server.remote_session(False)
+    colours, _ = custom_values(SKINS["rally", True])
+    skin = custom_skin("rally", {**colours, "accent": "#aa3300"}, ("Bahnschrift", "", "Consolas"))
+    server.set_custom_appearance(skin)
+    shared = json.loads(server.remote_document(guest, "/state.json"))["appearance"]
+    assert shared == json.loads(ask(server, "/state.json")[2])["appearance"]
+    assert set(shared) == {"skin", "light", "colours", "radius", "fonts"}
+    assert (shared["skin"], shared["light"], shared["radius"]) == ("custom", True, skin.radius)
+    assert list(shared["colours"]) == list(CUSTOM_COLOURS)
+    assert all(re.fullmatch(r"#[0-9a-f]{6}", value) for value in shared["colours"].values())
+    assert shared["colours"]["--accent"] == "#aa3300" and shared["colours"]["--text"] == skin.ink
+    assert shared["fonts"] == {"title": "Bahnschrift", "text": "", "figures": "Consolas"}
+    page = ask(server, "/")[2].decode("utf-8")
+    opening = page[page.index("<html ") : page.index(">", page.index("<html "))]
+    assert opening.startswith('<html data-skin="custom" data-mode="light" style="--bg:')
+    assert "--title-font:'Bahnschrift',var(--font);" in opening and "--font:" not in opening
+    assert opening.count('"') == 8 and "<" not in opening[1:]
+    # Nothing but a colour or a typeface name can leave Studio this way.
+    for damaged in (
+        replace(skin, bg="#fff"),
+        replace(skin, accent="red; background:url(//x)"),
+        replace(skin, fonts=('Arial"><script>', "", "Consolas")),
+        replace(skin, fonts=("Arial", "x';}*{color:red", "Consolas")),
+        replace(skin, fonts=("", "", "Consolas")),
+        replace(skin, radius=400),
+        replace(skin, key="rally"),
+    ):
+        with pytest.raises(ValueError):
+            server.set_custom_appearance(damaged)
+    assert json.loads(ask(server, "/state.json")[2])["appearance"] == shared
+    server.set_appearance("rally", False)
+    assert json.loads(ask(server, "/state.json")[2])["appearance"] == {
+        "skin": "rally",
+        "light": False,
+    }
+    assert b'<html data-skin="rally" data-mode="dark" lang' in ask(server, "/")[2]
+
+
+def test_the_page_applies_a_custom_skin_and_clears_it_for_a_built_in_one():
+    _run_page_script(
+        r"""
+const assert = require("node:assert/strict");
+const set = {}, calls = [];
+global.document = {documentElement:{dataset:{}, style:{
+  setProperty(name,value) { calls.push(name); if (value) set[name] = value; else delete set[name]; },
+  removeProperty(name) { calls.push(name); delete set[name]; }
+}}};
+const root = document.documentElement.dataset;
+const colours = Object.fromEntries(customColours.map((name,i) => [name,"#0000" + (16+i).toString(16)]));
+const own = {skin:"custom", light:true, radius:9, colours,
+  fonts:{title:"Georgia", text:"Verdana", figures:"Consolas"}};
+syncAppearance(own);
+assert.deepEqual([root.skin,root.mode],["custom","light"]);
+assert.equal(set["--bg"],colours["--bg"]);
+assert.equal(set["--radius"],"9px");
+assert.equal(set["--title-font"],"'Georgia',var(--font)");
+assert.equal(set["--figure-font"],"'Consolas',Oxanium,var(--font)");
+assert.equal(set["--font"],"'Verdana','Segoe UI',system-ui,sans-serif");
+assert.equal(set["color-scheme"],"light");
+assert.deepEqual(Object.keys(set).sort(),[...customProperties,"color-scheme"].sort());
+const applied = calls.length;
+syncAppearance(JSON.parse(JSON.stringify(own)));
+assert.equal(calls.length,applied);  // unchanged: no restyling on every poll
+// Studio's own typeface for text leaves the page's.
+syncAppearance({...own, fonts:{...own.fonts, text:""}});
+assert.ok(!("--font" in set));
+const before = JSON.stringify([set,root.skin,root.mode]);
+for (const bad of [
+  {...own, colours:{...colours, "--bg":"red"}},
+  {...own, colours:{...colours, "--accent":"#fff;background:url(x)"}},
+  {...own, colours:{...colours, "--text":undefined}},
+  {...own, radius:"9px"}, {...own, radius:99},
+  {...own, fonts:{...own.fonts, title:"a';}*{color:red"}},
+  {...own, fonts:{...own.fonts, figures:"<b>"}},
+  {...own, fonts:{...own.fonts, title:""}},
+  {...own, fonts:null}, {...own, colours:null}, {...own, light:"yes"},
+  {skin:"missing", light:true},
+]) syncAppearance(bad);
+assert.equal(JSON.stringify([set,root.skin,root.mode]),before);
+syncAppearance({skin:"cesav", light:false});
+assert.deepEqual([root.skin,root.mode],["cesav","dark"]);
+assert.deepEqual(set,{});
+"""
+    )
+
+
 def test_finite_timing_encodes_once_without_copying_driver_trees(server, monkeypatch):
     def unexpected_clean(_):
         pytest.fail("A valid timing frame should not need recursive sanitising")

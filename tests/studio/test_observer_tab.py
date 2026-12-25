@@ -21,6 +21,7 @@ pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
 from lfs_telemetry.app.observer_pit_access import PitAccess
+from lfs_telemetry.appearance import custom_skin, custom_values
 from lfs_telemetry.lfs_paths import settings as app_settings
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
@@ -143,6 +144,17 @@ def test_changing_studio_skin_updates_the_open_observer_without_restarting(tab):
             theme._apply_skin(theme.SKINS[key, light])
             assert tab._server.port() == port
             assert fetch(tab, "/state.json")["appearance"] == {"skin": key, "light": light}
+        # A skin of the user's own reaches the page too, live while it is edited.
+        colours, _ = custom_values(theme.SKINS["aurora", False])
+        own = custom_skin(
+            "aurora", {**colours, "accent": "#ff8800"}, ("Arial", "Verdana", "Consolas")
+        )
+        theme.preview_skin(own)
+        shared = fetch(tab, "/state.json")["appearance"]
+        assert (shared["skin"], shared["light"], shared["radius"]) == ("custom", False, own.radius)
+        assert shared["colours"]["--accent"] == "#ff8800" and shared["colours"]["--bg"] == own.bg
+        assert shared["fonts"] == {"title": "Arial", "text": "Verdana", "figures": "Consolas"}
+        assert tab._server.port() == port
     finally:
         theme._apply_skin(original)
 
@@ -1159,6 +1171,7 @@ class _NotedServer:
         return self.is_running() and self._lan
 
     def set_appearance(self, key: str, light: bool) -> None: ...
+    def set_custom_appearance(self, skin: object) -> None: ...
     def set_state(self, state: dict) -> None: ...
 
     def set_events(self, events: list[dict]) -> int:

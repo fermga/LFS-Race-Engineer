@@ -2552,6 +2552,22 @@ El Observador adopta la skin y el modo claro u oscuro de Studio sin
 recargar la página. La imagen personalizada se queda en Studio. Los mapas
 y el vídeo se muestran sin filtros.
 
+Con **Skin a medida** eliges tus propios colores y tipografías. En
+**Personalización → Skin**, pulsa **Editar skin a medida…**, elige en
+**Basada en** el diseño del que partes y cambia el fondo, los paneles, la
+barra de menús, el acento y los tres colores de letra, además de las
+tipografías de títulos, texto y cifras. Studio enseña cada cambio al momento
+y te avisa si un texto queda con poco contraste. Los colores con
+significado, como los de tiempos más rápidos o más lentos y los avisos,
+conservan su tono y solo ajustan su claridad.
+**Empezar de nuevo desde este diseño** recupera los colores y tipografías
+del diseño elegido. Con **Guardar archivo de skin…** y
+**Abrir archivo de skin…** puedes compartir una skin. El archivo solo
+contiene colores y nombres de tipografías. Las doce skins de serie siguen
+disponibles. Al elegir una, o al cambiar entre **Oscuro** y **Claro**, tu
+skin a medida queda guardada para más adelante. El Observador también adopta
+tu skin a medida.
+
 En **Imagen personalizada** pulsa **Elegir imagen…** para poner tu propia
 imagen en la barra de menús. Usa un archivo PNG, JPG o WebP de hasta 8 MB
 y 25 megapíxeles. Studio guarda una copia reducida en tu perfil local.

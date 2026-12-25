@@ -46,9 +46,10 @@ from pathlib import Path
 from typing import Any
 
 from ..app_paths import data_dir
-from ..appearance import SKINS
+from ..appearance import CUSTOM_SKIN, SKINS, Skin
 from ..telemetry.observer_feed import observer_state
 from ..telemetry.protocol.packets import SPECTATOR_HUD_MODES, SPECTATOR_VIEWS
+from .observer_appearance import custom_appearance, custom_style
 from .observer_page import PAGE
 from .observer_pit_access import LOCAL_OPERATOR, PIT_BODY_LIMIT, PitAccess
 from .observer_signal import VideoSignal
@@ -421,7 +422,7 @@ class ObserverServer:
         self._environment: str | None = None
         self._events: list[dict[str, Any]] = []
         self._revision = 0
-        self._appearance: dict[str, str | bool] | None = None
+        self._appearance: dict[str, Any] | None = None
         self._documents: dict[str, bytes] = {
             # Before the first snapshot: the picture of an empty track.
             "/state.json": _encode(observer_state({})),
@@ -450,7 +451,13 @@ class ObserverServer:
         """
         if type(light) is not bool or (key, light) not in SKINS:
             raise ValueError("Invalid Observer appearance")
-        appearance: dict[str, str | bool] = {"skin": key, "light": light}
+        self._share_appearance({"skin": key, "light": light})
+
+    def set_custom_appearance(self, skin: Skin) -> None:
+        """Share the user's own skin as plain colours, a radius and typeface names."""
+        self._share_appearance(custom_appearance(skin))
+
+    def _share_appearance(self, appearance: dict[str, Any]) -> None:
         with self._lock:
             if self._appearance == appearance:
                 return
@@ -628,9 +635,11 @@ class ObserverServer:
         if not appearance:
             return page
         mode = "light" if appearance["light"] else "dark"
-        # set_appearance accepts only IDs from the built-in catalogue.
+        # Only catalogue IDs and checked colours and typeface names get here.
         attributes = f'<html data-skin="{appearance["skin"]}" data-mode="{mode}" '
-        return page.replace(b"<html ", attributes.encode("ascii"), 1)
+        if appearance["skin"] == CUSTOM_SKIN:
+            attributes += f'style="{custom_style(appearance)}" '
+        return page.replace(b"<html ", attributes.encode("utf-8"), 1)
 
     def _get(self, path: str) -> tuple[bytes, str] | None:
         if path in ("/", "/index.html"):

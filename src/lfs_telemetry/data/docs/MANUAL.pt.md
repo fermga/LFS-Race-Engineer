@@ -2492,6 +2492,21 @@ O Observador adota o tema e o modo claro ou escuro do Studio sem que
 seja preciso recarregar a página. A imagem personalizada fica no Studio.
 Os mapas e o vídeo são apresentados sem filtros.
 
+Com **Tema personalizado** escolhe as suas próprias cores e tipos de letra.
+Em **Personalização → Tema**, selecione **Editar tema personalizado…**,
+escolha o tema de partida em **Baseado em** e defina o fundo, os painéis, a
+barra de menus, o destaque e as três cores do texto, além dos tipos de letra
+de títulos, texto e números. O Studio mostra cada alteração de imediato e
+avisa quando um texto fica com pouco contraste. As cores com significado,
+como as dos tempos mais rápidos ou mais lentos e dos avisos, mantêm o tom e
+só ajustam a luminosidade. **Recomeçar a partir deste tema** repõe as cores
+e os tipos de letra do tema escolhido. Com **Guardar ficheiro de tema…** e
+**Abrir ficheiro de tema…** pode partilhar um tema. O ficheiro contém apenas
+cores e nomes de tipos de letra. Os doze temas incluídos continuam
+disponíveis. Ao escolher um, ou ao alternar entre **Escuro** e **Claro**, o
+seu tema personalizado fica guardado para mais tarde. O Observador também
+adota o seu tema personalizado.
+
 Em **Imagem personalizada**, clique em **Escolher imagem…** para mostrar
 a sua imagem na barra de menus. Use um ficheiro PNG, JPG ou WebP com
 até 8 MB e 25 megapíxeis. O Studio guarda uma cópia reduzida no perfil

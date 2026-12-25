@@ -2483,6 +2483,21 @@ La pagina Osservatore adotta il tema e la modalità chiara o scura di
 Studio senza dover ricaricare la pagina. La tua immagine resta in Studio.
 Le mappe e il video rimangono senza filtri.
 
+Con **Tema personalizzato** scegli i tuoi colori e caratteri. In
+**Personalizzazione → Tema** seleziona **Modifica tema personalizzato…**,
+scegli il tema di partenza in **Basato su** e imposta lo sfondo, i pannelli,
+la barra dei menu, l’accento e i tre colori del testo, oltre ai caratteri di
+titoli, testo e cifre. Studio mostra subito ogni modifica e ti avvisa quando
+un testo ha poco contrasto. I colori con un significato, come quelli dei
+tempi più veloci o più lenti e degli avvisi, mantengono la tonalità e
+regolano solo la luminosità. **Ricomincia da questo tema** ripristina i
+colori e i caratteri del tema scelto. Con **Salva file del tema…** e
+**Apri file del tema…** puoi condividere un tema. Il file contiene solo
+colori e nomi di caratteri. I dodici temi integrati restano disponibili. Se
+ne scegli uno, o passi da **Scuro** a **Chiaro**, il tuo tema personalizzato
+resta salvato per dopo. Anche la pagina Osservatore adotta il tuo tema
+personalizzato.
+
 In **Immagine personalizzata** fai clic su **Scegli immagine…** per
 mostrare la tua immagine nella barra dei menu. Usa un file PNG, JPG
 o WebP di massimo 8 MB e 25 megapixel. Studio salva una copia ridotta

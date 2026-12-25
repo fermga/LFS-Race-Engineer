@@ -2610,6 +2610,22 @@ La page Observateur reprend le thème et le mode clair ou sombre de Studio
 sans avoir à la recharger. Votre image personnalisée reste dans Studio.
 Les cartes et la vidéo s’affichent sans filtre.
 
+Avec **Thème personnalisé**, vous choisissez vos propres couleurs et
+polices. Dans **Personnalisation → Thème**, sélectionnez
+**Modifier le thème personnalisé…**, choisissez le thème de départ sous
+**Basé sur**, puis réglez l’arrière-plan, les panneaux, la barre de menus,
+l’accent et les trois couleurs de texte, ainsi que les polices des titres,
+du texte et des chiffres. Studio affiche chaque changement immédiatement et
+vous avertit quand un texte manque de contraste. Les couleurs qui ont un
+sens, comme celles des temps plus rapides ou plus lents et des alertes,
+gardent leur teinte et n’ajustent que leur clarté. **Repartir de ce thème**
+rétablit les couleurs et les polices du thème choisi. Utilisez
+**Enregistrer le fichier de thème…** et **Ouvrir un fichier de thème…** pour
+partager un thème. Le fichier ne contient que des couleurs et des noms de
+polices. Les douze thèmes intégrés restent disponibles. En choisir un, ou
+passer de **Sombre** à **Clair**, laisse votre thème personnalisé enregistré
+pour plus tard. La page Observateur reprend aussi votre thème personnalisé.
+
 Dans **Image personnalisée**, cliquez sur **Choisir une image…** pour
 afficher votre image dans la barre de menus. Utilisez un fichier PNG,
 JPG ou WebP de 8 Mo et 25 mégapixels maximum. Studio enregistre une copie

@@ -7,20 +7,22 @@ adjacent traces are unambiguously distinguishable on a near-black canvas
 
 from __future__ import annotations
 
+import json
 import logging
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from functools import lru_cache
 from pathlib import Path
 from weakref import WeakKeyDictionary
 
 import pyqtgraph as pg
 from PySide6.QtCore import QBuffer, QIODevice, QObject, QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QImage, QPainter, QPalette, QPen
+from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPalette, QPen
 from PySide6.QtWidgets import QApplication, QWidget
 from shiboken6 import isValid
 
 from .. import user_dirs
+from ..appearance import CUSTOM_SKIN, custom_skin, dump_custom, parse_custom
 from ..lfs_paths import settings, settings_bool
 from ..telemetry.constants import WHEEL_ORDER_CANON
 from ..telemetry.map_markers import MAP_ARROW_HEX
@@ -222,7 +224,10 @@ WHEEL_GRID_LAYOUT: tuple[tuple[str, int, int], ...] = (
 # live overlays and the map keep their separate, stable colour contracts.
 _SKIN_KEY = "studio/skin"
 _LIGHT_KEY = "studio/light"
+_CUSTOM_KEY = "studio/custom_skin"
 _current = CLASSIC
+# The typeface Qt chose for the application, restored after a custom skin.
+_own_family: str | None = None
 _local_styles: WeakKeyDictionary[QWidget, str] = WeakKeyDictionary()
 _TOKEN = re.compile(r"@([a-z_]+)")
 
@@ -263,7 +268,44 @@ def install_studio_skin() -> None:
     preferences = settings()
     key = str(preferences.value(_SKIN_KEY, DEFAULT_SKIN))
     light = settings_bool(preferences.value(_LIGHT_KEY, False), False)
-    _apply_skin(SKINS.get((key, light), SKINS[DEFAULT_SKIN, light]))
+    saved = saved_custom_skin() if key == CUSTOM_SKIN else None
+    if saved:
+        _apply_skin(custom_skin(*saved))
+    else:
+        _apply_skin(SKINS.get((key, light), SKINS[DEFAULT_SKIN, light]))
+
+
+def saved_custom_skin() -> tuple[str, dict[str, str], tuple[str, str, str]] | None:
+    """The base design, colours and typefaces the user last kept, if still readable."""
+    try:
+        return parse_custom(json.loads(str(settings().value(_CUSTOM_KEY, ""))))
+    except ValueError:
+        return None
+
+
+def set_custom_skin(base: str, colours: Mapping[str, str], fonts: Sequence[str]) -> None:
+    """Apply the user's own colours and typefaces and remember them."""
+    skin = custom_skin(base, colours, fonts)
+    if skin != _current:
+        _apply_skin(skin)
+    preferences = settings()
+    preferences.setValue(_SKIN_KEY, CUSTOM_SKIN)
+    # An older Studio, or an unreadable entry, falls back to a built-in skin.
+    preferences.setValue(_LIGHT_KEY, skin.light)
+    preferences.setValue(_CUSTOM_KEY, json.dumps(dump_custom(base, colours, fonts)))
+    preferences.sync()
+
+
+def own_family() -> str:
+    """The typeface Qt chose for the application, whatever a custom skin shows now."""
+    app = QApplication.instance()
+    return _own_family or (app.font().family() if isinstance(app, QApplication) else "")
+
+
+def preview_skin(skin: Skin) -> None:
+    """Show a skin without remembering it. The caller restores the previous one."""
+    if skin != _current:
+        _apply_skin(skin)
 
 
 def set_skin(key: str, light: bool) -> None:
@@ -279,11 +321,18 @@ def set_skin(key: str, light: bool) -> None:
 
 
 def _apply_skin(skin: Skin) -> None:
-    global _current
+    global _current, _own_family
     app = QApplication.instance()
     if not isinstance(app, QApplication):
         raise RuntimeError("Studio needs a QApplication")
     _current = skin
+    if _own_family is None:
+        _own_family = app.font().family()
+    family = skin.text or _own_family
+    if app.font().family() != family:
+        font = QFont(app.font())
+        font.setFamily(family)
+        app.setFont(font)
     configure_pyqtgraph()
     if skin is CLASSIC:
         apply_dark_palette(app)
@@ -622,6 +671,10 @@ __all__ = [
     "install_studio_skin",
     "map_trace_color",
     "on_skin_change",
+    "own_family",
+    "preview_skin",
+    "saved_custom_skin",
+    "set_custom_skin",
     "set_skin",
     "set_style",
     "skin_colors",

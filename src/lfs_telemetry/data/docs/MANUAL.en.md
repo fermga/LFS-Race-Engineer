@@ -2373,6 +2373,20 @@ and remembers your choices.
 The Observer page follows Studio’s skin and light or dark mode without
 a refresh. Your custom image stays in Studio. Maps and video stay unfiltered.
 
+With **Custom skin** you choose your own colours and typefaces. In
+**Personalization → Skin**, select **Edit custom skin…**, pick the design to
+start from under **Based on**, then set the background, panels, menu bar,
+accent and the three text colours, and the typefaces for titles, text and
+figures. Studio shows each change at once and warns you when a text colour
+has little contrast. Colours with a meaning, such as faster and slower times
+or warnings, keep their hue and only adjust how light they are.
+**Start again from this design** restores the colours and typefaces of the
+chosen design. Use **Save skin file…** and **Open skin file…** to share a
+skin. The file holds only colours and typeface names. The twelve built-in
+skins stay available. Choosing one, or **Dark mode** or **Light mode**,
+leaves your custom skin saved for later. The Observer page follows your
+custom skin too.
+
 Under **Custom image**, select **Choose image…** to put your own image
 on the menu bar. Use a PNG, JPG or WebP up to 8 MB and 25 megapixels.
 Studio stores a small copy in your local profile. Changing the skin

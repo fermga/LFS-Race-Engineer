@@ -28,10 +28,12 @@ from PySide6.QtWidgets import (
 )
 
 from ... import app_paths, user_dirs
+from ...appearance import CUSTOM_SKIN, DEFAULT_SKIN, SKINS, custom_skin, custom_values
 from ...lfs_paths import settings
 from .. import button_sound, startup_sound, theme
 from ..i18n import tr
 from ..lfs_link import LFS_WINDOW_TITLE
+from .custom_skin_dialog import CustomSkinDialog
 
 _IMAGE_KEY = "studio/header_image"
 _HEADER_SIZE = QSize(136, 32)
@@ -90,7 +92,12 @@ def _save_image(image: QImage, source: Path) -> None:
 
 def _swatch(key: str, light: bool) -> QIcon:
     """Two stripes plus a contrasting tick when this skin is selected."""
-    first, second = theme.skin_colors(key, light)
+    if key == CUSTOM_SKIN:
+        saved = theme.saved_custom_skin()
+        own = custom_skin(*saved) if saved else theme.current_skin()
+        first, second = own.trim, own.accent
+    else:
+        first, second = theme.skin_colors(key, light)
     pixmap = QPixmap(48, 48)
     pixmap.fill(Qt.GlobalColor.transparent)
     with QPainter(pixmap) as painter:
@@ -152,6 +159,12 @@ class PersonalizationMenu(QMenu):
             action.setData(key)
             action.setCheckable(True)
             self._skins.addAction(action)
+        skins.addSeparator()
+        custom = skins.addAction(tr("Custom skin"))
+        custom.setData(CUSTOM_SKIN)
+        custom.setCheckable(True)
+        self._skins.addAction(custom)
+        skins.addAction(tr("Edit custom skin…")).triggered.connect(self._edit_custom)
         self._skins.triggered.connect(self._select_skin)
         self.addSeparator()
         self._modes = QActionGroup(self)
@@ -194,17 +207,43 @@ class PersonalizationMenu(QMenu):
         self._show_image(str(settings().value(_IMAGE_KEY, "lfs")))
 
     def _select_skin(self, action: QAction) -> None:
-        theme.set_skin(action.data(), theme.current_skin().light)
+        if action.data() != CUSTOM_SKIN:
+            theme.set_skin(action.data(), theme.current_skin().light)
+            return
+        saved = theme.saved_custom_skin()
+        if saved:
+            theme.set_custom_skin(*saved)
+        else:
+            self._edit_custom()
 
     def _select_mode(self, action: QAction) -> None:
-        theme.set_skin(theme.current_skin().key, action.data())
+        # Choosing a mode leaves a custom skin for the design it started from.
+        theme.set_skin(self._design(), action.data())
+
+    def _design(self) -> str:
+        """The built-in design in use, or the one the custom skin started from."""
+        key = theme.current_skin().key
+        if (key, False) in SKINS:
+            return key
+        saved = theme.saved_custom_skin()
+        return saved[0] if saved else DEFAULT_SKIN
+
+    def _edit_custom(self) -> None:
+        saved = theme.saved_custom_skin()
+        if saved is None:
+            colours, fonts = custom_values(theme.current_skin())
+            saved = self._design(), colours, fonts
+        CustomSkinDialog(*saved, self.parentWidget()).exec()
+        # Cancel restores the previous skin, and the mark must return with it.
+        self._sync_skin()
 
     def _sync_skin(self) -> None:
         current = theme.current_skin()
         for action in self._skins.actions():
-            action.setChecked(action.data() == current.key)
-            if self._swatch_mode != current.light:
-                action.setIcon(_swatch(action.data(), current.light))
+            key = action.data()
+            action.setChecked(key == current.key)
+            if key == CUSTOM_SKIN or self._swatch_mode != current.light:
+                action.setIcon(_swatch(key, current.light))
         self._swatch_mode = current.light
         for action in self._modes.actions():
             action.setChecked(action.data() == current.light)

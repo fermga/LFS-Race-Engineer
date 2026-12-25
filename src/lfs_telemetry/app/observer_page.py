@@ -33,7 +33,7 @@ from ..app_paths import data_dir
 from ..appearance import SKINS
 from ..telemetry.map_markers import MAP_ARROW_HEX
 from ..telemetry.map_style import MAP_STYLE
-from .observer_appearance import OBSERVER_STYLE
+from .observer_appearance import CUSTOM_COLOURS, CUSTOM_PROPERTIES, OBSERVER_STYLE
 from .observer_broadcast import BROADCAST_JS, BROADCAST_LAUNCHER, BROADCAST_PANEL, BROADCAST_STYLE
 from .observer_highlights import HIGHLIGHT_SCRIPT, HIGHLIGHT_STYLE, PAIR_COLOURS
 from .observer_peer import PEER_JS
@@ -3680,15 +3680,46 @@ async function pollTiming() {
       pollTimer = setTimeout(pollTiming,Math.max(0,Math.ceil(due-performance.now())));
   }
 }
-// Timing also carries two public appearance settings. Read the newest ones
+// Timing also carries the public appearance settings. Read the newest ones
 // even while looking back at a recording, without resetting any viewer controls.
 const studioSkins = new Set(__OBSERVER_SKINS__);
+const [customColours, customProperties] = __OBSERVER_CUSTOM__;
+let shownAppearance = "";
+// A skin of the user's own arrives as plain colours, a radius and typeface
+// names. Anything else leaves the page exactly as it is.
+function customStyle(value) {
+  const colours = value.colours, fonts = value.fonts, style = {};
+  const face = name => typeof name === "string"
+    && /^[^\u0000-\u001f\u007f"'\\;{}<>&]{0,64}$/.test(name);
+  if (!colours || !fonts || !Number.isInteger(value.radius) || value.radius < 0
+      || value.radius > 24 || ![fonts.title,fonts.text,fonts.figures].every(face)
+      || !fonts.title || !fonts.figures) return null;
+  for (const name of customColours) {
+    if (typeof colours[name] !== "string" || !/^#[0-9a-f]{6}$/.test(colours[name])) return null;
+    style[name] = colours[name];
+  }
+  style["--radius"] = value.radius + "px";
+  style["--title-font"] = "'" + fonts.title + "',var(--font)";
+  style["--figure-font"] = "'" + fonts.figures + "',Oxanium,var(--font)";
+  if (fonts.text) style["--font"] = "'" + fonts.text + "','Segoe UI',system-ui,sans-serif";
+  return style;
+}
 function syncAppearance(value) {
-  if (!value || !studioSkins.has(value.skin) || typeof value.light !== "boolean") return;
-  const root = document.documentElement.dataset;
+  if (!value || typeof value.light !== "boolean") return;
+  const custom = value.skin === "custom" ? customStyle(value) : null;
+  if (!custom && !studioSkins.has(value.skin)) return;
+  const key = JSON.stringify(value);
+  if (key === shownAppearance) return;
+  shownAppearance = key;
+  const html = document.documentElement, root = html.dataset;
   const mode = value.light ? "light" : "dark";
   if (root.skin !== value.skin) root.skin = value.skin;
   if (root.mode !== mode) root.mode = mode;
+  for (const name of customProperties) {
+    if (custom?.[name]) html.style.setProperty(name,custom[name]);
+    else html.style.removeProperty(name);
+  }
+  html.style.setProperty("color-scheme",custom ? mode : "");
 }
 async function tick() {
   if (remoteEnded || leaving || (retryTimingAt && Date.now() < retryTimingAt)) return;
@@ -3906,6 +3937,10 @@ start();
     .replace(
         "__OBSERVER_SKINS__",
         json.dumps(sorted({key for key, light in SKINS}), separators=(",", ":")),
+    )
+    .replace(
+        "__OBSERVER_CUSTOM__",
+        json.dumps([list(CUSTOM_COLOURS), list(CUSTOM_PROPERTIES)], separators=(",", ":")),
     )
     .replace("__MAP_BG__", str(MAP_STYLE["background"]))
     .replace("__PAIR_COLOURS__", json.dumps(PAIR_COLOURS))

@@ -127,7 +127,7 @@ class _TrackBadge(QWidget):
         s = theme.current_skin()
         color = (
             s.accent
-            if s.key in {"classic", "graphite", "blueprint"}
+            if s.key in {"classic", "graphite", "blueprint"} or (s.key, False) not in theme.SKINS
             else theme.SKINS[s.key, False].accent
         )
         self._dot.setStyleSheet(f"background:{color};border-radius:4px;")

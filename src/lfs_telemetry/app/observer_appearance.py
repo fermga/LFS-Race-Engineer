@@ -2,7 +2,75 @@
 
 from __future__ import annotations
 
-from ..appearance import SKINS, Skin
+from collections.abc import Mapping
+from typing import Any
+
+from ..appearance import CUSTOM_SKIN, SKINS, Skin, is_colour, is_typeface
+
+# The custom properties a skin colours, and where each comes from.
+CUSTOM_COLOURS = {
+    "--bg": "bg",
+    "--panel": "panel",
+    "--tile": "strip",
+    "--field": "paper",
+    "--line": "line",
+    "--outline": "line",
+    "--rule": "rule",
+    "--text": "ink",
+    "--dim": "soft",
+    "--accent": "accent",
+    "--trim": "trim",
+    "--solid": "active",
+    "--ink-on-accent": "hit",
+    "--raised": "strip",
+    "--active": "strip",
+    "--good": "good",
+    "--bad": "bad",
+    "--warn": "warn",
+}
+# Every property a page sets for a custom skin and clears for a built-in one.
+CUSTOM_PROPERTIES = (*CUSTOM_COLOURS, "--radius", "--title-font", "--figure-font", "--font")
+
+
+def custom_appearance(s: Skin) -> dict[str, Any]:
+    """What a page needs of the user's own skin. Raise ``ValueError`` for anything else.
+
+    Only ``#rrggbb`` colours, a corner radius and plain typeface names leave
+    Studio. No path, image or free text can ride along.
+    """
+    colours = {name: getattr(s, field) for name, field in CUSTOM_COLOURS.items()}
+    fonts = {"title": s.title, "text": s.text, "figures": s.figures}
+    if (
+        s.key != CUSTOM_SKIN
+        or type(s.light) is not bool
+        or type(s.radius) is not int
+        or not 0 <= s.radius <= 24
+        or not all(is_colour(value) for value in colours.values())
+        or not is_typeface(fonts["title"])
+        or not is_typeface(fonts["figures"])
+        or not (fonts["text"] == "" or is_typeface(fonts["text"]))
+    ):
+        raise ValueError("Invalid Observer appearance")
+    return {
+        "skin": CUSTOM_SKIN,
+        "light": s.light,
+        "colours": colours,
+        "radius": s.radius,
+        "fonts": fonts,
+    }
+
+
+def custom_style(appearance: Mapping[str, Any]) -> str:
+    """The same properties as one declaration list, for the first paint of a page."""
+    fonts = appearance["fonts"]
+    parts = [f"{name}:{value}" for name, value in appearance["colours"].items()]
+    parts.append(f"--radius:{appearance['radius']}px")
+    parts.append(f"--title-font:'{fonts['title']}',var(--font)")
+    parts.append(f"--figure-font:'{fonts['figures']}',Oxanium,var(--font)")
+    if fonts["text"]:
+        parts.append(f"--font:'{fonts['text']}','Segoe UI',system-ui,sans-serif")
+    parts.append(f"color-scheme:{'light' if appearance['light'] else 'dark'}")
+    return ";".join(parts)
 
 
 def _palette(s: Skin) -> str:

@@ -5,6 +5,12 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- Compose your own skin under **Personalization → Skin → Custom skin**. Choose
+  seven colours, including the three text colours, and the typefaces for
+  titles, text and figures, with a live preview and contrast warnings. Timing
+  and warning colours keep their hue and stay readable. The Observer page
+  follows your skin, and a skin file shares it with other drivers. The twelve
+  built-in skins are unchanged.
 - Ticking **LFS audio** in Studio or in the Observer player now says how to keep
   the game audible while another window is in front: enable *Sound when window
   is inactive* in the LFS sound options.

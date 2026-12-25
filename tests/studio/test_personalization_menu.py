@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 
 import pytest
@@ -11,9 +12,10 @@ pytest.importorskip("pyqtgraph")
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage
-from PySide6.QtWidgets import QFileDialog, QLabel, QMainWindow, QMessageBox
+from PySide6.QtWidgets import QDialog, QFileDialog, QLabel, QMainWindow, QMessageBox
 
 from lfs_telemetry import user_dirs
+from lfs_telemetry.appearance import CUSTOM_SKIN, SKINS, custom_values
 from lfs_telemetry.lfs_paths import settings
 from lfs_telemetry.studio import theme
 from lfs_telemetry.studio.app import create_app
@@ -148,8 +150,8 @@ def test_menu_skin_and_mode_choices_are_independent(build_menu):
     menu = build_menu()
     original = theme.current_skin()
     skins = {action.data(): action for action in menu._skins.actions()}
-    assert list(skins) == list(theme.SKIN_NAMES)
-    assert len(skins) == 12
+    assert list(skins) == [*theme.SKIN_NAMES, CUSTOM_SKIN]
+    assert len(theme.SKIN_NAMES) == 12
     assert all(not a.icon().isNull() for a in skins.values())
     try:
         menu._images.actions()[1].trigger()
@@ -249,3 +251,123 @@ def test_unavailable_custom_image_falls_back_to_bundled_logo(build_menu):
     menu = build_menu()
     assert menu._images.checkedAction().data() == "lfs"
     assert not menu._header.pixmap().isNull()
+
+
+def test_custom_skin_is_previewed_kept_and_left_for_a_built_in_one(build_menu, monkeypatch, qapp):
+    menu = build_menu()
+    original, family = theme.current_skin(), qapp.font().family()
+    opened = []
+
+    def answer(dialog):
+        opened.append(dialog)
+        dialog.set_colour("accent", "#ff8800")
+        for combo in dialog._fonts[:2]:
+            combo.setCurrentIndex(combo.count() - 1)
+        assert theme.current_skin().accent == "#ff8800"  # shown before it is kept
+        if len(opened) == 1:
+            dialog.reject()
+            return QDialog.DialogCode.Rejected
+        dialog.accept()
+        return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(ui.CustomSkinDialog, "exec", answer)
+    custom = menu._skins.actions()[-1]
+    try:
+        custom.trigger()  # nothing saved yet: the editor opens and is cancelled
+        assert theme.current_skin() is original and not custom.isChecked()
+        assert theme.saved_custom_skin() is None and qapp.font().family() == family
+        custom.trigger()
+        skin = theme.current_skin()
+        title, text = (combo.currentFont().family() for combo in opened[1]._fonts[:2])
+        assert (skin.key, skin.accent, skin.title, skin.text) == (
+            CUSTOM_SKIN,
+            "#ff8800",
+            title,
+            text,
+        )
+        assert custom.isChecked() and qapp.font().family() == text
+        assert settings().value("studio/skin") == CUSTOM_SKIN
+        assert theme.saved_custom_skin() == (
+            original.key,
+            {**custom_values(original)[0], "accent": "#ff8800"},
+            skin.fonts,
+        )
+        # A mode, like a built-in skin, leaves the custom one without forgetting it.
+        menu._modes.actions()[int(not skin.light)].trigger()
+        assert theme.current_skin() is SKINS[original.key, not skin.light]
+        assert qapp.font().family() == family and not custom.isChecked()
+        restored = build_menu()
+        restored._skins.actions()[-1].trigger()
+        assert theme.current_skin() == skin and len(opened) == 2
+        assert restored._skins.checkedAction().data() == CUSTOM_SKIN
+    finally:
+        theme.set_skin(original.key, original.light)
+        settings().remove(theme._CUSTOM_KEY)
+
+
+def test_custom_skin_editor_warns_of_low_contrast_and_starts_again(build_menu, qapp):
+    build_menu()
+    original = theme.current_skin()
+    colours, fonts = custom_values(original)
+    dialog = ui.CustomSkinDialog(original.key, colours, fonts)
+    try:
+        assert dialog._warnings.isHidden()
+        assert theme.current_skin().bg == original.bg
+        dialog.set_colour("ink", colours["panel"])
+        assert not dialog._warnings.isHidden() and "1.0:1" in dialog._warnings.text()
+        assert dialog._warnings.text().count("\n") == 1  # over the panels and the background
+        dialog._base.setCurrentIndex(dialog._base.findData("rally"))
+        assert dialog.values()[1]["ink"] == colours["panel"]  # the design alone changes no colour
+        dialog._start_again()
+        assert dialog.values()[1] == custom_values(SKINS["rally", original.light])[0]
+        assert dialog._warnings.isHidden()
+    finally:
+        dialog.reject()
+        dispose(dialog)
+    assert theme.current_skin() is original
+
+
+def test_a_skin_file_carries_only_colours_and_typefaces_between_computers(
+    build_menu, monkeypatch, tmp_path
+):
+    build_menu()
+    original = theme.current_skin()
+    colours, fonts = custom_values(original)
+    shared = tmp_path / "team.lfsre-skin"
+    warnings = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: warnings.append(args[2]))
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(shared), ""))
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(shared), ""))
+    author = ui.CustomSkinDialog(original.key, colours, fonts)
+    reader = None
+    try:
+        author.set_colour("accent", "#12ab34")
+        author._base.setCurrentIndex(author._base.findData("voltage"))
+        author._save_file()
+        document = json.loads(shared.read_text(encoding="utf-8"))
+        assert set(document) == {"format", "version", "base", "colours", "fonts"}
+        assert str(tmp_path) not in shared.read_text(encoding="utf-8")
+        author.reject()
+        reader = ui.CustomSkinDialog(original.key, colours, fonts)
+        reader._open_file()
+        assert reader.values() == ("voltage", {**colours, "accent": "#12ab34"}, author.values()[2])
+        assert theme.current_skin().accent == "#12ab34" and not warnings
+        # A file that is not a skin changes nothing and says so once.
+        for content in ("{}", "not json", json.dumps({**document, "colours": {"bg": "url(x)"}})):
+            shared.write_text(content, encoding="utf-8")
+            reader._open_file()
+        shared.write_text(json.dumps(document) + " " * 70_000, encoding="utf-8")
+        reader._open_file()
+        monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(tmp_path / "gone"), ""))
+        reader._open_file()
+        assert len(warnings) == 5 and len(set(warnings)) == 1
+        assert reader.values()[1]["accent"] == "#12ab34"
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(tmp_path), ""))
+        reader._save_file()  # a folder cannot be written as a file
+        assert len(warnings) == 6 and warnings[-1] != warnings[0]
+    finally:
+        for dialog in (author, reader):
+            if dialog is not None:
+                dialog.reject()
+                dispose(dialog)
+    assert theme.current_skin() is original

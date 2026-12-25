@@ -2508,6 +2508,22 @@ Die Beobachterseite übernimmt das Design und den hellen oder dunklen Modus
 von Studio, ohne dass du die Seite neu laden musst. Dein eigenes Bild bleibt
 in Studio. Karten und Video werden ohne Filter angezeigt.
 
+Mit **Eigenes Design** wählst du deine eigenen Farben und Schriftarten.
+Wähle unter **Personalisierung → Design** den Eintrag
+**Eigenes Design bearbeiten…**, lege unter **Basiert auf** das
+Ausgangsdesign fest und stelle Hintergrund, Paneele, Menüleiste, Akzent und
+die drei Textfarben sowie die Schriftarten für Überschriften, Text und
+Zahlen ein. Studio zeigt jede Änderung sofort und warnt dich, wenn ein Text
+zu wenig Kontrast hat. Farben mit Bedeutung, etwa für schnellere und
+langsamere Zeiten oder Warnungen, behalten ihren Farbton und passen nur ihre
+Helligkeit an. **Von diesem Design neu beginnen** stellt die Farben und
+Schriftarten des gewählten Designs wieder her. Mit
+**Design-Datei speichern…** und **Design-Datei öffnen…** kannst du ein
+Design weitergeben. Die Datei enthält nur Farben und Schriftnamen. Die zwölf
+mitgelieferten Designs bleiben verfügbar. Wenn du eines davon wählst oder
+zwischen **Dunkel** und **Hell** wechselst, bleibt dein eigenes Design für
+später gespeichert. Die Beobachterseite übernimmt auch dein eigenes Design.
+
 Klicke unter **Eigenes Bild** auf **Bild auswählen…**, um dein Bild in
 der Menüleiste anzuzeigen. Verwende eine PNG-, JPG- oder WebP-Datei mit
 höchstens 8 MB und 25 Megapixeln. Studio speichert eine verkleinerte Kopie
