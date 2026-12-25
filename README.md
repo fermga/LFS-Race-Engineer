@@ -60,9 +60,9 @@ stays in Studio.
 ## What it does
 
 Studio combines OutSim, OutGauge and InSim as you drive. In recording
-mode it writes a session CSV and a separate CSV for each lap, using the
+mode it writes a separate CSV for each lap, using the
 finish crossing and the lap times LFS reports. If recording is interrupted,
-the samples already written remain on disk. Live views read a separate
+the samples already written remain on disk, the lap in progress included. Live views read a separate
 snapshot updated ten times a second.
 
 ### Four work areas
@@ -544,7 +544,7 @@ file lacks the official LFS time.
 
 | Recording goal | Options to combine |
 | --- | --- |
-| Match Studio's lap files | Use `--per-lap --include-out-lap` to keep both partial laps, including the drive to the first finish crossing. This also waits for the car to move. Add `--no-aggregate` only if you want to omit the session file. |
+| Match Studio's lap files | Use `--per-lap --include-out-lap` to keep both partial laps, including the drive to the first finish crossing. This also waits for the car to move. Studio also passes `--no-aggregate`, so it writes no session file. |
 | Start at the line | Use `--trim-out-lap` or skip the first N complete laps as well with `--warmup-laps N`. Either needs `--per-lap` or `--laps` and conflicts with `--include-out-lap`. |
 | Wait for the driver | `--wait-on-track` waits for the car to exceed 3 m/s. A `--seconds` limit then starts at that moment. `--laps` counts complete laps between finish crossings. |
 | Feed a live display | `--live-file PATH` updates a JSON snapshot. Add `--no-csv` to skip recording and leave out the file options above. The positional output path is still required. |
@@ -670,7 +670,7 @@ on standard error.
 *Open folder…* in Captures or *File → Open Workspace…* (**Ctrl+O**) to
 change both the folder searched and the destination of new recordings.
 Each recorded session gets its own `<stem>_<date>-<time>` subfolder
-with the session file, lap files and `live.json`. If that name is taken,
+with its lap files and `live.json`. If that name is taken,
 Studio adds `_2`, `_3` and so on to the folder and file stem. Overlay-only mode
 reuses `_overlay\live.json` without writing CSV files.
 

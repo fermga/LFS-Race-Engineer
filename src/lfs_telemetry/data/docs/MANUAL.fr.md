@@ -909,9 +909,11 @@ conflit de ports, une adresse inaccessible ou une erreur d’écriture. L’appl
 Chaque enregistrement crée dans l’espace de travail un sous-dossier dont le nom
 contient la base du nom de fichier, la date et l’heure. Si le nom est déjà pris,
 Studio ajoute un numéro tel que `_2` pour conserver les deux enregistrements. Le
-dossier contient deux types de CSV.
+dossier contient un CSV par tour. Le roulage n’est donc enregistré qu’une fois.
+Si l’enregistrement est interrompu, le tour en cours est conservé comme tour
+partiel. Les enregistrements des versions précédentes contiennent aussi un
+fichier de session couvrant tout le roulage.
 
-- Le fichier de session couvre tout le roulage, y compris les tours incomplets.
 - Les fichiers individuels portent le nom de la voiture, le circuit et le numéro
   du tour. Le tour 00 s’étend du début de l’enregistrement au premier passage sur
   la ligne d’arrivée. Il peut s’agir d’un tour de sortie des stands ou d’un départ

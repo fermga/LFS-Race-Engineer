@@ -906,10 +906,11 @@ La aplicación también genera [registros de diagnóstico](#16-archivos-y-copias
 
 Cada grabación crea una subcarpeta en el espacio de trabajo con el
 nombre base, la fecha y la hora. Si el nombre ya existe, Studio añade un
-número como `_2` para conservar ambas grabaciones. Hay dos tipos de CSV.
+número como `_2` para conservar ambas grabaciones. La carpeta guarda un CSV por vuelta,
+de modo que la tanda está en disco una sola vez. Si la grabación se corta,
+la vuelta en curso se conserva como vuelta parcial. Las grabaciones de
+versiones anteriores incluyen además un archivo de sesión con toda la tanda.
 
-- El archivo de sesión abarca toda la tanda, incluidas las vueltas
-  incompletas.
 - Los archivos individuales llevan el coche, el circuito y el número de
   vuelta en el nombre. La vuelta 00 cubre desde el inicio de la captura
   hasta el primer paso por meta. Puede ser una salida de boxes o una

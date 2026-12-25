@@ -63,9 +63,10 @@ La imagen personalizada se queda en Studio.
 ## Funciones principales
 
 Studio combina los datos de OutSim, OutGauge e InSim mientras conduces.
-Al grabar, guarda un CSV de la sesión y otro por vuelta. Usa el cruce de
+Al grabar, guarda un CSV por vuelta. Usa el cruce de
 la línea de meta y los tiempos que comunica LFS. Si la grabación se
-interrumpe, las muestras ya escritas permanecen en el disco. Las vistas
+interrumpe, las muestras ya escritas permanecen en el disco, incluida la
+vuelta en curso. Las vistas
 en directo leen un archivo independiente que se actualiza diez veces por
 segundo.
 
@@ -588,7 +589,7 @@ de LFS.
 
 | Objetivo de la captura | Opciones que puedes combinar |
 | --- | --- |
-| Generar los mismos archivos de vuelta que Studio | Usa `--per-lap --include-out-lap` para conservar las dos vueltas parciales, incluido el tramo hasta el primer cruce de meta. Esto también hace que se espere a que el coche se mueva. Añade `--no-aggregate` solo si quieres omitir el archivo de sesión. |
+| Generar los mismos archivos de vuelta que Studio | Usa `--per-lap --include-out-lap` para conservar las dos vueltas parciales, incluido el tramo hasta el primer cruce de meta. Esto también hace que se espere a que el coche se mueva. Studio añade además `--no-aggregate` para no escribir el archivo de sesión. |
 | Empezar en meta | Usa `--trim-out-lap` o descarta además las N primeras vueltas completas con `--warmup-laps N`. Ambas opciones requieren `--per-lap` o `--laps` y son incompatibles con `--include-out-lap`. |
 | Esperar al piloto | `--wait-on-track` espera a que el coche supere 3 m/s. Si usas `--seconds`, el límite de tiempo empieza a contar en ese momento. `--laps` cuenta vueltas completas entre dos cruces de meta. |
 | Alimentar una pantalla en directo | `--live-file PATH` actualiza un archivo JSON. Añade `--no-csv` para desactivar la grabación y omite las opciones anteriores relacionadas con los archivos. Sigue siendo obligatorio indicar la ruta de salida como argumento posicional. |
@@ -716,7 +717,7 @@ de error estándar.
 Elige *Abrir carpeta…* en Capturas o *Archivo → Abrir espacio de
 trabajo…* (**Ctrl+O**) para cambiar tanto la carpeta de búsqueda como
 el destino de las nuevas grabaciones. Cada sesión grabada tiene su
-propia subcarpeta `<stem>_<date>-<time>` con el archivo de sesión, las
+propia subcarpeta `<stem>_<date>-<time>` con sus
 vueltas y `live.json`. Si el nombre ya existe, Studio añade `_2`, `_3`
 y así sucesivamente al nombre de la carpeta y a la base del nombre
 de los archivos. El modo de solo overlay reutiliza

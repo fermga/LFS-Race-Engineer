@@ -5,6 +5,11 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- Studio records one CSV per lap and no longer writes a session file with
+  the same rows, which halves the disk space of a recording. If a capture
+  is cut short, the lap in progress is kept as a partial lap. Session
+  files of earlier recordings still open. The command line keeps writing
+  one unless `--no-aggregate` is given.
 - The floating lap list waits longer before it closes and stays open
   while the pointer is near it or its button. It used to close on the
   way from **Choose laps** to the first lap.

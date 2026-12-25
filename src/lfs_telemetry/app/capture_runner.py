@@ -65,6 +65,7 @@ from ..telemetry.constants import (
     OUTGAUGE_DEFAULT_PORT,
     OUTSIM_DEFAULT_PORT,
 )
+from ..telemetry.lap_files import recover_unfinished_laps
 from ..telemetry.session_naming import safe_token, timestamp_tag
 
 
@@ -209,6 +210,7 @@ class CaptureRunner:
         self._exit_code: int | None = None
         self._cmd_str: str = ""
         self._out_path: Path | None = None
+        self._laps_dir: Path | None = None
         self._stop_file: Path | None = None
         self._live_file: Path | None = None
 
@@ -271,16 +273,20 @@ class CaptureRunner:
         workspace.mkdir(parents=True, exist_ok=True)
 
         ts = timestamp_tag()
+        laps_dir: Path | None = None
         safe_stem = safe_token(stem, extra_allowed="-_") if stem else "stint"
         if safe_stem == "unknown":
             safe_stem = "stint"
         if write_csv:
             # Each capture lands in its own subfolder under the workspace, so
-            # the aggregate stint CSV and the per-lap CSVs stay grouped and
-            # don't pollute the workspace root. The catalog scans recursively
-            # so the new files show up on the next reload.
+            # its lap files stay grouped and don't pollute the workspace
+            # root. The catalog scans recursively, so the new files show up
+            # on the next reload.
             session_dir = _reserve_session_dir(workspace, f"{safe_stem}_{ts}")
             out_path = session_dir / f"{session_dir.name}.csv"
+            if per_lap:
+                # One file per lap and no whole-session file: the capture is the folder.
+                laps_dir = session_dir
         else:
             # Overlay-only mode: no per-session folder, no CSV. Reuse a
             # single hidden directory under the workspace for live.json
@@ -293,6 +299,7 @@ class CaptureRunner:
             out_path = session_dir / f"{safe_stem}.csv"
 
         argv: list[str] = ["capture", str(out_path)]
+        shown = laps_dir or out_path
         if write_csv and per_lap:
             # The folder and aggregate already have a timestamp. Each stint
             # supplies its own time once, alongside the car and track.
@@ -357,7 +364,8 @@ class CaptureRunner:
             self._progress = CaptureProgress()
             self._exit_code = None
             self._cmd_str = " ".join(cmd)
-            self._out_path = out_path
+            self._out_path = shown
+            self._laps_dir = laps_dir
             self._stop_file = stop_file
             self._live_file = live_file
             self._stopper = None
@@ -421,6 +429,12 @@ class CaptureRunner:
                 # A reader that outlives its capture must not write into
                 # the state of the next one.
                 if self._proc is proc:
+                    # A capture that was killed leaves the lap it was writing as a
+                    # temporary file. With no whole-session file it is the only copy.
+                    kept = recover_unfinished_laps(self._laps_dir) if self._laps_dir else []
+                    if kept:
+                        self._log.append(f"[runner] kept {len(kept)} unfinished lap file(s)")
+                        self._log_total += 1
                     self._exit_code = code
                     self._log.append(f"[runner] process exited (code={code})")
                     self._log_total += 1
@@ -526,7 +540,8 @@ def _what_to_record(
         # capture still waits for LFS, however long it takes.
         return [*argv, "--no-csv", "--wait-on-track"]
     if per_lap:
-        argv += ["--per-lap"]
+        # The laps are the capture. A whole-session file would hold every row twice.
+        argv += ["--per-lap", "--no-aggregate"]
     if per_lap and include_out_lap:
         # Keeps every piece driven, and waits for LFS and for the car.
         return [*argv, "--include-out-lap"]

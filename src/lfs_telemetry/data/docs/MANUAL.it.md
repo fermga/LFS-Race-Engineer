@@ -887,10 +887,11 @@ scrittura. L’applicazione scrive anche
 
 Ogni registrazione crea una sottocartella nell’area di lavoro con il nome base
 del file, la data e l’ora. Se il nome esiste già, Studio aggiunge un numero come
-`_2` per conservare entrambe le registrazioni. La cartella contiene due tipi di
-CSV.
+`_2` per conservare entrambe le registrazioni. La cartella contiene un CSV per
+giro, quindi l’uscita è su disco una sola volta. Se la registrazione si
+interrompe, il giro in corso resta come giro parziale. Le registrazioni delle
+versioni precedenti contengono anche un file di sessione con l’intera uscita.
 
-- Il file di sessione comprende l’intera uscita, inclusi i giri incompleti.
 - I nomi dei file singoli comprendono auto, circuito e numero del giro. Il giro
   00 va dall’inizio della registrazione al primo passaggio sul traguardo. Può
   essere un giro di uscita o una partenza da fermo. Viene conservato anche il

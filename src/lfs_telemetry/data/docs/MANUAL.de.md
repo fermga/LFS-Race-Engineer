@@ -908,10 +908,12 @@ schreibt auch [Diagnoseprotokolle](#16-dateien-und-sicherungen).
 
 Jede Aufnahme erstellt im Arbeitsbereich einen Unterordner mit Basisdateiname,
 Datum und Uhrzeit. Ist der Name vergeben, hängt Studio eine Nummer wie
-`_2` an, damit beide Aufnahmen erhalten bleiben. Der Ordner enthält zwei
-Arten von CSV-Dateien.
+`_2` an, damit beide Aufnahmen erhalten bleiben. Der Ordner enthält eine
+CSV-Datei pro Runde. Die Fahrt liegt damit nur einmal auf der Festplatte.
+Bricht die Aufnahme ab, bleibt die laufende Runde als Teilrunde erhalten.
+Aufnahmen früherer Versionen enthalten zusätzlich eine Sitzungsdatei mit der
+gesamten Fahrt.
 
-- Die Sitzungsdatei umfasst die gesamte Fahrt einschließlich unvollständiger Runden.
 - Einzeldateien enthalten Fahrzeug, Strecke und Rundennummer im Namen.
   Runde 00 reicht vom Aufnahmestart bis zur ersten Überquerung der Ziellinie.
   Das kann eine Ausfahrt aus der Box oder ein stehender Start sein.

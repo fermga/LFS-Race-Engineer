@@ -847,9 +847,11 @@ also writes [diagnostic logs](#16-files-and-backups).
 
 Each recording creates a subfolder in the workspace with the filename
 stem, date and time. If the name is taken, Studio adds a number
-such as `_2` to keep both recordings. The folder contains two types of CSV.
+such as `_2` to keep both recordings. The folder holds one CSV per lap,
+so the run is on disk once. If recording is cut short, the lap in progress
+is kept as a partial lap. Recordings made with earlier versions also
+contain a session file with the whole run.
 
-- The session file covers the whole run, including incomplete laps.
 - Individual files have the car, track and lap number in their names.
   Lap 00 runs from the start of recording to the first finish-line
   crossing. This may be an out-lap or a standing start. The lap in

@@ -885,10 +885,11 @@ portas, um endereço inacessível ou um erro de escrita. A aplicação também g
 
 Cada gravação cria uma subpasta no espaço de trabalho com o nome base, a data e
 a hora. Se o nome já existir, o Studio acrescenta um número, por exemplo `_2`,
-para conservar ambas as gravações. Há dois tipos de ficheiros CSV.
+para conservar ambas as gravações. A pasta guarda um ficheiro CSV por volta,
+pelo que a série fica em disco uma única vez. Se a gravação for interrompida,
+a volta em curso é conservada como volta parcial. As gravações de versões
+anteriores incluem também um ficheiro da sessão com toda a série.
 
-- O ficheiro da sessão abrange toda a série de voltas, incluindo as voltas
-  incompletas.
 - Os ficheiros individuais indicam o carro, o circuito e o número da volta no
   nome. A volta 00 vai do início da captura à primeira passagem pela meta. Pode
   corresponder à saída das boxes ou à partida da grelha. A volta em curso ao
