@@ -9,9 +9,10 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
+from lfs_telemetry.studio import camera_director
 from lfs_telemetry.studio.camera_director import CameraDirector
 from lfs_telemetry.telemetry.protocol.packets import ISS_GAME, ISS_PAUSED, build_scc_packet
-from tests._fake_insim import FakeInSim, is_mci, is_npl, is_sta, until
+from tests._fake_insim import FakeInSim, is_mci, is_npl, is_pll, is_plp, is_sta, until
 from tests._wire import ISP
 from tests.studio import test_observer_tab as observer_fixtures
 from tests.test_observer_camera_access import _request
@@ -322,6 +323,150 @@ def test_stale_camera_never_restarts_or_retargets_a_new_owner():
     d.update(feed, {**snap, "camera_allowed": False}, state, 5)
     assert not d.status()["allowed"] and not d.status()["suggestions"]
     feed.request_camera.assert_called_once()
+
+
+def test_auto_survives_a_roster_change_but_not_a_pause_or_a_new_session():
+    d, feed, snap, state = CameraDirector(initial_tv=False), Mock(), _camera(), _frame()
+    state["battles"] = []
+    snap["camera_target"] = 1
+    d.update(feed, snap, state, 0)
+    assert d.command(feed, {"token": 23, "auto": True}, 0)
+    # A driver joining, leaving or returning from the garage renews the token.
+    snap["camera_token"] = 24
+    d.update(feed, snap, state, 0.1)
+    assert d.status()["auto"] and d.status()["token"] == 24
+    for tick in range(1, 11):
+        d.update(feed, snap, state, tick)
+    feed.request_camera.assert_called_once_with(24, 2, 255)
+    snap["camera_target"] = 2
+    d.update(feed, snap, state, 10.1)
+    assert d.status()["auto"] and not d.status()["pending"]
+    # Pausing hides the cars and still ends Auto.
+    d.update(feed, {**snap, "camera_allowed": False, "spectator_paused": True}, state, 10.2)
+    d.update(feed, {**snap, "camera_token": 25}, state, 10.3)
+    assert not d.status()["auto"]
+    assert d.command(feed, {"token": 25, "auto": True}, 10.3)
+    state["session"]["epoch"] = 2
+    d.update(feed, {**snap, "camera_token": 26}, state, 10.4)
+    assert not d.status()["auto"]
+
+
+def test_auto_bridges_the_gap_between_the_two_packets_of_a_roster_change():
+    d, feed, snap, state = CameraDirector(initial_tv=False), Mock(), _camera(), _frame()
+    state["battles"] = []
+    snap["camera_target"] = 1
+    d.update(feed, snap, state, 0)
+    assert d.command(feed, {"token": 23, "auto": True}, 0)
+    # IS_PLL and the IS_STA with the new player count arrive some 15 ms apart.
+    # A snapshot taken in between has no cars to offer.
+    gap = {**snap, "camera_allowed": False}
+    d.update(feed, {**gap, "camera_token": 24}, state, 0.1)
+    assert not d.status()["allowed"] and not d.status()["auto"]
+    d.interrupt(feed, gap, 0.2)
+    d.update(feed, {**snap, "camera_token": 25}, state, 0.3)
+    assert d.status()["auto"] and d.status()["token"] == 25
+    # Losing control for longer is not a roster change.
+    d.update(feed, {**gap, "camera_token": 26}, state, 0.4)
+    d.update(feed, {**snap, "camera_token": 27}, state, 1.0)
+    assert not d.status()["auto"]
+    assert d.command(feed, {"token": 27, "auto": True}, 1.0)
+    d.update(feed, {**gap, "camera_token": 28, "spectator_paused": True}, state, 1.1)
+    d.update(feed, {**snap, "camera_token": 29}, state, 1.2)
+    assert not d.status()["auto"]
+    feed.request_camera.assert_not_called()
+
+
+@pytest.mark.parametrize("leaver", [3, 4])
+def test_auto_continues_when_a_car_leaves_during_one_of_its_cuts(leaver):
+    """Either the requested car or the one on camera goes to the garage."""
+    d, feed, snap, state = CameraDirector(initial_tv=False), Mock(), _camera(), _frame()
+    d.update(feed, snap, state, 0)
+    assert d.command(feed, {"token": 23, "auto": True}, 0)
+    feed.request_camera.assert_called_once_with(23, 3, 255)
+    state["rows"] = [row for row in state["rows"] if row["plid"] != leaver]
+    if leaver == 4:
+        snap["camera_target"] = 1  # LFS shows another car by itself.
+    d.update(feed, snap, state, 0.1)
+    assert d.status()["auto"] and d.status()["pending"] is None
+    feed.cancel_camera.assert_called_once()
+    feed.request_camera.assert_called_once()
+
+
+async def test_auto_stays_on_while_the_car_on_air_visits_the_garage(tab, qapp):
+    def frame(target):
+        data = bytearray(is_sta(view_plid=target, in_game_cam=2, flags=ISS_GAME))
+        data[12] = 3
+        return bytes(data)
+
+    async with FakeInSim() as lfs:
+        tab.set_insim_target("127.0.0.1", lfs.port)
+        tab.set_camera_overlay(True)
+        conn = await lfs.connection(0)
+        await until(lambda: conn.isi is not None)
+        await conn.send(
+            frame(3),
+            *(is_npl(plid, ptype=4, ucid=plid, num_p=3) for plid in (3, 5, 7)),
+            is_mci(3, 5, 7),
+        )
+
+        def status():
+            qapp.processEvents()
+            return tab._camera.status()
+
+        await until(lambda: status()["auto"] and status()["target"] == 3)
+        # IS_PLP: the car on camera goes to the garage. LFS shows the next one.
+        await conn.send(is_plp(3), frame(5), is_mci(5, 7))
+        await until(lambda: status()["target"] == 5)
+        assert status()["auto"]
+        token = status()["token"]
+        # Its spontaneous IS_NPL on leaving the garage renews the roster.
+        await conn.send(is_npl(3, ptype=4, ucid=3, num_p=3), is_mci(5, 7, 3))
+        await until(lambda: status()["token"] != token)
+        assert status()["auto"] and status()["target"] == 5
+        tab.set_camera_overlay(False)
+
+
+@pytest.mark.parametrize("floating", [True, False])
+async def test_auto_stays_on_when_another_driver_leaves_the_race(tab, qapp, monkeypatch, floating):
+    """LFS reports the smaller grid in a second packet. No car is offered in between."""
+    monkeypatch.setattr(camera_director, "_GAP_S", 30.0)  # a slow machine is not the subject
+
+    def frame(players):
+        data = bytearray(is_sta(view_plid=3, in_game_cam=2, flags=ISS_GAME))
+        data[12] = players
+        return bytes(data)
+
+    async with FakeInSim() as lfs:
+        tab.set_insim_target("127.0.0.1", lfs.port)
+        if floating:
+            tab.set_camera_overlay(True)
+        else:
+            tab._serve.click()
+        conn = await lfs.connection(0)
+        await until(lambda: conn.isi is not None)
+        await conn.send(
+            frame(3),
+            *(is_npl(plid, ptype=4, ucid=plid, num_p=3) for plid in (3, 5, 7)),
+            is_mci(3, 5, 7),
+        )
+
+        def status():
+            qapp.processEvents()
+            return tab._camera.status()
+
+        await until(lambda: status()["allowed"] and status()["target"] == 3)
+        if not floating:
+            tab._host_camera._auto.click()
+        await until(lambda: status()["auto"])
+        await conn.send(is_pll(7), is_mci(3, 5))
+        await until(lambda: not status()["allowed"])
+        await conn.send(frame(2), is_mci(3, 5))
+        await until(lambda: status()["allowed"])
+        assert status()["auto"]
+        if floating:
+            tab.set_camera_overlay(False)
+        else:
+            tab._serve.click()
 
 
 def test_studio_overlay_checkbox_and_panel_close_are_independent_of_serving(

@@ -13,6 +13,11 @@ from .observer_spectator import SpectatorFeed
 _Row = dict[str, Any]
 _CONFIRM_S = 1.5
 _KEEP_VIEW = 255
+# Give LFS time to move on by itself when the car on camera leaves the track.
+_VACANT_S = 1.0
+# A driver joining or leaving reaches InSim as two packets some 15 ms apart.
+# A snapshot taken in between offers no cars at all.
+_GAP_S = 0.5
 
 
 def visible_driver(row: _Row) -> bool:
@@ -94,16 +99,33 @@ class CameraDirector:
         self._initial_auto = initial_auto
         self._last_update = -math.inf
         self._seen: tuple[int | None, int | None] = (None, None)
+        self._vacant_at: float | None = None
+        self._resume: tuple[float, tuple[Any, ...] | None] | None = None
         self._hud = ""
         self._pending: tuple[int, int, float] | None = None
+
+    def interrupt(self, feed: SpectatorFeed | None, snap: _Row, now: float) -> None:
+        """LFS offers no camera for now. Auto only survives the gap of a roster change.
+
+        Pausing ends Auto at once, and so does any longer loss of control.
+        """
+        resume = self._resume
+        if snap.get("spectator_paused"):
+            resume = None
+        elif self._auto:
+            resume = now + _GAP_S, self._session
+        self.stop(feed)
+        self._resume = resume
 
     def stop(self, feed: SpectatorFeed | None) -> None:
         if feed is not None and self._pending:
             feed.cancel_camera()
         self._pending = None
         self._auto = False
+        self._resume = None
         self._token = None
         self._seen = (None, None)
+        self._vacant_at = None
         self._hud = ""
         self._leader = None
         self._ahead = self._behind = None
@@ -256,10 +278,14 @@ class CameraDirector:
         return True
 
     def _automatic(self, feed: SpectatorFeed, now: float, *, immediate: bool = False) -> None:
-        if self._auto and not self._pending:
-            target = self._plan.select(self._seen[0], now, immediate=immediate)
-            if target is not None:
-                self._cut(feed, target, _KEEP_VIEW, now)
+        if not self._auto or self._pending:
+            return
+        vacant = self._seen[0] is None
+        if vacant and (self._vacant_at is None or now - self._vacant_at < _VACANT_S):
+            return
+        target = self._plan.select(self._seen[0], now, immediate=immediate or vacant)
+        if target is not None:
+            self._cut(feed, target, _KEEP_VIEW, now)
 
     def command(self, feed: SpectatorFeed, cmd: _Row, now: float) -> bool:
         if (
@@ -311,13 +337,21 @@ class CameraDirector:
     def update(self, feed: SpectatorFeed, snap: _Row, state: _Row, now: float) -> None:
         token = snap.get("camera_token")
         if not state["live"] or not snap.get("camera_allowed") or type(token) is not int:
-            self.stop(feed)
+            self.interrupt(feed, snap, now)
             return
-        if token != self._token or now - self._last_update > _CONFIRM_S:
-            self.stop(feed)
-            self._token = token
         session = state["session"]
         identity = (session.get("track"), session.get("epoch"), session.get("replay"))
+        stale = now - self._last_update > _CONFIRM_S
+        if token != self._token or stale:
+            # A driver joining, leaving or returning from the garage renews
+            # the token. Auto keeps directing the same session, but no shot
+            # or request made for the previous roster carries over.
+            directing = self._auto and not stale and identity == self._session
+            if self._resume and now < self._resume[0] and identity == self._resume[1]:
+                directing = True
+            self.stop(feed)
+            self._token = token
+            self._auto = directing
         playhead = session.get("replay_ms")
         rewound = (
             playhead is not None and self._replay_ms is not None and playhead < self._replay_ms
@@ -337,22 +371,42 @@ class CameraDirector:
         self._navigation(snap.get("camera_target"), state["session"]["mode"] == "race")
         self._suggestions(state, now)
         seen = snap.get("camera_target"), snap.get("camera_view")
+        # TAB/V in the game always wins, even while the shot is held. LFS
+        # itself moves the camera when the car on it leaves the track. Only
+        # a new view, or another driver while the previous one is still
+        # available, is the user's choice.
+        manual = (
+            seen != self._seen
+            and self._seen[1] is not None
+            and (seen[1] != self._seen[1] or self._seen[0] in self._rows)
+        )
         if self._pending:
             plid, view, sent = self._pending
             if seen[0] == plid and (
                 view == seen[1] or (view == _KEEP_VIEW and seen[1] == self._seen[1])
             ):
                 self._pending = None
-            elif seen != self._seen or now - sent > _CONFIRM_S or plid not in self._rows:
+            elif manual or now - sent > _CONFIRM_S:
                 feed.cancel_camera()
                 self._pending = None
                 self._auto = False
                 if seen == self._seen:
                     self._failed_until = now + 2.5
-        elif seen != self._seen:
-            # TAB/V in the game always wins, even while the shot is held.
+            elif seen != self._seen or plid not in self._rows:
+                # The car on camera or the requested one has left. InSim
+                # discards a request made for the previous shot. Auto
+                # chooses again from the cars still on track.
+                feed.cancel_camera()
+                self._pending = None
+                if seen == self._seen:
+                    self._failed_until = now + 2.5
+        elif manual:
             self._auto = False
         self._seen = seen
+        if seen[0] is not None:
+            self._vacant_at = None
+        elif self._vacant_at is None:
+            self._vacant_at = now
         # Wait for the current car. Never select a different driver on startup.
         if self._initial_auto and seen[0] in self._rows and seen[1] is not None:
             self._initial_auto = False

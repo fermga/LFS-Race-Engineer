@@ -318,3 +318,34 @@ def test_opening_timed_laps_use_progress_without_inventing_a_gain(mode):
     session.start()
     assert session.cuts == [(0, 3)]
     assert [s["kind"] for s in session.director.status()["suggestions"]] == ["pit"]
+
+
+def test_auto_keeps_directing_when_the_car_on_air_goes_to_the_garage():
+    session = _Session()
+    session.start()
+    session.frame(1)
+    assert session.cuts == [(0, 1)]
+    # IS_PLP takes the car off the track. LFS shows another one by itself.
+    del session.rows[0]
+    session.snap["camera_target"] = 2
+    session.frame(2)
+    assert session.director.status()["auto"]
+    session.seconds(12)
+    assert session.cuts == [(0, 1), (11, 3)] and session.director.status()["auto"]
+    # TAB in the game still takes over while the previous car stays on track.
+    session.snap["camera_target"] = 4
+    session.frame(13)
+    assert not session.director.status()["auto"]
+
+
+def test_auto_picks_a_car_when_lfs_shows_none_after_one_leaves():
+    session = _Session()
+    session.start()
+    session.frame(1)
+    del session.rows[0]
+    session.snap["camera_target"] = None
+    session.frame(2)
+    assert session.cuts == [(0, 1)] and session.director.status()["auto"]
+    session.seconds(4)
+    assert session.cuts == [(0, 1), (3, 2)]
+    assert session.director.status()["auto"] and not session.director.status()["pending"]

@@ -1919,7 +1919,7 @@ class ObserverTab(QWidget):
         if not host_control and not self._host_camera.isHidden():
             self._host_camera.update_state({})
             if not self._panel:
-                self._camera.stop(self._direct)
+                self._camera.interrupt(self._direct, snap, time.monotonic())
         try:
             replay = None
             if self._direct:

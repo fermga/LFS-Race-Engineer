@@ -5,6 +5,9 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- Spectator Auto stays on when the driver on camera goes to the garage or
+  leaves the race, and when another driver joins or returns to the track.
+  It moves to another car by itself. Manual changes and pausing still stop it.
 - Enable optional button clicks independently in Studio on Windows and
   in each Observer browser. Both start muted. Clicks stay on the device.
 - Toggle Studio full screen with **View → Full screen** or F11. Press Esc
