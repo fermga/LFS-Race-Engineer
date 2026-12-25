@@ -27,13 +27,13 @@ def test_dial_tracks_only_the_observed_car_and_suppresses_redundant_paints():
     _run_page_script(
         _DRIVER_DOM
         + r"""
-const offsets=[],paints=[],angles=[],lamps=[],labels=[];
+const offsets=[],paints=[],angles=[],lamps=[],labels=[],letters=new Set();
 let frames=0;
 const g=new Proxy({
   clearRect(){ frames++; }, translate(x,y){offsets.push([x,y])},
   rotate(a){ angles.push(a) }, fill(){paints.push(this.fillStyle)},
   stroke(){ if(this.lineWidth===10) lamps.push(this.strokeStyle) },
-  measureText(){return {width:25}}, fillText(t){labels.push(t)}
+  measureText(){return {width:25}}, fillText(t){labels.push(t); letters.add(this.font)}
 },{get:(obj,key)=>obj[key]??(()=>{})});
 $("radar-dial").getContext=()=>g;
 workspace={dataset:{view:"driver"}};
@@ -49,6 +49,7 @@ assert.ok(Math.abs(angles.at(-3)+Math.PI/6)<1e-8);
 assert.deepEqual(lamps,["#ffdc3c","#ff5050"]);
 assert.ok(paints.includes("#82d8ff") && paints.includes("#ffdc3c"));
 assert.deepEqual(labels,["32 m"]);
+assert.ok([...letters].every(font => font.includes('"Race Engineer Display"')));
 followed=slots.A=driverRef(state,rows[1]);
 drawDriver(JSON.parse(JSON.stringify(state)));
 assert.equal(frames,1);

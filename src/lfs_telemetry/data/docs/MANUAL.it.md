@@ -949,8 +949,7 @@ seguenti riguardano i 17 livelli per la guida.
 1. In **Livelli** seleziona un nome per leggere la descrizione e provare le
    impostazioni nell’**Anteprima con dati di esempio**. Selezionare il nome non
    modifica la finestra in diretta.
-2. Spunta la casella per mostrare un livello. Se spunti **Bandiere**, il livello
-   conta anche senza bandiere attive. **Seleziona tutto** attiva i 17
+2. Spunta la casella per mostrare un livello. **Seleziona tutto** attiva i 17
    livelli di guida. **Deseleziona tutto** nasconde le finestre. Con
    **Ripristina selezione** recuperi la selezione precedente anche dopo il
    riavvio di Studio.
@@ -1005,7 +1004,7 @@ velocità. A velocità molto basse potresti vedere solo la distanza.
 
 | Livello | Come leggerlo |
 | --- | --- |
-| **Bandiere** | La bandiera blu del pilota osservato compare a sinistra. La gialla compare a destra quando LFS segnala un’auto lenta o ferma. Possono apparire insieme. Il livello scompare quando non ci sono più bandiere. |
+| **Bandiere** | Due spie che restano al loro posto finché la casella è spuntata. La blu, a sinistra, si accende con la bandiera blu del pilota osservato. La gialla, a destra, si accende quando LFS segnala un’auto lenta o ferma. Possono essere accese insieme. |
 | **Limitatore box** | Resta visibile finché la casella è spuntata. In pista, con il limitatore disattivato, mostra solo **LIMITATORE OFF** e il limite di velocità impostato per la corsia box. In corsia box o con il limitatore attivo mostra anche la tua velocità e la differenza rispetto al limite e segnala l’eccesso di velocità. Le spie laterali lampeggiano con il limitatore attivo. |
 | **Radar** | Vista a 360° delle auto vicine. La tua auto azzurra punta verso l’alto. Il muso e i finestrini indicano l’orientamento di ogni rivale. |
 | **Traffico in pista** | La tua riga azzurra resta al centro. Sopra vedi fino a tre auto che ti precedono e sotto fino a tre che ti seguono. Le più vicine sono accanto alla tua riga. La colonna sinistra mostra i metri lungo il tracciato. In gara quella destra indica la posizione. |
@@ -1014,8 +1013,8 @@ velocità. A velocità molto basse potresti vedere solo la distanza.
 Quando viene mostrata la differenza, l’indicatore è verde se sei almeno
 1 km/h sotto il limite, rosso se lo superi di oltre 1 km/h e giallo tra
 le due soglie. Rispetta il limite effettivo anche se l’indicatore è ancora
-giallo. Se si perde il segnale, **Bandiere** scompare e gli altri pannelli
-si attenuano, anche in VR.
+giallo. Se si perde il segnale, le spie di **Bandiere** si spengono e tutti i
+pannelli si attenuano, anche in VR.
 
 ### 10.2. Disporre le finestre
 
@@ -1026,26 +1025,21 @@ si attenuano, anche in VR.
   dimensioni già salvate.
 - Trascina una finestra per spostarla. Trascina l’angolo inferiore destro per
   ridimensionarla. Il contenuto si adatta allo spazio disponibile.
-- Sblocca l’overlay e trascina **Limitatore box** direttamente, come gli
-  altri pannelli fissi. Solo **Bandiere** usa un esempio per il posizionamento.
-  Se spunti la casella prima della registrazione, l’esempio si apre sul
-  desktop. Puoi anche selezionare il livello e fare clic su *Posiziona sullo
-  schermo* senza spuntarlo. Sposta o ridimensiona l’esempio, poi fai clic su
-  *Termina posizionamento*. Studio salva la disposizione. Anche cambiare
-  livello, uscire da Studio o ricevere una bandiera conclude il posizionamento.
-  L’esempio non appare in VR. Lascia la casella spuntata per ricevere gli
-  avvisi in diretta.
+- Puoi disporre qualsiasi livello prima di avviare la registrazione, anche
+  **Bandiere**. Sblocca l’overlay e trascina la finestra. Finché non arrivano
+  dati, la finestra è attenuata e mostra **NESSUN DATO**.
 - In fondo a **Overlay** spunta **Blocca overlay (i clic passano al gioco)** per
   fare in modo che i clic raggiungano LFS. Togli la spunta per spostare o
   ridimensionare le finestre. LFS mantiene il controllo della tastiera.
 
-Se i dati smettono di arrivare per circa 1,5 s, le finestre che restano visibili
-si attenuano e mostrano **NESSUN DATO**. Verifica che la registrazione sia in
-corso e che LFS invii la telemetria.
+Se i dati smettono di arrivare per circa 1,5 s, le finestre si attenuano e
+mostrano **NESSUN DATO**. Verifica che la registrazione sia in corso e che LFS
+invii la telemetria.
 
-I valori grandi usano Oxanium, incluso nell’applicazione. Etichette, unità,
-tempi e tabelle usano Segoe UI. Se Oxanium non è disponibile anche i valori
-grandi usano Segoe UI.
+Le finestre usano lettere disegnate per questa applicazione nello stile di
+quelle che LFS mostra durante la guida. In **Info sessione** i tuoi tre tempi
+sul giro usano le cifre di un cronometro. I caratteri che mancano in questi
+font, come quelli cinesi, usano un font di sistema.
 
 ### 10.3. Regolare un livello
 
@@ -2533,12 +2527,13 @@ cambia la lingua al riavvio.
 
 ### 14.3. Personalizzazione
 
-In **Personalizzazione → Tema** puoi scegliere fra dodici temi.
+In **Personalizzazione → Tema** puoi scegliere fra tredici temi.
 Il tema predefinito è **LFS Race Engineer**. Puoi anche scegliere
 **Aurora**, **Anni 90**, **Monoposto**, **Rally**, **Smeraldo**, **Neon**,
-**Grafite**, **Carbonio**, **Disegno tecnico**, **Alta tensione** o **CESAV**.
-Per ogni tema puoi passare da **Scuro** a **Chiaro** e viceversa.
-Studio applica subito le modifiche e ricorda le tue scelte.
+**Grafite**, **Carbonio**, **Disegno tecnico**, **Alta tensione**, **CESAV**
+o **LFS**, che riprende il nero, il blu e l’oro del logo del gioco e le
+lettere dell’overlay. Per ogni tema puoi passare da **Scuro** a **Chiaro** e
+viceversa. Studio applica subito le modifiche e ricorda le tue scelte.
 
 La pagina Osservatore adotta il tema e la modalità chiara o scura di
 Studio senza dover ricaricare la pagina. La tua immagine resta in Studio.
@@ -2554,7 +2549,7 @@ tempi più veloci o più lenti e degli avvisi, mantengono la tonalità e
 regolano solo la luminosità. **Ricomincia da questo tema** ripristina i
 colori e i caratteri del tema scelto. Con **Salva file del tema…** e
 **Apri file del tema…** puoi condividere un tema. Il file contiene solo
-colori e nomi di caratteri. I dodici temi integrati restano disponibili. Se
+colori e nomi di caratteri. I tredici temi integrati restano disponibili. Se
 ne scegli uno, o passi da **Scuro** a **Chiaro**, il tuo tema personalizzato
 resta salvato per dopo. Anche la pagina Osservatore adotta il tuo tema
 personalizzato.
@@ -2740,7 +2735,7 @@ personali o indirizzi di rete.
 | Il confronto usa un altro giro | C’è un riferimento fisso per questa auto e questo circuito | Cerca la stella nell’elenco e verifica il [riferimento](#4-scegliere-i-giri-e-fissare-un-riferimento). |
 | Il numero di giri varia tra le pagine | Il riferimento può essere fuori dalla selezione e alcuni giri non sono validi per i migliori tempi | Controlla caselle, tipi di file e avanzamento del caricamento. |
 | Vedi i dati in diretta ma non vengono salvati CSV | Era attiva la modalità Solo overlay | Ferma la registrazione, deseleziona **Solo overlay (senza registrare CSV)** e riparti. I giri precedenti non sono stati registrati. |
-| Un livello attivo scompare durante la guida | Solo **Bandiere** scompare quando non ci sono bandiere attive | Controlla l’anteprima e le condizioni di visualizzazione del [livello](#10-scheda-overlay). |
+| Le spie di **Bandiere** restano spente | Non ci sono bandiere in quel momento o la connessione InSim è caduta | Seleziona il livello per vedere entrambe le spie accese nell’anteprima, poi controlla la [spia di connessione](#92-spia-di-connessione). |
 | L’Osservatore si apre ma i dati non si aggiornano | La pagina è disponibile ma non riceve nuovi tempi | Controlla la connessione InSim. Se registri, verifica anche i campioni in arrivo. Su un altro schermo controlla anche indirizzo e porta visualizzati. |
 | Mancano le differenze di settore | Manca un tempo di settore o i giri non coincidono | Controlla il [riferimento della sessione](#124-confrontare-i-settori-in-diretta). In gara attendi il passaggio delle due auto allo stesso intermedio nello stesso giro. |
 | Sono scomparse la media del passo e le variazioni di temperatura delle gomme | Un passaggio ai box, un cambio pilota o un’interruzione dei dati ha spezzato la sequenza | Controlla il [pannello del pilota](#123-pannello-del-pilota-osservato). Attendi due letture consecutive sul traguardo per la variazione di temperatura e tre giri cronometrati consecutivi per la media. |

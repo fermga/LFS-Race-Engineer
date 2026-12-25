@@ -254,7 +254,7 @@ BROADCAST_STYLE = r"""
   #bc-range { width:100%; accent-color:var(--accent); cursor:pointer; margin:0; min-height:26px; }
   #bc-range:disabled { cursor:default; }
   #bc-times { display:flex; gap:10px; align-items:center; white-space:nowrap; }
-  #bc-clock { font:600 14px var(--figures); color:var(--me); }
+  #bc-clock { font:600 14px var(--clock-font); color:var(--me); }
   #bc-transport #bc-now { color:var(--good); border-color:currentColor; font:700 12px var(--font);
     text-transform:uppercase; }
   #bc-transport #bc-now:disabled { opacity:1; background:var(--panel); border-color:transparent; }

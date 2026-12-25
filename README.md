@@ -31,7 +31,7 @@ and restart to switch. **Shift+F1** opens the user manual in the active
 language. **F1** opens the channel guide with units and reading tips.
 
 Open [Personalization](src/lfs_telemetry/data/docs/MANUAL.en.md#143-personalization)
-to choose one of twelve Studio skins, switch between light and dark modes
+to choose one of thirteen Studio skins, switch between light and dark modes
 or replace the Live for Speed logo on the menu bar with your own image.
 Observer picks up skin and mode changes without a refresh. Your image
 stays in Studio.
@@ -354,16 +354,15 @@ Use *Select all* or *Deselect all*, then *Restore selection* to return to
 your previous layers, even after restarting Studio. Set *Background opacity*
 to 0% to see the figures and symbols without the panel background.
 
-Unlock the overlay and drag *Pit limiter* directly, like any other
-fixed panel. Only *Flags* uses a floating sample for positioning.
-Select *Flags* and choose *Position on screen*. Drag the sample, then
-choose *Finish positioning*. Tick the layer to receive live flags.
+You can place any window before starting a capture. Until data arrive, it
+is dimmed and shows *NO DATA*. The windows use letters drawn for this
+application in the style of those LFS shows while you drive.
 
 | Group | Driver's guide |
 | --- | --- |
 | Timing | *Delta bar* and *Speed delta* compare your current position with your best lap in the live session. *Session info* switches between a compact view and standings. *Gap ahead* and *Gap behind* refer to the cars next to you in the standings. |
 | Car | Read gear, RPM, speed, fuel percentage, estimated laps of fuel, grip and acceleration. *Grip* shows how much of each tyre's contact patch still grips. Separate lamps signal lock-up, wheelspin and sideways sliding. Several can light together. |
-| Race | *Radar* covers 360° around the car. *Track traffic* and *Track map* help you find clear track. *Flags* appears during blue or yellow flags. *Pit limiter* stays visible while ticked. On track with the limiter off, it shows only *PIT LIMITER OFF* and the pit speed limit. In the pit lane or with the limiter on it adds your speed, the difference and a warning if you are too fast. |
+| Race | *Radar* covers 360° around the car. *Track traffic* and *Track map* help you find clear track. *Flags* has two pilot lamps that light up during blue and yellow flags. *Pit limiter* stays visible while ticked. On track with the limiter off, it shows only *PIT LIMITER OFF* and the pit speed limit. In the pit lane or with the limiter on it adds your speed, the difference and a warning if you are too fast. |
 
 ### Track map and traffic
 
@@ -506,7 +505,7 @@ video. Use *Monitor → Layers* for the driver name and optional alerts.
 | Green light but no samples | Green confirms InSim. Check the camera view, the two UDP ports and `OutSim Opts 1ff`, then drive above 3 m/s. Close any other program using the same port or set up forwarding. |
 | No wheel data or distance comparison | Check `OutSim Opts 1ff` in LFS and the packet layout expected by the capture. The basic 64-byte packet lacks wheel data, driver inputs, steering torque and lap distance. Use time for files without distance. |
 | Missing laps | Check the workspace path and the search filter. Refresh with **F5**. Check that overlay-only mode was off while recording. A graph export is a report, separate from a capture. |
-| Empty live view | Start capture, ensure the car is moving and check the capture log. Try the overlay with *Gear* and *Speed*. *Flags* only appears when LFS raises a blue or yellow flag. |
+| Empty live view | Start capture, ensure the car is moving and check the capture log. Try the overlay with *Gear* and *Speed*. The *Flags* lamps only light up when LFS raises a blue or yellow flag. |
 | Missing times or gaps in Observer | Check the [reference for this session](src/lfs_telemetry/data/docs/MANUAL.en.md#124-comparing-sectors-live). After a driver change or pit visit, allow three consecutive timed laps for the pace average. |
 | Window layout changes after an update | On the first start with the previous split map layout, Studio keeps the window geometry and capture log visibility and opens the map on the right. Use *View → Reset Layout* to restore the current defaults. |
 | Studio exits unexpectedly | Check *Help → About* if the window opens. See `logs\studio.log` and, for native crashes, `logs\studio-crash.log` in the [data folder](#where-things-are-stored). Note the build and last action. Remove private details before sharing an excerpt. |
@@ -903,7 +902,7 @@ requirements/
 | `telemetry` | Packet formats and InSim client in `protocol`, track geometry in `track`, lap and stint analysis, comparison, sectors and channels. |
 | `studio` | PySide6 interface. Widgets include analysis pages, dialogs and overlay modules. Charts use pyqtgraph. Models handle indexing, selection and loading. The VR mirror uses SteamVR. |
 | `app` | Shared capture runner, loaded laps and observer server and web page. |
-| `data` | Bundled track tables and manifest, pictures, configuration examples, user manuals in all nine languages and the Oxanium font. |
+| `data` | Bundled track tables and manifest, pictures, configuration examples, user manuals in all nine languages and the typefaces. |
 | `lfs_config.py`, `lfs_paths.py` | Manual connection instructions and application settings. |
 | `user_dirs.py`, `app_paths.py` | User profile and package resources respectively. |
 | `tests`, `assets` | Automated tests, two synthetic laps and the icon. |
@@ -947,6 +946,7 @@ repository root.
 | `tools/colour_palette.py` | a palette file such as `tools/palettes/map_arrows.json` | the pairs of colours that look most alike, also to colour-blind readers, and with `--tune` the tones that keep them furthest apart |
 | `tools/full_lap_plots.py` | one lap CSV | nine PNG plots in the folder given |
 | `tools/full_lap_report.py` | one lap CSV | a Markdown report and a JSON file with the range of every channel |
+| `tools/race_fonts.py` | nothing: the letters are drawn in the script, which needs fonttools and skia-pathops | the two typefaces of the overlay and the LFS skin, in the folder given |
 | `tools/synth_stint_v2.py` | a track table and a car code | synthetic laps as capture files (the two in `assets/` were made with it) |
 | `tools/vulture_allowlist.py` | nothing: vulture reads it next to the sources | the names vulture would report as unused although something it cannot see uses them, each with its reason |
 <!-- END scripts -->

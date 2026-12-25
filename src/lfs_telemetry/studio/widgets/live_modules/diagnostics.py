@@ -10,12 +10,11 @@ from typing import Any
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (
     QColor,
-    QFont,
     QFontMetricsF,
     QLinearGradient,
     QPainter,
-    QPainterPath,
     QPen,
+    QRadialGradient,
 )
 
 from ....lfs_paths import settings_float
@@ -30,6 +29,7 @@ from ...theme import (
     OVERLAY_GOOD,
     OVERLAY_INK,
     OVERLAY_LINE,
+    OVERLAY_METAL,
     OVERLAY_PAST,
     OVERLAY_TEXT,
 )
@@ -41,6 +41,7 @@ from ._base import (
     NOTE_PT,
     PAD,
     _LiveModuleWindow,
+    fit_width,
 )
 
 _CENTRE = int(Qt.AlignmentFlag.AlignCenter)
@@ -70,12 +71,10 @@ _LEVEL_FIRM = 1
 _LEVEL_HARD = 2
 
 
-def _fit_label(font: QFont, text: str, width: float) -> QFont:
-    """Keep translated labels on one line even with a wider fallback font."""
-    advance = QFontMetricsF(font).horizontalAdvance(text)
-    if advance > width:
-        font.setStretch(max(1, int(100 * width / advance)))
-    return font
+def _faded(colour: QColor, alpha: int) -> QColor:
+    out = QColor(colour)
+    out.setAlpha(alpha)
+    return out
 
 
 def clip_to_circle(x: float, y: float, radius: float) -> tuple[float, float]:
@@ -94,7 +93,10 @@ def clip_to_circle(x: float, y: float, radius: float) -> tuple[float, float]:
 
 
 class FlagsWindow(_LiveModuleWindow):
-    """Independent flag lights, blue on the left and yellow on the right."""
+    """Two pilot lamps, as on a control panel: blue on the left, yellow on the right.
+
+    They stay in place, dark, and light up while their flag is out.
+    """
 
     MODULE_ID = "flags"
 
@@ -111,71 +113,55 @@ class FlagsWindow(_LiveModuleWindow):
             opacity=opacity,
         )
 
-    @staticmethod
-    def raised_flags(snap: Mapping[str, Any]) -> tuple[bool, bool]:
-        """Read the same pair for window visibility and painting."""
+    def _build_view(self) -> tuple[bool, bool]:
+        """(blue, yellow). Both go out when the race data are lost."""
+        snap = self._snap
         traffic = snap.get("traffic")
-        if not isinstance(traffic, Mapping):
+        lost = snap.get("insim_connected") is False or snap.get("capture_ended")
+        if lost or not isinstance(traffic, Mapping):
             return False, False
         return bool(traffic.get("blue_flag")), bool(traffic.get("yellow_flag"))
 
-    def _build_view(self) -> tuple[bool, bool]:
-        return self.raised_flags(self._snap)
-
-    def _card_rect(self) -> QRectF:
-        rect = super()._card_rect()
-        stale, (blue, yellow) = self._shown_state or self._state_now()
-        if stale or (blue and yellow):
-            return rect
-        if blue:
-            rect.setRight(rect.center().x())
-        elif yellow:
-            rect.setLeft(rect.center().x())
-        else:
-            return QRectF()
-        return rect
-
     def _paint_content(self, p: QPainter, view: tuple[bool, bool]) -> None:
-        m = self._px(6)
-        width = self.width() / 2
-        for column, colour in enumerate((OVERLAY_BLUE_FLAG, OVERLAY_CAUTION)):
-            if not view[column]:
-                continue
-            rect = QRectF(column * width + m, m, width - 2 * m, self.height() - 2 * m)
-            p.setPen(QPen(colour, max(1.0, self._px(1.6))))
-            back = QLinearGradient(rect.topLeft(), rect.bottomLeft())
-            back.setColorAt(0, self._surface(colour.darker(420)))
-            back.setColorAt(0.55, self._surface(OVERLAY_INK))
-            back.setColorAt(1, self._surface(colour.darker(300)))
-            p.setBrush(back)
-            p.drawRoundedRect(rect, m, m)
-            self._flag(p, rect.center(), colour)
-        if self._example and self.isVisible():
-            self._paint_badge(p, tr("SAMPLE"), at_top=True)
+        blue, yellow = view
+        self._paint_lamp(p, -45, OVERLAY_BLUE_FLAG, blue)
+        self._paint_lamp(p, 45, OVERLAY_CAUTION, yellow)
 
-    def _flag(self, p: QPainter, centre: QPointF, colour: QColor) -> None:
-        """A forward-leaning pole and a folded cloth, in design coordinates."""
+    def _paint_lamp(self, p: QPainter, x: float, colour: QColor, lit: bool) -> None:
+        """A domed lens in a metal ring, *x* from the centre in design coordinates."""
         p.save()
-        p.translate(centre)
-        scale = self._unit() * 1.1
-        p.scale(scale, scale)
-        flag = QPainterPath(QPointF(-18, -19))
-        flag.cubicTo(1, -30, 8, -8, 28, -20)
-        flag.lineTo(22, 7)
-        flag.cubicTo(3, 19, -6, -2, -24, 8)
-        flag.closeSubpath()
-        # Keep the middle at the exact warning colour. Only shade the folds.
-        fabric = QLinearGradient(-18, -19, 26, -9)
-        fabric.setColorAt(0, colour.lighter(124))
-        fabric.setColorAt(0.18, colour)
-        fabric.setColorAt(0.53, colour)
-        fabric.setColorAt(0.76, colour.darker(135))
-        fabric.setColorAt(1, colour.lighter(115))
-        p.fillPath(flag, fabric)
-        pole = QPen(OVERLAY_TEXT, 3.6)
-        pole.setCapStyle(Qt.PenCapStyle.RoundCap)
-        p.setPen(pole)
-        p.drawLine(QPointF(-17.4, -22), QPointF(-27.6, 24))
+        p.translate(self.width() / 2, self.height() / 2)
+        p.scale(self._unit(), self._unit())
+        p.translate(x, 0)
+        middle = QPointF()
+        if lit:
+            glow = QRadialGradient(middle, 42)
+            glow.setStops([(at, _faded(colour, a)) for at, a in ((0.64, 170), (0.82, 56), (1, 0))])
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(glow)
+            p.drawEllipse(middle, 42, 42)
+        ring = QLinearGradient(-18, -22, 18, 22)
+        ring.setStops([(at, OVERLAY_METAL.darker(f)) for at, f in ((0, 100), (0.5, 205), (1, 480))])
+        p.setPen(QPen(OVERLAY_INK, 1.5))
+        p.setBrush(ring)
+        p.drawEllipse(middle, 28, 28)
+        lens = QRadialGradient(middle, 23, QPointF(0, -7))
+        if lit:
+            # Most of the lens keeps the exact warning colour.
+            lens.setStops(
+                [(0, colour.lighter(150)), (0.4, colour), (0.8, colour), (1, colour.darker(130))]
+            )
+        else:
+            lens.setStops([(0, colour.darker(260)), (1, colour.darker(560))])
+        p.setBrush(lens)
+        p.drawEllipse(middle, 23, 23)
+        shine = QLinearGradient(0, -19, 0, -4)
+        shine.setStops(
+            [(0, _faded(OVERLAY_METAL, 190 if lit else 80)), (1, _faded(OVERLAY_METAL, 0))]
+        )
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(shine)
+        p.drawEllipse(QPointF(0, -11.5), 13, 7.5)
         p.restore()
 
 
@@ -282,7 +268,7 @@ class PitLimiterWindow(_LiveModuleWindow):
         p.setBrush(warning if active else self._inset())
         p.drawRoundedRect(band, radius, radius)
         label = tr("PIT LIMITER") if active else tr("PIT LIMITER OFF")
-        font = _fit_label(self._font(NOTE_PT + 1), label, band.width() - m)
+        font = fit_width(self._font(NOTE_PT + 1), label, band.width() - m)
         if active:
             p.setPen(QPen(OVERLAY_INK))
             p.setFont(font)
@@ -301,7 +287,7 @@ class PitLimiterWindow(_LiveModuleWindow):
                 QRectF(row.left(), row.top(), centre - row.left(), row.height()),
                 _RIGHT,
                 label,
-                self._font(NOTE_PT, QFont.Weight.DemiBold),
+                self._font(NOTE_PT),
                 OVERLAY_CAPTION,
             )
             self._draw_value(
@@ -337,7 +323,7 @@ class PitLimiterWindow(_LiveModuleWindow):
             unit_pt=NOTE_PT - 1.0,
         )
         speeds = row.adjusted(divider - row.left() + self._px(5), 0, 0, 0)
-        font = _fit_label(self._font(NOTE_PT), "888 / 888", speeds.width())
+        font = fit_width(self._font(NOTE_PT), "888 / 888", speeds.width())
         self._draw_text(p, speeds, _CENTRE, speed_txt, font, OVERLAY_CAPTION)
 
 
@@ -445,7 +431,7 @@ class GMeterWindow(_LiveModuleWindow):
             font = self._caption_font()
             font.setPointSizeF(max(6.0, font.pointSizeF()))
             if g == n:
-                font = _fit_label(font, label, per_g - gap)
+                font = fit_width(font, label, per_g - gap)
             metrics = QFontMetricsF(font)
             width, height = metrics.horizontalAdvance(label), metrics.height()
             # A fractional limit can be very close to the last whole ring.

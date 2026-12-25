@@ -33,6 +33,7 @@ _ORIGIN = f"https://{_HOST}"
 # These addresses occur only in simulated tunnel headers and SDP. All sockets are local.
 _PEER = "8.8.8.8"
 _OTHER = "1.1.1.1"
+_TYPEFACES = ("Oxanium.ttf", "RaceEngineerDisplay.ttf", "RaceEngineerClock.ttf")
 _REQUEST = {"action": "request"}
 _CHECK = {"action": "check"}
 _STATE = {"live": True, "me": None, "rows": [{"name": "Test Driver", "plid": 3}]}
@@ -232,7 +233,7 @@ def test_previews_and_two_guests_only_the_one_approved_in_studio_gets_timing(inv
     for cmd in (_REQUEST, _CHECK):
         status, _, reply = room.call("pair", cmd, cookie=first)
         assert status == 200 and json.loads(reply) == {"code": a, "expires": 120}
-    for path in ("state.json", "events.json", "track.json", "strings.json", "Oxanium.ttf"):
+    for path in ("state.json", "events.json", "track.json", "strings.json", *_TYPEFACES):
         assert room.call(path, cookie=second)[0] == 403
     for action in ("request", "check", "approve"):
         assert room.call("pair", {"action": action, "code": b}, cookie=second)[0] == 403
@@ -244,7 +245,7 @@ def test_previews_and_two_guests_only_the_one_approved_in_studio_gets_timing(inv
         assert room.call(cookie=stale)[0] == 403
         assert room.call("state.json", cookie=stale)[0] == 403
     page = room.page(cookie)
-    assert "'./Oxanium.ttf'" in page and "Solicitar acceso" not in page
+    assert all(f"'./{name}'" in page for name in _TYPEFACES) and "Solicitar acceso" not in page
     flags = json.loads(re.search(r"globalThis.LFS_REMOTE = (.*?);", page)[1])
     assert flags["engineer"] and not flags["audio"] and not flags["video"]
     assert room.call("pair", _REQUEST, cookie=cookie)[0] == 403
@@ -317,8 +318,9 @@ def test_remote_access_defaults_to_read_only_even_with_a_valid_local_camera_gran
     }.items():
         status, _, body = room.call(path, cookie=cookie)
         assert status == 200 and json.loads(body) == expected
-    status, headers, body = room.call("Oxanium.ttf", cookie=cookie)
-    assert status == 200 and headers["content-type"] == "font/ttf" and body
+    for name in _TYPEFACES:
+        status, headers, body = room.call(name, cookie=cookie)
+        assert status == 200 and headers["content-type"] == "font/ttf" and body
     auth = {"Authorization": "Bearer " + secret}
     for path in (
         "camera",
@@ -329,6 +331,9 @@ def test_remote_access_defaults_to_read_only_even_with_a_valid_local_camera_gran
         "pair",
         "state.json?x",
         "index.html",
+        # Next to the typefaces and above them: no other file of the program.
+        "OFL.txt",
+        "../docs/MANUAL.en.md",
     ):
         assert room.call(path, cookie=cookie, headers=auth)[0] == 403
     for path in ("camera", "state.json", "window.json", "pair", "video"):

@@ -93,7 +93,7 @@ lfs-race-engineer = "lfs_telemetry.studio.__main__:main"
 where = ["src"]
 
 # Run-time data inside the package (see lfs_telemetry/app_paths.py): a wheel
-# installed with pip has the track tables, pictures, manual and overlay font.
+# installed with pip has the track tables, pictures, manual and typefaces.
 [tool.setuptools.package-data]
 lfs_telemetry = [
     "data/**/*.csv",
@@ -103,7 +103,7 @@ lfs_telemetry = [
     "data/branding/*.png",
     "data/branding/startup.wav",
     "data/branding/click.wav",
-    "data/fonts/Oxanium.ttf",
+    "data/fonts/*.ttf",
     "data/fonts/OFL.txt",
 ]
 

@@ -23,7 +23,6 @@ from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
@@ -81,7 +80,6 @@ from .live_modules._layout import clear_map_slot
 from .vr_placement import VrPlacementPanel
 
 _ModuleFactory = Callable[[LiveDataSource, float], _LiveModuleWindow]
-_ALERT_LAYERS = ("flags",)
 
 
 def _factory(cls: type[_LiveModuleWindow], **kw: Any) -> _ModuleFactory:
@@ -137,7 +135,9 @@ _DESCRIPTIONS: dict[str, str] = {
     "fuel_laps": tr_noop("Laps the fuel lasts and, in a race, the margin at the flag"),
     "grip": tr_noop("Remaining grip at each wheel. The side lights identify the type of slip."),
     "gmeter": tr_noop("Braking, acceleration and cornering, as a dot on a dial"),
-    "flags": tr_noop("Only active flags appear. The layer hides when the last flag clears."),
+    "flags": tr_noop(
+        "Two lamps, blue on the left and yellow on the right. Each one lights up while its flag is out."
+    ),
     "pit_limiter": tr_noop(
         "Always shows the pit speed limit. In the pit lane or with the limiter on, "
         "it also shows your speed and the difference."
@@ -205,16 +205,6 @@ class LiveTab(QWidget):
         # per capture runner). It follows the runner's live file by
         # itself and only runs while a viewer needs the data.
         self._source = source if source is not None else shared_live_source(runner)
-        # A single subscription keeps watching for pit entry and flags
-        # even while all the enabled alert windows are hidden.
-        self._alerts: set[str] = set()
-        # A sample can be dragged like the real alert, but never belongs
-        # to the live window registry (also used by the VR mirror).
-        self._placement: _LiveModuleWindow | None = None
-        self._source.snapshot_changed.connect(self._sync_alerts)
-        app = QGuiApplication.instance()
-        if isinstance(app, QGuiApplication):
-            app.applicationStateChanged.connect(self._application_state_changed)
 
         self._widgets: dict[str, _LiveModuleWindow | None] = {
             mid: None for mid, _label, _f in _MODULES
@@ -601,7 +591,7 @@ class LiveTab(QWidget):
                 self._choices.addButton(button)
                 self._buttons[mid] = button
                 button.clicked.connect(lambda _on, m=mid: self._select_layer(m))
-                cb.clicked.connect(lambda on, m=mid: self._layer_clicked(m, on))
+                cb.clicked.connect(lambda _on, m=mid: self._select_layer(m))
                 grid.addWidget(cb, row, 0)
                 grid.addWidget(button, row, 1)
                 row += 1
@@ -645,9 +635,6 @@ class LiveTab(QWidget):
         self._vr_position_btn.clicked.connect(self._show_vr_position)
         example_header.addWidget(self._vr_position_btn)
         right.addLayout(example_header)
-        self._position_btn = QPushButton()
-        self._position_btn.clicked.connect(self._toggle_placement)
-        right.addWidget(self._position_btn, 0, Qt.AlignmentFlag.AlignLeft)
         self._preview = LayerPreview()
         right.addWidget(self._preview)
         self._legend = grip_legend()
@@ -762,26 +749,10 @@ class LiveTab(QWidget):
         self._restore_selection_btn.setEnabled(
             self._previous_selection is not None and self._previous_selection != checked
         )
-        self._deselect_all_btn.setEnabled(
-            bool(n) or self._placement is not None or self.spectator_camera.isChecked()
-        )
-
-    def _layer_clicked(self, mid: str, enabled: bool) -> None:
-        """Offer immediate placement on an offline click, never on startup."""
-        self._select_layer(mid)
-        if (
-            enabled
-            and mid in _ALERT_LAYERS
-            and self._position_btn.isEnabled()
-            and self._source.is_stale
-            and not self._runner.status().get("running")
-        ):
-            self._toggle_placement()
+        self._deselect_all_btn.setEnabled(bool(n) or self.spectator_camera.isChecked())
 
     def _select_layer(self, mid: str) -> None:
         """Selecting a name must never toggle, move or start a live window."""
-        if mid != self._selected:
-            self._finish_placement()
         self._selected = mid
         button = self._buttons[mid] if mid else self._display_btn
         button.setChecked(True)
@@ -792,8 +763,6 @@ class LiveTab(QWidget):
         self._legend.setVisible(mid == "grip")
         self._map_legend.setVisible(mid == "track_map")
         self._vr_position_btn.setVisible(bool(mid))
-        self._position_btn.setVisible(mid in _ALERT_LAYERS)
-        self._update_position_button()
         for key, controls in self._common.items():
             controls.setVisible(key == mid)
         for key, box in self._specific.items():
@@ -819,65 +788,12 @@ class LiveTab(QWidget):
         finally:
             example.deleteLater()
 
-    def _update_position_button(self) -> None:
-        if self._selected not in _ALERT_LAYERS:
-            return
-        live = self._widgets[self._selected]
-        active = live is not None and live.isVisible()
-        locked = self._lock.isChecked()
-        self._position_btn.setEnabled(not locked and not active)
-        if locked:
-            text = tr("Unlock overlays to position")
-        elif active:
-            text = tr("Live alert on screen")
-        elif self._placement is not None:
-            text = tr("Finish positioning")
-        else:
-            text = tr("Position on screen")
-        self._position_btn.setText(text)
-
-    def _toggle_placement(self) -> None:
-        """Place one alert without changing its enabled state or waiting for LFS."""
-        if self._placement is not None:
-            self._finish_placement()
-            return
-        mid = self._selected
-        if mid not in _ALERT_LAYERS or not self._position_btn.isVisible():
-            return
-        live = self._ensure_module(mid)
-        if live is None or live.isVisible() or self._lock.isChecked():
-            return
-        factory = next(f for key, _label, f in _MODULES if key == mid)
-        self._placement = factory(ExampleSource(mid), self._opacity_spins[mid].value() / 100)
-        self._placement.setGeometry(live.geometry())
-        self._placement.show()
-        self._update_position_button()
-        self._update_count()
-
-    def _finish_placement(self) -> None:
-        sample = self._placement
-        if sample is None:
-            return
-        self._placement = None
-        live = self._widgets[sample.MODULE_ID]
-        if live is not None:
-            live.setGeometry(sample.geometry())
-        sample.close()
-        sample.deleteLater()
-        self._update_position_button()
-        self._update_count()
-
-    def _application_state_changed(self, state: Qt.ApplicationState) -> None:
-        if state != Qt.ApplicationState.ApplicationActive:
-            self._finish_placement()
-
     # ------------------------------------------------------------------
     # Toggle dispatch
     # ------------------------------------------------------------------
 
     def _set_all_modules(self, enabled: bool) -> None:
         """Keep the driver's choice when alternating between all and none."""
-        self._finish_placement()
         checked = self._checked_layers()
         if self._previous_selection is None or 0 < len(checked) < len(self._checkboxes):
             self._previous_selection = checked
@@ -892,7 +808,6 @@ class LiveTab(QWidget):
         previous = self._previous_selection
         if previous is None:
             return
-        self._finish_placement()
         self._previous_selection = None
         app_settings().remove(_KEY_PREVIOUS_SELECTION)
         for mid, cb in self._checkboxes.items():
@@ -1036,8 +951,6 @@ class LiveTab(QWidget):
         return "\n".join(lines)
 
     def _toggle_module(self, mid: str, on: bool) -> None:
-        if self._placement is not None and mid == self._placement.MODULE_ID:
-            self._finish_placement()
         self._update_count()
         # Ticked or not is remembered here, where the user decides it;
         # closing the application does not untick anything.
@@ -1047,39 +960,7 @@ class LiveTab(QWidget):
         w = self._ensure_module(mid)
         if w is None:
             return
-        if mid in _ALERT_LAYERS:
-            if on:
-                self._alerts.add(mid)
-                self._source.add_viewer(self)
-                self._sync_alerts(self._source.snapshot)
-            else:
-                self._alerts.discard(mid)
-                w.hide()
-                if not self._alerts:
-                    self._source.remove_viewer(self)
-                self._update_position_button()
-        elif on:
-            w.show()
-        else:
-            w.hide()
-
-    def _sync_alerts(self, snap: dict[str, Any]) -> None:
-        """Only show active race alerts on the desktop and in the VR mirror."""
-        if not self._alerts:
-            return
-        if snap.get("insim_connected") is False or snap.get("capture_ended"):
-            snap = {}
-        for mid in self._alerts:
-            window = self._widgets.get(mid)
-            if window is None:
-                continue
-            show = any(FlagsWindow.raised_flags(snap))
-            if show != window.isVisible():
-                if show and self._placement is not None and mid == self._placement.MODULE_ID:
-                    self._finish_placement()
-                window.setVisible(show)
-                if mid == self._selected:
-                    self._update_position_button()
+        w.setVisible(on)
 
     def _ensure_module(self, mid: str) -> _LiveModuleWindow | None:
         """The window of module *mid*, created (hidden) on first use."""
@@ -1144,8 +1025,6 @@ class LiveTab(QWidget):
         w = self._ensure_module(mid)
         if w is not None:
             w.reset_size()
-            if self._placement is not None and mid == self._placement.MODULE_ID:
-                self._placement.reset_size()
 
     def _on_session_compact_changed(self, compact: bool) -> None:
         self._session_compact.blockSignals(True)
@@ -1159,13 +1038,10 @@ class LiveTab(QWidget):
     # ------------------------------------------------------------------
 
     def _apply_lock(self, locked: bool) -> None:
-        if locked:
-            self._finish_placement()
         app_settings().setValue(KEY_LOCKED, bool(locked))
         for w in self._widgets.values():
             if w is not None:
                 w.set_locked(bool(locked))
-        self._update_position_button()
 
     def radar_config(self) -> tuple[float, float, float, float]:
         """Current range and proximity bands, even with no floating window."""
@@ -1232,8 +1108,6 @@ class LiveTab(QWidget):
             w.set_compact_mode(bool(on))
 
     def _apply_module_opacity(self, mid: str, pct: int) -> None:
-        if self._placement is not None and mid == self._placement.MODULE_ID:
-            self._placement.set_opacity_pct(pct)
         w = self._widgets.get(mid)
         if w is not None:
             w.set_opacity_pct(pct)
@@ -1246,7 +1120,6 @@ class LiveTab(QWidget):
             )
 
     def _apply_fullscreen_compat_mode(self, on: bool) -> None:
-        self._finish_placement()
         app_settings().setValue("overlay/fullscreen_compat", bool(on))
         # Recreate instantiated modules so new window flags take effect.
         for mid, w in list(self._widgets.items()):
@@ -1272,7 +1145,6 @@ class LiveTab(QWidget):
         self._timer.start()
 
     def hideEvent(self, event) -> None:
-        self._finish_placement()
         self._timer.stop()
         super().hideEvent(event)
 
@@ -1305,14 +1177,10 @@ class LiveTab(QWidget):
         widget and never receives a close event of its own. Safe to call
         more than once.
         """
-        self._finish_placement()
         self.spectator_camera.setChecked(False)
         self._timer.stop()
         self._vr_status_timer.stop()
         self._vr_placement.set_mirroring(False)
-        if self._alerts:
-            self._alerts.clear()
-            self._source.remove_viewer(self)
         if self._vr_mirror is not None:
             self._vr_mirror.shutdown()
             self._vr_mirror = None

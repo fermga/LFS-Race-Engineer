@@ -62,6 +62,8 @@ DEFAULT_PORT = 8765
 _JSON = "application/json; charset=utf-8"
 _HTML = "text/html; charset=utf-8"
 _CIRCUITS = {"AS", "AU", "BL", "FE", "KY", "RO", "SO", "WE"}
+#: The bundled typefaces the page may ask for.
+TYPEFACES = ("/Oxanium.ttf", "/RaceEngineerDisplay.ttf", "/RaceEngineerClock.ttf")
 _LOCAL = object()
 #: Seconds a browser may take to send its request before it is dropped.
 REQUEST_TIMEOUT_S = 10.0
@@ -75,12 +77,14 @@ _UNAVAILABLE = b'{"director":{"allowed":false},"rows":[]}'
 
 
 @cache
-def _display_font() -> bytes | None:
-    """Fixed package resource. The browser has a system font fallback."""
+def typeface(path: str) -> bytes | None:
+    """Fixed package resources. The browser has a system font fallback."""
+    if path not in TYPEFACES:
+        return None
     try:
-        return (data_dir() / "fonts" / "Oxanium.ttf").read_bytes()
+        return (data_dir() / "fonts" / path[1:]).read_bytes()
     except OSError:
-        _LOG.warning("Observer display font is unavailable")
+        _LOG.warning("Observer typeface %s is unavailable", path[1:])
         return None
 
 
@@ -670,8 +674,8 @@ class ObserverServer:
     def _get(self, path: str) -> tuple[bytes, str] | None:
         if path in ("/", "/index.html"):
             return self.themed_page(PAGE.encode("utf-8")), _HTML
-        if path == "/Oxanium.ttf":
-            font = _display_font()
+        if path in TYPEFACES:
+            font = typeface(path)
             return (font, "font/ttf") if font else None
         with self._lock:
             body = self._documents.get(path)

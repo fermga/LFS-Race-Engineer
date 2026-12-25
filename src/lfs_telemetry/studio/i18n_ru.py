@@ -2094,11 +2094,6 @@ RU: dict[str, str] = {
     ),
     "Show {layer}": "Показать {layer}",
     "Preview with sample data": "Предпросмотр на примере",
-    "Position on screen": "Расположить на экране",
-    "Finish positioning": "Завершить размещение",
-    "Unlock overlays to position": "Разблокировать оверлеи для перемещения",
-    "Live alert on screen": "Текущее оповещение на экране",
-    "SAMPLE": "ПРИМЕР",
     "Background opacity": "Непрозрачность фона",
     "Show the Studio circuit image": "Показать изображение трассы из Studio",
     "Hide the Studio circuit image": "Скрыть изображение трассы из Studio",
@@ -2164,7 +2159,7 @@ RU: dict[str, str] = {
     "Laps the fuel lasts and, in a race, the margin at the flag": "На сколько кругов хватит топлива и каков запас на финише гонки",
     "Remaining grip at each wheel. The side lights identify the type of slip.": "Запас сцепления на каждом колесе. Боковые индикаторы показывают тип скольжения.",
     "Braking, acceleration and cornering, as a dot on a dial": "Торможение, разгон и прохождение поворотов в виде точки на шкале",
-    "Only active flags appear. The layer hides when the last flag clears.": "Видны только активные флаги. При снятии последнего флага слой скрывается.",
+    "Two lamps, blue on the left and yellow on the right. Each one lights up while its flag is out.": "Две контрольные лампы: синяя слева, жёлтая справа. Каждая горит, пока действует её флаг.",
     (
         "Always shows the pit speed limit. In the pit lane or with the limiter on, "
         "it also shows your speed and the difference."
@@ -2253,11 +2248,10 @@ RU: dict[str, str] = {
     "Width": "Ширина",
     (
         "Drag the marker to position the layer. Distance runs from the eyes to the panel "
-        "centre. Only visible layers appear in the headset. Alerts appear when triggered."
+        "centre. Only visible layers appear in the headset."
     ): (
         "Перетаскивайте метку, чтобы расположить слой. Расстояние измеряется от глаз до "
-        "центра панели. В шлеме появляются только видимые слои. Оповещения видны при "
-        "срабатывании."
+        "центра панели. В шлеме появляются только видимые слои."
     ),
     "Anchor here (3 s)": "Закрепить здесь (3 с)",
     "Cancel · {n} s": "Отменить · {n} с",

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QFontMetricsF, QPainter, QPen
+from PySide6.QtGui import QColor, QPainter, QPen
 
 from ...i18n import tr, tr_noop
 from ...theme import OVERLAY_CAPTION, OVERLAY_DRIVER, OVERLAY_INK, OVERLAY_LINE, OVERLAY_TEXT
@@ -20,7 +20,7 @@ from ..live_data_source import snapshot_fuel_margin
 from ._base import (
     PAD,
     _LabeledValueWindow,
-    display_font,
+    fit_width,
     level_color,
 )
 
@@ -90,15 +90,10 @@ class FuelLapsRemainingWindow(_LabeledValueWindow):
             width = right - left - px(8)
             label = QRectF(left + px(4), px(6), width, px(16))
             area = QRectF(label.left(), label.bottom(), width, self.height() - px(30))
-            font = self._caption_font()
-            advance = QFontMetricsF(font).horizontalAdvance(caption)
-            if advance > width:
-                font.setStretch(max(1, int(100 * width / advance)))
+            font = fit_width(self._caption_font(), caption, width)
             centre = int(Qt.AlignmentFlag.AlignCenter)
             self._draw_text(p, label, centre, caption, font, OVERLAY_CAPTION)
-            self._draw_text(
-                p, area, centre, value, display_font(self._font(pt), value, width), colour
-            )
+            self._draw_text(p, area, centre, value, fit_width(self._font(pt), value, width), colour)
 
 
 class SpeedWindow(_LabeledValueWindow):

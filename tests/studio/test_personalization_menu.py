@@ -151,7 +151,7 @@ def test_menu_skin_and_mode_choices_are_independent(build_menu):
     original = theme.current_skin()
     skins = {action.data(): action for action in menu._skins.actions()}
     assert list(skins) == [*theme.SKIN_NAMES, CUSTOM_SKIN]
-    assert len(theme.SKIN_NAMES) == 12
+    assert len(theme.SKIN_NAMES) == 13
     assert all(not a.icon().isNull() for a in skins.values())
     try:
         menu._images.actions()[1].trigger()

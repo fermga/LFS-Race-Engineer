@@ -2420,11 +2420,6 @@ FR: dict[str, str] = {
     ),
     "Show {layer}": "Afficher {layer}",
     "Preview with sample data": "Aperçu avec des données d’exemple",
-    "Position on screen": "Placer à l’écran",
-    "Finish positioning": "Terminer le placement",
-    "Unlock overlays to position": "Déverrouiller pour déplacer",
-    "Live alert on screen": "Alerte en direct à l’écran",
-    "SAMPLE": "EXEMPLE",
     "Background opacity": "Opacité du fond",
     "Show the Studio circuit image": "Afficher l’image du circuit de Studio",
     "Hide the Studio circuit image": "Masquer l’image du circuit de Studio",
@@ -2511,10 +2506,7 @@ FR: dict[str, str] = {
     "Braking, acceleration and cornering, as a dot on a dial": (
         "Freinage, accélération et virage représentés par un point sur un cadran"
     ),
-    ("Only active flags appear. The layer hides when the last flag clears."): (
-        "Seuls les drapeaux actifs sont visibles. Le calque disparaît dès qu’il n’y a plus de "
-        "drapeau."
-    ),
+    "Two lamps, blue on the left and yellow on the right. Each one lights up while its flag is out.": "Deux voyants, bleu à gauche et jaune à droite. Chacun s’allume tant que son drapeau est actif.",
     (
         "Always shows the pit speed limit. In the pit lane or with the limiter on, "
         "it also shows your speed and the difference."
@@ -2619,11 +2611,10 @@ FR: dict[str, str] = {
     "Width": "Largeur",
     (
         "Drag the marker to position the layer. Distance runs from the eyes to the panel "
-        "centre. Only visible layers appear in the headset. Alerts appear when triggered."
+        "centre. Only visible layers appear in the headset."
     ): (
         "Faites glisser le repère pour placer le calque. La distance va des yeux au centre du "
-        "panneau. Seuls les calques visibles apparaissent dans le casque. Les alertes "
-        "s’affichent à leur déclenchement."
+        "panneau. Seuls les calques visibles apparaissent dans le casque."
     ),
     "Anchor here (3 s)": "Ancrer ici (3 s)",
     "Cancel · {n} s": "Annuler · {n} s",

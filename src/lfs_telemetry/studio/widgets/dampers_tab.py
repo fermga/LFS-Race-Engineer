@@ -81,7 +81,7 @@ from ..theme import (
 from ._chart_export import add_table_exports
 from ._info_button import InfoButton
 from ._session_help import session_help
-from ._type import FONT_FAMILY, display_family
+from ._type import FONT_FAMILY
 from .stint_tab import swatch_html
 
 LOG = logging.getLogger(__name__)
@@ -153,8 +153,9 @@ def _th(text: str, span: int = 1, *, difference: bool = False) -> str:
 def _td(text: str, *, difference: bool = False) -> str:
     # A higher speed or share is neither a gain nor a loss. Give B − A
     # its own neutral column rather than implying a judgement by colour.
+    skin = theme.current_skin()
     style = (
-        f"background-color:{theme.current_skin().grid}; font-family:{display_family()}; font-weight:600;"
+        f'background-color:{skin.grid}; font-family:"{skin.digits}"; font-weight:600;'
         if difference
         else ""
     )
@@ -208,7 +209,7 @@ def _high_speed_comparison(
         amount = f"{change:+.1f}".replace("-", "−")
         labels.append(
             f"{names} {html.escape(side)} "
-            f"<span style='font-family:{display_family()}; font-weight:600'>"
+            f"<span style='font-family:\"{theme.current_skin().digits}\"; font-weight:600'>"
             f"{amount} {html.escape(tr('pp'))}</span>"
         )
     title = html.escape(tr("Largest high-speed share difference"))

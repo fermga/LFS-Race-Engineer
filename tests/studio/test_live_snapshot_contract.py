@@ -146,6 +146,7 @@ READERS: dict[str, tuple[str, ...]] = {
     "race_laps_total": ("session_info", OBSERVER),
     "capture_ended": (
         "fuel_laps",
+        "flags",
         "session_info",
         "track_traffic",
         "track_map",
@@ -154,6 +155,7 @@ READERS: dict[str, tuple[str, ...]] = {
     ),
     "insim_connected": (
         "fuel_laps",
+        "flags",
         "session_info",
         "track_traffic",
         "track_map",

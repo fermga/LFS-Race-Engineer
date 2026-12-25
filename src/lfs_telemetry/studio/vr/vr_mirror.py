@@ -348,7 +348,7 @@ class VrMirror(QObject):
         for mid in retire:
             del self._uploaded[mid]
             if not sink.set_visible(mid, False):
-                # Retire a stuck alert, or disconnect if it cannot be removed.
+                # Retire a stuck layer, or disconnect if it cannot be removed.
                 if not sink.destroy_overlay(mid):
                     self._stop(REASON_FAILURES, sink.last_error)
                     return

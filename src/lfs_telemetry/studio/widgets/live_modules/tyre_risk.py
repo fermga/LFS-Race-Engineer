@@ -7,7 +7,6 @@ from typing import Any
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (
     QColor,
-    QFont,
     QPainter,
     QPen,
     QPolygonF,
@@ -35,7 +34,7 @@ from ._base import (
     NOTE_PT,
     PAD,
     _LiveModuleWindow,
-    display_font,
+    fit_width,
 )
 
 _CENTRE = int(Qt.AlignmentFlag.AlignCenter)
@@ -220,7 +219,7 @@ class TyreRiskWindow(_LiveModuleWindow):
                 ),
                 _CENTRE,
                 tr("no wheel telemetry"),
-                self._font(NOTE_PT, QFont.Weight.Normal),
+                self._font(NOTE_PT),
                 OVERLAY_CAPTION,
             )
             return
@@ -259,7 +258,7 @@ class TyreRiskWindow(_LiveModuleWindow):
                 QRectF(x, centre - self._px(27), value_w, self._px(17)),
                 _CENTRE,
                 corner,
-                self._font(11.0, QFont.Weight.Bold),
+                self._font(11.0),
                 OVERLAY_CAPTION,
             )
             value = f"{pct}%" if pct is not None else NO_VALUE
@@ -268,7 +267,7 @@ class TyreRiskWindow(_LiveModuleWindow):
                 QRectF(x, centre - self._px(7), value_w, self._px(32)),
                 _CENTRE,
                 value,
-                display_font(self._font(21), "100%", value_w),
+                fit_width(self._font(21), "100%", value_w),
                 _BAND_COLORS[band],
             )
 

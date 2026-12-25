@@ -973,11 +973,10 @@ de pilotage.
 1. Dans **Calques**, sélectionnez un nom pour lire la description et essayer les
    paramètres dans l’**Aperçu avec des données d’exemple**. Sélectionner un nom ne
    modifie pas la fenêtre en direct.
-2. Cochez la case pour afficher un calque. Si vous cochez **Drapeaux**, il
-   compte même sans drapeau actif. **Tout sélectionner** active les 17 calques de
-   pilotage. **Tout désélectionner** masque les fenêtres. **Rétablir la
-   sélection** retrouve les calques cochés auparavant, même après le
-   redémarrage de Studio.
+2. Cochez la case pour afficher un calque. **Tout sélectionner** active les
+   17 calques de pilotage. **Tout désélectionner** masque les fenêtres.
+   **Rétablir la sélection** retrouve les calques cochés auparavant, même
+   après le redémarrage de Studio.
 3. Appuyez sur **● CAPTURE** dans la barre du haut pour recevoir les données en
    direct. Pour rouler sans enregistrer de tours, cochez d’abord
    **Overlay seul (sans enregistrement CSV)** dans **Paramètres de capture…**.
@@ -1031,7 +1030,7 @@ s’afficher.
 
 | Calque | Lecture |
 | --- | --- |
-| **Drapeaux** | Le drapeau bleu du pilote observé apparaît à gauche. Le jaune apparaît à droite quand LFS signale une voiture lente ou arrêtée. Les deux peuvent apparaître ensemble. Le calque se masque à la disparition du dernier drapeau. |
+| **Drapeaux** | Deux voyants qui restent en place tant que la case est cochée. Le bleu, à gauche, s’allume avec le drapeau bleu du pilote observé. Le jaune, à droite, s’allume quand LFS signale une voiture lente ou arrêtée. Les deux peuvent être allumés ensemble. |
 | **Limiteur de stands** | Reste visible tant que la case est cochée. En piste, limiteur désactivé, le panneau affiche uniquement **LIMITEUR INACTIF** et la limite de vitesse réglée pour les stands. Dans la voie des stands ou si le limiteur est activé, il indique aussi votre vitesse, l’écart par rapport à la limite et signale les excès de vitesse. Les voyants latéraux clignotent quand le limiteur est actif. |
 | **Radar** | Vue à 360° des voitures proches. Votre voiture bleu clair pointe vers le haut. L’avant et les vitres indiquent l’orientation de chaque rival. |
 | **Trafic en piste** | Votre ligne bleu clair reste au milieu. Jusqu’à trois voitures devant vous apparaissent au-dessus et trois derrière vous en dessous. Les plus proches sont à côté de vous. La colonne de gauche indique la distance en mètres le long du circuit. En course, celle de droite indique la position. |
@@ -1040,8 +1039,8 @@ s’afficher.
 Quand l’écart est affiché, l’indicateur est vert si vous êtes au moins
 1 km/h sous la limite, rouge si vous la dépassez de plus de 1 km/h et
 jaune entre les deux. Respectez la limite réelle même si l’indicateur
-reste jaune. En cas de perte du signal, **Drapeaux** disparaît et les
-autres panneaux s’estompent, y compris en VR.
+reste jaune. En cas de perte du signal, les voyants **Drapeaux**
+s’éteignent et tous les panneaux s’estompent, y compris en VR.
 
 ### 10.2. Placer les fenêtres
 
@@ -1052,26 +1051,23 @@ autres panneaux s’estompent, y compris en VR.
   conserve les positions et les tailles déjà enregistrées.
 - Faites glisser une fenêtre pour la déplacer. Faites glisser son coin inférieur
   droit pour la redimensionner. Le contenu s’adapte à la taille.
-- Déverrouillez l’overlay et faites glisser **Limiteur de stands**
-  directement, comme les autres panneaux fixes. Seul **Drapeaux** utilise
-  un exemple flottant pour le placement. Cochez ce calque avant la capture
-  pour ouvrir l’exemple sur le bureau. Vous pouvez aussi le sélectionner
-  et cliquer sur *Placer à l’écran* sans le cocher. Déplacez ou redimensionnez
-  l’exemple, puis cliquez sur *Terminer le placement*. Studio enregistre la
-  disposition. Changer de calque, quitter Studio ou recevoir un drapeau met
-  aussi fin au placement. L’exemple n’apparaît pas en VR. Laissez la case
-  cochée pour recevoir les alertes en direct.
+- Vous pouvez placer n’importe quel calque avant de lancer la capture,
+  **Drapeaux** compris. Déverrouillez l’overlay et faites glisser la
+  fenêtre. Tant qu’aucune donnée n’arrive, elle est assombrie et affiche
+  **AUCUNE DONNÉE**.
 - En bas d’**Overlay**, cochez **Verrouiller l’overlay (clics transmis au jeu)**
   pour que les clics parviennent à LFS. Décochez cette option pour déplacer ou
   redimensionner les fenêtres. LFS conserve le contrôle du clavier.
 
-Si les données cessent d’arriver pendant environ 1,5 s, les fenêtres encore
-visibles s’assombrissent et affichent **AUCUNE DONNÉE**. Vérifiez que la capture
+Si les données cessent d’arriver pendant environ 1,5 s, les fenêtres
+s’assombrissent et affichent **AUCUNE DONNÉE**. Vérifiez que la capture
 tourne et que LFS envoie la télémétrie.
 
-Les chiffres de grande taille utilisent la police Oxanium, fournie avec
-l’application. Les libellés, unités, chronos et tableaux utilisent Segoe UI. Si
-Oxanium est indisponible, ces chiffres utilisent aussi Segoe UI.
+Les fenêtres utilisent des lettres dessinées pour cette application, dans le
+style de celles que LFS affiche pendant la conduite. Dans **Infos de session**,
+vos trois temps au tour utilisent les chiffres d’un chronomètre. Les
+caractères absents de ces polices, comme les caractères chinois, utilisent
+une police du système.
 
 ### 10.3. Régler un calque
 
@@ -2662,12 +2658,14 @@ d’origine. **Langue** change la langue au redémarrage.
 
 ### 14.3. Personnalisation
 
-Dans **Personnalisation → Thème**, choisissez parmi douze thèmes.
+Dans **Personnalisation → Thème**, choisissez parmi treize thèmes.
 Le thème par défaut est **LFS Race Engineer**. Vous pouvez aussi choisir
 **Aurore boréale**, **Années 90**, **Monoplace**, **Rallye**, **Émeraude**,
-**Néon**, **Graphite**, **Carbone**, **Plan technique**, **Haute tension**
-ou **CESAV**. Chaque thème propose les modes **Sombre** et **Clair**.
-Studio applique vos choix immédiatement et les mémorise.
+**Néon**, **Graphite**, **Carbone**, **Plan technique**, **Haute tension**,
+**CESAV** ou **LFS**, qui reprend le noir, le bleu et l’or du logo du jeu
+ainsi que les lettres de l’overlay. Chaque thème propose les modes
+**Sombre** et **Clair**. Studio applique vos choix immédiatement et les
+mémorise.
 
 La page Observateur reprend le thème et le mode clair ou sombre de Studio
 sans avoir à la recharger. Votre image personnalisée reste dans Studio.
@@ -2685,7 +2683,7 @@ gardent leur teinte et n’ajustent que leur clarté. **Repartir de ce thème**
 rétablit les couleurs et les polices du thème choisi. Utilisez
 **Enregistrer le fichier de thème…** et **Ouvrir un fichier de thème…** pour
 partager un thème. Le fichier ne contient que des couleurs et des noms de
-polices. Les douze thèmes intégrés restent disponibles. En choisir un, ou
+polices. Les treize thèmes intégrés restent disponibles. En choisir un, ou
 passer de **Sombre** à **Clair**, laisse votre thème personnalisé enregistré
 pour plus tard. La page Observateur reprend aussi votre thème personnalisé.
 
@@ -2875,7 +2873,7 @@ personnels ou des adresses réseau.
 | La comparaison utilise un autre tour | Une référence est fixée pour cette voiture et ce circuit | Repérez l’étoile dans la liste et vérifiez la [référence](#4-choisir-les-tours-et-fixer-une-référence). |
 | Le nombre de tours varie selon les pages | Une référence peut être hors sélection et certains tours ne sont pas admissibles aux meilleurs temps | Vérifiez les cases, les types de fichiers et la progression du chargement. |
 | Les données en direct apparaissent mais aucun CSV n’est enregistré | Le mode overlay seul était activé | Arrêtez la capture, décochez **Overlay seul (sans enregistrement CSV)** et recommencez. Les tours précédents n’ont pas été enregistrés. |
-| Un calque activé disparaît en roulant | Seul le calque **Drapeaux** se masque à la fin de la dernière alerte | Vérifiez l’aperçu et les conditions d’affichage de ce [calque](#10-onglet-overlay). |
+| Les voyants **Drapeaux** restent éteints | Aucun drapeau n’est signalé ou la connexion InSim est perdue | Sélectionnez le calque pour voir les deux voyants allumés dans l’aperçu, puis vérifiez le [voyant de connexion](#92-voyant-de-connexion). |
 | L’Observateur s’ouvre mais les données cessent de s’actualiser | La page est disponible mais n’a plus de chronométrage récent | Vérifiez la connexion InSim. Si une capture est en cours, vérifiez aussi les échantillons reçus. Sur un autre écran, vérifiez également l’adresse et le port affichés. |
 | Il manque les écarts de secteur | Un temps de secteur manque ou les tours ne correspondent pas | Vérifiez la [référence de la session](#124-comparer-les-secteurs-en-direct). En course, attendez que les deux voitures passent le même intermédiaire dans le même tour. |
 | Le rythme moyen et les variations de température des pneus ont disparu | Un passage aux stands, un changement de pilote ou un manque de données a interrompu la série | Vérifiez le [panneau du pilote](#123-panneau-du-pilote-observé). Il faut deux relevés consécutifs sur la ligne d’arrivée pour la variation de température et trois tours chronométrés consécutifs pour la moyenne. |

@@ -28,6 +28,8 @@ from lfs_telemetry.app_paths import data_dir
 from lfs_telemetry.telemetry.map_markers import MAP_ARROW_HEX
 from lfs_telemetry.telemetry.observer_feed import observer_state
 
+_TYPEFACES = ("Oxanium.ttf", "RaceEngineerDisplay.ttf", "RaceEngineerClock.ttf")
+
 
 @pytest.fixture
 def server() -> Iterator[ObserverServer]:
@@ -70,11 +72,22 @@ def test_the_page(server, path):
     assert body.decode("utf-8") == PAGE
 
 
-def test_only_the_bundled_display_font_is_available(server):
-    status, headers, body = ask(server, "/Oxanium.ttf")
-    assert status == 200 and headers["content-type"] == "font/ttf"
-    assert body == (data_dir() / "fonts" / "Oxanium.ttf").read_bytes()
-    assert ask(server, "/fonts/Oxanium.ttf")[0] == 404
+def test_only_the_bundled_typefaces_are_available(server):
+    served = [f"/{name}" for name in _TYPEFACES]
+    assert sorted(served) == sorted(f"/{p.name}" for p in (data_dir() / "fonts").glob("*.ttf"))
+    for path in served:
+        status, headers, body = ask(server, path)
+        assert status == 200 and headers["content-type"] == "font/ttf"
+        assert body == (data_dir() / "fonts" / path[1:]).read_bytes()
+        assert ask(server, f"/fonts{path}")[0] == 404
+    for path in ("/OFL.txt", "/RaceEngineer.ttf", "/raceengineerclock.ttf", "/..%2fOxanium.ttf"):
+        assert ask(server, path)[0] == 404
+
+
+@pytest.mark.parametrize("path", ["/OFL.txt", "/../docs/MANUAL.en.md", "/", ""])
+def test_no_other_file_is_read_as_a_typeface(path):
+    """The remote server passes on whatever path it is asked for."""
+    assert observer_server.typeface(path) is None
 
 
 def test_before_the_first_snapshot_it_serves_an_empty_track(server):
@@ -187,6 +200,7 @@ def test_a_custom_skin_reaches_viewers_as_plain_colours_and_typeface_names(serve
     assert opening.startswith('<html data-skin="custom" data-mode="light" style="--bg:')
     assert "--title-font:'Bahnschrift',var(--font);" in opening and "--font:" not in opening
     assert opening.count('"') == 8 and "<" not in opening[1:]
+    assert "--clock-font" not in opening
     # Nothing but a colour or a typeface name can leave Studio this way.
     for damaged in (
         replace(skin, bg="#fff"),
@@ -229,13 +243,19 @@ assert.equal(set["--title-font"],"'Georgia',var(--font)");
 assert.equal(set["--figure-font"],"'Consolas',Oxanium,var(--font)");
 assert.equal(set["--font"],"'Verdana','Segoe UI',system-ui,sans-serif");
 assert.equal(set["color-scheme"],"light");
-assert.deepEqual(Object.keys(set).sort(),[...customProperties,"color-scheme"].sort());
+const plain = customProperties.filter(name => name !== "--clock-font");
+assert.deepEqual(Object.keys(set).sort(),[...plain,"color-scheme"].sort());
 const applied = calls.length;
 syncAppearance(JSON.parse(JSON.stringify(own)));
 assert.equal(calls.length,applied);  // unchanged: no restyling on every poll
 // Studio's own typeface for text leaves the page's.
 syncAppearance({...own, fonts:{...own.fonts, text:""}});
 assert.ok(!("--font" in set));
+// The race letters bring their stopwatch along for lap times.
+syncAppearance({...own, fonts:{...own.fonts, figures:"Race Engineer Display"}});
+assert.equal(set["--clock-font"],"'Race Engineer Clock',var(--figure-font)");
+syncAppearance(own);
+assert.ok(!("--clock-font" in set));
 const before = JSON.stringify([set,root.skin,root.mode]);
 for (const bad of [
   {...own, colours:{...colours, "--bg":"red"}},
@@ -477,7 +497,8 @@ def test_the_page_loads_nothing_from_outside():
     assert not re.search(r"""(?:src|href)\s*=\s*["']?\s*(?:https?:)?//""", PAGE, re.IGNORECASE)
     assert "@import" not in PAGE.lower()
     # Match CSS url(), not JavaScript's local createObjectURL / revokeObjectURL.
-    assert re.findall(r"""\burl\(\s*['"]?([^'")\s]+)""", PAGE, re.IGNORECASE) == ["/Oxanium.ttf"]
+    linked = re.findall(r"""\burl\(\s*['"]?([^'")\s]+)""", PAGE, re.IGNORECASE)
+    assert linked == [f"/{name}" for name in _TYPEFACES]
     assert "<link" not in PAGE.lower() and "<iframe" not in PAGE.lower()
     # It asks its own server only, by relative paths.
     # Include cancellable requests which pass an AbortController after the path.

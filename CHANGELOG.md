@@ -5,6 +5,16 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- The overlay has letters of its own, drawn for this application in the style
+  of those Live for Speed shows while you drive. In **Session info**, your
+  three lap times use the digits of a stopwatch. Characters missing from
+  these typefaces, such as Chinese ones, use a system font.
+- **Flags** is now two pilot lamps, blue and yellow. They stay on screen while
+  the layer is ticked, like every other layer, and light up while their flag
+  is out. Drag the window straight into place: the floating sample is gone.
+- Choose the new **LFS** skin in **Personalization**. It has the black, blue
+  and gold of the game's logo and the letters of the overlay, in light and
+  dark modes. The Observer page follows it.
 - The overlay **Track map** can draw the theoretical line on the road. Tick
   **Theoretical line** in the settings of the layer. It is the geometric
   estimate of the Analysis map, in a light blue that no arrow uses, and it
@@ -61,7 +71,7 @@ versioning; dates are UTC.
   seven colours, including the three text colours, and the typefaces for
   titles, text and figures, with a live preview and contrast warnings. Timing
   and warning colours keep their hue and stay readable. The Observer page
-  follows your skin, and a skin file shares it with other drivers. The twelve
+  follows your skin, and a skin file shares it with other drivers. The
   built-in skins are unchanged.
 - Ticking **LFS audio** in Studio or in the Observer player now says how to keep
   the game audible while another window is in front: enable *Sound when window
@@ -80,8 +90,8 @@ versioning; dates are UTC.
 - Keep the selected **Pit limiter** panel visible. With the limiter off on
   track, it shows only its status and the configured speed limit. Switching
   it on or entering the pit lane adds speed, delta and overspeed warnings.
-  Flag alerts still appear on demand. New flag and pit signals can now
-  trigger an immediate update between regular snapshots.
+  New flag and pit signals can now trigger an immediate update between
+  regular snapshots.
 - Recognize practice sessions with no scheduled laps. Ignore the one-hour
   placeholder LFS sends for untimed laps and splits in live timing, pace
   and predictions. Keep the crossing, raw telemetry and session clock.
@@ -93,10 +103,10 @@ versioning; dates are UTC.
   to review and apply OutSim and OutGauge settings or undo the last change.
   Start LFS with InSim in its usual screen mode, in a window or in full screen.
   Manual setup and spectator timing instructions remain available.
-- Make Studio and Observer timings easier to compare across all twelve skins.
+- Make Studio and Observer timings easier to compare in every skin.
   Lap traces use different line styles, close sector times get a tighter
   scale, and narrow analysis panels keep all four wheel readings in view.
-- Choose from twelve Studio skins, including **CESAV**, in **Personalization**.
+- Choose from thirteen Studio skins, including **CESAV**, in **Personalization**.
   Switch between light and dark modes, hide the Live for Speed logo on the
   menu bar or replace it with your own image. Studio remembers these choices.
   Open Observer pages follow skin and mode changes automatically. The image

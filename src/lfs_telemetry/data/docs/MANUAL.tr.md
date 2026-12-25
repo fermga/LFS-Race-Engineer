@@ -965,8 +965,7 @@ olmadan çalışır. Aşağıdaki adımlar 17 sürüş katmanını kapsar.
 1. **Katmanlar** altında bir ad seçerek açıklamasını okuyun ve ayarları
    **Örnek verilerle önizleme** alanında deneyin. Bir ad seçmek canlı
    pencereyi değiştirmez.
-2. Bir katmanı göstermek için kutusunu işaretleyin. **Bayraklar** kutusunu
-   işaretlerseniz, etkin bayrak yokken bile katman seçili sayılır.
+2. Bir katmanı göstermek için kutusunu işaretleyin.
    **Tümünü seç** düğmesi 17 sürüş katmanını etkinleştirir.
    **Tümünün seçimini kaldır** düğmesi pencereleri gizler. Önceki seçiminizi,
    Studio’yu yeniden başlattıktan sonra bile, **Seçimi geri yükle** düğmesiyle
@@ -1022,7 +1021,7 @@ hızlarda yalnızca mesafeyi görebilirsiniz.
 
 | Katman | Nasıl okunur |
 | --- | --- |
-| **Bayraklar** | Gözlemlenen pilotun mavi bayrağı solda görünür. LFS yavaş veya duran bir araç için uyarı verdiğinde sağda sarı bayrak görünür. İkisi birlikte görünebilir. Son bayrak kalktığında katman gizlenir. |
+| **Bayraklar** | Kutu işaretli olduğu sürece yerinde kalan iki ikaz lambası. Soldaki mavi lamba, gözlemlenen pilota mavi bayrak gösterildiğinde yanar. Sağdaki sarı lamba, LFS yavaş veya duran bir araç için uyarı verdiğinde yanar. İkisi birlikte yanabilir. |
 | **Pit hız sınırlayıcı** | Kutusu işaretli olduğu sürece görünür kalır. Pistte, sınırlayıcı kapalıyken yalnızca **SINIRLAYICI KAPALI** yazısını ve ayarlanan pit hız sınırını gösterir. Pit yolunda veya sınırlayıcı açıkken hızınızı, sınırla aradaki farkı ve fazla hızlıysanız bir uyarıyı da gösterir. Sınırlayıcı açıkken yan ışıklar yanıp söner. |
 | **Radar** | Yakındaki araçların 360° görünümü. Açık mavi aracınız yukarı bakar. Burun ve camlar her rakibin hangi yöne baktığını gösterir. |
 | **Pist trafiği** | Açık mavi satırınız ortada kalır. Öndeki en fazla üç araç üstünüzde, arkadaki en fazla üç araç altınızda görünür. En yakın olanlar hemen yanınızda yer alır. Sol sütun pist boyunca mesafeyi metre olarak gösterir. Yarışta sağ sütun sırayı gösterir. |
@@ -1031,7 +1030,7 @@ hızlarda yalnızca mesafeyi görebilirsiniz.
 Fark gösterildiğinde; hızınız sınırın en az 1 km/h altındaysa yeşil,
 sınırın 1 km/h üstünü aşıyorsa kırmızı, ikisinin arasındaysa sarı renktedir.
 Gösterge hâlâ sarı olsa bile gerçek sınıra uyun. Sinyal kesildiğinde
-**Bayraklar** katmanı kaybolur ve diğer paneller, VR dahil, soluklaşır.
+**Bayraklar** lambaları söner ve VR dahil tüm paneller soluklaşır.
 
 ### 10.2. Pencereleri yerleştirme
 
@@ -1042,28 +1041,22 @@ Gösterge hâlâ sarı olsa bile gerçek sınıra uyun. Sinyal kesildiğinde
   konumları ve boyutları korur.
 - Bir pencereyi taşımak için sürükleyin. Yeniden boyutlandırmak için sağ alt
   köşesini sürükleyin. İçerik pencereye sığacak şekilde ölçeklenir.
-- Overlay kilidini açın ve **Pit hız sınırlayıcı** katmanını diğer sabit
-  paneller gibi doğrudan sürükleyin. Konumlandırma için yalnızca
-  **Bayraklar** katmanı yüzen bir örnek kullanır. Kayıt başlamadan önce
-  **Bayraklar** kutusunu işaretlerseniz örnek masaüstünde açılır. Katmanı
-  işaretlemeden seçip *Ekranda konumlandır* düğmesine de tıklayabilirsiniz.
-  Örneği sürükleyin veya yeniden boyutlandırın, ardından
-  *Konumlandırmayı bitir* düğmesine tıklayın. Studio düzeni kaydeder. Başka
-  bir katmana geçmek, Studio’dan çıkmak veya bir bayrak gelmesi de
-  konumlandırmayı sonlandırır. Örnek VR’da gösterilmez. Canlı bayrakları
-  almak için kutuyu işaretli bırakın.
+- **Bayraklar** dahil her katmanı kayda başlamadan önce yerleştirebilirsiniz.
+  Overlay kilidini açın ve pencereyi sürükleyin. Veri gelene kadar pencere
+  soluk görünür ve **VERİ YOK** yazısını gösterir.
 - **Overlay** sekmesinin en altındaki
   **Overlay’i kilitle (tıklamalar oyuna geçer)** kutusunu işaretleyin;
   böylece tıklamalar LFS’ye ulaşır. Pencereleri taşımak veya yeniden
   boyutlandırmak için işaretini kaldırın. Klavye kontrolü LFS’de kalır.
 
-Veri yaklaşık 1,5 s boyunca gelmezse görünür kalan pencereler soluklaşır ve
-**VERİ YOK** yazısını gösterir. Kaydın çalıştığını ve LFS’nin telemetri
-gönderdiğini kontrol edin.
+Veri yaklaşık 1,5 s boyunca gelmezse pencereler soluklaşır ve **VERİ YOK**
+yazısını gösterir. Kaydın çalıştığını ve LFS’nin telemetri gönderdiğini
+kontrol edin.
 
-Büyük değerler, uygulamayla birlikte gelen Oxanium yazı tipiyle gösterilir.
-Etiketler, birimler, zamanlar ve tablolar Segoe UI kullanır. Oxanium
-kullanılamıyorsa büyük değerler de Segoe UI ile gösterilir.
+Pencereler, LFS’nin sürüş sırasında gösterdiği harflerin tarzında bu uygulama
+için çizilmiş harfler kullanır. **Seans bilgisi** katmanında üç tur zamanınız
+kronometre rakamlarıyla yazılır. Çince karakterler gibi bu yazı tiplerinde
+bulunmayan karakterler bir sistem yazı tipiyle gösterilir.
 
 ### 10.3. Bir katmanı ayarlama
 
@@ -2587,12 +2580,14 @@ kullanın. **Düzeni sıfırla** komutu orijinal yerleşimi geri yükler.
 
 ### 14.3. Kişiselleştirme
 
-**Kişiselleştirme → Tema** menüsünde on iki tasarım arasından seçim yapın.
+**Kişiselleştirme → Tema** menüsünde on üç tasarım arasından seçim yapın.
 Studio, **LFS Race Engineer** temasıyla başlar. Ayrıca **Aurora**,
 **90’lar**, **Tek koltuklu**, **Ralli**, **Zümrüt**, **Neon**, **Grafit**,
-**Karbon**, **Teknik çizim**, **Voltaj** veya **CESAV** temalarından birini
-de seçebilirsiniz. Her tema **Koyu mod** ve **Açık mod** seçeneklerini
-destekler. Studio değişiklikleri hemen uygular ve seçimlerinizi hatırlar.
+**Karbon**, **Teknik çizim**, **Voltaj**, **CESAV** veya **LFS** temalarından
+birini de seçebilirsiniz. **LFS** teması, oyunun logosundaki siyah, mavi ve
+altın renklerini ve overlay harflerini kullanır. Her tema **Koyu mod** ve
+**Açık mod** seçeneklerini destekler. Studio değişiklikleri hemen uygular ve
+seçimlerinizi hatırlar.
 
 Gözlemci sayfası, Studio’nun temasını ve açık veya koyu modunu sayfayı
 yenilemeye gerek kalmadan izler. Özel görüntünüz Studio’da kalır. Haritalara
@@ -2609,7 +2604,7 @@ taşıyan renkler renk tonunu korur; yalnızca açıklıkları ayarlanır.
 **Bu tasarımdan yeniden başla** düğmesi, seçilen tasarımın renklerini ve yazı
 tiplerini geri yükler. Bir temayı paylaşmak için **Tema dosyasını kaydet…**
 ve **Tema dosyası aç…** seçeneklerini kullanın. Dosya yalnızca renkleri ve
-yazı tipi adlarını içerir. On iki yerleşik tema kullanılabilir olmaya devam
+yazı tipi adlarını içerir. On üç yerleşik tema kullanılabilir olmaya devam
 eder. Bunlardan birini ya da **Koyu mod** veya **Açık mod** seçeneğini
 seçtiğinizde özel temanız daha sonra kullanılmak üzere kayıtlı kalır.
 Gözlemci sayfası özel temanızı da izler.
@@ -2800,7 +2795,7 @@ olmadığını kontrol edin.
 | Karşılaştırma farklı bir tur kullanıyor | Bu araç ve pist için bir referans sabitlenmiş | Listede yıldızı arayın ve [referansı](#4-tur-seçme-ve-referans-belirleme) kontrol edin. |
 | Tur sayısı sayfalar arasında farklı | Bir referans seçimin dışında olabilir ve bazı turlar en iyi zamanı belirleyemez | Kutuları, dosya türlerini ve yükleme ilerlemesini kontrol edin. |
 | Canlı veriler görünüyor ama CSV kaydedilmiyor | Yalnızca overlay modu etkinleştirilmiş | Durdurun, **Yalnızca overlay (CSV kaydı yok)** seçeneğinin işaretini kaldırın ve yeniden başlatın. Önceki turlar kaydedilmedi. |
-| Etkin bir katman sürüş sırasında kayboluyor | Etkin bayrak olmadığında yalnızca **Bayraklar** katmanı gizlenir | O [katmanın](#10-overlay-sekmesi) önizlemesini ve görüntülenme koşullarını kontrol edin. |
+| **Bayraklar** lambaları yanmıyor | O anda gösterilen bir bayrak yok veya InSim bağlantısı kesilmiş | Önizlemede iki lambayı da yanarken görmek için katmanı seçin, ardından [bağlantı ışığını](#92-bağlantı-ışığı) kontrol edin. |
 | Gözlemci açılıyor ama veriler güncellenmiyor | Sayfa kullanılabilir durumda ancak yeni zamanlama verisi yok | InSim bağlantısını kontrol edin. Bir kayıt sürüyorsa gelen örnekleri de kontrol edin. Başka bir ekranda izliyorsanız gösterilen adresi ve portu da kontrol edin. |
 | Sektör farkları eksik | Bir sektör zamanı eksik veya turlar eşleşmiyor | [Seans referansını](#124-sektörleri-canlı-karşılaştırma) kontrol edin. Yarışta, iki aracın da aynı turda aynı ara zaman noktasını geçmesini bekleyin. |
 | Tempo ortalaması ve lastik sıcaklığı değişimleri kayboldu | Pite giriş, pilot değişimi veya veri boşluğu seriyi kesintiye uğrattı | [Pilot panelini](#123-gözlemlenen-pilot-paneli) kontrol edin. Sıcaklık değişimi için art arda iki bitiş çizgisi ölçümünü, ortalama için art arda üç zamanlı turu bekleyin. |

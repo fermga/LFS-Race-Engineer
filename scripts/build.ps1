@@ -139,6 +139,8 @@ foreach ($relative in @(
     "PySide6\translations\qtbase_zh_CN.qm",
     "PySide6\translations\qtbase_tr.qm",
     "lfs_telemetry\data\fonts\Oxanium.ttf", "lfs_telemetry\data\fonts\OFL.txt",
+    "lfs_telemetry\data\fonts\RaceEngineerDisplay.ttf",
+    "lfs_telemetry\data\fonts\RaceEngineerClock.ttf",
     "openvr\libopenvr_api_64.dll"
 )) {
     $file = Get-Item -LiteralPath (Join-Path $DistDir "_internal\$relative")

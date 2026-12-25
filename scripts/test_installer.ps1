@@ -103,6 +103,8 @@ function Assert-Layout([string]$Dir, [string]$Label) {
         "_internal\PySide6\translations\qtbase_tr.qm",
         "_internal\lfs_telemetry\data\fonts\Oxanium.ttf",
         "_internal\lfs_telemetry\data\fonts\OFL.txt",
+        "_internal\lfs_telemetry\data\fonts\RaceEngineerDisplay.ttf",
+        "_internal\lfs_telemetry\data\fonts\RaceEngineerClock.ttf",
         "_internal\openvr\libopenvr_api_64.dll",
         "README.txt", "README.es.txt", "LICENSE.txt", "CREDITS.txt", "THIRD_PARTY_NOTICES.txt"
     )) {

@@ -908,10 +908,9 @@ desktop panel works without a capture. The steps below cover the
 1. Under **Layers**, select a name to read the description and try
    settings in the **Preview with sample data**. Selecting a name
    leaves the live window as it is.
-2. Tick the box to show a layer. If you tick **Flags**, it counts even
-   when no flag is active. **Select all** enables the 17 driving layers. **Deselect all**
-   hides the windows. Use **Restore selection** to recover your previous
-   choice, even after restarting Studio.
+2. Tick the box to show a layer. **Select all** enables the 17 driving
+   layers. **Deselect all** hides the windows. Use **Restore selection** to
+   recover your previous choice, even after restarting Studio.
 3. Press **● CAPTURE** on the top bar to receive live data. To drive
    without saving laps, first tick **Overlay only (no CSV recording)**
    in **Capture settings…**.
@@ -963,7 +962,7 @@ speeds you may see just the distance.
 
 | Layer | Reading |
 | --- | --- |
-| **Flags** | The observed driver's blue flag appears on the left. Yellow appears on the right when LFS flags a slow or stopped car. Both can appear together. The layer hides when the last flag clears. |
+| **Flags** | Two pilot lamps that stay in place while the box is ticked. The blue one on the left lights up for the observed driver's blue flag. The yellow one on the right lights up when LFS flags a slow or stopped car. Both can be lit together. |
 | **Pit limiter** | Stays visible while its box is ticked. On track with the limiter off, it shows only **PIT LIMITER OFF** and the configured pit speed limit. In the pit lane or with the limiter on it also shows your speed, the difference from the limit and a warning if you are too fast. The side lamps flash with the limiter on. |
 | **Radar** | A 360° view of nearby cars. Your light blue car points up. The nose and windows show which way each rival faces. |
 | **Track traffic** | Your light blue row stays in the middle. Up to three cars ahead appear above you and up to three behind appear below. The closest sit next to you. The left column shows metres along the track. In a race, the right column shows position. |
@@ -972,7 +971,7 @@ speeds you may see just the distance.
 When the difference is shown, it is green at least 1 km/h below the
 limit, red more than 1 km/h above it and yellow in between. Respect
 the actual limit even if the indicator is still yellow. When the signal
-is lost, **Flags** disappears and the other panels dim, including in VR.
+is lost, the **Flags** lamps go out and every panel dims, including in VR.
 
 ### 10.2. Placing the windows
 
@@ -983,25 +982,21 @@ is lost, **Flags** disappears and the other panels dim, including in VR.
   Studio keeps the positions and sizes you have already saved.
 - Drag a window to move it. Drag its bottom right corner to resize it.
   The contents scale to fit.
-- Unlock the overlay and drag **Pit limiter** directly, like any other
-  fixed panel. Only **Flags** uses a floating sample for positioning.
-  Ticking **Flags** before capture opens the sample on the desktop.
-  You can also select the layer and click *Position on screen* without
-  ticking it. Drag or resize the sample, then click *Finish positioning*.
-  Studio saves the layout. Switching layers, leaving Studio or receiving
-  a flag also ends placement. The sample stays out of VR. Leave the box
-  ticked to receive live flags.
+- You can place any layer before starting a capture, **Flags** included.
+  Unlock the overlay and drag the window. Until data arrive, it is dimmed
+  and shows **NO DATA**.
 - At the bottom of **Overlay**, tick **Lock overlays (clicks go through
   to the game)** so that clicks reach LFS. Untick it to move or resize
   the windows. LFS retains keyboard control.
 
-If data stop arriving for about 1.5 s, the windows that remain visible
-dim and show **NO DATA**. Check that the capture is running and LFS
-is sending telemetry.
+If data stop arriving for about 1.5 s, the windows dim and show
+**NO DATA**. Check that the capture is running and LFS is sending
+telemetry.
 
-Large readouts use Oxanium, bundled with the application. Labels,
-units, times and tables use Segoe UI. If Oxanium is unavailable,
-large readouts also use Segoe UI.
+The windows use letters drawn for this application in the style of those
+LFS shows while you drive. In **Session info**, your three lap times use
+the digits of a stopwatch. Characters missing from these typefaces, such
+as Chinese ones, use a system font.
 
 ### 10.3. Adjusting a layer
 
@@ -2423,12 +2418,13 @@ Use the panel entries to show or hide individual panels.
 
 ### 14.3. Personalization
 
-Choose from twelve designs in **Personalization → Skin**. Studio starts
+Choose from thirteen designs in **Personalization → Skin**. Studio starts
 with **LFS Race Engineer**. You can also choose **Aurora**, **90s**,
 **Single-seater**, **Rally**, **Emerald**, **Neon**, **Graphite**,
-**Carbon**, **Blueprint**, **Voltage** or **CESAV**. Each skin supports
-**Dark mode** and **Light mode**. Studio applies changes immediately
-and remembers your choices.
+**Carbon**, **Blueprint**, **Voltage**, **CESAV** or **LFS**, which has the
+black, blue and gold of the game's logo and the letters of the overlay.
+Each skin supports **Dark mode** and **Light mode**. Studio applies changes
+immediately and remembers your choices.
 
 The Observer page follows Studio’s skin and light or dark mode without
 a refresh. Your custom image stays in Studio. Maps and video stay unfiltered.
@@ -2442,7 +2438,7 @@ has little contrast. Colours with a meaning, such as faster and slower times
 or warnings, keep their hue and only adjust how light they are.
 **Start again from this design** restores the colours and typefaces of the
 chosen design. Use **Save skin file…** and **Open skin file…** to share a
-skin. The file holds only colours and typeface names. The twelve built-in
+skin. The file holds only colours and typeface names. The thirteen built-in
 skins stay available. Choosing one, or **Dark mode** or **Light mode**,
 leaves your custom skin saved for later. The Observer page follows your
 custom skin too.
@@ -2621,7 +2617,7 @@ addresses.
 | The comparison uses a different lap | A reference is fixed for this car and track | Look for the star in the list and check the [reference](#4-choosing-laps-and-setting-a-reference). |
 | The lap count differs across pages | A reference can be outside the selection and some laps cannot set best times | Check the boxes, file types and loading progress. |
 | Live data appears but no CSVs are saved | Overlay-only mode was enabled | Stop, clear **Overlay only (no CSV recording)** and start again. Earlier laps were not recorded. |
-| An enabled layer disappears while driving | Only **Flags** hides when no flag is active | Check the preview and the display conditions for that [layer](#10-the-overlay-tab). |
+| The **Flags** lamps stay dark | No flag is out or the InSim connection has dropped | Select the layer to see both lamps lit in the preview, then check the [connection light](#92-connection-light). |
 | Observer opens but the data stops updating | The page is available but has no fresh timing data | Check the InSim connection. If a capture is running, check incoming samples too. On another screen, check the displayed address and port as well. |
 | Sector differences are missing | One sector time is missing or the laps do not match | Check the [session reference](#124-comparing-sectors-live). In a race, wait for both cars to pass the same split on the same lap. |
 | The pace average and tyre temperature changes disappeared | A pit visit, driver change or data gap interrupted the sequence | Check the [driver panel](#123-observed-driver-panel). Allow two consecutive finish line readings for the temperature change and three consecutive timed laps for the average. |

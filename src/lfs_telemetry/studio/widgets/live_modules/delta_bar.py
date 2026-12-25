@@ -7,7 +7,6 @@ from typing import Any
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (
     QColor,
-    QFont,
     QPainter,
     QPen,
     QPolygonF,
@@ -173,7 +172,7 @@ class _CenteredBarWindow(_LiveModuleWindow):
         half_w = bar.width() / 2
         centre = bar.center().x()
         halfway = f"{self._display_scale() / 2:g}"
-        font = self._font(CAPTION_PT - 1, QFont.Weight.DemiBold)
+        font = self._font(CAPTION_PT - 1)
         for side, sign in ((-1, MINUS), (1, "+")):
             x = centre + side * half_w / 2
             mark = QRectF(x - half_w / 4, bar.top() - self._px(15), half_w / 2, self._px(14))

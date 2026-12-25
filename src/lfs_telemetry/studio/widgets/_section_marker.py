@@ -1,7 +1,7 @@
 """Small decorative rules for the Studio analysis headings."""
 
-from PySide6.QtCore import QPointF, Qt
-from PySide6.QtGui import QColor, QPainter, QPaintEvent, QPolygonF
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QPainter, QPaintEvent, QPolygonF, QTransform
 from PySide6.QtWidgets import QWidget
 
 from .. import theme
@@ -18,7 +18,8 @@ class SectionMarker(QWidget):
     def _apply_skin(self) -> None:
         key = theme.current_skin().key
         self.setVisible(key not in {"classic", "graphite"})
-        self.setFixedWidth({"blueprint": 26, "engineer": 17, "aurora": 7}.get(key, 5))
+        widths = {"blueprint": 26, "engineer": 17, "aurora": 7, "lfs": 23}
+        self.setFixedWidth(widths.get(key, 5))
         self.update()
 
     def paintEvent(self, event: QPaintEvent) -> None:
@@ -43,6 +44,14 @@ class SectionMarker(QWidget):
                             ]
                         )
                     )
+            elif skin.key == "lfs":  # A chequered flag, leaning forward.
+                painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QColor(skin.ink))
+                painter.setTransform(QTransform(1, 0, -0.5, 1, 7.5, 0))
+                for row, columns in enumerate(((0, 2), (1, 3), (0, 2))):
+                    for column in columns:
+                        painter.drawRect(QRectF(column * 3.75, row * 5, 3.75, 5))
             else:
                 painter.fillRect(self.rect(), QColor(skin.trim))
                 if skin.key == "cesav":

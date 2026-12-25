@@ -6,7 +6,6 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (
     QBrush,
     QColor,
-    QFont,
     QLinearGradient,
     QPainter,
     QPen,
@@ -26,7 +25,7 @@ from .._format import NO_VALUE, format_gear, format_rpm
 from ..live_data_source import LiveDataSource
 from ._base import (
     _LiveModuleWindow,
-    display_font,
+    fit_width,
 )
 
 #: Share of the red line at which the bar turns from green to yellow, and
@@ -59,7 +58,7 @@ class GearWindow(_LiveModuleWindow):
 
     def _paint_content(self, p: QPainter, view: str) -> None:
         absent = view == NO_VALUE
-        font = self._font(46.0 if absent else 72.0, QFont.Weight.Black)
+        font = self._font(46.0 if absent else 72.0)
         colour = OVERLAY_ABSENT if absent else OVERLAY_TEXT
         if view == "N":
             colour = OVERLAY_DRIVER
@@ -70,7 +69,7 @@ class GearWindow(_LiveModuleWindow):
             QRectF(self.rect()).translated(0, self._px(4.0)),
             int(Qt.AlignmentFlag.AlignCenter),
             view,
-            display_font(font, view, self.width() - self._px(12.0)),
+            fit_width(font, view, self.width() - self._px(12.0)),
             colour,
         )
 

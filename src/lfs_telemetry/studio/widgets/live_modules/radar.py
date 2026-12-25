@@ -9,7 +9,6 @@ from typing import Any
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (
     QColor,
-    QFont,
     QFontMetricsF,
     QPainter,
     QPainterPath,
@@ -59,7 +58,7 @@ from ..live_data_source import LiveDataSource
 from ._base import (
     CAPTION_PT,
     _LiveModuleWindow,
-    display_font,
+    fit_width,
     proximity_color,
 )
 
@@ -256,7 +255,7 @@ class RadarWindow(_LiveModuleWindow):
     ) -> None:
         """Keep gaps in the right corners, clear of the cars and the side lamps."""
         text = format_gap_meters(distance_m)
-        font = self._font(CAPTION_PT, QFont.Weight.DemiBold)
+        font = self._font(CAPTION_PT)
         width = min(QFontMetricsF(font).horizontalAdvance(text), self._px(49))
         x = rect.right() - width - self._px(8)
         y = rect.top() + self._px(13) if ahead else rect.bottom() - self._px(14)
@@ -338,7 +337,7 @@ class RadarWindow(_LiveModuleWindow):
             QRectF(frame.left(), frame.bottom() - self._px(23), self._px(52), self._px(17)),
             _LEFT,
             scale_text,
-            display_font(self._font(10), scale_text, self._px(50)),
+            fit_width(self._font(10), scale_text, self._px(50)),
             OVERLAY_DRIVER,
         )
         if rim_ahead is not None:

@@ -126,7 +126,7 @@ def test_card_letters_stay_readable_on_their_badge_and_on_dark_panels(tool):
     found = re.search(r"--pair-ink: (#[0-9a-f]{6});", HIGHLIGHT_STYLE)
     assert found
     panels = {key: skin.panel for (key, light), skin in SKINS.items() if not light}
-    assert len(panels) == 12
+    assert len(panels) == 13
     for side, colour in PAIR_COLOURS.items():
         assert tool.contrast(colour, found.group(1)) >= 4.5, side
         # The letters are also written on the panels of the dark skins. Darker

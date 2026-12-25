@@ -155,7 +155,8 @@ class PersonalizationMenu(QMenu):
         self._skins = QActionGroup(self)
         skins = self.addMenu(tr("Skin"))
         for key, name in theme.SKIN_NAMES.items():
-            action = skins.addAction(name if name in {user_dirs.APP_NAME, "CESAV"} else tr(name))
+            own = name in {user_dirs.APP_NAME, "CESAV", "LFS"}
+            action = skins.addAction(name if own else tr(name))
             action.setData(key)
             action.setCheckable(True)
             self._skins.addAction(action)
