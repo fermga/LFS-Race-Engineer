@@ -25,7 +25,7 @@ from .. import user_dirs
 from ..appearance import CUSTOM_SKIN, custom_skin, dump_custom, parse_custom
 from ..lfs_paths import settings, settings_bool
 from ..telemetry.constants import WHEEL_ORDER_CANON
-from ..telemetry.map_markers import MAP_ARROW_HEX
+from ..telemetry.map_markers import MAP_ARROW_HEX, MAP_PODIUM_HEX
 from ..telemetry.map_style import MAP_RGBA, MAP_STYLE
 from .skins import CLASSIC, DEFAULT_SKIN, SKIN_NAMES, SKINS, Skin, skin_colors
 
@@ -93,7 +93,9 @@ OVERLAY_BORDER = QColor(255, 255, 255, 48)  # its hairline, so that it reads on 
 OVERLAY_INSET = QColor(46, 47, 56)  # bar tracks, dial faces, lights that are off
 OVERLAY_LINE = QColor(104, 106, 118)  # rings, ticks and axes of a dial
 
-MAP_ARROW_COLORS = {key: QColor(value) for key, value in MAP_ARROW_HEX.items()}
+MAP_ARROW_COLORS = {
+    key: QColor(value) for key, value in {**MAP_ARROW_HEX, **MAP_PODIUM_HEX}.items()
+}
 
 PROXIMITY_RED = OVERLAY_BAD  # imminent collision
 PROXIMITY_YELLOW = OVERLAY_CAUTION  # within yellow band

@@ -2426,10 +2426,10 @@ function drawLegend(state) {
   const kind = (state.me ? "driver" : "field") + (race ? "-race" : "-timed") + pair;
   if (legend.dataset.kind === kind) return;
   legend.dataset.kind = kind;
-  const entries = state.me ? [["own", "h_me"]]
-    : [["gold", "lg_first"], ["silver", "lg_second"], ["bronze", "lg_third"]];
+  const podium = [["gold", "lg_first"], ["silver", "lg_second"], ["bronze", "lg_third"]];
+  const entries = state.me ? [["own", "h_me"]] : podium;
   const relative = state.me && race;
-  if (relative) entries.push(["pit", "h_pit"]);
+  if (relative) entries.push(...podium, ["pit", "h_pit"]);
   else entries.push(["unknown", "lg_other"]);
   for (const side of pair) entries.push([side, "h_driver"]);
   if (relative) {
@@ -2454,9 +2454,11 @@ function markerExtent({r, selected}) {
 
 function podiumPlace(state,c) {
   // Use the full classification even if a car is off the map or outside the zoom.
-  if (state.me || !Number.isInteger(c.pos) || c.pos < 1 || c.pos > 3) return 0;
-  if (state.session.mode !== "race" && !(c.best_ms > 0)) return 0;
-  return c.pos;
+  if (!Number.isInteger(c.pos) || c.pos < 1 || c.pos > 3) return 0;
+  // A race podium shows on every map, also on the driver's own car.
+  if (state.session.mode === "race") return c.pos;
+  // Outside a race the order is a ranking of best laps, for spectators only.
+  return !state.me && c.best_ms > 0 ? c.pos : 0;
 }
 
 // InSim gives the direction of the nose, anticlockwise from north.

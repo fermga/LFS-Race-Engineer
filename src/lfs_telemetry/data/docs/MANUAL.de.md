@@ -1170,7 +1170,7 @@ abweichen. Die Sektorzeiten kommen direkt von LFS.
 
 Im Overlay bleibt die Strecke fest stehen, während sich die Pfeile drehen.
 Bei fehlender Ausrichtung erscheint ein Quadrat. Die Pfeile sind für alle
-Fahrzeuge gleich groß. Das beobachtete Fahrzeug bleibt
+Fahrzeuge gleich groß. Außerhalb des Podiums ist das beobachtete Fahrzeug
 leuchtend grün. Ein **P** markiert Fahrzeuge in der Boxengasse. Eine schnellere Zeit
 ändert die Kartenfarben nicht. Aktiviere die separate Ebene **Flaggen**
 für blaue und gelbe Flaggen.
@@ -1188,6 +1188,10 @@ unverändert.
 Kräftige Farben stehen für direkte Gegner, blasse für Fahrzeuge mit einer
 vollen Runde Abstand. Die Farben unterscheiden sich auch in der Helligkeit
 und bleiben so bei Rot-Grün-Schwäche unterscheidbar.
+
+Im Rennen sind die ersten drei Plätze stattdessen gold, silber und bronze,
+unabhängig vom Rundenabstand. Das gilt auch für dein eigenes Auto: Auf dem
+Podium trägt es die Farbe seines Platzes.
 
 Die letzte Zeile hat Vorrang. Fahren zwei Fahrzeuge in derselben Runde
 eine Sekunde nacheinander über die Linie, beträgt ihr Abstand auch dann
@@ -2016,14 +2020,15 @@ für Strecke und **Aktionen** und kehre für das Klassement zur **Übersicht** z
 
 - In beiden Modi entspricht der Pfeil eines ausgewählten Fahrers seiner
   Kartenfarbe. A ist leuchtend blau, B fuchsia, C cyan und D fliederfarben.
-  Als **Renningenieur** bleibt dein eigenes Auto auch bei Auswahl grün.
+  Als **Renningenieur** färbt eine Karte dein eigenes Auto nie um.
   Entfernst du eine Zuordnung, erhält das Auto seine normale Farbe zurück.
   Die Overlay-Karte bleibt von den Zuordnungen unberührt.
-- Die übrigen Fahrzeuge erscheinen im Modus **Zuschauer** in Gold für P1,
-  Silber für P2, Bronze für P3 und Weiß für den Rest. In Training
-  und Qualifying zählen für die ersten drei Plätze nur Fahrer mit gezeiteter
-  Runde. Im Modus **Renningenieur** gelten für die übrigen Fahrer die
-  [relativen Farben des Overlays](#108-live-karte-und-farben).
+- Für die übrigen Fahrzeuge sind die ersten drei Plätze eines Rennens in
+  beiden Modi gold, silber und bronze, auch wenn dein eigenes Auto dazugehört.
+  Der Modus **Zuschauer** zeigt den Rest in Weiß. In Training und Qualifying
+  zählen für die ersten drei Plätze nur Fahrer mit gezeiteter Runde. Im Modus
+  **Renningenieur** gelten für die übrigen Fahrer die
+  [Farben des Overlays](#108-live-karte-und-farben).
 - Im Rennen nutzen beide Modi denselben Rückstand wie das Klassement.
   Ab einer vollen Runde Rückstand auf die Spitze erscheint ein hohler
   Pfeil, bei fehlender Ausrichtung ein hohles Quadrat. Farbe, Boxen-**P**

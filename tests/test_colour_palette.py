@@ -2,9 +2,9 @@
 
 Arrows are read at a glance and without a label. Two colours that share
 a map have to stay apart, also for drivers who confuse red and green.
-A podium colour of the spectator map must not pass for a position colour
-of the driver's map either: the old bronze read as the orange of a car
-behind, and the old gold as the yellow of a car ahead.
+In a race the podium is drawn on every map, so its colours share one with
+every position colour: the old bronze read as the orange of a car behind,
+and the old gold as the yellow of a car ahead.
 """
 
 from __future__ import annotations
@@ -67,31 +67,30 @@ def test_the_recipe_holds_the_colours_in_use_inside_their_ranges(tool, recipe):
     assert recipe.colours == _in_use()
     for name, box in recipe.ranges.items():
         assert tool.inside(recipe.colours[name], box), name
-    # The driver's own green and the white of an unranked car are not up for tuning.
-    assert set(recipe.colours) - set(recipe.ranges) == {"own", "unknown"}
+    # Only the white of an unranked car is not up for tuning.
+    assert set(recipe.colours) - set(recipe.ranges) == {"unknown"}
 
 
 def test_the_views_of_the_recipe_are_the_three_live_maps(recipe):
     driver, cards, podium = set(MAP_ARROW_HEX), set(PAIR_COLOURS), set(MAP_PODIUM_HEX)
-    assert set(recipe.views["driver"]) == driver
-    assert set(recipe.views["engineer"]) == driver | cards
+    # The podium of a race is drawn on the driver's and the engineer's maps too.
+    assert set(recipe.views["driver"]) == driver | podium
+    assert set(recipe.views["engineer"]) == driver | podium | cards
     assert set(recipe.views["spectator"]) == podium | cards | {"unknown"}
-    assert set(recipe.glance) == driver
-    # Every podium colour is kept apart from every position colour of the driver's map.
-    assert set(recipe.apart) == {
-        (metal, role) for metal in MAP_PODIUM_HEX for role in driver - {"unknown"}
-    }
+    assert set(recipe.glance) == driver | podium
+    assert recipe.apart == ()
 
 
 def test_no_two_arrow_colours_read_alike(tool, recipe):
     totals = tool.score(recipe, _in_use())
     assert totals["views"] >= tool.NORMAL_FLOOR
-    assert totals["apart"] >= tool.NORMAL_FLOOR
-    assert totals["views_weak"] >= tool.WEAK_TARGET
-    assert totals["glance_weak"] >= tool.WEAK_TARGET
+    # Thirteen colours on one map leave no room for the comfortable distance.
+    # The least that works holds, and the key and the standings name every car.
+    assert totals["views_weak"] >= tool.WEAK_FLOOR
+    assert totals["glance_weak"] >= tool.WEAK_FLOOR
     # The same measure rejects what was there before, pair by pair.
     before = tool.score(recipe, BEFORE)
-    assert before["views"] < 7 and before["apart"] < 5 and before["views_weak"] < 1
+    assert before["views"] < 5 and before["views_weak"] < 1
     assert tool.distance(BEFORE["silver"], BEFORE["C"]) < 7  # P2 against a card
     assert tool.distance(BEFORE["bronze"], BEFORE["behind"]) < 8  # P3 against a car behind
     assert tool.distance(BEFORE["gold"], BEFORE["ahead"]) < 5  # P1 against a car ahead
@@ -100,9 +99,14 @@ def test_no_two_arrow_colours_read_alike(tool, recipe):
 
 def test_a_lapping_car_is_not_taken_for_your_own(tool):
     # A pale green there sat 16.5 from the driver's green and read as the same colour.
-    assert tool.distance(MAP_ARROW_HEX["own"], MAP_ARROW_HEX["lap_ahead"]) > 22
-    assert tool.distance(MAP_ARROW_HEX["own"], MAP_ARROW_HEX["ahead"]) > 22
-    assert MAP_ARROW_HEX["own"] == BEFORE["own"] and MAP_ARROW_HEX["unknown"] == BEFORE["unknown"]
+    assert tool.distance(MAP_ARROW_HEX["own"], MAP_ARROW_HEX["lap_ahead"]) > 20
+    assert tool.distance(MAP_ARROW_HEX["own"], MAP_ARROW_HEX["ahead"]) > 20
+    # The driver's green moves a little, to stay clear of gold for those who confuse
+    # red and green. The white of the other cars does not move.
+    assert tool.distance(MAP_ARROW_HEX["own"], BEFORE["own"]) < 8
+    assert tool.weak(MAP_ARROW_HEX["own"], MAP_PODIUM_HEX["gold"]) >= tool.WEAK_FLOOR
+    assert tool.weak(BEFORE["own"], MAP_PODIUM_HEX["gold"]) < tool.WEAK_FLOOR
+    assert MAP_ARROW_HEX["unknown"] == BEFORE["unknown"]
 
 
 def test_every_arrow_shows_on_the_road_of_the_map(tool, recipe):
@@ -187,9 +191,9 @@ def test_the_tool_reports_on_the_palette_of_the_map(tool, capsys):
     assert tool.main([str(RECIPE)]) == 0
     out = capsys.readouterr()
     assert out.err == ""
-    assert "Closest pair in a view: 15.5" in out.out
-    assert "Closest pair kept apart across views: 15.3" in out.out
-    assert "colour-blind readers: 8.3" in out.out
+    assert "Closest pair in a view: 15.8" in out.out
+    assert "kept apart across views" not in out.out  # the podium shares every map
+    assert "colour-blind readers: 6.0" in out.out
     for name, colour in _in_use().items():
         assert re.search(rf"^  {name} +{colour} ", out.out, flags=re.MULTILINE), name
 

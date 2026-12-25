@@ -1143,8 +1143,8 @@ incluído. A marca fica no nó do circuito, que pode estar a alguns metros da
 linha exata. O LFS fornece os tempos de cada setor.
 
 No overlay, a pista mantém-se fixa e cada seta roda com o carro. Um quadrado
-indica que falta a orientação. As setas têm o mesmo tamanho. O carro
-observado é sempre verde-vivo. A letra **P** identifica os carros nas boxes. Fazer o
+indica que falta a orientação. As setas têm o mesmo tamanho. Fora do pódio, o carro
+observado é verde-vivo. A letra **P** identifica os carros nas boxes. Fazer o
 melhor tempo não altera a cor da seta. Ative a camada **Bandeiras** para ver os
 avisos de bandeira azul e amarela.
 
@@ -1160,6 +1160,10 @@ os da IA. A paleta mantém-se mesmo que personalize as cores no jogo.
 As cores fortes são os rivais diretos e as claras estão a uma volta completa.
 Também diferem na luminosidade, para que as distinga quem confunde o vermelho
 e o verde.
+
+Em corrida, os três primeiros lugares são dourado, prateado e bronze, seja
+qual for a diferença de voltas. O seu carro não é exceção: no pódio fica com a
+cor do seu lugar.
 
 A última linha tem prioridade. Se dois carros completarem a mesma volta com um
 segundo de diferença, mantêm as cores habituais mesmo que os contadores de
@@ -1978,15 +1982,14 @@ circuito e as **Ações** e volte a **Geral** para ver a classificação.
 
 - Nos dois modos, a seta de cada piloto selecionado assume a cor da respetiva
   ficha. A é azul elétrico, B é fúcsia, C é ciano e D é lilás. Em
-  **Engenheiro de pista**, o seu carro mantém-se a verde mesmo que esteja numa
-  ficha. Ao retirar um piloto da ficha, a seta recupera a cor habitual. As fichas
+  **Engenheiro de pista**, uma ficha nunca altera a cor do seu carro. Ao retirar um piloto da ficha, a seta recupera a cor habitual. As fichas
   não alteram o mapa do overlay.
-- Entre os pilotos sem ficha, o modo **Espectador** assinala P1 a dourado, P2 a
-  prateado, P3 a bronze e os restantes a branco. Nos treinos e na
+- Entre os pilotos sem ficha, os três primeiros lugares de uma corrida são
+  dourado, prateado e bronze nos dois modos, mesmo que um deles seja o seu
+  carro. O modo **Espectador** mostra os restantes a branco. Nos treinos e na
   qualificação, só os pilotos com uma volta cronometrada podem receber as cores
-  do pódio. O modo **Engenheiro de pista** usa as
-  [cores relativas do overlay](#108-mapa-em-direto-e-cores) para os pilotos que
-  ficam fora da comparação.
+  do pódio. O modo **Engenheiro de pista** usa para os restantes as
+  [cores do overlay](#108-mapa-em-direto-e-cores).
 - Em corrida, os dois modos do Observador usam a mesma distância que a
   classificação. Se o líder tiver uma vantagem de pelo menos uma volta completa
   sobre um carro, a seta desse carro aparece apenas em contorno. Se faltar a

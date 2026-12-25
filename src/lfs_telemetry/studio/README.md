@@ -385,20 +385,20 @@ known circuit outline and car positions from InSim. Its background
 stays plain regardless of the aerial picture settings. The overlay skips
 cars with a null node except for pit lane cars with a valid heading.
 Arrows follow each car's heading. A square indicates missing heading data.
-The overlay and **Race engineer** use `telemetry.map_markers.map_arrow`
-for relative colours. The overlay converts `telemetry.map_markers.MAP_ARROW_HEX`
+Every map uses `telemetry.map_markers.map_arrow` for the podium of a race
+and, on the overlay and in **Race engineer**, for relative colours. The overlay converts `telemetry.map_markers.MAP_ARROW_HEX`
 values to `QColor` in `theme.py` and Observer embeds them in the page.
-The palette is independent of the player's in-game preferences. An observed car,
-when present, stays green even on a comparison card. Both Observer
+The palette is independent of the player's in-game preferences. A comparison card
+never colours the observed car. Both Observer
 modes give other drivers on cards priority over their usual colours.
 A is electric blue, B fuchsia, C cyan and D lilac. Clearing a card
 restores the current colour.
 The overlay ignores card assignments. For unassigned cars in races,
 **Race engineer** and the overlay give full-lap differences priority
 over relative position. AI drivers use the same colours as everyone else.
-**Spectator** uses gold for P1,
-silver for P2, bronze for P3 and white for the rest. Practice and
-qualifying require a timed lap to count towards the top three.
+In a race, every map uses gold for P1, silver for P2 and bronze for P3,
+the observed car included. **Spectator** paints the rest white. In practice
+and qualifying it ranks the top three among drivers with a timed lap.
 The white halo from a click is independent of these colours.
 All arrows share one size and omit numbers. A **P**
 marks pit lane traffic. The standard position, size and background

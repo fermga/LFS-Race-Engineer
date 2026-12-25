@@ -1170,7 +1170,7 @@ tiempos de cada sector los da LFS.
 
 En el overlay, la pista permanece fija y cada flecha gira con el coche.
 Un cuadrado indica que falta la orientación. Las flechas tienen igual tamaño.
-El coche observado siempre es verde vivo. La **P** señala los coches
+Fuera del podio, el coche observado es verde vivo. La **P** señala los coches
 en boxes. Marcar un mejor tiempo no cambia el color de la flecha.
 Activa la capa **Banderas** para ver los avisos de bandera azul y amarilla.
 
@@ -1187,6 +1187,10 @@ La paleta se mantiene aunque personalices los colores en el juego.
 Los colores intensos son rivales directos y los pálidos están a una vuelta
 completa. También se diferencian por su claridad, para que los distinga
 quien confunde el rojo y el verde.
+
+En carrera, los tres primeros puestos son oro, plata y bronce, sea cual
+sea la diferencia de vueltas. Tu coche no es una excepción: en el podio
+lleva el color de su puesto.
 
 La última fila tiene prioridad. Si dos coches completan la misma vuelta
 con un segundo de diferencia, conservan sus colores habituales aunque
@@ -2044,15 +2048,15 @@ la clasificación.
 
 - En ambos modos, la flecha de cada piloto seleccionado toma el color de
   su ficha. A es azul eléctrico, B fucsia, C cian y D lila. En **Ingeniero
-  de carrera** tu coche sigue en verde aunque esté en una ficha. Al quitar al piloto
+  de carrera** una ficha nunca cambia el color de tu coche. Al quitar al piloto
   de la ficha, la flecha recupera su color habitual. Las fichas dejan
   intacto el mapa del overlay.
-- Para los demás pilotos, **Espectador** usa oro para P1, plata
-  para P2, bronce para P3 y blanco para el resto. En práctica y
-  clasificación solo cuentan para el podio los pilotos con vuelta
-  cronometrada. **Ingeniero de carrera** usa los
-  [colores relativos del overlay](#108-mapa-en-directo-y-colores)
-  para quienes quedan fuera de la comparación.
+- Para los demás pilotos, los tres primeros puestos de una carrera son oro,
+  plata y bronce en ambos modos, también si uno de ellos es tu coche.
+  **Espectador** pinta al resto de blanco. En práctica y clasificación
+  ordena el podio entre los pilotos con vuelta cronometrada.
+  **Ingeniero de carrera** usa para el resto los
+  [colores del overlay](#108-mapa-en-directo-y-colores).
 - En carrera, ambos modos del Observador usan la misma distancia que
   la clasificación. Si el líder le saca una vuelta completa o más a un
   coche, su flecha aparece hueca. Si falta la orientación, se ve un

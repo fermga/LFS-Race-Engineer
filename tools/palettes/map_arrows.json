@@ -2,29 +2,24 @@
   "surface": "#282c30",
   "contrast": 3.5,
   "colours": {
-    "own": "#20e020",
-    "ahead": {"colour": "#289660", "range": [[0.60, 0.68], [0.12, 0.17], [150, 160]]},
-    "behind": {"colour": "#fe352f", "range": [[0.62, 0.68], [0.19, 0.24], [20, 28]]},
-    "lap_ahead": {"colour": "#f9ff84", "range": [[0.93, 0.97], [0.13, 0.18], [108, 117]]},
-    "lap_behind": {"colour": "#ff93a3", "range": [[0.78, 0.84], [0.09, 0.13], [0, 14]]},
+    "own": {"colour": "#3ee15c", "range": [[0.74, 0.80], [0.22, 0.27], [140, 146]]},
+    "ahead": {"colour": "#179356", "range": [[0.58, 0.68], [0.10, 0.17], [150, 165]]},
+    "behind": {"colour": "#fc3c53", "range": [[0.62, 0.72], [0.17, 0.24], [18, 30]]},
+    "lap_ahead": {"colour": "#fdfd58", "range": [[0.94, 0.98], [0.10, 0.18], [102, 110]]},
+    "lap_behind": {"colour": "#ff99a1", "range": [[0.78, 0.90], [0.07, 0.13], [355, 375]]},
     "unknown": "#f0f0f6",
-    "gold": {"colour": "#febf00", "range": [[0.84, 0.89], [0.16, 0.185], [84, 92]]},
-    "silver": {"colour": "#96999e", "range": [[0.68, 0.75], [0.0, 0.02], [240, 270]]},
-    "bronze": {"colour": "#ae730f", "range": [[0.58, 0.66], [0.09, 0.125], [60, 74]]},
-    "A": {"colour": "#4d95fe", "range": [[0.675, 0.72], [0.15, 0.20], [258, 268]]},
-    "B": {"colour": "#f44ddb", "range": [[0.70, 0.76], [0.22, 0.27], [334, 346]]},
-    "C": {"colour": "#70dee4", "range": [[0.82, 0.90], [0.10, 0.14], [200, 214]]},
-    "D": {"colour": "#bfabff", "range": [[0.76, 0.84], [0.10, 0.15], [292, 306]]}
+    "gold": {"colour": "#fab701", "range": [[0.82, 0.92], [0.14, 0.19], [82, 98]]},
+    "silver": {"colour": "#9397a1", "range": [[0.62, 0.78], [0.0, 0.02], [240, 270]]},
+    "bronze": {"colour": "#ab7507", "range": [[0.58, 0.74], [0.07, 0.125], [55, 78]]},
+    "A": {"colour": "#4d95ff", "range": [[0.675, 0.72], [0.15, 0.20], [258, 268]]},
+    "B": {"colour": "#fc47d9", "range": [[0.70, 0.76], [0.22, 0.27], [334, 346]]},
+    "C": {"colour": "#28defe", "range": [[0.82, 0.90], [0.10, 0.14], [200, 214]]},
+    "D": {"colour": "#c89cff", "range": [[0.76, 0.84], [0.10, 0.15], [292, 306]]}
   },
   "views": {
-    "driver": ["own", "ahead", "behind", "lap_ahead", "lap_behind", "unknown"],
-    "engineer": ["own", "ahead", "behind", "lap_ahead", "lap_behind", "unknown", "A", "B", "C", "D"],
+    "driver": ["own", "ahead", "behind", "lap_ahead", "lap_behind", "unknown", "gold", "silver", "bronze"],
+    "engineer": ["own", "ahead", "behind", "lap_ahead", "lap_behind", "unknown", "gold", "silver", "bronze", "A", "B", "C", "D"],
     "spectator": ["gold", "silver", "bronze", "unknown", "A", "B", "C", "D"]
   },
-  "apart": [
-    ["gold", "own"], ["gold", "ahead"], ["gold", "behind"], ["gold", "lap_ahead"], ["gold", "lap_behind"],
-    ["silver", "own"], ["silver", "ahead"], ["silver", "behind"], ["silver", "lap_ahead"], ["silver", "lap_behind"],
-    ["bronze", "own"], ["bronze", "ahead"], ["bronze", "behind"], ["bronze", "lap_ahead"], ["bronze", "lap_behind"]
-  ],
-  "glance": ["own", "ahead", "behind", "lap_ahead", "lap_behind", "unknown"]
+  "glance": ["own", "ahead", "behind", "lap_ahead", "lap_behind", "unknown", "gold", "silver", "bronze"]
 }

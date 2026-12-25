@@ -33,7 +33,13 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QToolTip
 
 from ....lfs_paths import settings_float
-from ....telemetry.map_markers import SplitLine, map_arrow, map_splits, race_position
+from ....telemetry.map_markers import (
+    SplitLine,
+    map_arrow,
+    map_podium,
+    map_splits,
+    race_position,
+)
 from ....telemetry.map_style import MAP_SECTOR_COLORS
 from ....telemetry.observer_feed import track_outline
 from ...i18n import tr
@@ -73,10 +79,8 @@ class _Car:
     position: int | None
     arrow: str
     pit: bool
-
-    @property
-    def own(self) -> bool:
-        return self.arrow == "own"
+    # On the podium of a race the observed car wears the colour of its place.
+    own: bool = False
 
     @property
     def priority(self) -> int:
@@ -226,8 +230,10 @@ def _cars(snap: Mapping[str, Any], projection: QTransform, area: QRectF) -> tupl
                 round(point.y() * 2) / 2,
                 heading,
                 pos,
-                map_arrow(row, place, pos),
+                # The podium of a race keeps its colours whatever the gap.
+                map_podium(pos) or map_arrow(row, place, pos),
                 pit,
+                bool(row.get("view")),
             )
         )
     # A packed grid must never hide the observed driver.

@@ -42,7 +42,7 @@ from lfs_telemetry.studio.widgets.live_modules.track_map import (
     _pit_badges,
     _projection,
 )
-from lfs_telemetry.telemetry.map_markers import map_splits
+from lfs_telemetry.telemetry.map_markers import map_podium, map_splits
 from lfs_telemetry.telemetry.map_pits import map_pit_paths
 from lfs_telemetry.telemetry.map_style import (
     MAP_PIT_WIDTH_M,
@@ -87,7 +87,10 @@ def test_observer_and_overlay_agree_for_the_same_capture(panel, mode):
         by_pos = {c.position: c for c in overlay}
         for r in web:
             marker = by_pos[r["pos"]]
-            assert r["arrow"] == marker.arrow
+            # The page draws the podium from the place. Its relative colour stays in the data.
+            assert marker.arrow == (map_podium(r["pos"]) or r["arrow"])
+            assert marker.own == r["me"]
+        assert [by_pos[pos].arrow for pos in (1, 2, 3)] == ["gold", "silver", "bronze"]
     else:
         assert all(r["arrow"] == ("own" if r["me"] else "unknown") for r in web)
         assert all(c.arrow == ("own" if c.own else "unknown") for c in overlay)
@@ -97,13 +100,16 @@ def test_position_colours_include_ai_and_preserve_pit_badges(panel):
     win, source, example = panel
     source.feed(example)
     cars = {car.position: car for car in win._build_view().cars}
-    assert cars[4].own and cars[11].pit
+    assert cars[7].own and cars[11].pit
+    # The podium of a race keeps its colours, also a full lap ahead.
     expected = {
-        1: "lap_ahead",
-        2: "ahead",
-        3: "ahead",
-        4: "own",
-        5: "behind",
+        1: "gold",
+        2: "silver",
+        3: "bronze",
+        4: "lap_ahead",
+        5: "ahead",
+        6: "ahead",
+        7: "own",
         8: "behind",
         12: "lap_behind",
     }
@@ -569,6 +575,42 @@ def test_open_road_has_no_shortcut_and_legacy_outline_still_draws(panel, monkeyp
         _circuit.cache_clear()
 
 
+@pytest.mark.parametrize(("place", "role"), [(1, "gold"), (2, "silver"), (3, "bronze")])
+def test_the_podium_of_a_race_replaces_even_the_colour_of_the_observed_car(panel, place, role):
+    win, source, example = panel
+    for row in example["standings"]:
+        row["view"] = row["pos"] == place
+        row["laps_vs_view"] = 0
+    source.feed(deepcopy(example))
+    view = win._build_view()
+    cars = {car.position: car for car in view.cars}
+    assert [cars[pos].arrow for pos in (1, 2, 3)] == ["gold", "silver", "bronze"]
+    # The colour says the place. The car is still the observed one: drawn on top, and followed.
+    mine = cars[place]
+    assert mine.own and mine.arrow == role and mine.priority == 3
+    assert [car.own for car in view.cars].count(True) == 1 and view.cars[0] is mine
+    image = win.render_to_image()
+    dpr = image.devicePixelRatio()
+    assert image.pixelColor(round(mine.x * dpr), round(mine.y * dpr)) == MAP_ARROW_COLORS[role]
+    # Everyone off the podium is behind the driver here.
+    assert {cars[pos].arrow for pos in range(4, 13)} == {"behind"}
+    win.zoom(8)
+    close = win._build_view()
+    row = next(r for r in example["standings"] if r["view"])
+    assert close.frame[1:] == pytest.approx((row["x"], row["y"]))
+    assert _own(close).arrow == role
+
+    # Outside a race the order is a ranking of best laps: no podium on the driver's map.
+    win.fit_circuit()
+    for mode in ("practice", "qualifying"):
+        timed = deepcopy(example)
+        timed["session_mode"] = mode
+        source.feed(timed)
+        shown = win._build_view().cars
+        assert {car.arrow for car in shown} == {"own", "unknown"}
+        assert [car.arrow for car in shown if car.own] == ["own"]
+
+
 # ---------------------------------------------------------------------------
 # Zoom from the layer itself
 # ---------------------------------------------------------------------------
@@ -766,7 +808,7 @@ def test_zoom_runs_from_the_whole_circuit_to_the_closest_view(panel):
     assert any(
         road.pixelColor(x, y).alpha()
         for x in range(0, road.width(), 3)
-        for y in (top + 8, top + 40)
+        for y in range(top + 2, road.height(), 3)
     )
     assert not any(
         road.pixelColor(x, y).alpha() for x in range(road.width()) for y in range(0, top, 2)

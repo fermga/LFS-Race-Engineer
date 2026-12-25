@@ -1169,7 +1169,7 @@ de secteur proviennent directement de LFS.
 
 Sur l’overlay, le circuit reste fixe et chaque flèche pivote. Un carré indique que
 le cap manque. Toutes les voitures ont des flèches de même taille. La voiture
-observée reste vert vif. Un **P** repère les voitures dans la
+observée est vert vif hors du podium. Un **P** repère les voitures dans la
 voie des stands. Un meilleur chrono ne change pas les couleurs de la carte.
 Activez le calque distinct **Drapeaux** pour les alertes de drapeau bleu et jaune.
 
@@ -1185,6 +1185,10 @@ IA. Les couleurs choisies dans le jeu ne modifient pas cette palette.
 Les couleurs vives désignent vos rivaux directs et les couleurs pâles les
 voitures à un tour complet. Elles diffèrent aussi par leur clarté et restent
 distinctes pour qui confond le rouge et le vert.
+
+En course, les trois premières places sont or, argent et bronze, quel que soit
+l’écart en tours. Votre voiture ne fait pas exception. Sur le podium, elle
+prend la couleur de sa place.
 
 La dernière ligne est prioritaire. Deux voitures qui franchissent la ligne à une
 seconde d’intervalle dans le même tour restent à moins d’un tour d’écart même
@@ -2079,16 +2083,15 @@ consulter le classement.
 
 - Dans les deux modes, la flèche d’un pilote sélectionné reprend la couleur
   de sa fiche. A est bleu électrique, B fuchsia, C cyan et D lilas.
-  En mode **Ingénieur de course**, votre voiture reste verte même si elle
-  figure sur une fiche. Videz une fiche pour rétablir la couleur habituelle
+  En mode **Ingénieur de course**, une fiche ne change jamais la couleur
+  de votre voiture. Videz une fiche pour rétablir la couleur habituelle
   du pilote. Les affectations ne modifient pas la carte de l’overlay.
-- Pour les autres pilotes, le mode **Spectateur** utilise l’or pour P1,
-  l’argent pour P2, le bronze pour P3 et le blanc pour le reste du
-  peloton. En essais et en qualifications, seuls les pilotes ayant effectué
-  un tour chronométré peuvent figurer dans ce trio de tête.
-  **Ingénieur de course** reprend les
-  [couleurs relatives de l’overlay](#108-carte-en-direct-et-couleurs)
-  pour les pilotes hors comparaison.
+- Pour les autres pilotes, les trois premières places d’une course sont or,
+  argent et bronze dans les deux modes, votre voiture comprise. Le mode
+  **Spectateur** affiche le reste du peloton en blanc. En essais et en
+  qualifications, il classe ce trio de tête parmi les pilotes ayant effectué
+  un tour chronométré. **Ingénieur de course** reprend pour le reste les
+  [couleurs de l’overlay](#108-carte-en-direct-et-couleurs).
 - En course, les deux modes de l’Observateur utilisent le même écart que le
   classement. Une voiture ayant au moins un tour complet de retard sur le
   leader apparaît sous forme de flèche creuse ou de carré creux si son

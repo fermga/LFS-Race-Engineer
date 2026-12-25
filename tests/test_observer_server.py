@@ -612,16 +612,19 @@ assert.match(legend.innerHTML,new RegExp(slotColours.C+".*h_driver C.*"+slotColo
 chooseSide(race,"C",null);
 chooseSide(race,"D",null);
 assert.ok(mapHits.marks.find(m=>m.c.plid===2).selected);
+// A race podium is drawn for the engineer as well, also on the driver's own car.
+// A card still wins for the others, and never colours the driver's car.
 drawMap({...race,me:{row:2},rows:[d,b,{...a,me:true},c]});
-assert.deepEqual(colours(),[MAP_COLORS.own,unknown,unknown,MAP_COLORS.B]);
+assert.deepEqual(colours(),[gold,silver,bronze,MAP_COLORS.B]);
 assert.ok(!legend.innerHTML.includes("h_driver A") && legend.innerHTML.includes("h_driver B"));
+assert.match(legend.innerHTML,/h_me.*lg_first.*lg_second.*lg_third.*h_pit/);
 const engineer = {...race,me:{row:1},
     rows:[{...d,arrow:"behind"},{...b,me:true},{...a,arrow:"ahead"},{...c,arrow:"lap_ahead"}]};
 drawMap(engineer);
-assert.deepEqual(colours(),[MAP_COLORS.A,MAP_COLORS.own,MAP_COLORS.lap_ahead,MAP_COLORS.B]);
+assert.deepEqual(colours(),[MAP_COLORS.A,silver,bronze,MAP_COLORS.B]);
 assert.match(legend.innerHTML,/h_driver A.*h_driver B/);
 assert.ok(mapHits.marks.find(m=>m.c.plid===2).selected);
-assert.ok(!legend.innerHTML.includes(gold));
+for (const color of [MAP_COLORS.own,gold,silver,bronze]) assert.ok(legend.innerHTML.includes(color));
 followed=driverRef(race,d);
 drawMap(next);
 assert.deepEqual(colours(),[undefined,undefined,undefined,MAP_COLORS.B]);
@@ -635,8 +638,14 @@ drawMap(next);
 assert.deepEqual(colours(),[silver,gold,MAP_COLORS.A,unknown]);
 chooseSide(next,"A",null);
 drawMap(engineer);
-assert.deepEqual(colours(),[MAP_COLORS.ahead,MAP_COLORS.own,MAP_COLORS.lap_ahead,MAP_COLORS.behind]);
+assert.deepEqual(colours(),[gold,silver,bronze,MAP_COLORS.behind]);
 assert.ok(!legend.innerHTML.includes("h_driver"));
+// Behind the podium the driver stays green and the others keep their relative colours.
+const chase = (pos,id,more) => ({...row(pos),heading_rad:id,...more});
+drawMap({...race,me:{row:1},rows:[chase(4,1,{arrow:"ahead"}),chase(5,2,{me:true}),
+    chase(6,3,{arrow:"behind"}),chase(7,4,{arrow:"lap_behind"})]});
+assert.deepEqual(colours(),
+    [MAP_COLORS.ahead,MAP_COLORS.own,MAP_COLORS.behind,MAP_COLORS.lap_behind]);
 drawMap({...race,rows:[{...a,x:null},b,c,d]});
 assert.deepEqual(colours(),[undefined,silver,bronze,unknown]);
 assert.ok(!legend.innerHTML.includes("h_driver"));
@@ -654,8 +663,8 @@ for (const mode of ["practice","qualifying"]) {
   chooseSide(timed,"B",null);
 }
 drawMap({...race,me:{row:0},rows:[{...a,me:true},b,c,d]});
-assert.deepEqual(colours(),[MAP_COLORS.own,unknown,unknown,unknown]);
-assert.ok(!legend.innerHTML.includes(gold));
+assert.deepEqual(colours(),[gold,silver,bronze,unknown]);
+assert.ok(legend.innerHTML.includes(gold));
 assert.deepEqual(text,[]);
 """.replace("__PAIR_COLOURS__", json.dumps(PAIR_COLOURS))
     )
@@ -705,16 +714,21 @@ for (const laps_down of [null,undefined,0]) {
   assert.ok(legend.innerHTML.includes("lg_lapped") && !mapHits.marks[0].lapped);
   assert.ok(fills.includes(MAP_COLORS.silver));
 }
-drawMap({...race,me:{row:0},rows:[{...car,heading_rad:null,me:true,laps_down:2}]});
+drawMap({...race,me:{row:0},rows:[{...car,pos:5,heading_rad:null,me:true,laps_down:2}]});
 assert.ok(strokes.includes(MAP_COLORS.own) && !fills.includes(MAP_COLORS.own));
 assert.ok(legend.innerHTML.includes("lg_lapped"));
-drawMap({...race,me:{row:0},rows:[{...car,me:true,laps_down:0}]});
+drawMap({...race,me:{row:0},rows:[{...car,pos:5,me:true,laps_down:0}]});
 assert.ok(fills.includes(MAP_COLORS.own) && !mapHits.marks[0].lapped);
+// Second in the race, the driver's own car is silver, hollow or not.
+drawMap({...race,me:{row:0},rows:[{...car,me:true,laps_down:0}]});
+assert.ok(fills.includes(MAP_COLORS.silver) && !fills.includes(MAP_COLORS.own));
+drawMap({...race,me:{row:0},rows:[{...car,me:true,laps_down:2}]});
+assert.ok(strokes.includes(MAP_COLORS.silver) && !strokes.includes(MAP_COLORS.own));
 """
     )
 
 
-def test_map_uses_equal_arrows_and_keeps_the_observed_driver_green_even_with_fastest_lap():
+def test_map_uses_equal_arrows_and_ignores_fastest_lap_and_flags_for_colour():
     _run_page_script(
         """
 const assert = require("node:assert/strict");
@@ -740,7 +754,14 @@ for (const mode of ["race", "practice", "qualifying"]) {
     assert.deepEqual(text, []);
     assert.equal(tips.length, 3);
     assert.ok(tips.every(r => r === tips[0])); // A close pair and an isolated car have the same size.
-    assert.deepEqual(fills, ["#f0f0f6", "#f0f0f6", "#20e020"]);
+    // Fastest lap and flags change no colour. The observed driver is drawn last, on top.
+    const {gold, silver, bronze, own, unknown} = MAP_COLORS;
+    if (mode === "race") {
+      assert.deepEqual([...fills].sort(), [gold, silver, bronze].sort());
+      assert.equal(fills.at(-1), first ? gold : silver);
+    } else {
+      assert.deepEqual(fills, [unknown, unknown, own]);
+    }
   }
 }
 """

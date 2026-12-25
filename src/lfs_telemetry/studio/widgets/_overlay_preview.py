@@ -51,10 +51,15 @@ def map_legend() -> QWidget:
     grid = QGridLayout(legend)
     grid.setContentsMargins(0, 0, 0, 0)
     grid.setHorizontalSpacing(4)
+    # The last row is the podium of a race, which also replaces "Your car".
     pairs = (
-        (("own", tr("Your car")), ("pit", tr("Pits"))),
-        (("ahead", tr("Ahead")), ("behind", tr("Behind"))),
-        (("lap_ahead", tr("Has lapped you")), ("lap_behind", tr("You have lapped"))),
+        (("own", tr("Your car")), ("pit", tr("Pits")), ("gold", tr("First place"))),
+        (("ahead", tr("Ahead")), ("behind", tr("Behind")), ("silver", tr("Second place"))),
+        (
+            ("lap_ahead", tr("Has lapped you")),
+            ("lap_behind", tr("You have lapped")),
+            ("bronze", tr("Third place")),
+        ),
     )
     for column, pair in enumerate(pairs):
         grid.setColumnStretch(column * 3, 1)
