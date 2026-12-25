@@ -1150,6 +1150,16 @@ la marcha, la captura actualiza esos datos unas diez veces por segundo.
 El mapa del Observador usa los mismos datos y añade posiciones
 intermedias para suavizar el movimiento en el navegador.
 
+La capa muestra todo el circuito hasta que la acercas. Pasa el ratón por
+la capa sobre LFS y haz clic en la lupa de su esquina inferior izquierda.
+Después gira la rueda del ratón o usa − y +. El mapa acercado sigue al
+coche observado con el norte arriba, y su título indica cuántos metros
+abarca. El botón del marco o un doble clic devuelven el circuito completo.
+Vuelve a hacer clic en la lupa al terminar. Hasta entonces los botones
+siguen a la vista. Después, ni la rueda ni un clic accidental cambian
+nada. Studio recuerda el zoom. Con los overlays bloqueados, la capa no
+responde al ratón.
+
 Todos los mapas usan líneas transversales sin rótulos. La meta es
 blanca y una flecha junto a ella indica el sentido de marcha. Todos los
 parciales son de color gris claro. En los dos mapas en directo solo se

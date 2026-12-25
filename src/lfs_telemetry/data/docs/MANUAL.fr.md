@@ -1149,6 +1149,16 @@ la capture actualise ces positions environ dix fois par seconde. La carte de
 l’Observateur utilise les mêmes données et interpole les positions pour fluidifier
 les mouvements dans le navigateur.
 
+Le calque montre tout le circuit tant que vous ne le rapprochez pas. Pointez le
+calque au-dessus de LFS et cliquez sur la loupe, dans son coin inférieur gauche.
+Tournez ensuite la molette ou utilisez − et +. La carte rapprochée suit la voiture
+observée, nord en haut, et son titre indique combien de mètres elle couvre. Le
+bouton du cadre ou un double clic ramène le circuit entier. Cliquez de nouveau
+sur la loupe quand vous avez terminé. Jusque-là, les boutons restent visibles.
+Ensuite, ni la molette ni un clic accidentel ne changent quoi que ce soit.
+Studio mémorise le zoom. Quand les overlays sont verrouillés, le calque ignore
+la souris.
+
 Toutes les cartes utilisent de courts traits en travers de la piste, sans texte à
 côté. La ligne d’arrivée est blanche et une flèche blanche à côté indique le sens
 de circulation. Tous les intermédiaires sont gris clair. Sur les deux cartes en

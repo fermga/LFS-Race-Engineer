@@ -1150,6 +1150,16 @@ Während der Fahrt aktualisiert die Aufnahme diese Positionen etwa zehnmal
 pro Sekunde. Die Karte im Beobachter verwendet dieselben Daten und
 interpoliert zwischen den Positionen für flüssigere Bewegungen im Browser.
 
+Die Ebene zeigt die ganze Strecke, bis du sie näher holst. Bewege den
+Mauszeiger auf die Ebene über LFS und klicke auf die Lupe unten links.
+Drehe dann das Mausrad oder verwende − und +. Die nähere Karte folgt dem
+beobachteten Fahrzeug, Norden bleibt oben, und ihr Titel zeigt, wie viele
+Meter sie umfasst. Die Rahmen-Schaltfläche oder ein Doppelklick zeigt
+wieder die ganze Strecke. Klicke erneut auf die Lupe, wenn du fertig bist.
+Bis dahin bleiben die Schaltflächen sichtbar. Danach ändern weder das
+Mausrad noch ein versehentlicher Klick etwas. Studio merkt sich den Zoom.
+Solange die Overlays gesperrt sind, reagiert die Ebene nicht auf die Maus.
+
 Alle Karten verwenden kurze Querstriche über die Fahrbahn ohne Text
 daneben. Die Ziellinie ist weiß. Ein weißer Pfeil daneben zeigt die
 Fahrtrichtung. Alle Zwischenzeiten sind hellgrau markiert. Auf den beiden

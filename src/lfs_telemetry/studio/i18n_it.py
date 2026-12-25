@@ -2065,7 +2065,15 @@ IT: dict[str, str] = {
     "Race": "Gara",
     "Radar": "Radar",
     "Track traffic": "Traffico in pista",
-    "Arrows point where each car is facing. A P marks cars in the pit lane.": "Le frecce indicano l’orientamento di ogni auto. Una P identifica le auto in corsia box.",
+    "Change the map zoom": "Modifica lo zoom della mappa",
+    (
+        "Arrows point where each car is facing. A P marks cars in the pit lane. "
+        "To zoom, point at the layer over the game and click the magnifier. "
+        "The closer map follows your car."
+    ): (
+        "Le frecce indicano l’orientamento di ogni auto. Una P identifica le auto in corsia box."
+        " Per ingrandire, porta il puntatore sul livello sopra il gioco e fai clic sulla lente. La mappa ravvicinata segue la tua auto."
+    ),
     "Your car": "La tua auto",
     "Has lapped you": "Ti ha doppiato",
     "You have lapped": "L’hai doppiata",

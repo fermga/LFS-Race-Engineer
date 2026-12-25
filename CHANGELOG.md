@@ -5,6 +5,11 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- Zoom the overlay **Track map** from the layer itself. Point at it over
+  LFS, click the magnifier and turn the wheel or use − and +. The closer
+  map follows the observed car and Studio remembers the zoom. Until the
+  magnifier is on, the wheel and stray clicks change nothing. The whole
+  circuit remains the default view.
 - Map arrows have new colours that no longer resemble each other. On the
   overlay and in **Race engineer**, a car ahead of you is dark green and a
   car behind is red. A full lap apart they turn pale yellow and pink. Your

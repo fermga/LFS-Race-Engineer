@@ -1126,6 +1126,15 @@ guida la registrazione aggiorna queste posizioni circa dieci volte al secondo.
 La mappa dell’Osservatore usa gli stessi dati e interpola le posizioni per
 rendere il movimento più fluido nel browser.
 
+Il livello mostra tutto il circuito finché non lo avvicini. Porta il puntatore
+sul livello sopra LFS e fai clic sulla lente nell’angolo in basso a sinistra.
+Poi ruota la rotellina del mouse o usa − e +. La mappa ravvicinata segue l’auto
+osservata con il nord in alto, e il titolo indica quanti metri copre. Il
+pulsante della cornice o un doppio clic riporta il circuito intero. Fai di
+nuovo clic sulla lente quando hai finito. Fino ad allora i pulsanti restano
+visibili. Dopo, né la rotellina né un clic accidentale cambiano qualcosa.
+Studio ricorda lo zoom. Con gli overlay bloccati, il livello ignora il mouse.
+
 Tutte le mappe usano brevi linee trasversali sulla pista senza scritte accanto.
 Il traguardo è bianco, con una freccia bianca che indica il senso di marcia. Gli
 intermedi sono grigio chiaro. Sulle due mappe in diretta i segni degli intermedi

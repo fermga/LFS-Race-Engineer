@@ -1,4 +1,12 @@
-"""Lightweight live map. Keep the track still and rotate only the cars."""
+"""Lightweight live map. Keep the track still and rotate only the cars.
+
+The whole circuit is the view by default. The layer itself can bring the
+map closer: a magnifier appears under the pointer and switches the zoom
+controls on, so that a stray click or turn of the wheel over the game
+changes nothing. A closer view follows the observed car and stays north
+up. It is kept as the metres of road it shows, so it means the same on
+every circuit and at every size of the layer.
+"""
 
 from __future__ import annotations
 
@@ -8,18 +16,23 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any
 
-from PySide6.QtCore import QLineF, QPointF, QRectF, Qt
+from PySide6.QtCore import QEvent, QLineF, QPointF, QRectF, Qt
 from PySide6.QtGui import (
     QColor,
     QFont,
     QFontMetricsF,
+    QHelpEvent,
     QImage,
+    QMouseEvent,
     QPainter,
     QPainterPath,
     QPen,
     QTransform,
+    QWheelEvent,
 )
+from PySide6.QtWidgets import QToolTip
 
+from ....lfs_paths import settings_float
 from ....telemetry.map_markers import SplitLine, map_arrow, map_splits, race_position
 from ....telemetry.map_style import MAP_SECTOR_COLORS
 from ....telemetry.observer_feed import track_outline
@@ -27,7 +40,9 @@ from ...i18n import tr
 from ...theme import (
     MAP_ARROW_COLORS,
     MAP_FINISH_COLOR,
+    OVERLAY_BORDER,
     OVERLAY_CAPTION,
+    OVERLAY_CARD,
     OVERLAY_DRIVER,
     OVERLAY_INK,
     OVERLAY_LINE,
@@ -41,6 +56,13 @@ from ._base import _LiveModuleWindow
 _CENTER = int(Qt.AlignmentFlag.AlignCenter)
 _SIZE = (244, 228)
 _RADIUS = 5.8
+#: One wheel notch or button press, as on the Analysis map.
+_ZOOM_STEP = 1.25
+#: The closest view, in metres across the shorter side of the map. An
+#: arrow is then about as long as the car it stands for.
+_MIN_SPAN_M = 60.0
+#: Zoom controls, from the lower left corner. The first one switches the rest on.
+_CONTROLS = ("adjust", "out", "in", "fit")
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +93,9 @@ class _MapView:
     cars: tuple[_Car, ...] = ()
     message: str = ""
     splits: tuple[SplitLine, ...] = ()
+    #: Metres across the shorter side of a closer view and the point in its
+    #: middle, or ``None`` while the whole circuit is on show.
+    frame: tuple[float, float, float] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -148,6 +173,17 @@ def _projection(circuit: _Circuit, area: QRectF, inset: float) -> QTransform:
     transform.translate(area.center().x(), area.center().y())
     transform.scale(scale, -scale)
     transform.translate(-bounds.center().x(), -bounds.center().y())
+    return transform
+
+
+def _follow(area: QRectF, frame: tuple[float, float, float]) -> QTransform:
+    """North up like the whole map, with the followed point in the middle."""
+    span, x, y = frame
+    scale = min(area.width(), area.height()) / span
+    transform = QTransform()
+    transform.translate(area.center().x(), area.center().y())
+    transform.scale(scale, -scale)
+    transform.translate(-x, -y)
     return transform
 
 
@@ -338,10 +374,294 @@ class TrackMapWindow(_LiveModuleWindow):
         self._road_key: tuple[Any, ...] | None = None
         self._road = QImage()
         self._timing_areas: tuple[QRectF, ...] = ()
+        # Metres of road a closer view shows, or ``None`` for the whole circuit.
+        self._span: float | None = None
+        # Where the observed car was last seen, and on which circuit.
+        self._centre: tuple[str, float, float] | None = None
+        # The zoom answers the mouse only while the user has switched it on.
+        self._adjusting = False
+        self._hover = False
+        self._pressed_control = ""
         super().__init__(source, size=_SIZE, title="LFS Live - track map", opacity=opacity)
+        if not self._example:
+            stored = settings_float(self._settings().value(self._settings_key("span_m")), 0.0)
+            if math.isfinite(stored) and stored > 0:
+                self._span = max(_MIN_SPAN_M, stored)
 
     def _area(self) -> QRectF:
         return QRectF(self.rect()).adjusted(self._px(5), self._px(23), -self._px(5), -self._px(6))
+
+    # ----- Zoom ----------------------------------------------------------
+
+    def _code(self) -> str:
+        track = self._snap.get("track") if self._snap else None
+        code = track.strip().upper() if isinstance(track, str) else ""
+        return code if code.isascii() and code.isalnum() else ""
+
+    def _fit_span(self, circuit: _Circuit) -> float:
+        """Metres across the shorter side of the map while the whole circuit fits."""
+        area = self._area()
+        scale = _projection(circuit, area, self._px(13)).m11()
+        return min(area.width(), area.height()) / max(scale, 1e-9)
+
+    def _frame(self, code: str, circuit: _Circuit) -> tuple[float, float, float] | None:
+        """The closer view to draw, or ``None`` for the whole circuit.
+
+        Without a position of the observed car there is nothing to follow,
+        and a short circuit on a large layer already shows less road.
+        """
+        if self._span is None or self._centre is None or self._centre[0] != code:
+            return None
+        if self._span >= self._fit_span(circuit) * (1 - 1e-6):
+            return None
+        return self._span, self._centre[1], self._centre[2]
+
+    def _map_projection(
+        self, circuit: _Circuit, frame: tuple[float, float, float] | None
+    ) -> QTransform:
+        area = self._area()
+        return _follow(area, frame) if frame else _projection(circuit, area, self._px(13))
+
+    def set_adjusting(self, on: bool) -> None:
+        """Let the wheel and the buttons of the layer change the zoom, or not."""
+        on = bool(on) and not self._locked and not self._example
+        if on != self._adjusting:
+            self._adjusting = on
+            self.update()
+
+    def zoom(self, steps: float) -> None:
+        """Bring the map closer by *steps* notches, or back when negative."""
+        code = self._code()
+        circuit = _circuit(code) if code else None
+        if circuit is None or not steps:
+            return
+        fit = self._fit_span(circuit)
+        span = min(fit, self._span or fit) / _ZOOM_STEP ** max(-20.0, min(20.0, steps))
+        self._set_span(None if span >= fit * (1 - 1e-6) else max(_MIN_SPAN_M, span))
+
+    def fit_circuit(self) -> None:
+        """Back to the whole circuit."""
+        self._set_span(None)
+
+    def _set_span(self, span: float | None) -> None:
+        if span == self._span:
+            return
+        self._span = span
+        if not self._example:
+            key = self._settings_key("span_m")
+            if span is None:
+                self._settings().remove(key)
+            else:
+                self._settings().setValue(key, span)
+        self._invalidate()
+
+    def _can_zoom(self, name: str) -> bool:
+        """Is there anything left for a zoom control to do?"""
+        code = self._code()
+        circuit = _circuit(code) if code else None
+        if circuit is None:
+            return False
+        fit = self._fit_span(circuit)
+        span = min(fit, self._span or fit)
+        return span > _MIN_SPAN_M * (1 + 1e-6) if name == "in" else span < fit * (1 - 1e-6)
+
+    # ----- Controls on the layer --------------------------------------------
+
+    def _controls(self) -> dict[str, QRectF]:
+        """The buttons on show, each with its place on the layer.
+
+        Only the magnifier appears, under the pointer, until it is pressed.
+        The others then stay in view, to show that the zoom still answers.
+        """
+        if self._locked or self._example or self._exporting:
+            return {}
+        if not (self._hover or self._adjusting):
+            return {}
+        code = self._code()
+        if not code or _circuit(code) is None:
+            return {}  # no circuit, nothing to bring closer
+        side = max(17.0, self._px(18.0))
+        gap = max(3.0, self._px(3.0))
+        left = self._px(8.0)
+        top = self.height() - self._px(9.0) - side
+        names = _CONTROLS if self._adjusting else _CONTROLS[:1]
+        return {
+            name: QRectF(left + index * (side + gap), top, side, side)
+            for index, name in enumerate(names)
+        }
+
+    def _control_at(self, pos: QPointF) -> str:
+        for name, box in self._controls().items():
+            if box.contains(pos):
+                return name
+        return ""
+
+    def _control_tip(self, name: str) -> str:
+        return {
+            "adjust": tr("Change the map zoom"),
+            "out": tr("Zoom out"),
+            "in": tr("Zoom in"),
+            "fit": tr("Full map"),
+        }[name]
+
+    def _activate(self, name: str) -> None:
+        if name == "adjust":
+            self.set_adjusting(not self._adjusting)
+        elif name == "fit":
+            self.fit_circuit()
+        elif self._can_zoom(name):
+            self.zoom(1 if name == "in" else -1)
+
+    def set_locked(self, locked: bool) -> None:
+        if locked:
+            self._adjusting = False
+            self._hover = False
+            self._pressed_control = ""
+        super().set_locked(locked)
+
+    def enterEvent(self, event) -> None:
+        self._hover = True
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event) -> None:
+        self._hover = False
+        self.update()
+        super().leaveEvent(event)
+
+    def hideEvent(self, event) -> None:
+        if not self._reflagging:
+            # Never left switched on where it cannot be seen.
+            self._adjusting = False
+            self._hover = False
+        super().hideEvent(event)
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._pressed_control = self._control_at(event.position())
+            if self._pressed_control:
+                event.accept()
+                return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if self._pressed_control:
+            event.accept()  # a press on a button never drags the layer
+        elif (
+            self._drag_offset is None and not self._resizing and self._control_at(event.position())
+        ):
+            self.setCursor(Qt.CursorShape.PointingHandCursor)
+        else:
+            super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        name, self._pressed_control = self._pressed_control, ""
+        if not name:
+            super().mouseReleaseEvent(event)
+            return
+        if self._control_at(event.position()) == name:
+            self._activate(name)
+        event.accept()
+
+    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
+        pos = event.position()
+        if (
+            event.button() == Qt.MouseButton.LeftButton
+            and self._adjusting
+            and not self._control_at(pos)
+            and self._area().contains(pos)
+        ):
+            # As on the Analysis and Observer maps.
+            self.fit_circuit()
+            event.accept()
+            return
+        # Qt hands it on as a press: the second click of a quick pair on a
+        # button counts like the first, and elsewhere it can start a drag.
+        super().mouseDoubleClickEvent(event)
+
+    def wheelEvent(self, event: QWheelEvent) -> None:
+        delta = event.angleDelta().y() or event.pixelDelta().y()
+        if not self._adjusting or self._locked or not delta:
+            event.ignore()
+            return
+        self.zoom(delta / 120.0)
+        event.accept()
+
+    def event(self, event: QEvent) -> bool:
+        if event.type() == QEvent.Type.ToolTip and isinstance(event, QHelpEvent):
+            name = self._control_at(QPointF(event.pos()))
+            if name:
+                QToolTip.showText(event.globalPos(), self._control_tip(name), self)
+            else:
+                QToolTip.hideText()
+                event.ignore()
+            return True
+        return super().event(event)
+
+    def _paint_controls(self, p: QPainter) -> None:
+        controls = self._controls()
+        if not controls:
+            return
+        unit = max(1.0, self._unit())
+        for name, box in controls.items():
+            armed = name == "adjust" and self._adjusting
+            if name == "adjust":
+                enabled = True
+            elif name == "fit":
+                enabled = self._span is not None
+            else:
+                enabled = self._can_zoom(name)
+            back = QColor(OVERLAY_DRIVER if armed else OVERLAY_CARD)
+            back.setAlpha(245)
+            p.setPen(QPen(OVERLAY_BORDER, 1))
+            p.setBrush(back)
+            p.drawRoundedRect(box, 4 * unit, 4 * unit)
+            ink = QColor(OVERLAY_INK if armed else OVERLAY_TEXT)
+            if not enabled:
+                ink.setAlphaF(0.32)
+            pen = QPen(ink, max(1.6, 1.7 * unit))
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+            p.setPen(pen)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            centre, reach = box.center(), box.width() * 0.26
+            if name == "adjust":
+                # A magnifier: the glass up and to the left, the handle down to the right.
+                glass = QPointF(centre.x() - reach * 0.3, centre.y() - reach * 0.3)
+                p.drawEllipse(glass, reach * 0.85, reach * 0.85)
+                grip = QPointF(reach * 0.62, reach * 0.62)
+                p.drawLine(glass + grip, glass + grip * 2.15)
+            elif name == "fit":
+                # The four corners of a frame around everything.
+                for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                    corner = QPointF(centre.x() + dx * reach, centre.y() + dy * reach)
+                    p.drawLine(corner, QPointF(corner.x() - dx * reach * 0.7, corner.y()))
+                    p.drawLine(corner, QPointF(corner.x(), corner.y() - dy * reach * 0.7))
+            else:
+                p.drawLine(
+                    QPointF(centre.x() - reach, centre.y()), QPointF(centre.x() + reach, centre.y())
+                )
+                if name == "in":
+                    p.drawLine(
+                        QPointF(centre.x(), centre.y() - reach),
+                        QPointF(centre.x(), centre.y() + reach),
+                    )
+
+    # ----- View ----------------------------------------------------------
+
+    def _ingest(self, snap: dict[str, Any]) -> None:
+        """Remember where the observed car is: a closer view follows it."""
+        own = snapshot_observed_row(snap)
+        code = self._code()
+        if not own or not code:
+            return
+        # The same test as for an arrow: a delayed car has no fresh position.
+        fresh = own.get("node", 0) is not None or (
+            own.get("in_pit") and _number(own.get("heading_rad")) is not None
+        )
+        x, y = _number(own.get("x")), _number(own.get("y"))
+        if fresh and x is not None and y is not None:
+            self._centre = code, round(x, 2), round(y, 2)
 
     def _build_view(self) -> _MapView:
         snap = self._snap
@@ -355,15 +675,21 @@ class TrackMapWindow(_LiveModuleWindow):
         if not circuit:
             return _MapView(message=tr("Track reference unavailable"))
         area = self._area()
-        projection = _projection(circuit, area, self._px(13))
-        cars = _cars(snap, projection, area)
+        frame = self._frame(code, circuit)
+        cars = _cars(snap, self._map_projection(circuit, frame), area)
         splits = map_splits(code, snap.get("split_nodes"))
-        return _MapView(code, cars, "" if cars else tr("Track position unavailable"), splits)
+        message = "" if cars else tr("Track position unavailable")
+        return _MapView(code, cars, message, splits, frame)
 
-    def _background(self, code: str, splits: tuple[SplitLine, ...]) -> QImage:
-        """Rebuild only when the layout, timing lines or display geometry changes."""
+    def _background(
+        self,
+        code: str,
+        splits: tuple[SplitLine, ...],
+        frame: tuple[float, float, float] | None = None,
+    ) -> QImage:
+        """Rebuild only when the layout, timing lines, view or display geometry changes."""
         dpr = self.devicePixelRatioF()
-        key = code, splits, self.width(), self.height(), dpr
+        key = code, splits, self.width(), self.height(), dpr, frame
         if key != self._road_key:
             circuit = _circuit(code)
             assert circuit is not None
@@ -378,9 +704,16 @@ class TrackMapWindow(_LiveModuleWindow):
             try:
                 painter.setRenderHint(QPainter.RenderHint.Antialiasing)
                 area = self._area()
-                projection = _projection(circuit, area, self._px(13))
+                if frame:
+                    # Up close the road runs past the map: keep it off the caption.
+                    painter.setClipRect(area)
                 self._timing_areas = _draw_road(
-                    painter, circuit, projection, self._unit(), splits, area
+                    painter,
+                    circuit,
+                    self._map_projection(circuit, frame),
+                    self._unit(),
+                    splits,
+                    area,
                 )
             finally:
                 painter.end()
@@ -390,7 +723,9 @@ class TrackMapWindow(_LiveModuleWindow):
     def _paint_content(self, p: QPainter, view: _MapView) -> None:
         # A known circuit still has timing lines while waiting for positions.
         caption = view.message if view.track and view.message else tr("Track map").upper()
-        self._draw_caption(p, caption, view.track, OVERLAY_DRIVER)
+        # A closer view says how much road it shows.
+        note = f"{view.track} · {round(view.frame[0])} m" if view.frame else view.track
+        self._draw_caption(p, caption, note, OVERLAY_DRIVER)
         area = self._area()
         if not view.track:
             if not self.is_stale:
@@ -403,17 +738,18 @@ class TrackMapWindow(_LiveModuleWindow):
                     OVERLAY_CAPTION,
                 )
             return
-        p.drawImage(0, 0, self._background(view.track, view.splits))
+        p.drawImage(0, 0, self._background(view.track, view.splits, view.frame))
         unit = self._unit()
         for car in reversed(view.cars):
             _draw_car(p, car, unit)
-        if not any(car.pit for car in view.cars):
-            return
-        font = self._font(9.5, QFont.Weight.Bold)
-        p.setFont(font)
-        for _, box in _pit_badges(view.cars, area, unit, QFontMetricsF(font), self._timing_areas):
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(OVERLAY_TEXT)
-            p.drawRoundedRect(box, 3 * unit, 3 * unit)
-            p.setPen(OVERLAY_INK)
-            p.drawText(box, _CENTER, "P")
+        if any(car.pit for car in view.cars):
+            font = self._font(9.5, QFont.Weight.Bold)
+            p.setFont(font)
+            badges = _pit_badges(view.cars, area, unit, QFontMetricsF(font), self._timing_areas)
+            for _, box in badges:
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(OVERLAY_TEXT)
+                p.drawRoundedRect(box, 3 * unit, 3 * unit)
+                p.setPen(OVERLAY_INK)
+                p.drawText(box, _CENTER, "P")
+        self._paint_controls(p)

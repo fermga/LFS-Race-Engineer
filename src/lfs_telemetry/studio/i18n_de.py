@@ -2117,9 +2117,14 @@ DE: dict[str, str] = {
     "Race": "Rennen",
     "Radar": "Radar",
     "Track traffic": "Verkehr",
-    "Arrows point where each car is facing. A P marks cars in the pit lane.": (
-        "Die Pfeile zeigen die Ausrichtung der Fahrzeuge. Ein P kennzeichnet Fahrzeuge in der "
-        "Boxengasse."
+    "Change the map zoom": "Kartenzoom ändern",
+    (
+        "Arrows point where each car is facing. A P marks cars in the pit lane. "
+        "To zoom, point at the layer over the game and click the magnifier. "
+        "The closer map follows your car."
+    ): (
+        "Die Pfeile zeigen die Ausrichtung der Fahrzeuge. Ein P kennzeichnet Fahrzeuge in der Boxengasse."
+        " Zum Zoomen den Mauszeiger auf die Ebene über dem Spiel bewegen und auf die Lupe klicken. Die nähere Karte folgt deinem Fahrzeug."
     ),
     "Your car": "Dein Fahrzeug",
     "Has lapped you": "Hat dich überrundet",

@@ -1644,7 +1644,15 @@ ZH: dict[str, str] = {
     "Race": "正赛",
     "Radar": "雷达",
     "Track traffic": "赛道车流",
-    "Arrows point where each car is facing. A P marks cars in the pit lane.": "箭头指示车头朝向，P 表示车辆位于维修区通道。",
+    "Change the map zoom": "调整地图缩放",
+    (
+        "Arrows point where each car is facing. A P marks cars in the pit lane. "
+        "To zoom, point at the layer over the game and click the magnifier. "
+        "The closer map follows your car."
+    ): (
+        "箭头指示车头朝向，P 表示车辆位于维修区通道。"
+        "要缩放地图，请将指针移到游戏上方的图层并点击放大镜。放大后的地图会跟随你的车。"
+    ),
     "Your car": "你的车",
     "Has lapped you": "已套你圈",
     "You have lapped": "已被你套圈",

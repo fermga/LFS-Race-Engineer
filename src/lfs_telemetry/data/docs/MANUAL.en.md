@@ -1080,6 +1080,16 @@ driving, the capture updates these positions about ten times per second.
 The Observer map uses the same data and interpolates between positions
 for smoother motion in the browser.
 
+The layer shows the whole circuit until you bring it closer. Point at
+the layer over LFS and click the magnifier in its lower left corner.
+Then turn the mouse wheel or use − and +. The closer map follows the
+observed car and stays north up, and its caption shows how many metres
+it spans. The frame button or a double click brings the whole circuit
+back. Click the magnifier again when you finish. Until then the buttons
+stay in view. After that, the wheel and stray clicks change nothing.
+Studio remembers the zoom. While the overlays are locked, the layer
+ignores the mouse.
+
 All maps use short lines across the road without text beside them.
 The finish is white, with a white arrow beside it showing the direction
 of travel. All splits are light grey. On the two live maps, split marks require

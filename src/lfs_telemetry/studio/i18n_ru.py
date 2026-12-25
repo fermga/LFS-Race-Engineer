@@ -2074,8 +2074,14 @@ RU: dict[str, str] = {
     "Race": "Гонка",
     "Radar": "Радар",
     "Track traffic": "Трафик на трассе",
-    "Arrows point where each car is facing. A P marks cars in the pit lane.": (
+    "Change the map zoom": "Изменить масштаб карты",
+    (
+        "Arrows point where each car is facing. A P marks cars in the pit lane. "
+        "To zoom, point at the layer over the game and click the magnifier. "
+        "The closer map follows your car."
+    ): (
         "Стрелки показывают направление каждой машины. Буква P отмечает машины на пит-лейне."
+        " Чтобы приблизить карту, наведите указатель на слой поверх игры и нажмите на лупу. Приближенная карта следует за вашей машиной."
     ),
     "Your car": "Ваша машина",
     "Has lapped you": "Обогнал вас на круг",

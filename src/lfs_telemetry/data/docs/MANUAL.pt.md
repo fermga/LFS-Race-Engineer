@@ -1126,6 +1126,15 @@ movimento, a captura atualiza esses dados cerca de dez vezes por segundo. O mapa
 do Observador usa os mesmos dados e calcula posições intermédias para suavizar o
 movimento no navegador.
 
+A camada mostra todo o circuito até a aproximar. Aponte para a camada sobre o
+LFS e clique na lupa, no canto inferior esquerdo. Depois rode a roda do rato
+ou use − e +. O mapa ampliado segue o carro observado com o norte para cima, e
+o título indica quantos metros abrange. O botão da moldura ou um duplo clique
+repõe o circuito completo. Volte a clicar na lupa quando terminar. Até lá, os
+botões ficam à vista. Depois, nem a roda nem um clique acidental alteram nada.
+O Studio memoriza o zoom. Com as camadas bloqueadas, a camada não responde ao
+rato.
+
 Todos os mapas usam linhas transversais sem legendas. A linha da meta é branca e
 uma seta junto a ela indica o sentido da prova. As linhas dos parciais aparecem
 todas a cinzento-claro. Nos dois mapas em direto, os parciais só aparecem se a
