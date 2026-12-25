@@ -1893,8 +1893,7 @@ saniye sonra görünür. Kaynak pencere, bilgisayar, tarayıcı, kodlayıcı ve 
 yayını sınırlayabilir. Oyun penceresi Full HD olsa bile daha düşük bir
 çözünürlük veya kare hızı mümkündür.
 
-**Yarış mühendisi** modunda oynatıcı **Genel bakış**, **Pilot takibi**,
-**Harita** ve **Mühendis** görünümlerinde kullanılabilir.
+**Yarış mühendisi** modunda oynatıcı her görünümde kullanılabilir.
 [Pilot panelinin](#123-gözlemlenen-pilot-paneli) yanında büyük bir canlı görüntü
 için **Mühendis** görünümünü açın. Pilotun LFS penceresini eklenmiş
 katmanlar, filtreler veya kamera kontrolleri olmadan görürsünüz. Bir kart
@@ -2043,9 +2042,9 @@ ve haritada takip ettiğiniz araç korunur.
 | Görünüm | Yapabilecekleriniz |
 | --- | --- |
 | **Genel bakış** | Sıralamayı takip edin, en fazla dört pilot seçin ve özetlerine bakın. Masaüstünde harita ve **Eylemler** paneli yan tarafta görünür. **Yarış mühendisi** modu, aracınızın bir özetini ekler. |
-| **Harita** | Pisti ve [Eylemler](#olay-günlüğünü-okuma) panelini büyütün. Masaüstünde kompakt sıralama görünür kalır. |
-| **Pilot takibi** | [Tek bir tam kart](#125-pilot-takibi) açın veya en fazla dört pilotu karşılaştırın. Masaüstünde kompakt sıralama görünür kalır. |
-| **Mühendis** | Yalnızca **Yarış mühendisi** modunda. [Telemetrinizi](#123-gözlemlenen-pilot-paneli) ayrıntılı olarak takip edin; masaüstünde harita ve **Eylemler** paneli yan tarafta yer alır. |
+| **Harita** | Pisti ve [Eylemler](#olay-günlüğünü-okuma) panelini büyütün. Masaüstünde kompakt sıralama görünür kalır. **Yarış mühendisi** modunda bu görünüm yalnızca dar ekranlarda vardır, çünkü masaüstünde diğer iki görünüm haritayı zaten gösterir. |
+| **Pilot takibi** | Yalnızca **Seyirci** modunda. [Tek bir tam kart](#125-pilot-takibi) açın veya en fazla dört pilotu karşılaştırın. Masaüstünde kompakt sıralama görünür kalır. |
+| **Mühendis** | Yalnızca **Yarış mühendisi** modunda. [Telemetrinizi](#123-gözlemlenen-pilot-paneli), çevrenizdeki araçları ve takip ettiğiniz pilotları ayrıntılı olarak izleyin. Masaüstünde harita ve **Eylemler** paneli yan tarafta yer alır. |
 
 Sayfa başlığındaki dört köşe simgeli düğme, Gözlemci’nin tamamını tam ekrana
 alır. Çıkmak için düğmeye yeniden basın. Bu düğme, tarayıcı bir sayfanın tam
@@ -2055,6 +2054,7 @@ büyütür.
 **Genel bakış** görünümünde her A, B, C veya D seçicisi, o pilotun hızının ve
 son turunun üzerinde yer alır. Yer varsa üç turluk ortalama da görünür.
 Ayrıntılar için üst gezinme çubuğundan **Pilot takibi** görünümünü açın.
+**Yarış mühendisi** modunda bu kartlar **Mühendis** görünümündedir.
 **Sıralama** paneli dar olduğunda, tüm zamanlama sütunlarını göstermek için
 sütunlar düğmesini kullanın. Adlar yerinde kalırken yana doğru kaydırın;
 kompakt görünüme dönmek için düğmeye yeniden basın.
@@ -2128,7 +2128,7 @@ görünümüne dönün.
   anlamına gelir. Renkler tur bitene kadar geçicidir. Önceki sektörler,
   yenileriyle değiştirilene kadar soluk kalır. İki ara zaman çizgisi üç sektör
   oluşturur. Ara zaman çizgisi yoksa tabloda bu sütunlar yer almaz. Dar
-  ekranlarda kartlar için **Pilot takibi** görünümünü açın.
+  ekranlarda kartlar için **Pilot takibi** veya **Mühendis** görünümünü açın.
 
 #### Pistteki aksiyonu bulma
 
@@ -2238,19 +2238,24 @@ overlay’den bağımsız olarak kontrol eder.
 **Yarış mühendisi** modunda, **Genel bakış** görünümündeki
 **Gözlemlenen pilot** özeti başlıca değerlerinizi gösterir. Buradaki tek uyarı
 etkin cezadır. Tam telemetri, gösterge paneli ışıkları ve **Son pit stop**
-bölümü için **Mühendis** görünümünü seçin. Pit talimatı gönderme izniniz varsa
-[sonraki pit stopu da planlayabilirsiniz](#sonraki-pit-stop-f12).
+bölümü için **Mühendis** görünümünü seçin. Pilot, Studio’da pit talimatlarına
+izin verdiğinde panel başlığının yanında **Sonraki pit stop** kısayolu belirir.
+Bu kısayolla [pit stopu planlayabilirsiniz](#sonraki-pit-stop-f12).
 
 **Gözlemlenen pilot** paneli, karşılaştırma kartlarını değiştirdiğinizde
 değerlerini ve otomatik sektör referanslarını korur. Tire, bir değerin eksik
 olduğu anlamına gelir. Pilot değişimi, iki pilot aynı aracı paylaşsa bile yeni
 bir tempo ve lastik geçmişi başlatır.
 
-Hız farkı, en iyi turunuzdaki aynı noktaya göre hesaplanır.
+Hız farkı, en iyi turunuzdaki aynı noktaya göre hesaplanır. Overlay’in iki
+ikaz lambası hızın yanında her zaman görünür. Mavi lamba, gözlemlenen pilota
+mavi bayrak gösterildiğinde yanar. Sarı lamba, LFS yavaş veya duran bir araç
+için uyarı verdiğinde yanar.
 
 - **Pilot girdileri** bölümü, lastiklerin ve yakıtın yanında yer alır.
-  **Gaz**, **Fren** ve **Debriyaj** değerleri, OutGauge’den gelen canlı pedal
-  yüzdelerini gösterir. **Direksiyon** değeri için genişletilmiş OutSim
+  **Debriyaj**, **Fren** ve **Gaz**, pedalların sırasıyla dizilmiş dikey
+  çubuklardır. Her çubuğun üzerinde OutGauge’den gelen canlı pedal yüzdesi
+  yer alır. **Direksiyon** değeri için genişletilmiş OutSim
   (`OutSim Opts 1ff`) gerekir. Direksiyon simgesi, tekerleklerde istenen
   direksiyon açısıyla birlikte döner. Sayısal değer, açıyı derece cinsinden
   ve sola ya da sağa olarak gösterir.
@@ -2265,6 +2270,12 @@ Hız farkı, en iyi turunuzdaki aynı noktaya göre hesaplanır.
   anlamına gelir. Radar, video ve overlay kapalıyken de çalışır. Kartları veya
   harita hedefini değiştirdiğinizde gözlemlenen aracın üzerinde ortalanmış
   kalır. Bu aracın konumu kaybolduğunda gizlenir.
+- **Pist trafiği** bölümü, aynı adlı
+  [overlay katmanı](#107-rakipleri-trafikten-ayırt-etme) gibi pistte
+  çevrenizdeki araçları gösterir. Satırınız ortada kalır. Öndeki en fazla üç
+  araç üstte, arkadaki en fazla üç araç altta, metre cinsinden mesafeleriyle
+  yer alır. Tur bindirilmiş araçlar sayılır, pitteki araçlar ise hariç
+  tutulur.
 - **Performans** bölümü, süren turun kronometresini gösterir. Kişisel delta,
   son ara zamana kadar geçen süreyi en iyi turdaki aynı noktayla karşılaştırır.
   Bitiş çizgisinde ise tamamlanan turu önceki en iyiyle karşılaştırır.
@@ -2273,18 +2284,19 @@ Hız farkı, en iyi turunuzdaki aynı noktaya göre hesaplanır.
   [Canlı sektör zamanları](#124-sektörleri-canlı-karşılaştırma) bunun altında görünür.
 - **Araç** bölümü, gözlemlenen aracı yukarıdan gösterir. Ön tekerlekler
   (FL, FR) arka tekerleklerin (RL, RR) üzerinde yer alır; sol ve sağ, pilotun
-  gördüğü gibidir. Her tekerlekteki büyük sayı, o lastiğin içindeki havanın
+  gördüğü gibidir. Lastikler, overlay’in **Tutuş** katmanındaki lastiklerdir.
+  Her lastik tutuş kaybettikçe boşalır; kilitlendiğinde, patinaj yaptığında
+  veya kaydığında ise tamamen yanar.
+  [Renkler ve simgeler](#105-her-tekerlekteki-tutuşu-okuma) aynıdır. Bu sayfada
+  bir simge, son algılamadan sonra yaklaşık bir saniye yanık kalır. Ön
+  lastiklerin değerleri aracın üstünde, arka lastiklerin değerleri altında yer
+  alır. Büyük sayı, lastiğin içindeki havanın
   güncel sıcaklığıdır. Sayının yanında iki saniyeliğine küçük bir ok belirir:
   artışta sıcak turuncu ↑, düşüşte mavi ↓. Ok sabit kalır ve arka plan
   değişmez. Sıcaklıklar yalnızca pilot panelinde görünür, pist haritasında
   asla görünmez.
-  **Çizgide Δ °C** değeri, bitiş çizgisinde art arda alınan son iki okumayı
-  karşılaştırır. Tire, okumanın olmadığı anlamına gelir.
-  Her tekerlek, overlay ile aynı simgeleri kullanır. Soldan sağa; koyu kırmızı zemin
-  üzerindeki asma kilit kilitlenmeyi, beyaz zemin üzerindeki dairesel ok
-  patinajı, açık mavi zemin üzerindeki yatay çift yönlü ok ise yanal kaymayı
-  belirtir. Birkaçı aynı anda yanabilir. Her biri son algılamadan sonra
-  yaklaşık bir saniye yanık kalır.
+  Küçük sayı olan **Çizgide Δ °C**, bitiş çizgisinde art arda alınan son iki
+  okumayı karşılaştırır. Tire, okumanın olmadığı anlamına gelir.
 
   Şasi üzerindeki uyarı ışıkları, pitte bile gözlemlenen aracın OutGauge
   `ShowLights` verisini yansıtır. Turuncu motor simgesi hasar,
@@ -2297,22 +2309,13 @@ Hız farkı, en iyi turunuzdaki aynı noktaya göre hesaplanır.
   Işıkların ne zaman söneceğini LFS belirler. Veri eksikse ışıklar kaybolur.
   Pit stop, durmuş bir motor veya kesilen sinyal asla bir onarımı doğrulamaz.
   Gözlemci, diğer araçlardaki hasar hakkında çıkarım yapmaz.
-- Antrenman ve sıralama turlarında **En iyi turlar** bölümü, bir sıra öndeki
-  ve bir sıra arkadaki pilotların en iyi zamanlarını gösterir.
-  **Kendi en iyisiyle fark (s)** değeri, bu zamanların her birini gözlemlenen
-  pilotun en iyi zamanından çıkarır.
-  `+0.016` değeri, pilotun o zamanı yakalamak için 16 milisaniye kazanması
-  gerektiği anlamına gelir.
-- Yarışta **Rakipler** bölümü, bu iki pilotun her biriyle farkı gösterir.
-  Komşu sıralardan biri boşsa veya eşitlik varsa, yarış sıralaması netleşene
-  kadar o karşılaştırma boş kalır.
-  Gözlemci, mümkün olduğunda aynı turdaki aynı ara zamanın veya bitişin yarış
-  zamanlarını kullanır. Aksi takdirde araçların konumlarına dayalı tahminden
-  örnek alır. **Δ s / tur** değeri, farkı aynı rakiple önceki turun aynı
-  noktasındaki farkla karşılaştırır. Rakibin değişmesi, iki araçtan birinin
-  pite girmesi veya fark verisinin eksik olması karşılaştırmayı yeniden
-  başlatır.
-- **Strateji** bölümü kalan yakıtı,
+- **Pilot takibi** bölümü, A, B, C veya D olarak işaretlediğiniz pilotları
+  [kompakt kartlarda](#125-pilot-takibi) gösterir. Her kartta sıra, hız, son
+  tur, üç turluk ortalama, kişisel en iyi ve sektörler yer alır. **Mühendis**
+  görünümünden çıkmadan bir pilotu işaretlemek için haritadaki okuna sağ
+  tıklayın.
+- **Strateji** bölümü, overlay’in yakıt pompası ve damalı bayrak simgelerini
+  kullanır. Kalan yakıtı,
   [ortalama tüketimi ve menzili](#106-bitişteki-yakıtı-tahmin-etme) gösterir.
   Tur sayısı sabit bir yarışta, liderle aynı turdaki pilotlar için bir bitiş
   tahmini de verilir. Örneğin tur başına deponun %2’si harcanıyorsa
@@ -2348,11 +2351,10 @@ turun tamamında 0,236 s daha hızlıdır.
 Yararlı bir telsiz mesajı şöyle olabilir: “Arkadaki pilot ikinci sektörde onda
 iki kazanıyor. Diğer iki sektörde sen daha hızlısın.”
 
-Farkın açılıp açılmadığını kontrol etmek için **Rakipler** bölümüne bakın.
-Negatif bir **Δ s / tur** değeri her zaman iki aracın birbirine yaklaştığı
-anlamına gelir. **Önde** tarafındaki `−0.3` değişimi, gözlemlenen pilotun
-farkı onda üç saniye kapattığı anlamına gelir. **Arkada** tarafında ise takip
-eden pilotun farkı onda üç saniye kapattığını gösterir.
+Farkın açılıp açılmadığını kontrol etmek için **Genel bakış** görünümündeki
+sıralamada **Aralık** sütununa bakın. Kendi satırınızda yeşil, öndeki araca
+yaklaştığınızı, kırmızı ise onun uzaklaştığını gösterir. Alttaki satırda yeşil,
+takip eden pilotun size yaklaştığını gösterir.
 
 ### 12.5. Pilot takibi
 
@@ -2363,6 +2365,12 @@ kullanın. Her pilot yalnızca bir kartta yer alabilir. Kartı boşaltmak için
 pilot adı içermeyen girişi seçin. **Genel bakış** görünümü özetleri gösterir.
 Aynı seçimle tam kartları görmek için **Pilot takibi** görünümünü açın.
 
+**Pilot takibi**, **Seyirci** modunun bir görünümüdür. **Yarış mühendisi**
+modunda dikkat gözlemlenen pilottadır. Bu nedenle seçtiğiniz pilotlar
+**Mühendis** görünümünde, her zaman kompakt kartlarda yer alır. Pilotları
+**Genel bakış** görünümündeki listelerden seçin veya haritada ya da sıralamada
+sağ tıklayın.
+
 **Pilot takibi** görünümünde bir pilotun kartını görünür alana getirmek ve o
 pilotu sıralamada ve haritada vurgulamak için harfine basın. Bir listeden yeni
 bir ad seçmek de o adın kartını görünür alana getirir. Bu işlemlerin hiçbiri
@@ -2371,8 +2379,7 @@ LFS kamerasını veya haritanın takip ettiği aracı değiştirmez.
 Her pilotun hızını, son turunu, üç turluk ortalamasını, kişisel en iyisini ve
 sektörlerini görmek için **Kompakt görünüm** seçeneğini açın. Farkları ve
 grafikleri geri getirmek için yeniden basın. Her iki görünümde de uyarılar
-yalnızca etkin cezalar ve yarış dışı kalmayı belirten gri çarpıdır. Gözlemlenen
-pilotla etkinleştirdiğiniz karşılaştırmalar seçili kalır.
+yalnızca etkin cezalar ve yarış dışı kalmayı belirten gri çarpıdır.
 
 Kartlar, beyaz hale ve harita takibi, pilot değişimi sırasında araçta kalır.
 Ad ve renkleri yeni pilota göre güncellenir.
@@ -2412,10 +2419,9 @@ altında `+0.230` (B − A) gösterir. Hız farkları, araçlar pistin farklı
 kısımlarında olsa bile canlı okumaları kullanır.
 
 **Yarış mühendisi** modunda yeşil bir nokta, sıralamada gözlemlenen pilotu
-belirtir. Aracınız seçimin dışındaysa, herhangi bir kartta `Δ Obs` seçeneğini
-açarak o kartın pilotunu kendinizle karşılaştırabilirsiniz. Bu seçenek
-başlangıçta kapalıdır. Siz bir kartta yer alıyorsanız o kartın harfi bu
-karşılaştırmayı zaten sağlar.
+belirtir. Kompakt kartlar fark göstermez. Gözlemlenen pilotu önündeki ve
+arkasındaki araçlarla karşılaştırmak için
+[otomatik referansları](#124-sektörleri-canlı-karşılaştırma) kullanın.
 
 Yarıştaki fark, iki pilotun da aynı turda geçtiği son zamanlama noktasını
 kullanır. Her çift, karşılaştırılabilir en son sektörünü korur. A, S1’i B’den

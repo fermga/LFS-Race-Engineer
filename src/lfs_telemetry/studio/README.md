@@ -375,7 +375,9 @@ shown), `radar.py`, `track_traffic.py`, `track_map.py`,
 `diagnostics.py` (flags, pit limiter, G-meter),
 `delta_bar.py`, `session.py`, `tyre_risk.py`, `gaps.py`, `inputs.py`
 (gear, shift lights), `dials.py` (rev counter, speedometer) and `simple.py`
-(speed, fuel, with the signs of `_symbols.py`). Every pilot lamp, and the
+(speed, fuel, with the signs of `_symbols.py`). The outlines of the signs,
+the car and the tyres are SVG paths in `lfs_telemetry.signs`, which has no Qt
+because the Observer page draws them too. Every pilot lamp, and the
 beat of those that flash, is in `_lamp.py`. A module is written in two
 halves: one turns the snapshot into the values it shows, the other
 paints them, so what a module shows is tested as data. A module is
@@ -405,7 +407,8 @@ On signal loss the panel dims like the other layers on the desktop
 and in the VR mirror.
 
 Track traffic uses `standings[].node` and world coordinates to estimate
-distances along the bundled track path. A lagging car or one outside
+distances along the bundled track path. `telemetry.track_traffic` chooses the
+cars for this layer and for **Engineer** in Observer. A lagging car or one outside
 the path has a null node. Older snapshots omit the field. Missing
 reference data produces an unavailable or partial data message.
 The highlighted driver row stays in the centre. Up to three cars ahead
@@ -639,7 +642,10 @@ The Observer tab connects the following components that run without Qt.
   **Driver tracking** shows full cards. Both views keep compact
   standings on desktop. Only **Race engineer** adds the observed car's
   summary to **Overview** and exposes **Engineer** for full telemetry
-  with the map and log alongside on desktop. The private panel shows
+  with the map and log alongside on desktop. `viewOffered` decides which
+  tabs a viewer gets. An engineer has no **Driver tracking**, whose compact
+  cards are part of **Engineer**, and has **Map** only on screens up to
+  1000 pixels wide. The private panel shows
   inputs only for the verified local driver. OutGauge supplies throttle,
   brake and clutch percentages. The requested
   road-wheel angle in degrees, left or right, needs extended OutSim.
@@ -648,11 +654,14 @@ The Observer tab connects the following components that run without Qt.
   Switching views preserves the browser's cards and map target.
 - `app.observer_radar` draws the shared `telemetry.radar` model on a
   canvas in **Engineer**. The centre follows the verified local driver
-  independently of map tracking.
+  independently of map tracking. It also lists the cars that
+  `telemetry.track_traffic` finds around that driver on the road.
+- `app.observer_wheels` draws the car of **Engineer** with the tyres, signs
+  and flag lamps of the overlay. Both take their outlines and the grip bands
+  from `lfs_telemetry.signs`.
 - `app.observer_broadcast` supplies the optional player. Video and
-  sound start off. In **Race engineer** the player appears within
-  **Overview**, **Driver tracking**, **Map** and **Engineer**. The last view
-  shows a larger picture alongside the telemetry. A single stream
+  sound start off. In **Race engineer** the player appears in every view.
+  **Engineer** shows a larger picture alongside the telemetry. A single stream
   continues across tabs. Engineers can go directly to **Full screen**
   from any player. They cannot control the LFS camera or add video layers.
   Neither mode adds a dedicated video tab.
@@ -807,7 +816,8 @@ The Observer tab connects the following components that run without Qt.
 - `app.observer_highlights` supplies inline styles and scripts for the
   log, race battles, improving laps, interval graphs and driver cards.
   The four selectors from **Driver A** to **Driver D** share their
-  state across **Overview** and **Driver tracking**. The empty entry
+  state across **Overview**, **Driver tracking** and **Engineer**. The
+  empty entry
   in each clears its card. Each driver can occupy only one card.
   Right-click a row or map arrow to assign a letter or **Follow on map**.
   For an assigned driver the menu offers **Clear** for that card and
@@ -822,11 +832,10 @@ The Observer tab connects the following components that run without Qt.
   and the standings row's average for others. A dash means unavailable.
   A single card opens without comparisons. Each added card compares
   with every other selected driver. For example, `Δ D` in A shows
-  `A − D`. If the observed car is outside the selection, `Δ Obs` is
-  optional and off by default on each card. A handover keeps the card
-  with the car and refreshes the driver's name and colours.
-  **Compact view** keeps lap and sector readings together and preserves
-  the per-card reference choices for the full view.
+  `A − D`. A handover keeps the card with the car and refreshes the
+  driver's name and colours.
+  **Compact view** keeps lap and sector readings together. **Engineer**
+  always uses those compact cards.
 
 `widgets/observer_tab.py` owns the server and subscribes to the shared
 live reader while serving, even when another tab is open. It supplies
@@ -909,7 +918,7 @@ Only the first tied qualifier gets pole. Map markers and lap CSVs are
 unchanged.
 
 The observed driver's panel shows gear, speed and the speed difference
-from the best lap at the same point. Four sections use the fields described
+from the best lap at the same point. Its sections use the fields described
 in the [live snapshot reference](../telemetry/README.md#live-snapshot-fields).
 
 - **Performance** shows lap times and sector differences in seconds.
@@ -919,20 +928,19 @@ in the [live snapshot reference](../telemetry/README.md#live-snapshot-fields).
   each sector uses the driver's best lap at the start of the lap
   it belongs to. Dimmed sectors keep the earlier reference.
   Qualifying also uses P1's best lap, or P2's when the driver leads.
-- **Car** shows each wheel's live air temperature, its change at the
-  line and live indicators for lock-up, wheelspin and lateral sliding.
+- **Car** shows each tyre as full as its grip, its live air temperature,
+  its change at the line and live indicators for lock-up, wheelspin and
+  lateral sliding.
   Chassis warnings mirror the observed car's OutGauge `ShowLights` even
   in the pits. Engine damage is amber, severe damage is red with `!`,
   oil pressure and battery are red, and low fuel is amber. Active
   warnings appear together with tooltips and accessible names. Missing
   data hides them. No pit stop, engine stop or signal loss implies a
   repair. Observer never estimates damage to other cars.
-- **Rivals** compares gaps to the same cars at the same point on
-  successive laps. Race gaps use matching race clocks at a shared
-  split or finish when available, otherwise a sampled estimate.
-  A negative change means the gap narrowed.
-  A pit visit or invalid interval breaks the affected comparison.
-  In timed sessions **Best laps** compares personal bests instead.
+- **Track traffic** lists up to three cars on each side of the driver. The
+  feed sends each one as its row in the standings and its distance in metres,
+  with a note when there is nothing to list.
+- **Driver tracking** shows the compact cards of drivers A to D.
 - **Strategy** converts `fuel_margin_laps` to a percentage of the tank
   using `fuel_burn_pct_per_lap`. A finish estimate requires live data
   and a driver on track, still racing on the lead lap of a fixed-lap race.

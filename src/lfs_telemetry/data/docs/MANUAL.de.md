@@ -1891,9 +1891,9 @@ Quellfenster, Rechner, Browser, Encoder und Netz können die Übertragung
 begrenzen. Selbst bei einem Full-HD-Spielfenster sind niedrigere
 Auflösungen und Bildraten möglich.
 
-Im Modus **Renningenieur** findest du den Player in **Übersicht**,
-**Fahrerverfolgung**, **Karte** und **Ingenieur**. Öffne **Ingenieur**
-für ein großes Livebild neben dem [Fahrerbereich](#123-bereich-des-beobachteten-fahrers).
+Im Modus **Renningenieur** findest du den Player in jeder Ansicht. Öffne
+**Ingenieur** für ein großes Livebild neben dem
+[Fahrerbereich](#123-bereich-des-beobachteten-fahrers).
 Du siehst das LFS-Fenster des Fahrers ohne zusätzliche Ebenen, Filter oder
 Kamerasteuerung. Die Fahrerauswahl für eine Karteikarte oder die Streckenkarte
 lässt das Bild unverändert. **Vollbild** ist direkt in jeder Ansicht verfügbar.
@@ -2038,9 +2038,9 @@ auf der Karte verfolgte Auto erhalten.
 | Ansicht | Funktionen |
 | --- | --- |
 | **Übersicht** | Verfolge das Klassement und wähle bis zu vier Fahrer für eine Kurzansicht. Am Desktop siehst du daneben Karte und **Aktionen**. **Renningenieur** ergänzt einen Überblick zu deinem Auto. |
-| **Karte** | Vergrößere Strecke und [Aktionen](#aktionen-lesen). Am Desktop bleibt das kompakte Klassement sichtbar. |
-| **Fahrerverfolgung** | Öffne [eine vollständige Fahrerkarte](#125-fahrerverfolgung) oder vergleiche bis zu vier Fahrer. Am Desktop bleibt das kompakte Klassement sichtbar. |
-| **Ingenieur** | Nur im Modus **Renningenieur**. Verfolge [deine Telemetrie](#123-bereich-des-beobachteten-fahrers) im Detail. Am Desktop stehen daneben Karte und **Aktionen**. |
+| **Karte** | Vergrößere Strecke und [Aktionen](#aktionen-lesen). Am Desktop bleibt das kompakte Klassement sichtbar. Im Modus **Renningenieur** gibt es diese Ansicht nur auf schmalen Bildschirmen, denn am Desktop zeigen die beiden anderen die Karte bereits. |
+| **Fahrerverfolgung** | Nur im Modus **Zuschauer**. Öffne [eine vollständige Fahrerkarte](#125-fahrerverfolgung) oder vergleiche bis zu vier Fahrer. Am Desktop bleibt das kompakte Klassement sichtbar. |
+| **Ingenieur** | Nur im Modus **Renningenieur**. Verfolge [deine Telemetrie](#123-bereich-des-beobachteten-fahrers) im Detail, dazu die Autos um dich herum und die verfolgten Fahrer. Am Desktop stehen daneben Karte und **Aktionen**. |
 
 Das Symbol mit den vier Ecken in der Kopfzeile schaltet den ganzen
 Beobachter ins Vollbild und zurück. Es erscheint bei Browsern mit
@@ -2050,7 +2050,8 @@ nur das Video.
 In der **Übersicht** siehst du unter jeder Fahrerauswahl A bis D die
 Geschwindigkeit und die letzte Rundenzeit. Bei ausreichend Platz erscheint
 auch der Mittelwert der letzten drei Runden. Details findest du oben unter
-**Fahrerverfolgung**. Ist das **Klassement** schmal, blende über die
+**Fahrerverfolgung**. Im Modus **Renningenieur** stehen diese Karten unter
+**Ingenieur**. Ist das **Klassement** schmal, blende über die
 Spaltentaste alle Zeiten ein. Beim seitlichen Scrollen bleiben die Namen
 stehen. Erneutes Drücken öffnet die Kompaktansicht.
 
@@ -2122,8 +2123,8 @@ für Strecke und **Aktionen** und kehre für das Klassement zur **Übersicht** z
   einen langsameren Sektor. Die Farben gelten bis Rundenende vorläufig.
   Vorige Sektoren bleiben bis zur Aktualisierung abgedunkelt. Zwei
   Zwischenzeitlinien ergeben drei Sektoren. Ohne Zwischenzeiten entfallen
-  die Spalten. Öffne auf schmalen Bildschirmen **Fahrerverfolgung** für
-  die Fahrerkarten.
+  die Spalten. Öffne auf schmalen Bildschirmen **Fahrerverfolgung** oder
+  **Ingenieur** für die Fahrerkarten.
 
 #### Spannende Szenen im Feld finden
 
@@ -2224,18 +2225,23 @@ unabhängig von Telemetrie und Overlay.
 Im Modus **Renningenieur** zeigt **Beobachteter Fahrer** in der **Übersicht**
 die wichtigsten Messwerte. Als Hinweis erscheint dort nur eine aktive
 Strafe. Öffne **Ingenieur** für vollständige Telemetrie, Kontrollleuchten
-und **Letzter Stopp**. Mit der Berechtigung für Boxenanweisungen kannst
-du auch [den nächsten Stopp planen](#nächster-stopp-f12).
+und **Letzter Stopp**. Sobald der Fahrer in Studio Boxenanweisungen
+erlaubt, erscheint neben dem Titel des Bereichs **Nächster Stopp**. Damit
+kannst du [den Stopp planen](#nächster-stopp-f12).
 
 Der Bereich **Beobachteter Fahrer** behält seine Messwerte und automatischen
 Sektorreferenzen beim Wechsel der Vergleichskarten. Ein Strich steht für einen
 fehlenden Messwert. Bei einem Fahrerwechsel beginnt ein neuer Verlauf für
 Pace und Reifen, auch wenn sich zwei Fahrer ein Auto teilen.
 
-Die Geschwindigkeitsdifferenz bezieht sich auf dieselbe Stelle deiner besten Runde.
+Die Geschwindigkeitsdifferenz bezieht sich auf dieselbe Stelle deiner
+besten Runde. Neben der Geschwindigkeit sind die beiden Kontrollleuchten des
+Overlays immer sichtbar. Blau leuchtet bei blauer Flagge für den beobachteten
+Fahrer. Gelb leuchtet, wenn LFS ein langsames oder stehendes Fahrzeug meldet.
 
-- **Fahrereingaben** steht neben Reifen und Kraftstoff. **Gas**, **Bremse**
-  und **Kupplung** zeigen live die Pedalstellung in Prozent aus OutGauge.
+- **Fahrereingaben** steht neben Reifen und Kraftstoff. **Kupplung**,
+  **Bremse** und **Gas** sind senkrechte Balken in der Reihenfolge der
+  Pedale. Darüber steht jeweils live die Pedalstellung in Prozent aus OutGauge.
   **Lenkung** erfordert erweitertes OutSim (`OutSim Opts 1ff`). Das
   Lenkradsymbol dreht sich entsprechend dem angeforderten Lenkwinkel der
   Räder. Der Wert zeigt den Winkel in Grad nach links oder rechts.
@@ -2250,6 +2256,12 @@ Die Geschwindigkeitsdifferenz bezieht sich auf dieselbe Stelle deiner besten Run
   funktioniert bei ausgeschaltetem Video und Overlay. Auch bei Wechsel
   der Fahrerkarten oder des Kartenziels bleibt es auf das beobachtete
   Fahrzeug zentriert. Fehlt dessen Position, verschwindet es.
+- **Verkehr** zeigt die Fahrzeuge um dich herum auf der Strecke, wie die
+  gleichnamige
+  [Ebene des Overlays](#107-direkte-gegner-und-verkehr-unterscheiden). Deine
+  Zeile bleibt in der Mitte. Darüber stehen bis zu drei Fahrzeuge vor dir,
+  darunter bis zu drei hinter dir, jeweils mit der Entfernung in Metern.
+  Überrundete zählen mit, Fahrzeuge in der Boxengasse bleiben außen vor.
 - **Leistung** zeigt die laufende Rundenzeit. Das persönliche Delta vergleicht
   die bis zur letzten Zwischenzeit verstrichene Zeit mit derselben Stelle
   der besten Runde. Am Ziel vergleicht es die gerade abgeschlossene Runde
@@ -2258,17 +2270,19 @@ Die Geschwindigkeitsdifferenz bezieht sich auf dieselbe Stelle deiner besten Run
   [Live-Sektorzeiten](#124-sektoren-live-vergleichen).
 - **Fahrzeug** zeigt das beobachtete Auto von oben. Vorderräder (FL, FR)
   stehen über den Hinterrädern (RL, RR), links und rechts aus Fahrersicht.
-  Die große Zahl an jedem Rad ist die aktuelle Lufttemperatur im Reifen.
+  Die Reifen sind die der Overlay-Ebene **Grip**. Jeder leert sich, wenn er
+  Grip verliert, und leuchtet ganz auf, wenn er blockiert, durchdreht oder
+  rutscht. [Farben und Symbole](#105-grip-an-jedem-rad-ablesen) sind dieselben.
+  Auf dieser Seite bleibt ein Symbol nach dem letzten Erkennen noch etwa eine
+  Sekunde sichtbar. Die Werte der Vorderreifen stehen über dem Auto, die der
+  Hinterreifen darunter. Die große Zahl ist die aktuelle Lufttemperatur im
+  Reifen.
   Neben der Zahl erscheint zwei Sekunden lang ein kleiner Pfeil. Orange ↑
   zeigt Erwärmung, Blau ↓ Abkühlung. Der Pfeil bleibt ruhig, der Hintergrund
   unverändert. Temperaturen erscheinen nur im Fahrerbereich und nie auf
-  der Streckenkarte. **Δ am Ziel °C** vergleicht die letzten beiden
-  aufeinanderfolgenden Zieldurchfahrten. Ein Strich steht für fehlende Daten.
-  An jedem Rad erscheinen dieselben Symbole wie im Overlay. Von links nach
-  rechts stehen ein Schloss auf Dunkelrot für Blockieren, ein Kreispfeil auf
-  Weiß für Durchdrehen und ein waagerechter Doppelpfeil auf Hellblau für
-  seitliches Rutschen. Mehrere können zugleich aufleuchten. Jedes Symbol
-  bleibt nach dem letzten Erkennen noch etwa eine Sekunde sichtbar.
+  der Streckenkarte. Die kleine Zahl, **Δ am Ziel °C**, vergleicht die
+  letzten beiden aufeinanderfolgenden Zieldurchfahrten. Ein Strich steht für
+  fehlende Daten.
 
   Die Kontrollleuchten am Chassis entsprechen OutGauge `ShowLights` für
   das beobachtete Auto, auch in der Box. Ein gelboranges Motorsymbol meldet
@@ -2280,19 +2294,13 @@ Die Geschwindigkeitsdifferenz bezieht sich auf dieselbe Stelle deiner besten Run
   LFS bestimmt, wann die Leuchten erlöschen. Bei fehlenden Daten verschwinden
   sie. Weder Boxenstopp noch Motorstillstand oder Signalverlust bestätigen
   eine Reparatur. Der Beobachter leitet keine Schäden anderer Autos ab.
-- In Training und Qualifying zeigt **Beste Runden** die Bestzeiten der
-  Fahrer direkt vor und hinter dir. **Abstand zur eigenen Bestzeit (s)**
-  zieht jede davon von der Bestzeit des beobachteten Fahrers ab.
-  `+0.016` bedeutet, dass ihm 16 Millisekunden auf diese Zeit fehlen.
-- Im Rennen zeigt **Gegner** den Abstand zu diesen beiden Fahrern. Fehlt
-  ein Nachbarplatz oder herrscht Gleichstand, bleibt der Vergleich bis
-  zu einer eindeutigen Reihenfolge leer. Wenn möglich verwendet der
-  Beobachter Rennzeiten an derselben Zwischenzeit oder Zieldurchfahrt
-  derselben Runde. Sonst schätzt er den Abstand aus den Fahrzeugpositionen.
-  **Δ s / Runde** vergleicht den Abstand zum gleichen Gegner an derselben
-  Stelle der Vorrunde. Ein Gegnerwechsel, ein Boxenbesuch eines der beiden
-  Autos oder fehlende Abstandsdaten starten den Vergleich neu.
-- **Strategie** zeigt Restkraftstoff, [Durchschnittsverbrauch und
+- **Fahrerverfolgung** zeigt die Fahrer, die du als A, B, C oder D markiert
+  hast, auf [kompakten Karten](#125-fahrerverfolgung) mit Position,
+  Geschwindigkeit, letzter Runde, Drei-Runden-Mittel, persönlicher Bestzeit
+  und Sektoren. Um einen Fahrer zu markieren, ohne **Ingenieur** zu verlassen,
+  klicke mit der rechten Maustaste auf seinen Pfeil auf der Streckenkarte.
+- **Strategie** verwendet die Zapfsäule und die Zielflagge des Overlays.
+  Du siehst Restkraftstoff, [Durchschnittsverbrauch und
   Reichweite](#106-kraftstoffreserve-im-ziel-schätzen). Bei fester Rundenzahl
   sehen Fahrer in der Führungsrunde auch eine Zielprognose. Bei 2 %
   Tankinhalt pro Runde bedeutet `Ziel (Runden) ≈ −0,5` beispielsweise ein Defizit
@@ -2326,10 +2334,10 @@ beobachtete Fahrer 0,236 s schneller. Ein sinnvoller Funkspruch wäre
 „Er holt im zweiten Sektor zwei Zehntel auf. In den beiden anderen bist
 du schneller.“
 
-Ob der Vorsprung wächst, siehst du unter **Gegner**. Ein negatives
-**Δ s / Runde** bedeutet immer, dass sich die Autos näherkommen.
-`−0.3` unter **Davor** bedeutet, dass der beobachtete Fahrer drei Zehntel
-aufgeholt hat. Unter **Dahinter** hat der Verfolger drei Zehntel aufgeholt.
+Ob der Vorsprung wächst, siehst du im Klassement der **Übersicht** unter
+**Intervall**. Grün in deiner Zeile bedeutet, dass du auf das Auto vor dir
+aufholst, Rot, dass es sich absetzt. Grün in der Zeile darunter bedeutet,
+dass der Verfolger auf dich aufholt.
 
 ### 12.5. Fahrerverfolgung
 
@@ -2340,6 +2348,12 @@ Jeder Fahrer kann nur eine Karte belegen. Lösche die Zuordnung mit dem
 Eintrag ohne Fahrernamen. **Übersicht** zeigt Kurzfassungen.
 **Fahrerverfolgung** öffnet die vollständigen Karten derselben Auswahl.
 
+**Fahrerverfolgung** ist eine Ansicht des Modus **Zuschauer**. Im Modus
+**Renningenieur** steht der beobachtete Fahrer im Mittelpunkt. Die gewählten
+Fahrer erscheinen deshalb unter **Ingenieur**, immer auf kompakten Karten.
+Wähle sie in den Listen der **Übersicht** oder mit einem Rechtsklick auf der
+Streckenkarte oder im Klassement.
+
 Drücke unter **Fahrerverfolgung** auf den Fahrerbuchstaben, um seine
 Karte einzublenden und ihn im Klassement und auf der Karte hervorzuheben.
 Auch ein neu gewählter Name bringt seine Fahrerkarte ins Blickfeld.
@@ -2348,8 +2362,7 @@ LFS-Kamera und das auf der Karte verfolgte Auto bleiben in beiden Fällen gleich
 Aktiviere **Kompaktansicht** für Geschwindigkeit, letzte Runde,
 Drei-Runden-Mittel, persönliche Bestzeit und Sektoren jedes Fahrers.
 Erneutes Drücken zeigt wieder Differenzen und Diagramme. Beide Ansichten
-melden nur aktive Strafen und ein graues Kreuz bei Ausfall. Aktivierte
-Vergleiche mit dem beobachteten Fahrer bleiben ausgewählt.
+melden nur aktive Strafen und ein graues Kreuz bei Ausfall.
 
 Beim Fahrerwechsel bleiben Fahrerkarten, weißer Ring und Kartenverfolgung
 am Auto. Name und Farben wechseln zum neuen Fahrer. [Aktionen](#aktionen-lesen)
@@ -2390,10 +2403,9 @@ Geschwindigkeitsdifferenzen verwenden Livewerte, auch wenn sich die Autos
 an verschiedenen Stellen der Strecke befinden.
 
 Im Modus **Renningenieur** markiert ein grüner Punkt den beobachteten
-Fahrer im Klassement. Ist dein eigenes Auto nicht ausgewählt, kannst du
-auf jeder Fahrerkarte `Δ Obs` aktivieren, um den Fahrer mit dir zu vergleichen.
-Die Funktion ist anfangs ausgeschaltet. Belegst du eine Karte, liefert
-ihr Buchstabe bereits diesen Vergleich.
+Fahrer im Klassement. Die kompakten Karten zeigen keine Differenzen. Um den
+beobachteten Fahrer mit den Autos davor und dahinter zu vergleichen, nutze die
+[automatischen Referenzen](#124-sektoren-live-vergleichen).
 
 Der Rennabstand verwendet den letzten Messpunkt, den beide Fahrer in derselben
 Runde passiert haben. Jedes Paar behält den letzten vergleichbaren Sektor.

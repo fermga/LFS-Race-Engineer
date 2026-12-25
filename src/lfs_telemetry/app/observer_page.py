@@ -14,14 +14,15 @@ its texts come from ``strings.json``, in the language of the application.
 What it shows: the flag of the track (clear, yellow, chequered), the
 classification with who has just gained or lost a place, active penalties
 and live sector times, the observed driver (gear, speed, pace, sectors,
-tyre events, gaps to rivals and fuel strategy) and the map with
-each car's position, heading and pit-lane status. The observed car
+tyre grip, pedals, the cars around on the track and fuel strategy) and the
+map with each car's position, heading and pit-lane status. The observed car
 stays green throughout the session.
 
 Overview combines the standings, the circuit and compact driver readings.
 Driver tracking shows up to four public cards. Map expands the circuit and session
-log. Engineer needs local driver telemetry. Compact screens show one
-view at a time and keep the same driver choices.
+log. Engineer needs local driver telemetry and holds the tracked drivers
+too, so there only spectators have the tab of the cards. Compact screens show
+one view at a time and keep the same driver choices.
 """
 
 from __future__ import annotations
@@ -40,6 +41,7 @@ from .observer_peer import PEER_JS
 from .observer_pits import PITS_JS, PITS_PANEL, PITS_STYLE
 from .observer_radar import RADAR_JS, RADAR_PANEL, RADAR_STYLE
 from .observer_video import VIDEO_JS
+from .observer_wheels import WHEELS_JS, WHEELS_STYLE
 
 
 def _click_sample() -> str:
@@ -69,12 +71,14 @@ _CARDS = _per_slot(
             <span class="tracked-name" id="name-{key}"></span>
             <span id="status-{key}"></span>
             <span class="detail-live" id="speed-{key}"></span>
-            <button type="button" id="obs-{key}" aria-pressed="false" hidden>Δ Obs</button>
           </div>
           <div id="brief-{key}" class="brief"></div>
           <div id="body-{key}" class="card-data"></div>
           <div id="trace-{key}" class="trace"></div>
         </article>"""
+)
+_TRACKED = _per_slot(
+    """            <article class="side-{key}" id="tracked-{key}" hidden></article>"""
 )
 _ACTIONS = _per_slot(
     """  <button type="button" data-action="{side}" class="side-{key}"><b aria-hidden="true">{side}</b><span id="menu-{key}"></span></button>"""
@@ -206,9 +210,8 @@ PAGE = (
     content: ""; display: inline-block; flex: none; width: 15px; height: 15px; background: currentColor;
     clip-path: polygon(0 0, 40% 0, 75% 13%, 100% 5%, 100% 65%, 75% 73%, 40% 60%, 13% 60%, 13% 100%, 0 100%);
   }
-  .flag.finish::before {
-    background: conic-gradient(#101418 25%, #f2f4f6 0 50%, #101418 0 75%, #f2f4f6 0) 0 0 / 6px 6px;
-  }
+  .flag.finish::before { display: none; }
+  .flag .sign { width: 17px; height: 17px; }
   #progress { flex: none; height: 3px; background: var(--line); }
   #progress-fill { height: 100%; width: 0; background: var(--accent); transition: width .5s linear; }
   @media (prefers-reduced-motion: reduce) { #progress-fill { transition: none; } }
@@ -477,7 +480,7 @@ PAGE = (
   /* The place is present even when narrow layouts hide every lap time.
      Its underline belongs to this attempt, independent of the record. */
   .timing-place { position: relative; display: inline-block; min-width: 1.15em; }
-  .timing-place.fastest, .rival.timed .fastest { color: var(--purple); }
+  .timing-place.fastest { color: var(--purple); }
   .timing-place.gaining { box-shadow: inset 0 -2px var(--good); }
   .timing-place.losing { box-shadow: inset 0 -2px var(--bad); }
   .offline .timing-place { box-shadow: none; }
@@ -538,32 +541,37 @@ PAGE = (
   #me { padding: var(--pad); container-type: inline-size; }
   #car-details { display: grid; gap: clamp(8px,1.3cqw,14px);
     grid-template-columns: repeat(2,minmax(0,1fr));
-    grid-template-areas: "driver driver" "wheels inputs" "wheels fuel"; }
+    grid-template-areas: "driver driver" "wheels traffic" "inputs fuel" "times times" "tracked tracked"; }
   #driver-times, #driver-extras { display: contents; }
-  #driver-times .me-top { grid-area: driver; padding: 1px 3px 4px; }
+  #driver-times .me-top { grid-area: driver; padding: 1px 3px 4px;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto; }
   #wheels { grid-area: wheels; }
   #me .strategy { grid-area: fuel; container-type: inline-size; }
-  #me .rivals { grid-column: 1/-1; }
-  #me .performance { grid-column: 1/-1; order: 1; }
+  #me .performance { grid-area: times; }
   #me :is(.block,#driver-inputs) { min-width: 0; background: var(--tile);
     padding: clamp(8px,1.35cqw,15px); border-radius: calc(var(--radius) - 3px); }
-  #driver-inputs { grid-area: inputs; display:grid; align-items:center;
-    grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px clamp(8px,1.65cqw,18px); }
+  /* As in LFS: clutch, brake and throttle upright, in the order of the pedals.
+     The columns between them give way before a long name does. */
+  #driver-inputs { grid-area: inputs; display:grid; row-gap:7px;
+    grid-template:auto 1fr / auto minmax(3px,3.2cqw) auto minmax(3px,3.2cqw) auto minmax(3px,1fr) auto; }
   #driver-inputs h3 { grid-column:1/-1; }
-  .control-level { display:grid; grid-template-columns:1fr auto; align-items:baseline;
-    gap:4px; font:600 clamp(12px,1.6cqw,14px)/1.2 var(--font); color:var(--dim); }
+  .control-level { display:grid; grid-template-rows:auto minmax(58px,1fr) auto; justify-items:center;
+    gap:5px; font:600 clamp(11px,1.6cqw,14px)/1.2 var(--font); color:var(--dim); }
+  /* A figure with one digit more must not push the pedals beside it. */
   .control-level b { font:650 clamp(14px,1.95cqw,18px)/1.2 var(--figures); color:var(--text); white-space:nowrap;
-    font-variant-numeric:tabular-nums; }
-  .control-level i { grid-column:1/-1; height:7px; border-radius:4px;
+    font-variant-numeric:tabular-nums; min-width:2.7em; text-align:center; }
+  .control-level i { width:clamp(16px,2.6cqw,22px); max-height:120px; border-radius:4px;
     overflow:hidden; background:#41556b; }
-  .control-level em { display:block; height:100%; transform-origin:left; background:var(--meter); }
+  .control-level em { display:block; height:100%; transform-origin:bottom; background:var(--meter); }
   #input-throttle { --meter:var(--good); }
   #input-brake { --meter:var(--bad); }
   #input-clutch { --meter:var(--purple); }
-  #input-steer { grid-template-columns:auto minmax(0,1fr); gap:1px 9px; align-items:center; }
-  #input-steer span { align-self:end; }
-  #val-steer { align-self:start; }
-  #steer-wheel { grid-row:1/3; width:clamp(34px,5cqw,49px); height:auto;
+  #input-clutch { grid-column:1; }
+  #input-brake { grid-column:3; }
+  #input-throttle { grid-column:5; }
+  #input-steer { grid-column:7; }
+  #input-steer b { min-width:4.2em; }
+  #steer-wheel { align-self:center; width:clamp(48px,7.4cqw,68px); height:auto;
     color:var(--me); transform-origin:center; }
   @media (prefers-reduced-motion:no-preference) {
     #input-steer:not(.missing) #steer-wheel { transition:transform 90ms linear; }
@@ -571,24 +579,26 @@ PAGE = (
   #input-steer.missing #steer-wheel { opacity:.32; color:var(--dim); }
   .control-level.missing i { opacity:.38; }
   @container (min-width: 660px) {
-    #me .rivals { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px; }
-    #me .rivals h3 { grid-column:1/-1; }
-    #me .rival + .rival { border-left:1px solid var(--line); padding-left:12px; }
+    #car-details { grid-template-columns:repeat(3,minmax(0,1fr));
+      grid-template-areas:"driver driver driver" "wheels inputs traffic" "wheels fuel traffic"
+        "times times times" "tracked tracked tracked"; }
   }
   @container (max-width: 499px) {
     #car-details { grid-template-columns:minmax(0,1fr);
-      grid-template-areas:"driver" "inputs" "wheels" "fuel"; }
-    #driver-inputs { gap:8px 14px; }
+      grid-template-areas:"driver" "inputs" "wheels" "traffic" "fuel" "times" "tracked"; }
     #driver-times .me-top { padding: 1px 0; }
     .me-top .me-pos { font-size: 24px; }
     .me-top .me-name { font-size: 16px; }
     .me-top .gear { min-width: 32px; padding: 6px; }
     .speed-delta { font-size: 11px; }
+    .flag-lamps { flex-direction: column; gap: 5px; }
+    .flag-lamp { width: 20px; height: 20px; }
   }
   @container (max-width: 325px) {
-    #driver-times .me-top { grid-template-columns:auto minmax(0,1fr) auto; gap:5px 8px; }
+    #driver-times .me-top { grid-template-columns:auto minmax(0,1fr) auto auto; gap:5px 8px; }
     #driver-times .me-who { grid-column:2/-1; }
-    #driver-times .speed { grid-column:1/3; display:flex; align-items:baseline; gap:6px; }
+    #driver-times .speed { grid-area:2/1/3/3; display:flex; align-items:baseline; gap:6px; }
+    #driver-times .flag-lamps { grid-area:2/3; flex-direction:row; }
   }
   #me .k { font-size: 11px; white-space: nowrap; }
   .me-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; }
@@ -630,70 +640,14 @@ PAGE = (
   #me .fact + .fact { border-color: var(--line); }
   .previous-sector { opacity: .92; }
   .offline :is(.sec, .sectors .v) { opacity: .63; }
-  .wheels { container: wheels / inline-size;
-    display: flex; flex-direction: column; gap: 8px; }
-  .wheel-plan { flex: 1; display: grid; align-items: stretch; gap: 7px 5px;
-    grid-template-columns: minmax(0, 1fr) clamp(40px, 22cqw, 90px) minmax(0, 1fr);
-    grid-template-rows: 1fr 1fr; }
-  .wheel-plan svg.chassis { grid-area: 1 / 2 / 3 / 3; width: 100%; height: 100%;
-    align-self: center; max-height: 235px; fill: none; stroke: none; }
-  #dash-warnings { grid-area: 1 / 2 / 3 / 3; z-index: 1; display: grid;
-    align-self: center; justify-items: center; gap: 2px; }
-  .dash-lamp { display: grid; place-items: center; width: clamp(23px, 11cqw, 29px);
-    height: 22px; background: #382917; color: #ffc062; border: 1px solid #aa7339;
-    border-radius: 5px; box-shadow: 0 0 0 1px #121a22; }
-  .dash-lamp svg { width: 100%; height: 18px; stroke-width: 2; }
-  .dash-lamp:is(.engine_severe,.oil_warn,.battery) {
-    background: #431e27; color: #ff9292; border-color: #b35460; }
-  .dash-lamp.engine_severe { background: #b7283a; color: #fff; border-color: #ff9292; }
-  .corner { padding: clamp(5px,2.1cqw,9px); border-radius: 7px; background: var(--panel);
-    display: grid; align-content: space-evenly; gap: 4px; }
-  .wheel-readings { display: grid; grid-template-columns: auto auto; align-items: baseline;
-    justify-content: space-between; row-gap: 2px;
-    color: var(--dim); font: 600 clamp(12px,4.7cqw,15px)/1.2 var(--figures); }
-  .wheel-id { font: 650 12px var(--font); color: var(--dim); }
-  .temperature { grid-area: 2 / 1 / auto / -1; white-space: nowrap; justify-self: center; }
-  .air { font: 700 clamp(19px,8cqw,27px)/1.1 var(--figures); color: var(--text);
-    white-space: nowrap; letter-spacing: -.03em; }
-  /* Reserve the same narrow slot even when empty. No animation or tile recolouring. */
-  .thermal { display: inline-block; width: 10px; margin-right: -10px; text-align: center;
-    font: 600 13px/1 var(--font); vertical-align: 2px; }
-  .wheels .up { color: #e8ad77; }
-  .wheels .down { color: #8ebfe3; }
-  .wheel-lights { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: clamp(2px, 1.3cqw, 5px); }
-  .event { height: clamp(16px, 7.5cqw, 22px); border-radius: 4px;
-    background: var(--bg); color: #8497ac; }
-  .event svg { display: block; width: 100%; height: 100%; stroke-width: 2; }
-  .event.active { color: #121216; }
-  .event.lock.active { background: #9c0a22; }
-  .event.spin.active { background: #ffffff; }
-  .event.slide.active { background: #33bbfd; }
+__WHEELS_STYLE__
   #driver.offline #driver-brief { visibility: hidden; }
-  #driver.offline .wheel-plan { opacity: .6; }
-  @container wheels (max-width: 264px) {
-    .corner { padding: 5px 4px; }
-    .wheel-plan { column-gap: 3px; grid-template-columns: minmax(0, 1fr) 21cqw minmax(0, 1fr); }
-    .thermal { width: 9px; margin-right: -9px; font-size: 12px; vertical-align: 1px; }
-  }
-  @container wheels (max-width: 210px) {
-    .wheel-id, .wheel-readings { font-size: 11px; }
-    .air { font-size: 18px; }
-    .corner { padding-inline: 2px; }
-    .wheel-plan { column-gap: 2px; grid-template-columns: minmax(0, 1fr) 18cqw minmax(0, 1fr); }
-    .thermal { width: 8px; margin-right: -8px; }
-  }
-  .rival { display: grid; grid-template-columns: 51px minmax(0, 1fr) auto 44px; align-items: baseline;
-    gap: 5px; margin-top: 5px; font-size: 13px; white-space: nowrap; }
-  .rival b { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
-  .rival > span, .fuel span { color: var(--dim); font-size: 12px; }
-  .rival strong { text-align: right; font: 650 14px/1.3 var(--figures); }
-  .rival.timed { grid-template-columns: 48px minmax(0, 1fr) auto 50px; }
-  .rival.timed strong { font-size: 13px; }
+  .fuel span { color: var(--dim); font-size: 12px; }
   .fuel { display: flex; justify-content: space-between; gap: 4px; margin-top: 4px; }
   .fuel strong { display: block; font: 650 16px/1.3 var(--figures); font-variant-numeric: tabular-nums; }
   .fuel-margin { font-size: 14px; font-weight: 600; margin-top: 5px; }
   .fuel-margin.low { color: var(--yellow); }
+  .strategy .sign { width: 14px; height: 16px; vertical-align: -3px; margin-right: 5px; color: var(--text); }
   #me .strategy .fuel { display:grid; grid-template-columns:auto auto auto; align-items:end;
     gap:4px 8px; justify-content:space-between; margin-top:7px; }
   #me .strategy .fuel strong { white-space:nowrap; }
@@ -707,16 +661,13 @@ PAGE = (
     #me .strategy .fuel-margin { font-size:13px; }
   }
   .offline :is(.penalty,.notice), #board.offline .arrow,
-  #driver.offline :is(.arrow, .speed, .gear, .fuel-margin, .comparison, .live-delta, .trend),
+  #driver.offline :is(.arrow, .speed, .gear, .fuel-margin, .comparison, .live-delta, .detail-live, .detail-meta),
   #detail.offline :is(.detail-live, .detail-meta, .comparison) { visibility: hidden; }
   @container (max-width: 596px) {
     .block { padding: 7px 8px; }
     .fact .v { font-size: 18px; }
-    .rival { grid-template-columns: 45px minmax(0, 1fr) auto 37px; gap: 3px; }
-    .rival strong, .fuel-margin { font-size: 13px; }
+    .fuel-margin { font-size: 13px; }
     .fuel strong { font-size: 15px; }
-    .rival.timed { grid-template-columns: 42px minmax(0, 1fr) auto 44px; }
-    .rival.timed strong { font-size: 12px; }
     .sectors :is(th,td) { padding-inline: 2px; }
     .sectors th:first-child { width: 110px; }
   }
@@ -724,11 +675,9 @@ PAGE = (
     #me .sectors td { font-size: 15px; }
   }
   @container (min-width: 830px) {
-    #me .rival { font-size: 15px; }
-    #me .rival strong, #me .sectors .v { font-size: 16px; }
-    #me .rival > span, #me .sectors th, #me .rivals h3 span { font-size: 13px; }
+    #me .sectors .v { font-size: 16px; }
+    #me .sectors th { font-size: 13px; }
     #me .fact .v { font-size: 23px; }
-    #me .rival { padding-block: 4px; }
   }
   @container (max-width: 440px) {
     .me-top { gap: 7px; }
@@ -739,7 +688,6 @@ PAGE = (
     .sectors th:first-child { width: 99px; white-space: normal; }
     .sectors .v { display: block; margin: 0; font-size: 13px; }
     .sectors :is(th,td) { font-size: 12px; }
-    .rival { grid-template-columns: 50px minmax(0, 1fr) auto 55px; }
     .fuel { justify-content: start; gap: 6%; }
   }
   @container (max-width: 330px) {
@@ -967,7 +915,7 @@ __HIGHLIGHT_STYLE__
   #rows td:not(.name), .laps, .pick-data b, .pick-top small,
   #detail :is(.matchup td,.sectors td,.sectors .v,.own-best b,.trace .edge,.detail-live b),
   main[data-view=overview] #detail :is(.detail-live b,.brief .v),
-  #me :is(.live-delta strong,.rival strong,.sectors .v,.sectors td,.speed-delta) {
+  #me :is(.live-delta strong,.matchup td,.detail-live b,.sectors .v,.sectors td,.speed-delta) {
     font-variant-numeric: tabular-nums lining-nums; font-kerning: none;
   }
   /* Use weight as well as contrast for older splits. Preserve the mark
@@ -995,7 +943,7 @@ __HIGHLIGHT_STYLE__
   .lfs-ink.c4 { --edge: #d3e2ff80; }
   .lfs-ink, .identity > span:first-child, .me-name, #menu-driver, .driver-caption,
   .driver-select option, .camera-alert > div > span, #session-log b, .pick button,
-  .rival b, #fast, .yellow-drivers, .trace > span:first-child {
+  #traffic-rows .tracked-name, #fast, .yellow-drivers, .trace > span:first-child {
     font-family: "Segoe UI", "Segoe UI Symbol", system-ui, "Noto Sans Symbols 2", sans-serif;
     font-variant-emoji: text; }
   .identity > span:first-child, .pick button { white-space: pre; }
@@ -1181,10 +1129,10 @@ __SLOT_CARDS__
 __RADAR_PANEL__
         <div id="driver-inputs" hidden>
           <h3 id="h-inputs"></h3>
-          <div class="control-level" id="input-throttle"><span id="label-throttle"></span><b id="val-throttle"></b><i><em id="bar-throttle"></em></i></div>
-          <div class="control-level" id="input-brake"><span id="label-brake"></span><b id="val-brake"></b><i><em id="bar-brake"></em></i></div>
-          <div class="control-level" id="input-clutch"><span id="label-clutch"></span><b id="val-clutch"></b><i><em id="bar-clutch"></em></i></div>
-          <div class="control-level" id="input-steer">
+          <div class="control-level" id="input-clutch"><b id="val-clutch"></b><i><em id="bar-clutch"></em></i><span id="label-clutch"></span></div>
+          <div class="control-level" id="input-brake"><b id="val-brake"></b><i><em id="bar-brake"></em></i><span id="label-brake"></span></div>
+          <div class="control-level" id="input-throttle"><b id="val-throttle"></b><i><em id="bar-throttle"></em></i><span id="label-throttle"></span></div>
+          <div class="control-level" id="input-steer"><b id="val-steer"></b>
             <svg id="steer-wheel" viewBox="0 0 56 56" aria-hidden="true">
               <circle cx="28" cy="28" r="23" fill="#10171e" stroke="#adbfcd" stroke-width="5"/>
               <path fill="#94abbc" d="M5 23 23 24Q28 22 33 24L51 23V29L36 33 31 50H25L20 33 5 29Z"/>
@@ -1194,10 +1142,17 @@ __RADAR_PANEL__
               <circle cx="28" cy="29" r="2" fill="currentColor"/>
               <path fill="currentColor" d="M24 2H32L31 11 28 15 25 11Z"/>
             </svg>
-            <span id="label-steer"></span><b id="val-steer"></b>
+            <span id="label-steer"></span>
           </div>
         </div>
         <div id="driver-extras"></div>
+        <div id="engineer-tracking" class="tracking block">
+          <h3 id="h-tracking"></h3>
+          <p id="tracking-hint"></p>
+          <div id="tracked-cards">
+__TRACKED_CARDS__
+          </div>
+        </div>
 __PITS_PANEL__
       </div>
     </div>
@@ -2028,14 +1983,14 @@ function drawHeader(state, lost) {
   $("board").classList.toggle("offline", offline);
   $("driver").classList.toggle("offline", offline);
   $("detail").classList.toggle("offline", offline);
-  if (offline) { resetWheels(); drawInputs(); drawRadar(); }
+  if (offline) { resetWheels(); drawInputs(); drawRadar(); drawTraffic(); }
   // The flag of the track: chequered once the race is won, yellow while a
   // car is slow or stopped where it is a danger, clear otherwise.
   const flag = $("flag"), yellow = state.flags.yellow;
   updateHidden(flag,offline || !state.rows.length);
   const flagClass = state.flags.finish ? "flag finish" : yellow.length ? "flag yellow" : "flag green";
   if (flag.className !== flagClass) flag.className = flagClass;
-  if (state.flags.finish) updateMarkup(flag,esc(say("flag_finish")));
+  if (state.flags.finish) updateMarkup(flag,signIcon("chequered") + esc(say("flag_finish")));
   else if (yellow.length) {
     const drivers = state.rows.filter(row => row.yellow);
     const names = yellow.slice(0, 3).map((text,index) => {
@@ -2123,192 +2078,13 @@ function sectorTable(state, r, rows = sectorComparisons(state, r)) {
     + `<tbody>${comparisons}</tbody></table>`;
 }
 
-function rivalPanel(state, r, me) {
-  if (state.session.mode === "race") {
-    return `<div class="rivals block"><h3>${esc(say("me_rivals"))}<span>${esc(say("me_trend"))}</span></h3>`
-      + rival("me_ahead", me.ahead, true) + rival("me_behind", me.behind, false) + "</div>";
-  }
-  // The field is ordered by best lap here. A gap on the road would be misleading.
-  const neighbour = (side, car) => {
-    const name = car ? esc(car.pos) + " · " + (paintedName(car) || esc(car.name)) : "—";
-    const diff = car?.best_ms > 0 && r.best_ms > 0 ? (r.best_ms - car.best_ms) / 1000 : null;
-    const style = diff == null ? "" : tone(diff, true, 3);
-    return `<div class="rival timed"><span>${esc(side)}</span><b>${name}</b>`
-      + `<strong${bestClass(car) ? ' class="fastest"' : ""}>${esc(lapTime(car?.best_ms))}</strong>`
-      + `<strong class="${style}">${diff == null ? "—" : esc(signed(diff, 3))}</strong></div>`;
-  };
-  return `<div class="rivals block"><h3>${esc(say("me_best_laps"))}<span>${esc(say("me_lap_gap"))}</span></h3>`
-    + neighbour(say("me_ahead"), state.rows[me.row - 1])
-    + neighbour(say("me_behind"), state.rows[me.row + 1]) + "</div>";
-}
-
 // Only times and gaps use green and red. A warmer tyre is not necessarily better.
 function tone(value, lessIsGood, digits = 1) {
   const shown = Number(value.toFixed(digits));
   return shown === 0 ? "" : ((shown < 0) === lessIsGood ? "good" : "bad");
 }
 
-// The diagram is fixed. Keep the four readouts and the three lamps per corner
-// across frames so a change of speed or position never rebuilds the chassis.
-const WHEEL_CORNERS = "FL FR RL RR".split(" ");
-// The same shapes as the signs of the grip layer (tyre_risk.py).
-const TYRE_ICONS = {
-  lock: '<path d="M3.5 -2A3.5 4.5 0 0 0 -3.5 -2M0 1.5V3"/>'
-    + '<rect x="-5.5" y="-1.5" width="11" height="7.5" rx="1.5"/>',
-  spin: '<path d="M5.6 -1.5A5.8 5.8 0 1 0 3.33 4.75M1 -2.5L6 -1 7 -6"/>',
-  slide: '<path d="M-8 0H8M-4 -4L-8 0 -4 4M4 -4L8 0 4 4"/>'
-};
-const TYRE_EVENTS = Object.keys(TYRE_ICONS);
-const THERMAL_MS = 2000;
-let wheelViews = null, tyreOwner = null;
-
-function chassis() {
-  const axle = y => `<g transform="translate(0 ${y})" stroke="#86a4b9" stroke-width="1.7">
-    <path d="M12 0H68M12 -3 32 -9 14 6 32 13M68 -3 48 -9 66 6 48 13"/>
-    <path stroke="#b2c7d7" stroke-width="3" d="M10 0H28M52 0H70"/>
-    <rect x="34" y="-4" width="12" height="8" rx="2" fill="#54768e"/>
-    ${[2,64].map(x => `<g transform="translate(${x} 0)">
-      <rect y="-16" rx="4" width="14" height="32" fill="#0b1219" stroke="#afc7d6"/>
-      <path stroke="#4e677a" d="M4 -13V13M10 -13V13"/></g>`).join("")}</g>`;
-  return `<svg aria-hidden="true" class="chassis" viewBox="0 0 80 150">
-    <path fill="#94d6f7" d="M40 1 32 10 40 7 48 10Z"/>
-    <g fill="#203545" stroke="#7191a9" stroke-width="1.6" stroke-linejoin="round">
-      <path d="M31 24 40 18 49 24 55 60 55 96 49 123 31 123 25 96 25 60Z"/>
-      <path d="M31 24 49 24 49 38 31 38Z M30 110 50 110 50 124 30 124Z" fill="#435e74"/>
-      <path d="M31 37 25 59 25 96 31 110 49 110 55 96 55 59 49 37Z" fill="#162632"/>
-      <path d="M31 37 49 53M49 37 31 53M31 94 49 110M49 94 31 110" fill="none" stroke="#54718a"/>
-    </g>
-    ${axle(31)}${axle(117)}
-    <rect x="36" y="42" width="8" height="63" rx="3" fill="#334d60"/>
-    <path fill="#3c596c" stroke="#7e9cad" stroke-width="1.7" d="M30 59H50V92H30Z M35 67H45M35 74H45M35 81H45"/>
-  </svg>`;
-}
-
-const ENGINE_ICON = '<path d="M1 7V15M1 11H4M4 5H8L10 3H16L18 6H20V9L23 7V17L20 15V18H9L6 15H4Z"/>';
-const WARNING_ICONS = {
-  engine: ENGINE_ICON,
-  engine_severe: ENGINE_ICON + '<path d="M13 7V11M13 14v.2" stroke-width="2.6"/>',
-  oil_warn: '<path d="M2 5 7 8H12L20 5 14 15H6L2 10ZM9 8V4M6 4H12"/>'
-    + '<path d="M21 11Q16 18 21 18Q26 18 21 11" fill="currentColor" stroke="none"/>',
-  battery: '<path d="M2 5H22V17H2ZM6 3H9M15 3H18M5 11H9M15 11H19M17 9V13"/>',
-  fuel_warn: '<path d="M3 18H15M5 18V2H13V18M5 9H13M13 11H16V15Q16 18 20 16V7L17 4M18 5V9H20"/>'
-};
-let warningKey = "";
-function drawWarnings(warnings) {
-  // These are current dashboard lights, including during a stop. Never
-  // time them out or latch them like the short-lived tyre events.
-  const key = Array.isArray(warnings) ? warnings.join(" ") : "";
-  if (key === warningKey) return;
-  warningKey = key;
-  $("dash-warnings").innerHTML = !key ? "" : warnings.map(kind => {
-    if (!Object.hasOwn(WARNING_ICONS, kind)) return "";
-    const label = esc(say("warn_" + kind));
-    return `<span class="dash-lamp ${kind}" role="img" title="${label}" aria-label="${label}">`
-      + `<svg aria-hidden="true" viewBox="0 0 24 20">${WARNING_ICONS[kind]}</svg></span>`;
-  }).join("");
-}
-
-function mountWheels() {
-  const labels = {lock: say("me_lock"), spin: say("me_spin"), slide: say("me_slide")};
-  const cell = corner => `<div class="corner" role="group" aria-label="${corner}">
-    <div class="wheel-readings"><span class="wheel-id">${corner}</span>
-      <span class="temperature" title="${esc(say("me_air"))}"><b class="air" id="air-${corner}">—</b><span
-        class="thermal" id="thermal-${corner}"></span></span>
-      <span id="heat-${corner}" title="${esc(say("me_heat"))}">—</span>
-    </div>
-    <div class="wheel-lights">${TYRE_EVENTS.map(kind =>
-      `<span id="${kind}-${corner}" class="event ${kind}" role="img"
-        title="${esc(labels[kind])}" aria-label="${esc(labels[kind])}" aria-hidden="true">
-        <svg aria-hidden="true" viewBox="-12 -9 24 18">${TYRE_ICONS[kind]}</svg></span>`
-    ).join("")}</div></div>`;
-  $("wheels").innerHTML =
-    `<h3>${esc(say("me_car"))} <span>${esc(say("me_tyre_units"))}</span></h3>`
-    + `<div class="wheel-plan">${chassis()}<div id="dash-warnings" aria-live="polite"></div>`
-    + WHEEL_CORNERS.map(cell).join("") + "</div>";
-  return WHEEL_CORNERS.map(corner => ({
-    corner, air: $("air-" + corner), arrow: $("thermal-" + corner), delta: $("heat-" + corner),
-    lamps: TYRE_EVENTS.map(kind => ({kind, node: $(kind + "-" + corner), lit: false})),
-    timer: null, reading: null, atLine: null
-  }));
-}
-
-function clearArrow(view) {
-  if (view.timer !== null) {
-    clearTimeout(view.timer);
-    view.timer = null;
-    view.arrow.textContent = "";
-  }
-}
-
-function updateLamps(view, active) {
-  for (const lamp of view.lamps) {
-    const lit = !!active && active.includes(lamp.kind);
-    if (lamp.lit !== lit) {
-      lamp.lit = lit;
-      lamp.node.classList.toggle("active", lit);
-      lamp.node.setAttribute("aria-hidden", String(!lit));
-    }
-  }
-}
-
-function resetWheels() {
-  tyreOwner = null;
-  drawWarnings(null);
-  if (!wheelViews) return;
-  for (const view of wheelViews) {
-    clearArrow(view);
-    updateLamps(view, null);
-  }
-}
-
-function drawWheels(state, me, r) {
-  if (!wheelViews) wheelViews = mountWheels();
-  const now = performance.now();
-  const owner = {id:r.plid, stint:stintKey(r), track:state.session.track, mode:state.session.mode,
-                 epoch:state.session.epoch, lap:r.lap, stops:r.stops, pit:r.pit, seen:now};
-  const old = tyreOwner;
-  const continuous = state.live && old && old.id === owner.id && old.stint === owner.stint
-    && old.track === owner.track && old.mode === owner.mode && old.epoch === owner.epoch
-    && old.stops === owner.stops && old.pit === owner.pit && !(owner.lap < old.lap)
-    && now - old.seen < LOST_MS;
-  if (!continuous) resetWheels();
-  tyreOwner = state.live ? owner : null;
-  drawWarnings(state.live ? me.warnings : null);
-  for (const view of wheelViews) {
-    const wheel = me.tyres?.find(w => w.corner === view.corner);
-    const value = Number.isFinite(wheel?.temp_c) ? Math.round(wheel.temp_c) : null;
-    if (value !== view.reading) {
-      clearArrow(view);
-      // The number updates immediately. Only the small arrow times out.
-      view.air.textContent = value == null ? "—" : value + "°";
-      if (continuous && value != null && view.reading != null) {
-        const rise = value > view.reading;
-        view.arrow.className = "thermal " + (rise ? "up" : "down");
-        view.arrow.textContent = rise ? "↑" : "↓";
-        view.timer = setTimeout(() => clearArrow(view), THERMAL_MS);
-      }
-      view.reading = value;
-    }
-    const change = Number.isFinite(wheel?.delta_c) ? wheel.delta_c : null;
-    if (change !== view.atLine) {
-      view.delta.className = change > 0 ? "up" : change < 0 ? "down" : "";
-      view.delta.textContent = change == null ? "—" : signed(change, 0) + "°";
-      view.atLine = change;
-    }
-    updateLamps(view, state.live && Array.isArray(wheel?.active) ? wheel.active : null);
-  }
-}
-
-
-function rival(key, car, closingIsGood) {
-  const change = car ? car.trend_s : null;
-  const name = car ? esc(car.pos) + " · " + (paintedName(car) || esc(car.name)) : "—";
-  const interval = car ? gap(car.gap_s, car.gap_ms, 0) : "";
-  const style = change == null ? "" : tone(change, closingIsGood);
-  return `<div class="rival"><span>${esc(say(key))}</span><b>${name}</b>`
-    + `<strong>${esc(interval ? interval + " s" : "—")}</strong>`
-    + `<strong class="trend ${style}">${change == null ? "" : esc(signed(change))}</strong></div>`;
-}
+__WHEELS_JS__
 
 const decimal = value => ["es","fr","de","it","pt","ru","tr"].includes(T.lang) ? value.replace(".", ",") : value;
 // Turkish writes the percent mark before the figure and after its sign: −%0,50.
@@ -2334,19 +2110,19 @@ function fuelLaps(n, digits = 1) {
   const shown = n.toFixed(digits);
   return decimal(shown) + " " + lapUnit(Number(shown));
 }
-function fuelMetric(label, value) {
-  return `<div><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`;
+function fuelMetric(label, value, icon = "") {
+  return `<div><span>${esc(label)}</span><strong>${icon}${esc(value)}</strong></div>`;
 }
 function fuelFinish(margin, burn) {
   if (!Number.isFinite(margin)) return "";
   const cls = margin < 0 ? "bad" : margin < 0.5 ? "low" : "good";
   const pct = burn > 0 ? " · " + percentage(decimal(signed(margin * burn, 2))) : "";
-  return `<div class="fuel-margin ${cls}">${esc(fuelNote(margin) + pct)}</div>`;
+  return `<div class="fuel-margin ${cls}">${signIcon("chequered")}${esc(fuelNote(margin) + pct)}</div>`;
 }
 function strategy(me, live) {
   const burn = me.fuel_burn_pct_per_lap, range = me.fuel_laps, margin = me.fuel_margin_laps;
   return `<div class="strategy block"><h3>${esc(say("me_strategy"))}</h3>`
-    + '<div class="fuel">' + fuelMetric(say("me_fuel"), percent(me.fuel_pct, 1))
+    + '<div class="fuel">' + fuelMetric(say("me_fuel"), percent(me.fuel_pct, 1), signIcon("pump"))
     + fuelMetric(say("me_burn"), percent(burn, 2)) + fuelMetric(say("me_range"), fuelLaps(range))
     + "</div>" + (live ? fuelFinish(margin, burn) : "") + "</div>";
 }
@@ -2356,7 +2132,7 @@ function level(id, text, amount) {
   if (value.textContent === text) return;
   value.textContent = text;
   $("input-"+id).classList.toggle("missing",text === "—");
-  $("bar-"+id).style.transform = "scaleX("+amount+")";
+  $("bar-"+id).style.transform = "scaleY("+amount+")";
 }
 function pedal(id, pct) {
   const n = Number.isFinite(pct) && pct >= 0 && pct <= 100 ? Math.round(pct) : null;
@@ -2401,7 +2177,7 @@ function drawDriver(state) {
       + penaltyBadge(r) + "</div>"
       + `<div class="speed">${esc(speed)} <small>km/h</small></div>`
       + `<div class="me-context" title="${esc(say("me_fuel"))}">`
-      + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h12m-10 0V5q0-2 2-2h5q2 0 2 2v16M5 10h9m0 3h2q2 0 2 2v2a1.5 1.5 0 0 0 3 0V8l-4-4m2 2v3h2"/></svg>'
+      + signIcon("pump")
       + `<span>${esc(say("me_fuel"))} ${esc(percent(me.fuel_pct,1))}</span></div></div>`;
     updateMarkup($("driver-brief"),brief);
     return;
@@ -2428,7 +2204,7 @@ function drawDriver(state) {
     + '<div class="me-who">' + driverHeading(r)
     + standingsSignals(state,r)
     + (context ? '<div class="me-context">' + context + '</div>' : "") + "</div>"
-    + readout + `<div class="gear" title="${esc(say("me_gear"))}">${esc(me.gear ?? "—")}</div></div>`;
+    + flagLamps(state, r) + readout + `<div class="gear" title="${esc(say("me_gear"))}">${esc(me.gear ?? "—")}</div></div>`;
   updateMarkup($("driver-times"), title
     + `<div class="performance block"><h3>${esc(say("me_performance"))}`
     + (delta == null ? "" : `<span class="live-delta">${esc(say("me_delta_sub"))}${atLine} `
@@ -2439,7 +2215,9 @@ function drawDriver(state) {
     + timingFact(say("h_best"), lapTime(r.best_ms), bestClass(r)) + "</div>"
     + sectorTable(state, r) + "</div>");
   const receipt = state.live ? lastStop(me.last_stop) : "";
-  updateMarkup($("driver-extras"), fuel + receipt + rivalPanel(state, r, me));
+  updateMarkup($("driver-extras"), fuel + receipt);
+  drawTraffic(state);
+  drawTracking(state);
 }
 
 function drawLegend(state) {
@@ -3832,6 +3610,12 @@ function currentState(lost = Date.now() - lastSeen > LOST_MS) {
   const picture = broadcast?.pick(last) ?? last;
   return lost && picture.live ? {...picture, live:false} : picture;
 }
+// The engineer has no tab for what is already beside the observed driver.
+function viewOffered(view, observed) {
+  if (view === "driver") return observed;
+  if (!workspace?.classList?.contains("bc-engineer")) return true;
+  return view !== "cards" && (view !== "map" || compactScreen());
+}
 function draw() {
   if (!last) return;
   broadcast?.refresh();
@@ -3839,10 +3623,11 @@ function draw() {
   const lost = Date.now() - lastSeen > LOST_MS;
   const state = currentState(lost);
   drawHeader(state, lost);
-  if (workspace?.dataset.view === "driver" && !(state.me && state.rows[state.me.row])) {
-    workspace.dataset.view = "overview";
+  const observed = !!(state.me && state.rows[state.me.row]);
+  if (!viewOffered(workspace?.dataset.view,observed)) {
+    workspace.dataset.view = observed ? "driver" : "overview";
     for (const tab of $("views").querySelectorAll("button"))
-      pressed(tab,tab.dataset.view === "overview");
+      pressed(tab,tab.dataset.view === workspace.dataset.view);
   }
   drawBoard(state); drawDriver(state); refreshMap(state);
 }
@@ -3963,6 +3748,7 @@ async function start() {
   $("open-next-stop-label").textContent = say("f12_title");
   $("h-inputs").textContent = say("me_inputs");
   $("h-radar").textContent = say("me_radar");
+  $("h-traffic").textContent = say("traffic");
   $("label-throttle").textContent = say("me_throttle");
   $("label-brake").textContent = say("me_brake");
   $("label-clutch").textContent = say("me_clutch");
@@ -3992,6 +3778,7 @@ start();
     .replace("__SLOT_CHOICES__", _CHOICES)
     .replace("__CLICK_SAMPLE__", _click_sample())
     .replace("__SLOT_CARDS__", _CARDS)
+    .replace("__TRACKED_CARDS__", _TRACKED)
     .replace("__SLOT_ACTIONS__", _ACTIONS)
     .replace("__MAP_STYLE__", json.dumps(MAP_STYLE))
     .replace("__OBSERVER_STYLE__", OBSERVER_STYLE)
@@ -4005,6 +3792,8 @@ start();
     )
     .replace("__MAP_BG__", str(MAP_STYLE["background"]))
     .replace("__PAIR_COLOURS__", json.dumps(PAIR_COLOURS))
+    .replace("__WHEELS_STYLE__", WHEELS_STYLE)
+    .replace("__WHEELS_JS__", WHEELS_JS)
     .replace("__RADAR_STYLE__", RADAR_STYLE)
     .replace("__RADAR_PANEL__", RADAR_PANEL)
     .replace("__RADAR_JS__", RADAR_JS)

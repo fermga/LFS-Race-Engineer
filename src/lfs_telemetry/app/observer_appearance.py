@@ -170,7 +170,6 @@ OBSERVER_STYLE = (
   }
   :root[data-mode="light"] .wheels .up { color:#944200; }
   :root[data-mode="light"] .wheels .down { color:#1b5b95; }
-  :root[data-mode="light"] .event:not(.active) { color:var(--dim); }
   :root[data-mode="light"] #driver-menu b { background:#15202e; border-radius:4px; }
   :root[data-mode="light"] .legend { background:#121c28; color:#d5e0ed; }
   /* The same LFS hues on light surfaces, without badges behind driver names.

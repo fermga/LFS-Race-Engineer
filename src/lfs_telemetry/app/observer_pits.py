@@ -667,10 +667,10 @@ PITS_PANEL = r"""
 
 PITS_STYLE = r"""
   main:not([data-view=driver]) #engineer-pits { display:none; }
-  #me #engineer-pits { grid-column:1/-1; order:3; padding-block:4px;
+  #me #engineer-pits { grid-column:1/-1; order:2; padding-block:4px;
     border:1px solid var(--outline); font:600 14px/1.35 var(--font); color:var(--text); }
   #me #engineer-pits[open] { padding-bottom:12px; }
-  .last-stop { grid-column:1/-1; order:2; font-size:13px; color:var(--dim); }
+  .last-stop { grid-column:1/-1; order:1; font-size:13px; color:var(--dim); }
   .last-stop h3 { flex-wrap:wrap; }
   .last-stop h3 strong, .last-stop .stop-fuel b { color:var(--text); font:650 16px/1.3 var(--figures);
     white-space:nowrap; margin-left:3px; }

@@ -431,17 +431,19 @@ el juego si quieres dejar `cfg.txt` intacto.
 | Modo | Para qué sirve | Qué necesitas |
 | --- | --- | --- |
 | [Espectador](src/lfs_telemetry/data/docs/MANUAL.es.md#espectador) | Tiempos públicos, clasificación y mapa en directo o en repeticiones multijugador. También puedes usarlo mientras pilotas. | Basta con InSim. Para controlar la cámara como espectador, deja la captura parada. |
-| [Ingeniero de carrera](src/lfs_telemetry/data/docs/MANUAL.es.md#ingeniero-de-carrera) | Telemetría de tu coche en directo, neumáticos, mandos, radar, combustible y estrategia. | Inicia la captura en el PC del piloto. También sirve el modo de solo overlay. Elige este modo cuando Studio identifique al piloto local en pista. |
+| [Ingeniero de carrera](src/lfs_telemetry/data/docs/MANUAL.es.md#ingeniero-de-carrera) | Telemetría de tu coche en directo, con agarre, mandos, radar, tráfico en pista, los pilotos que sigues, combustible y estrategia. | Inicia la captura en el PC del piloto. También sirve el modo de solo overlay. Elige este modo cuando Studio identifique al piloto local en pista. |
 
 #### Elegir a quién seguir
 
 - **Localizar un coche.** Pulsa una fila o una flecha para destacar al
   piloto en la clasificación y en el mapa. Esc quita la marca.
-- **Comparar pilotos.** Asigna hasta cuatro pilotos, de A a D, en
+- **Comparar pilotos.** Asigna hasta cuatro pilotos, de A a D, en los
+  desplegables o con un clic derecho. En *Espectador* los comparas en
   [Seguimiento](src/lfs_telemetry/data/docs/MANUAL.es.md#125-seguimiento). En la ficha A, `Δ B` significa A menos B.
   Una diferencia positiva en un sector indica que A tardó más. Los tiempos
   atenuados corresponden a la vuelta anterior. Consulta las
   [referencias de cada sesión](src/lfs_telemetry/data/docs/MANUAL.es.md#124-comparar-sectores-en-directo).
+  En *Ingeniero de carrera* aparecen en fichas compactas junto a la telemetría.
 - **Seguir un coche en el mapa.** Elige *Seguir en el mapa* para verlo
   de cerca o *Mapa global* para ver todo el circuito. Ajusta el zoom con
   + y −, con la rueda o con dos dedos. Restablecer el zoom conserva
@@ -951,6 +953,7 @@ src/lfs_telemetry/
   lfs_paths.py
   user_dirs.py
   app_paths.py
+  signs.py
 tests/
 scripts/
 tools/
@@ -968,6 +971,7 @@ requirements/
 | `data` | Tablas de circuitos y manifiesto, imágenes, ejemplos de configuración, manuales en los nueve idiomas y las tipografías. |
 | `lfs_config.py`, `lfs_paths.py` | Instrucciones de conexión manual y ajustes de la aplicación. |
 | `user_dirs.py`, `app_paths.py` | Perfil de usuario y recursos del paquete, respectivamente. |
+| `signs.py` | Trazos de los signos, el coche y los neumáticos que dibujan tanto el overlay como el Observador. |
 | `tests`, `assets` | Pruebas automáticas, dos vueltas sintéticas y el icono. |
 | `scripts`, `tools` | Compilación, diagnóstico, informes y generación de muestras. |
 | `installer`, `requirements` | Script de Inno Setup, dependencias fijadas para compilar y versiones mínimas admitidas. |

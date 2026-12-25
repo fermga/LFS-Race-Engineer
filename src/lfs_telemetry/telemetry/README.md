@@ -76,6 +76,7 @@ print(round(float(longitudinal), 3), round(float(lateral), 3))  # 5.0 0.0
 | `map_pits` | independent open pit paths matched to the active layout and its finish node |
 | `map_style` | road, timing and label colours plus the default aerial picture opacity shared by Analysis and Observer |
 | `radar` | 360° proximity and side warnings shared by the overlay and the engineer's view |
+| `track_traffic` | the nearest cars along the track on each side of the observed driver, shared by the overlay and the engineer's view |
 | `car_alerts` | validates public driver events and decodes the observed car's dashboard warnings for Observer |
 | `observer_feed` | builds the Observer page data from live snapshots, including standings, position changes, gap trends, sector references, tyre events and fuel estimates. Also supplies the circuit outline for both maps |
 | `observer_battles` | ranks sustained battles for the standings and tracks each chasing driver's gap at shared timing points |
@@ -83,7 +84,7 @@ print(round(float(longitudinal), 3), round(float(lateral), 3))  # 5.0 0.0
 | `observer_stop` | checks the local driver's completed stop and saves available estimates of range at pit exit and finish margin |
 | `observer_timing` | holds Observer gaps, trends, fuel strategy and personal deltas between timing points. Each pair of drivers uses its latest shared crossing for the race gap |
 | `timing_marks` | identifies the session record or pole and compares the last lap and current splits with each driver's best complete lap for Observer and the session overlay |
-| `tyre_state` | what each tyre is doing (gripping, locked, spinning, sliding sideways): one definition for the overlay's grip panel and for the channels of Studio |
+| `tyre_state` | what each tyre is doing (gripping, locked, spinning, sliding sideways) and the grip it has in hand: one definition for the overlay's grip panel, the engineer's view and the channels of Studio |
 | `display` | how each channel is shown: the unit a driver reads (km/h, degrees, %, kN) and the rule of its axis (fixed range, centred on zero, from zero, one scale for the four wheels) |
 | `export_table` | numbers for a table somebody else reads: a channel in the unit shown with the digits it deserves, a lap as one row every few metres (mean of a line, any of a flag, last of a gear) and the delta to the reference lap at each position |
 | `lap_kpis` | a lap in a dozen numbers, in the units shown: top speed, shares of the lap at full throttle and on the brakes, peak g, seconds with a wheel locked, spinning or sliding (by axle), balance in the corners, suspension travel used, fuel burnt |

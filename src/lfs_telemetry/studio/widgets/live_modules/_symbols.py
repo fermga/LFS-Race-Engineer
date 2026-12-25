@@ -1,64 +1,64 @@
-"""Small signs that take the place of a caption: a fuel pump and the flag at the finish."""
+"""The shapes of :mod:`lfs_telemetry.signs` as Qt paths."""
 
 from __future__ import annotations
 
-from functools import cache
+import re
+from functools import cache, lru_cache
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QPainterPath, QPainterPathStroker, QTransform
 
-# Both are drawn in a box of this size, and placed in the one asked for.
-_WIDTH, _HEIGHT = 20.0, 22.0
+from ....signs import SIGNS
 
 
-def _placed(sign: QPainterPath, box: QRectF) -> QPainterPath:
-    """*sign*, as large as fits in the middle of *box*."""
-    k = min(box.width() / _WIDTH, box.height() / _HEIGHT)
-    corner = box.center() - QPointF(_WIDTH * k / 2.0, _HEIGHT * k / 2.0)
-    return QTransform.fromTranslate(corner.x(), corner.y()).scale(k, k).map(sign)
-
-
-@cache
-def _pump() -> QPainterPath:
-    body = QPainterPath()
-    body.addRoundedRect(QRectF(1.8, 0.8, 11.0, 18.6), 1.7, 1.7)
-    foot = QPainterPath()
-    foot.addRoundedRect(QRectF(0.3, 18.6, 14.0, 2.7), 0.6, 0.6)
-    window = QPainterPath()
-    window.addRoundedRect(QRectF(3.9, 3.0, 6.8, 5.6), 0.5, 0.5)
-    hose = QPainterPath(QPointF(12.6, 10.6))
-    hose.quadTo(QPointF(15.2, 10.6), QPointF(15.2, 13.0))
-    hose.lineTo(15.2, 15.6)
-    hose.cubicTo(QPointF(15.2, 18.0), QPointF(18.8, 18.0), QPointF(18.8, 15.6))
-    hose.lineTo(18.8, 7.0)
-    hose.lineTo(15.0, 2.6)
-    line = QPainterPathStroker()
-    line.setWidth(1.6)
-    line.setCapStyle(Qt.PenCapStyle.RoundCap)
-    line.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-    return body.united(foot).united(line.createStroke(hose)).subtracted(window)
+@lru_cache(maxsize=64)
+def svg_path(data: str) -> QPainterPath:
+    """Path data as a path. It is shared by all who ask for it: draw it, do not change it."""
+    path = QPainterPath()
+    path.setFillRule(Qt.FillRule.WindingFill)
+    for command, numbers in re.findall(r"([MLQCZ])([^MLQCZ]*)", data):
+        values = map(float, numbers.split())
+        points = [QPointF(x, y) for x, y in zip(values, values, strict=True)]
+        if command == "M":
+            path.moveTo(*points)
+        elif command == "L":
+            path.lineTo(*points)
+        elif command == "Q":
+            path.quadTo(*points)
+        elif command == "C":
+            path.cubicTo(*points)
+        else:
+            path.closeSubpath()
+    return path
 
 
 @cache
-def _flag() -> tuple[QPainterPath, QPainterPath]:
-    """The pole with the light squares, and the cloth behind them."""
-    columns, rows, side = 4, 3, 4.2
-    light = QPainterPath()
-    light.addRoundedRect(QRectF(0.6, 0.6, 1.9, 20.8), 0.9, 0.9)
-    for column in range(columns):
-        for row in range(column % 2, rows, 2):
-            light.addRect(QRectF(2.5 + column * side, 1.4 + row * side, side, side))
-    cloth = QPainterPath()
-    cloth.addRect(QRectF(2.5, 1.4, columns * side, rows * side))
-    return light, cloth
+def _ink(name: str) -> QPainterPath:
+    """All that a sign paints, its lines included."""
+    sign = SIGNS[name]
+    ink = svg_path(sign.solid)
+    if sign.lines:
+        line = QPainterPathStroker()
+        line.setWidth(sign.line)
+        line.setCapStyle(Qt.PenCapStyle.RoundCap)
+        line.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        ink = ink.united(line.createStroke(svg_path(sign.lines)))
+    return ink
 
 
-def fuel_pump(box: QRectF) -> QPainterPath:
-    """A fuel pump with its hose, as on the dashboard of a car."""
-    return _placed(_pump(), box)
+def _placed(name: str, path: QPainterPath, box: QRectF) -> QPainterPath:
+    """A *path* of a sign, with the sign as large as fits in the middle of *box*."""
+    room = QRectF(*SIGNS[name].box)
+    k = min(box.width() / room.width(), box.height() / room.height())
+    at = box.center() - room.center() * k
+    return QTransform.fromTranslate(at.x(), at.y()).scale(k, k).map(path)
 
 
-def finish_flag(box: QRectF) -> tuple[QPainterPath, QPainterPath]:
-    """The chequered flag: (pole and light squares, the whole cloth)."""
-    light, cloth = _flag()
-    return _placed(light, box), _placed(cloth, box)
+def sign_path(name: str, box: QRectF) -> QPainterPath:
+    """One of the signs, to be filled with a colour."""
+    return _placed(name, _ink(name), box)
+
+
+def sign_back(name: str, box: QRectF) -> QPainterPath:
+    """What is behind that sign: the cloth of a flag."""
+    return _placed(name, svg_path(SIGNS[name].back), box)

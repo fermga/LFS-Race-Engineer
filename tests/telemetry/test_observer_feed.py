@@ -212,11 +212,14 @@ def test_the_observed_driver_and_the_cars_next_to_it():
             {
                 "corner": c,
                 "temp_c": None,
+                "grip_pct": None,
                 "delta_c": None,
                 "active": [],
             }
             for c in ("FL", "FR", "RL", "RR")
         ],
+        # Without a node there is no knowing who is near on the track.
+        "traffic": {"ahead": [], "behind": [], "note": "no_position"},
         "pace_3_ms": 71_240,
         "fuel_burn_pct_per_lap": 3.75,
         "lap_ms": 45_310,
@@ -458,11 +461,34 @@ def test_tyre_events_and_temperatures_are_live_and_only_the_delta_comes_from_the
             "RL": {"temp_c": 81, "delta_c": 0, "lock": -2, "spin": True, "slide": 0},
         },
     )
-    fl, fr, rl, rr = observer_state(shot)["me"]["tyres"]
-    assert fl == {"corner": "FL", "temp_c": 90, "delta_c": 2, "active": ["lock", "slide"]}
-    assert fr == {"corner": "FR", "temp_c": None, "delta_c": None, "active": []}
-    assert rl == {"corner": "RL", "temp_c": None, "delta_c": 0, "active": []}
-    assert rr == {"corner": "RR", "temp_c": 82, "delta_c": None, "active": ["spin"]}
+    shown = [
+        (w["corner"], w["temp_c"], w["delta_c"], w["active"])
+        for w in observer_state(shot)["me"]["tyres"]
+    ]
+    assert shown == [
+        ("FL", 90, 2, ["lock", "slide"]),
+        ("FR", None, None, []),
+        ("RL", None, 0, []),
+        ("RR", 82, None, ["spin"]),
+    ]
+
+
+def test_the_grip_of_a_tyre_is_the_least_since_the_snapshot_before():
+    tyres = [
+        {"corner": "FL", "slip_frac": 0.2, "load_n": 3000.0, "touching": True},
+        {
+            "corner": "FR",
+            "slip_frac": 0.2,
+            "slip_frac_peak": 0.758,
+            "load_n": 3e3,
+            "touching": True,
+        },
+        {"corner": "RL", "slip_frac": 0.2, "load_n": 3000.0, "touching": False},
+        {"corner": "RR", "slip_frac": None, "load_n": 3000.0, "touching": True},
+    ]
+    me = observer_state(snap([car(1, 1, "Me", view=True)], tyres=tyres))["me"]
+    # In the air and without a reading there is no figure to show.
+    assert [wheel["grip_pct"] for wheel in me["tyres"]] == [80.0, 24.2, None, None]
 
 
 def test_wheel_events_survive_a_page_poll_and_expire_independently_on_the_capture_clock():

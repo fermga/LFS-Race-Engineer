@@ -74,7 +74,6 @@ HIGHLIGHT_STYLE = (
   .has-grid .pos { min-width: 64px; padding-left: 10px; padding-right: 35px; }
   /* The four fixed map colours need a dark backdrop or dark lettering in either mode. */
   :root { --pair-ink: #0b1119; }
-  .side-obs { --pair-color: var(--good); }
   .notice.compare { color: var(--pair-color); background: var(--pair-ink); border-color: currentColor;
     justify-content: center; min-width: 18px; font: 700 12px var(--figures); }
   .choice, .follow-choice { display: flex; flex: 1; align-items: center; min-width: 0; gap: 5px; }
@@ -86,11 +85,11 @@ HIGHLIGHT_STYLE = (
     font: 600 13px var(--font); padding: 3px 4px; min-height: 28px; text-overflow: ellipsis; }
   select:is(:hover,:focus-visible) { border-color: var(--pair-color,var(--me)); }
   .choice:has([aria-pressed=true]) select { border-color: var(--pair-color); }
-  .choice button, .card-top button {
+  .choice button {
     background: var(--pair-ink); font: 700 13px var(--figures); color: var(--pair-color);
     border: 1px solid var(--outline); border-radius: 5px; cursor: pointer; min-width: 28px; height: 28px; }
   .choice button[aria-pressed=true] { background: var(--pair-color); color: var(--pair-ink); }
-  .choice button:hover:enabled, .card-top button:hover { border-color: var(--pair-color); }
+  .choice button:hover:enabled { border-color: var(--pair-color); }
   .choice button:disabled { opacity: .7; cursor: default; }
   #detail-body { flex: none; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
   #detail-body[data-count="1"] { grid-template-columns: minmax(0,1fr); }
@@ -101,9 +100,6 @@ HIGHLIGHT_STYLE = (
   .tracked-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
     flex: 1 1 100px; font: 650 15px var(--font); }
   .card-top span:empty { display: none; }
-  .card-top button { margin-left: auto; height: 24px; font: 600 12px var(--font); color: var(--dim);
-    background: var(--field); }
-  .card-top button[aria-pressed=true] { border-color: currentColor; color: var(--good); background: var(--panel); }
   .detail-live b { font: 700 18px var(--figures); }
   .detail-live small { font: 600 12px var(--font); }
   .detail-live b small, .crossing, .own-best { color: var(--dim); }
@@ -170,7 +166,7 @@ HIGHLIGHT_STYLE = (
   #card-heading, #cards-intro, .brief { display: none; }
   .tracking-grid { display: contents; }
   main[data-view=overview] #detail { padding: 8px; }
-  main[data-view=overview] #detail :is(.trace,.card-data,.card-top button,.tracked-name,.card-side) { display:none; }
+  main[data-view=overview] #detail :is(.trace,.card-data,.tracked-name,.card-side) { display:none; }
   main[data-view=overview] .tracking-grid { display: grid; column-gap: 8px;
     grid-template-columns: repeat(4,minmax(0,1fr)); grid-template-areas: "a b c d" "va vb vc vd"; }
   main[data-view=overview] :is(.detail-head,#detail-body) { display: contents; }
@@ -225,24 +221,23 @@ HIGHLIGHT_STYLE = (
   main[data-view=cards] #detail-body { margin-top: 10px; }
   main[data-view=cards] #detail article { margin: 0; padding: clamp(12px,1.25vw,22px);
     background: var(--panel); border-radius: 6px 6px 10px 10px; }
-  main[data-view=cards] .card-top { gap: 8px; padding-bottom: 12px; }
+  :is(main[data-view=cards],.tracking) .card-top { gap: 8px; padding-bottom: 12px; }
   main[data-view=cards] .detail-live { order: 2; flex: 1 0 100%; }
-  main[data-view=cards] .detail-meta { align-content: start; line-height: 1.6;
+  :is(main[data-view=cards],.tracking) .detail-meta { align-content: start; line-height: 1.6;
     margin: 0 0 13px; gap: 4px 5px; font-size: 13px; }
   main[data-view=cards] .detail-live b { font-size: 25px; }
-  main[data-view=cards] .card-side { display: grid; place-items: center; width: 26px; height: 26px;
+  :is(main[data-view=cards],.tracking) .card-side { display: grid; place-items: center; width: 26px; height: 26px;
     border-radius: 6px; color: var(--pair-ink); background: var(--pair-color); font-size: 17px; }
   main[data-view=cards] .tracked-name { font-size: clamp(15px,1vw,18px); }
   main[data-view=cards] .detail-live { gap: 4px 12px; }
   main[data-view=cards] .detail-live > small { color: var(--dim); border-left: 1px solid var(--line); padding-left: 9px; }
-  main[data-view=cards] .detail-meta > span:not(.row-signals) {
+  :is(main[data-view=cards],.tracking) .detail-meta > span:not(.row-signals) {
     color: var(--text); padding: 2px 7px; border-radius: 5px; background: var(--tile); }
-  main[data-view=cards] .matchup tbody tr:first-child { background: var(--raised); }
-  main[data-view=cards] .matchup tbody tr:first-child th { padding-left: 6px; border-radius: 5px 0 0 5px; }
-  main[data-view=cards] .matchup tbody tr:first-child td:last-child { border-radius: 0 5px 5px 0; }
+  :is(main[data-view=cards],.tracking) .matchup tbody tr:first-child { background: var(--raised); }
+  :is(main[data-view=cards],.tracking) .matchup tbody tr:first-child th { padding-left: 6px; border-radius: 5px 0 0 5px; }
+  :is(main[data-view=cards],.tracking) .matchup tbody tr:first-child td:last-child { border-radius: 0 5px 5px 0; }
   main[data-view=cards] .matchup tbody tr.comparison { background: none; }
   main[data-view=cards] .matchup .comparison + .comparison > * { border-top: 1px solid var(--line); }
-  main[data-view=cards] .card-top button { min-height: 30px; padding-inline: 9px; }
   main[data-view=cards] .readings { gap: 12px; grid-template-columns: minmax(0,1fr); }
   main[data-view=cards] .matchup { font-size: clamp(15px,4cqw,20px); }
   main[data-view=cards] .matchup :is(td,th) { padding-block: clamp(3px,.7vh,8px); }
@@ -334,21 +329,43 @@ HIGHLIGHT_STYLE = (
     main[data-view=cards] .matchup { font-size: 14px; }
     main[data-view=cards] .detail-live b { font-size: 18px; }
     main[data-view=cards] .card-top { gap: 4px; }
-    main[data-view=cards] .card-top button { padding-inline: 4px; }
   }
   /* The compact view reuses the driver's own rows and timing colours. */
   main[data-view=cards] #detail-body.compact article { padding: 12px; }
-  #detail-body.compact .card-top { align-items: center; padding-bottom: 7px; }
-  #detail-body.compact .detail-live { flex: 0 0 auto; margin-left: auto; }
-  #detail-body.compact .detail-live b { font-size: 20px; }
-  #detail-body.compact .detail-meta { min-height: 0; margin-bottom: 8px; align-items: center; }
-  #detail-body.compact .row-signals { flex-wrap: wrap; }
+  :is(#detail-body.compact,.tracking) .card-top { align-items: center; padding-bottom: 7px; }
+  :is(#detail-body.compact,.tracking) .detail-live { flex: 0 0 auto; margin-left: auto; }
+  :is(#detail-body.compact,.tracking) .detail-live b { font-size: 20px; }
+  :is(#detail-body.compact,.tracking) .detail-meta { min-height: 0; margin-bottom: 8px; align-items: center; }
+  :is(#detail-body.compact,.tracking) .row-signals { flex-wrap: wrap; }
   #detail-body.compact .matchup :is(td,th) { padding-block: 4px; }
-  #detail-body.compact .matchup + .matchup { margin-top: 6px; }
-  #detail-body.compact .readings { gap: 6px; }
+  :is(#detail-body.compact,.tracking) .matchup + .matchup { margin-top: 6px; }
+  :is(#detail-body.compact,.tracking) .readings { gap: 6px; }
   @container card (width < 320px) {
-    #detail-body.compact .detail-live b { font-size: 16px; }
-    #detail-body.compact .tracked-name { flex-basis: 60px; }
+    :is(#detail-body.compact,.tracking) .detail-live b { font-size: 16px; }
+    :is(#detail-body.compact,.tracking) .tracked-name { flex-basis: 60px; }
+  }
+  /* The engineer reads those cards beside the observed driver, and the map is in
+     both of the views left: neither needs a tab. A narrow screen shows one thing
+     at a time, so there the map keeps its own. */
+  body:has(main.bc-engineer) #views [data-view=cards] { display: none; }
+  @media (min-width: 1001px) {
+    body:has(main.bc-engineer) #views [data-view=map] { display: none; }
+  }
+  .tracking { grid-area: tracked; container: tracking / inline-size; }
+  .tracking article { min-width: 0; container: card / inline-size; padding: 8px 9px;
+    background: var(--panel); border-top: 2px solid var(--pair-color); border-radius: 6px 6px 8px 8px; }
+  .tracking .matchup :is(td,th) { padding-block: 2px; }
+  .tracking .matchup th:first-child { width: 24px; }
+  #tracked-cards { display: grid; gap: 8px; margin-top: 8px; }
+  #tracking-hint { margin: 7px 0 0; color: var(--dim); font-size: 13px; }
+  @container tracking (width >= 430px) {
+    #tracked-cards:not([data-count="1"]) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  }
+  @container tracking (width >= 660px) {
+    #tracked-cards[data-count="3"] { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  }
+  @container tracking (width >= 880px) {
+    #tracked-cards[data-count="4"] { grid-template-columns: repeat(4,minmax(0,1fr)); }
   }
   #board .scroll { min-height: 100px; }
   @container board (max-width: 485px) {
@@ -486,7 +503,6 @@ function intervalTrace(state, r) {
 
 // Tracked entries are independent of the white halo, map camera and local telemetry.
 const slots = Object.fromEntries(comparisonSides.map(key => [key,null]));
-const versusObserved = Object.fromEntries(comparisonSides.map(key => [key,false]));
 let compactCards = false;
 const sideClass = side => "side-" + side.toLowerCase();
 const sideOf = id => (id && comparisonSides.find(side => slots[side]?.id === id)) || null;
@@ -496,7 +512,6 @@ function chooseSide(state, side, car) {
   if (!comparisonSides.includes(side)) return;
   const id = car && driverKey(car), previous = sideOf(id);
   if (car && (!id || (previous && previous !== side))) return;
-  if (!car || slots[side]?.id !== id) versusObserved[side] = false;
   slots[side] = car ? driverRef(state,car) : null;
 }
 
@@ -519,14 +534,8 @@ function comparisonBadge(id) {
   return `<span class="notice compare ${sideClass(side)}" title="${esc(say("h_driver"))} ${side}">${side}</span>`;
 }
 
-function references(state, side, car, cars) {
-  const obs = state.me && state.rows[state.me.row];
-  const refs = comparisonSides.filter(key => key !== side && cars[key])
-    .map(key => ({key,car:cars[key]}));
-  const canCompare = !!(obs && obs !== car && !refs.some(ref => ref.car === obs));
-  if (canCompare && versusObserved[side]) refs.push({key:"Obs",car:obs});
-  return {refs,canCompare};
-}
+const references = (side, cars) =>
+  comparisonSides.filter(key => key !== side && cars[key]).map(key => ({key,car:cars[key]}));
 
 function comparedTime(ms, reference) {
   if (!(ms > 0 && reference > 0)) return "<td>—</td>";
@@ -582,7 +591,7 @@ function comparedReadings(state,side,car,refs) {
     + (points ? `<div class="crossing">${points}</div>` : "");
 }
 
-function drawSpeed(state, side, car, refs) {
+function speedReading(state, side, car, refs = []) {
   const kmh = r => state.live && Number.isFinite(r.speed_kmh) && r.speed_kmh >= 0 ? Math.round(r.speed_kmh) : null;
   const speed = kmh(car);
   const changes = refs.map(ref => {
@@ -590,7 +599,26 @@ function drawSpeed(state, side, car, refs) {
     const diff = speed != null && other != null ? signed(speed-other,0) : "—";
     return `<small>${deltaLabel(side,ref.key)} ${diff}</small>`;
   }).join("");
-  updateMarkup(cardNode("speed",side),`<b>${speed ?? "—"} <small>km/h</small></b>`+changes);
+  return `<b>${speed ?? "—"} <small>km/h</small></b>` + changes;
+}
+const trackedName = (state, car) =>
+  (car.pos ? timingPlace(state,car,true) + " " : "") + (paintedName(car) || esc(car.name));
+
+// The same drivers and the same compact cards, on the engineer's own page.
+function drawTracking(state) {
+  let count = 0;
+  for (const side of comparisonSides) {
+    const card = cardNode("tracked",side), car = matchDriverRef(state,slots[side]);
+    updateHidden(card,!car);
+    updateMarkup(card,!car ? "" : `<div class="card-top"><b class="card-side">${side}</b>`
+      + `<span class="tracked-name">${trackedName(state,car)}</span>`
+      + `<span class="detail-live" title="${esc(say("me_speed"))}">${speedReading(state,side,car)}</span></div>`
+      + driverDetails(state,car,side,[],true));
+    if (car) count++;
+  }
+  const cards = $("tracked-cards");
+  if (cards.dataset.count !== String(count)) cards.dataset.count = String(count);
+  updateHidden($("tracking-hint"),count > 0);
 }
 
 function commonPoint(state, r, other, compact = false) {
@@ -703,18 +731,13 @@ function syncComparison(state, picked) {
     updateDisabled(target,!car);
     pressed(target,active === side);
     updateHidden(cardNode("card",side),!car);
-    const toggle = cardNode("obs",side);
     if (!car) {
-      updateHidden(toggle,true);
       for (const id of ["body","speed","trace","status","brief","name"]) updateMarkup(cardNode(id,side),"");
       continue;
     }
-    const {refs,canCompare} = compact ? {refs:[],canCompare:false} : references(state,side,car,cars);
-    const title = (car.pos ? timingPlace(state,car,true) + " " : "") + (paintedName(car) || esc(car.name));
-    updateMarkup(cardNode("name",side),title);
-    updateHidden(toggle,!canCompare);
-    pressed(toggle,versusObserved[side]);
-    drawSpeed(state,side,car,detailed ? refs : []);
+    const refs = compact ? [] : references(side,cars);
+    updateMarkup(cardNode("name",side),trackedName(state,car));
+    updateMarkup(cardNode("speed",side),speedReading(state,side,car,detailed ? refs : []));
     const status = compact ? "" : standingsSignals(state,car);
     updateMarkup(cardNode("status",side),status);
     if (!detailed) {
@@ -733,7 +756,8 @@ function setupWorkspace() {
   $("views").setAttribute("aria-label",say("observer"));
   $("view-map").textContent = say("map_view");
   $("overview-text").textContent = say("overview");
-  $("view-cards").textContent = $("cards-title").textContent = say("cards");
+  $("view-cards").textContent = $("cards-title").textContent = $("h-tracking").textContent = say("cards");
+  $("tracking-hint").textContent = say("tracking_hint",{view:say("overview")});
   $("cards-tip").textContent = say("card_help");
   $("cards-compact-label").textContent = say("cards_compact");
   $("cards-compact").addEventListener("click", () => {
@@ -745,14 +769,11 @@ function setupWorkspace() {
   $("view-driver").textContent = $("open-driver").textContent = say("engineer");
   for (const side of comparisonSides) {
     const select = cardNode("pair",side), target = cardNode("activate",side);
-    const toggle = cardNode("obs",side);
     const label = say("h_driver") + " " + side;
     select.setAttribute("aria-label",label);
-    for (const [button,title] of [[target,say("activate_card",{side})],
-                                 [toggle,say("compare_obs",{side})]]) {
-      button.title = title;
-      button.setAttribute("aria-label",title);
-    }
+    cardNode("tracked",side).setAttribute("aria-label",label);
+    target.title = say("activate_card",{side});
+    target.setAttribute("aria-label",target.title);
     cardNode("speed",side).title = say("me_speed");
     select.addEventListener("change", () => {
       if (!last) return;
@@ -764,10 +785,6 @@ function setupWorkspace() {
     target.addEventListener("click", () => {
       if (slots[side]) inspectDriver(slots[side].id);
       revealTracked(side);
-    });
-    toggle.addEventListener("click", () => {
-      versusObserved[side] = !versusObserved[side];
-      draw();
     });
   }
   $("open-driver").addEventListener("click", () => setView("driver"));

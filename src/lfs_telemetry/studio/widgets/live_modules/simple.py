@@ -30,20 +30,20 @@ from ._base import (
     _LabeledValueWindow,
     level_color,
 )
-from ._symbols import finish_flag, fuel_pump
+from ._symbols import sign_back, sign_path
 
 
 class _FuelWindow(_LabeledValueWindow):
     """Figures beside a fuel pump, which says what they are without a word."""
 
     def _paint_pump(self, p: QPainter, box: QRectF, colour: QColor) -> None:
-        pump = fuel_pump(box)
+        pump = sign_path("pump", box)
         if self._edged():
             p.strokePath(pump, QPen(OVERLAY_INK, max(2.0, self._px(2.4))))
         p.fillPath(pump, colour)
 
     def _paint_flag(self, p: QPainter, box: QRectF) -> None:
-        light, cloth = finish_flag(box)
+        light, cloth = sign_path("chequered", box), sign_back("chequered", box)
         if self._edged():
             edge = QPen(OVERLAY_INK, max(2.0, self._px(2.4)))
             p.strokePath(light, edge)

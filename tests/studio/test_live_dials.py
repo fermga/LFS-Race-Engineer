@@ -35,7 +35,7 @@ from lfs_telemetry.studio.widgets.live_modules import (
     RpmWindow,
     SpeedDialWindow,
 )
-from lfs_telemetry.studio.widgets.live_modules._symbols import finish_flag, fuel_pump
+from lfs_telemetry.studio.widgets.live_modules._symbols import sign_back, sign_path
 from lfs_telemetry.studio.widgets.live_modules.dials import GLIDE_S
 from tests.studio._live_fixtures import ManualClock, dispose, go_stale, real_snapshot, show
 
@@ -370,8 +370,8 @@ def test_long_laps_of_fuel_fit_beside_their_sign(source, make, monkeypatch, laps
 
 def test_the_signs_fill_the_box_they_are_given():
     box = QRectF(30.0, 12.0, 40.0, 60.0)  # taller than they are: centred in it
-    light, cloth = finish_flag(box)
-    for sign in (fuel_pump(box), light.united(cloth)):
+    light, cloth = sign_path("chequered", box), sign_back("chequered", box)
+    for sign in (sign_path("pump", box), light.united(cloth)):
         ink = sign.boundingRect()
         assert box.contains(ink)
         assert ink.width() > 0.9 * box.width() or ink.height() > 0.9 * box.height()

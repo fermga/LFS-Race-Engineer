@@ -6,16 +6,22 @@ from collections.abc import Sequence
 from typing import Any
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import (
-    QColor,
-    QPainter,
-    QPainterPath,
-    QPen,
-    QPolygonF,
-)
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 
+from ....signs import (
+    AXLE,
+    CAR_BODY,
+    CAR_GLASS,
+    CAR_REAR_GLASS,
+    GRIP_LEVELS,
+    GRIP_PICTURE,
+    TYRE,
+    TYRE_CUTS,
+    TYRE_GROOVES,
+    TYRE_SHAPE,
+)
 from ....telemetry.constants import WHEEL_ORDER_CANON
-from ....telemetry.tyre_state import TyreState, state_of
+from ....telemetry.tyre_state import TyreState, grip_in_hand, state_of
 from ...i18n import tr
 from ...theme import (
     OVERLAY_ABSENT,
@@ -34,7 +40,7 @@ from ...theme import (
 from .._format import NO_VALUE
 from ..live_data_source import LiveDataSource
 from ._base import NOTE_PT, PAD, _LiveModuleWindow
-from .radar import _car_paths
+from ._symbols import sign_path, svg_path
 
 _CENTRE = int(Qt.AlignmentFlag.AlignCenter)
 
@@ -97,12 +103,15 @@ def band_of(state: TyreState) -> int:
 
 
 # The map classifies the physical state with band_of. On the overlay the
-# colour of a tyre and its legend use just the level on screen.
-_RESERVE_BANDS = (
-    (31, 100, _BAND_GOOD),
-    (16, 30, _BAND_MARGINAL),
-    (1, 15, _BAND_PAST),
-    (0, 0, _BAND_SLIDING),
+# colour of a tyre and its legend use just the level on screen, as Observer does.
+_RESERVE_BANDS = tuple(
+    (*GRIP_LEVELS[level], band)
+    for level, band in (
+        ("good", _BAND_GOOD),
+        ("near", _BAND_MARGINAL),
+        ("past", _BAND_PAST),
+        ("far", _BAND_SLIDING),
+    )
 )
 
 
@@ -132,13 +141,6 @@ _GripView = tuple[_WheelView, ...]
 
 _IN_THE_AIR = TyreState(False, 1.0, False, False, False)
 
-# The picture, in pixels of the design and from its centre.
-_SIZE = (186, 180)
-_CAR = (62.0, 156.0)
-_TYRE = (44.0, 72.0)
-#: Centre of the rear right tyre. The other three mirror it.
-_AXLE = (57.0, 44.0)
-
 
 class TyreRiskWindow(_LiveModuleWindow):
     """Per-wheel grip panel: grip in hand, and what a tyre past its limit is doing."""
@@ -153,7 +155,7 @@ class TyreRiskWindow(_LiveModuleWindow):
     ) -> None:
         super().__init__(
             source,
-            size=_SIZE,
+            size=GRIP_PICTURE,
             title="LFS Live - grip",
             opacity=opacity,
         )
@@ -194,19 +196,12 @@ class TyreRiskWindow(_LiveModuleWindow):
                 if on:
                     hold[light] = LIGHT_HOLD_TICKS
 
-            # An unloaded wheel has a nominal reserve of 1 in the physics
-            # model. Feeding it to the average would inflate grip on landing.
-            fraction = row.get("slip_frac") if row is not None else None
-            if (
-                not state.on_ground
-                or isinstance(fraction, bool)
-                or not isinstance(fraction, (int, float))
-                or not 0.0 <= fraction <= 1.0
-            ):
+            grip = grip_in_hand(row) if row is not None else None
+            if grip is None:
                 self._grip_smoothed.pop(corner, None)
                 continue
-            previous = self._grip_smoothed.get(corner, state.reserve)
-            self._grip_smoothed[corner] = previous + self._ema_alpha * (state.reserve - previous)
+            previous = self._grip_smoothed.get(corner, grip)
+            self._grip_smoothed[corner] = previous + self._ema_alpha * (grip - previous)
         self._primed = True
 
     def _build_view(self) -> _GripView:
@@ -244,11 +239,11 @@ class TyreRiskWindow(_LiveModuleWindow):
         # tyres beside the car.
         middle = QRectF(self.rect()).center()
         self._paint_car(p, middle)
-        width, height = px(_TYRE[0]), px(_TYRE[1])
+        width, height = px(TYRE[0]), px(TYRE[1])
         for index, (_corner, pct, _band, lights) in enumerate(view):
             row, column = divmod(index, 2)
             spot = middle + QPointF(
-                px(_AXLE[0]) * (1 if column else -1), px(_AXLE[1]) * (1 if row else -1)
+                px(AXLE[0]) * (1 if column else -1), px(AXLE[1]) * (1 if row else -1)
             )
             box = QRectF(spot.x() - width / 2.0, spot.y() - height / 2.0, width, height)
             signs = [sign for sign, lit in enumerate(lights) if lit]
@@ -256,18 +251,18 @@ class TyreRiskWindow(_LiveModuleWindow):
 
     def _paint_car(self, p: QPainter, middle: QPointF) -> None:
         """The car the tyres belong to, faint: it only says which way is forward."""
-        px = self._px
-        body, details = _car_paths((px(_CAR[0]), px(_CAR[1])), False)
+        body = svg_path(CAR_BODY)
         p.save()
         p.translate(middle)
+        p.scale(self._unit(), self._unit())
         if self._edged():
-            p.setPen(QPen(OVERLAY_INK, px(3.4)))
+            p.setPen(QPen(OVERLAY_INK, 3.4))
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawPath(body)
-        p.setPen(QPen(OVERLAY_CAPTION, px(1.4)))
+        p.setPen(QPen(OVERLAY_CAPTION, 1.4))
         p.setBrush(_faded(OVERLAY_LINE, 0.28))
         p.drawPath(body)
-        p.fillPath(details, _faded(OVERLAY_INK, 0.67))
+        p.fillPath(svg_path(CAR_GLASS + CAR_REAR_GLASS), _faded(OVERLAY_INK, 0.67))
         p.restore()
 
 
@@ -290,27 +285,35 @@ def paint_tyre(
     Without a reading it is grey and empty.
     """
     colour = _BAND_COLORS[_reserve_band(pct)]
-    unit = box.width() / _TYRE[0]
-    shape = QPainterPath()
-    shape.addRoundedRect(box, 11.5 * unit, 11.5 * unit)
+    shape = svg_path(TYRE_SHAPE)
     p.save()
+    # From here on, in the units of the drawing and from the centre of the tyre.
+    p.translate(box.center())
+    p.scale(box.width() / TYRE[0], box.height() / TYRE[1])
     p.setBrush(Qt.BrushStyle.NoBrush)
     if signs:
-        _paint_light(p, box, shape, signs, unit)
+        _paint_light(p, shape, signs)
     else:
         if edged:
-            p.setPen(QPen(OVERLAY_INK, 6.0 * unit))
+            p.setPen(QPen(OVERLAY_INK, 6.0))
             p.drawPath(shape)
         p.fillPath(shape, OVERLAY_INSET)
         if pct:
-            level = QRectF(box)
-            level.setTop(box.bottom() - box.height() * pct / 100.0)
-            _fill_part(p, shape, level, colour)
-        _paint_tread(p, box, unit)
+            _fill_part(p, shape, _part(1.0 - pct / 100.0, 1.0), colour)
+        p.setPen(QPen(_faded(OVERLAY_INK, 0.84), 2.0))
+        p.drawPath(svg_path(TYRE_GROOVES))
+        p.setPen(QPen(_faded(OVERLAY_INK, 0.75), 1.6))
+        p.drawPath(svg_path(TYRE_CUTS))
     # Empty, a tyre has nothing but its outline to say so.
-    p.setPen(QPen(colour, (3.6 if pct == 0 else 2.2) * unit))
+    p.setPen(QPen(colour, 3.6 if pct == 0 else 2.2))
     p.drawPath(shape)
     p.restore()
+
+
+def _part(top: float, bottom: float) -> QRectF:
+    """A tyre from one share of its length to another, counted from the top."""
+    width, length = TYRE
+    return QRectF(-width / 2, (top - 0.5) * length, width, (bottom - top) * length)
 
 
 def _fill_part(p: QPainter, shape: QPainterPath, part: QRectF, colour: QColor) -> None:
@@ -320,31 +323,10 @@ def _fill_part(p: QPainter, shape: QPainterPath, part: QRectF, colour: QColor) -
     p.restore()
 
 
-def _paint_tread(p: QPainter, box: QRectF, unit: float) -> None:
-    """Two grooves along the tyre and the cuts of its shoulders."""
-    p.setPen(QPen(_faded(OVERLAY_INK, 0.84), 2.0 * unit))
-    for share in (1 / 3, 2 / 3):
-        x = box.left() + box.width() * share
-        p.drawLine(QPointF(x, box.top()), QPointF(x, box.bottom()))
-    p.setPen(QPen(_faded(OVERLAY_INK, 0.75), 1.6 * unit))
-    for cut in range(1, 6):
-        y = box.top() + box.height() * cut / 6.0
-        for side, inwards in ((box.left(), 1.0), (box.right(), -1.0)):
-            p.drawLine(
-                QPointF(side, y + 3.0 * unit),
-                QPointF(side + inwards * 9.0 * unit, y - unit),
-            )
-
-
-def _paint_light(
-    p: QPainter, box: QRectF, shape: QPainterPath, signs: Sequence[int], unit: float
-) -> None:
+def _paint_light(p: QPainter, shape: QPainterPath, signs: Sequence[int]) -> None:
     """The tyre lit up: a part for each sign, one under the other, and their glow."""
-    height = box.height() / len(signs)
-    parts = [
-        QRectF(box.left(), box.top() + n * height, box.width(), height) for n in range(len(signs))
-    ]
-    beyond = 10.0 * unit
+    parts = [_part(n / len(signs), (n + 1) / len(signs)) for n in range(len(signs))]
+    beyond = 10.0
     for part, sign in zip(parts, signs, strict=True):
         p.save()
         p.setClipRect(
@@ -357,55 +339,18 @@ def _paint_light(
             Qt.ClipOperation.IntersectClip,
         )
         for width, alpha in ((17.0, 0.10), (12.0, 0.16), (8.0, 0.26)):
-            p.setPen(QPen(_faded(_GLOWS[sign], alpha), width * unit))
+            p.setPen(QPen(_faded(_GLOWS[sign], alpha), width))
             p.drawPath(shape)
         p.restore()
-    p.setPen(QPen(OVERLAY_INK, 5.0 * unit))
+    p.setPen(QPen(OVERLAY_INK, 5.0))
     p.drawPath(shape)
     for part, sign in zip(parts, signs, strict=True):
         _fill_part(p, shape, part, LIGHT_COLORS[sign])
         if part is not parts[0]:
-            seam = QRectF(part.left(), part.top() - 1.4 * unit, part.width(), 2.8 * unit)
-            p.fillRect(seam, OVERLAY_INK)
-        _paint_sign(p, part, sign)
-
-
-# Room each sign takes in its own drawing, with its line: width, height.
-_SIGN_ROOM = ((13.0, 14.6), (15.0, 14.0), (18.4, 10.4))
-
-
-def _paint_sign(p: QPainter, box: QRectF, index: int) -> None:
-    """A padlock, a rotating wheel or a two-way arrow, filling *box*. No font glyphs."""
-    p.save()
-    p.translate(box.center())
-    margin = min(box.width(), box.height()) * 0.22
-    width, height = _SIGN_ROOM[index]
-    scale = min((box.width() - margin) / width, (box.height() - margin) / height)
-    p.scale(scale, scale)
-    pen = QPen(OVERLAY_INK, 2.1)
-    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-    p.setPen(pen)
-    p.setBrush(Qt.BrushStyle.NoBrush)
-    if index == 0:
-        p.translate(0.0, 0.3)
-        p.drawArc(QRectF(-3.5, -6.5, 7, 9), 0, 180 * 16)
-        p.setBrush(OVERLAY_INK)
-        p.drawRoundedRect(QRectF(-5.5, -1.5, 11, 7.5), 1.5, 1.5)
-        pen.setColor(LIGHT_COLORS[index])
-        p.setPen(pen)
-        p.drawLine(QPointF(0, 1.5), QPointF(0, 3))
-    elif index == 1:
-        p.translate(-0.6, 0.0)
-        p.drawArc(QRectF(-5.8, -5.8, 11.6, 11.6), 15 * 16, 290 * 16)
-        p.drawPolyline(QPolygonF([QPointF(1, -2.5), QPointF(6, -1), QPointF(7, -6)]))
-    else:
-        p.drawLine(QPointF(-8, 0), QPointF(8, 0))
-        for sign in (-1, 1):
-            p.drawPolyline(
-                QPolygonF([QPointF(sign * 4, -4), QPointF(sign * 8, 0), QPointF(sign * 4, 4)])
-            )
-    p.restore()
+            p.fillRect(QRectF(part.left(), part.top() - 1.4, part.width(), 2.8), OVERLAY_INK)
+        margin = min(part.width(), part.height()) * 0.11
+        room = part.adjusted(margin, margin, -margin, -margin)
+        p.fillPath(sign_path(LIGHTS[sign], room), OVERLAY_INK)
 
 
 __all__ = [

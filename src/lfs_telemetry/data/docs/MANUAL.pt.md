@@ -1854,13 +1854,12 @@ recebida e, se o navegador o permitir, após alguns segundos mostra também os f
 aproximados. A resolução e o número de fotogramas por segundo podem diminuir
 consoante a janela de origem, o equipamento, o navegador, o codificador e a rede.
 
-Em **Engenheiro de pista**, o leitor está disponível em **Geral**,
-**Acompanhamento**, **Mapa** e **Engenheiro**. Abra **Engenheiro** para ver a
-imagem em direto ampliada junto da telemetria do
+Em **Engenheiro de pista**, o leitor está disponível em todas as vistas. Abra
+**Engenheiro** para ver a imagem em direto ampliada junto da telemetria do
 [painel do piloto](#123-painel-do-piloto-observado). Vê a mesma janela
 do LFS que o piloto, sem camadas, filtros ou controlos de câmara. A seleção de
 pilotos nas fichas ou no mapa não altera essa imagem. Pode passar diretamente
-para **Ecrã inteiro** em qualquer uma destas vistas.
+para **Ecrã inteiro** em qualquer vista.
 
 Em **Espectador**, pode iniciar e ver o vídeo em qualquer vista de cronometragem.
 **Vídeo noutros separadores** vem ativado. Clique em **Ampliar** no leitor
@@ -2000,7 +1999,9 @@ este modo. O botão do leitor amplia apenas o vídeo.
 
 Em **Geral**, por baixo de cada seletor A, B, C ou D, verá a velocidade, o tempo
 da última volta e, se houver espaço, a média de três voltas do piloto. Abra
-**Acompanhamento** para consultar os pormenores. Se houver pouco espaço para a
+**Acompanhamento** para consultar os pormenores. No modo
+**Engenheiro de pista**, essas fichas estão em **Engenheiro**.
+Se houver pouco espaço para a
 **Classificação**, clique no ícone das colunas para ver todos os tempos. Desloque
 a tabela na horizontal mantendo os nomes fixos. Volte a clicar no ícone para
 regressar à vista compacta.
@@ -2008,9 +2009,9 @@ regressar à vista compacta.
 | Vista | O que pode fazer |
 | --- | --- |
 | **Geral** | Acompanhe a classificação, escolha até quatro pilotos e consulte os principais dados de cada um. No computador também vê o mapa e o painel **Ações**. No modo **Engenheiro de pista** aparece ainda um resumo dos dados do seu carro. |
-| **Mapa** | Amplie o circuito e o painel [Ações](#consultar-as-ações). No computador, a classificação compacta continua visível. |
-| **Acompanhamento** | Abra [uma ficha completa](#125-acompanhamento) ou compare até quatro pilotos. No computador, a classificação compacta continua visível. |
-| **Engenheiro** | Só no modo **Engenheiro de pista**. Consulte [a sua telemetria](#123-painel-do-piloto-observado) em pormenor. No computador, o mapa e o painel **Ações** aparecem ao lado. |
+| **Mapa** | Amplie o circuito e o painel [Ações](#consultar-as-ações). No computador, a classificação compacta continua visível. No modo **Engenheiro de pista**, esta vista só aparece em ecrãs estreitos, porque no computador as outras duas já mostram o mapa. |
+| **Acompanhamento** | Só no modo **Espectador**. Abra [uma ficha completa](#125-acompanhamento) ou compare até quatro pilotos. No computador, a classificação compacta continua visível. |
+| **Engenheiro** | Só no modo **Engenheiro de pista**. Consulte [a sua telemetria](#123-painel-do-piloto-observado) em pormenor, com os carros que o rodeiam e os pilotos que acompanha. No computador, o mapa e o painel **Ações** aparecem ao lado. |
 
 No telemóvel, cada vista centra-se numa tarefa. Abra **Mapa** para consultar o
 circuito e as **Ações** e volte a **Geral** para ver a classificação.
@@ -2083,7 +2084,7 @@ circuito e as **Ações** e volte a **Geral** para ver a classificação.
   As cores são provisórias até ao fim da volta. Os tempos anteriores ficam
   esbatidos até serem substituídos. Com duas linhas de parcial há três setores.
   Sem linhas de parcial, a tabela omite essas colunas. Em ecrãs estreitos, abra
-  **Acompanhamento** para ver as fichas.
+  **Acompanhamento** ou **Engenheiro** para ver as fichas.
 
 #### Localizar lutas e melhorias de tempo
 
@@ -2187,9 +2188,9 @@ afetar a telemetria nem o overlay.
 No modo **Engenheiro de pista**, o resumo de **Piloto observado** em **Geral**
 apresenta os seus dados principais. O único aviso que aparece aqui é a
 penalização em vigor. Abra **Engenheiro** para consultar a telemetria completa,
-as luzes de aviso do carro e a **Última paragem**. Se tiver autorização para
-enviar instruções às boxes, também pode
-[preparar a próxima paragem](#próxima-paragem-f12).
+as luzes de aviso do carro e a **Última paragem**. Quando o piloto autoriza no
+Studio as instruções às boxes, junto ao título do painel aparece
+**Próxima paragem** para [preparar a paragem](#próxima-paragem-f12).
 
 O painel **Piloto observado** mantém as suas leituras e as referências
 automáticas de cada setor, mesmo que altere as fichas. Um traço indica que falta
@@ -2198,11 +2199,14 @@ inicia um novo histórico dos pneus, mesmo que os pilotos se revezem no mesmo
 carro.
 
 A diferença de velocidade é calculada em relação ao mesmo ponto da sua melhor
-volta.
+volta. Junto à velocidade, as duas luzes avisadoras do overlay estão sempre
+visíveis. A azul acende com a bandeira azul do piloto observado. A amarela
+acende quando o LFS assinala um carro lento ou parado.
 
-- Em **Comandos do piloto**, junto aos pneus e ao combustível, **Acelerador**,
-  **Travão** e **Embraiagem** mostram a posição de cada pedal em percentagem,
-  enviada em direto pelo OutGauge. A **Direção** requer os dados alargados do
+- Em **Comandos do piloto**, junto aos pneus e ao combustível, **Embraiagem**,
+  **Travão** e **Acelerador** são barras verticais pela ordem dos pedais. Por
+  cima de cada uma está a posição do pedal em percentagem, enviada em direto
+  pelo OutGauge. A **Direção** requer os dados alargados do
   OutSim (`OutSim Opts 1ff`). O volante da ficha roda de acordo com o ângulo de
   direção pedido nas rodas. O valor indica o ângulo em graus, para a esquerda ou
   para a direita. O volante que tem nas mãos pode rodar mais ou menos do que esse
@@ -2216,6 +2220,11 @@ volta.
   a lado. O radar funciona mesmo com o vídeo e o overlay desligados. Mantém-se
   centrado no carro observado quando muda as fichas ou o carro seguido no mapa.
   Se perder a posição do carro observado, o radar fica oculto.
+- **Tráfego em pista** mostra os carros que o rodeiam na pista, como a
+  [camada do overlay](#107-distinguir-adversários-e-tráfego) com o mesmo nome.
+  A sua linha fica ao centro. Por cima aparecem até três carros à frente e por
+  baixo até três atrás, cada um com a distância em metros. Inclui os dobrados e
+  exclui os carros nas boxes.
 - **Desempenho** mostra o cronómetro da volta em curso. O delta pessoal compara o
   tempo acumulado até ao último parcial com o tempo no mesmo ponto da melhor
   volta. Na meta, compara a volta acabada de concluir com a melhor volta
@@ -2224,18 +2233,19 @@ volta.
   [tempos dos setores em direto](#124-comparar-setores-em-direto).
 - **Carro** mostra o veículo observado visto de cima. As rodas dianteiras (FL,
   FR) aparecem acima das traseiras (RL, RR). A esquerda e a direita correspondem
-  aos lados do piloto. O número em destaque em cada roda indica a temperatura
+  aos lados do piloto. Os pneus são os da camada **Aderência** do overlay. Cada
+  um esvazia-se à medida que perde aderência e acende-se por inteiro quando
+  bloqueia, patina ou desliza, com
+  [as mesmas cores e símbolos](#105-interpretar-a-aderência-por-roda). Nesta
+  página, um símbolo permanece aceso durante cerca de um segundo após a última
+  deteção. As leituras dos pneus dianteiros estão por cima do carro e as dos
+  traseiros por baixo. O número em destaque indica a temperatura
   atual do ar no interior do pneu. Quando a temperatura muda, aparece uma pequena
   seta junto ao número durante dois segundos, cor de laranja ↑ se subir ou azul ↓
   se descer. A seta mantém-se fixa e o fundo conserva a cor. As temperaturas
-  aparecem apenas no painel do piloto e ficam fora do mapa. **Δ na meta °C**
-  compara as leituras das duas últimas passagens consecutivas pela meta. Um traço
-  indica que falta uma leitura. Cada roda usa os mesmos símbolos do overlay. Da
-  esquerda para a direita, o cadeado sobre vermelho-escuro indica bloqueio, a seta
-  circular sobre fundo branco indica patinagem e a seta horizontal de duas pontas
-  sobre azul-claro indica deslizamento lateral. Podem acender-se vários
-  símbolos ao mesmo tempo. Cada um permanece aceso durante cerca de um segundo
-  após a última deteção.
+  aparecem apenas no painel do piloto e ficam fora do mapa. O número pequeno,
+  **Δ na meta °C**, compara as leituras das duas últimas passagens consecutivas
+  pela meta. Um traço indica que falta uma leitura.
 
   Sobre o chassis aparecem as luzes de aviso comunicadas pelo OutGauge
 (`ShowLights`) para o carro observado, mesmo nas boxes. O símbolo do motor a
@@ -2248,21 +2258,13 @@ respetivo nome. Os leitores de ecrã também conseguem ler as etiquetas.
 oculta-as. Uma paragem nas boxes, o motor desligado ou uma perda de sinal não
 confirmam que houve uma reparação. O Observador não estima os danos dos outros
 carros.
-- Nos treinos e na qualificação, **Melhores voltas** apresenta os melhores tempos
-  dos pilotos imediatamente à frente e atrás na classificação.
-  **Diferença para a melhor pessoal (s)** subtrai cada um desses tempos ao melhor
-  tempo do piloto observado. Um valor de `+0.016` indica que lhe faltam 16
-  milésimos de segundo para igualar essa marca.
-- Em corrida, **Rivais** mostra o intervalo para cada um desses dois pilotos. Se
-  faltar uma posição adjacente ou se dois pilotos ocuparem a mesma posição, a
-  comparação correspondente fica em branco até a classificação estar definida.
-  Sempre que possível, o Observador usa os tempos de passagem pelo mesmo ponto
-  intermédio ou pela meta na mesma volta. Caso contrário, estima o intervalo com
-  base nas posições dos carros. **Δ s / volta** compara o intervalo atual com o
-  que tinha para o mesmo rival nesse ponto da volta anterior. A comparação
-  recomeça se mudar o rival, se um dos carros entrar nas boxes ou se faltar o
-  intervalo.
-- **Estratégia** indica o combustível disponível, o
+- **Acompanhamento** mostra em [fichas compactas](#125-acompanhamento) os
+  pilotos que marcou como A, B, C ou D, com a posição, a velocidade, a última
+  volta, a média de três voltas, o melhor tempo pessoal e os setores. Para
+  marcar um piloto sem sair de **Engenheiro**, clique com o botão direito na
+  seta dele no mapa.
+- **Estratégia** usa a bomba de combustível e a bandeira de xadrez do overlay.
+  Indica o combustível disponível, o
   [consumo médio e a autonomia](#106-estimar-o-combustível-até-à-meta). Numa
   corrida com um número fixo de voltas, o painel estima a margem à chegada
   enquanto o piloto estiver na mesma volta do líder. Por exemplo, com um consumo
@@ -2297,11 +2299,10 @@ mostra `−0.292` em S1, `+0.230` em S2 e `−0.174` em S3. O perseguidor recupe
 volta. Uma mensagem útil pelo rádio seria «Ele está a ganhar-te duas décimas no
 segundo setor. És mais rápido nos outros dois.»
 
-Para verificar se a vantagem está a aumentar, consulte **Rivais**. Aqui, um valor
-negativo em **Δ s / volta** significa sempre que os carros se aproximam. Se
-aparecer `−0.3` em **À frente**, o piloto observado recuperou três décimas. Se
-aparecer em **Atrás**, foi o perseguidor que recuperou três décimas em relação ao
-piloto observado.
+Para verificar se a vantagem está a aumentar, consulte **Intervalo** na
+classificação de **Geral**. Na sua linha, o verde significa que se aproxima do
+carro da frente e o vermelho que ele se afasta. Na linha de baixo, o verde
+significa que o perseguidor se aproxima de si.
 
 ### 12.5. Acompanhamento
 
@@ -2312,6 +2313,12 @@ ocupar uma ficha. Para a limpar, selecione a opção sem nome de piloto. **Geral
 mostra os dados principais. Abra **Acompanhamento** para consultar as fichas
 completas com a mesma seleção.
 
+**Acompanhamento** é uma vista do modo **Espectador**. No modo
+**Engenheiro de pista**, a atenção está no piloto observado. Por isso, os
+pilotos que escolher aparecem em **Engenheiro**, sempre em fichas compactas.
+Escolha-os nas listas de **Geral** ou clique neles com o botão direito no mapa
+ou na classificação.
+
 Em **Acompanhamento**, prima a letra de um piloto para ir à respetiva ficha e
 destacá-lo na classificação e no mapa. Escolher outro nome na lista também leva à
 ficha correspondente. A câmara do LFS e o carro seguido no mapa mantêm-se
@@ -2320,8 +2327,7 @@ inalterados.
 Ative **Vista compacta** para ver a velocidade, a última volta, a média de três
 voltas, o melhor tempo pessoal e os parciais de cada piloto. Prima novamente para
 recuperar as diferenças e os gráficos. Os únicos avisos em ambas as vistas são as
-penalizações em vigor e os abandonos (cruz cinzenta). As comparações com o piloto
-observado que tiver ativado mantêm-se selecionadas.
+penalizações em vigor e os abandonos (cruz cinzenta).
 
 Numa troca de piloto, as fichas, o halo branco e o acompanhamento no mapa
 mantêm-se associados ao mesmo carro. O nome e as cores passam a ser os do novo
@@ -2363,10 +2369,9 @@ mostra `+0.230` em `Δ A` (B − A). As velocidades são comparadas em direto, m
 quando os carros estão em troços diferentes do circuito.
 
 No modo **Engenheiro de pista**, um ponto verde na classificação assinala o
-piloto observado. Se o seu carro não estiver entre os selecionados, pode ativar
-`Δ Obs` em qualquer ficha para comparar esse piloto consigo. Esta opção está
-inicialmente desativada. Se o seu carro tiver uma ficha, a respetiva letra já
-identifica essa comparação.
+piloto observado. As fichas compactas não mostram diferenças. Para comparar o
+piloto observado com os carros da frente e de trás, use as
+[referências automáticas](#124-comparar-setores-em-direto).
 
 Em corrida, o intervalo baseia-se no último ponto de cronometragem por onde ambos
 os pilotos passaram na mesma volta. Cada par conserva o último setor comparável.

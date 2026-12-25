@@ -404,16 +404,18 @@ settings are temporary. Clear both boxes before launching to leave
 | Mode | When to use it | What you need |
 | --- | --- | --- |
 | [Spectator](src/lfs_telemetry/data/docs/MANUAL.en.md#spectator) | Public timing, standings and map for live sessions and multiplayer replays. You can also use this mode while driving. | InSim only. Leave capture off to use the spectator camera controls. |
-| [Race engineer](src/lfs_telemetry/data/docs/MANUAL.en.md#race-engineer) | Your own live telemetry, tyre and pedal readings, radar, fuel and strategy. | Start capture on the driver's PC. Overlay-only mode works. Select this mode once Studio identifies the local human driver on track. |
+| [Race engineer](src/lfs_telemetry/data/docs/MANUAL.en.md#race-engineer) | Your own live telemetry, with grip, pedals, radar, track traffic, the drivers you track, fuel and strategy. | Start capture on the driver's PC. Overlay-only mode works. Select this mode once Studio identifies the local human driver on track. |
 
 #### Choose what to follow
 
 - **Locate a car.** Click a row or arrow to highlight the driver in the
   standings and on the map. Press Esc to clear the highlight.
-- **Compare drivers.** Assign up to four drivers, A–D, in
+- **Compare drivers.** Assign up to four drivers, A–D, from the lists or
+  with a right click. In *Spectator* you compare them in
   [Driver tracking](src/lfs_telemetry/data/docs/MANUAL.en.md#125-driver-tracking). On card A, `Δ B` means A minus B.
   A positive sector difference means A took longer. Dimmed times belong
   to the previous lap. See [sector references](src/lfs_telemetry/data/docs/MANUAL.en.md#124-comparing-sectors-live).
+  In *Race engineer* they appear on compact cards beside the telemetry.
 - **Follow a car on the map.** Choose *Follow on map* for a close view
   or *Full map* for the circuit. Zoom with + and −, the wheel or a
   two-finger pinch. Resetting the zoom keeps the same driver in view.
@@ -888,6 +890,7 @@ src/lfs_telemetry/
   lfs_paths.py
   user_dirs.py
   app_paths.py
+  signs.py
 tests/
 scripts/
 tools/
@@ -905,6 +908,7 @@ requirements/
 | `data` | Bundled track tables and manifest, pictures, configuration examples, user manuals in all nine languages and the typefaces. |
 | `lfs_config.py`, `lfs_paths.py` | Manual connection instructions and application settings. |
 | `user_dirs.py`, `app_paths.py` | User profile and package resources respectively. |
+| `signs.py` | Outlines of the signs, the car and the tyres that the overlay and Observer both draw. |
 | `tests`, `assets` | Automated tests, two synthetic laps and the icon. |
 | `scripts`, `tools` | Build and diagnostics, reporting and sample generation. |
 | `installer`, `requirements` | Inno Setup script, locked build dependencies and minimum supported versions. |

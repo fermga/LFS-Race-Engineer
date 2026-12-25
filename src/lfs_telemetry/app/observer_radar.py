@@ -1,10 +1,14 @@
-"""The engineer's dial renders the overlay model. It never follows a map selection."""
+"""The cars around the observed one: the dial of the radar and the list along the track.
+
+Both draw the models of the overlay. Neither follows a map selection.
+"""
 
 from __future__ import annotations
 
 import json
 
 from ..telemetry.radar import CAR_LENGTH_M, CAR_RADIUS_M, CAR_WIDTH_M
+from ..telemetry.track_traffic import PER_SIDE
 
 RADAR_PANEL = r"""
         <div id="engineer-radar" class="block" hidden>
@@ -12,38 +16,74 @@ RADAR_PANEL = r"""
           <canvas id="radar-dial" width="440" height="420" role="img"
                   aria-labelledby="h-radar radar-range"></canvas>
         </div>
+        <div id="engineer-traffic" class="block">
+          <h3><span id="h-traffic"></span><span id="traffic-note"></span></h3>
+          <ol id="traffic-rows" aria-labelledby="h-traffic"></ol>
+        </div>
 """
 
 RADAR_STYLE = r"""
   #engineer-radar { grid-area:radar; display:flex; flex-direction:column; gap:5px; }
-  #me #h-radar { font:inherit; color:inherit; text-transform:inherit; letter-spacing:inherit; }
+  #me :is(#h-radar,#h-traffic) { font:inherit; color:inherit; text-transform:inherit; letter-spacing:inherit; }
   #me #radar-range { font:650 14px/1.1 var(--figures); color:var(--text); white-space:nowrap; }
   /* The white gap labels and side warnings extend beyond the circular dial. */
   #radar-dial { display:block; margin:auto; width:min(100%,250px); height:auto;
     background:#0b1119; border-radius:4px; }
+  /* The observed car keeps the middle row, with the nearest of each side next to it. */
+  #engineer-traffic { grid-area:traffic; }
+  #traffic-rows { display:grid; grid-template-rows:repeat(__TRAFFIC_ROWS__,minmax(21px,1fr));
+    height:calc(100% - 23px); max-height:252px; margin:6px 0 0; padding:0; list-style:none;
+    font:600 14px/1.3 var(--font); }
+  #traffic-rows li { display:grid; align-items:baseline; align-content:center; padding:0 7px;
+    column-gap:4px; border-radius:4px;
+    grid-template-columns:2.7em 1em minmax(0,1fr) auto; white-space:nowrap; }
+  #traffic-rows b { font:650 1.05em/1.2 var(--figures); font-variant-numeric:tabular-nums; text-align:right; }
+  #traffic-rows small { font-size:.8em; color:var(--dim); }
+  #traffic-rows .place { font:600 .95em/1.2 var(--figures); color:var(--dim); }
+  #traffic-rows .own { grid-row:__TRAFFIC_OWN__; color:var(--me); box-shadow:inset 3px 0 var(--me);
+    background:color-mix(in srgb,var(--me) 16%,transparent); }
+  #traffic-rows .own .place { color:inherit; }
+  #traffic-rows .note { grid-row:1/__TRAFFIC_OWN__; grid-template-columns:1fr; white-space:normal;
+    text-align:center; color:var(--dim); font-size:13px; }
   #car-details.radar-on { grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);
-    grid-template-areas:"driver driver" "wheels radar" "inputs fuel"; }
+    grid-template-areas:"driver driver" "wheels radar" "traffic inputs" "traffic fuel" "times times"
+      "tracked tracked"; }
   @container (min-width: 660px) {
     #car-details.radar-on { grid-template-columns:minmax(0,1.07fr) minmax(0,.9fr) minmax(0,1.14fr);
-      grid-template-areas:"driver driver driver" "wheels radar inputs" "wheels radar fuel"; }
+      grid-template-areas:"driver driver driver" "wheels radar inputs" "wheels radar fuel"
+        "traffic times times" "tracked tracked tracked"; }
+  }
+  @container (min-width: 900px) {
+    #car-details.radar-on {
+      grid-template-columns:minmax(0,1.03fr) minmax(0,.86fr) minmax(0,1.18fr) minmax(0,1.03fr);
+      grid-template-areas:"driver driver driver driver" "wheels radar inputs traffic"
+        "wheels radar fuel traffic" "times times times times" "tracked tracked tracked tracked"; }
+    .radar-on .control-level { font-size:clamp(11px,1.22cqw,14px); }
+    .radar-on .control-level b { font-size:clamp(14px,1.6cqw,18px); }
+    .radar-on #steer-wheel { width:clamp(48px,5.8cqw,68px); }
   }
   @container (min-width: 660px) and (max-width: 770px) {
-    .radar-on #driver-inputs { gap:6px 9px; }
-    .radar-on #input-steer { gap:0 6px; }
-    .radar-on #steer-wheel { width:32px; }
+    .radar-on .control-level { font-size:11px; }
+    .radar-on .control-level b { font-size:13px; }
   }
   @container (max-width: 499px) {
     #car-details.radar-on { grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);
-      grid-template-areas:"driver driver" "inputs radar" "wheels wheels" "fuel fuel"; }
-    .radar-on #driver-inputs { grid-template-columns:minmax(0,1fr); gap:7px; }
-    .radar-on .control-level { gap:3px; }
-    .radar-on #steer-wheel { width:32px; }
+      grid-template-areas:"driver driver" "inputs radar" "wheels wheels" "traffic traffic"
+        "fuel fuel" "times times" "tracked tracked"; }
+    /* Beside the dial there is room for the pedals and, below them, the wheel.
+       Their order and colours say which is which. The names stay for a reader. */
+    .radar-on #driver-inputs { grid-template:auto 1fr auto / 1fr 0 1fr 0 1fr; }
+    .radar-on .control-level span { position:absolute; width:1px; height:1px;
+      overflow:hidden; clip-path:inset(50%); }
+    .radar-on #input-steer { grid-area:3/1/4/-1; grid-template:auto / auto auto;
+      justify-content:center; align-items:center; gap:9px; }
+    .radar-on #steer-wheel { grid-area:1/1; width:42px; }
   }
   @container (max-width: 265px) {
     #car-details.radar-on { grid-template-columns:minmax(0,1fr);
-      grid-template-areas:"driver" "inputs" "radar" "wheels" "fuel"; }
+      grid-template-areas:"driver" "inputs" "radar" "wheels" "traffic" "fuel" "times" "tracked"; }
   }
-"""
+""".replace("__TRAFFIC_ROWS__", str(2 * PER_SIDE + 1)).replace("__TRAFFIC_OWN__", str(PER_SIDE + 1))
 
 RADAR_JS = r"""
 // The dial uses the 220 px reference frame and the letters of the desktop overlay.
@@ -141,4 +181,33 @@ function drawRadar(sample) {
   $("car-details").classList.toggle("radar-on",true);
   previousRadar=stamp;
 }
-""".replace("__RADAR_CAR_SIZE__", json.dumps([CAR_WIDTH_M, CAR_LENGTH_M, CAR_RADIUS_M]))
+
+const TRAFFIC_SIDE = __PER_SIDE__;
+function trafficRow(state, [index,metres] = [], side = "") {
+  const car = state.rows[index];
+  if (!car) return '<li aria-hidden="true"></li>';
+  const distance = side ? `<b>${Math.abs(metres)}</b><small>m</small>` : "<b></b><small></small>";
+  const place = state.session.mode === "race" && car.pos ? "P"+car.pos : "";
+  return `<li${side ? ` title="${esc(say(side))}"` : ' class="own"'}>${distance}`
+    + `<span class="tracked-name">${paintedName(car) || esc(car.name)}</span>`
+    + `<span class="place">${esc(place)}</span></li>`;
+}
+// Metres are live: without a signal the list is empty, like the dial.
+function drawTraffic(state) {
+  const traffic = state?.live && state.me?.traffic;
+  if (!traffic) {
+    updateText($("traffic-note"),"");
+    updateMarkup($("traffic-rows"),"");
+    return;
+  }
+  const {ahead,behind,note} = traffic, cars = ahead.length+behind.length;
+  const text = note ? say("traffic_"+note) : "", own = trafficRow(state,[state.me.row]);
+  const side = (near,key) => Array.from({length:TRAFFIC_SIDE},(_,i) => trafficRow(state,near[i],key));
+  updateText($("traffic-note"),cars ? text : "");
+  updateMarkup($("traffic-rows"),cars
+    ? side(ahead,"me_ahead").reverse().join("")+own+side(behind,"me_behind").join("")
+    : `<li class="note">${esc(text)}</li>`+own);
+}
+""".replace("__RADAR_CAR_SIZE__", json.dumps([CAR_WIDTH_M, CAR_LENGTH_M, CAR_RADIUS_M])).replace(
+    "__PER_SIDE__", str(PER_SIDE)
+)

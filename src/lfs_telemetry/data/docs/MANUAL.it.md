@@ -1866,9 +1866,8 @@ approssimativa dei fotogrammi. La finestra di origine, il computer, il browser,
 il codificatore e la rete possono limitare il flusso. Risoluzione o frequenza
 possono essere inferiori anche con il gioco in Full HD.
 
-In **Ingegnere di pista** il lettore è disponibile in **Generale**,
-**Piloti seguiti**, **Mappa** e **Ingegnere**. Apri **Ingegnere** per vedere
-un’immagine grande in diretta accanto al
+In **Ingegnere di pista** il lettore è disponibile in tutte le viste. Apri
+**Ingegnere** per vedere un’immagine grande in diretta accanto al
 [pannello del pilota](#123-pannello-del-pilota-osservato). Vedi la finestra di
 LFS del pilota senza livelli aggiuntivi, filtri o comandi della telecamera.
 Scegliere un pilota per una scheda o la mappa non cambia l’immagine. Puoi
@@ -2013,9 +2012,9 @@ conservi la selezione e l’auto seguita sulla mappa.
 | Vista | Funzioni |
 | --- | --- |
 | **Generale** | Segui la classifica, scegli fino a quattro piloti e leggi i riepiloghi. Su desktop trovi a lato mappa e **Azioni**. **Ingegnere di pista** aggiunge un riepilogo della tua auto. |
-| **Mappa** | Ingrandisci il circuito e il pannello [Azioni](#leggere-le-azioni). Su desktop resta visibile la classifica compatta. |
-| **Piloti seguiti** | Apri [una scheda completa](#125-piloti-seguiti) o confronta fino a quattro piloti. Su desktop resta visibile la classifica compatta. |
-| **Ingegnere** | Solo in **Ingegnere di pista**. Segui [la tua telemetria](#123-pannello-del-pilota-osservato) in dettaglio, con mappa e **Azioni** a lato su desktop. |
+| **Mappa** | Ingrandisci il circuito e il pannello [Azioni](#leggere-le-azioni). Su desktop resta visibile la classifica compatta. In **Ingegnere di pista** questa vista compare solo sugli schermi stretti, perché su desktop le altre due mostrano già la mappa. |
+| **Piloti seguiti** | Solo in modalità **Spettatore**. Apri [una scheda completa](#125-piloti-seguiti) o confronta fino a quattro piloti. Su desktop resta visibile la classifica compatta. |
+| **Ingegnere** | Solo in **Ingegnere di pista**. Segui [la tua telemetria](#123-pannello-del-pilota-osservato) in dettaglio, con le auto che ti circondano e i piloti che segui. Su desktop trovi a lato mappa e **Azioni**. |
 
 Il pulsante con quattro angoli nell’intestazione mostra l’intero Osservatore a
 schermo intero. Premilo ancora per uscire. Compare quando il browser supporta lo
@@ -2024,7 +2023,8 @@ video.
 
 In **Generale** sotto ogni selettore A, B, C o D trovi velocità e ultimo giro
 del pilota. La media su tre giri compare se c’è spazio. Apri **Piloti seguiti**
-nella barra superiore per i dettagli. Se **Classifica** è stretta, usa il
+nella barra superiore per i dettagli. In **Ingegnere di pista** queste schede
+sono in **Ingegnere**. Se **Classifica** è stretta, usa il
 pulsante delle colonne per vedere tutti i tempi. Scorri lateralmente mantenendo
 fermi i nomi e premi di nuovo il pulsante per la vista compatta.
 
@@ -2094,7 +2094,8 @@ circuito e le **Azioni**, poi torna a **Generale** per la classifica.
   più lento rispetto a quel giro. I colori sono provvisori fino alla fine del
   giro. I settori precedenti restano attenuati finché non vengono sostituiti.
   Due intermedi danno tre settori. Se non ci sono intermedi, la tabella omette
-  queste colonne. Su schermi stretti apri **Piloti seguiti** per le schede.
+  queste colonne. Su schermi stretti apri **Piloti seguiti** o **Ingegnere**
+  per le schede.
 
 #### Individuare i momenti salienti in pista
 
@@ -2194,9 +2195,10 @@ indipendentemente da telemetria e overlay.
 
 In **Ingegnere di pista** il riepilogo **Pilota osservato** in **Generale**
 mostra i dati principali. L’unico avviso è un’eventuale penalità attiva. Scegli
-**Ingegnere** per telemetria completa, spie del cruscotto e **Ultima sosta**. Se
-sei autorizzato a inviare istruzioni ai box, puoi anche
-[preparare la prossima sosta](#prossima-sosta-f12).
+**Ingegnere** per telemetria completa, spie del cruscotto e **Ultima sosta**.
+Quando il pilota autorizza in Studio le istruzioni ai box, accanto al titolo
+del pannello compare **Prossima sosta** per
+[preparare la sosta](#prossima-sosta-f12).
 
 Il pannello **Pilota osservato** conserva le letture e i riferimenti automatici
 di settore quando cambi le schede di confronto. Un trattino indica un dato
@@ -2204,11 +2206,14 @@ mancante. Un cambio pilota avvia una nuova cronologia del passo e delle gomme
 anche se i due piloti condividono l’auto.
 
 La differenza di velocità si misura rispetto allo stesso punto del tuo miglior
-giro.
+giro. Accanto alla velocità le due spie dell’overlay sono sempre visibili. La
+blu si accende con la bandiera blu del pilota osservato. La gialla si accende
+quando LFS segnala un’auto lenta o ferma.
 
 - Il pannello **Comandi del pilota** compare accanto a gomme e carburante.
-  **Acceleratore**, **Freno** e **Frizione** mostrano in diretta la posizione di
-  ciascun pedale in percentuale, rilevata da OutGauge. **Sterzo** richiede
+  **Frizione**, **Freno** e **Acceleratore** sono barre verticali nell’ordine
+  dei pedali. Sopra ciascuna c’è in diretta la posizione del pedale in
+  percentuale, rilevata da OutGauge. **Sterzo** richiede
   OutSim esteso (`OutSim Opts 1ff`). L’icona del volante ruota secondo l’angolo
   di sterzata richiesto alle ruote. Il valore indica l’angolo in gradi verso
   destra o sinistra. Il volante che impugni può ruotare di un angolo diverso. Le
@@ -2222,6 +2227,11 @@ giro.
   affiancate. Il radar funziona anche con video e overlay disattivati. Cambiando
   schede o auto seguita sulla mappa resta centrato sull’auto osservata. Si
   nasconde quando si perde la posizione di quell’auto.
+- **Traffico in pista** mostra le auto che ti circondano in pista, come il
+  [livello dell’overlay](#107-distinguere-gli-avversari-dal-traffico) con lo
+  stesso nome. La tua riga resta al centro. Sopra vedi fino a tre auto che ti
+  precedono e sotto fino a tre che ti seguono, ciascuna con la distanza in
+  metri. Include i doppiati ed esclude le auto ai box.
 - **Prestazioni** mostra il cronometro del giro in corso. Il delta personale
   confronta il tempo cumulato fino all’ultimo intermedio con lo stesso punto del
   miglior giro. Al traguardo confronta il giro completato con il precedente
@@ -2229,18 +2239,20 @@ giro.
   senza passaggi ai box. Sotto compaiono i
   [tempi di settore in diretta](#124-confrontare-i-settori-in-diretta).
 - **Auto** mostra l’auto osservata dall’alto. Le ruote anteriori (FL, FR) sono
-  sopra le posteriori (RL, RR), con destra e sinistra viste dal pilota. Il
-  numero grande accanto a ogni ruota è la temperatura attuale dell’aria nella
+  sopra le posteriori (RL, RR), con destra e sinistra viste dal pilota. Le
+  gomme sono quelle del livello **Aderenza** dell’overlay. Ciascuna si svuota
+  man mano che perde aderenza e si accende per intero quando si blocca, pattina
+  o scivola, con
+  [gli stessi colori e simboli](#105-leggere-laderenza-di-ogni-ruota). In questa
+  pagina un simbolo rimane acceso per circa un secondo dall’ultima rilevazione.
+  Le letture delle gomme anteriori sono sopra l’auto e quelle delle posteriori
+  sotto. Il numero grande è la temperatura attuale dell’aria nella
   gomma. Per due secondi appare una piccola freccia accanto al numero, arancione
   ↑ se aumenta e blu ↓ se diminuisce. La freccia è fissa e lo sfondo non cambia.
   Le temperature compaiono solo nel pannello del pilota, mai sulla mappa del
-  circuito. **Δ sul traguardo °C** confronta le ultime due letture consecutive
-  sul traguardo. Un trattino indica una lettura non disponibile. Ogni ruota usa
-  gli stessi simboli dell’overlay. Da sinistra a destra, un lucchetto su rosso scuro
-  segnala il bloccaggio, una freccia circolare su bianco il pattinamento e una
-  doppia freccia orizzontale su azzurro lo scivolamento laterale. Possono
-  accendersi insieme. Ciascuna spia rimane accesa per circa un secondo
-  dall’ultima rilevazione.
+  circuito. Il numero piccolo, **Δ sul traguardo °C**, confronta le ultime due
+  letture consecutive sul traguardo. Un trattino indica una lettura non
+  disponibile.
 
   Le spie sul telaio rispecchiano il campo `ShowLights` di OutGauge per l’auto
   osservata, anche ai box. L’icona del motore arancione indica danni e quella
@@ -2252,20 +2264,13 @@ giro.
   LFS determina quando si spengono le spie. Spariscono se mancano i dati. Una
   sosta ai box, il motore spento o la perdita del segnale non confermano mai una
   riparazione. L’Osservatore non deduce i danni delle altre auto.
-- In prova e in qualifica, **Migliori giri** mostra i migliori tempi dei piloti
-  immediatamente davanti e dietro in classifica. **Distacco dal personale (s)**
-  sottrae ciascuno di questi tempi dal miglior tempo del pilota osservato. Un
-  valore di `+0.016` significa che occorre recuperare 16 millisecondi per
-  eguagliare quel tempo.
-- In gara, **Rivali** indica il distacco da ciascuno dei due piloti. Se una
-  posizione vicina manca o è a pari merito, il confronto resta vuoto finché
-  l’ordine non è chiaro. Quando disponibili, l’Osservatore usa i tempi di gara
-  rilevati allo stesso intermedio o sul traguardo nello stesso giro. Altrimenti
-  usa la stima basata sulle posizioni delle auto. **Δ s / giro** confronta il
-  distacco dallo stesso rivale nello stesso punto del giro precedente. Un cambio
-  di rivale, il passaggio ai box di una delle due auto o la mancanza di dati sul
-  distacco fa ripartire il confronto.
-- **Strategia** mostra il carburante rimasto,
+- **Piloti seguiti** mostra su [schede compatte](#125-piloti-seguiti) i piloti
+  che hai contrassegnato come A, B, C o D, con posizione, velocità, ultimo giro,
+  media su tre giri, miglior tempo personale e settori. Per contrassegnare un
+  pilota senza uscire da **Ingegnere**, fai clic destro sulla sua freccia nella
+  mappa.
+- **Strategia** usa la pompa di carburante e la bandiera a scacchi dell’overlay.
+  Mostra il carburante rimasto,
   [il consumo medio e l’autonomia](#106-stimare-il-carburante-allarrivo). Nelle
   gare a giri i piloti nello stesso giro del leader hanno anche una stima
   all’arrivo. Ad esempio, con un consumo del 2 % del serbatoio per giro,
@@ -2299,11 +2304,10 @@ guadagnato 0,230 s in S2, ma il pilota osservato è stato più veloce di 0,236 s
 sull’intero giro. Alla radio potresti dire «Ti riprende due decimi nel secondo
 settore. Sei più veloce negli altri due».
 
-Per verificare se il vantaggio aumenta guarda **Rivali**. Un valore negativo di
-**Δ s / giro** significa sempre che le due auto si avvicinano. Una variazione di
-`−0.3` in **Davanti** indica che il pilota osservato ha recuperato tre decimi su
-chi lo precede. In **Dietro** indica che l’inseguitore ha recuperato tre decimi
-su di lui.
+Per verificare se il vantaggio aumenta guarda **Intervallo** nella classifica di
+**Generale**. Nella tua riga il verde significa che ti avvicini all’auto davanti
+e il rosso che si allontana. Nella riga sotto il verde significa che
+l’inseguitore si avvicina a te.
 
 ### 12.5. Piloti seguiti
 
@@ -2314,6 +2318,11 @@ una sola scheda. Per svuotarla scegli la voce senza nome. **Generale** mostra i
 riepiloghi. Apri **Piloti seguiti** per vedere le schede complete mantenendo la
 selezione.
 
+**Piloti seguiti** è una vista della modalità **Spettatore**. In
+**Ingegnere di pista** l’attenzione è sul pilota osservato, quindi i piloti che
+scegli compaiono in **Ingegnere**, sempre su schede compatte. Sceglili negli
+elenchi di **Generale** o con un clic destro sulla mappa o in classifica.
+
 In **Piloti seguiti** premi la lettera di un pilota per portare in vista la sua
 scheda ed evidenziarlo in classifica e sulla mappa. Anche selezionando un nuovo
 nome nell’elenco si porta in vista la relativa scheda. Nessuna delle due azioni
@@ -2322,8 +2331,7 @@ cambia la telecamera di LFS o l’auto seguita sulla mappa.
 Attiva **Vista compatta** per vedere velocità, ultimo giro, media su tre giri,
 miglior tempo personale e settori di ogni pilota. Premi di nuovo per
 ripristinare differenze e grafici. In entrambe le viste gli unici avvisi sono le
-penalità attive e una croce grigia per i ritiri. I confronti attivati con il
-pilota osservato restano selezionati.
+penalità attive e una croce grigia per i ritiri.
 
 Durante un cambio pilota le schede, l’alone bianco e il monitoraggio sulla mappa
 restano associati all’auto. Nome e colori si aggiornano per il nuovo pilota.
@@ -2364,9 +2372,9 @@ letture in diretta anche quando le auto si trovano in punti diversi del
 circuito.
 
 In **Ingegnere di pista** un punto verde identifica il pilota osservato in
-classifica. Se la tua auto non è selezionata, puoi attivare `Δ Obs` su qualsiasi
-scheda per confrontarti con quel pilota. L’opzione è inizialmente disattivata.
-Se occupi già una scheda, la sua lettera fornisce lo stesso confronto.
+classifica. Le schede compatte non mostrano differenze. Per confrontare il
+pilota osservato con le auto davanti e dietro usa i
+[riferimenti automatici](#124-confrontare-i-settori-in-diretta).
 
 In gara il distacco usa l’ultimo punto di cronometraggio superato da entrambi i
 piloti nello stesso giro. Ogni coppia conserva l’ultimo settore confrontabile.

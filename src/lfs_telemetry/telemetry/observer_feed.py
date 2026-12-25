@@ -36,6 +36,8 @@ from .map_markers import map_arrow, map_finish_index, map_splits, penalty_label,
 from .map_pits import map_pit_paths
 from .observer_stop import completed_stop
 from .timing_marks import timing_marks
+from .track_traffic import track_traffic
+from .tyre_state import grip_in_hand
 
 #: Seconds a place gained or lost stays marked on the page.
 HOLD_S = 12.0
@@ -499,17 +501,19 @@ class TyreWatch:
 
 
 def _tyres(snap: Mapping[str, Any], active: Mapping[str, list[str]] | None) -> list[dict[str, Any]]:
-    """Match live events and air temperature to the change at the line by corner."""
+    """Match live grip, events and air temperature to the change at the line by corner."""
     current = _wheel_rows(snap)
     last = snap.get("last_lap_tyres")
     result = []
     for corner in WHEEL_ORDER_CANON:
         now = current.get(corner, {})
         wheel = last.get(corner) if isinstance(last, Mapping) else None
+        grip = grip_in_hand(now)
         result.append(
             {
                 "corner": corner,
                 "temp_c": _number(now.get("temp_c")),
+                "grip_pct": None if grip is None else round(100.0 * grip, 1),
                 "delta_c": _number(wheel.get("delta_c")) if isinstance(wheel, Mapping) else None,
                 "active": [event for event in _TYRE_EVENTS if now.get(event) is True]
                 if active is None
@@ -573,6 +577,17 @@ def _rival(
     }
 
 
+def _traffic(snap: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """The neighbours on the track as [row, metres], the nearest first on each side."""
+    found = track_traffic(snap, rows)
+    index = {id(row): i for i, row in enumerate(rows)}
+    return {
+        "ahead": [[index[id(car)], metres] for car, metres in found.ahead],
+        "behind": [[index[id(car)], metres] for car, metres in found.behind],
+        "note": found.note,
+    }
+
+
 def observer_state(
     snap: Mapping[str, Any],
     moves: Mapping[Any, int] | None = None,
@@ -627,7 +642,8 @@ def observer_state(
     ``brake_pct``, ``clutch_pct`` and road-wheel ``steer_deg``, positive
     left, only for a verified local driver), the three-lap mean
     (``pace_3_ms``), per-wheel data (``tyres``, with live events held by
-    :class:`TyreWatch` when ``active`` is supplied), the lap in progress (``lap_ms``
+    :class:`TyreWatch` when ``active`` is supplied), the nearest cars along the
+    track (``traffic``, see :mod:`.track_traffic`), the lap in progress (``lap_ms``
     run so far and ``delta_ms`` against its best, negative when it is
     ahead) and the fuel left (``fuel_pct`` of the tank, ``fuel_laps`` at
     the rate it is burning, ``fuel_burn_pct_per_lap`` in tank percentage
@@ -777,6 +793,7 @@ def observer_state(
             "steer_deg": _steer_deg(inputs.get("view_steer_deg")),
             "warnings": dashboard_warnings(snap.get("view_show_lights")) if current else [],
             "tyres": _tyres(snap, active if on_track else {}),
+            "traffic": _traffic(snap, rows) if live else None,
             "pace_3_ms": out_rows[mine]["pace_3_ms"],
             "lap_ms": _int(snap.get("current_lap_ms")) if racing else None,
             "delta_ms": _int(snap.get("delta_vs_best_ms")) if racing else None,
