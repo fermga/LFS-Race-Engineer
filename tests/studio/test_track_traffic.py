@@ -184,6 +184,9 @@ def test_traffic_uses_driver_colours_without_reordering_the_rows(qapp):
     win = TrackTrafficWindow(source)
     try:
         source.feed(snap)
+        # Off-screen there are no system fonts, and the first text drawn in a
+        # process is what loads the bundled one. Alone, this test began with boxes.
+        win.render_to_image()
         plain = win.render_to_image()
         rows = [dict(row, name_runs=[[row["pos"], row["name"]]]) for row in snap["standings"]]
         source.feed(dict(snap, standings=rows))
