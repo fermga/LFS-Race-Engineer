@@ -84,7 +84,8 @@ of the main window.
 The centre is `widgets.center_tabs.CenterTabs`. A single `QTabWidget`
 keeps all pages alive in the order below. Only its first nine tabs appear
 under Analysis. The capture bar shows Analysis, Overlay, Observer and
-Telemetry channels in that order. The internal indices stay unchanged.
+Telemetry channels in that order. Crew Chief joins them after Observer
+while captures are shared with it. The internal indices stay unchanged.
 Returning to Analysis restores the last topic. Captures and File share a
 single folder chooser and Ctrl+O action.
 
@@ -110,6 +111,7 @@ is shared by the headline figures and the overlay.
 | Telemetry channels | `widgets/workbook_tab.py` (`WorkbookTab`) |
 | Overlay | `widgets/live_tab.py` (`LiveTab`) |
 | Observer | `widgets/observer_tab.py` (`ObserverTab`) |
+| Crew Chief | `widgets/crew_chief_tab.py` (`CrewChiefTab`) |
 
 The analysis bar groups timing, tyres and controls, then chassis and
 balance. Each `PageSpec` in `widgets/question_pages.py` creates one
@@ -164,16 +166,27 @@ With the *Crew Chief* box of *Capture settings…* ticked, each capture
 started from the bar runs `app.crew_chief` in a helper process. It finds
 the installation through the registry, leaves an open Crew Chief alone and
 otherwise starts it with `-game LFS`. The capture log says how it went.
-Studio does not change the settings of Crew Chief. The copy of OutSim goes
-to `127.0.0.2:30000`: Crew Chief listens on every address of that port and
-the capture on `127.0.0.1` alone, and Windows lets both have it. With LFS
-on another PC the capture needs every address, so it moves to a free port.
+The copy of OutSim goes to `127.0.0.2:30000`: Crew Chief listens on every
+address of that port and the capture on `127.0.0.1` alone, and Windows lets
+both have it. With LFS on another PC the capture needs every address, so it
+moves to a free port.
+
+The Crew Chief tab shows the settings of the profile Crew Chief opens with.
+`app.crew_chief_profile` reads and writes them, and its `OPTIONS` are the
+only ones Studio may change. Crew Chief can write its profile while it is
+open, so saving runs in the helper process: it asks an open Crew Chief to
+close, changes the lines that differ, reads the result back before replacing
+the file and opens Crew Chief again. The file as it was goes to `crew-chief`
+in the data folder, five copies per profile. Starting Crew Chief also adds
+LFS to its `limit_available_games`, which leaves LFS out in a new
+installation. Volume, voices and buttons are in another file and stay in the
+window of Crew Chief.
 
 `MainWindow.closeEvent` is the one place that shuts things down, in
 order: ask about unsaved view changes, save the layout, stop a
 running capture and the link to LFS, then `shutdown()` on the captures
-dock, the lap loader, the two track docks, the Overlay tab and the
-observer, and close every overlay window. A widget that starts a timer
+dock, the lap loader, the two track docks and the Overlay, Observer and
+Crew Chief tabs, and close every overlay window. A widget that starts a timer
 or a thread needs a `shutdown()` called from there: widgets inside the
 window get no close event of their own.
 

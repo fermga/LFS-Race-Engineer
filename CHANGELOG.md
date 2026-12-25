@@ -13,8 +13,14 @@ versioning; dates are UTC.
   settings… → Share with other programs** and Studio opens Crew Chief with
   LFS chosen when a capture starts. With LFS on the same PC, the capture and
   Crew Chief share port 30000 and `cfg.txt` stays as it is. Ports moved for an
-  earlier version keep working. Studio does not install, close or configure
-  Crew Chief.
+  earlier version keep working. Studio does not install Crew Chief and a
+  capture leaves an open one as it is.
+- A **Crew Chief** tab appears next to **Observer** once that box is ticked and
+  Crew Chief is installed. Choose there whether it starts talking at once,
+  what it tells you, how often and in which units. Volume, voices and buttons
+  stay in its own window, which the tab opens. Crew Chief reads its settings
+  when it opens, so saving them restarts an open one. Studio keeps the last
+  five versions of each profile it changes.
 - Studio records one CSV per lap and no longer writes a session file with
   the same rows, which halves the disk space of a recording. If a capture
   is cut short, the lap in progress is kept as a partial lap. Session

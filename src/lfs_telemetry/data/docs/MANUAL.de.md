@@ -164,6 +164,7 @@ den in der Leiste gewählten Arbeitsbereich.
 | **Analyse** | Prüfe Rundenzeiten in **Übersicht**, **Sektoren** und **Stint**. Vergleiche den Grip unter **Reifen** und die Fahrereingaben unter **Bremsen** und **Motor**. Untersuche die Reaktion des Fahrzeugs unter **Federung**, **Dämpfer** und **Fahrbalance**. Bei der Rückkehr öffnet sich das zuletzt verwendete Thema. |
 | **Overlay** | Wähle die Anzeigen über dem Spiel und passe jede Ebene an. |
 | **Beobachter** | Verfolge einen Fahrer und teile die Live-Sitzung im Browser. |
+| **Crew Chief** | Wähle, was Crew Chief dir sagt und wie oft. Der Tab erscheint, wenn du [Aufnahmen mit ihm teilst](#93-aufnahmeeinstellungen). |
 | **Telemetriekanäle** | Wähle einzelne Signale und erstelle eigene Diagramme. Der linke Bereich **Kanäle** bezieht sich auf das aktive Diagramm. |
 
 **Streckenkarte** und **Höhenprofil** teilen sich den rechten Bereich. Am
@@ -888,12 +889,10 @@ unterstützt die Weiterleitung.
 | **OutSim auch senden an:**, **OutGauge auch senden an:** | ein Port (`4445`) oder für einen anderen Rechner ein Host mit Port (`192.168.1.20:30000`), mehrere Ziele durch Kommas getrennt |
 
 Um Crew Chief zu nutzen, installiere es von
-[thecrewchief.org](https://thecrewchief.org/), aktiviere sein Kästchen und starte
-eine Aufnahme. Studio öffnet es mit ausgewähltem LFS. Läuft LFS auf diesem PC,
-bleibt `cfg.txt` unverändert, denn Aufnahme und Crew Chief teilen sich den
-Port 30000. Ein bereits geöffnetes Crew Chief lässt Studio in Ruhe. Es
-schließt das Programm nie und ändert seine Einstellungen nicht. Damit es von
-selbst spricht, aktiviere *Run immediately* in seinen Eigenschaften.
+[thecrewchief.org](https://thecrewchief.org/), aktiviere sein Kästchen und
+starte eine Aufnahme. Studio öffnet es mit ausgewähltem LFS. Läuft LFS auf
+diesem PC, bleibt `cfg.txt` unverändert, denn Aufnahme und Crew Chief teilen
+sich den Port 30000. Ein bereits geöffnetes Crew Chief lässt Studio, wie es ist.
 
 Braucht ein anderes Programm einen Port der Aufnahme oder läuft LFS auf einem
 anderen PC, schlägt Studio einen freien Port vor, beginnend bei 30002 für
@@ -904,6 +903,24 @@ etwa `OutSim Port 30002` lauten.
 Lass die automatische LFS-Konfiguration von SimHub bei dieser Einrichtung
 ausgeschaltet. Prüfe vor der Fahrt die Ziele. Weitergeleitete Datenströme
 enthalten deine Live-Telemetrie.
+
+#### Auswählen, was Crew Chief dir sagt
+
+Ist das Kästchen aktiviert und das Programm installiert, erscheint **Crew
+Chief** neben **Beobachter**. Dort wählst du, ob es sofort spricht, was es dir
+sagt, wie oft und in welchen Einheiten. Lautstärke, Stimmen, Tasten und
+Spracherkennung findest du in seinem eigenen Fenster: **Crew Chief öffnen**
+startet das Programm und **Fenster anzeigen** holt es nach vorn.
+
+Crew Chief liest seine Einstellungen beim Öffnen. Ist es geschlossen, legt
+**Speichern** sie für das nächste Mal bereit. Ist es geöffnet, heißt die
+Schaltfläche **Speichern und Crew Chief neu starten**, denn Studio muss es
+schließen und wieder öffnen. Vermeide das mitten im Rennen.
+
+Studio ändert nur, was du auswählst, und zwar in dem Profil, das Crew Chief
+verwendet. Eine Ausnahme gibt es: Crew Chief führt eine Liste der angebotenen
+Spiele, und bei einer Neuinstallation fehlt LFS darin. Studio trägt es deshalb
+ein, bevor es das Programm öffnet.
 
 ### 9.4. Aufnahmeprotokoll
 
@@ -2650,6 +2667,7 @@ des Datei-Explorers ein, um deine Einstellungen zu finden.
 | Einstellungen für Fenster, Sprache, Design, Aufnahme und Overlay | `settings.ini` |
 | verkleinerte Kopie des eigenen Bildes für die Menüleiste, falls vorhanden | `studio-header.png` |
 | letzte Änderung an OutSim und OutGauge je Installation zum Rückgängigmachen | `telemetry-*.json` |
+| Die letzten fünf Fassungen jedes von Studio geänderten Profils von Crew Chief | `crew-chief` |
 | Gespeicherte Telemetrieansichten | `workbooks` |
 | Eigene Fahrzeugdaten und Kalibrierungen | `cars.json` |
 | Kopien der von LFS exportierten Fahrzeugdaten | `car_info` |

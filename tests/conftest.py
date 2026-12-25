@@ -156,19 +156,25 @@ def _isolated_user_state(tmp_path_factory: pytest.TempPathFactory, monkeypatch: 
 
 @pytest.fixture(autouse=True)
 def _no_crew_chief_here(monkeypatch: pytest.MonkeyPatch):
-    """Whoever runs the tests may have Crew Chief installed. None of them opens it.
+    """Whoever runs the tests may have Crew Chief installed. None of them opens it
+    or looks at its settings.
 
     It counts as not installed, and a capture that asks for it gets a helper
     that never ends. A test of the real functions imports them by name.
     """
-    from lfs_telemetry.app import crew_chief
+    from lfs_telemetry.app import crew_chief, crew_chief_profile
 
     def refuse(exe: Path) -> None:
         raise AssertionError(f"a test tried to open {exe}")
 
     monkeypatch.setattr(crew_chief, "find", lambda: None)
     monkeypatch.setattr(crew_chief, "_start", refuse)
-    monkeypatch.setattr(crew_chief, "launch", lambda: SimpleNamespace(poll=lambda: None))
+    monkeypatch.setattr(crew_chief, "launch", lambda *_a: SimpleNamespace(poll=lambda: None))
+    monkeypatch.setattr(crew_chief, "look", lambda: (False, 0))
+    monkeypatch.setattr(crew_chief, "show", refuse)
+    nowhere = Path(os.environ["LFS_RACE_ENGINEER_HOME"]) / "no Crew Chief"
+    monkeypatch.setattr(crew_chief_profile, "folder", lambda: nowhere)
+    monkeypatch.setattr(crew_chief_profile, "_chosen", lambda: "")
 
 
 @pytest.fixture(autouse=True)

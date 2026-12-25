@@ -268,7 +268,7 @@ def test_one_box_is_all_crew_chief_needs_on_the_pc_of_lfs(
     assert dialog.values().ports() == CaptureSettings().ports()
     assert dialog.values().port_clash() == ""
     notice = dialog._share_notice.text()
-    assert ("Run immediately" in notice) == installed
+    assert (": " in notice) == installed, "where to choose what it says"
     assert ("thecrewchief.org" in notice) != installed
     dialog.accept()
     assert dialog.result() == QDialog.DialogCode.Accepted

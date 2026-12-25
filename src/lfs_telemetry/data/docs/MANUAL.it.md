@@ -170,6 +170,7 @@ all’area scelta sulla barra.
 | **Analisi** | Controlla i tempi in **Riepilogo**, **Settori** e **Stint**. Verifica l’aderenza in **Gomme** e i comandi del pilota in **Freni** e **Motore**. Esamina la risposta dell’auto in **Sospensioni**, **Ammortizzatori** e **Bilanciamento**. Quando torni qui ritrovi l’ultima scheda aperta. |
 | **Overlay** | Scegli gli indicatori da mostrare sopra il gioco e regola ogni livello. |
 | **Osservatore** | Segui un pilota e condividi la sessione in diretta nel browser. |
+| **Crew Chief** | Scegli che cosa ti dice Crew Chief e quanto spesso. Compare quando [condividi le registrazioni con Crew Chief](#93-impostazioni-di-registrazione). |
 | **Canali di telemetria** | Seleziona singoli segnali e organizza grafici personalizzati. Il pannello **Canali** a sinistra agisce sul grafico attivo. |
 
 **Mappa del circuito** e **Altimetria** condividono il pannello destro. Passa
@@ -865,13 +866,11 @@ alle altre applicazioni. L’inoltro funziona anche in modalità Solo overlay.
 | **SimHub** | Invia una copia di OutSim alla porta 63393 e di OutGauge alla porta 63392 su cui è in ascolto SimHub |
 | **Invia OutSim anche a:**, **Invia OutGauge anche a:** | Una porta (`4445`) oppure un host e una porta per un altro computer (`192.168.1.20:30000`). Separa le voci con virgole |
 
-Per usare Crew Chief, installalo da [thecrewchief.org](https://thecrewchief.org/), spunta la
-sua casella e avvia una registrazione. Studio lo apre con LFS selezionato. Con
-LFS su questo PC non c’è nulla da cambiare in `cfg.txt`, perché la
-registrazione e Crew Chief condividono la porta 30000. Se Crew Chief è già
-aperto, Studio lo lascia com’è. Non lo chiude mai e non cambia le sue
-impostazioni. Perché inizi a parlare da solo, attiva *Run immediately* nelle
-sue proprietà.
+Per usare Crew Chief, installalo da
+[thecrewchief.org](https://thecrewchief.org/), spunta la sua casella e avvia una
+registrazione. Studio lo apre con LFS selezionato. Con LFS su questo PC non c’è
+nulla da cambiare in `cfg.txt`, perché la registrazione e Crew Chief condividono
+la porta 30000. Se Crew Chief è già aperto, Studio lo lascia com’è.
 
 Se un altro programma ha bisogno di una porta della registrazione, o se LFS è
 su un altro PC, Studio propone una porta libera a partire da 30002 per OutSim o
@@ -882,6 +881,24 @@ con i nuovi valori. Ad esempio, la nuova riga potrebbe essere
 Con questa configurazione lascia disattivata la configurazione automatica di LFS
 in SimHub. Controlla le destinazioni prima di partire. Il flusso inoltrato
 include la tua telemetria in diretta.
+
+#### Scegliere che cosa ti dice Crew Chief
+
+Con la casella spuntata e il programma installato, **Crew Chief** compare
+accanto a **Osservatore**. Lì scegli se inizia subito a parlare, che cosa ti
+dice, quanto spesso e in quali unità. Volume, voci, pulsanti e riconoscimento
+vocale sono nella sua finestra: **Apri Crew Chief** avvia il programma e
+**Mostra la sua finestra** la porta in primo piano.
+
+Crew Chief legge le impostazioni quando si apre. Se è chiuso, **Salva** le
+lascia pronte per la volta successiva. Se è aperto, il pulsante diventa **Salva
+e riavvia Crew Chief**, perché Studio deve chiuderlo e riaprirlo. Evita di farlo
+nel mezzo di una gara.
+
+Studio cambia solo ciò che scegli, nel profilo usato da Crew Chief. C’è
+un’eccezione. Crew Chief tiene un elenco dei giochi che propone e una nuova
+installazione non comprende LFS, quindi Studio lo aggiunge prima di aprire il
+programma.
 
 ### 9.4. Registro di acquisizione
 
@@ -2617,6 +2634,7 @@ indirizzi di Esplora file per trovare le impostazioni.
 | Impostazioni di finestra, lingua, aspetto, registrazione e overlay | `settings.ini` |
 | Miniatura dell’immagine personalizzata della barra dei menu, se presente | `studio-header.png` |
 | Ultima modifica di OutSim e OutGauge per installazione, per poterla annullare | `telemetry-*.json` |
+| Ultime cinque versioni di ogni profilo di Crew Chief modificato da Studio | `crew-chief` |
 | Viste di telemetria salvate | `workbooks` |
 | Dati e calibrazioni delle auto | `cars.json` |
 | Copie dei dati delle auto esportati da LFS | `car_info` |

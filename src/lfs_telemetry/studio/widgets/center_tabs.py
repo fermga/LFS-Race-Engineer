@@ -4,9 +4,10 @@ Each tab is a self-contained ``QWidget`` that subscribes to the shared
 :class:`SignalBus`; switching tabs has no side effects on lap loading or
 signal routing.
 
-Only analysis topics occupy the local tab bar. All twelve widgets stay
+Only analysis topics occupy the local tab bar. All thirteen widgets stay
 in the same stack so switching workspaces preserves the selection, zoom,
-unsaved edits and the state of the two independent live tools.
+unsaved edits and the state of the two independent live tools. The Crew
+Chief one has its shortcut only while captures are shared with it.
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ from ..i18n import tr
 from ..models import LapLoader
 from ..models.lap_set import LapSet
 from ..signals import SignalBus
+from .crew_chief_tab import CrewChiefTab
 from .dampers_tab import DampersTab
 from .live_tab import LiveTab
 from .observer_tab import ObserverTab
@@ -44,6 +46,7 @@ _ANALYSIS = "M3 3v18h18 M6 15l4-6 4 3 6-9"
 _CHANNELS = "M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10 M7 4h4v4H7z M13 10h4v4h-4z M7 16h4v4H7z"
 _OVERLAY = "M3 4h18v13H3z M8 21h8 M12 17v4 M6 8h5v4H6z M15 13h3"
 _OBSERVER = "M2 12Q12 -3 22 12Q12 27 2 12z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0"
+_HEADSET = "M4 14v-2a8 8 0 0 1 16 0v2 M4 13h3v6H4z M17 13h3v6h-3z M20 19q0 3-6 3"
 
 
 def _icon(path: str) -> QIcon:
@@ -85,6 +88,7 @@ class CenterTabs(QTabWidget):
         self.dampers = DampersTab(loader, signals, self)
         self.live = LiveTab(runner, signals, self)
         self.observer = ObserverTab(runner, signals, self)
+        self.crew_chief = CrewChiefTab(runner, self)
         self.observer.set_radar_config(*self.live.radar_config())
         self.live.radar_config_changed.connect(self.observer.set_radar_config)
         self.live.spectator_camera.toggled.connect(self.observer.set_camera_overlay)
@@ -104,6 +108,7 @@ class CenterTabs(QTabWidget):
         self.addTab(self.charts, tr("Telemetry channels"))
         self.addTab(self.live, tr("Overlay"))
         self.addTab(self.observer, tr("Observer"))
+        self.addTab(self.crew_chief, tr("Crew Chief"))
         self.setDocumentMode(True)
         self.setMovable(False)
         self._last_topic = self.currentIndex()
@@ -133,6 +138,7 @@ class CenterTabs(QTabWidget):
             (0, _ANALYSIS),
             (self.indexOf(self.live), _OVERLAY),
             (self.indexOf(self.observer), _OBSERVER),
+            (self.indexOf(self.crew_chief), _HEADSET),
             (self.indexOf(self.charts), _CHANNELS),
         )
         for index, icon in self._paths:
@@ -151,10 +157,18 @@ class CenterTabs(QTabWidget):
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             self._modes.addButton(button, index)
             row.addWidget(button)
+        self.link_crew_chief(False)
         self._modes.idClicked.connect(self._switch_mode)
         self.currentChanged.connect(self._sync_mode)
         self._sync_mode(self.currentIndex())
         theme.on_skin_change(self._refresh_icons)
+
+    def link_crew_chief(self, linked: bool) -> None:
+        """Offer the Crew Chief tab, or take it away and leave it if it is the one open."""
+        index = self.indexOf(self.crew_chief)
+        self._modes.button(index).setVisible(linked)
+        if not linked and self.currentIndex() == index:
+            self._switch_mode(0)
 
     def _refresh_icons(self) -> None:
         for index, path in self._paths:

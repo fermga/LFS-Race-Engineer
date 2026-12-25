@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
     QToolBar,
 )
 
+from ..app import crew_chief
 from ..lfs_paths import KEY_LAST_WORKSPACE, settings_bool
 from ..lfs_paths import settings as app_settings
 from ..user_dirs import APP_NAME as APP
@@ -207,6 +208,7 @@ class MainWindow(QMainWindow):
             page.corner_reset.connect(self._track_map.fit_track)
         self._capture.add_lap_selector(self._lap_drawer.handle)
         self._capture.add_navigation(self._center.navigation)
+        self._sync_crew_chief()
         self._charts = self._center.charts  # backwards-compat alias
         self._charts.attach_channels(self._channels)
         self.setCentralWidget(self._center)
@@ -287,6 +289,9 @@ class MainWindow(QMainWindow):
         super().changeEvent(event)
         if event.type() == QEvent.Type.WindowStateChange and hasattr(self, "_full_screen"):
             self._full_screen.setChecked(self.isFullScreen())
+        # Back from another program, which may have been its installer.
+        if event.type() == QEvent.Type.ActivationChange and hasattr(self, "_center"):
+            self._sync_crew_chief()
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         # Let menus, dialogs and the lap drawer handle Escape first.
@@ -316,6 +321,12 @@ class MainWindow(QMainWindow):
         # The link looks where the capture will connect.
         self._lfs_link.set_target(settings.insim_host, settings.insim_port)
         self._center.observer.set_insim_target(settings.insim_host, settings.insim_port)
+        self._sync_crew_chief()
+
+    def _sync_crew_chief(self) -> None:
+        """Its tab is there while captures are shared with a Crew Chief that is installed."""
+        shared = self._capture.settings.share_crew_chief
+        self._center.link_crew_chief(shared and crew_chief.find() is not None)
 
     def _on_log_dock_visibility(self, visible: bool) -> None:
         # Qt (seen with 6.12) leaves behind the tab bar it first made for a
@@ -358,6 +369,7 @@ class MainWindow(QMainWindow):
         self._track_elev.shutdown()
         self._center.live.shutdown()
         self._center.observer.shutdown()
+        self._center.crew_chief.shutdown()
         # Frameless overlay modules are independent top-level windows
         # (no parent), so closing the main window doesn't propagate to
         # them and Qt keeps the process alive with the overlay frozen

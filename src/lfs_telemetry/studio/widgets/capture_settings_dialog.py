@@ -365,9 +365,9 @@ class CaptureSettingsDialog(QDialog):
             )
         else:
             text = tr(
-                "Studio will open Crew Chief with LFS chosen when you start a capture. For it "
-                "to start talking by itself, turn on “Run immediately” in the properties of "
-                "Crew Chief."
+                "Studio will open Crew Chief with LFS chosen when you start a capture. Save these "
+                "settings and the Crew Chief tab appears: there you choose what it tells you and "
+                "whether it starts talking by itself."
             )
         self._share_notice.setText(text)
 

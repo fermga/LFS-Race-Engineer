@@ -259,11 +259,12 @@ starting.
   or start LFS with InSim from Studio.
 - **Other programs.** *Capture settings… → Share with other programs*
   passes the telemetry on to Crew Chief, SimHub or other destinations.
-  Studio also opens Crew Chief with LFS chosen when a capture starts. With
-  LFS on the same PC, that needs no other ports. For a program that wants
-  the capture's own port, give the capture another one. For instance, if
-  LFS sends OutSim to port 30002, the capture can pass a copy to port 30000
-  using `--outsim-port 30002 --forward-outsim 30000`. Repeat the forwarding
+  Studio also opens Crew Chief with LFS chosen when a capture starts,
+  and the *Crew Chief* tab sets what it tells you. With LFS on the same
+  PC, that needs no other ports. For a program that wants the capture's
+  own port, give the capture another one. For instance, if LFS sends
+  OutSim to port 30002, the capture can pass a copy to port 30000 using
+  `--outsim-port 30002 --forward-outsim 30000`. Repeat the forwarding
   option for multiple destinations. `--forward-outgauge` works the same
   way. Forwarding runs only while capture is active.
 - **Two computers.** The defaults use `127.0.0.1`. In `cfg.txt` on the LFS

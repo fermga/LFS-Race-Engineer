@@ -79,6 +79,8 @@ _DYNAMIC_TR = {
     ),
     ("widgets/question_page.py", "tr(section.how)"): "Section.how in question_pages.py, tr_noop",
     ("widgets/corner_table.py", "tr(text)"): "_HEADERS of corner_table.py, tr_noop",
+    ("widgets/crew_chief_tab.py", "tr(label)"): "_START, _TELLS and _UNITS, tr_noop",
+    ("widgets/crew_chief_tab.py", "tr(text)"): "_OFTEN, tr_noop",
     ("widgets/personalization.py", "tr(name)"): "Skin names in skins.SKIN_NAMES, tr_noop",
 }
 
