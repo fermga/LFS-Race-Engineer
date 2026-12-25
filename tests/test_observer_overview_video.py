@@ -143,8 +143,10 @@ assert.equal($("bc-note").textContent,"bc_connecting");
 connected();
 assert.ok(v.active && classes.has("bc-mini") && !classes.has("bc-ready") && !mapHidden());
 assert.ok(!$("bc-graphics").hidden && $("bc-intro").hidden);
-for(const view of ["overview","map","cards","camera"]){
-  if (view === "camera") {
+// The camera is no page of its own: with the grant, the Monitor offers its controls
+// from whichever timing page it was enlarged.
+for(const [view,granted] of [["overview",false],["map",false],["cards",false],["overview",true]]){
+  if (granted) {
     remoteCameraGrant=true;
     $("view-lfs").hidden=false;
     broadcast.access({director:{token:5,allowed:true}},()=>assert.fail("Unexpected camera request"));
@@ -157,7 +159,7 @@ for(const view of ["overview","map","cards","camera"]){
   assert.equal($("bc-mode").textContent,"replay");
   assert.equal($("bc-enlarge-label").textContent,"bc_collapse");
   assert.ok(!$("bc-mini-option").hidden && !$("bc-enlarge").hidden);
-  assert.equal($("bc-cam").hidden,view!=="camera");
+  assert.equal($("bc-cam").hidden,!granted);
   assert.ok($("bc-transport").hidden);
   assert.ok(!classes.has("bc-mini") && !classes.has("bc-ready") && v.active);
   $("bc-enlarge").onclick();
@@ -165,7 +167,7 @@ for(const view of ["overview","map","cards","camera"]){
   assert.ok(classes.has("bc-mini") && !classes.has("bc-controls") && v.active);
   assert.equal(joins,1);
 }
-// If the original camera tab disappears, returning must not reopen it.
+// If the camera grant is withdrawn in the Monitor, its button goes and the page returns as before.
 $("bc-enlarge").onclick();
 remoteCameraGrant=false;
 $("view-lfs").hidden=true;

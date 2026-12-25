@@ -30,18 +30,18 @@ BROADCAST_STYLE = r"""
   #bc-mode { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #bc-quality { color:var(--dim); font:550 12px var(--figures); letter-spacing:0; white-space:nowrap; }
   main.bc-mini:not([data-view=driver]) #bc-quality, main[data-fullscreen] #bc-quality { display:none; }
-  #view-broadcast, #broadcast button, #bc-transport button, #bc-layers summary {
+  #view-broadcast, #view-lfs, #broadcast button, #bc-transport button, #bc-layers summary {
     display:inline-flex; align-items:center; justify-content:center; gap:6px; flex:none;
     border:1px solid var(--line); background:var(--panel); color:var(--text);
     font:600 13px/1.2 var(--font); padding:5px 10px; border-radius:8px;
     min-height:var(--bc-size,var(--control,34px)); cursor:pointer; }
   #view-broadcast { color:var(--me); }
   #view-broadcast.active svg { color:var(--good); }
-  #broadcast button svg, #bc-layers summary svg { color:inherit; width:17px; height:17px; flex:none;
+  #view-lfs svg, #broadcast button svg, #bc-layers summary svg { color:inherit; width:17px; height:17px; flex:none;
     stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
   #broadcast :is(button,input,summary,select):focus-visible, #bc-transport :is(button,input):focus-visible,
-  #view-broadcast:focus-visible { outline:2px solid var(--me); outline-offset:2px; }
-  #view-broadcast:hover, #broadcast button:enabled:hover, #bc-transport button:enabled:hover,
+  :is(#view-broadcast,#view-lfs):focus-visible { outline:2px solid var(--me); outline-offset:2px; }
+  #view-broadcast:hover, #view-lfs:enabled:hover, #broadcast button:enabled:hover, #bc-transport button:enabled:hover,
   #bc-layers summary:hover { border-color:var(--accent); background:var(--tile); }
   #broadcast button[aria-pressed=true], #bc-layers[open] summary {
     color:var(--accent); background:var(--active); border-color:var(--accent); }
@@ -292,7 +292,7 @@ BROADCAST_STYLE = r"""
   }
   #bc-fullscreen[aria-pressed=false] .bc-shrink, #bc-fullscreen[aria-pressed=true] .bc-expand { display:none; }
   @media (min-width:1001px) {
-    main.bc-mini:is([data-view=overview],[data-view=camera],[data-view=driver]) {
+    main.bc-mini:is([data-view=overview],[data-view=driver]) {
       grid-template-rows:minmax(178px,46fr) minmax(295px,54fr); }
     main.bc-mini[data-view=overview]:not(.no-driver) {
       grid-template-rows:minmax(168px,42fr) minmax(240px,58fr) auto; }
@@ -303,11 +303,10 @@ BROADCAST_STYLE = r"""
       grid-template-rows:minmax(225px,58fr) minmax(226px,42fr); }
     main.bc-mini[data-view=overview] #timing { grid-area:1 / 1 / -1 / 2; display:grid;
       grid-template-rows:minmax(0,1fr) auto; gap:var(--gap); min-height:0; min-width:0; }
-    main.bc-mini[data-view=camera] #camera-panel { grid-row:1 / -1; }
-    main.bc-mini:is([data-view=overview],[data-view=camera],[data-view=driver]) #broadcast { grid-area:1 / 2; }
-    main.bc-mini:is([data-view=overview],[data-view=camera],[data-view=driver]) #map { grid-area:2 / 2; }
-    main.bc-mini:is([data-view=overview],[data-view=camera],[data-view=driver]) #map h2 { padding:6px 10px; }
-    main.bc-mini:is([data-view=overview],[data-view=camera],[data-view=driver]) .legend { padding:5px 9px; font-size:11px; }
+    main.bc-mini:is([data-view=overview],[data-view=driver]) #broadcast { grid-area:1 / 2; }
+    main.bc-mini:is([data-view=overview],[data-view=driver]) #map { grid-area:2 / 2; }
+    main.bc-mini:is([data-view=overview],[data-view=driver]) #map h2 { padding:6px 10px; }
+    main.bc-mini:is([data-view=overview],[data-view=driver]) .legend { padding:5px 9px; font-size:11px; }
     main.bc-mini:is([data-view=map],[data-view=cards]) {
       grid-template-rows:min(35vh,clamp(210px,calc(14.6vw + 36px),298px)) minmax(246px,1fr); }
     main.bc-ready:is([data-view=map],[data-view=cards]) {
@@ -373,8 +372,7 @@ BROADCAST_STYLE = r"""
     main.bc-mini[data-view=overview]:not(.bc-ready) #board { min-height:160px; }
     main.bc-mini[data-view=overview] #driver { grid-area:2 / 2; }
     main.bc-mini[data-view=overview] #driver h2 { padding-block:4px; }
-    main.bc-mini[data-view=cards] #detail, main.bc-mini[data-view=camera] #camera-panel {
-      grid-area:1 / 1; min-height:0; }
+    main.bc-mini[data-view=cards] #detail { grid-area:1 / 1; min-height:0; }
     main.bc-mini #bc-mode { white-space:nowrap; }
     main.bc-mini #bc-sound-label { display:none; }
   }
@@ -408,7 +406,7 @@ BROADCAST_STYLE = r"""
   }
   /* The driver feed lives in the timing views. Only reserve video space after
      the viewer opts in, keeping the start and pairing controls available. */
-  main.bc-mini.bc-ready:is([data-view=overview],[data-view=driver],[data-view=camera]) { grid-template-rows:auto minmax(295px,1fr); }
+  main.bc-mini.bc-ready:is([data-view=overview],[data-view=driver]) { grid-template-rows:auto minmax(295px,1fr); }
   main.bc-mini.bc-ready[data-view=overview]:not(.no-driver) {
     grid-template-rows:auto minmax(240px,1fr) auto; }
   /* Idle miniatures form a single toolbar. The LAN instructions expand in
@@ -1231,7 +1229,8 @@ function setupBroadcast() {
         enlarge.setAttribute("aria-expanded",String(active()));
       }
     }
-    const onCamera = !driver && workspace.dataset.view === "camera" && replay() && operator;
+    // A replay brings its transport into the floating camera panel.
+    const onCamera = !driver && !active() && !!workspace.dataset.director && replay() && operator;
     const ready = canStartHere() && available && !v.active && (!startVideo.hidden || !join.hidden);
     const compact = ready || (!active() && available && v.active && (driver || mini.checked));
     workspace.classList.toggle("bc-mini",compact);
@@ -1365,12 +1364,10 @@ function setupBroadcast() {
     code.value = "";
   };
   sound.onclick = () => { video.setMuted(!video.state().muted); refresh(); };
-  // Keep the player mounted and restore the originating timing view. Camera
-  // permission can be withdrawn while the viewer is directing a broadcast.
+  // Keep the player mounted and restore the originating timing view.
   enlarge.onclick = reopen.onclick = () => {
     if (driver || !windowed()) return;
     if (active()) {
-      if (returnView === "camera" && $("view-lfs").hidden) returnView = "overview";
       setView(returnView);
     } else {
       returnView = workspace.dataset.view;

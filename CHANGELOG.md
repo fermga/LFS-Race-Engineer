@@ -5,6 +5,10 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- The Observer page no longer has an **LFS camera** tab. A button at the
+  top opens the same controls as a panel over the page in use. Drag it by
+  its title and it returns where you left it. On a phone it opens along the
+  lower edge. **Monitor** still docks the panel with its own button.
 - The Observer **Monitor** now frames its picture as a monitor. **Modern**
   shows a flat screen, which disappears in full screen. The two period
   monitors are redrawn: a studio monitor for **1990s** and a wooden

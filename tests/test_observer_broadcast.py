@@ -202,14 +202,23 @@ const post = (body,current) => {if(current()) posts.push(JSON.parse(body))};
 const grant = {replay:{token:732,position_ms:26004,length_ms:90000,paused:true,busy:false}};
 broadcast.access(grant,post);
 assert.equal($("bc-play").disabled,false);
-// The same transport follows the authorised operator between differently sized panels.
+// The same transport follows the authorised operator between differently sized panels:
+// the floating camera panel over a timing page, and the Monitor.
 const transport=$("bc-transport");
-for (const view of ["camera","broadcast"]) {
+for (const [view,floating] of [["overview",true],["map",true],["broadcast",true],["broadcast",false]]) {
   workspace.dataset.view=view;
+  if (floating) workspace.dataset.director="open"; else delete workspace.dataset.director;
   broadcast.refresh();
-  assert.equal(transport.parentElement,$(view==="camera" ? "camera-panel" : "broadcast"));
+  const mount=floating && view!=="broadcast" ? "camera-panel" : "broadcast";
+  assert.equal(transport.parentElement,$(mount),view);
   assert.equal(transport.hidden,false);
 }
+// With the panel closed, a timing page has no transport on show.
+workspace.dataset.view="overview";
+broadcast.refresh();
+assert.equal(transport.parentElement,$("broadcast"));
+workspace.dataset.view="broadcast";
+broadcast.refresh();
 $("bc-back").onclick();
 assert.deepEqual(posts,[{token:732,position_ms:16004,paused:true}]);
 assert.deepEqual(seeks,[]);
@@ -355,19 +364,19 @@ assert.equal($("bc-fit").dataset.screen,"flat");
 assert.equal($("bc-frame").dataset.look,"nineties");
 assert.equal($("bc-frame").dataset.tint,"off");
 fitted=0;
-for(const view of ["overview","map","cards","camera"]){
+for(const view of ["overview","map","cards"]){
   setView(view);
   assert.ok(classes.has("bc-mini"));
   assert.equal($("bc-event-strap").innerHTML,"");
   assert.equal($("history").parentElement,$("map"));
   assert.equal(broadcast.pick(last),last);
 }
-assert.equal(fitted,4);
+assert.equal(fitted,3);
 $("bc-enlarge").onclick();
 assert.equal(workspace.dataset.view,"broadcast");
 assert.equal($("history").parentElement,$("broadcast"));
 assert.ok(!classes.has("bc-mini"));
-assert.equal(fitted,5);
+assert.equal(fitted,4);
 last.rows=[{pos:1,plid:5,name:"<Driver>",name_runs:[[2,"<Driver>"]],last_ms:71220,fastest:true,best_ms:71220}];
 $("bc-on-air-toggle").checked=true;
 last.session.on_air=5;

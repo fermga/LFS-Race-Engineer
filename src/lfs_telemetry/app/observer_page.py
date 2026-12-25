@@ -219,11 +219,27 @@ PAGE = (
   #map { grid-area: 1 / 2; container: map / size; }
   #detail { grid-area: 2 / 1; container: board / inline-size; padding: 12px; }
   #driver { grid-area: 2 / 2; }
-  /* LFS camera controls use their own view. The map keeps its own target. */
-  main[data-view=camera] { grid-template-columns: clamp(396px,39vw,580px) minmax(0,1fr); }
-  main[data-view=camera] :is(#timing,#driver), main:not([data-view=camera]) #camera-panel { display: none; }
-  #camera-panel { grid-area: 1 / 1; align-self: start; max-height: 100%;
+  /* LFS camera controls float over the page in use, opened from the header.
+     The Monitor docks the same panel. The map keeps its own target. */
+  main:not([data-director]) #camera-panel { display: none; }
+  #camera-panel { align-self: start; max-height: 100%;
     container: camera / inline-size; overflow-y: auto; }
+  main[data-director]:not([data-view=broadcast],[data-fullscreen]) #camera-panel:not([hidden]) {
+    display: block; position: fixed; z-index: 11; right: 14px; top: 112px;
+    width: min(430px,calc(100vw - 28px)); max-height: calc(100dvh - 126px);
+    box-shadow: 0 12px 36px #000c; }
+  main[data-director]:not([data-view=broadcast],[data-fullscreen]) #camera-panel h2 {
+    cursor: grab; touch-action: none; user-select: none; }
+  /* On a phone it is a sheet along the lower edge, wherever it was left. */
+  @media (max-width: 700px) {
+    main[data-director]:not([data-view=broadcast],[data-fullscreen]) #camera-panel:not([hidden]) {
+      left: 0 !important; right: 0 !important; top: auto !important; bottom: 0;
+      width: auto; max-height: 64dvh; border-radius: 14px 14px 0 0; }
+  }
+  #view-lfs { color: var(--me); }
+  #view-lfs[aria-pressed=true] { border-color: var(--accent); background: var(--active); color: var(--accent); }
+  /* The Monitor has its own button for the same panel. */
+  body:has(main[data-view=broadcast]) #view-lfs { display: none; }
   #camera-panel h2 { padding-block: 9px; }
   #camera-panel button, #camera-driver { border: 1px solid var(--outline); border-radius: 6px;
     background: var(--tile); color: var(--text); font: 600 14px var(--font); padding: 6px 9px;
@@ -869,7 +885,6 @@ PAGE = (
     header { gap: 4px 6px; }
     .state { letter-spacing: .01em; }
     .record { font-size: 12px; gap: 5px; }
-    #views #view-lfs { flex: 1.3; }
     .camera-alert { padding-block: 6px; }
     #camera-panel #camera-views button { padding-inline: 2px; }
     .camera-pick { gap: 6px; }
@@ -917,8 +932,6 @@ PAGE = (
   }
   /* In landscape, keep the full alert list reachable beside the controls. */
   @media (min-width: 520px) and (max-width: 1000px) and (max-height: 480px) {
-    body:has(main[data-view=camera]) header { padding-block: 4px; gap: 3px 8px; }
-    body:has(main[data-view=camera]) .session { flex-basis: auto; gap: 8px; }
     #camera-panel { flex: 1; overflow-y: auto; }
     @container camera (width >= 480px) {
       .camera-body { display: grid; flex: 1; min-height: min-content; gap: 4px 8px;
@@ -1058,13 +1071,13 @@ __OBSERVER_STYLE__
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="m3 10 7 2 2 9 2-9 7-2"/></svg>
       <span id="view-driver"></span>
     </button>
-    <button type="button" data-view="camera" aria-pressed="false" aria-controls="camera-panel" id="view-lfs" hidden disabled>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="13" height="14" rx="2"/><path d="M15 10l7-4v12l-7-4z"/></svg>
-      <span id="camera-tab"></span>
-    </button>
   </nav>
   <span class="state" id="state" role="status"></span>
 __BROADCAST_LAUNCHER__
+  <button type="button" aria-pressed="false" aria-controls="camera-panel" id="view-lfs" hidden disabled>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="13" height="14" rx="2"/><path d="M15 10l7-4v12l-7-4z"/></svg>
+    <span id="camera-tab"></span>
+  </button>
   <button type="button" id="remote-leave" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg>
     <span id="remote-label"></span>
@@ -1883,7 +1896,7 @@ function drawBoard(state) {
   // Resolve identities above even while hidden. Repaint only the panels
   // visible in this layout, keeping a pending map selection for the table.
   const view = workspace?.dataset.view;
-  if (view === "driver" || view === "camera" || workspace?.dataset.fullscreen) return;
+  if (view === "driver" || workspace?.dataset.fullscreen) return;
   if (view === "broadcast" && workspace.classList.contains("bc-controls")) return;
   if (!workspace || view === "overview" || view === "cards") syncComparison(state, picked);
   if (workspace && compactScreen() && view !== "overview" && view !== "broadcast") return;
@@ -3445,13 +3458,45 @@ function cameraControls(send) {
     updateDisabled(button,!action);
     actions.set(button, action ? JSON.stringify(action) : null);
   }
+  // The floating panel moves by its heading and comes back where it was left.
+  let grip = null;
+  function place(x, y) {
+    const style = panel.style;
+    style.left = Math.max(0,Math.min(innerWidth - (panel.offsetWidth || 0),x)) + "px";
+    style.top = Math.max(0,Math.min(innerHeight - 48,y)) + "px";
+    style.right = "auto";
+  }
+  function float(open) {
+    if (!workspace) return;
+    if (open) {
+      workspace.dataset.director = "open";
+      let spot = null;
+      try { spot = JSON.parse(localStorage.getItem("observer-director")); } catch { /* private mode */ }
+      if (Array.isArray(spot) && spot.every(Number.isFinite)) place(...spot);
+    } else delete workspace.dataset.director;
+    pressed(tab,!!open);
+  }
+  tab.onclick = () => float(!workspace?.dataset.director);
   // Standings and Auto can change between pressing a control and releasing it.
   function remember(e) {
     const button = e.target.closest("button");
     held = {button,body:actions.get(button)};
+    if (button || !workspace?.dataset.director || !e.target.closest("h2")) return;
+    const box = panel.getBoundingClientRect();
+    grip = {id:e.pointerId,x:e.clientX - box.left,y:e.clientY - box.top};
+    panel.setPointerCapture?.(e.pointerId);
   }
   panel.addEventListener("pointerdown",remember);
-  panel.addEventListener("pointercancel",() => { held = null; });
+  panel.addEventListener("pointermove",e => {
+    if (grip?.id === e.pointerId) place(e.clientX - grip.x,e.clientY - grip.y);
+  });
+  panel.addEventListener("pointerup",e => {
+    if (grip?.id !== e.pointerId) return;
+    grip = null;
+    const spot = [parseFloat(panel.style.left),parseFloat(panel.style.top)];
+    try { localStorage.setItem("observer-director",JSON.stringify(spot)); } catch { /* private mode */ }
+  });
+  panel.addEventListener("pointercancel",() => { held = grip = null; });
   panel.addEventListener("keydown",e => {
     if ((e.key !== " " && e.key !== "Enter") || !e.target.closest("button")) return;
     if (e.repeat) e.preventDefault();
@@ -3484,7 +3529,7 @@ function cameraControls(send) {
   function close() {
     disable();
     tab.hidden = tab.disabled = panel.hidden = true;
-    if (workspace?.dataset.view === "camera") setView("overview");
+    float(false);
   }
   function render({director:d,rows}, changed) {
     tab.hidden = tab.disabled = panel.hidden = false;

@@ -1685,6 +1685,12 @@ un ospite via Internet usa
    **Apri comandi locali**. Per un operatore sulla LAN usa
    **Copia link di controllo** e mantieni privato il link.
 
+Il pulsante **Telecamera LFS** si trova in alto nella pagina. Apre i
+comandi in un pannello sopra la pagina in uso. Trascina il pannello dal
+titolo e si riaprirà dove l’hai lasciato. Su un telefono si apre lungo il
+bordo inferiore. **Monitor** aggancia lo stesso pannello con il proprio
+pulsante.
+
 Chiunque abbia il link di controllo può aprire **Telecamera LFS** nel browser e
 usare i [comandi della telecamera spettatore](#109-telecamera-dello-spettatore),
 incluse le quattro viste, ↑ e ↓ in classifica, **Guarda**, **Auto** e
@@ -1928,7 +1934,7 @@ temporanea. Anche senza questa funzione puoi guardare in diretta.
 modificare LFS. Con
 [l’accesso da operatore locale](#condividere-il-controllo-della-telecamera), la
 barra temporale e il pulsante di pausa controllano il replay in esecuzione in
-LFS. Vale anche per la scheda **Telecamera LFS** dell’operatore sulla LAN. Per i
+LFS. Vale anche per il pannello **Telecamera LFS** dell’operatore sulla LAN. Per i
 replay non esiste una memoria separata di tre minuti.
 
 In **Monitor**, fai clic sul tempo (↶) di un evento in **Azioni** per

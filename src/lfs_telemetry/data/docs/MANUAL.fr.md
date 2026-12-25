@@ -1738,6 +1738,12 @@ votre réseau local. Pour un invité sur Internet, utilisez
    **Ouvrir les commandes locales**. Pour un opérateur sur le réseau
    local, utilisez **Copier le lien de contrôle** et gardez le lien privé.
 
+Le bouton **Caméra LFS** se trouve en haut de la page. Il ouvre les
+commandes dans un panneau au-dessus de la page affichée. Faites glisser le
+panneau par son titre. Il se rouvrira au même endroit. Sur un téléphone,
+il s’ouvre le long du bord inférieur. **Moniteur** ancre le même panneau
+avec son propre bouton.
+
 Toute personne disposant du lien de contrôle peut ouvrir **Caméra LFS**
 dans le navigateur et utiliser les [commandes de caméra spectateur](#109-caméra-spectateur),
 y compris les quatre vues, les flèches ↑ et ↓ dans le classement, **Voir**,
@@ -2002,7 +2008,7 @@ disponible.
 *Replay multijoueur (MPR).* Le lien habituel permet de regarder sans agir
 sur LFS. Avec [l’accès local aux commandes](#partager-les-commandes-de-caméra),
 la barre de lecture et le bouton de pause agissent sur le replay en cours
-dans LFS. Cela vaut aussi pour l’onglet **Caméra LFS** de l’opérateur sur
+dans LFS. Cela vaut aussi pour le panneau **Caméra LFS** de l’opérateur sur
 le réseau local. Les replays n’ont pas de mémoire tampon de trois minutes
 distincte.
 

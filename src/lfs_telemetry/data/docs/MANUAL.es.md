@@ -1720,6 +1720,12 @@ un invitado por Internet, usa el [permiso específico de Studio](#compartir-por-
    Para un operador de tu red local, usa **Copiar enlace de control** y mantén
    el enlace en privado.
 
+El botón **Cámara de LFS** está en la parte superior de la página. Abre
+los mandos en un panel sobre la página que estés usando. Arrastra el panel
+por su título y volverá a abrirse donde lo dejaste. En un móvil se abre
+junto al borde inferior. **Monitor** acopla el mismo panel con su propio
+botón.
+
 Quien tenga el enlace de control puede abrir **Cámara de LFS** en el
 navegador y usar los [mandos de la cámara de espectador](#109-cámara-de-espectador),
 incluidas las cuatro vistas, las flechas ↑ y ↓ para moverse por la
@@ -1973,7 +1979,7 @@ de vídeo se reinicia al cambiar de sesión. Sin búfer puedes ver el directo.
 *Repetición multijugador (MPR).* El enlace normal permite mirar sin
 mover LFS. Con [permiso de operador local](#compartir-el-control-de-la-cámara),
 la línea de tiempo y la pausa actúan sobre la repetición abierta
-en LFS. También lo hacen desde la pestaña **Cámara de LFS**
+en LFS. También lo hacen desde el panel **Cámara de LFS**
 del operador de tu red local. En una MPR no hay un búfer aparte de tres minutos.
 
 En **Monitor**, pulsa la marca de tiempo (↶) de una entrada de

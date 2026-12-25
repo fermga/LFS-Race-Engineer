@@ -1,5 +1,7 @@
 """Exercise the optional camera view without connecting to a browser or LFS."""
 
+import re
+
 from tests.test_observer_server import _DRIVER_DOM, _run_page_script
 
 
@@ -152,6 +154,95 @@ const controls = cameraControls((body,canSend) => {
 });
 """
 )
+
+
+def test_camera_panel_floats_over_the_page_in_use_and_has_no_tab_of_its_own():
+    from lfs_telemetry.app.observer_page import PAGE
+
+    # The header has a button for the panel, next to the Monitor's. The tab bar has none.
+    tabs = PAGE.split('<nav id="views"', 1)[1].split("</nav>", 1)[0]
+    assert 'data-view="camera"' not in PAGE and "view-lfs" not in tabs
+    assert re.findall(r'data-view="(\w+)"', tabs) == ["overview", "cards", "map", "driver"]
+    header = PAGE.split("</nav>", 1)[1].split('id="remote-leave"', 1)[0]
+    assert header.index('id="view-broadcast"') < header.index('id="view-lfs"')
+    assert 'aria-controls="camera-panel" id="view-lfs" hidden disabled>' in header
+    # Closed by default. Open, it floats over any timing page. The Monitor docks it instead.
+    assert "main:not([data-director]) #camera-panel { display: none; }" in PAGE
+    floating = "main[data-director]:not([data-view=broadcast],[data-fullscreen]) #camera-panel"
+    assert floating + ":not([hidden]) {\n    display: block; position: fixed;" in PAGE
+    assert "body:has(main[data-view=broadcast]) #view-lfs { display: none; }" in PAGE
+    # On a phone it is a sheet along the lower edge.
+    sheet = PAGE.split("@media (max-width: 700px) {\n    " + floating, 1)[1].split("}", 1)[0]
+    assert "bottom: 0;" in sheet and "top: auto !important;" in sheet
+    assert "data-view=camera" not in PAGE
+
+    _run_page_script(
+        _CAMERA_DOM
+        + r"""
+const stored = {};
+global.localStorage = {getItem:key=>stored[key] ?? null, setItem:(key,value)=>{stored[key]=value;}};
+global.innerWidth = 1280; global.innerHeight = 800;
+workspace = $("main");
+const tab = $("view-lfs"), panel = $("camera-panel");
+Object.assign(panel,{offsetWidth:400,getBoundingClientRect:()=>({left:250,top:150}),
+  setPointerCapture(){},querySelectorAll:()=>[]});
+const director = {allowed:true,token:7,leader:1,target:1,view:2,suggestions:[]};
+const rows = [{plid:1,name:"A"},{plid:2,name:"B"}];
+controls.render({director,rows},false);
+assert.ok(!tab.hidden && !panel.hidden && !("director" in workspace.dataset));
+
+// The button opens the panel over the page in use and closes it again.
+workspace.dataset.view = "map";
+tab.onclick();
+assert.equal(workspace.dataset.director,"open");
+assert.equal(workspace.dataset.view,"map");
+assert.equal(tab.getAttribute("aria-pressed"),"true");
+assert.equal(panel.style.left,undefined);
+tab.onclick();
+assert.ok(!("director" in workspace.dataset));
+assert.equal(tab.getAttribute("aria-pressed"),"false");
+
+// It moves by its heading, never by a control, and stays inside the window.
+tab.onclick();
+const press = (heading,control) => ({pointerId:4,clientX:300,clientY:200,
+  target:{closest:selector => selector === "button" ? control : selector === "h2" ? heading : null}});
+listeners.pointerdown(press(null,null));
+listeners.pointermove({pointerId:4,clientX:500,clientY:400});
+assert.equal(panel.style.left,undefined);
+listeners.pointerdown(press({},{}));
+listeners.pointermove({pointerId:4,clientX:500,clientY:400});
+assert.equal(panel.style.left,undefined);
+listeners.pointerdown(press({},null));
+listeners.pointermove({pointerId:9,clientX:900,clientY:700});
+assert.equal(panel.style.left,undefined);
+listeners.pointermove({pointerId:4,clientX:500,clientY:400});
+assert.deepEqual([panel.style.left,panel.style.top,panel.style.right],["450px","350px","auto"]);
+listeners.pointermove({pointerId:4,clientX:5000,clientY:5000});
+assert.deepEqual([panel.style.left,panel.style.top],["880px","752px"]);
+listeners.pointermove({pointerId:4,clientX:0,clientY:0});
+assert.deepEqual([panel.style.left,panel.style.top],["0px","0px"]);
+listeners.pointermove({pointerId:4,clientX:640,clientY:260});
+listeners.pointerup({pointerId:4});
+assert.deepEqual(JSON.parse(stored["observer-director"]),[590,210]);
+listeners.pointermove({pointerId:4,clientX:100,clientY:100});
+assert.equal(panel.style.left,"590px");
+
+// Without the permission the button and the panel go, and with them the open state.
+controls.close();
+assert.ok(tab.hidden && tab.disabled && panel.hidden && !("director" in workspace.dataset));
+assert.equal(tab.getAttribute("aria-pressed"),"false");
+// Back again, it opens where it was left.
+panel.style.left = panel.style.top = "";
+controls.render({director,rows},false);
+tab.onclick();
+assert.deepEqual([panel.style.left,panel.style.top],["590px","210px"]);
+// A place that cannot be read is ignored.
+stored["observer-director"] = "[1,null]";
+panel.style.left = "";
+tab.onclick(); tab.onclick();
+assert.equal(panel.style.left,"");
+"""
+    )
 
 
 def test_camera_selector_never_redirects_a_pending_choice_to_the_next_driver():

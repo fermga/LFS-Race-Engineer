@@ -1710,6 +1710,12 @@ Netz. Für einen Internetgast nutze die [eigene Berechtigung in Studio](#freigab
    öffnen**. Für eine Bedienung im LAN wähle **Steuerungslink kopieren**
    und behandle den Link vertraulich.
 
+Die Schaltfläche **LFS-Kamera** befindet sich oben auf der Seite. Sie
+öffnet die Bedienelemente als Feld über der aktuellen Seite. Ziehe das Feld
+an seinem Titel. Es öffnet sich später wieder an derselben Stelle. Auf dem
+Smartphone erscheint es am unteren Rand. **Monitor** dockt dasselbe Feld mit
+seiner eigenen Schaltfläche an.
+
 Wer den Link hat, kann im Browser **LFS-Kamera** öffnen und die
 [Kamerasteuerung für Zuschauer](#109-zuschauerkamera) nutzen, einschließlich
 der vier Ansichten, ↑ und ↓ im Klassement, **Ansehen**, **Auto** und
@@ -1948,7 +1954,7 @@ kannst du weiterhin live zuschauen.
 *Mehrspieler-Wiederholung (MPR).* Über den normalen Link schaust du zu,
 ohne LFS zu beeinflussen. Mit [lokaler Steuerungsberechtigung](#kamerasteuerung-freigeben)
 steuern Zeitleiste und Pausentaste die in LFS laufende Wiederholung.
-Das gilt auch für den Tab **LFS-Kamera** bei Bedienung im LAN. Für
+Das gilt auch für das Feld **LFS-Kamera** bei Bedienung im LAN. Für
 Wiederholungen gibt es keinen getrennten Drei-Minuten-Puffer.
 
 Klicke im Tab **Monitor** unter **Aktionen** auf die Zeitangabe (↶).

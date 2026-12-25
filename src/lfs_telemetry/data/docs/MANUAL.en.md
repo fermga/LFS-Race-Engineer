@@ -1605,6 +1605,11 @@ For an Internet guest, use the [separate permission in Studio](#sharing-over-the
    off by default. Click **Open local controls** on this PC. For a
    camera operator on your LAN, use **Copy control link** and keep the link private.
 
+The **LFS camera** button is at the top of the page. It opens the
+controls as a panel over the page in use. Drag the panel by its title
+and it returns where you left it. On a phone it opens along the lower
+edge. **Monitor** docks the same panel with its own button.
+
 Anyone with the control link can open **LFS camera** in the browser
 and use the [spectator camera controls](#109-spectator-camera),
 including the four views, ↑ and ↓ in the standings, **Watch**, **Auto**
@@ -1833,7 +1838,7 @@ starts a fresh buffer. Without buffering support you can still watch live.
 *Multiplayer replay (MPR).* The normal link lets you watch without
 changing LFS. With [local operator access](#sharing-camera-control), the
 timeline and pause button control the replay running in LFS. This
-also applies to the LAN operator's **LFS camera** tab. There is no
+also applies to the LAN operator's **LFS camera** panel. There is no
 separate three-minute buffer for replays.
 
 In **Monitor**, click an event’s timestamp (↶) in **Actions** to watch

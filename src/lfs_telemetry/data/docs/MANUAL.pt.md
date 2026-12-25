@@ -1674,6 +1674,11 @@ convidado pela Internet, use a
    desativada. Neste PC, clique em **Abrir controlos locais**. Para um operador
    da rede local, use **Copiar link de controlo** e mantenha o link em privado.
 
+O botão **Câmara do LFS** está no topo da página. Abre os comandos num
+painel sobre a página em uso. Arraste o painel pelo título e ele voltará a
+abrir onde o deixou. Num telemóvel abre junto à margem inferior. O
+**Monitor** acopla o mesmo painel com o seu próprio botão.
+
 Quem tiver o link de controlo pode abrir **Câmara do LFS** no navegador e usar os
 [controlos da câmara de espectador](#109-câmara-de-espectador), incluindo as
 quatro vistas, as setas ↑ e ↓ para percorrer a classificação, **Ver**, **Auto** e
@@ -1910,7 +1915,7 @@ sem memória temporária, pode ver o direto.
 *Repetição multijogador (MPR).* O link normal permite assistir sem interferir no
 LFS. Com [autorização de operador local](#partilhar-o-controlo-da-câmara), a
 linha temporal e a pausa atuam sobre a repetição aberta no LFS. O mesmo acontece
-a partir do separador **Câmara do LFS** do operador da sua rede local. Numa MPR
+a partir do painel **Câmara do LFS** do operador da sua rede local. Numa MPR
 não existe uma memória temporária independente de três minutos.
 
 Em **Monitor**, clique na indicação de tempo (↶) em **Ações**.
