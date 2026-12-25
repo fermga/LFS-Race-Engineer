@@ -5,6 +5,14 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- **Grip** now shows the four tyres from above in place of four percentages.
+  Each one empties as it loses grip, in the green, yellow, orange and red it
+  had before. A tyre that locks, spins or slides lights up whole with its
+  sign, so you can see it with your eyes on the road. Signs stay for at least
+  half a second, because most lock-ups last less than a tenth. A lock-up is
+  now a black padlock on dark red instead of fuchsia. A slide is light blue,
+  because a whole tyre in turquoise passed for a green one. Observer uses the
+  same colours.
 - Two new overlay layers show revs and speed on round dials, like the
   instruments of the cars. The needle turns clockwise and the exact figure is
   below it. On **Rev counter**, yellow and red start where they do on the

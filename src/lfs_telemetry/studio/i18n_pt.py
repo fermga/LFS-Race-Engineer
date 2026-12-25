@@ -1296,7 +1296,7 @@ PT: dict[str, str] = {
     "Speed in km/h on a round dial with a needle, as in the car, and as a figure": "Velocidade em km/h num mostrador com ponteiro, como no carro, e também em algarismos",
     "Fuel left in the tank": "Combustível no depósito",
     "Beside the pump, the laps the fuel lasts. In a race, beside the chequered flag, the laps of fuel left over at the finish.": "Junto à bomba, a autonomia em voltas. Em corrida, junto à bandeira de xadrez, as voltas de combustível que sobram na meta.",
-    "Remaining grip at each wheel. The side lights identify the type of slip.": "Aderência disponível por roda. As luzes laterais identificam o tipo de deslizamento.",
+    "Each tyre empties as it loses grip. It lights up with a sign when it locks, spins or slides.": "Cada pneu esvazia-se à medida que perde aderência. Acende-se com um símbolo quando bloqueia, patina ou desliza.",
     "Braking, acceleration and cornering, as a dot on a dial": "Travagem, aceleração e curvas representadas por um ponto num mostrador",
     "Two lamps, blue on the left and yellow on the right. Each one lights up while its flag is out.": "Duas luzes avisadoras, azul à esquerda e amarela à direita. Cada uma acende enquanto a sua bandeira estiver ativa.",
     (

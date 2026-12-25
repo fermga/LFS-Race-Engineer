@@ -71,17 +71,19 @@ LED_RECORDING_COLOR = "#e0433a"  # red LED (a capture is recording)
 # * yellow: caution, near the limit;
 # * orange: past the limit;
 # * red: far past it, losing, critical;
-# * blue: the blue flag, and nothing else;
+# * dark blue: the blue flag, and nothing else;
 # * white and grey: neutral (a value, a caption, a car that is far away).
 OVERLAY_GOOD = QColor(120, 230, 140)
 OVERLAY_FASTEST = QColor("#d3a6ff")  # session record, as in Observer
 OVERLAY_CAUTION = QColor(255, 220, 60)
 OVERLAY_PAST = QColor(255, 150, 50)
 OVERLAY_BAD = QColor(255, 80, 80)
-# Tyre event lamps identify the event, independent of grip severity.
-TYRE_LOCK = QColor(255, 48, 168)
-TYRE_SPIN = QColor(255, 255, 255)
-TYRE_SLIDE = QColor(0, 237, 218)
+# What a tyre does past its limit, in the overlay and in Observer. The whole tyre takes the
+# colour, so none may pass for one of its levels: turquoise passed for green. Chosen with
+# tools/colour_palette.py (tools/palettes/grip_layer.json).
+TYRE_LOCK = QColor("#9c0a22")
+TYRE_SPIN = QColor("#ffffff")
+TYRE_SLIDE = QColor("#33bbfd")
 OVERLAY_BLUE_FLAG = QColor(64, 120, 235)
 OVERLAY_DRIVER = QColor(130, 216, 255)  # observed car, also highlighted in Observer
 OVERLAY_TEXT = QColor(240, 240, 246)  # a value

@@ -666,9 +666,9 @@ PAGE = (
     background: var(--bg); color: #8497ac; }
   .event svg { display: block; width: 100%; height: 100%; stroke-width: 2; }
   .event.active { color: #121216; }
-  .event.lock.active { background: #ff30a8; }
+  .event.lock.active { background: #9c0a22; }
   .event.spin.active { background: #ffffff; }
-  .event.slide.active { background: #00edda; }
+  .event.slide.active { background: #33bbfd; }
   #driver.offline #driver-brief { visibility: hidden; }
   #driver.offline .wheel-plan { opacity: .6; }
   @container wheels (max-width: 264px) {
@@ -2151,7 +2151,7 @@ function tone(value, lessIsGood, digits = 1) {
 // The diagram is fixed. Keep the four readouts and the three lamps per corner
 // across frames so a change of speed or position never rebuilds the chassis.
 const WHEEL_CORNERS = "FL FR RL RR".split(" ");
-// Same 24 x 18 drawing space and stroke as tyre_risk.paint_lamp.
+// The same shapes as the signs of the grip layer (tyre_risk.py).
 const TYRE_ICONS = {
   lock: '<path d="M3.5 -2A3.5 4.5 0 0 0 -3.5 -2M0 1.5V3"/>'
     + '<rect x="-5.5" y="-1.5" width="11" height="7.5" rx="1.5"/>',

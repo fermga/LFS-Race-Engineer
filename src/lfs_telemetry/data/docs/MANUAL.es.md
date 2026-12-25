@@ -1020,7 +1020,7 @@ puede quedar solo la distancia.
 | **Velocímetro** | Esfera con aguja, en km/h, y debajo la cifra exacta. Si pasas del final de la escala, la aguja espera ahí y la cifra sigue subiendo. |
 | **Combustible %** | Nivel junto a un surtidor, sobre una tira con marcas cada cuarto de depósito. Amarillo por debajo del 15 % y rojo por debajo del 5 %. |
 | **Vueltas de combustible** | Junto al surtidor, la autonomía según el consumo reciente. Si se puede estimar el combustible al terminar la carrera, debajo aparece el margen en meta, junto a una bandera a cuadros, y su color es el aviso. Ese margen se oculta en la calle de boxes. |
-| **Agarre** | Cuatro porcentajes centrales con tres pilotos en el lado exterior de cada rueda. La sección 10.5 explica los colores y los símbolos. |
+| **Agarre** | Los cuatro neumáticos vistos desde arriba, cada uno en su sitio alrededor del coche. Un neumático se vacía según pierde agarre y se enciende entero con una señal cuando se bloquea, patina o desliza. La sección 10.5 explica los colores y las señales. |
 | **Medidor de g** | El punto combina la aceleración longitudinal y la lateral. Cada anillo representa medio g. El punto es verde por debajo de 0,5 g, amarillo desde 0,5 g y naranja desde 1 g. Si llega al borde, la cifra sigue indicando el total. |
 
 **Carrera**
@@ -1097,30 +1097,30 @@ no afecta al visor de RV.
 
 ### 10.5. Leer el agarre de cada rueda
 
-La fila superior corresponde al eje delantero (`FL` y `FR`) y la
-inferior al trasero (`RL` y `RR`). La izquierda y la derecha coinciden
-con los lados del coche. El porcentaje estima qué parte de la huella
-del neumático aún se adhiere a la pista a partir de la fracción que
-desliza en LFS. Se suaviza para facilitar la lectura. Un `0 %` puede
-aparecer incluso cuando la goma genera mucha fuerza. Un guion indica
-que falta una lectura válida o que la rueda está descargada.
+Los cuatro neumáticos se ven desde arriba, cada uno en su sitio alrededor
+del coche. Los dos de arriba son los delanteros (`FL` y `FR`) y los dos de
+abajo, los traseros (`RL` y `RR`). La izquierda y la derecha coinciden con
+los lados del coche. Un neumático está tan lleno como la parte de su huella
+que aún se adhiere a la pista, según la fracción que desliza en LFS. El
+nivel se suaviza para facilitar la lectura. Un neumático vacío puede seguir
+generando mucha fuerza.
 
-El color depende del porcentaje que ves en cada rueda. Es verde del
-31 al 100 %, amarillo del 16 al 30 %, naranja del 1 al 15 %
-y rojo al 0 %. Los pilotos exteriores indican por separado lo que
-le ocurre a esa rueda. Por ejemplo, un bloqueo breve puede encender el
-candado mientras la cifra sigue verde.
+El color depende del nivel. Es verde del 31 al 100 %, amarillo del 16 al
+30 %, naranja del 1 al 15 % y rojo al 0 %. Un neumático gris y vacío está
+descargado o no tiene lectura. Cuando un neumático se bloquea, patina o
+desliza, se enciende entero con el color de su señal.
 
-| Posición | Símbolo y color | Interpretación |
-| --- | --- | --- |
-| Arriba | Candado fucsia | Bloqueo. La rueda gira demasiado despacio para la velocidad del coche. |
-| Centro | Flecha circular blanca | Patinaje. La rueda gira demasiado deprisa. |
-| Abajo | Doble flecha turquesa | Deslizamiento lateral. La rueda se desplaza de lado respecto a su orientación. |
+| Señal y color | Interpretación |
+| --- | --- |
+| Candado sobre rojo oscuro | Bloqueo. La rueda gira demasiado despacio para la velocidad del coche. |
+| Flecha circular sobre blanco | Patinaje. La rueda gira demasiado deprisa. |
+| Doble flecha sobre azul claro | Deslizamiento lateral. La rueda se desplaza de lado respecto a su orientación. |
 
-Pueden encenderse varios pilotos a la vez. Permanecen encendidos unas
-décimas para que veas sucesos breves. El amarillo por sí solo puede
-corresponder a una curva bien aprovechada. Si aparece **sin telemetría
-de ruedas**, revisa la configuración de OutSim de la sección 2.
+Si a un neumático le ocurren varias cosas a la vez, las señales se lo
+reparten. Permanecen encendidas al menos medio segundo para que veas
+sucesos breves, y el borde conserva el color del nivel. El amarillo por sí
+solo puede corresponder a una curva bien aprovechada. Si aparece **sin
+telemetría de ruedas**, revisa la configuración de OutSim de la sección 2.
 
 ### 10.6. Estimar el combustible hasta la meta
 
@@ -2297,9 +2297,9 @@ mejor vuelta.
   panel del piloto y quedan fuera del mapa. **Δ en meta °C** compara las
   lecturas de los dos últimos pasos consecutivos por meta. Un guion
   indica que falta el dato. Cada rueda usa los mismos símbolos que el
-  overlay. De izquierda a derecha, el candado sobre fondo rosa indica
+  overlay. De izquierda a derecha, el candado sobre rojo oscuro indica
   bloqueo, la flecha circular sobre blanco indica patinaje y la flecha
-  horizontal doble sobre turquesa indica deslizamiento lateral. Pueden
+  horizontal doble sobre azul claro indica deslizamiento lateral. Pueden
   encenderse varios a la vez. Cada uno sigue encendido alrededor de un
   segundo tras la última detección.
 
@@ -2481,7 +2481,7 @@ pista, destaca dónde se gana o pierde tiempo. Recuerda tu elección y usa
 | **Tiempo ganado / perdido** | El verde indica ganancia local, el rojo pérdida y el gris un ritmo similar. Elige otra vuelta para compararla con la referencia. Ambas necesitan posición en pista. |
 | **Velocidad** | El azul oscuro indica menos velocidad y los tonos claros más velocidad. Comprueba los km/h en la escala. |
 | **Acelerador / freno** | Verde al acelerar, rojo al frenar y gris con los pedales sueltos. La intensidad indica cuánto se pisa. Si coinciden, se representa el pedal más pisado en el tramo. |
-| **Estado de los neumáticos** | Cada tramo toma el peor estado de las cuatro ruedas. El verde indica margen de agarre, el amarillo cercanía al límite, el naranja que se ha superado y el rojo que se ha sobrepasado ampliamente. En el [panel de agarre](#105-leer-el-agarre-de-cada-rueda) el color depende del porcentaje mostrado, por lo que puede diferir en el mismo tramo. |
+| **Estado de los neumáticos** | Cada tramo toma el peor estado de las cuatro ruedas. El verde indica margen de agarre, el amarillo cercanía al límite, el naranja que se ha superado y el rojo que se ha sobrepasado ampliamente. En el [panel de agarre](#105-leer-el-agarre-de-cada-rueda) el color depende del nivel de cada neumático, por lo que puede diferir en el mismo tramo. |
 
 En los modos por dato, la vuelta destacada se dibuja en color y las
 demás con líneas grises finas. La diferencia de tiempo se suaviza sobre

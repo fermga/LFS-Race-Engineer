@@ -265,3 +265,37 @@ def test_a_palette_file_that_cannot_be_used_is_reported(tool, tmp_path, capsys, 
 def test_a_missing_palette_file_is_reported(tool, tmp_path, capsys):
     assert tool.main([str(tmp_path / "nowhere.json")]) == 1
     assert "error: cannot use" in capsys.readouterr().err
+
+
+def test_a_lit_tyre_is_not_taken_for_a_full_or_an_empty_one(tool):
+    """The whole tyre takes the colour of its sign, beside three others that show a level."""
+    from lfs_telemetry.studio import theme
+    from lfs_telemetry.studio.widgets.live_modules import tyre_risk
+
+    recipe = tool.parse(json.loads((RECIPE.parent / "grip_layer.json").read_text(encoding="utf-8")))
+    levels = {"good": "GOOD", "near": "CAUTION", "past": "PAST", "far": "BAD", "absent": "ABSENT"}
+    in_use = {name: getattr(theme, f"OVERLAY_{key}").name() for name, key in levels.items()}
+    in_use |= {
+        name: colour.name()
+        for name, colour in zip(tyre_risk.LIGHTS, tyre_risk.LIGHT_COLORS, strict=True)
+    }
+    assert recipe.colours == in_use
+    assert recipe.surface == theme.OVERLAY_INK.name()
+    for name, box in recipe.ranges.items():
+        assert tool.inside(recipe.colours[name], box), name
+    signs = [in_use[name] for name in tyre_risk.LIGHTS]
+    assert min(tool.contrast(sign, recipe.surface) for sign in signs) >= recipe.floor
+    totals = tool.score(recipe, in_use)
+    assert round(totals["views"], 1) >= tool.NORMAL_FLOOR
+    assert totals["views_weak"] >= tool.WEAK_FLOOR
+    # Turquoise, the slide when it was a small lamp, passed for a tyre full of grip.
+    assert tool.distance("#00edda", in_use["good"]) < 10
+    # The red of a lock-up is a dark one. An empty tyre has its outline in the bright red.
+    assert tool.distance(in_use["lock"], in_use["far"]) > 20
+
+
+def test_observer_lights_the_same_colours_as_the_overlay():
+    from lfs_telemetry.studio.widgets.live_modules import tyre_risk
+
+    for sign, colour in zip(tyre_risk.LIGHTS, tyre_risk.LIGHT_COLORS, strict=True):
+        assert f".event.{sign}.active {{ background: {colour.name()}; }}" in PAGE

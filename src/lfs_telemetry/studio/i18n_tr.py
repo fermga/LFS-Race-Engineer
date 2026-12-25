@@ -1232,7 +1232,7 @@ TR: dict[str, str] = {
     "Speed in km/h on a round dial with a needle, as in the car, and as a figure": "km/h cinsinden hız, araçtaki gibi ibreli yuvarlak bir kadranda ve ayrıca rakamla",
     "Fuel left in the tank": "Depoda kalan yakıt",
     "Beside the pump, the laps the fuel lasts. In a race, beside the chequered flag, the laps of fuel left over at the finish.": "Pompanın yanında yakıtın yeteceği tur sayısı. Yarışta, damalı bayrağın yanında bitişte artacak yakıtın tur karşılığı.",
-    "Remaining grip at each wheel. The side lights identify the type of slip.": "Her tekerlekte kalan tutuş. Yan ışıklar kaymanın türünü gösterir.",
+    "Each tyre empties as it loses grip. It lights up with a sign when it locks, spins or slides.": "Her lastik, tutuşu azaldıkça boşalır. Kilitlendiğinde, patinaj yaptığında veya kaydığında bir simgeyle yanar.",
     "Braking, acceleration and cornering, as a dot on a dial": "Frenleme, hızlanma ve viraj alma; kadran üzerinde bir nokta olarak",
     "Two lamps, blue on the left and yellow on the right. Each one lights up while its flag is out.": "Solda mavi, sağda sarı iki ikaz lambası. Her biri, bayrağı etkin olduğu sürece yanar.",
     "Always shows the pit speed limit. In the pit lane or with the limiter on, it also shows your speed and the difference.": "Pit hız sınırını her zaman gösterir. Pit yolunda veya sınırlayıcı açıkken hızınızı ve farkı da gösterir.",

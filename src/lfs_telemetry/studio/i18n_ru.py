@@ -2161,7 +2161,7 @@ RU: dict[str, str] = {
     "Speed in km/h on a round dial with a needle, as in the car, and as a figure": "Скорость в км/ч на круглой шкале со стрелкой, как в машине, и цифрами",
     "Fuel left in the tank": "Остаток топлива в баке",
     "Beside the pump, the laps the fuel lasts. In a race, beside the chequered flag, the laps of fuel left over at the finish.": "Рядом с колонкой — на сколько кругов хватит топлива. В гонке рядом с клетчатым флагом — сколько кругов топлива останется на финише.",
-    "Remaining grip at each wheel. The side lights identify the type of slip.": "Запас сцепления на каждом колесе. Боковые индикаторы показывают тип скольжения.",
+    "Each tyre empties as it loses grip. It lights up with a sign when it locks, spins or slides.": "Каждая шина пустеет по мере потери сцепления. При блокировке, пробуксовке или скольжении она загорается со своим значком.",
     "Braking, acceleration and cornering, as a dot on a dial": "Торможение, разгон и прохождение поворотов в виде точки на шкале",
     "Two lamps, blue on the left and yellow on the right. Each one lights up while its flag is out.": "Две контрольные лампы: синяя слева, жёлтая справа. Каждая горит, пока действует её флаг.",
     (

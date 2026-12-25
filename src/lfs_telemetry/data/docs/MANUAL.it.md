@@ -999,7 +999,7 @@ velocità. A velocità molto basse potresti vedere solo la distanza.
 | **Tachimetro** | Quadrante con lancetta in km/h, con il valore esatto sotto. Oltre la fine della scala la lancetta resta ferma lì e il numero continua a salire. |
 | **Carburante %** | Livello del carburante accanto a una pompa, sopra una striscia con tacche a ogni quarto di serbatoio. Giallo sotto il 15 % e rosso sotto il 5 %. |
 | **Autonomia in giri** | Accanto alla pompa, l’autonomia al ritmo di consumo recente. Quando è disponibile una stima all’arrivo, sotto compare il margine al traguardo, accanto a una bandiera a scacchi, e il suo colore è l’avviso. Il margine scompare in corsia box. |
-| **Aderenza** | Quattro percentuali al centro e tre spie sul lato esterno di ogni ruota. La sezione 10.5 spiega i colori e i simboli. |
+| **Aderenza** | Le quattro gomme viste dall’alto, ognuna al suo posto attorno all’auto. Una gomma si svuota man mano che perde aderenza e si accende per intero con un simbolo quando si blocca, pattina o scivola. La sezione 10.5 spiega i colori e i simboli. |
 | **Misuratore G** | Il punto combina accelerazione longitudinale e laterale. Ogni anello indica mezzo g. Il punto è verde sotto 0,5 g, giallo da 0,5 g e arancione da 1 g. Se raggiunge il bordo, il numero continua a indicare il totale. |
 
 **Gara**
@@ -1075,29 +1075,28 @@ influisce sul visore VR.
 
 ### 10.5. Leggere l’aderenza di ogni ruota
 
-La riga superiore mostra le ruote anteriori (`FL` e `FR`) e quella inferiore le
-posteriori (`RL` e `RR`). Sinistra e destra corrispondono ai lati dell’auto. La
-percentuale stima quanta parte dell’impronta dello pneumatico aderisce ancora
-alla pista, in base alla frazione in slittamento comunicata da LFS. Il valore è
-filtrato per facilitarne la lettura. Una gomma può indicare `0 %` e produrre
-ancora una forza considerevole. Un trattino indica un dato mancante o una ruota
-senza carico.
+Le quattro gomme sono viste dall’alto, ognuna al suo posto attorno all’auto. Le
+due in alto sono le anteriori (`FL` e `FR`) e le due in basso le posteriori (`RL`
+e `RR`). Sinistra e destra corrispondono ai lati dell’auto. Una gomma è piena
+quanto la parte della sua impronta che aderisce ancora alla pista, in base alla
+frazione in slittamento comunicata da LFS. Il livello è filtrato per facilitarne
+la lettura. Una gomma vuota può produrre ancora una forza considerevole.
 
-Il colore di ogni ruota segue la percentuale visualizzata. È verde dal 31 al
-100 %, giallo dal 16 al 30 %, arancione dall’1 al 15 % e rosso allo 0 %. Le spie
-esterne segnalano gli eventi della ruota indipendentemente dal valore. Un breve
-bloccaggio può accendere il lucchetto mentre il numero è ancora verde.
+Il colore segue il livello. È verde dal 31 al 100 %, giallo dal 16 al 30 %,
+arancione dall’1 al 15 % e rosso allo 0 %. Una gomma grigia e vuota è senza carico
+o non ha un dato. Quando una gomma si blocca, pattina o scivola, si accende per
+intero nel colore del suo simbolo.
 
-| Posizione | Simbolo e colore | Significato |
-| --- | --- | --- |
-| In alto | Lucchetto fucsia | Bloccaggio. La ruota gira troppo lentamente rispetto alla velocità dell’auto. |
-| Al centro | Freccia circolare bianca | Pattinamento. La ruota gira troppo velocemente. |
-| In basso | Freccia bidirezionale turchese | Scivolamento laterale. La ruota si muove di lato rispetto al suo orientamento. |
+| Simbolo e colore | Significato |
+| --- | --- |
+| Lucchetto su rosso scuro | Bloccaggio. La ruota gira troppo lentamente rispetto alla velocità dell’auto. |
+| Freccia circolare su bianco | Pattinamento. La ruota gira troppo velocemente. |
+| Freccia bidirezionale su azzurro | Scivolamento laterale. La ruota si muove di lato rispetto al suo orientamento. |
 
-Più spie possono accendersi insieme. Restano accese per alcuni decimi di secondo
-per rendere più visibili gli eventi brevi. Il solo giallo può essere normale in
-una curva ben percorsa. Se vedi **nessun dato ruote**, controlla le impostazioni
-di OutSim nella sezione 2.
+Se una gomma fa più cose insieme, i simboli se la dividono. Restano accesi almeno
+mezzo secondo per rendere più visibili gli eventi brevi, e il contorno mantiene il
+colore del livello. Il solo giallo può essere normale in una curva ben percorsa. Se
+vedi **nessun dato ruote**, controlla le impostazioni di OutSim nella sezione 2.
 
 ### 10.6. Stimare il carburante all’arrivo
 
@@ -2237,9 +2236,9 @@ giro.
   Le temperature compaiono solo nel pannello del pilota, mai sulla mappa del
   circuito. **Δ sul traguardo °C** confronta le ultime due letture consecutive
   sul traguardo. Un trattino indica una lettura non disponibile. Ogni ruota usa
-  gli stessi simboli dell’overlay. Da sinistra a destra, un lucchetto su rosa
+  gli stessi simboli dell’overlay. Da sinistra a destra, un lucchetto su rosso scuro
   segnala il bloccaggio, una freccia circolare su bianco il pattinamento e una
-  doppia freccia orizzontale su turchese lo scivolamento laterale. Possono
+  doppia freccia orizzontale su azzurro lo scivolamento laterale. Possono
   accendersi insieme. Ciascuna spia rimane accesa per circa un secondo
   dall’ultima rilevazione.
 
@@ -2414,7 +2413,7 @@ a **Giro** se i file non contengono i dati necessari.
 | **Tempo guadagnato / perso** | Verde indica un guadagno locale, rosso una perdita e grigio un passo simile. Scegli un altro giro da confrontare con il riferimento. Entrambi devono avere dati di posizione in pista. |
 | **Velocità** | Il blu scuro indica velocità inferiori e le tonalità chiare velocità superiori. Leggi la scala in km/h. |
 | **Acceleratore / freno** | Verde quando acceleri, rosso quando freni e grigio quando procedi per inerzia. L’intensità indica quanto premi il pedale. Se premi entrambi viene mostrato il comando più intenso per quel tratto. |
-| **Stato gomme** | Ogni tratto prende lo stato peggiore fra le quattro gomme. Verde indica aderenza residua, giallo vicinanza al limite, arancione superamento del limite e rosso limite ampiamente superato. L’[indicatore di aderenza in diretta](#105-leggere-laderenza-di-ogni-ruota) sceglie il colore in base alla percentuale visualizzata, quindi lo stesso tratto può apparire diverso. |
+| **Stato gomme** | Ogni tratto prende lo stato peggiore fra le quattro gomme. Verde indica aderenza residua, giallo vicinanza al limite, arancione superamento del limite e rosso limite ampiamente superato. L’[indicatore di aderenza in diretta](#105-leggere-laderenza-di-ogni-ruota) sceglie il colore in base al livello di ogni gomma, quindi lo stesso tratto può apparire diverso. |
 
 Nelle modalità basate sui dati, il giro evidenziato appare a colori e gli altri
 come linee grigie sottili. La variazione del distacco è filtrata su circa 40 m

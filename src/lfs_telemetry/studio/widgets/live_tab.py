@@ -160,7 +160,9 @@ _DESCRIPTIONS: dict[str, str] = {
         "Beside the pump, the laps the fuel lasts. In a race, beside the chequered flag, "
         "the laps of fuel left over at the finish."
     ),
-    "grip": tr_noop("Remaining grip at each wheel. The side lights identify the type of slip."),
+    "grip": tr_noop(
+        "Each tyre empties as it loses grip. It lights up with a sign when it locks, spins or slides."
+    ),
     "gmeter": tr_noop("Braking, acceleration and cornering, as a dot on a dial"),
     "flags": tr_noop(
         "Two lamps, blue on the left and yellow on the right. Each one lights up while its flag is out."

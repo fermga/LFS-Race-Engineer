@@ -1025,7 +1025,7 @@ s’afficher.
 | **Compteur de vitesse** | Cadran à aiguille en km/h, avec la valeur exacte en dessous. Au-delà de la fin de l’échelle, l’aiguille y reste et la valeur continue d’augmenter. |
 | **Carburant %** | Niveau de carburant à côté d’une pompe, au-dessus d’une bande graduée par quart de réservoir. Jaune sous 15 % et rouge sous 5 %. |
 | **Autonomie en tours** | À côté de la pompe, l’autonomie selon votre consommation récente. Quand une estimation à l’arrivée est disponible, la marge apparaît en dessous, à côté d’un drapeau à damier, et sa couleur sert d’alerte. La marge disparaît dans la voie des stands. |
-| **Adhérence** | Quatre pourcentages au centre et trois voyants du côté extérieur de chaque roue. La section 10.5 explique les couleurs et les symboles. |
+| **Adhérence** | Les quatre pneus vus du dessus, chacun à sa place autour de la voiture. Un pneu se vide à mesure qu’il perd de l’adhérence et s’allume en entier avec un symbole quand il se bloque, patine ou glisse. La section 10.5 explique les couleurs et les symboles. |
 | **Accéléromètre** | Le point combine les accélérations longitudinale et latérale. Chaque anneau représente un demi-g. Le point est vert sous 0,5 g, jaune à partir de 0,5 g et orange à partir de 1 g. S’il atteint le bord, le chiffre indique toujours le total. |
 
 **Course**
@@ -1102,29 +1102,30 @@ son fichier `cfg.txt`. Cette limitation du bureau ne concerne pas le casque VR.
 
 ### 10.5. Lire l’adhérence de chaque roue
 
-La rangée du haut représente les roues avant (`FL` et `FR`) et celle du bas les
-roues arrière (`RL` et `RR`). La gauche et la droite correspondent aux côtés de la
-voiture. Le pourcentage estime la part de la surface de contact du pneu qui adhère
-encore à la route à partir de la fraction en glissement signalée par LFS. La
-valeur est lissée pour faciliter la lecture. Un pneu peut afficher `0 %` et
-exercer encore une force importante. Un tiret indique une mesure absente ou une
-roue délestée.
+Les quatre pneus sont vus du dessus, chacun à sa place autour de la voiture. Les
+deux du haut sont les pneus avant (`FL` et `FR`) et les deux du bas les pneus
+arrière (`RL` et `RR`). La gauche et la droite correspondent aux côtés de la
+voiture. Un pneu est rempli selon la part de sa surface de contact qui adhère
+encore à la route, d’après la fraction en glissement signalée par LFS. Le niveau
+est lissé pour faciliter la lecture. Un pneu vide peut encore exercer une force
+importante.
 
-La couleur de chaque roue suit le pourcentage affiché. Elle est verte de 31 à
-100 %, jaune de 16 à 30 %, orange de 1 à 15 % et rouge à 0 %. Les voyants
-extérieurs signalent les événements de la roue indépendamment de ce chiffre. Un
-bref blocage peut allumer le cadenas alors que le chiffre est encore vert.
+La couleur suit le niveau. Elle est verte de 31 à 100 %, jaune de 16 à 30 %,
+orange de 1 à 15 % et rouge à 0 %. Un pneu gris et vide est délesté ou n’a pas de
+mesure. Quand un pneu se bloque, patine ou glisse, il s’allume en entier dans la
+couleur de son symbole.
 
-| Position | Symbole et couleur | Signification |
-| --- | --- | --- |
-| Haut | Cadenas fuchsia | Blocage. La roue tourne trop lentement par rapport à la vitesse de la voiture. |
-| Milieu | Flèche circulaire blanche | Patinage. La roue tourne trop vite. |
-| Bas | Flèche turquoise à double sens | Glissement latéral. La roue se déplace latéralement par rapport à son orientation. |
+| Symbole et couleur | Signification |
+| --- | --- |
+| Cadenas sur fond rouge foncé | Blocage. La roue tourne trop lentement par rapport à la vitesse de la voiture. |
+| Flèche circulaire sur fond blanc | Patinage. La roue tourne trop vite. |
+| Flèche à double sens sur fond bleu clair | Glissement latéral. La roue se déplace latéralement par rapport à son orientation. |
 
-Plusieurs voyants peuvent s’allumer ensemble. Ils restent allumés quelques
-dixièmes de seconde pour rendre les événements brefs plus visibles. Du jaune seul
-peut être normal dans un virage bien négocié. Si vous voyez
-**aucune donnée de roue**, vérifiez les paramètres OutSim de la section 2.
+Si un pneu fait plusieurs choses à la fois, les symboles se le partagent. Ils
+restent allumés au moins une demi-seconde pour rendre les événements brefs plus
+visibles, et le contour garde la couleur du niveau. Du jaune seul peut être normal
+dans un virage bien négocié. Si vous voyez **aucune donnée de roue**, vérifiez les
+paramètres OutSim de la section 2.
 
 ### 10.6. Estimer le carburant à l’arrivée
 
@@ -2350,9 +2351,9 @@ meilleur tour.
   deux derniers passages consécutifs sur la ligne d’arrivée. Un tiret
   indique une mesure indisponible.
   Chaque roue reprend les symboles de l’overlay. De gauche à droite, un
-  cadenas sur fond rose signale un blocage, une flèche circulaire sur
+  cadenas sur fond rouge foncé signale un blocage, une flèche circulaire sur
   fond blanc un patinage et une double flèche horizontale sur fond
-  turquoise une glissade latérale. Plusieurs symboles peuvent s’allumer
+  bleu clair une glissade latérale. Plusieurs symboles peuvent s’allumer
   en même temps. Chacun reste allumé environ une seconde après la dernière
   détection.
 
@@ -2543,7 +2544,7 @@ contiennent pas les données nécessaires.
 | **Temps gagné / perdu** | Le vert indique un gain local, le rouge une perte et le gris un rythme similaire. Choisissez un autre tour à comparer à la référence. Les deux doivent contenir des positions en piste. |
 | **Vitesse** | Le bleu foncé indique une vitesse plus basse et les tons clairs une vitesse plus élevée. Lisez l’échelle en km/h. |
 | **Accélérateur / frein** | Vert à l’accélération, rouge au freinage et gris en roue libre. L’intensité indique l’enfoncement de la pédale. Si les deux pédales sont enfoncées, la commande la plus forte apparaît sur cette portion. |
-| **État des pneus** | Pour chaque portion, la carte retient la roue dont l’état physique est le plus critique. Vert, jaune, orange et rouge indiquent respectivement une réserve d’adhérence, la proximité de la limite, son dépassement et un dépassement important. Le [calque **Adhérence**](#105-lire-ladhérence-de-chaque-roue) attribue ces couleurs selon le pourcentage affiché pour chaque roue. |
+| **État des pneus** | Pour chaque portion, la carte retient la roue dont l’état physique est le plus critique. Vert, jaune, orange et rouge indiquent respectivement une réserve d’adhérence, la proximité de la limite, son dépassement et un dépassement important. Le [calque **Adhérence**](#105-lire-ladhérence-de-chaque-roue) attribue ces couleurs selon le niveau de chaque pneu. |
 
 Dans les modes fondés sur les données, le tour mis en évidence est en couleur et
 les autres en traits fins gris. La variation de l’écart de temps est lissée sur
