@@ -443,3 +443,13 @@ async def test_a_real_capture_tells_studio_what_happens_to_it(tmp_path):
     assert _named(folder, "*.part") == []
     assert _snapshot(live_file)["capture_ended"] is True
     assert "armed: car moving" in _log(runner)
+
+
+def test_studio_can_add_a_line_of_its_own_to_the_log():
+    """What the bar has to say of Crew Chief stands next to what the capture says."""
+    runner = CaptureRunner(log_lines=2)
+    for line in ("one", "two", "[crew chief] opened with LFS chosen"):
+        runner.note(line)
+    state = runner.status()
+    assert state["log"] == ["two", "[crew chief] opened with LFS chosen"]
+    assert state["log_total"] == 3 and not state["running"]

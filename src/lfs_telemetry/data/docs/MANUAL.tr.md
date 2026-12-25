@@ -175,6 +175,7 @@ alana göre değişir.
 | **Analiz** | Tur zamanlarını **Özet**, **Sektörler** ve **Stint** sekmelerinde gözden geçirin. Tutuşu **Lastikler** sekmesinde, pilot girdilerini **Frenler** ve **Motor** sekmelerinde kontrol edin. Aracın tepkisini **Süspansiyon**, **Amortisörler** ve **Yol tutuş dengesi** sekmelerinde inceleyin. Buraya döndüğünüzde son baktığınız konu yeniden açılır. |
 | **Overlay** | Oyunun üzerinde görmek istediğiniz göstergeleri seçin ve her katmanı ayarlayın. |
 | **Gözlemci** | Bir pilotu takip edin ve canlı seansı bir tarayıcıda paylaşın. |
+| **Crew Chief** | Crew Chief’in neleri ne sıklıkta söyleyeceğini seçin. [Kayıtları onunla paylaştığınızda](#93-kayıt-ayarları) görünür. |
 | **Telemetri kanalları** | Sinyalleri tek tek seçin ve özel grafikler düzenleyin. Soldaki **Kanallar** paneli etkin grafik için geçerlidir. |
 
 **Pist haritası** ve **Yükselti** sağdaki paneli paylaşır. Panelin alt
@@ -877,19 +878,46 @@ gönderin. Yalnızca overlay modu da iletmeyi destekler.
 
 | Alan | Ne yapar |
 | --- | --- |
-| **Crew Chief** | OutSim verisinin bir kopyasını, Crew Chief’in dinlediği 30000 numaralı porta gönderir |
+| **Crew Chief** | Kayıt başladığında Crew Chief’i LFS seçili olarak açar ve ona OutSim verisinin bir kopyasını gönderir |
 | **SimHub** | OutSim verisinin bir kopyasını 63393, OutGauge verisinin bir kopyasını 63392 numaralı porta gönderir; SimHub bu portları dinler |
 | **OutSim verisini şuraya da gönder:**, **OutGauge verisini şuraya da gönder:** | Bir port (`4445`) veya başka bir bilgisayar için bir ana bilgisayar ve bir port (`192.168.1.20:30000`); birden fazlası virgülle ayrılır |
 
-Crew Chief normalde varsayılan OutSim portunu kullanır. Paylaşımı
-etkinleştirdiğinizde bir port çakışırsa Studio, OutSim için 30002’den, OutGauge
-için 30003’ten başlayarak boş bir port önerir. Ayarları kaydedin. LFS
-kapalıyken bölüm 2.1’deki adımları yeni değerlerle tekrarlayın. Örneğin yeni
-satır `OutSim Port 30002` şeklinde olabilir.
+Crew Chief, kendi yükleyicisi olan ayrı bir programdır. Kutusunu işaretleyip bir
+kayıt başlatın: Studio onu LFS seçili olarak açar. Studio onu bu bilgisayarda
+bulamazsa **Crew Chief’i indir** yükleyiciyi
+[thecrewchief.org](https://thecrewchief.org/) adresinden indirir,
+**CrewChiefV4.exe dosyasını seç** ise zaten sahip olduğunuz bir kopyayı
+göstermenizi sağlar. LFS bu bilgisayarda çalışırken `cfg.txt` dosyasında
+değişiklik gerekmez, çünkü kayıt ve Crew Chief 30000 numaralı portu birlikte
+kullanır. Crew Chief zaten açıksa Studio onu olduğu gibi bırakır.
+
+Başka bir program kaydın bir portuna ihtiyaç duyuyorsa veya LFS başka bir
+bilgisayarda çalışıyorsa Studio, OutSim için 30002’den, OutGauge için
+30003’ten başlayarak boş bir port önerir. Ayarları kaydedin. LFS kapalıyken
+bölüm 2.1’deki adımları yeni değerlerle tekrarlayın. Örneğin yeni satır
+`OutSim Port 30002` şeklinde olabilir.
 
 Bu düzeni kullanırken SimHub’ın otomatik LFS yapılandırmasını kapalı tutun.
 Sürüşten önce hedefleri kontrol edin. İletilen bir akış canlı telemetrinizi
 içerir.
+
+#### Crew Chief’in söyleyeceklerini seçme
+
+Kutusu işaretliyken ve program yüklüyken **Crew Chief**, **Gözlemci** sekmesinin
+yanında görünür. Hemen konuşmaya başlayıp başlamayacağını, neleri, ne sıklıkta
+ve hangi birimlerle söyleyeceğini orada seçersiniz. Ses düzeyi, sesler, düğmeler
+ve konuşma tanıma kendi penceresindedir: **Crew Chief’i aç** programı başlatır,
+**Penceresini göster** ise pencereyi öne getirir.
+
+Crew Chief ayarlarını açılırken okur. Kapalıysa **Kaydet** bunları bir sonraki
+açılışa hazırlar. Açıksa düğmede **Kaydet ve Crew Chief’i yeniden başlat**
+yazar, çünkü Studio’nun onu kapatıp yeniden açması gerekir. Bunu yarışın
+ortasında yapmaktan kaçının.
+
+Studio yalnızca sizin seçtiklerinizi, Crew Chief’in kullandığı profilde
+değiştirir. Tek bir istisna vardır. Crew Chief sunduğu oyunların bir listesini
+tutar ve yeni kurulumda LFS bu listede yoktur. Bu yüzden Studio, programı
+açmadan önce LFS’yi listeye ekler.
 
 ### 9.4. Kayıt günlüğü
 
@@ -2672,6 +2700,7 @@ Windows’ta ayarlarınızı bulmak için Dosya Gezgini’nin adres çubuğuna
 | pencere, dil, görünüm, kayıt ve overlay ayarları | `settings.ini` |
 | seçtiyseniz, menü çubuğundaki özel görüntünüzün küçük resmi | `studio-header.png` |
 | geri alınabilmesi için, her kurulumdaki son OutSim ve OutGauge değişikliği | `telemetry-*.json` |
+| Studio’nun değiştirdiği her Crew Chief profilinin son beş sürümü | `crew-chief` |
 | kaydettiğiniz telemetri görünümleri | `workbooks` |
 | araç verileriniz ve kalibrasyonlarınız | `cars.json` |
 | LFS’nin dışa aktardığı araç verilerinin kopyaları | `car_info` |

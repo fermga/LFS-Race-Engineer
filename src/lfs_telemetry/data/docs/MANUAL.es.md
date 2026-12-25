@@ -167,6 +167,7 @@ central cambia según la opción que elijas en la barra.
 | **Análisis** | Revisa los tiempos en **Resumen**, **Sectores** y **Tanda**. Comprueba el agarre en **Neumáticos** y los mandos del piloto en **Frenos** y **Motor**. Estudia la respuesta del coche en **Suspensión**, **Amortiguadores** y **Balance**. Al volver se recupera el último tema consultado. |
 | **Overlay** | Elige los indicadores que verás sobre el juego y configura cada capa. |
 | **Observador** | Sigue a un piloto y comparte la sesión en directo desde un navegador. |
+| **Crew Chief** | Elige qué te dice Crew Chief y con qué frecuencia. Aparece cuando [compartes las capturas con él](#93-ajustes-de-captura). |
 | **Canales de telemetría** | Elige señales individuales y organiza tus propias gráficas. El panel **Canales** de la izquierda actúa sobre la gráfica activa. |
 
 **Mapa del circuito** y **Altimetría** comparten el panel derecho.
@@ -881,19 +882,44 @@ también funciona en el modo de solo overlay.
 
 | Campo | Qué hace |
 | --- | --- |
-| **Crew Chief** | envía una copia de OutSim al puerto 30000, donde escucha Crew Chief |
+| **Crew Chief** | abre Crew Chief con LFS elegido al empezar una captura y le envía una copia de OutSim |
 | **SimHub** | envía una copia de OutSim al puerto 63393 y de OutGauge al puerto 63392, donde escucha SimHub |
 | **Enviar OutSim también a:**, **Enviar OutGauge también a:** | Un puerto (`4445`), o un host y un puerto para otro equipo (`192.168.1.20:30000`), separados por comas |
 
-Crew Chief suele utilizar el puerto predeterminado de OutSim. Si activas el
-reenvío y hay un conflicto, Studio propone un puerto libre a partir de 30002
-para OutSim o de 30003 para OutGauge. Guarda los ajustes. Con LFS cerrado,
-repite el paso 2.1 con los valores nuevos. Por ejemplo, la línea de OutSim
-puede quedar como `OutSim Port 30002`.
+Crew Chief es un programa aparte, con su propio instalador. Marca su casilla y
+empieza una captura: Studio lo abre con LFS elegido. Si Studio no lo encuentra
+en este PC, **Descargar Crew Chief** baja el instalador de
+[thecrewchief.org](https://thecrewchief.org/) y **Elegir CrewChiefV4.exe** te
+permite indicar dónde está la copia que ya tienes. Con LFS en este PC no hay que
+cambiar nada en `cfg.txt`: la captura y Crew Chief comparten el puerto 30000. Si
+Crew Chief ya está abierto, Studio lo deja como está.
+
+Si otro programa necesita un puerto de la captura, o LFS está en otro PC,
+Studio propone un puerto libre a partir de 30002 para OutSim o de 30003 para
+OutGauge. Guarda los ajustes. Con LFS cerrado, repite el paso 2.1 con los
+valores nuevos. Por ejemplo, la línea de OutSim puede quedar como
+`OutSim Port 30002`.
 
 Mantén desactivada la configuración automática de LFS en SimHub cuando
 uses este método. Comprueba los destinos antes de conducir. El reenvío
 comparte tu telemetría en directo.
+
+#### Elegir qué te dice Crew Chief
+
+Con la casilla marcada y el programa instalado, **Crew Chief** aparece junto a
+**Observador**. Ahí eliges si empieza a hablar enseguida, qué te dice, con qué
+frecuencia y en qué unidades. El volumen, las voces, los botones y el
+reconocimiento de voz están en su propia ventana: **Abrir Crew Chief** arranca
+el programa y **Mostrar su ventana** la trae al frente.
+
+Crew Chief lee sus ajustes al abrirse. Si está cerrado, **Guardar** los deja
+listos para la próxima vez. Si está abierto, el botón dice **Guardar y reiniciar
+Crew Chief**, porque Studio tiene que cerrarlo y volver a abrirlo. Evítalo en
+mitad de una carrera.
+
+Studio solo cambia lo que tú eliges, en el perfil que usa Crew Chief. Hay una
+excepción. Crew Chief tiene una lista de los juegos que ofrece y una instalación
+nueva no incluye LFS, así que Studio lo añade antes de abrir el programa.
 
 ### 9.4. Registro de captura
 
@@ -2686,6 +2712,7 @@ en la barra de direcciones del Explorador de archivos.
 | ajustes de ventana, idioma, personalización, captura y overlay | `settings.ini` |
 | miniatura de la imagen personalizada de la barra de menús, si la has elegido | `studio-header.png` |
 | último cambio de OutSim y OutGauge por instalación, para deshacerlo | `telemetry-*.json` |
+| las cinco últimas versiones de cada perfil de Crew Chief que Studio ha cambiado | `crew-chief` |
 | las vistas de telemetría que has guardado | `workbooks` |
 | tus datos de coches y calibraciones | `cars.json` |
 | copias de los datos de coches exportados por LFS | `car_info` |

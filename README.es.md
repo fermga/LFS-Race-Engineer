@@ -273,13 +273,16 @@ y pulsa **DETENER**. Si solo quieres ver datos en directo, marca
 - **Cambio de puertos.** Si cambias un puerto UDP, cierra LFS y repite la
   configuración con los puertos nuevos. Si cambias el de InSim, usa el
   nuevo comando del chat o inicia LFS con InSim desde Studio.
-- **Otros programas.** Asigna puertos UDP propios a la captura. Usa
-  *Ajustes de captura… → Compartir con otros programas* para Crew Chief,
-  SimHub u otros destinos. Por ejemplo, si LFS envía OutSim al puerto
-  30002, puedes reenviarlo al 30000 con `--outsim-port 30002
-  --forward-outsim 30000`. Repite la opción de reenvío si necesitas varios
-  destinos. `--forward-outgauge` funciona igual. El reenvío solo
-  funciona durante una captura.
+- **Otros programas.** *Ajustes de captura… → Compartir con otros
+  programas* reenvía la telemetría a Crew Chief, SimHub u otros
+  destinos. Studio también abre Crew Chief con LFS elegido al empezar
+  una captura, y en la pestaña *Crew Chief* eliges qué te dice. Con LFS
+  en el mismo PC no hace falta cambiar puertos. Si un programa necesita
+  el puerto de la captura, asigna otro a la captura. Por ejemplo, si LFS
+  envía OutSim al puerto 30002, puedes reenviarlo al 30000 con
+  `--outsim-port 30002 --forward-outsim 30000`. Repite la opción de
+  reenvío si necesitas varios destinos. `--forward-outgauge` funciona
+  igual. El reenvío solo funciona durante una captura.
 - **Dos ordenadores.** Los valores iniciales usan `127.0.0.1`. En el
   `cfg.txt` del equipo con LFS, cambia `OutSim IP` y `OutGauge IP` a la
   dirección del equipo que va a capturar. En Studio indica la dirección

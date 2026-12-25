@@ -74,6 +74,8 @@ function Invoke-SelfTest([string]$Dir, [string]$Label) {
     if ($launch.ExitCode -ne 0) { throw "${Label}: '--replay-launch --help' exited with code $($launch.ExitCode)" }
     $supervisor = Start-Process -FilePath $exe -ArgumentList @("--engineer-tunnel", "--help") -WorkingDirectory $WorkDir -Wait -PassThru -WindowStyle Hidden
     if ($supervisor.ExitCode -ne 0) { throw "${Label}: '--engineer-tunnel --help' exited with code $($supervisor.ExitCode)" }
+    $chief = Start-Process -FilePath $exe -ArgumentList @("--open-crew-chief", "--help") -WorkingDirectory $WorkDir -Wait -PassThru -WindowStyle Hidden
+    if ($chief.ExitCode -ne 0) { throw "${Label}: '--open-crew-chief --help' exited with code $($chief.ExitCode)" }
     Write-Host "${Label}: self-test OK (version $($result.version), commit $($result.commit))"
 }
 

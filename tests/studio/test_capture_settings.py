@@ -9,12 +9,22 @@ from __future__ import annotations
 
 import sys
 from functools import partial
+from pathlib import Path
 
 import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtWidgets import QCheckBox, QDialogButtonBox, QLabel, QLineEdit, QSpinBox
+from PySide6.QtCore import QEvent
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QDialog,
+    QDialogButtonBox,
+    QFileDialog,
+    QLabel,
+    QLineEdit,
+    QSpinBox,
+)
 
 from lfs_telemetry.languages import AVAILABLE_LANGS
 from lfs_telemetry.lfs_paths import settings as app_settings
@@ -40,6 +50,7 @@ _KEYS = (
     module.KEY_OUTGAUGE_PORT,
     module.KEY_OVERLAY_ONLY,
     module.KEY_SHARE_CREW_CHIEF,
+    module.KEY_CREW_CHIEF_EXE,
     module.KEY_SHARE_SIMHUB,
     module.KEY_FORWARD_OUTSIM,
     module.KEY_FORWARD_OUTGAUGE,
@@ -53,6 +64,7 @@ _OTHER = CaptureSettings(
     outgauge_port=31001,
     overlay_only=True,
     share_crew_chief=True,
+    crew_chief_exe="D:/Crew Chief/CrewChiefV4.exe",
     share_simhub=True,
     forward_outsim="4445, 192.168.1.30:30000",
     forward_outgauge="4444",
@@ -86,6 +98,7 @@ def _fill(dialog: CaptureSettingsDialog, settings: CaptureSettings) -> None:
     dialog._outsim_port.setValue(settings.outsim_port)
     dialog._outgauge_port.setValue(settings.outgauge_port)
     dialog._overlay_only.setChecked(settings.overlay_only)
+    dialog._crew_chief_exe = settings.crew_chief_exe  # chosen in a file dialog
     dialog._share_crew_chief.setChecked(settings.share_crew_chief)
     dialog._share_simhub.setChecked(settings.share_simhub)
     dialog._forward_outsim.setText(settings.forward_outsim)
@@ -148,10 +161,10 @@ def test_the_dialog_shows_the_settings_it_is_given(dialog_for, tmp_path):
     assert dialog._overlay_only.isChecked()
     assert dialog.values() == _OTHER
     # The fields the tab had, and those of sharing with other programs (a
-    # spin box holds a line edit of its own).
+    # spin box holds a line edit of its own, and one shows where Crew Chief is).
     spin_boxes = dialog.findChildren(QSpinBox)
     assert len(spin_boxes) == 3
-    assert len(dialog.findChildren(QLineEdit)) - len(spin_boxes) == 4
+    assert len(dialog.findChildren(QLineEdit)) - len(spin_boxes) == 5
     assert [box.text() for box in dialog.findChildren(QCheckBox)] == [
         tr("Overlay only (no CSV recording)"),
         tr("Crew Chief"),
@@ -228,7 +241,11 @@ def test_addresses_written_in_a_field():
 
 def test_what_a_capture_is_asked_to_pass_on():
     assert CaptureSettings().forwards() == ([], [])
-    assert CaptureSettings(share_crew_chief=True).forwards() == (["30000"], [])
+    # On this PC Crew Chief shares port 30000 with the capture, on an address of its own.
+    # From another PC LFS reaches the capture on every address, and so a port has to move.
+    assert CaptureSettings(share_crew_chief=True).forwards() == (["127.0.0.2:30000"], [])
+    away = CaptureSettings(share_crew_chief=True, insim_host="192.168.1.20")
+    assert away.forwards() == (["30000"], [])
     assert CaptureSettings(share_simhub=True).forwards() == (["63393"], ["63392"])
     both = CaptureSettings(
         share_crew_chief=True,
@@ -236,14 +253,108 @@ def test_what_a_capture_is_asked_to_pass_on():
         forward_outsim="4445, 30000",  # Crew Chief's again: once is enough
         forward_outgauge="4444",
     )
-    assert both.forwards() == (["30000", "63393", "4445"], ["63392", "4444"])
+    assert both.forwards() == (["127.0.0.2:30000", "63393", "4445"], ["63392", "4444"])
+    # OutGauge on that port has nothing to do with Crew Chief: it is passed on.
+    assert CaptureSettings(share_crew_chief=True, forward_outgauge="30000").forwards()[1] == [
+        "30000"
+    ]
     # A settings file edited by hand must not keep the capture from starting.
     assert CaptureSettings(forward_outsim="not a port").forwards() == ([], [])
 
 
-def test_crew_chief_listens_on_the_usual_port_of_the_capture(dialog_for):
-    """Both cannot have port 30000: the capture moves and says what to do next."""
+@pytest.mark.parametrize("installed", [False, True])
+def test_one_box_is_all_crew_chief_needs_on_the_pc_of_lfs(
+    dialog_for, monkeypatch, tmp_path, installed
+):
+    monkeypatch.setattr(module.crew_chief, "find", lambda _="": tmp_path if installed else None)
     dialog = dialog_for(CaptureSettings())
+    dialog._share_crew_chief.setChecked(True)
+
+    # No port moves, so LFS keeps the cfg.txt it has.
+    assert dialog.values().ports() == CaptureSettings().ports()
+    assert dialog.values().port_clash() == ""
+    notice = dialog._share_notice.text()
+    assert (": " in notice) == installed, "where to choose what it says"
+    assert ("CrewChiefV4.exe" in notice) != installed
+    dialog.accept()
+    assert dialog.result() == QDialog.DialogCode.Accepted
+
+    dialog._share_crew_chief.setChecked(False)
+    assert dialog._share_notice.text() == ""
+
+
+def test_without_crew_chief_the_dialog_offers_its_installer_until_it_is_here(
+    qapp, dialog_for, monkeypatch, tmp_path
+):
+    opened: list[str] = []
+    monkeypatch.setattr(
+        module.QDesktopServices, "openUrl", lambda url: opened.append(url.toString())
+    )
+    dialog = dialog_for(CaptureSettings())
+    dialog.show()
+    qapp.processEvents()
+    row, get, where = dialog._crew_chief_row, dialog._get_crew_chief, dialog._crew_chief_path
+    assert row.isHidden(), "nothing about it while its box is clear"
+
+    dialog._share_crew_chief.setChecked(True)
+    assert get.isVisible() and dialog._choose_crew_chief.isVisible() and not where.isVisible()
+    get.click()
+    assert opened == ["https://thecrewchief.org/downloads.php"]
+
+    exe = tmp_path / "CrewChiefV4.exe"
+    qapp.sendEvent(dialog, QEvent(QEvent.Type.ActivationChange))
+    assert get.isVisible(), "back without installing it"
+    monkeypatch.setattr(module.crew_chief, "find", lambda _="": exe)
+    qapp.sendEvent(dialog, QEvent(QEvent.Type.ActivationChange))
+    assert not get.isVisible() and where.isVisible() and where.text() == str(exe)
+    assert "CrewChiefV4.exe" not in dialog._share_notice.text(), "it is not missing any more"
+    assert dialog.values().crew_chief_exe == "", "the installed one is found by itself"
+
+    dialog._share_crew_chief.setChecked(False)
+    assert row.isHidden()
+
+    # A box that was ticked and opens nothing says so as soon as the dialog opens.
+    monkeypatch.setattr(module.crew_chief, "find", lambda _="": None)
+    again = dialog_for(CaptureSettings(share_crew_chief=True))
+    assert "CrewChiefV4.exe" in again._share_notice.text() and not again._crew_chief_row.isHidden()
+
+
+def test_the_user_can_say_where_crew_chief_is(dialog_for, monkeypatch, tmp_path):
+    installed, copy = tmp_path / "installed" / "CrewChiefV4.exe", tmp_path / "CrewChiefV4.exe"
+    here = {copy, installed}
+    monkeypatch.setattr(
+        module.crew_chief, "find", lambda exe="": Path(exe) if Path(exe) in here else installed
+    )
+    chosen = ""
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_a: (chosen, ""))
+    dialog = dialog_for(CaptureSettings(share_crew_chief=True))
+    assert dialog._crew_chief_path.text() == str(installed)
+    assert dialog._get_crew_chief.isHidden() and dialog._share_notice.text() == ""
+
+    dialog._choose_crew_chief.click()  # and cancels
+    assert dialog.values().crew_chief_exe == "" and dialog._share_notice.text() == ""
+    chosen = copy.as_posix()  # as Qt writes it
+    dialog._choose_crew_chief.click()
+    assert dialog.values().crew_chief_exe == str(copy) == dialog._crew_chief_path.text()
+
+    # Something else changes nothing, and the dialog says what it wants.
+    chosen = (tmp_path / "notepad.exe").as_posix()
+    dialog._choose_crew_chief.click()
+    assert dialog.values().crew_chief_exe == str(copy) == dialog._crew_chief_path.text()
+    assert dialog._share_notice.text() == tr("Choose the local CrewChiefV4.exe file.")
+
+    # Its choice is kept for the next time, and the installed one needs no note.
+    dialog.values().save()
+    again = dialog_for(CaptureSettings.load())
+    assert again._crew_chief_path.text() == str(copy)
+    chosen = installed.as_posix()
+    again._choose_crew_chief.click()
+    assert again.values().crew_chief_exe == ""
+
+
+def test_with_lfs_on_another_pc_the_capture_leaves_crew_chief_its_port(dialog_for):
+    """Both cannot have port 30000 then: the capture moves and says what to do next."""
+    dialog = dialog_for(CaptureSettings(insim_host="192.168.1.20"))
     assert dialog._outsim_port.value() == 30000 and dialog._share_notice.text() == ""
 
     dialog._share_crew_chief.setChecked(True)
@@ -260,10 +371,10 @@ def test_crew_chief_listens_on_the_usual_port_of_the_capture(dialog_for):
 
     # A capture that already has ports of its own is left where it is.
     apart = dialog_for(CaptureSettings(outsim_port=31000, outgauge_port=31001))
-    apart._share_crew_chief.setChecked(True)
     apart._share_simhub.setChecked(True)
-    assert (apart._outsim_port.value(), apart._outgauge_port.value()) == (31000, 31001)
     assert apart._share_notice.text() == ""
+    apart._share_crew_chief.setChecked(True)
+    assert (apart._outsim_port.value(), apart._outgauge_port.value()) == (31000, 31001)
 
 
 @pytest.mark.parametrize("language", AVAILABLE_LANGS)
@@ -271,7 +382,7 @@ def test_short_dialog_keeps_the_port_change_notice_readable(
     qapp, dialog_for, monkeypatch, language
 ):
     monkeypatch.setattr(module, "tr", partial(tr, language=language))
-    dialog = dialog_for(CaptureSettings())
+    dialog = dialog_for(CaptureSettings(insim_host="192.168.1.20"))
     dialog.resize(460, 420)
     dialog.show()
     qapp.processEvents()

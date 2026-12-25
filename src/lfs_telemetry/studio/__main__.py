@@ -532,6 +532,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         _hold_app_mutex()
         return launch(raw[1:])
 
+    if raw and raw[0] == "--open-crew-chief":
+        from lfs_telemetry.app.crew_chief import main as open_crew_chief
+
+        _hold_app_mutex()
+        return open_crew_chief(raw[1:])
+
     # Hidden switch used by the in-app capture runner: when running as a
     # PyInstaller-frozen launcher there is no ``python -m lfs_telemetry``
     # available, so the launcher re-exec's itself with ``--cli <subcmd>

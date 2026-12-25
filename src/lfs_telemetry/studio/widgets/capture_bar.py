@@ -47,6 +47,7 @@ the next press of the button.
 
 from __future__ import annotations
 
+import subprocess
 import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -65,6 +66,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ...app import crew_chief
 from ...app.capture_runner import INSIM_CONNECTED, INSIM_LOST, CaptureRunner
 from ...telemetry.protocol.packets import INSIM_VERSION
 from .. import theme
@@ -292,6 +294,8 @@ class CaptureBar(QWidget):
         # What the last press of the button had to say that the state of
         # the capture does not: it stays on show until the next press.
         self._notice = ""
+        # The helper that opens Crew Chief, until it has said how it went.
+        self._crew_chief: subprocess.Popen[bytes] | None = None
         # Stop was pressed and the capture has not ended yet.
         self._stopping = False
         # When the capture was started, until it has said its first word.
@@ -486,7 +490,29 @@ class CaptureBar(QWidget):
         self._lap_files_seen = 0
         if self._log is not None:
             self._log.start_over()
+        if settings.share_crew_chief:
+            self._open_crew_chief()
         self._poll()
+
+    def _open_crew_chief(self) -> None:
+        """Open Crew Chief for the driver who shares the capture with it.
+
+        The capture goes on whatever comes of it: the log says how it went.
+        """
+        if self._crew_chief is not None and self._crew_chief.poll() is None:
+            return  # still at it since the last start
+        try:
+            self._crew_chief = crew_chief.launch(preferred=self._settings.crew_chief_exe)
+        except OSError as exc:
+            self._crew_chief = None
+            self._runner.note(crew_chief.log_line(exc))
+
+    def _follow_crew_chief(self) -> None:
+        code = self._crew_chief.poll() if self._crew_chief is not None else None
+        if code is None:
+            return
+        self._crew_chief = None
+        self._runner.note(crew_chief.log_line(code))
 
     def _stop(self) -> None:
         self._notice = ""
@@ -501,6 +527,7 @@ class CaptureBar(QWidget):
 
     def _poll(self) -> None:
         """Look at the capture and show what it says."""
+        self._follow_crew_chief()
         st = self._runner.status()
         if self._log is not None:
             lines = list(st.get("log") or ())

@@ -125,6 +125,7 @@ def test_there_is_no_capture_tab_any_more(window):
         tr("Telemetry channels"),
         tr("Overlay"),
         tr("Observer"),
+        tr("Crew Chief"),
     ]
 
 
@@ -169,7 +170,9 @@ def test_workspace_switches_keep_the_last_analysis_and_live_tools_independent(qa
     window.show()
     qapp.processEvents()
     modes = tabs._modes
-    ordered = sorted(modes.buttons(), key=lambda button: button.x())
+    # The one of Crew Chief is there only for those who share captures with it.
+    shown = [button for button in modes.buttons() if not button.isHidden()]
+    ordered = sorted(shown, key=lambda button: button.x())
     assert [button.text() for button in ordered] == [
         tr("Analysis"),
         tr("Overlay"),
@@ -177,7 +180,7 @@ def test_workspace_switches_keep_the_last_analysis_and_live_tools_independent(qa
         tr("Telemetry channels"),
     ]
     assert [button for button in ordered if button.property("secondary")] == [ordered[-1]]
-    for button in modes.buttons():
+    for button in shown:
         assert button.isVisibleTo(window) and button.width() >= button.minimumSizeHint().width()
     assert tabs.tabBar().isVisible()
     assert [i for i in range(tabs.count()) if tabs.isTabVisible(i)] == list(range(9))

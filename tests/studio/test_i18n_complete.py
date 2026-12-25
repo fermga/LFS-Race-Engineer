@@ -79,6 +79,8 @@ _DYNAMIC_TR = {
     ),
     ("widgets/question_page.py", "tr(section.how)"): "Section.how in question_pages.py, tr_noop",
     ("widgets/corner_table.py", "tr(text)"): "_HEADERS of corner_table.py, tr_noop",
+    ("widgets/crew_chief_tab.py", "tr(label)"): "_START, _TELLS and _UNITS, tr_noop",
+    ("widgets/crew_chief_tab.py", "tr(text)"): "_OFTEN, tr_noop",
     ("widgets/personalization.py", "tr(name)"): "Skin names in skins.SKIN_NAMES, tr_noop",
 }
 
@@ -211,6 +213,7 @@ _NOT_TRANSLATED = {
     "Description": "keyword of a PNG text chunk (studio/export.py), read by programs",
     "Software": "keyword of a PNG text chunk (studio/export.py), read by programs",
     "CESAV": "community name used as a Studio skin label in all languages",
+    "Crew Chief (CrewChiefV4.exe)": "filter of a file dialog: the names of a program and its file",
     "Oxanium": "font family",
     "Segoe UI": "font family",
     "openvr package not installed": (

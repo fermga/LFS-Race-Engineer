@@ -153,6 +153,7 @@ the workspace you select on the bar.
 | **Analysis** | Review lap times in **Summary**, **Sectors** and **Stint**. Check grip in **Tyres** and driver inputs in **Brakes** and **Engine**. Study the car’s response in **Suspension**, **Dampers** and **Handling balance**. Returning here brings back your last topic. |
 | **Overlay** | Choose the indicators you want over the game and adjust each layer. |
 | **Observer** | Follow a driver and share the live session in a browser. |
+| **Crew Chief** | Choose what Crew Chief tells you and how often. It appears when you [share captures with it](#93-capture-settings). |
 | **Telemetry channels** | Select individual signals and arrange custom charts. The **Channels** panel on the left applies to the active chart. |
 
 **Track map** and **Elevation** share the right panel. Switch between
@@ -823,18 +824,44 @@ the other applications. Overlay-only mode also supports forwarding.
 
 | Field | What it does |
 | --- | --- |
-| **Crew Chief** | sends a copy of OutSim to port 30000, where Crew Chief listens |
+| **Crew Chief** | opens Crew Chief with LFS chosen when a capture starts, and sends it a copy of OutSim |
 | **SimHub** | sends a copy of OutSim to port 63393 and of OutGauge to port 63392, where SimHub listens |
 | **Also send OutSim to:**, **Also send OutGauge to:** | A port (`4445`), or a host and a port for another computer (`192.168.1.20:30000`), separated by commas |
 
-Crew Chief normally uses the default OutSim port. If you enable sharing and a
-port conflicts, Studio proposes a free port, starting at 30002 for OutSim or
-30003 for OutGauge. Save the settings. With LFS closed, repeat section 2.1
-using the new values. For example, the new line may read `OutSim Port 30002`.
+Crew Chief is a separate program with its own installer. Tick its box and start
+a capture: Studio opens it with LFS chosen. If Studio does not find it on this
+PC, **Get Crew Chief** downloads the installer from
+[thecrewchief.org](https://thecrewchief.org/) and **Choose CrewChiefV4.exe**
+lets you point to a copy you already have. While LFS runs on this PC there is
+nothing to change in `cfg.txt`: the capture and Crew Chief share port 30000. An
+open Crew Chief is left as it is.
+
+If another program needs a port of the capture, or LFS runs on another PC,
+Studio proposes a free port, starting at 30002 for OutSim or 30003 for
+OutGauge. Save the settings. With LFS closed, repeat section 2.1 using the new
+values. For example, the new line may read `OutSim Port 30002`.
 
 Keep SimHub’s automatic LFS configuration off when using this arrangement.
 Check the destinations before driving. A forwarded stream includes your
 live telemetry.
+
+#### Choosing what Crew Chief tells you
+
+With its box ticked and the program installed, **Crew Chief** appears next to
+**Observer**. There you choose whether it starts talking at once, what it tells
+you, how often and in which units. Volume, voices, buttons and speech
+recognition are in its own window: **Open Crew Chief** starts the program and
+**Show its window** brings it to the front.
+
+Crew Chief reads its settings when it opens. If it is closed, **Save** leaves
+them ready for the next time. If it is open, the button reads **Save and restart
+Crew Chief**, because Studio has to close it and open it again. Avoid it in the
+middle of a race.
+
+Studio changes only what you choose, in the profile Crew Chief is using. There
+is one exception. Crew Chief keeps a list of the games it offers and a new
+installation leaves LFS out of it, so Studio adds LFS before opening the
+program.
 
 ### 9.4. Capture log
 
@@ -2502,6 +2529,7 @@ Explorer address bar to find your settings.
 | window, language, appearance, capture and overlay settings | `settings.ini` |
 | thumbnail of your custom menu bar image, if selected | `studio-header.png` |
 | last OutSim and OutGauge change per installation, for undo | `telemetry-*.json` |
+| the last five versions of each Crew Chief profile changed by Studio | `crew-chief` |
 | the telemetry views you saved | `workbooks` |
 | your car data and calibrations | `cars.json` |
 | copies of car data exported by LFS | `car_info` |

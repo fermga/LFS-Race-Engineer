@@ -439,6 +439,12 @@ class CaptureRunner:
                     self._log.append(f"[runner] process exited (code={code})")
                     self._log_total += 1
 
+    def note(self, line: str) -> None:
+        """Add a line of Studio's own to the log of the capture."""
+        with self._lock:
+            self._log.append(line)
+            self._log_total += 1
+
     def _log_line(self, proc: subprocess.Popen, line: str) -> None:
         with self._lock:
             if self._proc is proc:
