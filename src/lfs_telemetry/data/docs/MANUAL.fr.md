@@ -1977,7 +1977,10 @@ précédente du panneau.
 Dans **Moniteur** → **Calques** → **Style**, choisissez **Moderne** (par
 défaut), **Vintage** ou **Années 1990**. Les deux styles rétro modifient
 l’habillage graphique et permettent de désactiver séparément **Teinte vidéo**
-et **Écran d’époque**. Le cadre préserve les proportions du jeu. Les
+et **Écran d’époque**. L’image apparaît toujours dans un moniteur.
+**Moderne** utilise un écran plat qui disparaît en plein écran. Avec
+**Écran d’époque**, **Années 1990** affiche un moniteur de studio et
+**Vintage** un téléviseur en bois. Le cadre préserve les proportions du jeu. Les
 éléments graphiques facultatifs restent visibles en vue compacte et en
 lecture différée. Les styles ne modifient ni la résolution de la capture
 ni l’image dans LFS.

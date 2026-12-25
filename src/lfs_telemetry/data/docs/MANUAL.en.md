@@ -1812,7 +1812,10 @@ access restores the previous panel visibility.
 In **Monitor** → **Layers** → **Style**, choose **Modern** (default),
 **Vintage** or **1990s**. Both retro styles change the graphics and let
 you turn off **Video tint** and **Period monitor** independently.
-The bezel preserves the game's aspect ratio. The optional graphics
+Every picture sits in a monitor. **Modern** uses a flat screen that
+disappears in full screen. With **Period monitor** on, **1990s** shows
+a studio monitor and **Vintage** a wooden television. The frame
+preserves the game's aspect ratio. The optional graphics
 stay visible in the compact view and during delayed playback. Styles
 leave the capture resolution and the picture in LFS unchanged.
 

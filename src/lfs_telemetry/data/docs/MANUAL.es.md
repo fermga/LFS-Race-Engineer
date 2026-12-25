@@ -1950,7 +1950,11 @@ el control. Al retirar el permiso, el panel recupera su visibilidad anterior.
 En **Monitor** → **Capas** → **Estilo**, elige **Actual**
 (predeterminado), **Vintage** o **Años 90**. Los dos últimos cambian
 los rótulos y permiten desactivar por separado **Color del vídeo** y
-**Monitor de época**. El marco respeta las proporciones del juego.
+**Monitor de época**. La imagen siempre aparece dentro de un monitor.
+**Moderno** usa una pantalla plana que desaparece a pantalla completa.
+Con **Monitor de época** activado, **Años 90** muestra un monitor de
+estudio y **Vintage** un televisor de madera. El marco respeta las
+proporciones del juego.
 Los rótulos son opcionales y se mantienen en la vista compacta y en diferido.
 El estilo no cambia la resolución de captura ni la imagen en LFS.
 

@@ -5,6 +5,11 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- The Observer **Monitor** now frames its picture as a monitor. **Modern**
+  shows a flat screen, which disappears in full screen. The two period
+  monitors are redrawn: a studio monitor for **1990s** and a wooden
+  television for **Vintage**. The frames keep the game's aspect ratio and
+  never cover the picture.
 - Zoom the overlay **Track map** from the layer itself. Point at it over
   LFS, click the magnifier and turn the wheel or use − and +. The closer
   map follows the observed car and Studio remembers the zoom. Until the

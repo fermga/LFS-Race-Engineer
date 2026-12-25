@@ -1905,7 +1905,10 @@ l’accesso ripristina la visibilità precedente del pannello.
 In **Monitor** → **Livelli** → **Stile** scegli **Moderno** (predefinito),
 **Vintage** o **Anni ’90**. Entrambi gli stili rétro cambiano la grafica e
 permettono di disattivare **Tonalità video** e **Monitor d’epoca**
-separatamente. La cornice conserva le proporzioni dell’immagine di gioco. La
+separatamente. L’immagine appare sempre dentro un monitor. **Moderno** usa
+uno schermo piatto che scompare a schermo intero. Con **Monitor d’epoca**
+attivo, **Anni ’90** mostra un monitor da studio e **Vintage** un televisore
+in legno. La cornice conserva le proporzioni dell’immagine di gioco. La
 grafica facoltativa resta visibile nella vista compatta e durante la
 riproduzione in differita. Gli stili non modificano la risoluzione di
 acquisizione né l’immagine in LFS.

@@ -1924,7 +1924,11 @@ Ein Widerruf stellt die vorherige Sichtbarkeit wieder her.
 
 Wähle unter **Monitor → Ebenen → Stil** zwischen **Modern** (Standard),
 **Vintage** und **1990er**. Beide Retrostile ändern die Grafik. **Farbtönung**
-und **Zeittypischer Monitor** lassen sich einzeln abschalten. Der Rahmen
+und **Zeittypischer Monitor** lassen sich einzeln abschalten. Das Bild
+erscheint immer in einem Monitor. **Modern** zeigt einen Flachbildschirm,
+der im Vollbild verschwindet. Mit **Zeittypischer Monitor** zeigt
+**1990er** einen Studiomonitor und **Vintage** einen Fernseher im
+Holzgehäuse. Der Rahmen
 bewahrt das Seitenverhältnis. Die optionalen Grafiken bleiben in der
 kompakten Ansicht und bei zeitversetzter Wiedergabe sichtbar. Die Stile
 lassen Aufnahmeauflösung und LFS-Bild unverändert.

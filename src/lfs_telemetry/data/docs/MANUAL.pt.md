@@ -1888,7 +1888,10 @@ volta ao estado de visibilidade anterior.
 
 Em **Monitor** → **Camadas** → **Estilo**, escolha **Moderno** (predefinido),
 **Vintage** ou **Anos 90**. Os dois últimos alteram os grafismos e permitem
-desativar em separado **Tonalidade do vídeo** e **Monitor de época**. A moldura
+desativar em separado **Tonalidade do vídeo** e **Monitor de época**. A imagem
+aparece sempre dentro de um monitor. **Moderno** usa um ecrã plano que
+desaparece em ecrã inteiro. Com **Monitor de época** ativo, **Anos 90** mostra
+um monitor de estúdio e **Vintage** um televisor de madeira. A moldura
 respeita as proporções do jogo. As legendas são opcionais e mantêm-se na vista
 compacta e em diferido. O estilo não altera a resolução da captura nem a imagem
 no LFS.
