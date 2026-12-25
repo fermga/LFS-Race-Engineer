@@ -504,16 +504,16 @@ def test_the_connection_guide_separates_cfg_entries_from_the_insim_command(path:
         "es" if path == README_ES else "en",
     )
     menu = {
-        "en": "Tools → Configure LFS…",
-        "es": "Herramientas → Configurar LFS…",
-        "de": "Werkzeuge → LFS konfigurieren…",
-        "fr": "Outils → Configurer LFS…",
-        "pt": "Ferramentas → Configurar LFS…",
-        "it": "Strumenti → Configura LFS…",
-        "ru": "Инструменты → Настроить LFS…",
-        "zh": "工具 → 配置 LFS…",
+        "en": "Configure LFS…",
+        "es": "Configurar LFS…",
+        "de": "LFS konfigurieren…",
+        "fr": "Configurer LFS…",
+        "pt": "Configurar LFS…",
+        "it": "Configura LFS…",
+        "ru": "Настроить LFS…",
+        "zh": "配置 LFS…",
     }[language]
-    assert menu in guide
+    assert menu in guide and f"→ {menu}" not in guide
     assert "`cfg.txt`" in guide
     assert f"OutSim Opts {lfs_config.REQUIRED_SETTINGS['OutSim Opts']}" in guide
     assert f"`/insim {_default_ports()[2]}`" in guide
@@ -931,7 +931,17 @@ def test_connection_dialog_shows_the_documented_defaults(language: str, window_i
 
     from lfs_telemetry.studio.widgets.lfs_config_dialog import LfsConfigDialog
 
-    dialog = LfsConfigDialog(window_in(language))
+    window = window_in(language)
+    configure = shown("Configure LFS…", language)
+    capture = shown("Capture settings…", language)
+    (action,) = [a for a in window.menuBar().actions() if a.text() == configure]
+    assert action.menu() is None
+    manual = " ".join(_text(MANUALS[language]).split())
+    assert f"{configure} → {capture}" in manual
+    setup = manual.split("### 2.1.", 1)[1].split("### 2.2.", 1)[0]
+    assert shown("Choose LFS folder…", language) in setup
+    assert shown("Choose LFS.exe", language) not in setup
+    dialog = LfsConfigDialog(window)
     block = dialog.findChild(QPlainTextEdit, "cfgSnippet")
     command = dialog.findChild(QLabel, "insimCommand")
     assert block is not None and block.isReadOnly()
@@ -939,7 +949,21 @@ def test_connection_dialog_shows_the_documented_defaults(language: str, window_i
     assert command is not None and command.text() == f"/insim {_default_ports()[2]}"
     assert f"`{command.text()}`" in _text(MANUALS[language])
     labels = bold_texts(MANUALS[language])
-    for name in ("copyCfg", "copyInSim"):
+    for name in (
+        "driverGuide",
+        "spectatorGuide",
+        "captureSettings",
+        "automaticSetup",
+        "manualSetup",
+        "chooseLfs",
+        "checkLfs",
+        "applyConfig",
+        "undoConfig",
+        "startWithInSim",
+        "copyCfg",
+        "checkCfg",
+        "copyInSim",
+    ):
         button = dialog.findChild(QPushButton, name)
         assert button is not None and _tidy(button.text()) in labels
     dialog.close()

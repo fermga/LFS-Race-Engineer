@@ -103,7 +103,8 @@ def test_studio_video_is_opt_in_and_stopping_it_keeps_timing_active(tab, monkeyp
     tab._video.click()
     active, code = tab._server.game_video_status()
     assert active and len(code) == 6 and code in tab._video_code.text()
-    assert not tab._video_code.isHidden() and tr("Broadcast") in tab._video_hint.text()
+    assert not tab._video_code.isHidden() and tr("Monitor") in tab._video_hint.text()
+    assert fetch(tab, "/strings.json")["bc_tab"] == tr("Monitor")
     assert not tab._video_audio.isEnabled()
     assert tab._video.text() == tr("Stop video")
     assert fetch(tab, "/video.json") == {"lan": False, "game": True}
@@ -112,6 +113,21 @@ def test_studio_video_is_opt_in_and_stopping_it_keeps_timing_active(tab, monkeyp
     assert tab._video_code.isHidden() and not tab._video_code.text()
     assert not tab._video_audio.isChecked() and tab._video_audio.isEnabled()
     assert tab.is_serving() and "session" in fetch(tab, "/state.json")
+
+
+def test_changing_studio_skin_updates_the_open_observer_without_restarting(tab):
+    from lfs_telemetry.studio import theme
+
+    original = theme.current_skin()
+    tab._serve.setChecked(True)
+    port = tab._server.port()
+    try:
+        for key, light in (("cesav", True), ("aurora", False)):
+            theme._apply_skin(theme.SKINS[key, light])
+            assert tab._server.port() == port
+            assert fetch(tab, "/state.json")["appearance"] == {"skin": key, "light": light}
+    finally:
+        theme._apply_skin(original)
 
 
 def test_nothing_is_served_until_asked(tab):
@@ -428,6 +444,33 @@ def replay_tab(tab, monkeypatch):
     )
     tab._publish(snap)
     return tab, feed, snap
+
+
+def test_camera_grant_requires_a_deliberate_choice_and_survives_layout_changes(replay_tab, qapp):
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+
+    tab, _, _ = replay_tab
+    tab.resize(1000, 750)
+    tab.show()
+    qapp.processEvents()
+    box = tab._control
+    assert box.isVisible() and box.isEnabled() and not box.isChecked()
+    assert not tab._control_url() and not tab._control_open.isVisible()
+    # The entire labelled row is a target, including the space after the text.
+    QTest.mouseClick(
+        box, Qt.MouseButton.LeftButton, pos=QPoint(box.width() - 12, box.height() // 2)
+    )
+    link = tab._control_url()
+    assert link and box.isChecked() and tab._control_open.isVisible()
+    assert tab._control_copy.isVisible() and not tab._lan.isChecked()
+    tab.resize(450, 730)
+    qapp.processEvents()
+    QTest.mouseClick(tab._spectator_card, Qt.MouseButton.LeftButton)
+    assert tab._control_url() == link and box.isChecked()
+    QTest.keyClick(box, Qt.Key.Key_Space)
+    assert not box.isChecked() and not tab._control_url()
+    assert tab._control_open.isHidden() and tab._control_copy.isHidden()
 
 
 def test_changing_insim_target_clears_the_old_live_session_before_a_new_frame(
@@ -1098,6 +1141,7 @@ class _NotedServer:
     def on_lan(self) -> bool:
         return self.is_running() and self._lan
 
+    def set_appearance(self, key: str, light: bool) -> None: ...
     def set_state(self, state: dict) -> None: ...
 
     def set_events(self, events: list[dict]) -> int:
@@ -1352,6 +1396,33 @@ def test_address_panel_stacks_under_access_controls_in_a_narrow_tab(noted, tab, 
             assert links.y() > toggle.y()
         else:
             assert links.x() > toggle.x()
+
+
+def test_disabled_permissions_explain_the_next_step_and_cards_accept_clicks(noted, tab, qapp):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    tab.resize(960, 680)
+    tab.show()
+    qapp.processEvents()
+    assert tab._control.isVisible() and not tab._control.isEnabled()
+    assert tab._control_hint.isVisible() and tab._control_hint.text()
+    assert tab._control.accessibleDescription() == tab._control_hint.text()
+    assert tab._engineer_card.requirement.isVisible()
+    QTest.mouseClick(tab._engineer_card, Qt.MouseButton.LeftButton)
+    QTest.mouseClick(tab._control, Qt.MouseButton.LeftButton)
+    assert not tab.is_serving() and not tab._control.isChecked()
+    assert not tab._session_card.isVisible()
+    QTest.keyClick(tab._serve, Qt.Key.Key_Space)
+    assert tab.is_serving() and tab._session_card.isVisible()
+    tab._source.feed(_driver())
+    assert tab._engineer.isEnabled() and tab._engineer_card.requirement.isHidden()
+    QTest.mouseClick(tab._engineer_card, Qt.MouseButton.LeftButton)
+    assert tab._engineer.isChecked() and not tab._control.isVisible()
+    assert not tab._lan.isChecked() and not tab._pit_control.isChecked()
+    QTest.mouseClick(tab._spectator_card, Qt.MouseButton.LeftButton)
+    assert tab._spectator.isChecked() and tab._control.isVisible()
+    assert not tab._control.isEnabled() and not tab._control.isChecked()
 
 
 def test_mode_cards_keep_their_descriptions_and_reflow_without_changing_access(noted, tab, qapp):

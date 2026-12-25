@@ -68,3 +68,28 @@ def manual_instructions(overrides: Mapping[str, str] | None = None) -> str:
         blocks.append(f"{key} {value}")
         last_prefix = prefix
     return "\n".join(blocks)
+
+
+def differing_settings(text: str, overrides: Mapping[str, str] | None = None) -> list[str] | None:
+    """Compare copied lines with the local template, returning only known key names.
+
+    None indicates unrelated clipboard contents. Order, whitespace and the
+    case of hex digits are immaterial. Two entries for a key are ambiguous
+    even when the last one has the expected value.
+    """
+    expected = required_settings(overrides)
+    seen: set[str] = set()
+    invalid: set[str] = set()
+    for line in text.splitlines():
+        fields = line.lstrip("\ufeff").split(maxsplit=2)
+        if len(fields) < 2:
+            continue
+        key = " ".join(fields[:2])
+        if key not in expected:
+            continue
+        if key in seen or len(fields) != 3 or fields[2].strip().lower() != expected[key]:
+            invalid.add(key)
+        seen.add(key)
+    if not seen:
+        return None
+    return [key for key in expected if key not in seen or key in invalid]

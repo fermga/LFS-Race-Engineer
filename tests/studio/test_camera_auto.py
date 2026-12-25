@@ -1,0 +1,320 @@
+"""Drive Auto through complete spectator snapshots, with LFS confirming each cut."""
+
+from unittest.mock import Mock
+
+import pytest
+
+pytest.importorskip("PySide6")
+pytest.importorskip("pyqtgraph")
+
+from lfs_telemetry.studio.camera_director import CameraDirector
+from lfs_telemetry.telemetry.observer_battles import BattleWatch
+
+
+class _Session:
+    def __init__(self, mode="race", count=4):
+        self.feed = Mock()
+        self.director = CameraDirector(initial_tv=False)
+        self.rows = [
+            {
+                "plid": n,
+                "name": str(n),
+                "pos": n,
+                "x": n,
+                "y": 2,
+                "speed_kmh": 155,
+                "lap": 4,
+                "laps_down": 0,
+                "events": {},
+                "stops": 0,
+            }
+            for n in range(1, count + 1)
+        ]
+        self.session = {"mode": mode, "sectors": 3, "epoch": 1}
+        self.state = {"live": True, "session": self.session, "rows": self.rows, "battles": []}
+        self.snap = {
+            "camera_token": 8,
+            "camera_allowed": True,
+            "camera_target": count,
+            "camera_view": 3,
+        }
+        self.cuts = []
+        self.now = 0
+
+    def frame(self, t):
+        self.now = t
+        self.director.update(self.feed, self.snap, self.state, t)
+        self._confirm()
+
+    def start(self):
+        self.frame(self.now)
+        assert self.director.command(self.feed, {"token": 8, "auto": True}, self.now)
+        self._confirm()
+
+    def _confirm(self):
+        if self.feed.request_camera.called:
+            self.feed.request_camera.assert_called_once()
+            token, target, view = self.feed.request_camera.call_args.args
+            assert token == 8 and view == 255 and target != self.snap["camera_target"]
+            self.cuts.append((self.now, target))
+            self.snap["camera_target"] = target
+            self.feed.request_camera.reset_mock()
+
+    def seconds(self, until):
+        for t in range(self.now + 1, until + 1):
+            self.frame(t)
+
+
+def _pair(front, gap):
+    return {"front": front, "rear": front + 1, "gap_ms": gap}
+
+
+def test_closing_pair_beats_a_steady_pair_without_reordering_the_buttons():
+    session = _Session()
+    session.session.update(replay=True, replay_ms=12000)
+    session.state["battles"] = [_pair(1, 420), _pair(3, 990)]
+    for t, gap in enumerate((990, 760, 550, 395)):
+        session.state["battles"][1]["gap_ms"] = gap
+        session.frame(t)
+    session.start()
+    assert session.snap["camera_target"] == 4
+    assert [s["plid"] for s in session.director.status()["suggestions"]] == [2, 4]
+    # The same two gaps after a rewind have no history of anyone catching up.
+    session.frame(4)
+    session.session["replay_ms"] = 5000
+    session.frame(5)
+    assert session.director.command(session.feed, {"token": 8, "auto": False}, 5)
+    session.start()
+    assert session.cuts == [(5, 2)]
+
+
+def test_group_and_recent_coverage_break_ties_without_rapid_cuts():
+    session = _Session(count=6)
+    session.state["battles"] = [_pair(1, 500), _pair(4, 500), _pair(5, 500)]
+    session.start()
+    assert session.cuts == [(0, 5)]
+    session.seconds(20)
+    assert len(session.cuts) == 1
+    session.seconds(31)
+    assert len(session.cuts) == 2 and session.cuts[1][1] == 6
+
+
+def test_actual_separation_breaks_ties_and_rejects_a_spurious_zero_interval():
+    session = _Session(count=6)
+    session.rows[1]["x"] = 48
+    session.rows[3]["x"] = 14
+    session.rows[5]["x"] = 9
+    session.state["battles"] = [_pair(1, 0), _pair(3, 210), _pair(5, 210)]
+    session.start()
+    assert session.snap["camera_target"] == 6
+    assert len(session.director.status()["suggestions"]) == 3
+
+
+def test_sustained_attack_can_interrupt_a_routine_battle_but_a_single_spike_cannot():
+    session = _Session()
+    session.state["battles"] = [_pair(1, 650), _pair(3, 900)]
+    session.start()
+    session.seconds(6)
+    session.state["battles"][1]["gap_ms"] = 0
+    session.frame(6.1)
+    assert session.cuts == [(0, 2)]
+    session.state["battles"][1]["gap_ms"] = 120
+    session.frame(7)
+    session.frame(7.5)
+    assert len(session.cuts) == 2 and session.cuts[-1][1] == 4
+
+
+def test_a_counterattack_extends_the_exit_but_a_pit_visit_breaks_the_pair():
+    session = _Session()
+    a, b = session.rows[:2]
+    session.state["battles"] = [_pair(1, 200)]
+    session.start()
+    session.seconds(12)
+    a["pos"], b["pos"] = 2, 1
+    session.state["battles"] = [_pair(3, 200)]
+    session.seconds(15)
+    a["pos"], b["pos"] = 1, 2
+    session.seconds(19)
+    assert session.cuts == [(0, 2)]
+    a["pit"] = True
+    session.frame(20)
+    assert session.cuts[-1] == (20, 4)
+
+
+def test_after_a_pass_stay_with_the_attacker_even_as_the_ordered_pair_disappears():
+    session = _Session()
+    front, rear = session.rows[:2]
+    rear["int_s"] = 0.4
+    watch = BattleWatch()
+    for t in range(21):
+        if t == 14:
+            front["pos"], rear["pos"] = 2, 1
+            front["int_s"], rear["int_s"] = 0.3, None
+            session.rows[:2] = [rear, front]
+        watch.update(session.state, t)
+        session.state["battles"] = watch.camera_battles(session.snap["camera_target"])
+        session.frame(t)
+        if t == 2:
+            session.start()
+        if t == 18:
+            assert session.cuts == [(2, 2)]
+    assert session.cuts == [(2, 2), (19, 1)]
+
+
+def test_strong_impact_can_interrupt_before_the_alert_expires_but_no_repeat():
+    session = _Session()
+    session.state["battles"] = [_pair(1, 400)]
+    session.start()
+    session.rows[2]["events"] = {"incident": "object", "impact": "strong"}
+    session.seconds(11)
+    assert session.cuts == [(0, 2), (2, 3)]
+    session.seconds(20)
+    assert session.cuts == [(0, 2), (2, 3), (12, 2)]
+
+
+@pytest.mark.parametrize("grid", [True, False])
+def test_only_a_witnessed_grid_start_extends_the_opening_shot(grid):
+    session = _Session()
+    session.director = CameraDirector(initial_tv=False, initial_auto=True)
+    for row in session.rows:
+        row.update(lap=1, speed_kmh=0 if grid else 45)
+    session.frame(0)
+    for row in session.rows:
+        row["speed_kmh"] = 50
+    session.state["battles"] = [_pair(1, 200)]
+    session.seconds(17)
+    assert bool(session.cuts) != grid
+    session.seconds(19)
+    assert session.cuts[-1][1] == 2
+
+
+def test_finish_duel_stays_on_screen_even_if_a_backmarker_crashes():
+    session = _Session()
+    session.session["laps_total"] = 4
+    session.rows[0]["current_sectors"] = [{"ms": 30100}, {"ms": 29000}]
+    session.state["battles"] = [_pair(1, 510), _pair(3, 150)]
+    session.start()
+    session.seconds(4)
+    session.rows[3]["events"] = {"incident": "object", "impact": "strong"}
+    session.seconds(7)
+    assert session.cuts == [(0, 2)]
+    for car in session.rows[:2]:
+        car["finished"] = True
+    session.state["battles"] = []
+    session.seconds(10)
+    assert session.cuts[-1][1] == 4
+
+
+def test_quiet_running_covers_the_field_but_ignores_retired_and_finished_cars():
+    session = _Session(count=14)
+    session.rows[11]["events"] = {"retired": True}
+    session.rows[12]["finished"] = True
+    session.start()
+    session.seconds(180)
+    assert {car for _, car in session.cuts} == {*range(1, 12), 14}
+    assert all(t % 9 == 0 for t, _ in session.cuts)
+
+
+def test_pit_entry_can_fill_a_lull_but_cannot_interrupt_a_battle():
+    session = _Session()
+    session.start()
+    session.rows[2]["pit"] = True
+    session.seconds(5)
+    assert session.cuts == [(0, 1), (4, 3)]
+    session.state["battles"] = [_pair(1, 300)]
+    session.seconds(10)
+    assert session.cuts[-1] == (10, 2)
+    session.rows[3]["pit"] = True
+    session.seconds(18)
+    assert len(session.cuts) == 3
+
+
+def _timed(mode):
+    session = _Session(mode)
+    leader, personal, challenger, pits = session.rows
+    leader.update(best_ms=90000, best_lap_sectors_ms=[30000] * 3)
+    personal.update(
+        best_ms=93000,
+        best_lap_sectors_ms=[31000] * 3,
+        current_sectors=[{"ms": 30600}, {"ms": 30500}],
+    )
+    challenger.update(
+        best_ms=90200,
+        best_lap_sectors_ms=[30000, 30000, 30200],
+        current_sectors=[{"ms": 29950}, {"ms": 30000}],
+    )
+    pits.update(pit=True, current_sectors=[{"ms": 25000}])
+    return session
+
+
+@pytest.mark.parametrize(("mode", "driver"), [("practice", 2), ("qualifying", 3)])
+def test_same_splits_different_priorities_and_complete_the_lap(mode, driver):
+    session = _timed(mode)
+    session.start()
+    assert session.cuts == [(0, driver)]
+    other = session.rows[2 if driver == 2 else 1]
+    other["current_sectors"] = [{"ms": 29100}, {"ms": 28900}]
+    session.seconds(18)
+    assert session.cuts == [(0, driver)]
+    session.rows[driver - 1].update(lap=5, current_sectors=None)
+    session.frame(19)
+    assert session.cuts[-1] == (19, other["plid"])
+
+
+def test_last_sector_pole_attempt_can_interrupt_an_early_personal_split():
+    session = _timed("qualifying")
+    _, personal, challenger, _ = session.rows
+    personal["current_sectors"].pop()
+    last = challenger.pop("current_sectors")
+    session.start()
+    assert session.cuts == [(0, 2)]
+    challenger["current_sectors"] = last
+    session.seconds(4)
+    assert session.cuts[-1] == (3, 3)
+    challenger["speed_kmh"] = 3
+    session.seconds(7)
+    assert session.cuts[-1][1] == 2
+
+
+def test_stay_with_a_final_personal_sector_until_a_pole_challenger_also_reaches_it():
+    session = _timed("qualifying")
+    challenger = session.rows[2]
+    last = challenger["current_sectors"].pop()
+    first = challenger.pop("current_sectors")
+    session.start()
+    challenger["current_sectors"] = first
+    session.seconds(13)
+    assert session.cuts == [(0, 2)]
+    challenger["current_sectors"].append(last)
+    session.frame(14)
+    assert session.cuts[-1] == (14, 3)
+
+
+def test_a_stationary_pole_challenger_cannot_keep_the_camera_in_the_last_sector():
+    session = _timed("qualifying")
+    session.start()
+    session.seconds(4)
+    session.rows[2]["speed_kmh"] = 0
+    session.frame(5)
+    assert session.cuts == [(0, 3), (5, 2)]
+
+
+@pytest.mark.parametrize("mode", ["qualifying", "practice"])
+def test_equal_early_improvements_do_not_keep_the_same_driver_forever(mode):
+    session = _Session(mode)
+    for row in session.rows:
+        row.update(best_ms=90000, best_lap_sectors_ms=[30000] * 3, current_sectors=[{"ms": 29800}])
+    session.start()
+    session.seconds(47)
+    assert [target for _, target in session.cuts] == [1, 2, 3, 4]
+
+
+@pytest.mark.parametrize("mode", ["qualifying", "practice"])
+def test_opening_timed_laps_use_progress_without_inventing_a_gain(mode):
+    session = _Session(mode)
+    session.rows[0]["pit"] = True
+    session.rows[1]["current_sectors"] = [{"ms": 31000}]
+    session.rows[2]["current_sectors"] = [{"ms": 31500}, {"ms": 32000}]
+    session.start()
+    assert session.cuts == [(0, 3)]
+    assert [s["kind"] for s in session.director.status()["suggestions"]] == ["pit"]

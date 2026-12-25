@@ -18,7 +18,9 @@ RADAR_STYLE = r"""
   #engineer-radar { grid-area:radar; display:flex; flex-direction:column; gap:5px; }
   #me #h-radar { font:inherit; color:inherit; text-transform:inherit; letter-spacing:inherit; }
   #me #radar-range { font:650 14px/1.1 var(--figures); color:var(--text); white-space:nowrap; }
-  #radar-dial { display:block; margin:auto; width:min(100%,250px); height:auto; }
+  /* The white gap labels and side warnings extend beyond the circular dial. */
+  #radar-dial { display:block; margin:auto; width:min(100%,250px); height:auto;
+    background:#0b1119; border-radius:4px; }
   #car-details.radar-on { grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);
     grid-template-areas:"driver driver" "wheels radar" "inputs fuel"; }
   @container (min-width: 660px) {

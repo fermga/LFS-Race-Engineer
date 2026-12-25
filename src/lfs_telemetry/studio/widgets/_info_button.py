@@ -8,6 +8,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QKeyEvent
 from PySide6.QtWidgets import QFrame, QLabel, QPushButton, QVBoxLayout
 
+from .. import theme
 from ..i18n import tr
 
 
@@ -36,11 +37,12 @@ class InfoButton(QPushButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         side = max(18, self.fontMetrics().height() + 2)
         self.setFixedSize(side, side)
-        self.setStyleSheet(
-            "QPushButton { padding: 0; background: transparent; color: #a7bfd3;"
-            f" border: 1px solid #678097; border-radius: {side // 2}px; font-weight: 700; }}"
-            "QPushButton:hover, QPushButton:focus { background: #254760; color: white;"
-            " border-color: #75c4f4; }"
+        theme.set_style(
+            self,
+            "QPushButton { padding: 0; background: transparent; color: @soft;"
+            f" border: 1px solid @line; border-radius: {side // 2}px; font-weight: 700; }}"
+            "QPushButton:hover, QPushButton:focus { background: @strip; color: @ink;"
+            " border-color: @accent; }",
         )
         self.clicked.connect(self._show_help)
 
@@ -49,9 +51,10 @@ class InfoButton(QPushButton):
         popup.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         popup.setAttribute(Qt.WidgetAttribute.WA_NoMouseReplay)
         popup.setObjectName("figureHelp")
-        popup.setStyleSheet(
-            "#figureHelp { background: #19242f; border: 1px solid #537899; }"
-            "#figureHelp QLabel { background: transparent; color: #dce5ef; }"
+        theme.set_style(
+            popup,
+            "#figureHelp { background: @panel; border: 1px solid @line; }"
+            "#figureHelp QLabel { background: transparent; color: @ink; }",
         )
         screen = self.screen().availableGeometry()
         popup.setFixedWidth(
@@ -70,7 +73,7 @@ class InfoButton(QPushButton):
             label.setTextFormat(Qt.TextFormat.PlainText)
             label.setText(text)
             if index < 2:
-                label.setStyleSheet("color: #97d8ff; font-weight: 600;")
+                theme.set_style(label, "color: @accent; font-weight: 600;")
             layout.addWidget(label)
         popup.adjustSize()
         anchor = self.mapToGlobal(QPoint(0, 0))

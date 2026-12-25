@@ -43,6 +43,7 @@ from PySide6.QtWidgets import (
 
 from ...lfs_paths import settings as app_settings
 from ...telemetry.protocol.packets import VIEW_CAM, VIEW_DRIVER, VIEW_FOLLOW, VIEW_HELI
+from .. import theme
 from ..camera_director import visible_driver
 from ..i18n import tr
 from ._driver_name import NameRuns, draw_name, name_runs
@@ -324,7 +325,7 @@ class _CameraControls(QWidget):
         row = QHBoxLayout(self._hud_row)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(4)
-        title = _label("hud-title")
+        title = self._hud_title = _label("hud-title")
         title.setText(tr("LFS panel"))
         row.addWidget(title)
         self._hud: dict[str, _CommandButton] = {}
@@ -401,18 +402,36 @@ class StudioCamera(_CameraControls):
 
     def __init__(self) -> None:
         super().__init__()
-        self.setStyleSheet(_STYLE.replace("__display__", display_family()))
+        # LFS name colours need the same dark surface as the floating driver
+        # list. The labels and buttons belong to Studio's current skin.
+        theme.set_style(
+            self,
+            """
+            QLabel#heading, QLabel#hud-title {color:@ink; font-size:13px; font-weight:600;}
+            QLabel#idle {color:@soft;}
+            QPushButton, QComboBox {font-weight:600; border-radius:5px; padding:4px;
+                min-height:20px; border:1px solid @line; background:@panel; color:@ink;}
+            QComboBox {background:#10161e; color:#e7edf4;}
+            QComboBox QAbstractItemView {background:#19212c; color:#eff3fb;
+                selection-background-color:#235478; selection-color:white;}
+            QPushButton:checked {background:@active; color:@hit; border-color:@accent;}
+            QPushButton:disabled {background:@strip; color:@soft;}
+            QPushButton:hover, QPushButton:focus, QComboBox:focus {border-color:@accent;}
+            """,
+        )
         body = QVBoxLayout(self)
         body.setContentsMargins(0, 4, 0, 4)
         body.setSpacing(6)
         heading = _label("heading")
-        heading.setText(tr("LFS camera").upper())
+        heading.setText(tr("LFS camera"))
         body.addWidget(heading)
         selection = QHBoxLayout()
         selection.addWidget(self._driver, 1)
         selection.addWidget(self._auto)
         body.addLayout(selection)
         body.addLayout(self._view_row)
+        # Give all four translated panel choices the full column width.
+        body.addWidget(self._hud_title)
         body.addWidget(self._hud_row)
         description = _label("idle")
         description.setWordWrap(True)

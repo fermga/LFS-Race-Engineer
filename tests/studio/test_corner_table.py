@@ -12,6 +12,7 @@ pytest.importorskip("PySide6")
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 
+from lfs_telemetry.studio import theme
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.theme import KPI_LEVEL_COLORS, MAP_GAIN_COLOR, MAP_LOSS_COLOR
@@ -103,6 +104,21 @@ def test_gain_and_loss_bars_share_a_zero_and_clear_without_a_reference(table, qa
     assert gain and max(gain) < min(loss)
     table.set_laps(fast, None)
     assert not bar_pixels(0, MAP_GAIN_COLOR)
+
+
+def test_timing_colours_follow_the_skin_without_reloading_or_losing_focus(table, monkeypatch):
+    a = _lap("a.csv", slow_ms=10.0)
+    b = _lap("b.csv", slow_ms=20.0)
+    for lap, other, tone in ((a, b, "bad"), (b, a, "good")):
+        table.set_laps(lap, other)
+        table.setCurrentCell(0, DELTA)
+        signed = table.cell_text(0, DELTA)
+        for skin in theme.SKINS.values():
+            monkeypatch.setattr(theme, "_current", skin)
+            table._apply_skin()
+            assert table.item(0, DELTA).foreground().color().name() == getattr(skin, tone)
+            assert table.item(1, DELTA).foreground().color().name() == skin.ink
+            assert table.currentRow() == 0 and table.cell_text(0, DELTA) == signed
 
 
 def test_pedal_distances_use_one_apex_and_compare_along_the_track(qapp):

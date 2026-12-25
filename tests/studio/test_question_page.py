@@ -370,6 +370,25 @@ def test_the_figures_of_every_page_cope_with_a_lap_that_lacks_everything():
                 assert isinstance(tile.note(bare), str)
 
 
+def test_narrow_wheel_readings_use_the_full_row_before_the_cursor_moves(page, qapp):
+    widget, bus, loader = page
+    deliver_laps(bus, loader, [_lap("ref.csv", 40), _lap("lap.csv", 41)])
+    widget.resize(655, 900)
+    _show(widget, qapp)
+    reading = next(label for label, columns in widget._readings if len(columns) == 4)
+    assert reading.width() > widget.width() * 0.85
+    before = reading.geometry()
+    for x in (100, 200, 400):
+        bus.cursor_moved.emit(x)
+        qapp.processEvents()
+        assert all(wheel in reading.text() for wheel in ("FL", "FR", "RL", "RR"))
+        assert reading.geometry() == before
+    widget.resize(1400, 900)
+    _show(widget, qapp)
+    assert not reading._below
+    assert widget.reference_text().endswith("ref")
+
+
 def test_every_page_can_be_shown_with_laps(qapp):
     bus, loader = SignalBus(), FakeLoader()
     laps = LapSet(loader, bus)
@@ -387,7 +406,12 @@ def test_every_page_can_be_shown_with_laps(qapp):
             assert all(value for value, _note in widget.tile_texts().values())
             # The tab already identifies the page. Keep only the comparison and controls.
             header = widget.layout().itemAt(0).layout()
-            items = [header.itemAt(i).widget() for i in range(header.count())]
+            items = [
+                row.itemAt(i).widget()
+                for j in range(header.count())
+                for row in (header.itemAt(j).layout(),)
+                for i in range(row.count())
+            ]
             assert [item.text() for item in items if isinstance(item, QLabel)] == [
                 widget.reference_text(),
                 tr("Lap:"),

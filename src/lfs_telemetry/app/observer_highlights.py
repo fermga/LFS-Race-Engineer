@@ -17,7 +17,7 @@ HIGHLIGHT_STYLE = (
   .history-head { display: flex; padding: 8px var(--pad); align-items: center; gap: 8px;
     background: var(--tile); font-size: 12px; color: var(--dim); }
   .history-head svg { color: var(--accent); }
-  #log-label { color: var(--text); margin: 0; font: 650 12px var(--font); text-transform: uppercase;
+  #log-label { color: var(--text); margin: 0; font: 650 12px var(--title-font); text-transform: uppercase;
     letter-spacing: .06em; }
   .history-head label { margin-left: auto; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
   #log-key { margin: 0; accent-color: var(--me); }
@@ -29,14 +29,14 @@ HIGHLIGHT_STYLE = (
     .history-head { padding-block: 4px; }
     #session-log { font-size: 12px; max-height: 54px; }
   }
-  #session-log li + li { border-top: 1px solid #323e4c; }
+  #session-log li + li { border-top: 1px solid var(--line); }
   #session-log li:only-child:has(>span:only-child) { display: block; color: var(--dim); }
   #session-log small { display: inline-block; font: 600 12px/1.45 var(--font); color: var(--dim);
     white-space: nowrap; padding: 1px 5px; background: var(--tile); border-radius: 4px; }
   #session-log b { font-weight: 600; }
-  #session-log strong { font-weight: 400; color: #c4d2e0; }
+  #session-log strong { font-weight: 400; color: var(--text); }
   #session-log .leader { color: var(--me); }
-  #session-log .handover { color: #b5cbff; font-weight: 600; }
+  #session-log .handover { color: var(--accent); font-weight: 600; }
   #session-log .repair { color: var(--repair); }
   #session-log .caution { color: var(--yellow); }
   #session-log .fastest { color: var(--purple); }
@@ -48,12 +48,12 @@ HIGHLIGHT_STYLE = (
   #session-log .blue { color: var(--blue-flag); }
   #session-log .sanction { color: var(--penalty); }
   #session-log .done { color: var(--good); }
-  #highlights { flex: none; border-bottom: 1px solid var(--line); background: #141a21; }
+  #highlights { flex: none; border-bottom: 1px solid var(--line); background: var(--panel); }
   #highlight-title { cursor: pointer; color: var(--me); font-size: 12px; font-weight: 600;
     padding: 5px 12px; letter-spacing: .04em; text-transform: uppercase; }
   #picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px;
     padding: 0 9px 7px; }
-  .pick { min-width: 0; background: var(--tile); border-left: 2px solid #528db1;
+  .pick { min-width: 0; background: var(--tile); border-left: 2px solid var(--accent);
     border-radius: 3px; padding: 4px 8px; font-size: 13px; }
   .pick-top, .pick-data { display: flex; align-items: baseline; min-width: 0; gap: 5px; }
   .pick-top small { color: var(--me); font: 650 14px var(--figures); }
@@ -72,22 +72,24 @@ HIGHLIGHT_STYLE = (
   .grid-delta.up { color: var(--good); }
   .grid-delta.down { color: var(--bad); }
   .has-grid .pos { min-width: 64px; padding-left: 10px; padding-right: 35px; }
+  /* The four fixed map colours need a dark backdrop or dark lettering in either mode. */
+  :root { --pair-ink: #0b1119; }
   .side-obs { --pair-color: var(--good); }
-  .notice.compare { color: var(--pair-color); background: #202b39; border-color: currentColor;
+  .notice.compare { color: var(--pair-color); background: var(--pair-ink); border-color: currentColor;
     justify-content: center; min-width: 18px; font: 700 12px var(--figures); }
   .choice, .follow-choice { display: flex; flex: 1; align-items: center; min-width: 0; gap: 5px; }
   .follow-choice { margin-left: auto; flex: 0 1 300px; margin-block: -5px; }
   #follow-label { text-transform: none; letter-spacing: normal; color: var(--dim); }
   #full-map { margin-left: 0; }
   .choice select, .follow-choice select { flex: 1; width: 0; min-width: 0; color: var(--text);
-    background: #121b25; border: 1px solid #43566c; border-radius: 5px; cursor: pointer;
+    background: var(--field); border: 1px solid var(--outline); border-radius: 5px; cursor: pointer;
     font: 600 13px var(--font); padding: 3px 4px; min-height: 28px; text-overflow: ellipsis; }
   select:is(:hover,:focus-visible) { border-color: var(--pair-color,var(--me)); }
   .choice:has([aria-pressed=true]) select { border-color: var(--pair-color); }
   .choice button, .card-top button {
-    background: #16212b; font: 700 13px var(--figures); color: var(--pair-color);
-    border: 1px solid #495869; border-radius: 5px; cursor: pointer; min-width: 28px; height: 28px; }
-  .choice button[aria-pressed=true] { background: var(--pair-color); color: #141a21; }
+    background: var(--pair-ink); font: 700 13px var(--figures); color: var(--pair-color);
+    border: 1px solid var(--outline); border-radius: 5px; cursor: pointer; min-width: 28px; height: 28px; }
+  .choice button[aria-pressed=true] { background: var(--pair-color); color: var(--pair-ink); }
   .choice button:hover:enabled, .card-top button:hover { border-color: var(--pair-color); }
   .choice button:disabled { opacity: .7; cursor: default; }
   #detail-body { flex: none; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
@@ -99,22 +101,31 @@ HIGHLIGHT_STYLE = (
   .tracked-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
     flex: 1 1 100px; font: 650 15px var(--font); }
   .card-top span:empty { display: none; }
-  .card-top button { margin-left: auto; height: 24px; font: 600 12px var(--font); color: var(--dim); }
-  .card-top button[aria-pressed=true] { border-color: #498158; color: var(--good); background: #19332c; }
+  .card-top button { margin-left: auto; height: 24px; font: 600 12px var(--font); color: var(--dim);
+    background: var(--field); }
+  .card-top button[aria-pressed=true] { border-color: currentColor; color: var(--good); background: var(--panel); }
   .detail-live b { font: 700 18px var(--figures); }
   .detail-live small { font: 600 12px var(--font); }
   .detail-live b small, .crossing, .own-best { color: var(--dim); }
   .crossing, .own-best { display: flex; flex-wrap: wrap; justify-content: space-between;
     font-size: 12px; margin-top: 4px; gap: 2px 6px; }
-  .own-best b { color: var(--text); }
+  .own-best b { color: var(--text); font: 700 13px var(--figures); }
   .readings { display: grid; gap: 5px; grid-template-columns: repeat(auto-fit,minmax(min(100%,290px),1fr)); }
-  .matchup { table-layout: fixed; font-size: clamp(13px,4cqw,16px); border-top: 1px solid #354354; }
+  .matchup { table-layout: fixed; font-size: clamp(13px,4cqw,16px); border-top: 1px solid var(--line); }
   .matchup :is(th,td) { position: static; background: none; border: 0; padding: 1px 3px; }
   .matchup thead th { color: var(--dim); font-size: 11px; padding-top: 4px; font-weight: 500; text-transform: uppercase; }
   .matchup th:first-child { width: 48px; text-align: left; padding-left: 0; }
   .matchup tbody th, .card-top small span, .comparison span, .crossing span span {
     color: var(--pair-color); font-size: 12px; font-weight: 600; }
+  .matchup tbody tr:first-child th,
+  :is(.card-top small,.comparison,.crossing) span:is(.side-a,.side-b,.side-c,.side-d) {
+    background: var(--pair-ink); border-radius: 3px; padding-inline: 3px; }
+  :root[data-mode="light"] .notice.compare,
+  :root[data-mode="light"] .matchup tbody tr:first-child th,
+  :root[data-mode="light"] :is(.card-top small,.comparison,.crossing) span:is(.side-a,.side-b,.side-c,.side-d) {
+    background: var(--pair-color); color: var(--pair-ink); }
   .matchup td { font: 650 1em var(--figures); }
+  .matchup tbody tr:first-child td { font-weight: 700; }
   .matchup .comparison { font-size: .92em; color: var(--dim); }
   .trace:not(:empty) { display: flex; gap: 2px 8px; align-items: center;
     border-top: 1px solid var(--line); margin-top: 5px; padding-top: 4px; flex-wrap: wrap;
@@ -170,10 +181,7 @@ HIGHLIGHT_STYLE = (
   main[data-view=cards] .choice, main[data-view=cards] #detail article { grid-area: auto; }
   main[data-view=overview] .choice { background: var(--tile); padding: 5px;
     border-radius: 7px 7px 0 0; border-top: 2px solid var(--pair-color); }
-  main[data-view=overview] .choice button { color: var(--pair-color); background: transparent;
-    border: 0; min-width: 24px; padding: 2px; font-size: 15px; }
-  main[data-view=overview] .choice button[aria-pressed=true] {
-    color: var(--bg); background: var(--pair-color); }
+  main[data-view=overview] .choice button { border: 0; min-width: 24px; padding: 2px; font-size: 15px; }
   main[data-view=overview] .choice button:enabled:hover { box-shadow: inset 0 0 0 1px var(--pair-color); }
   main[data-view=overview] .choice select { background: var(--panel); border-color: var(--line); }
   main[data-view=overview] .choice select:is(:hover,:focus-visible) { border-color: var(--pair-color); }
@@ -199,10 +207,10 @@ HIGHLIGHT_STYLE = (
   /* Match the number of columns to the usable width beside the standings. */
   main[data-view=cards] #detail { background: var(--field); padding: clamp(12px,1.35vw,22px); }
   main[data-view=cards] #card-heading { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
-  #cards-title { margin: 0; font: 700 22px var(--figures); }
+  #cards-title { margin: 0; font: 700 22px var(--title-font); }
   #cards-tip { color: var(--dim); font-size: 13px; }
   #cards-compact { display: inline-flex; align-items: center; flex: none; gap: 7px; margin-left: auto;
-    background: var(--panel); border: 1px solid #496179; border-radius: 6px; padding: 6px 10px;
+    background: var(--panel); border: 1px solid var(--outline); border-radius: 6px; padding: 6px 10px;
     font: 600 13px var(--font); color: var(--dim); cursor: pointer; min-height: 34px; }
   #cards-compact:is(:hover,:focus-visible,[aria-pressed=true]) {
     color: var(--accent); border-color: var(--accent); }
@@ -223,24 +231,29 @@ HIGHLIGHT_STYLE = (
     margin: 0 0 13px; gap: 4px 5px; font-size: 13px; }
   main[data-view=cards] .detail-live b { font-size: 25px; }
   main[data-view=cards] .card-side { display: grid; place-items: center; width: 26px; height: 26px;
-    border-radius: 6px; color: var(--bg); background: var(--pair-color); font-size: 17px; }
+    border-radius: 6px; color: var(--pair-ink); background: var(--pair-color); font-size: 17px; }
   main[data-view=cards] .tracked-name { font-size: clamp(15px,1vw,18px); }
   main[data-view=cards] .detail-live { gap: 4px 12px; }
   main[data-view=cards] .detail-live > small { color: var(--dim); border-left: 1px solid var(--line); padding-left: 9px; }
   main[data-view=cards] .detail-meta > span:not(.row-signals) {
-    color: #cad9e9; padding: 2px 7px; border-radius: 5px; background: var(--tile); }
-  main[data-view=cards] .matchup { border-color: var(--line); }
+    color: var(--text); padding: 2px 7px; border-radius: 5px; background: var(--tile); }
   main[data-view=cards] .matchup tbody tr:first-child { background: var(--raised); }
   main[data-view=cards] .matchup tbody tr:first-child th { padding-left: 6px; border-radius: 5px 0 0 5px; }
   main[data-view=cards] .matchup tbody tr:first-child td:last-child { border-radius: 0 5px 5px 0; }
   main[data-view=cards] .matchup tbody tr.comparison { background: none; }
-  main[data-view=cards] .matchup .comparison + .comparison > * { border-top: 1px solid #293848; }
+  main[data-view=cards] .matchup .comparison + .comparison > * { border-top: 1px solid var(--line); }
   main[data-view=cards] .card-top button { min-height: 30px; padding-inline: 9px; }
   main[data-view=cards] .readings { gap: 12px; grid-template-columns: minmax(0,1fr); }
   main[data-view=cards] .matchup { font-size: clamp(15px,4cqw,20px); }
   main[data-view=cards] .matchup :is(td,th) { padding-block: clamp(3px,.7vh,8px); }
   main[data-view=cards] .matchup thead th { letter-spacing: .04em; font-size: 12px; }
   main[data-view=cards] .matchup .comparison { font-size: .85em; }
+  /* Align times and differences whenever four signed splits fit. The
+     switch to two cards at 645px briefly makes each column narrower. */
+  @container board (380px <= width < 645px) or (width >= 765px) {
+    main[data-view=cards] .matchup .comparison { font-size: 1em; }
+    main[data-view=cards] .matchup .comparison td { line-height: 1.04; }
+  }
   main[data-view=cards] .crossing, main[data-view=cards] .own-best { font-size: 13px; margin-top: 10px; }
   main[data-view=cards] .trace:not(:empty) { margin-top: 15px; padding-top: 12px; gap: 6px 10px; }
   main[data-view=cards] .trace > :first-child { color: var(--dim); width: 100%; }

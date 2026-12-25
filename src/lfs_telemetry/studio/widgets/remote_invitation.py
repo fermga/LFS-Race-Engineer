@@ -9,7 +9,6 @@ from pathlib import Path
 from PySide6.QtCore import QSignalBlocker, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QGuiApplication, QResizeEvent
 from PySide6.QtWidgets import (
-    QCheckBox,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -17,6 +16,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QProgressBar,
     QPushButton,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -25,9 +25,9 @@ from ...app.observer_remote import RemoteShare
 from ...app.observer_server import ObserverServer
 from ...app.observer_tunnel import find_cloudflared
 from ...lfs_paths import settings
+from .. import theme
 from ..i18n import tr
-from ..theme import GRID_COLOR, PANEL_COLOR, SECONDARY_TEXT_COLOR, TILE_COLOR
-from ._type import display_family
+from ._observer_controls import ObserverCheckBox
 
 _TOOL_KEY = "observer/tunnel_executable"
 _DOWNLOADS = "https://developers.cloudflare.com/tunnel/downloads/"
@@ -59,32 +59,49 @@ class RemoteInvitation(QFrame):
         self._timer.timeout.connect(self._check)
 
         self.setObjectName("remoteInvite")
-        self.setStyleSheet(
-            f"QFrame#remoteInvite {{background:{PANEL_COLOR};border:1px solid {GRID_COLOR};border-radius:6px;}}"
-            f"QFrame#observerDevice {{background:{TILE_COLOR};border-radius:5px;}}"
-            "QPushButton#inviteToggle {font-weight:600;padding:6px 12px;}"
-            "QPushButton#inviteToggle:checked {color:palette(link);border-color:palette(link);}"
-            "QPushButton#remoteStop {color:#ffc9c9;border-color:#9b535e;}"
-            "QPushButton#remoteCopy {color:#e2f5ff;background:#19466a;border-color:#538fc3;font-weight:600;}"
-            "QLineEdit#inviteUrl {color:#e2ebf5;background:#0d141e;border:1px solid #485d70;padding:6px;}"
-            f"QLineEdit#inviteCode {{font-family:'{display_family()}';font-size:21px;font-weight:600;"
-            "background:#0d141e;border:2px solid #5895bf;border-radius:4px;padding:4px;}"
-            "QLineEdit#inviteCode:focus {border-color:#6ed4ff;}"
-            "QPushButton#inviteApprove:enabled {background:#15634f;color:white;font-weight:600;}"
+        # A horizontal row from a previous size must not force a scroll bar
+        # before resizeEvent has a chance to stack its controls.
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Maximum)
+        theme.set_style(
+            self,
+            """
+            QFrame#remoteInvite {background:@panel; border:1px solid @line; border-radius:6px;}
+            QFrame#observerDevice, QFrame#observerPairing {
+                background:@strip; border:1px solid @line; border-radius:6px;
+            }
+            QPushButton#inviteToggle, QPushButton#inviteApprove {font-weight:600;}
+            QPushButton#inviteToggle:checked:enabled, QPushButton#remoteCopy,
+            QPushButton#remoteCreate {color:@hit; background:@active; border:1px solid @active; font-weight:600;}
+            QPushButton#inviteApprove:enabled {background:@good; color:@panel; border:1px solid @good;}
+            QPushButton#inviteApprove:disabled, QPushButton#inviteToggle:disabled {
+                color:@soft; background:@panel; border:1px dashed @line;
+            }
+            QPushButton#remoteStop {color:@bad; background:@panel; border:1px solid @bad;}
+            QPushButton#remoteStop:hover, QPushButton#remoteDisconnect:hover {background:@bad; color:@panel;}
+            QPushButton:enabled:focus, QPushButton:enabled:hover {border-color:@accent;}
+            QLineEdit#inviteUrl, QLineEdit#inviteCode {
+                color:@ink; background:@paper; border:1px solid @line; border-radius:5px; padding:5px 8px;
+            }
+            QLineEdit#inviteCode {font-family:'@figures'; font-size:21px; font-weight:600;}
+            QLineEdit#inviteUrl:focus, QLineEdit#inviteCode:focus {border:2px solid @accent; padding:4px 7px;}
+            QProgressBar {background:@strip; border:none; border-radius:2px;}
+            QProgressBar::chunk {background:@accent; border-radius:2px;}
+            """,
         )
         panel = QVBoxLayout(self)
-        panel.setContentsMargins(14, 10, 14, 10)
-        panel.setSpacing(7)
+        panel.setContentsMargins(14, 12, 14, 12)
+        panel.setSpacing(10)
         head = self._head = QHBoxLayout()
-        head.setSpacing(10)
+        head.setSpacing(12)
         self._toggle = QPushButton(tr("Share over the Internet"))
         self._toggle.setObjectName("inviteToggle")
         self._toggle.setCheckable(True)
         self._toggle.toggled.connect(self._expand)
         head.addWidget(self._toggle)
         self._step = self._caption("")
-        self._step.setWordWrap(False)
-        self._step.setStyleSheet("font-weight:600; font-size:15px; color:palette(link);")
+        theme.set_style(
+            self._step, "font-family:'@title'; font-size:15px; font-weight:600; color:@accent;"
+        )
         head.addWidget(self._step)
         self._scope = self._caption("")
         head.addWidget(self._scope, 1)
@@ -92,8 +109,8 @@ class RemoteInvitation(QFrame):
 
         self._form = QWidget()
         form = QVBoxLayout(self._form)
-        form.setContentsMargins(0, 3, 0, 2)
-        form.setSpacing(7)
+        form.setContentsMargins(0, 0, 0, 0)
+        form.setSpacing(8)
         form.addWidget(
             self._caption(
                 tr(
@@ -102,13 +119,13 @@ class RemoteInvitation(QFrame):
                 )
             )
         )
-        self._before_start = QCheckBox(tr("Invite my engineer before driving"))
+        self._before_start = ObserverCheckBox(tr("Invite my engineer before driving"))
         self._before_start.hide()
         self._before_start.toggled.connect(self._scope_text)
-        form.addWidget(self._before_start)
         self._row = QHBoxLayout()
-        self._video = QCheckBox(tr("Include live game video"))
-        self._audio = QCheckBox(tr("LFS audio"))
+        self._row.addWidget(self._before_start)
+        self._video = ObserverCheckBox(tr("Include live game video"))
+        self._audio = ObserverCheckBox(tr("LFS audio"))
         self._video.setEnabled(video_available)
         if video_available:
             self._video.setToolTip(
@@ -120,9 +137,11 @@ class RemoteInvitation(QFrame):
         self._video.toggled.connect(self._with_video)
         self._row.addWidget(self._video)
         self._row.addWidget(self._audio)
-        self._row.addStretch()
         form.addLayout(self._row)
         self._privacy = self._caption("")
+        theme.set_style(
+            self._privacy, "color:@soft; background:@strip; padding:7px 10px; border-radius:5px;"
+        )
         form.addWidget(self._privacy)
         self._tools = QHBoxLayout()
         self._pick = QPushButton(tr("Choose cloudflared.exe"))
@@ -131,7 +150,6 @@ class RemoteInvitation(QFrame):
         self._download.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(_DOWNLOADS)))
         self._tools.addWidget(self._pick)
         self._tools.addWidget(self._download)
-        self._tools.addStretch()
         form.addLayout(self._tools)
         panel.addWidget(self._form)
         self._progress = QProgressBar()
@@ -143,25 +161,33 @@ class RemoteInvitation(QFrame):
         self._link_row = QHBoxLayout()
         self._address = QLineEdit()
         self._address.setObjectName("inviteUrl")
+        self._address.setMinimumHeight(34)
         self._address.setReadOnly(True)
         self._address.setAccessibleName(tr("Private link for your guest"))
         self._copy = QPushButton(tr("Copy private link"))
         self._copy.setObjectName("remoteCopy")
-        self._copy.setMinimumHeight(34)
         self._link_row.addWidget(self._address, 1)
         self._link_row.addWidget(self._copy)
         panel.addLayout(self._link_row)
+        self._pairing = QFrame()
+        self._pairing.setObjectName("observerPairing")
+        pair_panel = QVBoxLayout(self._pairing)
+        pair_panel.setContentsMargins(11, 9, 11, 10)
+        pair_panel.setSpacing(7)
         self._code_title = self._caption(tr("3  ·  Enter the guest’s six digits here"))
-        self._code_title.setStyleSheet("color:#bce3ff;font-weight:600;font-size:14px;")
-        panel.addWidget(self._code_title)
-        self._pairing = QWidget()
-        pairing = self._pair_line = QHBoxLayout(self._pairing)
-        pairing.setContentsMargins(0, 0, 0, 0)
+        theme.set_style(
+            self._code_title,
+            "font-family:'@title'; font-size:14px; font-weight:600; color:@accent;",
+        )
+        pair_panel.addWidget(self._code_title)
+        pairing = self._pair_line = QHBoxLayout()
+        pairing.setSpacing(12)
+        pair_panel.addLayout(pairing)
         self._code = QLineEdit()
         self._code.setAccessibleName(tr("Guest code"))
         self._code.setPlaceholderText("000 000")
         self._code.setInputMask("000 000;_")
-        self._code.setFixedWidth(148)
+        self._code.setFixedWidth(138)
         self._code.setObjectName("inviteCode")
         self._code_title.setBuddy(self._code)
         self._code.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -173,43 +199,48 @@ class RemoteInvitation(QFrame):
         self._code.returnPressed.connect(self._approve.click)
         self._approve.clicked.connect(self._authorize)
         self._instructions = self._caption("")
-        code_row = QHBoxLayout()
+        code_row = self._code_row = QHBoxLayout()
+        code_row.setSpacing(8)
         code_row.addWidget(self._code)
         code_row.addWidget(self._approve)
         pairing.addLayout(code_row)
         pairing.addWidget(self._instructions, 1)
         panel.addWidget(self._pairing)
         self._device_rows: dict[int, QWidget] = {}
+        self._device_lights: dict[int, QFrame] = {}
         self._device_labels: dict[int, QLabel] = {}
-        self._cameras: dict[int, QCheckBox] = {}
-        self._pit_boxes: dict[int, QCheckBox] = {}
+        self._cameras: dict[int, ObserverCheckBox] = {}
+        self._pit_boxes: dict[int, ObserverCheckBox] = {}
         self._disconnects: dict[int, QPushButton] = {}
         self._devices = QHBoxLayout()
+        self._devices.setSpacing(10)
         panel.addLayout(self._devices)
         for number in (1, 2):
             row = self._device_rows[number] = QFrame()
             row.setObjectName("observerDevice")
             body = QVBoxLayout(row)
-            body.setContentsMargins(10, 7, 10, 8)
-            body.setSpacing(5)
+            body.setContentsMargins(11, 9, 11, 9)
+            body.setSpacing(6)
             line = QHBoxLayout()
+            light = self._device_lights[number] = QFrame()
+            light.setFixedSize(8, 8)
+            line.addWidget(light)
             label = self._device_labels[number] = self._caption("")
-            label.setStyleSheet("color:palette(text);font-weight:600;")
+            theme.set_style(label, "color:@ink; font-weight:600;")
             line.addWidget(label, 1)
             remove = self._disconnects[number] = QPushButton(tr("Disconnect"))
+            remove.setObjectName("remoteDisconnect")
             remove.clicked.connect(lambda _checked=False, n=number: self._disconnect(n))
             line.addWidget(remove)
             body.addLayout(line)
-            camera = self._cameras[number] = QCheckBox(
+            camera = self._cameras[number] = ObserverCheckBox(
                 tr("Let my guest choose the LFS driver and camera")
             )
-            camera.setCursor(Qt.CursorShape.PointingHandCursor)
             camera.toggled.connect(lambda checked, n=number: self._set_camera(checked, n))
             body.addWidget(camera)
-            pits = self._pit_boxes[number] = QCheckBox(
+            pits = self._pit_boxes[number] = ObserverCheckBox(
                 tr("Let this engineer manage my pit stops (F12)")
             )
-            pits.setCursor(Qt.CursorShape.PointingHandCursor)
             pits.setToolTip(
                 tr("One device at a time. Changes go directly to LFS.")
                 + " "
@@ -218,29 +249,37 @@ class RemoteInvitation(QFrame):
                 )
             )
             pits.toggled.connect(lambda checked, n=number: self._set_pits(checked, n))
+            pits.setAccessibleDescription(pits.toolTip())
             body.addWidget(pits)
             self._devices.addWidget(row, 1)
         self._camera = self._cameras[1]
         self._camera_note = self._caption("")
         panel.addWidget(self._camera_note)
+        self._pits_note = self._caption(self._pit_boxes[1].toolTip())
+        panel.addWidget(self._pits_note)
         self._add = QPushButton(tr("Add device"))
         self._add.clicked.connect(self._toggle_device)
-        panel.addWidget(self._add)
         self._actions = QHBoxLayout()
         self._create = QPushButton(tr("Create private link"))
-        self._create.setMinimumHeight(34)
+        self._create.setObjectName("remoteCreate")
+        self._tools.addStretch()
+        self._tools.addWidget(self._create)
         self._stop = QPushButton(tr("Stop sharing"))
         self._stop.setObjectName("remoteStop")
         self._create.clicked.connect(self._start)
         self._copy.clicked.connect(self._copy_url)
         self._stop.clicked.connect(self.stop)
         self._status = self._caption("")
-        for button in (self._create, self._stop):
-            self._actions.addWidget(button)
         self._actions.addWidget(self._status, 1)
+        self._device_actions = QHBoxLayout()
+        self._device_actions.addWidget(self._add)
+        self._device_actions.addWidget(self._stop)
+        self._actions.addLayout(self._device_actions)
         panel.addLayout(self._actions)
         for button in self.findChildren(QPushButton):
+            button.setMinimumHeight(max(button.minimumHeight(), 34))
             button.setCursor(Qt.CursorShape.PointingHandCursor)
+        theme.on_skin_change(self._fit_height)
         self._display()
         self.hide()
 
@@ -259,11 +298,13 @@ class RemoteInvitation(QFrame):
 
     def _code_changed(self, text: str) -> None:
         self._approve.setEnabled(len(text.replace(" ", "")) == 6)
-        self._instructions.setText(
-            tr(
-                "Your guest clicks Request access and reads you the code. Enter it here and press Authorize within two minutes."
-            )
+        message = tr(
+            "Your guest clicks Request access and reads you the code. Enter it here and press Authorize within two minutes."
         )
+        if self._instructions.text() != message:
+            self._instructions.setText(message)
+            theme.set_style(self._instructions, "color:@ink;")
+            self._fit_height()
 
     def _authorize(self) -> None:
         if not self._share or not self._url or not self._share.inviting:
@@ -272,6 +313,8 @@ class RemoteInvitation(QFrame):
         self._code.clear()
         if not self._share.approve(code):
             self._instructions.setText(tr("Invalid or expired code. Check with your guest."))
+            theme.set_style(self._instructions, "color:@warn; font-weight:600;")
+            self._fit_height()
             self._code.setFocus()
             return
         self._check()
@@ -301,7 +344,7 @@ class RemoteInvitation(QFrame):
         label = QLabel(message)
         label.setTextFormat(Qt.TextFormat.PlainText)
         label.setWordWrap(True)
-        label.setStyleSheet(f"color:{SECONDARY_TEXT_COLOR};")
+        theme.set_style(label, "color:@soft;")
         return label
 
     def sync(self, engineer: bool) -> None:
@@ -407,11 +450,15 @@ class RemoteInvitation(QFrame):
                 "Your engineer sees fuel, tyres and driver inputs while you drive. Restarting a "
                 "race keeps the link active. Closing Studio ends it."
             )
-        elif self.camera_operator:
-            text = tr("A guest can change the shared LFS camera. Untick to take control back.")
+        elif self._share and (operator := self._share.operator):
+            device = tr("Device 1") if operator == 1 else tr("Device 2")
+            text = f"{tr('LFS camera')}  ·  {device}"
         else:
             text = tr("Share timing, the map and comparisons. LFS camera access is off by default.")
-        self._scope.setText(text)
+        if self._scope.text() != text:
+            self._scope.setText(text)
+            self._toggle.setAccessibleDescription(text)
+            self._fit_height()
 
     def _display(self) -> None:
         active = self._share is not None
@@ -462,7 +509,15 @@ class RemoteInvitation(QFrame):
             if known:
                 name = tr("Device 1") if number == 1 else tr("Device 2")
                 state = tr("Connected") if devices.get(number) else tr("Waiting for browser")
-                self._device_labels[number].setText(f"{name}  ·  {state}")
+                label = self._device_labels[number]
+                description = f"{name}  ·  {state}"
+                if label.text() != description:
+                    label.setText(description)
+                    tone = "@good" if devices.get(number) else "@warn"
+                    theme.set_style(
+                        self._device_lights[number],
+                        f"background:{tone}; border-radius:4px;",
+                    )
                 box.setAccessibleName(f"{name} · {box.text()}")
                 pits.setAccessibleName(f"{name} · {pits.text()}")
                 remove = self._disconnects[number]
@@ -473,12 +528,22 @@ class RemoteInvitation(QFrame):
         self._add.setText(tr("Cancel") if pending else tr("Add device"))
         paired = bool(devices and not self._engineer)
         self._camera_note.setVisible(paired)
+        self._pits_note.setVisible(bool(devices and self._engineer))
         if paired:
-            self._camera_note.setText(
+            note = (
                 tr("Everyone sees the same view. Only one guest can control the camera at a time.")
                 if self._can_direct
                 else tr("Available when LFS allows spectator cameras and capture is off.")
             )
+            if self._camera_note.text() != note:
+                self._camera_note.setText(note)
+                theme.set_style(
+                    self._camera_note,
+                    "color:@soft;" if self._can_direct else "color:@warn;",
+                )
+                for camera in self._cameras.values():
+                    camera.setToolTip(note)
+                    camera.setAccessibleDescription(note)
         if not pending:
             self._address.clear()
         elif self._address.text() != self._url:
@@ -522,14 +587,41 @@ class RemoteInvitation(QFrame):
         self._fit_height()
 
     def _fit_height(self) -> None:
-        # The surrounding scroll area must not compress wrapped privacy text.
+        """Stack rows before translated controls would clip, including on a live skin switch."""
         layout = self.layout()
-        if layout is not None and self.isVisible():
-            width = max(120, self.width() - 34)
-            self._privacy.setMinimumHeight(max(0, self._privacy.heightForWidth(width)))
-            height = max(layout.minimumSize().height(), layout.totalHeightForWidth(self.width()))
-            if height > 0 and height != self.minimumHeight():
-                self.setMinimumHeight(height)
+        if layout is None or not self.isVisible():
+            return
+        width = self.contentsRect().marginsRemoved(layout.contentsMargins()).width()
+        direction = QHBoxLayout.Direction
+
+        def arrange(row: QHBoxLayout, needed: int) -> None:
+            row.setDirection(direction.TopToBottom if width < needed else direction.LeftToRight)
+
+        def span(*widgets: QWidget) -> int:
+            return sum(
+                min(w.maximumWidth(), w.sizeHint().width()) + 10
+                for w in widgets
+                if not w.isHidden()
+            )
+
+        self._step.setWordWrap(
+            width < self._step.fontMetrics().horizontalAdvance(self._step.text()) + 6
+        )
+        arrange(self._head, 300 + span(self._toggle, self._step))
+        arrange(self._row, span(self._before_start, self._video, self._audio))
+        arrange(self._tools, span(self._pick, self._download, self._create))
+        arrange(self._link_row, 320 + span(self._copy))
+        arrange(self._code_row, 24 + span(self._code, self._approve))
+        arrange(self._pair_line, 330 + span(self._code, self._approve))
+        arrange(self._devices, 760)
+        actions = span(self._add, self._stop)
+        arrange(self._actions, 280 + actions if actions else 0)
+        arrange(self._device_actions, actions)
+
+        # The surrounding scroll area must respect wrapped labels and checkboxes.
+        height = max(layout.minimumSize().height(), layout.totalHeightForWidth(self.width()))
+        if height > 0 and height != self.minimumHeight():
+            self.setMinimumHeight(height)
 
     def _expand(self, enabled: bool) -> None:
         if not enabled:
@@ -583,7 +675,9 @@ class RemoteInvitation(QFrame):
     def _message(self, text: str, *, error: bool = False) -> None:
         if self._status.text() != text:
             self._status.setText(text)
-            self._status.setStyleSheet("color:#ffd190;" if error else "color:#bfdef6;")
+            theme.set_style(
+                self._status, "color:@warn; font-weight:600;" if error else "color:@ink;"
+            )
         self._display()
 
     def _start(self) -> None:
@@ -708,16 +802,4 @@ class RemoteInvitation(QFrame):
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
-        direction = QHBoxLayout.Direction
-        for layout in (self._head, self._pair_line, self._actions, self._link_row):
-            layout.setDirection(
-                direction.TopToBottom if self.width() < 610 else direction.LeftToRight
-            )
-        for layout in (self._row, self._tools):
-            layout.setDirection(
-                direction.TopToBottom if self.width() < 420 else direction.LeftToRight
-            )
-        self._devices.setDirection(
-            direction.TopToBottom if self.width() < 860 else direction.LeftToRight
-        )
         self._fit_height()

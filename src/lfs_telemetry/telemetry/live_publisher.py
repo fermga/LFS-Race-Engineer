@@ -41,7 +41,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .constants import SPEED_MS_TO_KMH
+from .constants import SPEED_MS_TO_KMH, timed_ms
 from .lap_averages import compute_lap_averages
 from .protocol.insim import RaceContext
 from .protocol.packets import (
@@ -89,7 +89,7 @@ def _race_position(car: CompCar) -> int:
 
 def _best_lap_ms(laps: Iterable[int]) -> int | None:
     """An untimed crossing keeps its lap number but cannot set a record."""
-    return min((ms for ms in laps if ms > 0), default=None)
+    return min((ms for ms in laps if timed_ms(ms) is not None), default=None)
 
 
 def _order_cars(
@@ -109,7 +109,7 @@ def _order_cars(
 
     def by_best_lap(c: CompCar) -> tuple[int, int, int, int]:
         best = best_lap_for[c.player_id] or _NO_LAP_MS
-        last = int(ctx.last_lap_ms.get(c.player_id) or _NO_LAP_MS)
+        last = timed_ms(ctx.last_lap_ms.get(c.player_id)) or _NO_LAP_MS
         return (best, last, _race_position(c), c.player_id)
 
     return sorted(cars, key=by_best_lap)
@@ -223,9 +223,11 @@ def lap_sectors(lap_ms: int, splits: Mapping[int, int], num_splits: int) -> list
     the lap. ``None`` for a lap that lacks a split, and for one whose
     times do not grow from a split to the next (a lap LFS did not time).
     """
+    if timed_ms(lap_ms) is None:
+        return None
     edges = [0]
     for number in range(1, num_splits + 1):
-        split_ms = splits.get(number)
+        split_ms = timed_ms(splits.get(number))
         if split_ms is None:
             return None
         edges.append(int(split_ms))
@@ -240,7 +242,7 @@ def _current_sectors(splits: Mapping[int, int], count: int) -> list[int]:
     previous = 0
     for number in range(1, count + 1):
         elapsed = splits.get(number)
-        if type(elapsed) is not int or elapsed <= previous:
+        if type(elapsed) is not int or timed_ms(elapsed) is None or elapsed <= previous:
             break
         times.append(elapsed - previous)
         previous = elapsed
@@ -326,7 +328,7 @@ class SectorBook:
                 sectors = lap_sectors(lap_ms, lap_splits, num_splits)
                 record = self._fastest.get(plid)
                 self._previous_best[plid] = record[1] if record is not None else None
-                if lap_ms > 0 and (
+                if timed_ms(lap_ms) is not None and (
                     record is None
                     or lap_ms < record[0]
                     or (lap_ms == record[0] and record[1] is None)
@@ -589,7 +591,7 @@ def _build_standings(
             ),
             "name": (driver.player_name.strip() if driver else "") or f"PLID {plid}",
             "lap": int(c.lap),
-            "last_lap_ms": ctx.last_lap_ms.get(c.player_id),
+            "last_lap_ms": timed_ms(ctx.last_lap_ms.get(c.player_id)),
             "pace_3_ms": ctx.three_lap_pace_ms(plid) if aligned else None,
             "best_lap_ms": int(best) if best is not None else None,
             "view": (view_plid is not None and c.player_id == view_plid),
@@ -653,11 +655,11 @@ def _build_standings(
 
 
 def _session_mode(ctx: RaceContext) -> str:
-    # LFS InSim convention:
-    # race_in_progress: 0=none, 1=race, 2=qualifying.
     rip = int(ctx.race_in_progress or 0)
     if rip == 1:
-        return "race"
+        # IS_STA also reports 1 for practice. Only an explicit zero lap
+        # setting indicates practice, not an unknown or time-based limit.
+        return "practice" if ctx.race_laps == 0 else "race"
     if rip == 2:
         return "qualifying"
     return "practice"
@@ -793,9 +795,7 @@ def _fill_view_laps(snap: dict[str, Any], ctx: RaceContext, plid: int) -> None:
     own row of ``standings`` (``CompCar.Lap``, the lap in progress), so
     that the header and the row below it cannot disagree.
     """
-    last = ctx.last_lap_ms.get(plid)
-    if last is not None:
-        snap["last_lap_ms"] = int(last)
+    snap["last_lap_ms"] = timed_ms(ctx.last_lap_ms.get(plid))
     laps = ctx.lap_times_ms.get(plid)
     if laps:
         # ``current_lap_ms - best_lap_ms`` is deliberately not published as
@@ -805,7 +805,9 @@ def _fill_view_laps(snap: dict[str, Any], ctx: RaceContext, plid: int) -> None:
         # (``delta_to_best_ms``, computed by LapDeltaTracker).
         snap["best_lap_ms"] = _best_lap_ms(laps)
         pit_in_laps = [p.laps_done for p in ctx.pit_stops if p.player_id == plid]
-        snap["lap_averages_ms"] = compute_lap_averages(laps, pit_in_laps)
+        # Keep the original lap numbers so pit visits still align.
+        times = (timed_ms(ms) or 0 for ms in laps)
+        snap["lap_averages_ms"] = compute_lap_averages(times, pit_in_laps)
 
 
 def _fill_view_car(
@@ -813,6 +815,7 @@ def _fill_view_car(
     view: CompCar,
     cars: list[CompCar],
     *,
+    flags: set[int],
     delayed: set[int],
     node_to_s_m: list[float] | None,
     track_length_m: float,
@@ -820,7 +823,12 @@ def _fill_view_car(
     """Position of the viewed car, its neighbours on track and the radar."""
     snap["view_position"] = int(view.position)
     traffic = _build_snapshot(
-        view, cars, delayed=delayed, node_to_s_m=node_to_s_m, track_length_m=track_length_m
+        view,
+        cars,
+        flags=flags,
+        delayed=delayed,
+        node_to_s_m=node_to_s_m,
+        track_length_m=track_length_m,
     )
     snap["traffic"] = {
         "ahead_plid": traffic.car_ahead_plid,
@@ -963,6 +971,7 @@ def _fill_race_state(
                 snap,
                 view,
                 mci.cars,
+                flags=set(ctx.flag_state.get(view.player_id, ())),
                 delayed=delayed,
                 node_to_s_m=node_to_s_m,
                 track_length_m=track_length_m,

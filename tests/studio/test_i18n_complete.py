@@ -77,6 +77,7 @@ _DYNAMIC_TR = {
     ),
     ("widgets/question_page.py", "tr(section.how)"): "Section.how in question_pages.py, tr_noop",
     ("widgets/corner_table.py", "tr(text)"): "_HEADERS of corner_table.py, tr_noop",
+    ("widgets/personalization.py", "tr(name)"): "Skin names in skins.SKIN_NAMES, tr_noop",
 }
 
 #: Qt (and pyqtgraph) calls that put text on screen, with the positions
@@ -207,6 +208,8 @@ _NOT_TRANSLATED = {
     "Title": "keyword of a PNG text chunk (studio/export.py), read by programs",
     "Description": "keyword of a PNG text chunk (studio/export.py), read by programs",
     "Software": "keyword of a PNG text chunk (studio/export.py), read by programs",
+    "CESAV": "community name used as a Studio skin label in all languages",
+    "Oxanium": "font family",
     "Segoe UI": "font family",
     "openvr package not installed": (
         "diagnostic detail of the VR sink: logged, and shown after a translated "
@@ -314,7 +317,9 @@ _TAG_HEAD = re.compile(r"<[A-Za-z/][^<>]*$")
 _TAG_TAIL = re.compile(r"^[^<>]*>")
 _ENTITY = re.compile(r"&[A-Za-z]+;")
 _WORD = re.compile(r"[^\W\d_]{2,}")
-_CSS = re.compile(r"[a-z-]+\s*:\s*[^;{}]+;|\{\s*[a-z-]+\s*:")
+# A QSS border can also be split at both substitutions in
+# f"border: {width}px solid {colour}".
+_CSS = re.compile(r"[a-z-]+\s*:\s*[^;{}]+;|\{\s*[a-z-]+\s*:|px solid $")
 _IDENTIFIER = re.compile(r"^[A-Za-z0-9_./:\\#*%+-]*$")
 _CAMEL = re.compile(r"^_?[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]*)+$")
 
@@ -801,12 +806,17 @@ def _fields(text: str) -> set[str] | None:
 _SAME_IN_SPANISH = {
     "Pole",
     "Pole {time} · {who}",
+    "Aurora",  # Studio skin
+    "Rally",  # Studio skin
+    "Skin",
     "Skins…",
     "TV",
     "Auto",
     " (ref)",
     "Crew Chief",  # the names of two programs
     "English",
+    "Monitor",
+    "Manual",  # connection method
     "Norm.",
     "No",
     "Overlay",
@@ -868,6 +878,21 @@ def test_spanish_entries_are_spanish():
     )
     assert untranslated == [], "entries whose Spanish text is the English one"
     assert _SAME_IN_SPANISH - set(_ES) == set()
+
+
+@pytest.mark.parametrize("language_code", sorted(i18n.AVAILABLE_LANGS))
+def test_studio_skin_names_and_modes_are_distinct(language_code):
+    """Keep the saved skin keys language-independent and avoid ambiguous menu labels."""
+    from lfs_telemetry.studio.skins import DEFAULT_SKIN, SKIN_NAMES
+
+    labels = {key: i18n.tr(name, language=language_code) for key, name in SKIN_NAMES.items()}
+    assert labels[DEFAULT_SKIN] == "LFS Race Engineer"
+    assert labels["cesav"] == "CESAV"
+    assert len({name.casefold() for name in labels.values()}) == len(SKIN_NAMES)
+    # "Light" on its own means a minor impact in Observer.
+    modes = {i18n.tr(key, language=language_code) for key in ("Dark mode", "Light mode")}
+    assert len(modes) == 2
+    assert i18n.tr("Light", language=language_code) not in modes
 
 
 def _all_spanish_texts() -> Iterator[tuple[str, str]]:

@@ -20,13 +20,14 @@ import numpy as np
 import pandas as pd
 import pyqtgraph as pg
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QBrush, QColor, QPen
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from ...telemetry import LapTelemetry
 from ...telemetry.display import axis_range, display_for
+from .. import theme
+from ..chart_theme import style_plot
 from ..i18n import channel_label
-from ..theme import MUTED_COLOR, PANEL_COLOR, TEXT_COLOR, trace_color
 from .lap_legend import lap_display_names
 
 # A scatter needs far fewer points than a trace to show the shape of the
@@ -58,16 +59,16 @@ class XYScatterPanel(QWidget):
         self._channels: list[str] = []
         self._items: list[pg.ScatterPlotItem] = []
         self._rings: list[pg.PlotDataItem] = []
+        self._lap_indices: list[int] = []
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self._plot = pg.PlotWidget(self, enableMenu=False)
-        self._plot.setBackground(PANEL_COLOR)
         self._plot.setMinimumHeight(180)
         self._plot.showGrid(x=True, y=True, alpha=0.25)
         self._plot.hideButtons()
-        for name in ("left", "bottom"):
-            self._plot.getPlotItem().getAxis(name).setTextPen(TEXT_COLOR)
+        style_plot(self._plot)
+        theme.on_skin_change(self._apply_skin)
         layout.addWidget(self._plot)
         layout.setAlignment(self._plot, Qt.AlignmentFlag.AlignHCenter)
         self._square = False
@@ -163,11 +164,30 @@ class XYScatterPanel(QWidget):
             return None
         return x[mask], y[mask]
 
+    @staticmethod
+    def _lap_brush(lap_index: int) -> QBrush:
+        color = QColor(theme.trace_color(lap_index))
+        color.setAlpha(150)
+        return pg.mkBrush(color)
+
+    @staticmethod
+    def _ring_pen(radius: float) -> QPen:
+        whole = abs(radius - round(radius)) < 1e-9
+        return pg.mkPen(theme.current_skin().line, width=1.2 if whole else 0.8)
+
+    def _apply_skin(self) -> None:
+        style_plot(self._plot)
+        for item, index in zip(self._items, self._lap_indices, strict=True):
+            item.setBrush(self._lap_brush(index))
+        for ring in self._rings:
+            ring.setPen(self._ring_pen(float(ring.opts["name"])))
+
     def _rebuild(self) -> None:
         plot = self._plot
         for item in (*self._items, *self._rings):
             plot.removeItem(item)
         self._items = []
+        self._lap_indices.clear()
         self._rings = []
         if len(self._channels) < 2:
             plot.setLabel("bottom", "")
@@ -177,8 +197,8 @@ class XYScatterPanel(QWidget):
             return
         x_col, y_col = self._channels[0], self._channels[1]
         x_display, y_display = display_for(x_col), display_for(y_col)
-        plot.setLabel("bottom", _axis_label(x_col), color=TEXT_COLOR)
-        plot.setLabel("left", _axis_label(y_col), color=TEXT_COLOR)
+        plot.setLabel("bottom", _axis_label(x_col), color=theme.current_skin().ink)
+        plot.setLabel("left", _axis_label(y_col), color=theme.current_skin().ink)
         # Same unit on both axes (accelerations in a G-G diagram): keep
         # one unit the same length both ways so a circle stays a circle.
         same_unit = bool(x_display.unit) and x_display.unit == y_display.unit
@@ -196,18 +216,17 @@ class XYScatterPanel(QWidget):
             y_series.append((y_col, xy[1]))
             x, y = x_display.shown(xy[0]), y_display.shown(xy[1])
             step = max(1, math.ceil(x.size / MAX_POINTS_PER_LAP))
-            color = QColor(trace_color(lap_idx))
-            color.setAlpha(150)
             item = pg.ScatterPlotItem(
                 x=x[::step],
                 y=y[::step],
                 size=3,
                 pen=None,
-                brush=pg.mkBrush(color),
+                brush=self._lap_brush(lap_idx),
                 pxMode=True,
             )
             plot.addItem(item)
             self._items.append(item)
+            self._lap_indices.append(lap_idx)
         if not self._items:
             return
         x_range, y_range = axis_range(x_series), axis_range(y_series)
@@ -228,11 +247,10 @@ class XYScatterPanel(QWidget):
         angle = np.linspace(0.0, 2.0 * math.pi, 181)
         radius = G_RING_STEP
         while radius <= reach + 1e-9:
-            whole = abs(radius - round(radius)) < 1e-9
             ring = pg.PlotDataItem(
                 radius * np.cos(angle),
                 radius * np.sin(angle),
-                pen=pg.mkPen(MUTED_COLOR, width=1.2 if whole else 0.8),
+                pen=self._ring_pen(radius),
                 name=f"{radius:g}",
             )
             ring.setZValue(-5)

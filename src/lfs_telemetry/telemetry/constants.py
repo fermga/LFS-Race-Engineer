@@ -44,6 +44,16 @@ OUTGAUGE_DEFAULT_PORT: int = 30001
 # ---------------------------------------------------------------------------
 SPEED_MS_TO_KMH: float = 3.6
 
+
+def timed_ms(value: int | None) -> int | None:
+    """Return a usable InSim lap or split time in milliseconds.
+
+    LFS sends exactly one hour for untimed out-laps and splits. Apply this
+    only to LTime and STime. ETime is the session clock and may reach an hour.
+    """
+    return value if value is not None and value > 0 and value != 3_600_000 else None
+
+
 __all__ = [
     "FIXED_POINT_SCALE",
     "GRAVITY",
@@ -54,4 +64,5 @@ __all__ = [
     "WHEEL_ORDER",
     "WHEEL_ORDER_CANON",
     "WHEEL_ORDER_WIRE",
+    "timed_ms",
 ]

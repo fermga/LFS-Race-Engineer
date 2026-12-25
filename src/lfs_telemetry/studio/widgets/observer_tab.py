@@ -25,12 +25,10 @@ from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QGuiApplication, QResizeEvent
 from PySide6.QtWidgets import (
     QButtonGroup,
-    QCheckBox,
     QFrame,
     QHBoxLayout,
     QLabel,
     QPushButton,
-    QRadioButton,
     QScrollArea,
     QVBoxLayout,
     QWidget,
@@ -54,23 +52,20 @@ from ...telemetry.observer_feed import (
 )
 from ...telemetry.observer_timing import TimingWatch
 from ...telemetry.radar import RadarModel
+from .. import theme
 from ..camera_director import CameraDirector, visible_driver
 from ..i18n import current_language, tr
 from ..observer_spectator import SpectatorFeed
 from ..signals import SignalBus
 from ..theme import (
-    GRID_COLOR,
     LED_IDLE_COLOR,
     LED_OK_COLOR,
     LED_WAITING_COLOR,
-    PANEL_COLOR,
-    SECONDARY_TEXT_COLOR,
     STATUS_ERROR_COLOR,
-    TEXT_COLOR,
-    TILE_COLOR,
 )
 from ._driver_name import rich_name
 from ._format import format_clock_ms, format_lap_number, format_position, format_signed_delta_s
+from ._observer_controls import ModeCard, ObserverCheckBox
 from ._tiles import TileRow
 from ._type import FONT_FAMILY, display_family
 from .camera_panel import CameraPanel, StudioCamera
@@ -124,7 +119,7 @@ def page_strings() -> dict[str, str]:
         **pit_strings(current_language()),
         "title": tr("Live timing · LFS Race Engineer"),
         "h_board": tr("Classification"),
-        "bc_tab": tr("Broadcast"),
+        "bc_tab": tr("Monitor"),
         "bc_remote_intro": tr(
             "Watch Live for Speed live. Connecting video shares your public IP address with the host. Timing works without video."
         ),
@@ -472,9 +467,10 @@ def _show_indicator(label: QLabel, colour: str, text: str) -> None:
     """Keep availability distinct from the telemetry status even without symbol fonts."""
     if label.text() != text:
         label.setText(text)
-        label.setStyleSheet(
-            f"background: {TILE_COLOR}; color: {TEXT_COLOR}; border-left: 3px solid {colour};"
-            "padding: 4px 9px; font-weight: 600; border-radius: 4px;"
+        theme.set_style(
+            label,
+            f"background: @strip; color: @ink; border-left: 3px solid {colour};"
+            "padding: 4px 9px; font-weight: 600; border-radius: 4px;",
         )
 
 
@@ -489,6 +485,8 @@ class ObserverTab(QWidget):
         self._runner = runner
         self._source = shared_live_source(runner)
         self._server = ObserverServer()
+        self._apply_appearance()
+        theme.on_skin_change(self._apply_appearance)
         self._direct: SpectatorFeed | None = None
         # Serving the page must leave the current LFS shot untouched.
         self._camera = CameraDirector(initial_tv=False)
@@ -526,7 +524,7 @@ class ObserverTab(QWidget):
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
-        scroll = QScrollArea()
+        scroll = self._scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
@@ -545,28 +543,32 @@ class ObserverTab(QWidget):
         layout = self._body = QVBoxLayout(panel)
         layout.setSpacing(10)
 
-        def card() -> QVBoxLayout:
+        def card() -> tuple[QFrame, QVBoxLayout]:
             section = QFrame()
             section.setObjectName("observerCard")
-            section.setStyleSheet(
-                f"QFrame#observerCard {{background: {PANEL_COLOR}; border: 1px solid {GRID_COLOR};"
-                "border-radius: 6px;}"
+            theme.set_style(
+                section,
+                "QFrame#observerCard {background: @panel; border: 1px solid @line;"
+                "border-radius: 6px;}",
             )
             layout.addWidget(section)
             stack = QVBoxLayout(section)
-            stack.setContentsMargins(14, 11, 14, 12)
-            stack.setSpacing(9)
-            return stack
+            stack.setContentsMargins(14, 10, 14, 11)
+            stack.setSpacing(7)
+            return section, stack
 
         def heading(stack: QVBoxLayout, title: str) -> QLabel:
             line = QHBoxLayout()
             label = QLabel(title)
-            label.setStyleSheet("font-weight: 600; font-size: 15px;")
-            line.addWidget(label)
+            theme.set_style(label, "font-weight:600; font-size:15px; color:@ink;")
+            label.setWordWrap(True)
+            line.addWidget(label, 1)
             indicator = QLabel()
             indicator.setTextFormat(Qt.TextFormat.PlainText)
             indicator.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            line.addWidget(indicator, 1, Qt.AlignmentFlag.AlignRight)
+            line.addWidget(
+                indicator, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+            )
             stack.addLayout(line)
             return indicator
 
@@ -574,7 +576,7 @@ class ObserverTab(QWidget):
             label = QLabel(text)
             label.setWordWrap(True)
             label.setTextFormat(Qt.TextFormat.PlainText)
-            label.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR};")
+            theme.set_style(label, "color: @soft;")
             return label
 
         header = self._header = QHBoxLayout()
@@ -591,88 +593,75 @@ class ObserverTab(QWidget):
         )
         header.addLayout(intro, 1)
         self._activation = QHBoxLayout()
-        self._activation.setSpacing(12)
-        self._serve = QCheckBox(tr("Enable observer page"))
+        self._activation.setSpacing(8)
+        self._serve = ObserverCheckBox(tr("Enable observer page"), primary=True)
         self._serve.setChecked(settings_bool(app_settings().value(KEY_SERVE, False), False))
-        self._activation.addWidget(self._serve)
+        self._activation.addWidget(self._serve, 0, Qt.AlignmentFlag.AlignVCenter)
         self._open = QPushButton(tr("Open in browser"))
         self._open.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._open.setStyleSheet("""
+        theme.set_style(
+            self._open,
+            """
             QPushButton { font-weight: 600; padding: 8px 16px; border-radius: 5px; }
-            QPushButton:enabled { color: #e5f4ff; background: #193956; border: 1px solid #58baff; }
-            QPushButton:hover, QPushButton:focus { background: #234f72; border-color: #b6e4ff; }
-            QPushButton:disabled {color: #929eaa;}
-        """)
+            QPushButton:enabled { color: @accent; background: @panel; border: 1px solid @accent; }
+            QPushButton:enabled:hover, QPushButton:enabled:focus { background: @strip; border-color: @ink; }
+            QPushButton:disabled {background:@base; color:@soft; border:1px solid @line;}
+        """,
+        )
         self._open.clicked.connect(self._open_page)
+        self._open.setMinimumHeight(36)
         self._activation.addWidget(self._open)
         header.addLayout(self._activation)
         layout.addLayout(header)
 
-        # Both modes stay adjacent even when the optional LFS launcher is visible.
+        def subheading(text: str) -> QLabel:
+            label = QLabel(text)
+            label.setWordWrap(True)
+            theme.set_style(label, "color:@ink;font-size:13px;font-weight:600;")
+            return label
+
+        self._start_hint = caption(
+            tr(
+                "Enable the Observer page to open it on this PC, share it on your network or "
+                "create a private Internet link."
+            )
+        )
+        self._serve.setAccessibleDescription(self._start_hint.text())
+        theme.set_style(
+            self._start_hint,
+            "background:@strip; color:@ink; border-left:3px solid @accent; padding:7px 10px;",
+        )
+        layout.addWidget(self._start_hint)
+        layout.addWidget(subheading(tr("Viewing mode")))
         self._modes = QHBoxLayout()
         self._modes.setSpacing(10)
         layout.addLayout(self._modes)
         group = QButtonGroup(self)
 
-        def mode(text: str, description: str) -> QRadioButton:
-            frame = QFrame()
-            frame.setObjectName("observerMode")
-            column = QVBoxLayout(frame)
-            column.setContentsMargins(13, 9, 13, 10)
-            column.setSpacing(4)
-            radio = QRadioButton(text)
-            radio.setAccessibleDescription(description)
-            radio.setCursor(Qt.CursorShape.PointingHandCursor)
-            radio.setStyleSheet(
-                f"QRadioButton:disabled {{color:{SECONDARY_TEXT_COLOR};}}"
-                """
-                QRadioButton {font-weight:600; font-size:15px; spacing:8px;}
-                QRadioButton:checked {color:palette(link);}
-                QRadioButton::indicator {width:16px; height:16px; border-radius:9px;
-                    background:palette(base); border:1px solid palette(midlight);}
-                QRadioButton::indicator:checked {width:12px; height:12px;
-                    background:palette(link); border:3px solid palette(base);}
-                QRadioButton::indicator:hover, QRadioButton::indicator:focus {border-color:palette(link);}
-                """
-            )
-            group.addButton(radio)
-            column.addWidget(radio)
-            column.addWidget(caption(description))
+        def mode(text: str, description: str) -> ModeCard:
+            frame = ModeCard(text, description)
+            group.addButton(frame.radio)
             self._modes.addWidget(frame, 1)
+            return frame
 
-            def emphasize(selected: bool) -> None:
-                border = "palette(link)" if selected else GRID_COLOR
-                fill = TILE_COLOR if selected else PANEL_COLOR
-                frame.setStyleSheet(
-                    f"QFrame#observerMode {{background:{fill}; border:1px solid {border};"
-                    "border-radius:6px;}"
-                )
-
-            radio.toggled.connect(emphasize)
-            emphasize(False)
-            return radio
-
-        self._spectator = mode(
+        self._spectator_card = mode(
             tr("Spectator"),
             tr(
                 "Public timing and tracking for up to four drivers. Works while driving or spectating in LFS, without starting a capture."
             ),
         )
-        self._engineer = mode(
+        self._engineer_card = mode(
             tr("Race engineer"),
             tr(
-                "Start capture to share your own telemetry. You can invite your engineer before you drive. Driver video is optional."
+                "Share your telemetry and optional cockpit video. You can invite your engineer before you drive."
             ),
         )
+        self._spectator = self._spectator_card.radio
+        self._engineer = self._engineer_card.radio
         self._spectator.setChecked(True)
         self._engineer.setEnabled(False)
-        self._launcher = SpectatorLauncher(lambda: self._runner.running)
-        self._launcher.setVisible(sys.platform == "win32")
-        if sys.platform == "win32":
-            self._spectator.toggled.connect(self._launcher.setVisible)
-        layout.addWidget(self._launcher)
 
-        options = card()
+        _, options = card()
         self._status = heading(options, tr("Browser access"))
         self._access = QHBoxLayout()
         self._access.setSpacing(14)
@@ -680,16 +669,8 @@ class ObserverTab(QWidget):
         controls = QVBoxLayout()
         controls.setSpacing(6)
         self._access.addLayout(controls, 1)
-        self._lan = QCheckBox(tr("Allow access from my local network"))
+        self._lan = ObserverCheckBox(tr("Allow access from my local network"))
         self._lan.setChecked(settings_bool(app_settings().value(KEY_LAN, False), False))
-        for box in (self._serve, self._lan):
-            box.setCursor(Qt.CursorShape.PointingHandCursor)
-            box.setStyleSheet("""
-                QCheckBox {spacing: 8px; font-weight:600; padding:2px 0;}
-                QCheckBox::indicator {width:16px; height:16px;}
-                QCheckBox::indicator:unchecked {border:1px solid palette(midlight); border-radius:3px;}
-                QCheckBox::indicator:unchecked:hover {border-color:palette(link);}
-            """)
         controls.addWidget(self._lan)
         warning = caption(
             tr(
@@ -697,29 +678,34 @@ class ObserverTab(QWidget):
             )
         )
         self._lan.setAccessibleDescription(warning.text())
-        warning.setContentsMargins(24, 0, 0, 0)
+        warning.setContentsMargins(2, 0, 0, 2)
         controls.addWidget(warning)
 
         self._destination = QFrame()
         self._destination.setObjectName("observerAddress")
-        self._destination.setStyleSheet(
-            f"QFrame#observerAddress {{background: {TILE_COLOR}; border-radius: 5px;}}"
+        theme.set_style(
+            self._destination,
+            "QFrame#observerAddress {background:@strip; border:1px solid @line; border-radius: 6px;}",
         )
         self._access.addWidget(self._destination, 1)
         links = QVBoxLayout(self._destination)
         links.setContentsMargins(12, 9, 12, 10)
         links.setSpacing(6)
-        actions = QHBoxLayout()
+        actions = self._address_actions = QHBoxLayout()
         self._scope = QLabel()
-        self._scope.setStyleSheet("font-weight: 600;")
+        self._scope.setWordWrap(True)
+        self._scope.setStyleSheet("font-weight:600; font-size:13px;")
         actions.addWidget(self._scope, 1)
         self._copy = QPushButton(tr("Copy addresses"))
         self._copy.setMinimumWidth(self._copy.sizeHint().width())
         self._copy.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._copy.setStyleSheet("""
-            QPushButton {color: #bce3ff; border: 1px solid #45627a;}
-            QPushButton:hover, QPushButton:focus {background: #254760; border-color: #75c4f4;}
-        """)
+        theme.set_style(
+            self._copy,
+            """
+            QPushButton {color: @accent; border: 1px solid @line;}
+            QPushButton:hover, QPushButton:focus {background: @strip; border-color: @accent;}
+        """,
+        )
         self._copy.clicked.connect(self._copy_address)
         actions.addWidget(self._copy)
         links.addLayout(actions)
@@ -732,7 +718,9 @@ class ObserverTab(QWidget):
         self._address.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
         self._address.setOpenExternalLinks(True)
         self._address.setStyleSheet(f"font-family:'{figures}'; font-size:15px; font-weight:600;")
+        self._address.setWordWrap(True)
         links.addWidget(self._address)
+        theme.on_skin_change(self._render_address)
         self._note = caption("")
         links.addWidget(self._note)
         self._host_camera = StudioCamera()
@@ -742,14 +730,17 @@ class ObserverTab(QWidget):
         # Keep the optional codecs out of the telemetry process until then.
         self._video = QPushButton(tr("Share LFS video"))
         self._video.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._video.setStyleSheet("""
-            QPushButton { color:#bce3ff; border:1px solid #487da5; border-radius:5px;
-                background:#19364c; font-weight:600; padding:5px 8px; }
-            QPushButton:hover { border-color:#82ceff; }
-            QPushButton[active="true"] { color:#ffc9c9; border-color:#9b535e; background:#44252d; }
-        """)
+        theme.set_style(
+            self._video,
+            """
+            QPushButton { color:@accent; border:1px solid @accent; border-radius:5px;
+                background:@strip; font-weight:600; padding:5px 8px; }
+            QPushButton:hover { border-color:@accent; }
+            QPushButton[active="true"] { color:@bad; border-color:@bad; background:@strip; }
+        """,
+        )
         self._video.clicked.connect(self._toggle_video)
-        self._video_audio = QCheckBox(tr("LFS audio"))
+        self._video_audio = ObserverCheckBox(tr("LFS audio"))
         self._video_code = QLabel()
         self._video_code.setTextFormat(Qt.TextFormat.PlainText)
         self._video_code.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -767,22 +758,25 @@ class ObserverTab(QWidget):
         self._game_video = sys.platform == "win32" and all(
             find_spec(name) is not None for name in ("windows_capture", "aiortc", "av", "cv2")
         )
-        video_controls = QHBoxLayout()
+        self._video_title = subheading(tr("Video and audio"))
+        links.addWidget(self._video_title)
+        video_controls = self._video_controls = QHBoxLayout()
         video_controls.addWidget(self._video)
         video_controls.addWidget(self._video_audio)
         links.addLayout(video_controls)
         links.addWidget(self._video_code)
         links.addWidget(self._video_hint)
-        for widget in (self._video, self._video_hint, self._video_audio):
+        for widget in (self._video_title, self._video, self._video_hint, self._video_audio):
             widget.setVisible(self._game_video)
         links.addStretch()
-        self._control = QCheckBox(tr("Allow camera control"))
+        self._permissions_title = subheading(tr("Local permissions"))
+        controls.addWidget(self._permissions_title)
+        self._control = ObserverCheckBox(tr("Allow camera control"))
         self._control.setCursor(Qt.CursorShape.PointingHandCursor)
         self._control.setEnabled(False)
-        self._control.setStyleSheet("font-weight: 600; padding: 3px 0;")
         controls.addWidget(self._control)
         self._control_hint = caption("")
-        self._control_hint.setContentsMargins(20, 0, 0, 0)
+        self._control_hint.setContentsMargins(2, 0, 0, 0)
         controls.addWidget(self._control_hint)
         self._control_links = QHBoxLayout()
         self._control_open = QPushButton(tr("Open local controls"))
@@ -794,15 +788,15 @@ class ObserverTab(QWidget):
             button.hide()
             self._control_links.addWidget(button)
         controls.addLayout(self._control_links)
-        self._hide_floating = QCheckBox(tr("Hide floating controls"))
+        self._hide_floating = ObserverCheckBox(tr("Hide floating controls"))
         self._hide_floating.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._hide_floating.setStyleSheet("color: #b9d1e5;")
+        theme.set_style(self._hide_floating, "color: @soft;")
         self._hide_floating.setEnabled(False)
         self._hide_floating.hide()
         self._hide_floating.toggled.connect(self._set_panel_hidden)
         controls.addWidget(self._hide_floating)
         self._control.toggled.connect(self._permission)
-        self._pit_control = QCheckBox(tr("Allow next pit stop instructions (F12)"))
+        self._pit_control = ObserverCheckBox(tr("Allow next pit stop instructions (F12)"))
         self._pit_control.setToolTip(
             tr(
                 "Share this link only with your engineer. Anyone with the link can send "
@@ -811,6 +805,10 @@ class ObserverTab(QWidget):
         )
         self._pit_control.hide()
         controls.addWidget(self._pit_control)
+        self._pit_hint = caption(self._pit_control.toolTip())
+        self._pit_control.setAccessibleDescription(self._pit_hint.text())
+        self._pit_hint.hide()
+        controls.addWidget(self._pit_hint)
         self._pit_open = QPushButton(tr("Open pit controls"))
         self._pit_open.clicked.connect(self._open_pits)
         self._pit_copy = QPushButton(tr("Copy pit control link"))
@@ -821,7 +819,7 @@ class ObserverTab(QWidget):
             pit_buttons.addWidget(button)
         controls.addLayout(pit_buttons)
         self._pit_control.toggled.connect(self._set_local_pits)
-        self._tank_confirm = QCheckBox()
+        self._tank_confirm = ObserverCheckBox()
         self._tank_confirm.hide()
         self._tank_confirm.setToolTip(
             tr("Check the full tank capacity before converting percentages to litres.")
@@ -840,7 +838,7 @@ class ObserverTab(QWidget):
         )
         self._engineer.toggled.connect(self._remote.sync)
 
-        preview = card()
+        self._session_card, preview = card()
         self._signal = heading(preview, tr("Session"))
         self._message = caption("")
         self._message.setTextFormat(Qt.TextFormat.RichText)
@@ -865,6 +863,14 @@ class ObserverTab(QWidget):
             "best", tr("Best lap"), tr("Personal best and gap to the fastest lap of the session.")
         )
         preview.addWidget(self._summary)
+        # Starting LFS is independent of page activation and browser permissions.
+        self._launch_card, launcher = card()
+        launcher.addWidget(subheading(tr("LFS launch options")))
+        self._launcher = SpectatorLauncher(lambda: self._runner.running)
+        launcher.addWidget(self._launcher)
+        self._launch_card.setVisible(sys.platform == "win32")
+        if sys.platform == "win32":
+            self._spectator.toggled.connect(self._launch_card.setVisible)
         layout.addStretch(1)
 
         self._serve.toggled.connect(self._on_choice)
@@ -878,6 +884,11 @@ class ObserverTab(QWidget):
     # ------------------------------------------------------------------
     # What the tab says (read by the tests)
     # ------------------------------------------------------------------
+
+    def _apply_appearance(self) -> None:
+        skin = theme.current_skin()
+        if skin.key in theme.SKIN_NAMES:
+            self._server.set_appearance(skin.key, skin.light)
 
     def is_serving(self) -> bool:
         return self._server.is_running()
@@ -904,7 +915,8 @@ class ObserverTab(QWidget):
         self._apply()
 
     def _choose_mode(self) -> None:
-        self._control.setChecked(False)
+        if self._engineer.isChecked():
+            self._control.setChecked(False)
         if not self._serve.isChecked():
             self._serve.setChecked(True)
             return
@@ -1125,33 +1137,53 @@ class ObserverTab(QWidget):
             and (not self._remote.active or (self._host_ready and not self._server.on_lan()))
         )
 
+    def _update_requirement(self) -> None:
+        text = ""
+        if not self._engineer.isEnabled() and not self._engineer.isChecked():
+            if not self._runner.running:
+                text = tr("Start capture to enable Race engineer.")
+            elif not self.is_serving():
+                text = tr("Enable the page to follow the session in a browser.")
+            else:
+                text = tr("Available when Studio detects you driving in LFS.")
+        self._engineer_card.set_requirement(text)
+
     def _sync_permission(self) -> None:
         available = self._can_offer_controls()
         if not available:
             self._control.setChecked(False)
-        show_camera = (
-            self.is_serving()
-            and self._spectator.isChecked()
-            and (not self._remote.active or available)
+        # Show the permission before it is available. The enablement and the
+        # actual grant still require a safe spectator feed and an explicit click.
+        show_camera = self._spectator.isChecked()
+        self._permissions_title.setVisible(
+            show_camera or not self._pit_control.isHidden() or not self._tank_confirm.isHidden()
         )
+        self._update_requirement()
         self._control.setVisible(show_camera)
         self._control_hint.setVisible(show_camera)
         self._control.setEnabled(available)
         floating = self._control.isChecked() and self._panel is not None
         self._hide_floating.setEnabled(floating)
         self._hide_floating.setVisible(floating)
-        if not available:
-            hint = tr("Choose Spectator, enable the Observer page and stop capture.")
+        if self._remote.camera_operator:
+            hint = tr(
+                "A guest controls the shared camera. Clear the camera permission on their device to take back control."
+            )
+        elif not available and (not self.is_serving() or self._runner.running):
+            hint = tr("To control the camera, enable the Observer page with capture stopped.")
+        elif not available:
+            hint = tr("Available when LFS allows spectator cameras and capture is off.")
         elif self._remote.active:
             hint = tr(
                 "Open local controls to direct the camera on this PC. Guests need separate permission."
             )
         else:
             hint = tr(
-                "Only share the control link with a trusted operator. Uncheck to revoke it. The regular page stays read-only."
+                "This creates a separate control link. Share it only with someone you trust. Untick to revoke it."
             )
-        self._control_hint.setText(hint)
-        self._control.setAccessibleDescription(hint)
+        if self._control_hint.text() != hint:
+            self._control_hint.setText(hint)
+            self._control.setAccessibleDescription(hint)
 
     def _control_url(self, *, local: bool = False) -> str:
         if self._remote.active and not local:
@@ -1195,6 +1227,8 @@ class ObserverTab(QWidget):
         self._pit_stops = None
         self._pit_control.setChecked(False)
         self._pit_control.hide()
+        self._pit_hint.hide()
+        self._permissions_title.setVisible(self._spectator.isChecked())
         self._remote.allow_pit_planning(False, suspend=suspend)
         self._tank = None
         self._tank_confirm.setChecked(False)
@@ -1264,7 +1298,10 @@ class ObserverTab(QWidget):
         self._pit_stops = row["stops"] if target else None
         self._server.pits.update(target)
         self._remote.allow_pit_planning(target is not None, race=race)
-        self._pit_control.setVisible(target is not None and not self._remote.active)
+        local_pits = target is not None and not self._remote.active
+        self._pit_control.setVisible(local_pits)
+        self._pit_hint.setVisible(local_pits)
+        self._permissions_title.setVisible(local_pits or tank is not None)
         if not self._server.pits.grant(LOCAL_OPERATOR):
             self._pit_control.setChecked(False)
 
@@ -1415,6 +1452,7 @@ class ObserverTab(QWidget):
         # Never carry a previous operator link across a change of sharing scope.
         self._pit_control.setChecked(False)
         self._pit_control.hide()
+        self._pit_hint.hide()
         self._control.setChecked(False)
         if self._remote.keeps_engineer:
             self._engineer.setChecked(True)
@@ -1424,7 +1462,7 @@ class ObserverTab(QWidget):
         self._lan.setEnabled(self._serve.isChecked() and not active)
         self._sync_direction()
         self._sync_permission()
-        for widget in (self._video, self._video_audio, self._video_hint):
+        for widget in (self._video_title, self._video, self._video_audio, self._video_hint):
             widget.setVisible(self._game_video and not active)
 
     def _toggle_video(self) -> None:
@@ -1460,7 +1498,7 @@ class ObserverTab(QWidget):
             self._video_code.setVisible(bool(code))
         self._video_audio.setEnabled(not active and not self._relay_driver)
         if active:
-            view = tr("Driver view") if self._engineer.isChecked() else tr("Broadcast")
+            view = tr("Driver view") if self._engineer.isChecked() else tr("Monitor")
             hint = (
                 tr(
                     "Open the address above on one device. In the {view} panel on Overview, enter the code and press Connect within five minutes."
@@ -1485,6 +1523,8 @@ class ObserverTab(QWidget):
     def _show_status(self, problem: str = "") -> None:
         self._refresh_video()
         addresses = self.addresses()
+        self._start_hint.setVisible(not self._serve.isChecked())
+        self._session_card.setVisible(bool(addresses))
         self._open.setEnabled(bool(addresses))
         if problem:
             colour, text = STATUS_ERROR_COLOR, tr("Not available: {error}").format(error=problem)
@@ -1499,12 +1539,7 @@ class ObserverTab(QWidget):
         self._shown_addresses = shown
         self._destination.setVisible(bool(shown))
         self._scope.setText(tr("Local network") if len(addresses) > 1 else tr("Page address"))
-        self._address.setText(
-            "<br>".join(
-                f'<a style="color: #82ceff;" href="{escape(url)}">{escape(url)}</a>'
-                for url in shown
-            )
-        )
+        self._render_address()
         self._copy.setEnabled(bool(shown))
         self._copy_timer.stop()
         self._reset_copy()
@@ -1518,6 +1553,14 @@ class ObserverTab(QWidget):
             self._note.setText(tr("On this computer, use {local}").format(local=addresses[0]))
         else:
             self._note.setText(tr("It opens on this computer only."))
+
+    def _render_address(self) -> None:
+        self._address.setText(
+            "<br>".join(
+                f'<a style="color: {theme.current_skin().accent};" href="{escape(url)}">{escape(url)}</a>'
+                for url in self._shown_addresses
+            )
+        )
 
     def _reset_copy(self) -> None:
         self._control_copy.setText(tr("Copy control link"))
@@ -1639,17 +1682,36 @@ class ObserverTab(QWidget):
         width = event.size().width()
         side = 6 if width < 420 else 16
         self._body.setContentsMargins(side, 12, side, 12)
-        self._header.setDirection(direction.TopToBottom if width < 800 else direction.LeftToRight)
+        action_width = self._serve.sizeHint().width() + self._open.sizeHint().width() + 40
+        self._header.setDirection(
+            direction.TopToBottom if width < max(780, action_width + 340) else direction.LeftToRight
+        )
         self._activation.setDirection(
-            direction.TopToBottom if width < 460 else direction.LeftToRight
+            direction.TopToBottom if width < max(460, action_width) else direction.LeftToRight
         )
         self._modes.setDirection(direction.TopToBottom if width < 640 else direction.LeftToRight)
         self._access.setDirection(direction.TopToBottom if width < 820 else direction.LeftToRight)
-        for buttons in (self._control_links, self._pit_links):
-            buttons.setDirection(direction.TopToBottom if width < 460 else direction.LeftToRight)
+        column_width = min(width, 1084) - 2 * side - 46
+        if width >= 820:
+            column_width //= 2
+        for buttons in (
+            self._control_links,
+            self._pit_links,
+            self._video_controls,
+            self._address_actions,
+        ):
+            needed = sum(
+                widget.sizeHint().width()
+                for i in range(buttons.count())
+                if (item := buttons.itemAt(i)) is not None and (widget := item.widget()) is not None
+            )
+            buttons.setDirection(
+                direction.TopToBottom if column_width < needed + 38 else direction.LeftToRight
+            )
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
+        self._update_requirement()
         self._show_session()
 
     def _open_page(self) -> None:

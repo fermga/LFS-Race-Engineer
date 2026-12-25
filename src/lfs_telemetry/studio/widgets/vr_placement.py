@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .. import theme
 from ..i18n import tr
 from ..vr.placement import (
     DISTANCE_RANGE,
@@ -109,7 +110,7 @@ class VrPlacementPanel(QWidget):
         self.anchor.clicked.connect(self._toggle_anchor)
         self.status = QLabel()
         self.status.setWordWrap(True)
-        self.status.setStyleSheet("color: #bbc8d6;")
+        theme.set_style(self.status, "color: @soft;")
         self._message = ""
         self.set_mirroring(False)
         reference = QHBoxLayout()
@@ -134,7 +135,7 @@ class VrPlacementPanel(QWidget):
             )
         )
         hint.setWordWrap(True)
-        hint.setStyleSheet("color: #a4b1bf;")
+        theme.set_style(hint, "color: @soft;")
         layout.addWidget(hint)
         self.fields: dict[str, QSpinBox] = {}
         self._sliders: dict[str, QSlider] = {}

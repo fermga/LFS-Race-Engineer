@@ -61,7 +61,7 @@ def test_launch_without_pedals_never_opens_or_validates_settings(game, with_conf
         patch.setattr(Path, "open", guard(Path.open))
         patch.setattr(Path, "stat", guard(Path.stat))
         assert launch.main([str(exe), "--insim", str(PORT)]) == Result.OK
-    launch._start.assert_called_once_with(exe, PORT)
+    launch._start.assert_called_once_with(exe, PORT, None)
     assert not launch.journal().exists()
     assert set(exe.parent.iterdir()) == ({exe, cfg} if with_config else {exe})
     if with_config:
@@ -276,7 +276,7 @@ def test_pedals_skip_active_missing_or_ambiguous_line(game, line):
 
     launch._start.return_value.wait.side_effect = play
     assert launch.supervise(exe, PORT, show_pedals=True) == Result.OK
-    launch._start.assert_called_once_with(exe, PORT)
+    launch._start.assert_called_once_with(exe, PORT, None)
     assert cfg.stat().st_mtime_ns == mtime
     assert cfg.read_bytes() == before
 
@@ -356,7 +356,19 @@ def test_process_receives_the_chosen_path_and_only_the_insim_port(tmp_path, monk
     assert process.call_args.kwargs["cwd"] == exe.parent
 
 
-@pytest.mark.parametrize("extra", [["--recover"], ["--outgauge", "30001"]])
+@pytest.mark.parametrize("value", ["yes", "no"])
+def test_display_override_is_a_launch_argument_only(tmp_path, monkeypatch, value):
+    exe = tmp_path.resolve() / "LFS.exe"
+    exe.touch()
+    process = Mock()
+    monkeypatch.setattr(launch, "_running", lambda: False)
+    monkeypatch.setattr(launch.subprocess, "Popen", process)
+    assert launch.main([str(exe), "--insim", str(PORT), "--windowed", value]) == Result.OK
+    assert process.call_args.args == ([str(exe), f"/insim={PORT}", f"/windowed={value}"],)
+    assert not exe.with_name("cfg.txt").exists()
+
+
+@pytest.mark.parametrize("extra", [["--recover"], ["--outgauge", "30001"], ["--windowed", "bad"]])
 def test_cli_refuses_to_mix_new_launches_with_the_old_options(game, extra):
     exe, _ = game
     with pytest.raises(SystemExit) as failure:

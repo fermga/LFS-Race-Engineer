@@ -20,6 +20,7 @@ from lfs_telemetry.telemetry.protocol.packets import (
     CCI_FIRST,
     CCI_LAG,
     CCI_LAST,
+    FLG_BLUE,
     HLVC_GROUND,
     HLVC_WALL,
     PENALTY_DT,
@@ -58,6 +59,7 @@ from lfs_telemetry.telemetry.protocol.packets import (
     InSimConnectionLeft,
     InSimConnPlayerRename,
     InSimFinish,
+    InSimFlag,
     InSimHotLapValid,
     InSimInterfaceMode,
     InSimLap,
@@ -390,6 +392,18 @@ def test_no_pace_across_a_pit_visit_driver_change_or_restart(interruption):
     assert ctx.three_lap_pace_ms(7) is None
     feed(ctx, lap(7, 82_000, done=9))
     assert ctx.three_lap_pace_ms(7) == 81_000
+
+
+def test_one_hour_lap_resets_pace_but_one_hour_on_the_race_clock_is_valid():
+    ctx = RaceContext(race_in_progress=1)
+    feed(ctx, *(lap(7, done=i) for i in range(1, 5)))
+    assert ctx.three_lap_pace_ms(7) == 90_000
+    feed(ctx, replace(lap(7, 3_600_000, done=5), elapsed_time_ms=3_330_000))
+    assert ctx.three_lap_pace_ms(7) is None
+    for i in range(6, 9):
+        feed(ctx, replace(lap(7, done=i), elapsed_time_ms=3_330_000 + (i - 5) * 90_000))
+    assert ctx.three_lap_pace_ms(7) == 90_000
+    assert ctx.last_checkpoint(7) == [8, 0, 3_600_000]
 
 
 @pytest.mark.parametrize(
@@ -725,6 +739,20 @@ def test_telepit_and_return():
     assert ctx.last_mci.cars == [car(2)]  # wait for the first fresh position
     feed(ctx, InSimMCI(cars=[car(1), car(2)]))
     assert {c.player_id for c in ctx.last_mci.cars} == {1, 2}
+
+
+@pytest.mark.parametrize("leave", [InSimPlayerTelepit(1), InSimPlayerLeaves(1)])
+def test_late_alerts_do_not_follow_a_driver_back_onto_the_track(leave):
+    flag = InSimFlag(1, 1, FLG_BLUE, 2)
+    entry = InSimPitLane(1, PITLANE_ENTER)
+    ctx = feed(RaceContext(), sta(view_plid=1), npl(1), flag, entry, leave)
+    assert 1 not in ctx.flag_state and 1 not in ctx.pit_lane
+    feed(ctx, flag, entry, npl(1), sta(view_plid=1), InSimMCI([car(1)]))
+    snap = build_snapshot(ctx, armed=True, samples_count=1)
+    assert not snap["traffic"]["blue_flag"]
+    assert not snap["standings"][0]["in_pit"]
+    feed(ctx, flag, entry)
+    assert FLG_BLUE in ctx.flag_state[1] and ctx.pit_lane[1] == PITLANE_ENTER
 
 
 def test_telepit_clears_one_pit_visit_and_keeps_stop_history():

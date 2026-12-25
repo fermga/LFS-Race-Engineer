@@ -39,12 +39,10 @@ import Qt; the capture itself runs in another process.
 4. `__main__.resolve_workspace`: the folder to open (the argument, the
    last one used, or the default captures folder) and, when the argument
    was a file, the capture to select.
-5. `app.create_app`: the `QApplication`, the dark theme
-   (`theme.apply_dark_palette`, `theme.configure_pyqtgraph`), the
-   translator (`i18n.install_translator`) and the
-   `app.GuiThreadCollector` (see [Threads](#6-threads)). Calling it
-   again returns the same application (the tests do it all the time);
-   the theme is applied once per application.
+5. `app.create_app` configures the `QApplication`, the initial Qt palette
+   and pyqtgraph defaults, the translator (`i18n.install_translator`) and
+   the `app.GuiThreadCollector` (see [Threads](#6-threads)). Calling it
+   again returns the same application and keeps the selected appearance.
 6. `main_window.MainWindow(workspace)`, shown; then
    `MainWindow.start_lfs_link` (only here does the window start looking
    for LFS: one built by a test or by `--self-test` opens no connection)
@@ -55,6 +53,14 @@ import Qt; the capture itself runs in another process.
 `main_window.MainWindow` is an ordinary `QMainWindow` with a menu bar,
 the capture bar under it, a status bar, five dock widgets and a central
 tab widget.
+
+Studio loads the saved appearance with `theme.install_studio_skin`.
+The **Personalization** menu in `widgets/personalization.py` lets the user
+choose any of the twelve designs in `skins.py` and independently switch
+between light and dark modes. `theme.set_skin` updates the running window.
+Open Observer pages follow the selected skin and mode automatically.
+The custom menu bar image stays in Studio. Maps, video and the in-game
+overlay keep their original appearance.
 
 The capture bar is `widgets/capture_bar.py` (`CaptureBar`) inside a
 `QToolBar` that cannot be moved, floated or hidden: the button that
@@ -94,16 +100,20 @@ is shared by the headline figures and the overlay.
 
 | Tab | Widget |
 | --- | --- |
-| Summary, Brakes, Engine, Handling balance, Tyres, Suspension | `widgets/question_page.py` (`QuestionPage`), one per `PageSpec` of `widgets/question_pages.py` |
-| Dampers | `widgets/dampers_tab.py` (`DampersTab`) |
+| Summary | `QuestionPage` |
 | Sectors | `widgets/sectors_tab.py` (`SectorsTab`) |
 | Stint | `widgets/stint_tab.py` (`StintTab`) |
+| Tyres, Brakes, Engine, Suspension | `QuestionPage` |
+| Dampers | `widgets/dampers_tab.py` (`DampersTab`) |
+| Handling balance | `QuestionPage` |
 | Telemetry channels | `widgets/workbook_tab.py` (`WorkbookTab`) |
 | Overlay | `widgets/live_tab.py` (`LiveTab`) |
 | Observer | `widgets/observer_tab.py` (`ObserverTab`) |
 
-The analysis bar groups timing, driving and chassis topics. `CenterTabs`
-synchronizes lap and corner choices across the six `QuestionPage` instances.
+The analysis bar groups timing, tyres and controls, then chassis and
+balance. Each `PageSpec` in `widgets/question_pages.py` creates one
+`QuestionPage` from `widgets/question_page.py`. `CenterTabs` synchronizes
+lap and corner choices across these six pages.
 The five detail pages use `widgets/_corner_metrics.py` for the selected
 corner, sharing geometry and braking windows with `telemetry.corner_report`.
 Each chart group indexes the page's existing sections. Filtering keeps
@@ -120,11 +130,25 @@ corners of the track (`telemetry.corners`) are shaded on every graph of
 a page, and the Summary page lists them in `widgets/corner_table.py`
 (`CornerTable`, on `telemetry.corner_report`).
 
-*Tools → Configure LFS…* opens `widgets/lfs_config_dialog.py`.
-`LfsConfigDialog` uses the ports in `CaptureSettings` and the defaults
-in `lfs_config.REQUIRED_SETTINGS` to show the OutSim and OutGauge lines
-for `cfg.txt` and the `/insim` command. Both copy actions write only to
-the clipboard. The user edits the file with LFS closed. The separate
+*Configure LFS…* on the menu bar opens `widgets/lfs_config_dialog.py`.
+`LfsConfigDialog` shows InSim status and a copyable `/insim` command.
+Saving *Capture settings…* updates the displayed ports. In *Driver /
+Engineer*, the OutSim and OutGauge lines come from
+`lfs_config.REQUIRED_SETTINGS` and the selected UDP ports.
+
+On the game PC under Windows, *Automatic* opens
+`widgets/_automatic_setup.py`. With LFS closed, choosing the folder
+containing `LFS.exe` or clicking *Refresh* requests a review of `cfg.txt`.
+`app.telemetry_config` applies only confirmed telemetry changes and
+checks the reviewed file again before writing. Undo has its own confirmation.
+The local profile holds only the affected settings for one undo per
+installation in `telemetry-*.json`. A successful match lets the user
+start the game with the configured InSim port and optional display mode.
+With the same UDP ports Studio can reuse the verified path on request
+without reading the file again. Capture and sharing remain separate.
+
+*Manual* works on two computers as well. On a single computer the user
+can check copied lines on request without storing clipboard text. The separate
 [spectator launcher](#the-observer-page) can temporarily change the
 pedal and chase mirror display settings and recover pending changes.
 
@@ -331,15 +355,20 @@ The layer picker separates visibility from selection. Selecting a name
 renders an isolated frame from `widgets/live_modules/_example.py` with the same
 painters as the desktop. `widgets/_overlay_preview.py` displays the result
 and the grip or map legend. The example never joins the shared reader or the VR
-mirror. For flags and the pit limiter, a floating example can also be
-dragged and resized. It copies its geometry to the hidden live window
-before the alert appears. This placement mode is never restored on
-startup. Only the visibility checkbox enables a live layer. The pit limiter
-and flags share one subscription while either layer is enabled. The pit
-window appears when InSim places the observed car in the pit lane. The
-limiter switch controls the lamps independently. The flags window shows
-only active flags and disappears when both clear. Lost or stale data
-hide both windows on the desktop and in the VR mirror.
+mirror. Only the visibility checkbox enables a live layer. Flags is the
+only layer with a floating sample for positioning. Moving or resizing
+the sample updates the hidden window. This placement mode is never
+restored on startup. The flags window appears for blue or yellow flags
+and disappears when both clear or the data go stale.
+
+The pit limiter stays visible while ticked. Move or resize it directly
+like the other fixed panels. On track with the limiter off it shows
+only `PIT LIMITER OFF` and the configured pit speed limit. When InSim
+places the observed car in the pit lane or OutGauge confirms its
+limiter is on, the panel adds the car's speed and the difference
+from the limit, and warns of excess speed.
+On signal loss the panel dims like other fixed layers on the desktop
+and in the VR mirror.
 
 Track traffic uses `standings[].node` and world coordinates to estimate
 distances along the bundled track path. A lagging car or one outside
@@ -459,12 +488,15 @@ and missing confirmations.
 
 **Auto** starts once when the spectator camera panel opens or Studio
 starts sharing spectator video. Timing alone never enables it. The
-director holds the opening shot for nine seconds and keeps the chosen
-view when changing drivers. In races it prioritises incidents,
-battles, pit visits and track alerts, falling back to the leader.
-Strong impacts outrank moderate ones. Light contacts require manual
-selection. Pausing, a manual selection, a different camera report
-from LFS or lost confirmation cancels automatic switching.
+director keeps the chosen view and adapts shot length to the action.
+It favours starts, finishes, groups of battling cars and drivers
+closing a gap. It can stay with a driver briefly after a pass.
+In practice it follows drivers on course for a personal best. In
+qualifying it favours potential pole laps, especially in the final
+sector. Strong impacts take priority. Light contacts require manual
+selection. In quiet periods the director may rotate among drivers on
+track. Pausing, a manual selection, an unexpected camera change in LFS
+or lost confirmation cancels automatic switching.
 
 With capture stopped and the page running in **Spectator** mode,
 **Allow camera control** creates a temporary operator link. The
@@ -906,11 +938,15 @@ must not allocate Qt objects on them.
 - What is remembered: window geometry and dock layout
   (`main_window._LAYOUT_VERSION` invalidates an old layout), the last
   workspace, the selected laps, the active view and tab, the x-axis,
-  linked zoom, chart heights, channel presets, the language,
+  linked zoom, chart heights, channel presets, the language, the selected
+  skin, light or dark mode and menu bar image choice,
   the capture settings (`capture/…`), Observer page and LAN settings,
-  the selected spectator `LFS.exe` path on Windows,
+  the selected spectator path and checked driver folder with matching UDP ports on Windows,
   and the overlay modules with their place, size, opacity and settings.
   Engineer access and camera permissions do not persist across Studio restarts.
+- If the user chooses a custom image, Studio stores a thumbnail as
+  `studio-header.png` next to `settings.ini`. The built-in Live for Speed
+  logo comes from the bundled branding assets.
 - Analysis can also use local map files from `user_dirs.data_dir()`.
   A matching `<TRACK>.pth` in `smx` takes priority over the bundled
   edges. Terrain meshes go in the same folder. Private images stay local.
@@ -949,8 +985,10 @@ Numbers shown to the user are formatted by `widgets/_format.py` (lap
 times, gaps, deltas, fuel, gear). Use it instead of formatting by hand,
 so that a missing value looks the same everywhere.
 
-Colours are constants of `theme.py` (`theme.trace_color` gives the
-colour of a lap by its place in the selection).
+Use `theme.current_skin()` for the active Studio colours and
+`theme.trace_color` for a lap's colour by its place in the selection.
+Use `theme.set_style` for widget style sheets with skin tokens and
+`theme.on_skin_change` to refresh custom drawings.
 
 ## 9. Tests
 

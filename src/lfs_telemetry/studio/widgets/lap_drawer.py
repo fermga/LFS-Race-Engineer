@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...lfs_paths import settings, settings_bool
+from .. import theme
 from ..i18n import tr
 from .captures_dock import CapturesDock
 
@@ -36,8 +37,8 @@ class LapDrawer(QFrame):
         self._pinned = False
         self._keyboard = False
         self.setObjectName("lapDrawer")
-        self.setStyleSheet(
-            "#lapDrawer { background: #161f29; border: 1px solid #477394; border-radius: 6px; }"
+        theme.set_style(
+            self, "#lapDrawer { background: @panel; border: 1px solid @line; border-radius: 6px; }"
         )
         self._floating = QVBoxLayout(self)
         self._floating.setContentsMargins(5, 5, 5, 5)
@@ -48,17 +49,20 @@ class LapDrawer(QFrame):
         self.handle = QPushButton(window)
         self.handle.setObjectName("chooseLaps")
         self.handle.setAccessibleName(tr("Choose laps"))
-        self.handle.setStyleSheet("""
-            QPushButton { color: #c6ecff; background: #183e5c; border: 1px solid #3e86b4;
+        theme.set_style(
+            self.handle,
+            """
+            QPushButton { color: @hit; background: @active; border: 1px solid @accent;
                           border-radius: 5px; font-weight: 600; padding: 8px 11px; }
-            QPushButton:hover { background: #285273; color: white; }
-            QPushButton:focus { border-color: #a5deff; }
-        """)
+            QPushButton:hover { background: @strip; color: @ink; }
+            QPushButton:focus { border-color: @accent; }
+        """,
+        )
         self.handle.clicked.connect(self._click)
         header = QHBoxLayout()
         header.setContentsMargins(6, 2, 6, 0)
         title = QLabel(tr("Captures"), self)
-        title.setStyleSheet("font-weight: 600; color: #c6ecff; font-size: 10pt;")
+        theme.set_style(title, "font-weight: 600; color: @hit; font-size: 10pt;")
         header.addWidget(title, 1)
         self._pin = QPushButton(tr("Pin"), self)
         self._pin.setToolTip(tr("Keep the list on the left"))

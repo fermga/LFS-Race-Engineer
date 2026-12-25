@@ -43,6 +43,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from .constants import timed_ms
+
 
 @dataclass
 class SplitPredictor:
@@ -93,7 +95,7 @@ class SplitPredictor:
         """
         if split_idx < 1 or split_idx > self.n_splits:
             return
-        if cumulative_ms <= 0:
+        if timed_ms(cumulative_ms) is None:
             return
         self._current_splits_ms[split_idx] = int(cumulative_ms)
         previous = 0 if split_idx == 1 else self._current_splits_ms.get(split_idx - 1)
@@ -106,7 +108,8 @@ class SplitPredictor:
         The last segment runs from the last split to the line; its time is
         only known when that split was seen in this lap.
         """
-        if lap_ms <= 0:
+        if timed_ms(lap_ms) is None:
+            self.reset_lap()
             return
         last_split = 0 if self.n_splits == 0 else self._current_splits_ms.get(self.n_splits)
         if last_split is not None:

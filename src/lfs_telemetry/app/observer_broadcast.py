@@ -25,7 +25,7 @@ BROADCAST_STYLE = r"""
     border-radius:var(--radius,12px); --bc-size:var(--control,34px); }
   #broadcast h2 { position:relative; gap:6px; flex-wrap:wrap; padding:8px 10px; }
   .bc-heading { display:inline-flex; align-items:center; gap:7px; color:var(--me); min-width:0;
-    margin-right:auto; font:650 13px var(--font); text-transform:none; letter-spacing:0; }
+    margin-right:auto; font:650 13px var(--title-font); text-transform:none; letter-spacing:0; }
   .bc-heading svg { flex:none; }
   #bc-mode { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #bc-quality { color:var(--dim); font:550 12px var(--figures); letter-spacing:0; white-space:nowrap; }
@@ -44,7 +44,7 @@ BROADCAST_STYLE = r"""
   #view-broadcast:hover, #broadcast button:enabled:hover, #bc-transport button:enabled:hover,
   #bc-layers summary:hover { border-color:var(--accent); background:var(--tile); }
   #broadcast button[aria-pressed=true], #bc-layers[open] summary {
-    color:var(--me); background:#18354c; border-color:#427598; }
+    color:var(--accent); background:var(--active); border-color:var(--accent); }
   #broadcast button:disabled, #bc-transport button:disabled { opacity:.55; cursor:default; }
   #broadcast #bc-sound { padding:5px 8px; }
   #bc-sound[aria-pressed=true] .bc-cross, #bc-sound[aria-pressed=false] .bc-waves { display:none; }
@@ -58,6 +58,8 @@ BROADCAST_STYLE = r"""
   }
   #bc-stage { flex:1; position:relative; min-height:145px; background:#090e13; overflow:hidden;
     --caption-height:clamp(24px,3.55vh,40px); }
+  /* The caption and event graphics are on dark video in every Studio skin. */
+  #bc-on-air, #bc-graphics { --me:#6dceff; --purple:#d3a6ff; }
   main.bc-mini:not([data-fullscreen]) #bc-stage { --caption-height:23px; }
   /* Use a separate line inside the player, never a layer over LFS pixels.
      The video fitter uses the remaining box, including in full screen. */
@@ -95,7 +97,7 @@ BROADCAST_STYLE = r"""
   #bc-layers label:is(:hover,:focus-within) { background:var(--tile); }
   #bc-layers label:has(select), #bc-auto-label { border-top:1px solid var(--line); margin-top:4px; }
   #bc-layers select { min-width:0; font:600 13px var(--font); border:1px solid var(--line);
-    background:var(--bg); color:var(--text); padding:5px 7px; border-radius:6px; cursor:pointer; margin-left:auto; }
+    background:var(--field); color:var(--text); padding:5px 7px; border-radius:6px; cursor:pointer; margin-left:auto; }
   /* Keep the native mirror and timing above the graphics. F9/F10 sit in
      both lower corners or beside the rev counter in chase view. */
   #bc-graphics { position:absolute; inset:13% 2% 33%; pointer-events:none; display:flex;
@@ -174,24 +176,24 @@ BROADCAST_STYLE = r"""
   #bc-code-help { color:var(--dim); font-size:12px; }
   #bc-intro label { display:flex; gap:7px; align-items:center; min-height:var(--bc-size);
     font:600 13px var(--font); color:var(--text); cursor:pointer; }
-  #bc-audio-hint { max-width:52ch; font-size:13px; color:#ffe19b; }
+  #bc-audio-hint { max-width:52ch; font-size:13px; color:var(--warn); }
   #bc-intro:not(:has(#bc-audio:checked)) #bc-audio-hint { display:none; }
   #bc-stage:has(#bc-intro:not([hidden])) { min-height:235px; }
   #bc-intro:has(#bc-audio:checked, #bc-join:not([hidden])) > svg { display:none; }
-  #broadcast :is(#bc-start,#bc-connect) { color:#081825; border-color:var(--accent);
-    background:var(--accent); font-weight:700; padding-inline:12px; }
-  #broadcast :is(#bc-start,#bc-connect):enabled:hover { background:#a6e2ff; }
+  #broadcast :is(#bc-start,#bc-connect) { color:var(--ink-on-accent); border-color:var(--solid,var(--accent));
+    background:var(--solid,var(--accent)); font-weight:700; padding-inline:12px; }
+  #broadcast :is(#bc-start,#bc-connect):enabled:hover { box-shadow:0 0 0 2px var(--solid,var(--accent)); }
   #bc-join { display:flex; align-items:center; gap:6px; min-width:0; }
   #bc-code { width:126px; min-width:0; min-height:var(--bc-size); font:650 17px var(--figures);
-    letter-spacing:.12em; background:var(--bg); color:var(--text); text-align:center;
-    border:1px solid #4a637b; padding:4px 6px; border-radius:8px; }
+    letter-spacing:.12em; background:var(--field); color:var(--text); text-align:center;
+    border:1px solid var(--outline); padding:4px 6px; border-radius:8px; }
   #bc-code::placeholder { font:550 13px var(--font); letter-spacing:0; color:var(--dim); opacity:1; }
   #broadcast #bc-help { display:none; padding:5px; width:var(--bc-size); color:var(--me); }
   #broadcast #bc-help svg { width:19px; height:19px; }
   #bc-pair { font:650 15px var(--figures); color:var(--good); letter-spacing:.05em; }
-  #broadcast #bc-share[aria-pressed=true] { border-color:#4e9473; color:var(--good); background:#183829; }
-  #broadcast #bc-stop { border-color:#764351; color:#ffb4bc; background:#361f2b; }
-  #broadcast #bc-stop:enabled:hover { border-color:#f38a9b; background:#4d2633; }
+  #broadcast #bc-share[aria-pressed=true] { border-color:currentColor; color:var(--good); background:var(--panel); }
+  #broadcast #bc-stop { border-color:currentColor; color:var(--bad); }
+  #broadcast #bc-stop:enabled:hover { color:var(--panel); background:var(--bad); border-color:var(--bad); }
   #bc-transport { flex:none; display:grid; grid-template-columns:auto minmax(60px,1fr) auto;
     align-items:center; gap:6px 12px; padding:8px 10px; background:var(--tile); border-top:1px solid var(--line); }
   #bc-transport .bc-keys { display:flex; gap:4px; }
@@ -200,10 +202,10 @@ BROADCAST_STYLE = r"""
   #bc-range:disabled { cursor:default; }
   #bc-times { display:flex; gap:10px; align-items:center; white-space:nowrap; }
   #bc-clock { font:600 14px var(--figures); color:var(--me); }
-  #bc-transport #bc-now { color:var(--good); border-color:#477a59; font:700 12px var(--font);
+  #bc-transport #bc-now { color:var(--good); border-color:currentColor; font:700 12px var(--font);
     text-transform:uppercase; }
-  #bc-transport #bc-now:disabled { opacity:1; background:#19372a; border-color:transparent; }
-  #bc-transport #bc-now:enabled { color:white; background:#8d2a3e; border-color:#dd667d; }
+  #bc-transport #bc-now:disabled { opacity:1; background:var(--panel); border-color:transparent; }
+  #bc-transport #bc-now:enabled { color:var(--panel); background:var(--bad); border-color:var(--bad); }
   #bc-note { flex:none; color:var(--text); font:400 13px/1.4 var(--font); padding:7px 12px;
     background:var(--tile); border-top:1px solid var(--line); }
   #bc-note:empty { display:none; }
@@ -403,8 +405,8 @@ BROADCAST_STYLE = r"""
     position:absolute; inset:0; min-height:0; border:0; border-radius:0; aspect-ratio:auto; background:black; }
   main.bc-engineer.bc-mini[data-fullscreen] #broadcast { height:auto; grid-area:auto; }
   main[data-fullscreen] #broadcast h2 { position:absolute; left:50%; bottom:var(--bar-edge);
-    transform:translateX(-50%); z-index:1; padding:4px; gap:4px; border:1px solid #53667e88;
-    border-radius:10px; background:#0b141fe6; box-shadow:0 2px 9px #0006; flex-wrap:nowrap; }
+    transform:translateX(-50%); z-index:1; padding:4px; gap:4px; border:1px solid var(--outline);
+    border-radius:10px; background:var(--panel); box-shadow:0 2px 9px #0006; flex-wrap:nowrap; }
   main[data-fullscreen] #broadcast h2 button { min-width:42px; min-height:40px; margin:0; }
   main[data-fullscreen] #broadcast #bc-fullscreen { background:transparent; border-color:transparent; }
   main[data-fullscreen] #broadcast #bc-fullscreen:hover { border-color:var(--accent); }

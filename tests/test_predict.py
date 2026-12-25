@@ -72,6 +72,31 @@ def test_no_prediction_without_any_lap():
     assert SplitPredictor(n_splits=2).predicted_lap_ms(elapsed_ms=10_000) is None
 
 
+def test_out_lap_sentinels_cannot_set_a_split_or_lap_record():
+    p = SplitPredictor(n_splits=2)
+    p.observe_split(1, 3_600_000)
+    p.observe_split(2, 3_600_000)
+    assert p.last_split_idx == 0
+    p.observe_lap(3_600_000)
+    assert p.best_lap_ms is None
+    assert p.best_segments_ms == {}
+    assert p.predicted_lap_ms(elapsed_ms=10_000) is None
+
+    _feed_lap(p, [28_500, 58_200], 86_500)
+    assert p.best_lap_ms == p.spb_ms() == 86_500
+
+
+def test_an_untimed_crossing_drops_the_last_split_before_the_next_lap():
+    p = SplitPredictor(n_splits=1)
+    p.observe_split(1, 28_500)
+    p.observe_lap(3_600_000)
+    assert p.last_split_idx == 0
+    p.observe_lap(86_500)
+    assert p.best_lap_ms == 86_500
+    assert p.best_segments_ms == {1: 28_500}
+    assert p.spb_ms() is None
+
+
 def test_a_track_without_splits_has_one_segment():
     p = SplitPredictor(n_splits=0)
     p.observe_lap(61_000)
@@ -79,6 +104,7 @@ def test_a_track_without_splits_has_one_segment():
 
     assert p.spb_ms() == 60_000
     assert p.predicted_lap_ms(elapsed_ms=5_000) == 60_000
+    assert p.predicted_lap_ms(elapsed_ms=3_600_000) == 3_600_000
 
 
 def test_a_lap_joined_half_way_gives_no_segment_it_did_not_time():

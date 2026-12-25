@@ -48,12 +48,17 @@ The original `Oxanium[wght].ttf` is bundled as `Oxanium.ttf` with its
 [copyright notice and SIL Open Font License 1.1](src/lfs_telemetry/data/fonts/OFL.txt).
 The Windows installer also includes the full text in `THIRD_PARTY_NOTICES.txt`.
 
-### Live for Speed track data and map images
+### Live for Speed logo, track data and map images
 
 * Source: **Live for Speed** by Scawen Roberts, Eric Bailey and
   Victor van Vlaardingen. Upstream: <https://www.lfs.net/>. Live for
   Speed is proprietary software. This project is not affiliated with
   or endorsed by its developers.
+* The About dialog identifies the simulator with the original
+  [Live for Speed logo](src/lfs_telemetry/data/branding/LFS_logo_plain.png)
+  from the [official logo pack](https://www.lfs.net/downloads).
+  The logo remains © the Live for Speed developers and is excluded
+  from the MIT licence for this project.
 * `src/lfs_telemetry/data/racing_lines/*.csv` are **derived data**: per-node geometry,
   track and pit lane boundaries and a reference line computed from the `.pth` and
   `.knw` files of an LFS installation, in the formats documented at

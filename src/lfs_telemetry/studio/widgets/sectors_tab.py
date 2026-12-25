@@ -61,6 +61,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QStyle,
     QStyledItemDelegate,
     QStyleOptionViewItem,
     QTableWidget,
@@ -72,28 +73,20 @@ from PySide6.QtWidgets import (
 from ...telemetry import LapTelemetry, StintTelemetry
 from ...telemetry.display import axis_range, display_for
 from ...telemetry.sectors import shared_split_distances_m, theoretical_best
+from .. import theme
+from ..chart_theme import style_plot
 from ..charts.lap_legend import lap_display_names
 from ..i18n import tr
 from ..models import LapLoader
 from ..models.lap_set import LapSet
 from ..signals import SignalBus
-from ..theme import (
-    BEST_TIME_COLOR,
-    BG_COLOR,
-    PANEL_COLOR,
-    SECONDARY_TEXT_COLOR,
-    SECTOR_COLORS,
-    TEXT_COLOR,
-    TILE_COLOR,
-    WORST_TIME_COLOR,
-    trace_color,
-)
+from ..theme import trace_color
 from ._chart_export import add_table_exports
 from ._format import format_finite, format_lap_time_s, format_signed_delta_s
 from ._info_button import InfoButton
 from ._session_help import session_help
 from ._tiles import TileRow
-from ._type import display_family
+from ._type import display_family, tabular_font
 from .stint_tab import selection_status_html, swatch_html, with_failures
 
 LOG = logging.getLogger(__name__)
@@ -132,6 +125,15 @@ _ROLE_LAP_ROW = _ROLE_SORT + 4
 _BEST, _WORST, _OFF, _TOTAL = "best", "worst", "off", "total"
 
 
+def _sector_color(index: int) -> str:
+    colors = (
+        ("#095d9e", "#904d00", "#35731a", "#b02a39", "#76409b", "#736000")
+        if theme.current_skin().light
+        else theme.SECTOR_COLORS
+    )
+    return colors[index % len(colors)]
+
+
 def _fmt_s(v: float) -> str:
     return format_finite(v, digits=3)
 
@@ -146,8 +148,8 @@ class SectorTable:
         The number each row's lap is shown with (``StintTelemetry.lap_indices``).
     names:
         The name of each row's lap, as the rest of Studio names it.
-    colours:
-        The colour of each row's lap: the one it has in the Telemetry tab.
+    trace_indices:
+        Position in the selection, so each row uses the same colour as in Telemetry.
     times:
         Seconds, one row per lap and one column per sector.
     competing:
@@ -170,7 +172,7 @@ class SectorTable:
 
     numbers: list[int]
     names: list[str]
-    colours: list[str]
+    trace_indices: list[int]
     times: np.ndarray
     competing: list[bool]
     best: np.ndarray
@@ -178,6 +180,11 @@ class SectorTable:
     from_insim: bool
     skipped: list[int]
     laps: Sequence[LapTelemetry] = ()
+
+    @property
+    def colours(self) -> list[str]:
+        """Resolve the original selection colours in the current skin."""
+        return [trace_color(index) for index in self.trace_indices]
 
     @property
     def theoretical_best_s(self) -> float:
@@ -256,7 +263,7 @@ def sector_table(laps: Sequence[LapTelemetry]) -> SectorTable | None:
     return SectorTable(
         numbers=[number for number, kept in zip(numbers, whole, strict=True) if kept],
         names=[names[place] for place, kept in zip(places, whole, strict=True) if kept],
-        colours=[trace_color(place) for place, kept in zip(places, whole, strict=True) if kept],
+        trace_indices=[place for place, kept in zip(places, whole, strict=True) if kept],
         times=result.sector_times_s[whole],
         competing=[bool(flag) for flag in result.took_part[whole]],
         best=result.best_sector_s.copy(),
@@ -337,11 +344,13 @@ def _sector_loss_html(table: SectorTable, row: int) -> str:
     share = tr("{share} % of the total time lost on this lap").format(
         share=round(100 * seconds / float(losses.sum()))
     )
-    colour = SECTOR_COLORS[sector % len(SECTOR_COLORS)]
+    colour = _sector_color(sector)
     return (
-        lap + tr("Largest sector loss") + " &nbsp;"
-        f"<span style='color:{colour}'>■</span> "
-        f"<b style='color:#ff8087'>S{sector + 1} {format_signed_delta_s(seconds)} s</b>"
+        lap
+        + tr("Largest sector loss")
+        + " &nbsp;"
+        + swatch_html(colour)
+        + f"<b style='color:{theme.current_skin().bad}'>S{sector + 1} {format_signed_delta_s(seconds)} s</b>"
         f" &nbsp;·&nbsp; {share}"
     )
 
@@ -410,20 +419,16 @@ class _SectorGrid(QTableWidget):
         self.setMinimumHeight(min(needed, top + 4 * self.rowHeight(0)))
 
 
-def _digits_font(font: QFont, *, bold: bool = False, scale: float = 1.0) -> QFont:
-    """``font`` with figures of one width, so that decimals line up down a column."""
-    out = QFont(font)
-    if scale == 1.0:
-        out.setFamily(display_family())
-        out.setPointSizeF(max(10.0, out.pointSizeF()))
-    out.setBold(bold)
-    if scale != 1.0 and out.pointSizeF() > 0:
-        out.setPointSizeF(out.pointSizeF() * scale)
-    # Tabular figures are the default of most interface fonts; asked for
-    # where a font has both kinds.
-    if hasattr(QFont.Tag, "fromString"):
-        out.setFeature(QFont.Tag.fromString("tnum"), 1)
+def _digits_font(font: QFont, *, bold: bool = False) -> QFont:
+    """Align the clocks even as the fastest lap switches to bold."""
+    weight = QFont.Weight.Bold if bold else QFont.Weight.Medium
+    out = tabular_font(font, minimum=10.5, weight=weight)
+    out.setFamily(display_family())
     return out
+
+
+def _difference_font(font: QFont) -> QFont:
+    return tabular_font(font, minimum=9, weight=QFont.Weight.DemiBold)
 
 
 class _TimeCellDelegate(QStyledItemDelegate):
@@ -432,8 +437,9 @@ class _TimeCellDelegate(QStyledItemDelegate):
     _PAD = 5
     _GAP = 6
 
-    def _delta_width(self, font: QFont) -> int:
-        return QFontMetrics(_digits_font(font, scale=0.9)).horizontalAdvance("+00.000")
+    def _delta_width(self, font: QFont, delta: str) -> int:
+        metrics = QFontMetrics(_difference_font(font))
+        return max(metrics.horizontalAdvance(t) for t in ("+00.000", tr("best"), delta)) + 2
 
     def sizeHint(
         self, option: QStyleOptionViewItem, index: QModelIndex | QPersistentModelIndex
@@ -444,7 +450,8 @@ class _TimeCellDelegate(QStyledItemDelegate):
             return size
         font = option.font
         width = QFontMetrics(_digits_font(font, bold=True)).horizontalAdvance(time)
-        width += self._GAP + self._delta_width(font) + 2 * self._PAD
+        delta = str(index.data(_ROLE_DELTA) or "")
+        width += self._GAP + self._delta_width(font, delta) + 2 * self._PAD
         return QSize(max(width, _TIME_COLUMN_MIN_WIDTH), max(size.height(), 32))
 
     def paint(
@@ -463,24 +470,19 @@ class _TimeCellDelegate(QStyledItemDelegate):
         rect = option.rect
         font = option.font
         painter.save()
-        colour = QColor(TEXT_COLOR)
-        if mark == _BEST:
-            tint = QColor(BEST_TIME_COLOR)
-            tint.setAlpha(46)
-            painter.fillRect(rect, tint)
-            colour = QColor(BEST_TIME_COLOR)
-        elif mark == _WORST:
-            tint = QColor(WORST_TIME_COLOR)
-            tint.setAlpha(30)
-            painter.fillRect(rect, tint)
-        elif mark == _OFF:
-            colour = QColor(SECONDARY_TEXT_COLOR)
-        delta_width = self._delta_width(font)
-        flags = (
-            Qt.AlignmentFlag.AlignRight.value
-            | Qt.AlignmentFlag.AlignVCenter.value
-            | Qt.TextFlag.TextDontClip.value
-        )
+        skin = theme.current_skin()
+        colour = QColor(skin.soft if mark == _OFF else skin.good if mark == _BEST else skin.ink)
+        if mark in (_BEST, _WORST):
+            accent = QColor(skin.good if mark == _BEST else skin.bad)
+            # Avoid stacking two tints under coloured numbers in the selected row.
+            if not option.state & QStyle.StateFlag.State_Selected:
+                wash = QColor(accent)
+                wash.setAlpha(14)
+                painter.fillRect(rect, wash)
+            if mark == _BEST:
+                painter.fillRect(rect.left() + 2, rect.top() + 5, 3, rect.height() - 10, accent)
+        delta_width = self._delta_width(font, delta)
+        flags = Qt.AlignmentFlag.AlignRight.value | Qt.AlignmentFlag.AlignVCenter.value
         # From the right: the difference, then the time, each to its own edge.
         digits = QFontMetrics(_digits_font(font, bold=True))
         sample = "8:88.888" if index.column() == index.model().columnCount() - 1 else "88.888"
@@ -493,14 +495,14 @@ class _TimeCellDelegate(QStyledItemDelegate):
         painter.setFont(_digits_font(font, bold=mark in (_BEST, _TOTAL)))
         painter.setPen(colour)
         painter.drawText(time_rect, flags, time)
-        painter.setFont(_digits_font(font, scale=0.9))
+        painter.setFont(_difference_font(font))
         painter.setPen(
             QColor(
-                BEST_TIME_COLOR
+                theme.current_skin().good
                 if mark == _BEST
-                else WORST_TIME_COLOR
+                else theme.current_skin().bad
                 if mark == _WORST
-                else SECONDARY_TEXT_COLOR
+                else theme.current_skin().soft
             )
         )
         painter.drawText(delta_rect, flags, tr("best") if mark == _BEST else delta)
@@ -516,7 +518,7 @@ def _time_cell(time: str, delta: str, mark: str, key: float, *, pinned: bool = F
     description = tr("best") if mark == _BEST else delta
     cell.setData(Qt.ItemDataRole.AccessibleTextRole, f"{time} {description}".strip())
     if pinned:
-        cell.setBackground(QColor(TILE_COLOR))
+        cell.setBackground(QColor(theme.current_skin().tile))
     return cell
 
 
@@ -568,17 +570,21 @@ class SectorsTab(QWidget):
 
         self._summary = QLabel(tr("No laps selected."), self)
         self._summary.setWordWrap(True)
-        self._summary.setStyleSheet(f"color:{SECONDARY_TEXT_COLOR}; padding:2px 2px;")
+        theme.set_style(self._summary, "color:@soft; padding:2px 2px;")
         self._summary.setTextFormat(Qt.TextFormat.RichText)
 
         self._table_heading = QWidget(self)
         heading = QHBoxLayout(self._table_heading)
         heading.setContentsMargins(2, 0, 0, 0)
         title = QLabel(tr("Sector times"))
-        title.setStyleSheet(f"color:{TEXT_COLOR}; font-size:10pt; font-weight:600;")
+        theme.set_style(title, "color:@ink; font-size:10pt; font-weight:600;")
         heading.addWidget(title)
         heading.addWidget(InfoButton(title.text(), session_help(title.text())))
         self._table = _SectorGrid(self)
+        # Keep the best / worst colours legible when the row is highlighted.
+        theme.set_style(
+            self._table, "QTableWidget {selection-background-color:@strip; selection-color:@ink;}"
+        )
         self._table.setItemDelegate(_TimeCellDelegate(self._table))
         self._table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self._table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -600,8 +606,8 @@ class SectorsTab(QWidget):
         self._loss.setTextFormat(Qt.TextFormat.RichText)
         self._loss.setWordWrap(True)
         self._loss.setToolTip(tr("Select a lap in the table."))
-        self._loss.setStyleSheet(
-            f"background:{TILE_COLOR}; color:{TEXT_COLOR}; padding:4px 8px; border-radius:4px;"
+        theme.set_style(
+            self._loss, "background:@tile; color:@ink; padding:4px 8px; border-radius:4px;"
         )
 
         self._chart_title = QLabel(
@@ -610,17 +616,17 @@ class SectorsTab(QWidget):
             ),
             self,
         )
-        self._chart_title.setStyleSheet(
-            f"color:{TEXT_COLOR}; font-size:10pt; font-weight:600; padding-left:2px;"
+        theme.set_style(
+            self._chart_title, "color:@ink; font-size:10pt; font-weight:600; padding-left:2px;"
         )
         self._chart_title.setWordWrap(True)
         self._legend = QLabel("", self)
         self._legend.setTextFormat(Qt.TextFormat.RichText)
-        self._legend.setStyleSheet(f"color:{TEXT_COLOR}; padding-left:2px;")
+        theme.set_style(self._legend, "color:@ink; padding-left:2px;")
         self._legend.setWordWrap(True)
 
         self._plot_widget = pg.PlotWidget(self)
-        self._plot_widget.setBackground(PANEL_COLOR)
+        style_plot(self._plot_widget)
         self._plot: pg.PlotItem = self._plot_widget.getPlotItem()
         self._plot.setMenuEnabled(False)
         self._plot.hideButtons()
@@ -629,7 +635,6 @@ class SectorsTab(QWidget):
         for name in ("left", "bottom"):
             axis = self._plot.getAxis(name)
             axis.setStyle(maxTickLevel=0)
-            axis.setTextPen(SECONDARY_TEXT_COLOR)
             # Neither seconds nor lap positions are a quantity to rescale ("x0.001").
             axis.enableAutoSIPrefix(False)
         self._plot_widget.setMinimumHeight(200)
@@ -679,6 +684,33 @@ class SectorsTab(QWidget):
         self._show_nothing(tr("No laps selected."))
 
         self._selection.changed.connect(self._refresh)
+        theme.on_skin_change(self._apply_skin)
+
+    def _apply_skin(self) -> None:
+        style_plot(self._plot_widget)
+        table = self._sectors
+        if table is None:
+            return
+        # The table may be sorted. Keep both that order and the manual selection.
+        widget = self._table
+        colors = table.colours
+        for position in range(widget.rowCount()):
+            name = widget.item(position, 0)
+            if name is None:
+                continue
+            row = name.data(_ROLE_LAP_ROW)
+            if row is None:
+                for column in range(widget.columnCount()):
+                    cell = widget.item(position, column)
+                    if cell is not None:
+                        cell.setBackground(QColor(theme.current_skin().tile))
+            else:
+                name.setData(Qt.ItemDataRole.DecorationRole, QColor(colors[row]))
+                if not table.competing[row]:
+                    name.setForeground(QColor(theme.current_skin().soft))
+                if position == widget.currentRow():
+                    self._loss.setText(_sector_loss_html(table, row))
+        self._draw(table)
 
     def _on_lap_row_changed(self) -> None:
         """Track the original row across sorting and the chosen file across loads."""
@@ -783,15 +815,17 @@ class SectorsTab(QWidget):
         flying = [row for row, counts in enumerate(table.competing) if counts]
         selected = flying[1] if len(flying) > 1 else flying[0] if flying else 0
         names = []
+        colors = table.colours
         for row in range(n_laps):
             name = _Cell(f"L{table.numbers[row]} · {table.names[row]}", float(table.numbers[row]))
+            name.setToolTip(name.text())
             names.append(name)
             name.setData(_ROLE_LAP_ROW, row)
             if self._picked_lap is not None and table.laps[row].source_path == self._picked_lap:
                 selected = row
-            name.setData(Qt.ItemDataRole.DecorationRole, QColor(table.colours[row]))
+            name.setData(Qt.ItemDataRole.DecorationRole, QColor(colors[row]))
             if not table.competing[row]:
-                name.setForeground(QColor(SECONDARY_TEXT_COLOR))
+                name.setForeground(QColor(theme.current_skin().soft))
                 name.setData(
                     Qt.ItemDataRole.AccessibleDescriptionRole,
                     tr("{name}: not a flying lap, its sectors do not count for the best").format(
@@ -825,10 +859,11 @@ class SectorsTab(QWidget):
         # The last row, whatever the sort: the lap made of the best sectors.
         last = n_laps
         title = _Cell(tr("Theoretical best"), math.inf, pinned=True)
+        title.setToolTip(title.text())
         bold = QFont(widget.font())
         bold.setBold(True)
         title.setFont(bold)
-        title.setBackground(QColor(TILE_COLOR))
+        title.setBackground(QColor(theme.current_skin().tile))
         widget.setItem(last, 0, title)
         for k in range(n_sectors):
             best = float(table.best[k])
@@ -879,6 +914,13 @@ class SectorsTab(QWidget):
         # (seconds slower in its first sector) is cut off, not the others flattened.
         counted = lost[competing] if competing.any() else lost
         low, high = axis_range([(_LOST, counted)]) or (0.0, 1.0)
+        # Keep the common zero and the outlier policy. When all flying laps
+        # are close, let hundredths occupy more than a few pixels.
+        peak = float(np.nanmax(counted))
+        if 0 < peak <= 0.25:
+            high = next(
+                limit for limit in (0.01, 0.02, 0.05, 0.1, 0.2, 0.3) if limit >= peak * 1.15
+            )
 
         bar_width = 0.8 / n_sectors
         x_lap = np.arange(n_laps, dtype=float)
@@ -888,7 +930,7 @@ class SectorsTab(QWidget):
         self._chart_columns[tr("Lap")] = table.numbers
         self._chart_columns[tr("Counts for the best sectors")] = competing
         for index in range(n_sectors):
-            colour = SECTOR_COLORS[index % len(SECTOR_COLORS)]
+            colour = _sector_color(index)
             x = x_lap + (index - (n_sectors - 1) / 2.0) * bar_width
             heights = rule.shown(np.nan_to_num(lost[:, index], nan=0.0))
             self._chart_columns[f"S{index + 1} Δt [{rule.unit}]"] = heights
@@ -903,7 +945,10 @@ class SectorsTab(QWidget):
                 brushes=[
                     pg.mkBrush(colour) if counts else pg.mkBrush(ghost) for counts in competing
                 ],
-                pens=[pg.mkPen(BG_COLOR, width=1) if counts else outline for counts in competing],
+                pens=[
+                    pg.mkPen(theme.current_skin().bg, width=1) if counts else outline
+                    for counts in competing
+                ],
             )
             self._plot.addItem(bars)
             self._dyn_items.append(bars)
@@ -932,32 +977,27 @@ class SectorsTab(QWidget):
         """Write on a bar what it stands for: the best, or the time lost."""
         low, high = limits
         if counts and value == 0.0:
-            text, colour = tr("best"), BEST_TIME_COLOR
+            text, colour = tr("best"), theme.current_skin().good
         else:
             text = format_signed_delta_s(value)
-            colour = TEXT_COLOR if counts else SECONDARY_TEXT_COLOR
+            colour = theme.current_skin().ink if counts else theme.current_skin().soft
         # Over the bar; under the top of the chart when the bar reaches it,
         # on a ground of its own (the bar behind it may be narrower than the text).
         at = min(max(value, low), high)
         inside = at > low + 0.85 * (high - low)
-        ground = QColor(PANEL_COLOR)
+        ground = QColor(theme.current_skin().paper)
         ground.setAlpha(_LABEL_GROUND_ALPHA if inside else 0)
         label = pg.TextItem(
             text, color=colour, anchor=(0.5, 0.0 if inside else 1.0), fill=pg.mkBrush(ground)
         )
-        font = label.textItem.font()
-        font.setPointSizeF(max(font.pointSizeF() * 0.9, 7.0))
-        label.setFont(font)
+        label.setFont(_difference_font(label.textItem.font()))
         label.setPos(x, at)
         self._plot.addItem(label, ignoreBounds=True)
         self._dyn_items.append(label)
 
     @staticmethod
     def _legend_html(n_sectors: int, *, hollow: bool) -> str:
-        entries = [
-            swatch_html(SECTOR_COLORS[index % len(SECTOR_COLORS)], f"S{index + 1}")
-            for index in range(n_sectors)
-        ]
+        entries = [swatch_html(_sector_color(index), f"S{index + 1}") for index in range(n_sectors)]
         if hollow:
             entries.append(tr("outline: a lap that does not count for the best"))
         return " &nbsp;&nbsp; ".join(entries)

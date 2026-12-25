@@ -9,8 +9,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, Qt, QTimer
+from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import (
-    QCheckBox,
     QFileDialog,
     QHBoxLayout,
     QLabel,
@@ -21,8 +21,10 @@ from PySide6.QtWidgets import (
 
 from ...app.replay_launch import Result, has_pending
 from ...lfs_paths import settings, settings_bool
+from .. import theme
 from ..i18n import tr
 from ..lfs_link import is_local_host
+from ._observer_controls import ObserverCheckBox
 
 _KEY = "observer/spectator_exe"
 _PEDALS = "observer/spectator_show_pedals"
@@ -63,15 +65,14 @@ class SpectatorLauncher(QWidget):
         self._poll.setInterval(700)
         self._poll.timeout.connect(self._finish)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(26, 0, 0, 2)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(4)
-        row = QHBoxLayout()
+        row = self._buttons = QHBoxLayout()
         self._start = QPushButton(tr("Launch LFS for spectating"))
         self._start.setEnabled(False)
         self._start.clicked.connect(self._launch)
-        self._choose = QPushButton("…")
+        self._choose = QPushButton(tr("Choose LFS.exe"))
         self._choose.setAccessibleName(tr("Choose LFS.exe"))
-        self._choose.setFixedWidth(36)
         self._choose.clicked.connect(self._browse)
         self._choose.setToolTip(self._exe or tr("Choose LFS.exe"))
         for button in (self._start, self._choose):
@@ -79,17 +80,20 @@ class SpectatorLauncher(QWidget):
             row.addWidget(button)
         row.addStretch()
         layout.addLayout(row)
-        self._pedals = QCheckBox(tr("Show pedals in LFS"))
+        self._pedals = ObserverCheckBox(tr("Show pedals in LFS"))
         self._pedals.setChecked(settings_bool(settings().value(_PEDALS, True), True))
         self._pedals.toggled.connect(lambda checked: self._set_option(_PEDALS, checked))
-        layout.addWidget(self._pedals)
-        self._mirror = QCheckBox(tr("Hide chase mirror"))
+        options = self._options = QHBoxLayout()
+        options.addWidget(self._pedals)
+        self._mirror = ObserverCheckBox(tr("Hide chase mirror"))
         self._mirror.setChecked(settings_bool(settings().value(_MIRROR, True), True))
         self._mirror.toggled.connect(lambda checked: self._set_option(_MIRROR, checked))
-        layout.addWidget(self._mirror)
+        options.addWidget(self._mirror)
+        options.addStretch(1)
+        layout.addLayout(options)
         self._note = QLabel()
         self._note.setTextFormat(Qt.TextFormat.PlainText)
-        self._note.setStyleSheet("color: #acbbcc;")
+        theme.set_style(self._note, "color: @soft;")
         self._note.setWordWrap(True)
         self._update_note()
         layout.addWidget(self._note)
@@ -98,6 +102,18 @@ class SpectatorLauncher(QWidget):
         self._status.setWordWrap(True)
         self._status.hide()
         layout.addWidget(self._status)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        direction = QHBoxLayout.Direction
+        for layout, controls in (
+            (self._buttons, (self._start, self._choose)),
+            (self._options, (self._pedals, self._mirror)),
+        ):
+            width = sum(item.sizeHint().width() for item in controls) + 18
+            layout.setDirection(
+                direction.LeftToRight if event.size().width() >= width else direction.TopToBottom
+            )
 
     def _set_option(self, key: str, checked: bool) -> None:
         settings().setValue(key, checked)
@@ -133,7 +149,7 @@ class SpectatorLauncher(QWidget):
         self._mirror.setEnabled(local and self._worker is None)
 
     def _message(self, message: str, *, error: bool = False) -> None:
-        self._status.setStyleSheet("color: #ffd190;" if error else "color: #ccecff;")
+        theme.set_style(self._status, "color: @warn;" if error else "color: @accent;")
         self._status.setText(message)
         self._status.show()
 
@@ -208,23 +224,29 @@ class SpectatorLauncher(QWidget):
         if code == Result.OK and not self._recovering:
             self._status.hide()
             return
-        messages: dict[int, str] = {
-            Result.OK: tr("The original LFS setting has been restored."),
-            Result.SUPERVISED: tr("Another Studio helper is already watching LFS."),
-            Result.BUSY: tr("LFS is already open. Close it before using this button."),
-            Result.CHECK: tr("Studio could not verify that LFS is closed."),
-            Result.CONFIG: tr("Check the selected LFS.exe and the InSim port."),
-            Result.START: tr("LFS could not start. Check the selected LFS.exe."),
-            Result.CHANGED: tr("OutGauge was changed separately. Studio kept the new value."),
-            Result.RESTORE: tr(
-                "Could not restore the LFS setting. Check cfg.txt with LFS closed and retry."
-            ),
-        }
-        fallback = (
-            tr("Check the pending setting in cfg.txt before restarting LFS.")
-            if self._recovering
-            else messages[Result.START]
-        )
         self._message(
-            messages.get(code, fallback), error=code not in (Result.OK, Result.SUPERVISED)
+            launch_error(code, recovering=self._recovering),
+            error=code not in (Result.OK, Result.SUPERVISED),
         )
+
+
+def launch_error(code: int, *, recovering: bool = False) -> str:
+    """Explain a supervisor exit to either local launcher."""
+    messages: dict[int, str] = {
+        Result.OK: tr("The original LFS setting has been restored."),
+        Result.SUPERVISED: tr("Another Studio helper is already watching LFS."),
+        Result.BUSY: tr("LFS is already open. Close it before using this button."),
+        Result.CHECK: tr("Studio could not verify that LFS is closed."),
+        Result.CONFIG: tr("Check the selected LFS.exe and the InSim port."),
+        Result.START: tr("LFS could not start. Check the selected LFS.exe."),
+        Result.CHANGED: tr("OutGauge was changed separately. Studio kept the new value."),
+        Result.RESTORE: tr(
+            "Could not restore the LFS setting. Check cfg.txt with LFS closed and retry."
+        ),
+    }
+    fallback = (
+        tr("Check the pending setting in cfg.txt before restarting LFS.")
+        if recovering
+        else messages[Result.START]
+    )
+    return messages.get(code, fallback)

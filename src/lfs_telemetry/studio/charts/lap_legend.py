@@ -1,10 +1,8 @@
 """Lap legend: which colour (and line style) is which lap.
 
-The Studio encodes the lap two ways. A lane with a single channel draws
-one trace per lap in the lap's colour; a lane shared by several channels
-gives each channel a colour and tells the laps apart by line style. The
-legend shows both for every loaded lap and marks the first one as the
-reference lap (the one deltas are measured against).
+Telemetry traces use a consistent line pattern for each lap. A lane with
+a single channel also uses the lap's colour. In shared lanes, colours
+identify channels. The first lap is the reference for the deltas.
 """
 
 from __future__ import annotations
@@ -17,11 +15,11 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel, QWidget
 
 from ...telemetry import LapTelemetry
+from .. import theme
 from ..i18n import tr
-from ..theme import SECONDARY_TEXT_COLOR, TEXT_COLOR, trace_color
 
-# Text samples of the pen styles the chart cycles through for the laps
-# of a shared lane: solid, dashed, dotted, dash-dot. Dashes and the
+# Text samples of the pen styles the chart cycles through for each lap:
+# solid, dashed, dotted, dash-dot. Dashes and the
 # middle dot are in every text font, which box-drawing characters are
 # not; the spaces are no-break ones so a sample never wraps.
 _STYLE_SAMPLES: tuple[str, ...] = (
@@ -59,7 +57,8 @@ class LapLegend(QLabel):
         super().__init__(parent)
         self.setTextFormat(Qt.TextFormat.RichText)
         self.setWordWrap(True)
-        self.setStyleSheet(f"color: {TEXT_COLOR};")
+        theme.set_style(self, "color: @ink;")
+        theme.on_skin_change(self._render)
         self.setToolTip(
             tr(
                 "Lap colours apply to lanes with a single channel. Lanes shared by "
@@ -69,6 +68,9 @@ class LapLegend(QLabel):
         )
         self._names: list[str] = []
         self._reference: str | None = None
+        self._compact = False
+        self._focus: int | None = None
+        self._styles = True
 
     def set_laps(
         self,
@@ -85,6 +87,12 @@ class LapLegend(QLabel):
         self._names = names
         if compact:
             self.setToolTip("\n".join(f"L{i} · {name}" for i, name in enumerate(names, 1)))
+        self._compact, self._focus, self._styles = compact, focus, styles
+        self._render()
+
+    def _render(self) -> None:
+        names = self._names
+        compact, focus, styles = self._compact, self._focus, self._styles
         entries = []
         for index, name in enumerate(names):
             if compact or (focus is not None and len(names) > 3):
@@ -94,11 +102,11 @@ class LapLegend(QLabel):
                 name = f"L{index + 1}"
             style = _STYLE_SAMPLES[index % len(_STYLE_SAMPLES)] if styles else _STYLE_SAMPLES[0]
             entry = (
-                f'<span style="color: {trace_color(index)};">●&nbsp;{style}</span>'
+                f'<span style="color: {theme.trace_color(index)}; font-family: Segoe UI Symbol;">●&nbsp;{style}</span>'
                 f"&nbsp;{html.escape(name)}"
             )
             if index == 0 and self._reference is not None:
-                entry += f'<span style="color: {SECONDARY_TEXT_COLOR};">{html.escape(tr(" (ref)"))}</span>'
+                entry += f'<span style="color: {theme.current_skin().soft};">{html.escape(tr(" (ref)"))}</span>'
             entries.append(entry)
         if len(entries) < len(names):
             entries.append(f"+{len(names) - len(entries)}")

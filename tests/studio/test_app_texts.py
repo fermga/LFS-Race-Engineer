@@ -17,13 +17,17 @@ pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
-from PySide6.QtGui import QAction
-from PySide6.QtWidgets import QCheckBox, QDialog, QLabel, QMessageBox
+from PySide6.QtGui import QAction, QDesktopServices
+from PySide6.QtWidgets import QCheckBox, QDialog, QLabel, QToolButton
 
 from lfs_telemetry import lfs_config
+from lfs_telemetry.build_info import get_build_info
+from lfs_telemetry.languages import AVAILABLE_LANGS
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import _ES, tr
 from lfs_telemetry.studio.main_window import MainWindow
+from lfs_telemetry.studio.widgets import about_dialog
+from lfs_telemetry.studio.widgets.about_dialog import AboutDialog
 from lfs_telemetry.studio.widgets.help_dialog import HelpDialog
 from lfs_telemetry.studio.widgets.lfs_config_dialog import LfsConfigDialog
 from lfs_telemetry.studio.widgets.manual_dialog import ManualDialog
@@ -57,22 +61,9 @@ def _actions(win: MainWindow) -> dict[str, QAction]:
     return {
         action.text(): action
         for top in win.menuBar().actions()
-        if top.menu() is not None
-        for action in top.menu().actions()
+        for action in (top.menu().actions() if top.menu() is not None else (top,))
         if action.text()
     }
-
-
-def _said(monkeypatch, kind: str = "information") -> list[str]:
-    """Collect the text of the message boxes of ``kind`` instead of showing them."""
-    texts: list[str] = []
-
-    def show(_parent, _title, text, *_args, **_kwargs):
-        texts.append(text)
-        return QMessageBox.StandardButton.Ok
-
-    monkeypatch.setattr(QMessageBox, kind, staticmethod(show))
-    return texts
 
 
 # ---------------------------------------------------------------------------
@@ -84,7 +75,7 @@ def test_the_configure_dialog_separates_cfg_from_insim(qapp):
     dialog = LfsConfigDialog(insim_port=30123)
     try:
         labels = [label.text() for label in dialog.findChildren(QLabel)]
-        intro = next(text for text in labels if "cfg.txt" in text)
+        intro = next(text for text in labels if "<code>cfg.txt</code>" in text)
         assert "<b>OutSim</b>" in intro and "<b>OutGauge</b>" in intro
         assert "InSim" not in intro
         assert "/insim 30123" in labels
@@ -94,12 +85,14 @@ def test_the_configure_dialog_separates_cfg_from_insim(qapp):
 
 
 def test_the_about_box_and_the_status_tip_explain_manual_connection(window, monkeypatch):
-    told = _said(monkeypatch)
+    opened = []
+    monkeypatch.setattr(AboutDialog, "exec", lambda dialog: opened.append(dialog))
 
     window._action_about()
 
-    assert len(told) == 1
-    about = told[0]
+    (dialog,) = opened
+    assert dialog.parent() is window
+    about = "\n".join(label.text() for label in dialog.findChildren(QLabel))
     assert all(
         name in about for name in ("F. Martinez Gamo", "wuu", "naiqun", "CESAV", "BRM", "JaumeAC")
     )
@@ -107,10 +100,33 @@ def test_the_about_box_and_the_status_tip_explain_manual_connection(window, monk
     assert f"/insim {port}" in about
     assert "OutSim/OutGauge/InSim" not in about
     tip = _actions(window)[tr("Configure LFS…")].statusTip()
-    assert tip == tr(
-        "Copy the OutSim and OutGauge lines for cfg.txt and the /insim command for the LFS chat."
-    )
+    assert tip == tr("Set up OutSim, OutGauge and InSim automatically or follow the manual steps.")
     assert "OutSim/OutGauge/InSim" not in tip
+
+
+@pytest.mark.parametrize("language", AVAILABLE_LANGS)
+def test_about_keeps_the_simulator_link_local_until_activated(
+    qapp, monkeypatch, language, tmp_path
+):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(about_dialog, "tr", lambda text: tr(text, language=language))
+    urls = []
+    monkeypatch.setattr(QDesktopServices, "openUrl", staticmethod(urls.append))
+    dialog = AboutDialog(insim_port=30123)
+    try:
+        dialog.show()
+        assert dialog.windowTitle() == tr("About", language=language)
+        texts = [label.text() for label in dialog.findChildren(QLabel)]
+        assert "LFS Race Engineer" in texts and get_build_info().describe() in texts
+        assert any("cfg.txt" in text and "/insim 30123" in text for text in texts)
+        (logo,) = dialog.findChildren(QToolButton)
+        assert logo.accessibleName() == "Live for Speed"
+        assert not logo.icon().pixmap(logo.iconSize()).isNull()
+        assert urls == []
+        logo.click()
+        assert [url.toString() for url in urls] == ["https://www.lfs.net/"]
+    finally:
+        dispose(dialog)
 
 
 # ---------------------------------------------------------------------------
@@ -177,10 +193,12 @@ def test_modal_dialogs_are_deleted_once_closed(window, monkeypatch):
     for _ in range(3):
         window._action_channel_guide()
         window._action_configure_lfs()
+        window._action_about()
     _flush_deletions()
 
     assert window.findChildren(HelpDialog) == []
     assert window.findChildren(LfsConfigDialog) == []
+    assert window.findChildren(AboutDialog) == []
 
 
 def test_the_manual_window_is_deleted_when_closed(window):

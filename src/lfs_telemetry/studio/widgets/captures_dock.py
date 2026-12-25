@@ -53,10 +53,11 @@ from PySide6.QtWidgets import (
 
 from ...lfs_paths import settings as app_settings
 from ...telemetry.catalog import CaptureInfo, index_captures
+from .. import theme
 from ..i18n import tr
 from ..models import CapturesTableModel
 from ..signals import SignalBus
-from ..theme import PANEL_COLOR, SECONDARY_TEXT_COLOR, trace_color
+from ..theme import trace_color
 from ..worker_gc import GcPause
 from ..workspace_state import WorkspaceState
 
@@ -92,11 +93,11 @@ class _CaptureChecks(QHeaderView):
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.translate(rect.center())
-        painter.setPen(QColor(trace_color(0) if checked else SECONDARY_TEXT_COLOR))
-        painter.setBrush(QColor(trace_color(0) if checked else PANEL_COLOR))
+        painter.setPen(QColor(trace_color(0) if checked else theme.current_skin().soft))
+        painter.setBrush(QColor(trace_color(0) if checked else theme.current_skin().panel))
         painter.drawRoundedRect(-8, -8, 16, 16, 3, 3)
         if checked:
-            painter.setPen(QPen(QColor(PANEL_COLOR), 2))
+            painter.setPen(QPen(QColor(theme.current_skin().panel), 2))
             painter.drawPolyline([QPoint(-4, 0), QPoint(-1, 3), QPoint(4, -3)])
         painter.restore()
 
@@ -249,9 +250,7 @@ class CapturesDock(QWidget):
         self._folder_button = QPushButton(tr("Open folder…"), self)
         self._folder_button.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_DirOpenIcon))
         self._folder_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._folder_button.setStyleSheet(
-            f"QPushButton {{ color: {trace_color(0)}; font-weight: 600; }}"
-        )
+        theme.set_style(self._folder_button, "QPushButton { color: @blue; font-weight: 600; }")
         self._folder_button.setToolTip(
             tr("Find lap CSVs in this folder and its subfolders. New captures go here too.")
         )
@@ -259,7 +258,7 @@ class CapturesDock(QWidget):
         self._folder_path = QLineEdit(self)
         self._folder_path.setReadOnly(True)
         self._folder_path.setAccessibleName(tr("Lap folder"))
-        self._folder_path.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR}; border: 0;")
+        theme.set_style(self._folder_path, "color: @soft; border: 0;")
         folder_row = QHBoxLayout()
         folder_row.addWidget(self._folder_button)
         folder_row.addWidget(self._folder_path, 1)
@@ -272,7 +271,7 @@ class CapturesDock(QWidget):
         self._empty = QLabel(self)
         self._empty.setWordWrap(True)
         self._empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._empty.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR}; padding: 8px;")
+        theme.set_style(self._empty, "color: @soft; padding: 8px;")
         self._search.textChanged.connect(self._update_empty)
 
         # Toolbar (refresh + counter). The action is public: it is the one
@@ -300,7 +299,7 @@ class CapturesDock(QWidget):
         self._clear_selection = QPushButton(tr("Clear selection"), self)
         self._clear_selection.clicked.connect(self._view.clearSelection)
         self._selection_count = QLabel(self)
-        self._selection_count.setStyleSheet(f"color: {SECONDARY_TEXT_COLOR};")
+        theme.set_style(self._selection_count, "color: @soft;")
         controls = QHBoxLayout()
         controls.setSpacing(4)
         for button in (self._select_visible, self._clear_selection):

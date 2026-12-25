@@ -30,6 +30,12 @@ Portuguese, Russian and Simplified Chinese. Choose *View → Language*
 and restart to switch. **Shift+F1** opens the user manual in the active
 language. **F1** opens the channel guide with units and reading tips.
 
+Open [Personalization](src/lfs_telemetry/data/docs/MANUAL.en.md#143-personalization)
+to choose one of twelve Studio skins, switch between light and dark modes
+or replace the Live for Speed logo on the menu bar with your own image.
+Observer picks up skin and mode changes without a refresh. Your image
+stays in Studio.
+
 ## Contents
 
 - [What it does](#what-it-does)
@@ -80,12 +86,12 @@ tabs and charts with other laps.
 | Summary | Time gained or lost through each corner and straight. Select a corner to focus the map and charts. |
 | Sectors | Sector times and the largest loss of the selected lap. The theoretical best sums the best sectors, which can come from different laps. When shared splits are unavailable Studio divides the track into thirds. |
 | Stint | Pace, fuel, tyre air temperature, peak wheel load, grip and damper work across selected laps. Compare a lap with the fastest eligible lap or its immediate predecessor in the same session. |
+| Tyres | Grip, slip events, load and air temperature for each wheel. |
 | Brakes | Brake application, release, deceleration and individual wheel lock-ups. |
 | Engine | Exit speed, throttle, gear changes and RPM on the way to the next braking point. |
-| Handling balance | Steering, rotation and slip angles at the same place on track. |
-| Tyres | Grip, slip events, load and air temperature for each wheel. |
 | Suspension | Compression, damper speed, roll, pitch and wheel angles as the car moves. |
 | Dampers | Compression and rebound histograms by wheel for the first two comparison laps. High speed here refers to damper movement. |
+| Handling balance | Steering, rotation and slip angles at the same place on track. |
 
 ### Five panels
 
@@ -174,18 +180,40 @@ With no argument Studio opens the last workspace. First use defaults to
 
 ## Set up LFS
 
-Studio receives telemetry over the network. For manual setup, open
-*Tools → Configure LFS…*. The dialog uses the ports from *Tools →
-Capture settings…*. You edit the file yourself.
+Open *Configure LFS…* next to *Personalization* on Studio’s menu bar.
+Use *Capture settings…* in that window if you need different ports.
 
-Spectator timing only needs InSim. The [Windows spectator launch](#observer)
-enables it for you. If you start LFS yourself, use step 2.
+**Driving or engineering on one Windows PC**
 
-**1. Set up OutSim and OutGauge once.** Close LFS before editing `cfg.txt`
-because the game rewrites it on exit. Back up the file. In Studio choose
-*Copy cfg.txt lines*, replace the existing OutSim and OutGauge entries
-in your text editor and save. Keep one entry per setting. The defaults
-for a single computer are shown below.
+1. Stop capture and close LFS. Open *Driver / Engineer → Automatic*
+   (the default) and click *Choose LFS folder…*. Select the folder
+   containing `LFS.exe` and `cfg.txt`. Studio checks the file on request
+   and does not search for games at startup.
+2. Review the highlighted settings. If changes are needed, click
+   *Apply changes* and confirm. Only OutSim and OutGauge are updated.
+   Studio uses your current ports and blocks conflicting changes.
+3. When the settings match, click *Start LFS with InSim*. This enables
+   InSim without the spectator display options. With the same UDP ports
+   you can use this button again. Studio remembers the checked folder in
+   your profile and launches the game without rereading `cfg.txt`.
+
+Before launching, use *Display mode* to keep *LFS default* or choose
+*Windowed* or *Full screen*. Launching the game starts neither capture
+nor sharing.
+
+Changes persist. To check again, close LFS and click *Refresh*. To
+revert the last change for that installation, confirm *Undo*. Studio
+keeps only the affected settings for this in your local profile.
+
+**Spectating.** Timing only needs InSim. The [Windows spectator launch](#observer)
+enables it for you. If you start LFS yourself, use the chat command below.
+
+**Manual setup.** Select *Manual* to edit the file yourself. These steps
+appear directly for a remote InSim host or outside Windows. Close LFS
+and back up `cfg.txt`. Select *Copy cfg.txt lines*, replace only the
+OutSim and OutGauge entries in a text editor and save. Keep one entry
+per setting. For two computers, change the IP addresses as described
+under [Other connections](#other-connections). The following values are for one PC.
 
 ```text
 OutSim Mode 2
@@ -206,12 +234,17 @@ OutGauge ID 0
 requests the full packet, including the wheels, pedals and lap distance.
 `Delay 1` requests a packet every hundredth of a second.
 
-**2. Enable InSim when starting LFS manually.** Choose *Copy InSim command*.
+On one PC, copy only the saved OutSim and OutGauge lines
+from your file and click *Check copied lines* under *Driver / Engineer*.
+Studio flags missing, duplicate or mismatched entries against the
+single-PC configuration without saving the copied text.
+
+**Starting LFS manually.** Choose *Copy InSim command*.
 In LFS press **T**, paste `/insim 29999` (or the command for your chosen
 port) and press **Enter**. InSim uses the chat command. Keep it out of
 `cfg.txt`.
 
-**3. Verify both the connection and the recording.** Green on the capture
+**Verify both the connection and the recording.** Green on the capture
 bar confirms the InSim connection. Click **CAPTURE**, use the driver's
 view or a custom view and drive. Press **V** in LFS to change views.
 Check that the sample count increases. Cross the line twice to record a
@@ -221,9 +254,9 @@ starting.
 
 ### Other connections
 
-- **Changed ports.** Reopen *Configure LFS…*. For a UDP change, close
-  LFS and update `cfg.txt`. For an InSim change, send the new command
-  inside LFS.
+- **Changed ports.** For a UDP change, close LFS and repeat the setup
+  with the new ports. For an InSim change, use the new chat command
+  or start LFS with InSim from Studio.
 - **Other programs.** Give the capture its own UDP ports. Use *Capture
   settings… → Share with other programs* for Crew Chief, SimHub or other
   destinations. For instance, if LFS sends OutSim to port 30002, the
@@ -318,15 +351,16 @@ Use *Select all* or *Deselect all*, then *Restore selection* to return to
 your previous layers, even after restarting Studio. Set *Background opacity*
 to 0% to see the figures and symbols without the panel background.
 
-To arrange *Flags* or *Pit limiter* before an alert, unlock the overlay,
-select the layer and choose *Position on screen*. Drag the sample, then
-choose *Finish positioning*. Tick the layer to receive live alerts.
+Unlock the overlay and drag *Pit limiter* directly, like any other
+fixed panel. Only *Flags* uses a floating sample for positioning.
+Select *Flags* and choose *Position on screen*. Drag the sample, then
+choose *Finish positioning*. Tick the layer to receive live flags.
 
 | Group | Driver's guide |
 | --- | --- |
 | Timing | *Delta bar* and *Speed delta* compare your current position with your best lap in the live session. *Session info* switches between a compact view and standings. *Gap ahead* and *Gap behind* refer to the cars next to you in the standings. |
 | Car | Read gear, RPM, speed, fuel percentage, estimated laps of fuel, grip and acceleration. *Grip* shows how much of each tyre's contact patch still grips. Separate lamps signal lock-up, wheelspin and sideways sliding. Several can light together. |
-| Race | *Radar* covers 360° around the car. *Track traffic* and *Track map* help you find clear track. *Flags* appears during blue or yellow flags. *Pit limiter* appears in the pit lane even with the limiter off. Check the configured speed limit. |
+| Race | *Radar* covers 360° around the car. *Track traffic* and *Track map* help you find clear track. *Flags* appears during blue or yellow flags. *Pit limiter* stays visible while ticked. On track with the limiter off, it shows only *PIT LIMITER OFF* and the pit speed limit. In the pit lane or with the limiter on it adds your speed, the difference and a warning if you are too fast. |
 
 ### Track map and traffic
 
@@ -358,7 +392,7 @@ SteamVR closed. Your desktop layout stays separate. See the
 ### Observer
 
 Open *Observer* in Studio, enable the page and click *Open in browser*.
-If LFS is running, [enable InSim](#set-up-lfs) in chat. With LFS closed
+If you started LFS yourself, [enable InSim](#set-up-lfs) in chat. With LFS closed
 on Windows, you can instead
 [launch LFS for spectating](src/lfs_telemetry/data/docs/MANUAL.en.md#spectator-launch-on-windows) from Studio.
 This starts InSim for you. The optional pedal display and chase mirror
@@ -448,7 +482,7 @@ Video is optional. On Windows, keep LFS visible in a window or borderless
 full screen. Choose the cockpit when driving. A guest sees everything
 inside the game window, including menus and chat. The driver's separate
 overlay stays private. In *Spectator*, Studio starts *Auto* when sharing
-video. Use *Broadcast → Layers* for the driver name and optional alerts.
+video. Use *Monitor → Layers* for the driver name and optional alerts.
 
 - The [player](src/lfs_telemetry/data/docs/MANUAL.en.md#using-the-player) starts muted. Click *Unmute* to hear
   game audio if shared. This leaves the driver's audio alone. Check the
@@ -469,7 +503,7 @@ video. Use *Broadcast → Layers* for the driver name and optional alerts.
 | Green light but no samples | Green confirms InSim. Check the camera view, the two UDP ports and `OutSim Opts 1ff`, then drive above 3 m/s. Close any other program using the same port or set up forwarding. |
 | No wheel data or distance comparison | Check `OutSim Opts 1ff` in LFS and the packet layout expected by the capture. The basic 64-byte packet lacks wheel data, driver inputs, steering torque and lap distance. Use time for files without distance. |
 | Missing laps | Check the workspace path and the search filter. Refresh with **F5**. Check that overlay-only mode was off while recording. A graph export is a report, separate from a capture. |
-| Empty live view | Start capture, ensure the car is moving and check the capture log. Try the overlay with *Gear* and *Speed*. Flags and pit information depend on events in LFS. |
+| Empty live view | Start capture, ensure the car is moving and check the capture log. Try the overlay with *Gear* and *Speed*. *Flags* only appears when LFS raises a blue or yellow flag. |
 | Missing times or gaps in Observer | Check the [reference for this session](src/lfs_telemetry/data/docs/MANUAL.en.md#124-comparing-sectors-live). After a driver change or pit visit, allow three consecutive timed laps for the pace average. |
 | Window layout changes after an update | On the first start with the previous split map layout, Studio keeps the window geometry and capture log visibility and opens the map on the right. Use *View → Reset Layout* to restore the current defaults. |
 | Studio exits unexpectedly | Check *Help → About* if the window opens. See `logs\studio.log` and, for native crashes, `logs\studio-crash.log` in the [data folder](#where-things-are-stored). Note the build and last action. Remove private details before sharing an excerpt. |
@@ -647,6 +681,8 @@ first use or when you add files.
 ```text
 %LOCALAPPDATA%\LFS Race Engineer\
   settings.ini
+  studio-header.png
+  telemetry-*.json
   cache\
   workbooks\*.json
   cars.json
@@ -663,7 +699,9 @@ first use or when you add files.
 
 | File or directory | Purpose |
 | --- | --- |
-| `settings.ini` | Language, window layout, workspace, capture ports, reference laps and live preferences. |
+| `settings.ini` | Language, appearance, window layout, workspace, capture ports, reference laps and live preferences. |
+| `studio-header.png` | Small local copy of your custom menu bar image, if selected. |
+| `telemetry-*.json` | Last OutSim and OutGauge change per installation, used for Undo. |
 | `cache` | Index of the captures list and computed lap data. *File → Clear Lap Cache* clears cached lap calculations. The original CSVs remain in your workspace. |
 | `workbooks` | Saved views for Telemetry channels. |
 | `cars.json`, `car_info` | User car data, calibration and optional copies of car exports. See [Car data](#car-data). |

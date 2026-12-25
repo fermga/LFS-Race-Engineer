@@ -56,30 +56,57 @@ See [Files and backups](#16-files-and-backups).
 
 ## 2. Connecting to LFS
 
-Studio receives telemetry over the network. For manual setup, you edit
-the game configuration once and enable InSim each time you start LFS.
-For spectator timing alone, go directly to [InSim](#22-insim-inside-lfs).
-On Windows you can also [launch LFS for spectating](#spectator-launch-on-windows).
+For driving or race engineering, set up OutSim and OutGauge once. InSim
+also needs to be active each time you start LFS. For spectator timing
+alone, go directly to [InSim](#22-insim-inside-lfs). On Windows you can
+also [launch LFS for spectating](#spectator-launch-on-windows).
 
 ### 2.1. OutSim and OutGauge
 
-1. Close LFS. It rewrites `cfg.txt` when it exits. Make a backup of
-   that file before editing it. If you have never run LFS, start it
-   once and close it to create the file.
-2. In Studio, open **Tools → Configure LFS…** and select **Copy cfg.txt
-   lines**. The lines use the ports in **Tools → Capture settings…**.
-   Choose different UDP ports for OutSim and OutGauge.
-3. Open the original `cfg.txt` in the LFS folder with a text editor.
-   Replace the OutSim and OutGauge entries with the lines you copied.
-   Keep one line per setting and leave the other entries alone.
-4. Save the file. The line `OutSim Opts 1ff` enables wheel channels,
-   driver inputs and lap distance.
+Stop capture and close LFS. If needed, run LFS once and close it to create
+`cfg.txt`. On Studio’s menu bar, open **Configure LFS… → Driver / Engineer**.
+Use different UDP ports for OutSim and OutGauge in **Capture settings…**.
+
+On Windows with LFS on this PC, **Automatic** is selected by default.
+
+1. Click **Choose LFS folder…** and select the folder containing `LFS.exe`
+   and `cfg.txt`. Studio checks the file on request. It does not search for
+   installations at startup.
+2. Review the highlighted differences. Click **Apply changes** and confirm.
+   Only OutSim and OutGauge settings change. Studio uses the current ports
+   and blocks the write if it detects a conflict.
+3. Once the settings match, click **Start LFS with InSim**. This skips
+   the spectator display options and the chat command.
+
+Before launching, use **Display mode** to keep **LFS default** or choose
+**Windowed** or **Full screen**. Launching the game starts neither capture
+nor sharing.
+
+Studio remembers the checked folder in your local profile. With the same
+ports you can use the start button again without rereading `cfg.txt`.
+Use **Refresh** with LFS closed to check again or before undoing a change.
+
+The changes persist. Studio keeps only the affected settings in your
+local profile for one undo per installation. To revert, close LFS, select
+the same folder, click **Undo** and confirm.
+
+To edit the file yourself, select **Manual**. The manual steps appear
+directly for a remote InSim host or outside Windows. Back up
+`cfg.txt`, then click **Copy cfg.txt lines**. In a text editor, replace only
+the OutSim and OutGauge entries, keep one line per setting and save. For
+two PCs, adjust both IP addresses as described in section 2.3.
+`OutSim Opts 1ff` enables wheel channels, driver inputs and lap distance.
+
+Optional check on this PC. Copy only the OutSim and OutGauge lines
+from your saved `cfg.txt` and select **Check copied lines**. Studio
+compares them with the current settings for `127.0.0.1` and flags missing
+or duplicate entries and different values. It does not store the text.
 
 ### 2.2. InSim, inside LFS
 
-If you started LFS with the [spectator launch](#spectator-launch-on-windows),
-InSim is already enabled. Otherwise, each time you start LFS, go to
-**Tools → Configure LFS…** and select
+If you used **Start LFS with InSim** or the
+[spectator launch](#spectator-launch-on-windows), InSim is already enabled.
+Each time you start LFS manually, open **Configure LFS…** and select
 **Copy InSim command**. In LFS press <kbd>T</kbd>, paste the command
 (`/insim 29999` by default) and press Enter. The light on the capture bar
 turns green when Studio connects. Keep the command out of `cfg.txt`.
@@ -96,10 +123,10 @@ view. Turn on the gear and speed displays in **Overlay**.
 | OutGauge | 30001 (UDP) | Revs, gear, fuel, lights and pedal positions |
 | InSim | 29999 (TCP) | Laps, splits, positions, flags, pit stops, the other cars |
 
-By default LFS sends to `127.0.0.1` on this computer. If you change a
-port in **Tools → Capture settings…**, reopen **Configure LFS…**. For an
-OutSim or OutGauge change, repeat section 2.1 with the new lines. For
-an InSim change, use the new command in section 2.2.
+By default LFS sends to `127.0.0.1` on this computer. Saving changes
+in **Capture settings…** updates the ports shown in **Configure LFS…**.
+If you changed OutSim or OutGauge, repeat section 2.1 with the new lines.
+For InSim, use the new command in section 2.2.
 
 If LFS runs on another computer, set **InSim host** in **Capture settings…**
 to the address of the computer running LFS. In its `cfg.txt`, set
@@ -123,7 +150,7 @@ the workspace you select on the bar.
 
 | Area | What to use it for |
 | --- | --- |
-| **Analysis** | Review lap times in **Summary**, **Sectors** and **Stint**. Compare driver inputs and the car’s response in **Brakes**, **Engine** and **Handling balance**. Check the chassis in **Tyres**, **Suspension** and **Dampers**. Returning here brings back your last topic. |
+| **Analysis** | Review lap times in **Summary**, **Sectors** and **Stint**. Check grip in **Tyres** and driver inputs in **Brakes** and **Engine**. Study the car’s response in **Suspension**, **Dampers** and **Handling balance**. Returning here brings back your last topic. |
 | **Overlay** | Choose the indicators you want over the game and adjust each layer. |
 | **Observer** | Follow a driver and share the live session in a browser. |
 | **Telemetry channels** | Select individual signals and arrange custom charts. The **Channels** panel on the left applies to the active chart. |
@@ -258,18 +285,18 @@ nine **Analysis** tabs to suit the comparison.
 | **Summary** | Time gained or lost per corner, speed, pedals and steering. |
 | **Sectors** | Split times across the ticked laps and their best possible combination. |
 | **Stint** | Pace, consistency, fuel and changes at each wheel over a run. |
+| **Tyres** | Slip, temperature and load at each wheel. |
 | **Brakes** | Braking point, pedal, deceleration, lock-ups and braking force by axle. |
 | **Engine** | Gears, revs, throttle, wheelspin and exit speed. |
-| **Handling balance** | Slip at each axle, steering response and combined acceleration. |
-| **Tyres** | Slip, temperature and load at each wheel. |
 | **Suspension** | Travel, damper speed, roll, pitch and camber. |
 | **Dampers** | Distribution of shaft speeds on the first two ticked laps. |
+| **Handling balance** | Slip at each axle, steering response and combined acceleration. |
 
-In **Summary** and the five tabs from **Brakes** to **Suspension**, the
-first lap in the comparison (L1) is the reference. This can be the lap
-you pinned with the star. With two or more laps, the header initially
-shows figures for L2. Use **Lap** to pick another. All six tabs share
-that choice and keep the traces of all laps. Select L1 to see its
+In **Summary**, **Tyres**, **Brakes**, **Engine**, **Suspension** and
+**Handling balance**, the first lap in the comparison (L1) is the reference.
+This can be the lap you pinned with the star. With two or more laps, the
+header initially shows figures for L2. Use **Lap** to pick another. All six
+tabs share that choice and keep the traces of all laps. Select L1 to see its
 figures without differences.
 
 **Sectors**, **Stint** and **Dampers** use only the ticked laps. To
@@ -778,7 +805,7 @@ dashboard values arrive separately through OutSim and OutGauge. Follow
 
 ### 9.3. Capture settings
 
-Open **Settings…** on the bar or **Tools → Capture settings…**.
+Open **Settings…** on the bar or **Configure LFS… → Capture settings…**.
 Studio remembers the values for the next capture.
 
 | Field | What to put |
@@ -799,11 +826,10 @@ the other applications. Overlay-only mode also supports forwarding.
 | **SimHub** | sends a copy of OutSim to port 63393 and of OutGauge to port 63392, where SimHub listens |
 | **Also send OutSim to:**, **Also send OutGauge to:** | A port (`4445`), or a host and a port for another computer (`192.168.1.20:30000`), separated by commas |
 
-Crew Chief normally uses the default OutSim port. If you enable sharing
-and a port conflicts, Studio proposes a free port, starting at 30002 for
-OutSim or 30003 for OutGauge. Save the settings and reopen
-**Tools → Configure LFS…**. With LFS closed, repeat section 2.1 using
-the new values. For example, the new line may read `OutSim Port 30002`.
+Crew Chief normally uses the default OutSim port. If you enable sharing and a
+port conflicts, Studio proposes a free port, starting at 30002 for OutSim or
+30003 for OutGauge. Save the settings. With LFS closed, repeat section 2.1
+using the new values. For example, the new line may read `OutSim Port 30002`.
 
 Keep SimHub’s automatic LFS configuration off when using this arrangement.
 Check the destinations before driving. A forwarded stream includes your
@@ -852,8 +878,8 @@ desktop panel works without a capture. The steps below cover the
 1. Under **Layers**, select a name to read the description and try
    settings in the **Preview with sample data**. Selecting a name
    leaves the live window as it is.
-2. Tick the box to show a layer. The counter includes alerts waiting for an
-   event. **Select all** enables the 17 driving layers. **Deselect all**
+2. Tick the box to show a layer. If you tick **Flags**, it counts even
+   when no flag is active. **Select all** enables the 17 driving layers. **Deselect all**
    hides the windows. Use **Restore selection** to recover your previous
    choice, even after restarting Studio.
 3. Press **● CAPTURE** on the top bar to receive live data. To drive
@@ -908,16 +934,15 @@ speeds you may see just the distance.
 | Layer | Reading |
 | --- | --- |
 | **Flags** | The observed driver's blue flag appears on the left. Yellow appears on the right when LFS flags a slow or stopped car. Both can appear together. The layer hides when the last flag clears. |
-| **Pit limiter** | Appears only while InSim places the observed car in the pit lane. Shows speed, limit and difference even with the limiter off. The side lamps flash with the limiter on. |
+| **Pit limiter** | Stays visible while its box is ticked. On track with the limiter off, it shows only **PIT LIMITER OFF** and the configured pit speed limit. In the pit lane or with the limiter on it also shows your speed, the difference from the limit and a warning if you are too fast. The side lamps flash with the limiter on. |
 | **Radar** | A 360° view of nearby cars. Your light blue car points up. The nose and windows show which way each rival faces. |
 | **Track traffic** | Your light blue row stays in the middle. Up to three cars ahead appear above you and up to three behind appear below. The closest sit next to you. The left column shows metres along the track. In a race, the right column shows position. |
 | **Track map** | Follow the whole field on a recognised circuit using InSim positions. Each arrow points where the car faces. A marker without a direction means the heading is missing. |
 
-In the pits, the indicator is green at least 1 km/h below the limit,
-red more than 1 km/h above it and yellow in between. The colour is a
-visual aid. Observe the actual limit even if the indicator is still
-yellow. The layer hides when you leave the pit lane. Both this layer
-and the flags disappear on signal loss, including in VR.
+When the difference is shown, it is green at least 1 km/h below the
+limit, red more than 1 km/h above it and yellow in between. Respect
+the actual limit even if the indicator is still yellow. When the signal
+is lost, **Flags** disappears and the other panels dim, including in VR.
 
 ### 10.2. Placing the windows
 
@@ -928,13 +953,14 @@ and the flags disappear on signal loss, including in VR.
   Studio keeps the positions and sizes you have already saved.
 - Drag a window to move it. Drag its bottom right corner to resize it.
   The contents scale to fit.
-- To arrange **Flags** or **Pit limiter**, unlock the overlay. Ticking
-  either layer before capture opens a temporary desktop sample. You can
-  also select the layer and click *Position on screen* without ticking it.
-  Drag or resize the sample, then click *Finish positioning*. Studio
-  saves the layout. Switching layers, leaving Studio or receiving the
-  corresponding alert also ends placement. Samples stay out of VR.
-  Leave the box ticked to receive live alerts.
+- Unlock the overlay and drag **Pit limiter** directly, like any other
+  fixed panel. Only **Flags** uses a floating sample for positioning.
+  Ticking **Flags** before capture opens the sample on the desktop.
+  You can also select the layer and click *Position on screen* without
+  ticking it. Drag or resize the sample, then click *Finish positioning*.
+  Studio saves the layout. Switching layers, leaving Studio or receiving
+  a flag also ends placement. The sample stays out of VR. Leave the box
+  ticked to receive live flags.
 - At the bottom of **Overlay**, tick **Lock overlays (clicks go through
   to the game)** so that clicks reach LFS. Untick it to move or resize
   the windows. LFS retains keyboard control.
@@ -1123,13 +1149,15 @@ driving layers are locked.
   their personal best at the latest split. Qualifying also compares
   that split with provisional pole pace.
 - **Auto** starts when you open the spectator camera panel or share
-  spectator video from Studio. Opening timing alone leaves LFS alone.
-  Auto holds the opening shot for nine seconds and keeps your chosen
-  view as it changes drivers. In races it favours incidents,
-  sustained battles, pit visits and track alerts, in that order.
-  Strong impacts take priority over moderate ones. Light contacts
-  require a manual **Watch**. With no suitable alert, Auto looks for
-  the leader. Changing the driver or view manually turns off **Auto**.
+  spectator video from Studio. Opening timing alone leaves the camera
+  unchanged. Auto keeps your chosen view and adapts each shot to the
+  action. It favours the start, the finish, close groups and drivers
+  closing a gap. It can hold the shot briefly after a pass. In practice
+  it follows drivers on course for a personal best. In qualifying it
+  favours potential pole laps, especially in the final sector. Strong
+  impacts take priority. For light contacts, click **Watch**. In quieter
+  spells Auto may switch between drivers on track. Changing the driver
+  or view manually turns off **Auto**.
 
 In a multiplayer replay, Observer shows *Replay* or *Paused*.
 Pausing keeps car positions on the map and stops **Auto**. Rewinding
@@ -1231,15 +1259,20 @@ access. Video is optional in either mode.
 
 ### 12.1. Opening the page
 
+In Studio, **Viewing mode** shows what you need to enable **Race engineer**.
+Under **Browser access**, use **Local permissions** for camera control in
+**Spectator** or pit instructions in **Race engineer**. For Internet guests,
+grant permissions separately for each device.
+
 #### Spectator launch on Windows
 
-1. Stop capture and close LFS. In **Tools → Capture settings…**, set
+1. Stop capture and close LFS. In **Configure LFS… → Capture settings…**, set
    **InSim host** to this PC (`127.0.0.1`).
-2. In Studio on the game PC, open **Observer** → **Spectator**.
-   Review the two display options and click **Launch LFS for spectating**.
-   Select the local `LFS.exe` the first time. Studio remembers the path.
-   To change it later, use the
-   adjacent *…* button. The browser has no launch control.
+2. On the game PC, select **Observer** → **Spectator** in Studio. At the bottom
+   of the tab, review both **LFS launch options** and click
+   **Launch LFS for spectating**. Select the local `LFS.exe` the first time.
+   Studio remembers the path. To change it later, click **Choose LFS.exe**. The
+   browser has no launch control.
 3. Studio starts LFS with the InSim port from **Capture settings…**
    (for example `/insim=29999`). You can skip the chat command. In LFS,
    join a session as a spectator or open a multiplayer replay. You
@@ -1588,10 +1621,10 @@ follow [Sharing over the Internet](#sharing-over-the-internet).
    or second PC, [enable local network access](#sharing-the-page) on
    a trusted network first. The page and connection requests use
    unencrypted HTTP. For viewing on the LFS PC, leave network access off.
-2. On the LFS PC, in Studio's **Observer** tab, find the controls below
-   the address. Video and sound start off. Tick **LFS audio** if wanted,
-   then click **Share LFS video**. Only someone at this PC can start
-   sharing. Studio displays a single-use six-digit code.
+2. On the LFS PC, open **Observer** → **Video and audio** in Studio. Video and
+   sound start off. Tick **LFS audio** if wanted, then click
+   **Share LFS video**. Only someone at this PC can start sharing. Studio
+   displays a single-use six-digit code.
 3. Choose one browser with WebRTC support. On this PC, click **Open in
    browser** to use the `127.0.0.1` address. On another device, open
    the regular network address shown by Studio.
@@ -1668,7 +1701,7 @@ to communicate, then try a new code.
 The browser's window picker requests up to 1920 × 1080 at 30 fps in
 both modes. **Race engineer** stays live with no replay buffer or
 camera controls. The local player starts muted even if you include
-audio for a teammate. In **Broadcast**, audio follows delayed
+audio for a teammate. In **Monitor**, audio follows delayed
 playback. If you hear an echo, click **Mute** in the browser on the
 LFS PC. Each player controls its own sound.
 
@@ -1696,7 +1729,7 @@ unchanged. You can enter **Full screen** directly from each view.
 
 In **Spectator**, you can start and watch video in any timing view.
 **Video on other tabs** is on by default. Click **Enlarge** in the
-compact player to open **Broadcast** with the layers and playback
+compact player to open **Monitor** with the layers and playback
 controls available to you. Click **Back** to return to your previous
 view on the same stream. The expanded player uses the same camera
 and replay permissions.
@@ -1709,7 +1742,7 @@ Click **Full screen** in the player or double-click the picture.
 If the browser cannot use native full screen, the player fills the
 browser window. Tap the picture or move the pointer to reveal the
 controls. Choose **Exit full screen** or press Esc to return.
-In **Broadcast**, your active spectator layers stay visible. Camera
+In **Monitor**, your active spectator layers stay visible. Camera
 tools are available only in a browser with camera permission.
 
 Observer crops the window frame when it recognises the game area.
@@ -1739,7 +1772,7 @@ visible in full screen. When you rewind, it identifies the driver in that frame.
 To hide it, expand the player, open **Layers** and untick **On camera**.
 Your choices only affect your player. **Race engineer** keeps a clean picture.
 
-In **Broadcast**, the [standings](#122-following-the-session) appear
+In **Monitor**, the [standings](#122-following-the-session) appear
 beside or below the video. If the camera controls are open, select
 **Classification** to return to the table.
 
@@ -1757,7 +1790,7 @@ If you also opened the floating camera panel, you can tick
 **Hide floating controls** in Studio after granting control. Revoking
 access restores the previous panel visibility.
 
-In **Broadcast** → **Layers** → **Style**, choose **Modern** (default),
+In **Monitor** → **Layers** → **Style**, choose **Modern** (default),
 **Vintage** or **1990s**. Both retro styles change the graphics and let
 you turn off **Video tint** and **Period monitor** independently.
 The bezel preserves the game's aspect ratio. The optional graphics
@@ -1781,7 +1814,7 @@ timeline and pause button control the replay running in LFS. This
 also applies to the LAN operator's **LFS camera** tab. There is no
 separate three-minute buffer for replays.
 
-In **Broadcast**, click an event’s timestamp (↶) in **Actions** to watch
+In **Monitor**, click an event’s timestamp (↶) in **Actions** to watch
 from about five seconds before the event or the earliest available point.
 In an MPR, LFS jumps to that point and switches the camera to the driver
 involved if it can identify them on track. The map target and your A–D
@@ -1907,9 +1940,9 @@ and **Actions**, then return to **Overview** for the standings.
 
 - In races, look for small gaps in **Classification**. The colour of
   **Interval** shows whether the chasing driver is gaining or losing time.
-  For battle alerts in **Spectator** mode, turn on **When it happens** →
-  **On-track battles** in the broadcast layers. You can also find battles
-  in the [camera panel](#109-spectator-camera).
+  For battle alerts in **Spectator** mode, open **Monitor** → **Layers**
+  and turn on **When it happens** → **On-track battles**.
+  You can also find battles in the [camera panel](#109-spectator-camera).
   To trigger a battle alert, drivers in consecutive places must
   stay within a second of each other for at least two seconds.
 - In practice and qualifying, **Improving laps** compares elapsed time
@@ -1920,8 +1953,8 @@ and **Actions**, then return to **Overview** for the standings.
 
 #### Reading actions
 
-Scroll through **Actions** below the map or the [Broadcast](#broadcast-on-the-lfs-pc)
-video. Each line shows one
+Scroll through **Actions** below the map or the video in
+[Monitor](#broadcast-on-the-lfs-pc). Each line shows one
 confirmed public event received by Observer. The newest appears at
 the top. Studio keeps up to 40 entries in memory. The browser fetches changes when the map is visible or the
 broadcast needs the event log.
@@ -2327,13 +2360,34 @@ Use the panel entries to show or hide individual panels.
 **Reset Layout** restores the original arrangement.
 **Language** changes the language on restart.
 
-### 14.3. Tools
+### 14.3. Personalization
 
-- **Capture settings…** opens the [recording and forwarding options](#9-recording-a-session).
-- **Configure LFS…** lets you copy the `cfg.txt` lines and the InSim
-  command. See [Connecting to LFS](#2-connecting-to-lfs).
+Choose from twelve designs in **Personalization → Skin**. Studio starts
+with **LFS Race Engineer**. You can also choose **Aurora**, **90s**,
+**Single-seater**, **Rally**, **Emerald**, **Neon**, **Graphite**,
+**Carbon**, **Blueprint**, **Voltage** or **CESAV**. Each skin supports
+**Dark mode** and **Light mode**. Studio applies changes immediately
+and remembers your choices.
 
-### 14.4. Help
+The Observer page follows Studio’s skin and light or dark mode without
+a refresh. Your custom image stays in Studio. Maps and video stay unfiltered.
+
+Under **Custom image**, select **Choose image…** to put your own image
+on the menu bar. Use a PNG, JPG or WebP up to 8 MB and 25 megapixels.
+Studio stores a small copy in your local profile. Changing the skin
+keeps the image. Select **No image** to hide it or **Live for Speed**
+to restore the default logo.
+
+### 14.4. Configure LFS…
+
+Select **Configure LFS…** next to **Personalization** to check the InSim
+connection and copy the chat command. Choose **Driver / Engineer** for the
+`cfg.txt` settings or **Spectator** for timing alone.
+See [Connecting to LFS](#2-connecting-to-lfs).
+
+**Capture settings…** opens the [recording and forwarding options](#9-recording-a-session).
+
+### 14.5. Help
 
 - **Channel guide…** (<kbd>F1</kbd>) describes the signals, their
   units and how to interpret them.
@@ -2389,7 +2443,9 @@ Explorer address bar to find your settings.
 
 | What | Where in that folder |
 | --- | --- |
-| window, language, capture and overlay settings | `settings.ini` |
+| window, language, appearance, capture and overlay settings | `settings.ini` |
+| thumbnail of your custom menu bar image, if selected | `studio-header.png` |
+| last OutSim and OutGauge change per installation, for undo | `telemetry-*.json` |
 | the telemetry views you saved | `workbooks` |
 | your car data and calibrations | `cars.json` |
 | copies of car data exported by LFS | `car_info` |
@@ -2461,12 +2517,12 @@ addresses.
 | What you see | Why | What to do |
 | --- | --- | --- |
 | The light stays amber | Studio is waiting for InSim or reconnecting | Read the message beside the light. Check **InSim port** in **Capture settings…**. If InSim is off, press <kbd>T</kbd> in LFS and enter the command shown in Studio (`/insim 29999` by default). |
-| The light stays grey with LFS open | Studio has not detected LFS | In LFS press <kbd>T</kbd> and enter the command shown in **Tools → Configure LFS…**. |
+| The light stays grey with LFS open | Studio has not detected LFS | In LFS press <kbd>T</kbd> and enter the command shown in **Configure LFS…**. |
 | The light is red but nothing is recorded | The car has not moved yet, you see it from an outside view, or LFS is not sending OutSim and OutGauge | Drive off from the driver's view. If it still records nothing, read the **Capture log** and check the entries in `cfg.txt` with LFS closed (section 2.1). |
 | The capture ends at once with an error about a port | Another capture, or another program, is using the port | Close the other program, or change the port in **Capture settings…** and in LFS. |
 | A lap has no wheel channels and cannot be drawn by distance | LFS is sending its basic OutSim packet | Close LFS, check that `cfg.txt` contains `OutSim Opts 1ff` and record a new lap. |
 | Changes to `cfg.txt` disappeared | LFS rewrote the file on exit | Close LFS before editing, then repeat section 2.1. |
-| You want the previous `cfg.txt` back | You need the original settings | Close LFS and restore the backup you made in section 2.1. |
+| Restore the previous OutSim and OutGauge settings | A configuration change needs reversing | Close LFS. For automatic setup, select the same folder and confirm **Undo**. For manual edits, restore your backup. |
 | **● CAPTURE** fails at once | The workspace is a folder you cannot write to | Choose another one with **File → Open Workspace…**. |
 | The overlay windows are not visible over LFS | LFS runs in exclusive full screen | See [section 10.4](#104-lfs-in-full-screen). |
 | The overlay shows **NO DATA** | Capture has stopped or samples have stopped arriving | Check the [connection light](#92-connection-light) and the log. If capture is stopped, press **● CAPTURE**. |
@@ -2481,7 +2537,7 @@ addresses.
 | The comparison uses a different lap | A reference is fixed for this car and track | Look for the star in the list and check the [reference](#4-choosing-laps-and-setting-a-reference). |
 | The lap count differs across pages | A reference can be outside the selection and some laps cannot set best times | Check the boxes, file types and loading progress. |
 | Live data appears but no CSVs are saved | Overlay-only mode was enabled | Stop, clear **Overlay only (no CSV recording)** and start again. Earlier laps were not recorded. |
-| An enabled layer disappears while driving | Pit and flag warnings are conditional | Check the preview and the display conditions for that [layer](#10-the-overlay-tab). |
+| An enabled layer disappears while driving | Only **Flags** hides when no flag is active | Check the preview and the display conditions for that [layer](#10-the-overlay-tab). |
 | Observer opens but the data stops updating | The page is available but has no fresh timing data | Check the InSim connection. If a capture is running, check incoming samples too. On another screen, check the displayed address and port as well. |
 | Sector differences are missing | One sector time is missing or the laps do not match | Check the [session reference](#124-comparing-sectors-live). In a race, wait for both cars to pass the same split on the same lap. |
 | The pace average and tyre temperature changes disappeared | A pit visit, driver change or data gap interrupted the sequence | Check the [driver panel](#123-observed-driver-panel). Allow two consecutive finish line readings for the temperature change and three consecutive timed laps for the average. |

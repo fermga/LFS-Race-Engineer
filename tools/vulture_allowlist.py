@@ -61,7 +61,12 @@ _.mouseMoveEvent  # method. Qt override or handler (or an argument of one)
 _.mouseReleaseEvent  # method. Qt override or handler (or an argument of one)
 _.paintEvent  # method. Qt override or handler (or an argument of one)
 _.paintSection  # QHeaderView override for lap selection boxes.
+_.hitButton  # Qt calls the checkbox and radio overrides for full-row clicks.
 _.compute_knw_line  # scripts/racing_line_view.py can still load external tables.
+
+# studio/theme.py: external Qt widgets import the classic palette directly.
+SECONDARY_TEXT_COLOR  # Axis labels and explanatory text.
+TILE_COLOR  # Panel backgrounds.
 
 # ---------------------------------------------------------------------------
 # InSim / OutSim / OutGauge: the protocol as LFS documents it. The tables are

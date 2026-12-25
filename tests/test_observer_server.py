@@ -127,6 +127,37 @@ def test_it_serves_what_it_is_handed(server):
     assert json.loads(ask(server, "/track.json")[2]) == {}
 
 
+def test_only_the_built_in_appearance_reaches_live_and_waiting_viewers(server):
+    from lfs_telemetry.appearance import SKINS
+
+    state = observer_state({})
+    server.set_state(state)
+    spectator = server.remote_session(False)
+    waiting = server.invite_engineer(before_start=True)
+    assert spectator is not None and waiting is not None
+    for key, light in SKINS:
+        server.set_appearance(key, light)
+        expected = {"skin": key, "light": light}
+        assert server.remote_session(False) is spectator
+        assert server.remote_session(True) is waiting
+        assert json.loads(server.remote_document(spectator, "/state.json")) == {
+            **state,
+            "appearance": expected,
+        }
+        pending = json.loads(server.remote_document(waiting, "/state.json"))
+        assert pending["session"]["waiting_driver"] and pending["appearance"] == expected
+        assert f'data-skin="{key}"][data-mode="{"light" if light else "dark"}"]' in PAGE
+
+    server.set_appearance("cesav", True)
+    expected = {"skin": "cesav", "light": True}
+    assert b'<html data-skin="cesav" data-mode="light" ' in ask(server, "/")[2]
+    with pytest.raises(ValueError):
+        server.set_appearance("C:/private/image.png", True)
+    server.set_state(state)
+    assert json.loads(ask(server, "/state.json")[2]) == {**state, "appearance": expected}
+    assert "appearance" not in state
+
+
 def test_finite_timing_encodes_once_without_copying_driver_trees(server, monkeypatch):
     def unexpected_clean(_):
         pytest.fail("A valid timing frame should not need recursive sanitising")

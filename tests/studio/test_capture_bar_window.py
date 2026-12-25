@@ -26,8 +26,8 @@ from PySide6.QtWidgets import (
     QDialog,
     QDockWidget,
     QLabel,
-    QMessageBox,
     QPlainTextEdit,
+    QPushButton,
     QToolBar,
     QWidget,
 )
@@ -39,6 +39,7 @@ from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.lfs_link import OFF
 from lfs_telemetry.studio.main_window import MainWindow
 from lfs_telemetry.studio.theme import LED_IDLE_COLOR, LED_OK_COLOR, LED_WAITING_COLOR
+from lfs_telemetry.studio.widgets.about_dialog import AboutDialog
 from lfs_telemetry.studio.widgets.capture_bar import CaptureBar, CaptureLogPanel
 from lfs_telemetry.studio.widgets.capture_settings_dialog import (
     CaptureSettings,
@@ -115,12 +116,12 @@ def test_there_is_no_capture_tab_any_more(window):
         tr("Summary"),
         tr("Sectors"),
         tr("Stint"),
+        tr("Tyres"),
         tr("Brakes"),
         tr("Engine"),
-        tr("Handling balance"),
-        tr("Tyres"),
         tr("Suspension"),
         tr("Dampers"),
+        tr("Handling balance"),
         tr("Telemetry channels"),
         tr("Overlay"),
         tr("Observer"),
@@ -337,7 +338,7 @@ def test_a_log_panel_left_open_is_open_at_the_next_start(qapp, window_in):
 # ---------------------------------------------------------------------------
 
 
-def test_capture_settings_is_in_the_tools_menu_and_everything_follows_it(window, monkeypatch):
+def test_one_click_lfs_guide_keeps_copy_actions_in_sync_with_capture_settings(window, monkeypatch):
     opened: list[CaptureSettingsDialog] = []
 
     def accept(dialog: CaptureSettingsDialog) -> QDialog.DialogCode:
@@ -349,12 +350,19 @@ def test_capture_settings_is_in_the_tools_menu_and_everything_follows_it(window,
         return QDialog.DialogCode.Accepted
 
     monkeypatch.setattr(CaptureSettingsDialog, "exec", accept)
-    tools = _menu(window, tr("&Tools"))
-    assert list(tools)[:2] == [tr("Capture settings…"), tr("Configure LFS…")]
+    configured: list[LfsConfigDialog] = []
 
-    tools[tr("Capture settings…")].trigger()
+    def configure(dialog: LfsConfigDialog) -> None:
+        configured.append(dialog)
+        dialog.findChild(QPushButton, "captureSettings").click()
 
-    assert len(opened) == 1 and opened[0].parent() is window
+    monkeypatch.setattr(LfsConfigDialog, "exec", configure)
+    action = next(a for a in window.menuBar().actions() if a.text() == tr("Configure LFS…"))
+    assert action.menu() is None
+    action.trigger()
+
+    assert len(configured) == 1 and configured[0].parent() is window
+    assert len(opened) == 1 and opened[0].parent() is configured[0]
     assert window._capture.settings == CaptureSettings(
         insim_host="192.168.1.20", insim_port=30123, outsim_port=31000, outgauge_port=31001
     )
@@ -364,17 +372,12 @@ def test_capture_settings_is_in_the_tools_menu_and_everything_follows_it(window,
     assert not window._lfs_link.running, "and changing the settings does not start it"
 
     # ... the About box names the port to type ...
-    told: list[str] = []
-    monkeypatch.setattr(
-        QMessageBox, "information", staticmethod(lambda _p, _t, text, *_a: told.append(text))
-    )
+    about: list[AboutDialog] = []
+    monkeypatch.setattr(AboutDialog, "exec", lambda dialog: about.append(dialog))
     window._action_about()
-    assert "/insim 30123" in told[0]
+    assert any("/insim 30123" in label.text() for label in about[0].findChildren(QLabel))
 
-    # ... and Configure LFS shows the same ports ready to copy.
-    configured: list[LfsConfigDialog] = []
-    monkeypatch.setattr(LfsConfigDialog, "exec", lambda dialog: configured.append(dialog))
-    tools[tr("Configure LFS…")].trigger()
+    # ... and the same open guide shows the new ports ready to copy.
     block = configured[0].findChild(QPlainTextEdit, "cfgSnippet").toPlainText()
     assert "OutSim Port 31000" in block.splitlines()
     assert "OutGauge Port 31001" in block.splitlines()

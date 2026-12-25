@@ -47,37 +47,23 @@ import numpy as np
 import pandas as pd
 import pyqtgraph as pg
 from PySide6.QtCore import QSignalBlocker, Qt
-from PySide6.QtGui import QPen
+from PySide6.QtGui import QFont, QPen
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
 
 from ...telemetry import LapTelemetry, StintTelemetry
 from ...telemetry.display import axis_range, display_for
 from ...telemetry.lap_files import LAP_NAME_RE
 from ...telemetry.sectors import shared_split_distances_m
+from .. import theme
+from ..chart_theme import guide_color, style_plot, swatch_html
 from ..i18n import tr
 from ..models import LapLoader
 from ..models.lap_set import LapSet
 from ..signals import SignalBus
 from ..theme import (
-    BEST_TIME_COLOR,
-    BG_COLOR,
-    CURSOR_COLOR,
-    FUEL_COLOR,
-    LAP_LINE_COLOR,
-    MAP_GAIN_COLOR,
-    MUTED_COLOR,
-    PANEL_COLOR,
-    PIT_COLOR,
-    SECONDARY_TEXT_COLOR,
-    TEXT_COLOR,
-    trace_color,
-)
-from ..theme import (
-    WHEEL_COLORS as _WHEEL_COLORS,
-)
-from ..theme import (
     WHEEL_ORDER_UI as _UI_WHEEL_ORDER,
 )
+from ..theme import trace_color
 from ._chart_export import add_table_exports
 from ._format import (
     EMDASH,
@@ -90,7 +76,7 @@ from ._format import (
 from ._info_button import InfoButton
 from ._session_help import session_help
 from ._tiles import TileRow
-from ._type import display_family
+from ._type import display_family, tabular_font
 
 LOG = logging.getLogger(__name__)
 
@@ -160,11 +146,6 @@ def damper_rms_mps(lap: LapTelemetry) -> dict[str, float]:
         if speeds.size:
             out[corner] = float(np.sqrt(np.mean(speeds * speeds)))
     return out
-
-
-def swatch_html(colour: str, text: str) -> str:
-    """One entry of a legend line (rich text): a square of ``colour``, then ``text``."""
-    return f"<span style='color:{colour}'>■</span>&nbsp;{html.escape(text)}"
 
 
 # ---------------------------------------------------------------------------
@@ -456,6 +437,10 @@ def stint_notes_html(stint: StintTelemetry, numbers: Sequence[int]) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _fuel_color() -> str:
+    return "#904d00" if theme.current_skin().light else theme.FUEL_COLOR
+
+
 def _dashed_pen(color: str) -> QPen:
     pen = QPen(pg.mkColor(color))
     pen.setStyle(Qt.PenStyle.DashLine)
@@ -496,18 +481,14 @@ class _Chart(QWidget):
         self.columns: dict[str, np.ndarray] = {}
         self._wheel_keys: dict[str, str] = {}
         self._guide: pg.InfiniteLine | None = None
-        text = html.escape(title)
-        if unit:
-            text += f" <span style='color:{SECONDARY_TEXT_COLOR}'>({html.escape(unit)})</span>"
-        self._title = QLabel(text, self)
+        self._title = QLabel(self)
         self._title.setWordWrap(True)
         self._title.setTextFormat(Qt.TextFormat.RichText)
-        self._title.setStyleSheet(
-            f"color:{TEXT_COLOR}; font-size:10pt; font-weight:600; padding-left:2px;"
+        theme.set_style(
+            self._title, "color:@ink; font-size:10pt; font-weight:600; padding-left:2px;"
         )
 
         self._view = pg.PlotWidget(self)
-        self._view.setBackground(PANEL_COLOR)
         # The page scrolls with the wheel wherever the pointer is: a plot
         # that took it would zoom instead, and nothing here needs a zoom.
         self._view.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
@@ -521,7 +502,6 @@ class _Chart(QWidget):
         bottom = self.plot.getAxis("bottom")
         for axis in (left, bottom):
             axis.setStyle(maxTickLevel=0)
-            axis.setTextPen(SECONDARY_TEXT_COLOR)
             # Neither laps nor seconds are a quantity to rescale ("x0.001").
             axis.enableAutoSIPrefix(False)
 
@@ -532,8 +512,9 @@ class _Chart(QWidget):
         self.caption.setSpacing(6)
         self.caption.addWidget(self._title, 1)
         self._reading = QLabel(self)
-        self._reading.setStyleSheet(
-            f"color:{TEXT_COLOR}; font-size:10pt; font-weight:600; font-family:'{display_family()}';"
+        theme.set_style(
+            self._reading,
+            f"color:@ink; font-size:10pt; font-weight:600; font-family:'{display_family()}';",
         )
         self._reading.setTextFormat(Qt.TextFormat.RichText)
         self._reading.setWordWrap(True)
@@ -545,6 +526,13 @@ class _Chart(QWidget):
         layout.addWidget(self._view, 1)
         self.setMinimumHeight(_CHART_MIN_HEIGHT)
         self.hide()
+
+    def apply_skin(self) -> None:
+        style_plot(self._view)
+        text = html.escape(self.title)
+        if self.unit:
+            text += f" <span style='color:{theme.current_skin().soft}'>({html.escape(self.unit)})</span>"
+        self._title.setText(text)
 
     def record(self, values: np.ndarray, wheel: str = "") -> None:
         """Keep the displayed series, including its label and unit, for the CSV."""
@@ -565,7 +553,7 @@ class _Chart(QWidget):
             return
         number = self.numbers[row]
         if self._guide is None:
-            self._guide = pg.InfiniteLine(angle=90, pen=_dashed_pen(CURSOR_COLOR), movable=False)
+            self._guide = pg.InfiniteLine(angle=90, pen=_dashed_pen(guide_color()), movable=False)
             self._guide.setZValue(1)
             self.plot.addItem(self._guide, ignoreBounds=True)
         self._guide.setValue(number)
@@ -574,7 +562,7 @@ class _Chart(QWidget):
             for wheel, key in self._wheel_keys.items():
                 value = _number(self.columns[key][row])
                 text = f"{value:.2f}" if value is not None else EMDASH
-                pieces.append(swatch_html(_WHEEL_COLORS[wheel], f"{wheel}\u00a0{text}"))
+                pieces.append(swatch_html(theme.wheel_color(wheel), f"{wheel}\u00a0{text}"))
             reading = " &nbsp; ".join(pieces)
         else:
             value = _number(next(iter(self.columns.values()))[row])
@@ -584,7 +572,7 @@ class _Chart(QWidget):
                 reading = f"{value:.2f} %"
             else:
                 reading = _fmt_time(value)
-        self._reading.setText(f"<b style='color:{CURSOR_COLOR}'>L{number}</b> &nbsp; {reading}")
+        self._reading.setText(f"<b style='color:{guide_color()}'>L{number}</b> &nbsp; {reading}")
         self._reading.show()
 
     def export_table(self) -> pd.DataFrame:
@@ -594,7 +582,7 @@ class _Chart(QWidget):
         """Name the lap axis under this chart, or leave only its numbers."""
         axis = self.plot.getAxis("bottom")
         if shown:
-            axis.setLabel(tr("Lap"), color=SECONDARY_TEXT_COLOR)
+            axis.setLabel(tr("Lap"), color=theme.current_skin().soft)
         else:
             axis.showLabel(False)
 
@@ -635,20 +623,13 @@ class StintTab(QWidget):
         # Status of the selection, and the notes of the stint.
         self._summary = QLabel(tr("No laps selected."), self)
         self._summary.setWordWrap(True)
-        self._summary.setStyleSheet(f"color:{TEXT_COLOR}; padding:2px 2px;")
+        theme.set_style(self._summary, "color:@ink; padding:2px 2px;")
         self._summary.setTextFormat(Qt.TextFormat.RichText)
 
         # One legend for every per-wheel chart, outside the scrolling page.
-        self._wheel_legend = QLabel(
-            html.escape(tr("Wheels:"))
-            + " &nbsp; "
-            + " &nbsp;&nbsp; ".join(
-                swatch_html(_WHEEL_COLORS[corner], corner) for corner in _UI_WHEEL_ORDER
-            ),
-            self,
-        )
+        self._wheel_legend = QLabel(self)
         self._wheel_legend.setTextFormat(Qt.TextFormat.RichText)
-        self._wheel_legend.setStyleSheet(f"color:{TEXT_COLOR}; padding:0 2px;")
+        theme.set_style(self._wheel_legend, "color:@ink; padding:0 2px;")
         self._wheel_legend.hide()
 
         self._reader = QWidget(self)
@@ -672,7 +653,7 @@ class StintTab(QWidget):
         self._gaps = QLabel(self._reader)
         self._gaps.setTextFormat(Qt.TextFormat.RichText)
         self._gaps.setWordWrap(True)
-        self._gaps.setStyleSheet(f"color:{SECONDARY_TEXT_COLOR}; padding-left:6px;")
+        theme.set_style(self._gaps, "color:@soft; padding-left:6px;")
         controls.addWidget(self._gaps, 1)
         self._reader.hide()
 
@@ -747,6 +728,28 @@ class StintTab(QWidget):
 
         # Wiring
         self._selection.changed.connect(self._refresh)
+        self._chart_data: (
+            tuple[StintTelemetry, pd.DataFrame, list[LapTelemetry], np.ndarray] | None
+        ) = None
+        self._apply_skin()
+        theme.on_skin_change(self._apply_skin)
+
+    def _apply_skin(self) -> None:
+        self._wheel_legend.setText(
+            html.escape(tr("Wheels:"))
+            + " &nbsp; "
+            + " &nbsp;&nbsp; ".join(
+                swatch_html(theme.wheel_color(corner), corner) for corner in _UI_WHEEL_ORDER
+            )
+        )
+        for chart in self._all_charts():
+            chart.apply_skin()
+        if self._chart_data is not None:
+            # The summaries already contain all derived channels. Keep the
+            # lap guide in place without reading any of the raw channels.
+            index = self._lap_picker.currentIndex()
+            self._draw_charts(*self._chart_data)
+            self._lap_picker.setCurrentIndex(index)
 
     # ------------------------------------------------------------------
     # Rendering
@@ -803,7 +806,13 @@ class StintTab(QWidget):
 
         def gap(other: int, label: str) -> str:
             delta = times[row] - times[other]
-            colour = MAP_GAIN_COLOR if delta < 0 else "#ff8087" if delta > 0 else TEXT_COLOR
+            colour = (
+                theme.current_skin().good
+                if delta < 0
+                else theme.current_skin().bad
+                if delta > 0
+                else theme.current_skin().ink
+            )
             text = _fmt_gap(delta / 1000) if delta else "0.000"
             return (
                 f"{html.escape(label)}&nbsp; "
@@ -834,6 +843,7 @@ class StintTab(QWidget):
     def _show_nothing(self, text: str) -> None:
         """No stint to show: ``text`` says why, and nothing of a previous selection stays."""
         self._tiles.clear_values()
+        self._chart_data = None
         self._clear_plots()
         self._set_summary(text)
 
@@ -869,6 +879,17 @@ class StintTab(QWidget):
         for key, (value, note, level) in tiles.items():
             self._tiles.tile(key).set_value(value, note, level=level)
 
+        self._chart_data = stint, df, ordered, in_stint
+        self._draw_charts(*self._chart_data)
+
+    def _draw_charts(
+        self,
+        stint: StintTelemetry,
+        df: pd.DataFrame,
+        ordered: list[LapTelemetry],
+        in_stint: np.ndarray,
+    ) -> None:
+        numbers = stint.lap_indices
         x = np.asarray(numbers, dtype=float)
         self._clear_plots()
         self._chart_laps = stint.laps
@@ -962,7 +983,7 @@ class StintTab(QWidget):
         text: str,
         *,
         above: bool,
-        colour: str = TEXT_COLOR,
+        colour: str | None = None,
         lean: float = 0.5,
         tag: str = "",
     ) -> None:
@@ -973,20 +994,19 @@ class StintTab(QWidget):
         stays inside it. ``tag`` is a word added in the colour of a pit
         stop.
         """
+        colour = colour or theme.current_skin().ink
         anchor = (lean, 1.15 if above else -0.15)
         if tag:
             label = pg.TextItem(
                 html=(
                     f"<span style='color:{colour}'>{html.escape(text)}</span> "
-                    f"<span style='color:{PIT_COLOR}'>{html.escape(tag)}</span>"
+                    f"<span style='color:{theme.current_skin().bad}'>{html.escape(tag)}</span>"
                 ),
                 anchor=anchor,
             )
         else:
             label = pg.TextItem(text, color=colour, anchor=anchor)
-        font = label.textItem.font()
-        font.setPointSizeF(max(font.pointSizeF() * 0.9, 7.0))
-        label.setFont(font)
+        label.setFont(tabular_font(label.textItem.font(), minimum=9, weight=QFont.Weight.DemiBold))
         label.setZValue(11)
         label.setPos(x, y)
         self._add(plot, label, in_bounds=False)
@@ -1019,15 +1039,23 @@ class StintTab(QWidget):
         low, high = limits or (0.0, 1.0)
 
         if counted.sum() >= 2:
+            # Give tightly matched laps a readable scale, keeping the usual
+            # outlier handling and at least five tenths of context.
+            fastest, slowest = float(y[counted].min()), float(y[counted].max())
+            if 0 < slowest - fastest <= 0.25:
+                center = round((fastest + slowest) * 5) / 10
+                low, high = center - 0.25, center + 0.25
             self._add(
                 plot,
-                pg.PlotDataItem(x[counted], y[counted], pen=pg.mkPen(LAP_LINE_COLOR, width=2)),
+                pg.PlotDataItem(
+                    x[counted], y[counted], pen=pg.mkPen(theme.current_skin().soft, width=2)
+                ),
             )
         if best_s is not None:
             self._best_line = pg.InfiniteLine(
                 pos=float(rule.shown(best_s)),
                 angle=0,
-                pen=_dashed_pen(BEST_TIME_COLOR),
+                pen=_dashed_pen(theme.current_skin().good),
                 movable=False,
             )
             self._add(plot, self._best_line, in_bounds=False)
@@ -1048,12 +1076,18 @@ class StintTab(QWidget):
             symbol=[s for s, ok in zip(symbols, finite, strict=True) if ok],
             # Hollow: a lap that is not in the averages.
             brush=[
-                pg.mkBrush(color) if inside else pg.mkBrush(PANEL_COLOR)
+                pg.mkBrush(color)
+                if inside
+                else pg.mkBrush(
+                    theme.current_skin().panel
+                    if theme.current_skin().key == "classic"
+                    else theme.current_skin().paper
+                )
                 for color, inside, ok in zip(colors, in_stint, finite, strict=True)
                 if ok
             ],
             pen=[
-                pg.mkPen(BG_COLOR, width=1) if inside else pg.mkPen(color, width=2)
+                pg.mkPen(theme.current_skin().bg, width=1) if inside else pg.mkPen(color, width=2)
                 for color, inside, ok in zip(colors, in_stint, finite, strict=True)
                 if ok
             ],
@@ -1076,7 +1110,7 @@ class StintTab(QWidget):
                 _fmt_time(float(stored[index])),
                 # Over the point in the lower half of the chart, under it in the upper one.
                 above=bool(at[index] < (low + high) / 2.0),
-                colour=TEXT_COLOR if in_stint[index] else SECONDARY_TEXT_COLOR,
+                colour=theme.current_skin().ink if in_stint[index] else theme.current_skin().soft,
                 # The first and the last lap of a long stint are at the edges.
                 lean=0.5 if labelled else (0.2 if index == 0 else 0.8 if index == last else 0.5),
                 tag=tr("PIT") if stops[index] else "",
@@ -1097,10 +1131,10 @@ class StintTab(QWidget):
         curve = pg.PlotDataItem(
             x,
             y,
-            pen=pg.mkPen(FUEL_COLOR, width=2),
+            pen=pg.mkPen(_fuel_color(), width=2),
             symbol="o",
             symbolSize=7,
-            symbolBrush=FUEL_COLOR,
+            symbolBrush=_fuel_color(),
             symbolPen=None,
             connect="finite",
             name=tr("remaining @ end"),
@@ -1133,8 +1167,8 @@ class StintTab(QWidget):
             x=x[known],
             height=y[known],
             width=0.4,
-            brush=pg.mkBrush(FUEL_COLOR),
-            pen=pg.mkPen(BG_COLOR, width=1),
+            brush=pg.mkBrush(_fuel_color()),
+            pen=pg.mkPen(theme.current_skin().bg, width=1),
         )
         self._add(plot, bars)
         low, high = axis_range([("fuel_pct_used", stored)]) or (0.0, 1.0)
@@ -1147,7 +1181,7 @@ class StintTab(QWidget):
                     float(y[index]),
                     f"{y[index]:.2f}",
                     above=not inside,
-                    colour=BG_COLOR if inside else TEXT_COLOR,
+                    colour=theme.current_skin().bg if inside else theme.current_skin().ink,
                 )
         plot.setYRange(low, high, padding=0)
         return True
@@ -1174,7 +1208,7 @@ class StintTab(QWidget):
             stored = _column(df, name)
             if stored is None:
                 continue
-            color = _WHEEL_COLORS[corner]
+            color = theme.wheel_color(corner)
             y = display_for(name).shown(stored)
             chart.record(y, corner)
             curve = pg.PlotDataItem(
@@ -1193,7 +1227,9 @@ class StintTab(QWidget):
         if not series:
             return False
         if guide is not None:
-            line = pg.InfiniteLine(pos=guide, angle=0, pen=_dashed_pen(MUTED_COLOR), movable=False)
+            line = pg.InfiniteLine(
+                pos=guide, angle=0, pen=_dashed_pen(theme.current_skin().soft), movable=False
+            )
             self._add(plot, line, in_bounds=False)
             series.append((series[0][0], np.array([guide])))
         low, high = axis_range(series) or (0.0, 1.0)

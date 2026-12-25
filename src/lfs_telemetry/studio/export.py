@@ -39,9 +39,9 @@ from .. import __version__
 from ..telemetry import LapTelemetry, channel_info
 from ..telemetry.display import FLAG, display_for
 from ..telemetry.export_table import delta_to_reference, resample_by_distance, shown_column
+from . import theme
 from .charts.lap_legend import lap_display_names
 from .i18n import channel_text, tr
-from .theme import BG_COLOR, MUTED_COLOR, TEXT_COLOR, trace_color
 from .widgets._format import format_lap_time_s
 
 APP_NAME = "LFS Race Engineer"
@@ -434,7 +434,8 @@ def compose_image(
     height += _GAP + small_h + _MARGIN
 
     image = QImage(width, height, QImage.Format.Format_ARGB32)
-    image.fill(QColor(BG_COLOR))
+    skin = theme.current_skin()
+    image.fill(QColor(skin.bg))
     painter = QPainter(image)
     painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
     align = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
@@ -451,32 +452,32 @@ def compose_image(
         painter.drawText(QRect(x, y, inner - (x - _MARGIN), h), align, shown)
         y += h
 
-    write(title, title_font, TEXT_COLOR, title_h)
+    write(title, title_font, skin.ink, title_h)
     y += _GAP
     for line in kept:
-        write(line, text_font, MUTED_COLOR if line is not kept[0] else TEXT_COLOR, text_h)
+        write(line, text_font, skin.soft if line is not kept[0] else skin.ink, text_h)
     for index, lap in enumerate(laps):
         # The colour and the line style of the lap, then what it is.
         painter.setFont(text_font)
-        painter.setPen(QColor(trace_color(index)))
+        painter.setPen(QColor(theme.trace_color(index)))
         sample = "● " + _STYLE_SAMPLES[index % len(_STYLE_SAMPLES)]
         sample_w = QFontMetrics(text_font).horizontalAdvance(sample + "  ")
         painter.drawText(QRect(_MARGIN, y, sample_w, text_h), align, sample)
-        write(lap.text(), text_font, TEXT_COLOR, text_h, x=_MARGIN + sample_w)
+        write(lap.text(), text_font, skin.ink, text_h, x=_MARGIN + sample_w)
     y += _GAP
     for part in parts:
         y += _GAP
         if part.caption:
-            write(part.caption, caption_font, TEXT_COLOR, caption_h)
+            write(part.caption, caption_font, skin.ink, caption_h)
         if part.hint:
-            write(part.hint, small_font, MUTED_COLOR, small_h)
+            write(part.hint, small_font, skin.soft, small_h)
         # The image reserves physical pixels, even if the source monitor
         # uses a scale factor and grab() returns a high-DPI pixmap.
         painter.drawPixmap(_MARGIN, y, part.pixmap.width(), part.pixmap.height(), part.pixmap)
         y += part.pixmap.height()
     y += _GAP
     stamp = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
-    write(f"{APP_NAME} {__version__} · {stamp}", small_font, MUTED_COLOR, small_h)
+    write(f"{APP_NAME} {__version__} · {stamp}", small_font, skin.soft, small_h)
     painter.end()
     image.setText("Title", title)
     image.setText("Description", description(title, lines, laps))

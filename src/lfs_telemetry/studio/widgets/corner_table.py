@@ -18,7 +18,7 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QModelIndex, QPersistentModelIndex, QRectF, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QFont, QKeyEvent, QPainter, QPalette, QResizeEvent
+from PySide6.QtGui import QBrush, QColor, QFont, QKeyEvent, QPainter, QResizeEvent
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QHeaderView,
@@ -32,17 +32,15 @@ from PySide6.QtWidgets import (
 from ...telemetry import LapTelemetry
 from ...telemetry.corner_report import CornerFigures, corner_table, zone_times, zones
 from ...telemetry.corners import Corner, corners_of
+from .. import theme
 from ..i18n import tr, tr_noop
 from ..theme import (
-    GRID_COLOR,
-    KPI_LEVEL_COLORS,
     MAP_GAIN_COLOR,
     MAP_LEVEL_COLOR,
     MAP_LOSS_COLOR,
-    SECONDARY_TEXT_COLOR,
-    trace_color,
 )
 from ._format import EMDASH
+from ._type import tabular_font
 
 #: A difference of time under this, in seconds, is neither a gain nor a loss.
 LEVEL_S = 0.05
@@ -76,16 +74,6 @@ class _DeltaDelegate(QStyledItemDelegate):
 
     scale_s = 0.0
     text_width = 0
-
-    def initStyleOption(
-        self, option: QStyleOptionViewItem, index: QModelIndex | QPersistentModelIndex
-    ) -> None:
-        super().initStyleOption(option, index)
-        delta = index.data(Qt.ItemDataRole.UserRole)
-        if delta is not None and abs(delta) > LEVEL_S:
-            # The map's red needs a lighter shade for small text on the dark table.
-            ink = QColor(MAP_LOSS_COLOR).lighter(135) if delta > 0 else QColor(MAP_GAIN_COLOR)
-            option.palette.setColor(QPalette.ColorRole.Text, ink)
 
     def paint(
         self,
@@ -167,11 +155,8 @@ class CornerTable(QTableWidget):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(0, len(_HEADERS), parent)
-        digits = self.font()
-        # PySide 6.7 exposes Tag but cannot construct one from a feature name.
-        if hasattr(QFont.Tag, "fromString"):
-            digits.setFeature(QFont.Tag.fromString("tnum"), 1)
-        self.setFont(digits)
+        self.setFont(tabular_font(self.font(), minimum=9.5))
+        self._timing_font = tabular_font(self.font(), minimum=10, weight=QFont.Weight.DemiBold)
         self.setHorizontalHeaderLabels([tr(text) for text in _HEADERS])
         first = self.horizontalHeaderItem(0)
         last = self.horizontalHeaderItem(_DELTA)
@@ -195,8 +180,25 @@ class CornerTable(QTableWidget):
         header.setMinimumSectionSize(48)
         header.setDefaultAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self._corners: list[Corner] = []
+        theme.on_skin_change(self._apply_skin)
         self.cellClicked.connect(self._on_clicked)
         self.horizontalScrollBar().rangeChanged.connect(self._fit_height)
+
+    def _apply_skin(self) -> None:
+        """Only change the brushes. Leave the selected corner and scroll position alone."""
+        skin = theme.current_skin()
+        for row in range(self.rowCount()):
+            link = self.item(row, 0)
+            if link is not None and row < len(self._corners):
+                link.setForeground(QBrush(QColor(skin.accent)))
+            item = self.item(row, _DELTA)
+            if item is not None:
+                self._style_delta(item)
+            if row == self.rowCount() - 1:
+                for column in range(self.columnCount()):
+                    item = self.item(row, column)
+                    if item is not None:
+                        item.setBackground(QBrush(QColor(skin.strip)))
 
     def example(self) -> str:
         """Use the selected corner, or the first until one is selected."""
@@ -275,7 +277,7 @@ class CornerTable(QTableWidget):
             other = figures[1] if len(figures) > 1 else None
             arrow = "↰" if corner.kind == "left" else "↱"
             link = self._put(row, 0, f"{corner.number}  {arrow}", _LEFT)
-            link.setForeground(QBrush(QColor(trace_color(0))))
+            link.setForeground(QBrush(QColor(theme.current_skin().accent)))
             if own is None:
                 for column in range(1, len(_HEADERS)):
                     self._put(row, column, EMDASH)
@@ -316,14 +318,14 @@ class CornerTable(QTableWidget):
             self._put(row, 7, f"{total:.2f}" if math.isfinite(total) else EMDASH)
             lost = float(sum(mine[i] - theirs[i] for i in indexes)) if theirs is not None else None
             self._put_delta(row, lost)
-            for column in range(len(_HEADERS)):
-                item = self.item(row, column)
-                if item is not None:
-                    font = item.font()
-                    font.setBold(row == base + 1)
-                    item.setFont(font)
-                    if row == base + 1:
-                        item.setBackground(QBrush(QColor(GRID_COLOR)))
+            if row == base + 1:
+                for column in range(len(_HEADERS)):
+                    item = self.item(row, column)
+                    if item is not None:
+                        font = item.font()
+                        font.setBold(True)
+                        item.setFont(font)
+                        item.setBackground(QBrush(QColor(theme.current_skin().strip)))
         self._fit_columns()
         self._fit_height()
 
@@ -358,24 +360,35 @@ class CornerTable(QTableWidget):
     ) -> QTableWidgetItem:
         item = QTableWidgetItem(text)
         item.setTextAlignment(align)
+        if column in (_DELTA - 1, _DELTA):
+            item.setFont(self._timing_font)
         self.setItem(row, column, item)
         return item
+
+    @staticmethod
+    def _style_delta(item: QTableWidgetItem) -> None:
+        skin = theme.current_skin()
+        delta = item.data(Qt.ItemDataRole.UserRole)
+        if delta is None:
+            ink = skin.soft
+        elif abs(delta) <= LEVEL_S:
+            ink = skin.ink
+        else:
+            ink = skin.bad if delta > 0 else skin.good
+        item.setForeground(QBrush(QColor(ink)))
 
     def _put_delta(self, row: int, lost: float | None) -> None:
         """The last column: time lost (+, red) or gained (−, green) to the reference lap."""
         if lost is None or not math.isfinite(lost):
             item = self._put(row, _DELTA, EMDASH)
-            item.setForeground(QBrush(QColor(SECONDARY_TEXT_COLOR)))
+            self._style_delta(item)
             return
         item = self._put(row, _DELTA, _signed(lost, 2))
         item.setData(Qt.ItemDataRole.UserRole, lost)
         # The lap is the sum of the zones, not a zone to scale them against.
         if row < self.rowCount() - 1:
             self._bars.scale_s = max(self._bars.scale_s, abs(round(lost, 2)))
-        if lost > LEVEL_S:
-            item.setForeground(QBrush(QColor(KPI_LEVEL_COLORS["bad"])))
-        elif lost < -LEVEL_S:
-            item.setForeground(QBrush(QColor(KPI_LEVEL_COLORS["good"])))
+        self._style_delta(item)
 
     def _fit_columns(self) -> None:
         """Fit all text first, then share spare space between the bars and figures."""

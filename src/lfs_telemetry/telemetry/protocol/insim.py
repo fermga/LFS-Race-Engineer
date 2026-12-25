@@ -45,12 +45,14 @@ from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..constants import INSIM_DEFAULT_PORT, SPEED_MS_TO_KMH
+from ..constants import INSIM_DEFAULT_PORT, SPEED_MS_TO_KMH, timed_ms
 from .packets import (
+    CCI_BLUE,
     CCI_LAG,
     CCI_LAST,
     CCI_OOB,
     CCI_RETIRED,
+    CCI_YELLOW,
     CIM_NORMAL,
     HLVC_WALL,
     INSIM_VERSION,
@@ -329,7 +331,7 @@ class _LapPace:
             before is None
             or packet.laps_done != before.laps_done + 1
             or packet.num_stops != before.num_stops
-            or packet.lap_time_ms <= 0
+            or timed_ms(packet.lap_time_ms) is None
         ):
             self.times.clear()
         else:
@@ -544,6 +546,11 @@ class RaceContext:
     penalties: dict[int, int] = field(default_factory=dict)
     # Per-PLID active flags: {FLG_BLUE / FLG_YELLOW: PLID of the obstructed car}.
     flag_state: dict[int, dict[int, int]] = field(default_factory=dict)
+    # The capture loop sleeps between snapshots. A change to a driver
+    # warning wakes it without increasing the regular publication rate.
+    _alert_changed: asyncio.Event | None = field(
+        default=None, init=False, repr=False, compare=False
+    )
     # Latest PIF_* flags per PLID, updated by IS_NPL and IS_PFL.
     player_flags: dict[int, int] = field(default_factory=dict)
     # Players sitting in the garage after a telepit (IS_PLP): they keep their
@@ -725,6 +732,13 @@ class RaceContext:
         self._mci_cars_by_plid.clear()
         self.last_mci = None
 
+    @property
+    def alert_changed(self) -> asyncio.Event:
+        """Coalesce alert transitions until the capture publishes them."""
+        if self._alert_changed is None:
+            self._alert_changed = asyncio.Event()
+        return self._alert_changed
+
     def reset_session(self) -> None:
         """Start again from nothing, as the same object.
 
@@ -734,6 +748,8 @@ class RaceContext:
         context and see ``session_generation`` change.
         """
         generation = self.session_generation
+        if self._alert_changed is not None:
+            self._alert_changed.set()  # Wake any reader still waiting on the old connection.
         fresh = RaceContext()
         for spec in dataclasses.fields(self):
             setattr(self, spec.name, getattr(fresh, spec.name))
@@ -1002,7 +1018,8 @@ class RaceContext:
         self._break_stint(plid)
         self.tele_pits.add(plid)
         self._driver_events.pop(plid, None)
-        # A jump to the garage can bypass the pit exit and interrupt a stop.
+        # A garage jump can bypass the flag-off packet as well as the pit exit.
+        self.flag_state.pop(plid, None)
         self.pit_lane.pop(plid, None)
         self._forget_driver_stop(plid)
         self._pending_splits.pop(plid, None)
@@ -1317,6 +1334,10 @@ class RaceContext:
             plid = int(car.player_id)
             # A late position cannot bring back a garaged or departed entry.
             if plid not in self.tele_pits and plid not in self._vacated_slots:
+                previous = self._mci_cars_by_plid.get(plid)
+                changed = car.info ^ (previous[0].info if previous else 0)
+                if changed & CCI_YELLOW or (plid == self.view_player_id and changed & CCI_BLUE):
+                    self.alert_changed.set()
                 self._mci_cars_by_plid[plid] = (car, now_t)
         # Drop entries that haven't refreshed in 2 s (driver left,
         # was kicked, lost connection). 2 s is generous relative to
@@ -1382,8 +1403,14 @@ class RaceContext:
         self.allowed_mods = packet.mod_ids
 
     def _on_pit_lane(self, packet: InSimPitLane) -> None:
+        if packet.player_id in self.tele_pits or packet.player_id in self._vacated_slots:
+            return
         # A drive-through can span the line without counting as a stop.
         self._break_stint(packet.player_id)
+        if packet.player_id == self.view_player_id:
+            was_in = bool(self.pit_lane.get(packet.player_id))
+            if was_in != (packet.fact != PITLANE_EXIT):
+                self.alert_changed.set()
         self.pit_lane[packet.player_id] = packet.fact
         if packet.fact == PITLANE_EXIT:
             self._end_unconfirmed_repair(packet.player_id)
@@ -1469,7 +1496,11 @@ class RaceContext:
 
     def _on_flag(self, packet: InSimFlag) -> None:
         self.flag_events.append(packet)
+        if packet.player_id in self.tele_pits or packet.player_id in self._vacated_slots:
+            return
         slot = self.flag_state.setdefault(packet.player_id, {})
+        if packet.player_id == self.view_player_id and bool(packet.off_on) != (packet.flag in slot):
+            self.alert_changed.set()
         if packet.off_on:
             slot[packet.flag] = packet.car_behind
         else:

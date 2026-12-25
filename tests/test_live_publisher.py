@@ -1100,6 +1100,9 @@ def test_times_that_do_not_grow_along_the_lap_are_not_sectors() -> None:
     assert lap_sectors(50_000, {1: 30_100, 2: 58_300}, 2) is None  # the lap shorter than a split
     assert lap_sectors(58_300, {1: 30_100, 2: 58_300}, 2) is None  # a sector of no time
     assert lap_sectors(90_500, {1: 0, 2: 58_300}, 2) is None
+    assert lap_sectors(3_600_000, {1: 30_100}, 1) is None
+    assert lap_sectors(3_600_001, {1: 3_600_000}, 1) is None
+    assert lap_sectors(3_600_001, {1: 30_100}, 1) == [30_100, 3_569_901]
 
 
 def _timed(
@@ -1432,6 +1435,7 @@ def test_the_standings_carry_the_sectors_of_each_car_and_their_marks() -> None:
         (1, [(1, 21_000), (2, 45_000)], [21_000]),
         (2, [(2, 45_000)], None),
         (2, [(1, 0), (2, 45_000)], None),
+        (2, [(1, 21_000), (2, 3_600_000)], [21_000]),
         (3, [(1, 21_000), (3, 73_000)], [21_000]),
         (3, [(1, 21_000), (2, 21_000), (3, 73_000)], [21_000]),
         (3, [(1, 21_000), (2, 45_000), (3, 40_000)], [21_000, 24_000]),
@@ -1525,6 +1529,28 @@ def test_race_sectors_wait_for_the_lap_and_position_packets_to_agree(done) -> No
     assert waiting[1] == dict(ready[1], sectors_ms=None, sector_marks=None)
 
 
+@pytest.mark.parametrize(
+    ("in_progress", "laps", "mode", "first"),
+    [
+        (1, 0, "practice", 2),  # IS_STA in a running local practice session
+        (2, 0, "qualifying", 2),
+        (1, 5, "race", 1),
+        (1, 191, "race", 1),  # one hour
+        (1, None, "race", 1),
+    ],
+)
+def test_session_mode_and_standings_follow_the_event_type(in_progress, laps, mode, first):
+    ctx = _timed_race(2)  # Car 1 leads on track, car 2 has the faster lap.
+    ctx.race_in_progress = in_progress
+    ctx.race_laps = laps
+    snap = build_snapshot(ctx, armed=True, samples_count=1)
+    assert snap["session_mode"] == mode
+    assert snap["standings"][0]["plid"] == first
+    if mode == "practice":
+        assert snap["view_previous_best_sectors_ms"] == [29_500, 29_500, 31_000]
+        assert snap["qualifying_ref_sectors_ms"] is None
+
+
 def test_the_sectors_are_there_in_qualifying_and_in_practice_too() -> None:
     for race_in_progress in (2, 0):
         ctx = _timed_race(2)
@@ -1542,14 +1568,50 @@ def test_the_sectors_are_there_in_qualifying_and_in_practice_too() -> None:
             assert snap["qualifying_ref_sectors_ms"] is None
 
 
+@pytest.mark.parametrize("mode", [1, 2])
+def test_untimed_out_lap_keeps_its_number_but_sets_no_times(mode) -> None:
+    ctx = RaceContext(connected=True)
+    feed(ctx, is_rst(timing=0x42), is_mci(7), is_spx(7, 1, 3_600_000))
+    ctx.race_in_progress = mode
+    ctx.race_laps = 0
+    ctx.view_player_id = 7
+    book = SectorBook()
+
+    def snapshot():
+        return build_snapshot(ctx, armed=True, samples_count=1, sector_book=book)
+
+    # FE1 practice and qualifying report exactly one hour on the way out.
+    row = snapshot()["standings"][0]
+    assert row["current_sectors_ms"] is row["current_sector_marks"] is None
+    feed(ctx, is_lap(7, ltime=3_600_000, etime=62_385), is_mci(7, lap=2))
+    snap = snapshot()
+    row = snap["standings"][0]
+    assert snap["last_lap_ms"] is row["last_lap_ms"] is None
+    assert snap["best_lap_ms"] is row["best_lap_ms"] is None
+    assert row["sectors_ms"] is row["sector_marks"] is row["best_lap_sectors_ms"] is None
+    assert all(value is None for value in snap["lap_averages_ms"].values())
+    assert ctx.lap_count[7] == ctx.race_laps_done[7] == 1
+    assert ctx.lap_times_ms[7] == [3_600_000]
+    assert ctx.split_times_ms[7] == [{1: 3_600_000}]
+
+    feed(ctx, is_spx(7, 1, 29_000), is_spx(7, 2, 60_000))
+    feed(ctx, is_lap(7, ltime=90_000, etime=152_385, laps_done=2), is_mci(7, lap=3))
+    snap = snapshot()
+    row = snap["standings"][0]
+    assert snap["best_lap_ms"] == row["last_lap_ms"] == 90_000
+    assert row["best_lap_sectors_ms"] == [29_000, 31_000, 30_000]
+    assert snap["lap_averages_ms"] == {"stint": 90_000, "clean": 90_000, "total": 90_000}
+
+
 @pytest.mark.parametrize("mode", [0, 2])
-def test_untimed_lap_cannot_take_first_place_or_replace_a_personal_best(mode) -> None:
+@pytest.mark.parametrize("untimed", [0, 3_600_000])
+def test_untimed_lap_cannot_take_first_place_or_replace_a_personal_best(mode, untimed) -> None:
     ctx = _timed_race(2)
     ctx.race_in_progress = mode
     ctx.view_player_id = 1
     book = _book(ctx)
-    _complete(ctx, 1, 0, {1: 29_000, 2: 60_000})
-    ctx.last_lap_ms[1] = 0
+    _complete(ctx, 1, untimed, {1: 29_000, 2: 60_000})
+    ctx.last_lap_ms[1] = untimed
     snap = build_snapshot(ctx, armed=True, samples_count=1, sector_book=book)
     leader, second = snap["standings"]
     assert [leader["plid"], second["plid"]] == [2, 1]
@@ -1563,7 +1625,7 @@ def test_untimed_lap_cannot_take_first_place_or_replace_a_personal_best(mode) ->
     later = build_snapshot(ctx, armed=True, samples_count=1, sector_book=book)
     assert later["view_previous_best_sectors_ms"] == [29_000, 31_000, 29_500]
     assert later["lap_averages_ms"] == {"stint": 90_250, "clean": 90_167, "total": 90_167}
-    assert ctx.lap_times_ms[1] == [90_000, 89_500, 0, 91_000]
+    assert ctx.lap_times_ms[1] == [90_000, 89_500, untimed, 91_000]
 
 
 def test_qualifying_waits_for_a_timed_lap_before_using_a_car_as_reference() -> None:
