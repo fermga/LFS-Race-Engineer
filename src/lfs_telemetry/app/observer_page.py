@@ -31,7 +31,7 @@ import json
 
 from ..app_paths import data_dir
 from ..appearance import SKINS
-from ..telemetry.map_markers import MAP_ARROW_HEX
+from ..telemetry.map_markers import MAP_ARROW_HEX, MAP_PODIUM_HEX
 from ..telemetry.map_style import MAP_STYLE
 from .observer_appearance import CUSTOM_COLOURS, CUSTOM_PROPERTIES, OBSERVER_STYLE
 from .observer_broadcast import BROADCAST_JS, BROADCAST_LAUNCHER, BROADCAST_PANEL, BROADCAST_STYLE
@@ -1259,7 +1259,7 @@ __SLOT_ACTIONS__
 // The comparison colours are local to Observer. Only spectators see podium colours.
 const slotColours = __PAIR_COLOURS__;
 const comparisonSides = Object.keys(slotColours);
-const MAP_COLORS = {...__MAP_ARROW_HEX__, ...slotColours, gold:"#ffda32", silver:"#91cfff", bronze:"#f38949"};
+const MAP_COLORS = {...__MAP_ARROW_HEX__, ...slotColours, ...__MAP_PODIUM_HEX__};
 const MAP_STYLE = __MAP_STYLE__;
 const PODIUM = [null,"gold","silver","bronze"];
 let T = {}, track = null, trackName = null, last = null, lastSeen = 0, asking = false;
@@ -3928,6 +3928,7 @@ start();
 </body>
 </html>
 """.replace("__MAP_ARROW_HEX__", json.dumps(MAP_ARROW_HEX))
+    .replace("__MAP_PODIUM_HEX__", json.dumps(MAP_PODIUM_HEX))
     .replace("__SLOT_CHOICES__", _CHOICES)
     .replace("__CLICK_SAMPLE__", _click_sample())
     .replace("__SLOT_CARDS__", _CARDS)

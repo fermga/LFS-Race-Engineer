@@ -1158,8 +1158,8 @@ du tracé, parfois à quelques mètres de la ligne exacte de chronométrage. Les
 de secteur proviennent directement de LFS.
 
 Sur l’overlay, le circuit reste fixe et chaque flèche pivote. Un carré indique que
-le cap manque. Toutes les voitures ont des flèches de même taille et de même
-luminosité. La voiture observée reste verte. Un **P** repère les voitures dans la
+le cap manque. Toutes les voitures ont des flèches de même taille. La voiture
+observée reste vert vif. Un **P** repère les voitures dans la
 voie des stands. Un meilleur chrono ne change pas les couleurs de la carte.
 Activez le calque distinct **Drapeaux** pour les alertes de drapeau bleu et jaune.
 
@@ -1169,8 +1169,12 @@ IA. Les couleurs choisies dans le jeu ne modifient pas cette palette.
 
 | Autre voiture | Devant vous | Derrière vous |
 | --- | --- | --- |
-| Moins d’un tour d’écart | Jaune | Orange |
-| Un tour complet d’écart ou plus | Jaune pâle | Orange foncé |
+| Moins d’un tour d’écart | Vert foncé | Rouge |
+| Un tour complet d’écart ou plus | Jaune pâle | Rose |
+
+Les couleurs vives désignent vos rivaux directs et les couleurs pâles les
+voitures à un tour complet. Elles diffèrent aussi par leur clarté et restent
+distinctes pour qui confond le rouge et le vert.
 
 La dernière ligne est prioritaire. Deux voitures qui franchissent la ligne à une
 seconde d’intervalle dans le même tour restent à moins d’un tour d’écart même
@@ -2069,7 +2073,7 @@ consulter le classement.
   figure sur une fiche. Videz une fiche pour rétablir la couleur habituelle
   du pilote. Les affectations ne modifient pas la carte de l’overlay.
 - Pour les autres pilotes, le mode **Spectateur** utilise l’or pour P1,
-  l’argent bleuté pour P2, le bronze pour P3 et le blanc pour le reste du
+  l’argent pour P2, le bronze pour P3 et le blanc pour le reste du
   peloton. En essais et en qualifications, seuls les pilotes ayant effectué
   un tour chronométré peuvent figurer dans ce trio de tête.
   **Ingénieur de course** reprend les

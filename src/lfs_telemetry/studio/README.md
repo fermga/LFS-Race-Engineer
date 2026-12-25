@@ -396,7 +396,7 @@ restores the current colour.
 The overlay ignores card assignments. For unassigned cars in races,
 **Race engineer** and the overlay give full-lap differences priority
 over relative position. AI drivers use the same colours as everyone else.
-**Spectator** uses gold for P1, blue-tinted
+**Spectator** uses gold for P1,
 silver for P2, bronze for P3 and white for the rest. Practice and
 qualifying require a timed lap to count towards the top three.
 The white halo from a click is independent of these colours.

@@ -921,6 +921,8 @@ repository root.
   channel statistics. `synth_stint_v2.py` creates synthetic laps.
 - For circuit data, `track_view.py` and `racing_line_view.py` work on
   copies of track files. `convert_track_images.py` creates WebP images.
+- For colours that share a map or a chart, `colour_palette.py` measures
+  how alike they look and tunes them apart.
 - Use `build.ps1` to package the app. Run `test_installer.ps1` only on
   a disposable Windows machine because it installs and removes real
   applications.
@@ -939,6 +941,7 @@ repository root.
 | `scripts/third_party_notices.py` | the licences of the libraries in the build environment | `THIRD_PARTY_NOTICES.txt`, at the path given |
 | `scripts/track_view.py` | copies of `.pth` track files | per track, an overview PNG and a per-node CSV in `tracks/` |
 | `scripts/wheel_view.py` | one lap CSV | three per-wheel figures (tyres, friction use, balance) in windows, or as PNG with `--output` |
+| `tools/colour_palette.py` | a palette file such as `tools/palettes/map_arrows.json` | the pairs of colours that look most alike, also to colour-blind readers, and with `--tune` the tones that keep them furthest apart |
 | `tools/full_lap_plots.py` | one lap CSV | nine PNG plots in the folder given |
 | `tools/full_lap_report.py` | one lap CSV | a Markdown report and a JSON file with the range of every channel |
 | `tools/synth_stint_v2.py` | a track table and a car code | synthetic laps as capture files (the two in `assets/` were made with it) |

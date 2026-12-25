@@ -985,6 +985,8 @@ desde la raíz del repositorio.
 - Para los circuitos, `track_view.py` y `racing_line_view.py` trabajan con
   copias de los archivos de pista. `convert_track_images.py` genera
   imágenes WebP.
+- Para los colores que comparten un mapa o una gráfica, `colour_palette.py`
+  mide cuánto se parecen y ajusta los tonos para separarlos.
 - Usa `build.ps1` para empaquetar la aplicación. Ejecuta
   `test_installer.ps1` solo en un equipo de pruebas de Windows que
   puedas restaurar, ya que instala y desinstala programas reales.
@@ -1003,6 +1005,7 @@ desde la raíz del repositorio.
 | `scripts/third_party_notices.py` | Licencias de las bibliotecas del entorno de compilación | Escribe `THIRD_PARTY_NOTICES.txt` en la ruta indicada. |
 | `scripts/track_view.py` | Copias de archivos `.pth` de los circuitos | Genera en `tracks/` un PNG general por circuito y un CSV con una fila por nodo. |
 | `scripts/wheel_view.py` | CSV de una vuelta | Muestra tres figuras por rueda con datos de neumáticos, uso de la adherencia y balance. Con `--output` las guarda como PNG. |
+| `tools/colour_palette.py` | Un archivo de paleta, como `tools/palettes/map_arrows.json` | Muestra qué pares de colores se parecen más, también para personas daltónicas. Con `--tune` busca los tonos que mejor los separan. |
 | `tools/full_lap_plots.py` | CSV de una vuelta | Guarda nueve gráficas PNG en la carpeta indicada. |
 | `tools/full_lap_report.py` | CSV de una vuelta | Genera un informe Markdown y un archivo JSON con el intervalo de valores de cada canal. |
 | `tools/synth_stint_v2.py` | Una tabla de circuito y un código de coche | Genera vueltas sintéticas en formato de captura, como las dos de `assets/`. |

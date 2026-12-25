@@ -23,14 +23,20 @@ from .protocol.packets import (
 
 # Position and lap colours are shared by all drivers. The Observer applies
 # tracking colours separately, without changing the underlying race order.
+# Green means ahead and red behind. A pale tone is a full lap away.
+# tools/palettes/map_arrows.json keeps the ranges these tones were tuned in:
+# no two colours that share a map, a podium colour included, read alike.
 MAP_ARROW_HEX = {
-    "lap_ahead": "#ffffc0",
-    "ahead": "#e0e020",
+    "lap_ahead": "#f9ff84",
+    "ahead": "#289660",
     "own": "#20e020",
-    "behind": "#ffa000",
-    "lap_behind": "#d06000",
+    "behind": "#fe352f",
+    "lap_behind": "#ff93a3",
     "unknown": "#f0f0f6",
 }
+
+# Only spectators see the podium. Its colours still stay clear of the ones above.
+MAP_PODIUM_HEX = {"gold": "#febf00", "silver": "#96999e", "bronze": "#ae730f"}
 
 
 def penalty_label(code: object) -> str:

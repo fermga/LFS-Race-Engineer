@@ -1159,8 +1159,8 @@ circuito, que puede quedar a unos metros de la línea exacta. Los
 tiempos de cada sector los da LFS.
 
 En el overlay, la pista permanece fija y cada flecha gira con el coche.
-Un cuadrado indica que falta la orientación. Las flechas tienen igual tamaño
-y brillo. El coche observado siempre es verde. La **P** señala los coches
+Un cuadrado indica que falta la orientación. Las flechas tienen igual tamaño.
+El coche observado siempre es verde vivo. La **P** señala los coches
 en boxes. Marcar un mejor tiempo no cambia el color de la flecha.
 Activa la capa **Banderas** para ver los avisos de bandera azul y amarilla.
 
@@ -1171,8 +1171,12 @@ La paleta se mantiene aunque personalices los colores en el juego.
 
 | Otro coche | Por delante de ti | Por detrás de ti |
 | --- | --- | --- |
-| Menos de una vuelta de diferencia | Amarillo | Naranja |
-| Una vuelta completa o más de diferencia | Amarillo pálido | Naranja oscuro |
+| Menos de una vuelta de diferencia | Verde oscuro | Rojo |
+| Una vuelta completa o más de diferencia | Amarillo pálido | Rosa |
+
+Los colores intensos son rivales directos y los pálidos están a una vuelta
+completa. También se diferencian por su claridad, para que los distinga
+quien confunde el rojo y el verde.
 
 La última fila tiene prioridad. Si dos coches completan la misma vuelta
 con un segundo de diferencia, conservan sus colores habituales aunque
@@ -2033,7 +2037,7 @@ la clasificación.
   de carrera** tu coche sigue en verde aunque esté en una ficha. Al quitar al piloto
   de la ficha, la flecha recupera su color habitual. Las fichas dejan
   intacto el mapa del overlay.
-- Para los demás pilotos, **Espectador** usa oro para P1, plata azulada
+- Para los demás pilotos, **Espectador** usa oro para P1, plata
   para P2, bronce para P3 y blanco para el resto. En práctica y
   clasificación solo cuentan para el podio los pilotos con vuelta
   cronometrada. **Ingeniero de carrera** usa los

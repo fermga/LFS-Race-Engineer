@@ -87,18 +87,19 @@ def test_position_colours_include_ai_and_preserve_pit_badges(panel):
     cars = {car.position: car for car in win._build_view().cars}
     assert cars[4].own and cars[11].pit
     expected = {
-        1: (255, 255, 192),
-        2: (224, 224, 32),
-        3: (224, 224, 32),
-        4: (32, 224, 32),
-        5: (255, 160, 0),
-        8: (255, 160, 0),
-        12: (208, 96, 0),
+        1: "lap_ahead",
+        2: "ahead",
+        3: "ahead",
+        4: "own",
+        5: "behind",
+        8: "behind",
+        12: "lap_behind",
     }
     image = win.render_to_image()
-    for pos, rgb in expected.items():
+    for pos, role in expected.items():
         car = cars[pos]
-        assert MAP_ARROW_COLORS[car.arrow].getRgb()[:3] == rgb
+        assert car.arrow == role
+        rgb = MAP_ARROW_COLORS[role].getRgb()[:3]
         dpr = image.devicePixelRatio()
         assert image.pixelColor(round(car.x * dpr), round(car.y * dpr)).getRgb()[:3] == rgb
     assert all(c.pit for c, _ in _badges(win, tuple(cars.values())))

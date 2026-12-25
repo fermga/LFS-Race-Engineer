@@ -1134,8 +1134,8 @@ incluído. A marca fica no nó do circuito, que pode estar a alguns metros da
 linha exata. O LFS fornece os tempos de cada setor.
 
 No overlay, a pista mantém-se fixa e cada seta roda com o carro. Um quadrado
-indica que falta a orientação. As setas têm o mesmo tamanho e brilho. O carro
-observado é sempre verde. A letra **P** identifica os carros nas boxes. Fazer o
+indica que falta a orientação. As setas têm o mesmo tamanho. O carro
+observado é sempre verde-vivo. A letra **P** identifica os carros nas boxes. Fazer o
 melhor tempo não altera a cor da seta. Ative a camada **Bandeiras** para ver os
 avisos de bandeira azul e amarela.
 
@@ -1145,8 +1145,12 @@ os da IA. A paleta mantém-se mesmo que personalize as cores no jogo.
 
 | Outro carro | À sua frente | Atrás de si |
 | --- | --- | --- |
-| Menos de uma volta de diferença | Amarelo | Laranja |
-| Uma volta completa ou mais de diferença | Amarelo-claro | Laranja-escuro |
+| Menos de uma volta de diferença | Verde-escuro | Vermelho |
+| Uma volta completa ou mais de diferença | Amarelo-claro | Rosa |
+
+As cores fortes são os rivais diretos e as claras estão a uma volta completa.
+Também diferem na luminosidade, para que as distinga quem confunde o vermelho
+e o verde.
 
 A última linha tem prioridade. Se dois carros completarem a mesma volta com um
 segundo de diferença, mantêm as cores habituais mesmo que os contadores de
@@ -1969,7 +1973,7 @@ circuito e as **Ações** e volte a **Geral** para ver a classificação.
   ficha. Ao retirar um piloto da ficha, a seta recupera a cor habitual. As fichas
   não alteram o mapa do overlay.
 - Entre os pilotos sem ficha, o modo **Espectador** assinala P1 a dourado, P2 a
-  prateado azulado, P3 a bronze e os restantes a branco. Nos treinos e na
+  prateado, P3 a bronze e os restantes a branco. Nos treinos e na
   qualificação, só os pilotos com uma volta cronometrada podem receber as cores
   do pódio. O modo **Engenheiro de pista** usa as
   [cores relativas do overlay](#108-mapa-em-direto-e-cores) para os pilotos que

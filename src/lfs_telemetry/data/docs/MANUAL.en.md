@@ -1088,8 +1088,8 @@ The marker sits on the track node, which can be a few metres from the
 exact timing line. Sector times come directly from LFS.
 
 On the overlay, the circuit stays fixed as each arrow turns. A square
-means the heading is missing. All cars use the same arrow size and
-brightness. The observed car stays green. A **P** marks cars in the pit
+means the heading is missing. All cars use the same arrow size. The
+observed car stays bright green. A **P** marks cars in the pit
 lane. Setting a faster time leaves the map colours unchanged. Enable the
 separate **Flags** layer for blue and yellow flag alerts.
 
@@ -1099,8 +1099,12 @@ Changing your in-game colours leaves this palette unchanged.
 
 | Other car | Ahead of you | Behind you |
 | --- | --- | --- |
-| Less than one lap apart | Yellow | Orange |
-| One full lap or more apart | Pale yellow | Dark orange |
+| Less than one lap apart | Dark green | Red |
+| One full lap or more apart | Pale yellow | Pink |
+
+Strong colours are direct rivals and pale colours are a full lap away.
+The colours also differ in lightness, which keeps them apart for
+drivers who confuse red and green.
 
 The last row takes priority. Two cars crossing the line a second apart
 on the same lap remain less than a lap apart even while their lap
@@ -1886,7 +1890,7 @@ and **Actions**, then return to **Overview** for the standings.
   A is electric blue, B fuchsia, C cyan and D lilac. In **Race engineer**
   your car stays green even on a card. Clear a card to restore the
   driver's usual colour. Assignments leave the overlay map unchanged.
-- For the remaining drivers, **Spectator** uses gold for P1, blue-tinted
+- For the remaining drivers, **Spectator** uses gold for P1,
   silver for P2, bronze for P3 and white for the rest. In practice and
   qualifying only drivers with a timed lap count towards the top three.
   **Race engineer** uses the [overlay's relative colours](#108-live-map-and-colours)

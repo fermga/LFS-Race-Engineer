@@ -1159,9 +1159,9 @@ liegt am Streckenknoten und kann einige Meter von der genauen Messlinie
 abweichen. Die Sektorzeiten kommen direkt von LFS.
 
 Im Overlay bleibt die Strecke fest stehen, während sich die Pfeile drehen.
-Bei fehlender Ausrichtung erscheint ein Quadrat. Größe und Helligkeit der
-Pfeile sind für alle Fahrzeuge gleich. Das beobachtete Fahrzeug bleibt
-grün. Ein **P** markiert Fahrzeuge in der Boxengasse. Eine schnellere Zeit
+Bei fehlender Ausrichtung erscheint ein Quadrat. Die Pfeile sind für alle
+Fahrzeuge gleich groß. Das beobachtete Fahrzeug bleibt
+leuchtend grün. Ein **P** markiert Fahrzeuge in der Boxengasse. Eine schnellere Zeit
 ändert die Kartenfarben nicht. Aktiviere die separate Ebene **Flaggen**
 für blaue und gelbe Flaggen.
 
@@ -1172,8 +1172,12 @@ unverändert.
 
 | Anderes Fahrzeug | Vor dir | Hinter dir |
 | --- | --- | --- |
-| Weniger als eine Runde Abstand | Gelb | Orange |
-| Mindestens eine volle Runde Abstand | Hellgelb | Dunkelorange |
+| Weniger als eine Runde Abstand | Dunkelgrün | Rot |
+| Mindestens eine volle Runde Abstand | Hellgelb | Rosa |
+
+Kräftige Farben stehen für direkte Gegner, blasse für Fahrzeuge mit einer
+vollen Runde Abstand. Die Farben unterscheiden sich auch in der Helligkeit
+und bleiben so bei Rot-Grün-Schwäche unterscheidbar.
 
 Die letzte Zeile hat Vorrang. Fahren zwei Fahrzeuge in derselben Runde
 eine Sekunde nacheinander über die Linie, beträgt ihr Abstand auch dann
@@ -2006,7 +2010,7 @@ für Strecke und **Aktionen** und kehre für das Klassement zur **Übersicht** z
   Entfernst du eine Zuordnung, erhält das Auto seine normale Farbe zurück.
   Die Overlay-Karte bleibt von den Zuordnungen unberührt.
 - Die übrigen Fahrzeuge erscheinen im Modus **Zuschauer** in Gold für P1,
-  bläulichem Silber für P2, Bronze für P3 und Weiß für den Rest. In Training
+  Silber für P2, Bronze für P3 und Weiß für den Rest. In Training
   und Qualifying zählen für die ersten drei Plätze nur Fahrer mit gezeiteter
   Runde. Im Modus **Renningenieur** gelten für die übrigen Fahrer die
   [relativen Farben des Overlays](#108-live-karte-und-farben).

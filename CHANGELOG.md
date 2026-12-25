@@ -5,6 +5,12 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- Map arrows have new colours that no longer resemble each other. On the
+  overlay and in **Race engineer**, a car ahead of you is dark green and a
+  car behind is red. A full lap apart they turn pale yellow and pink. Your
+  car stays bright green. In **Spectator**, P2 is a plain silver and P3 a
+  brown bronze, and the four card colours are slightly retuned. Drivers
+  who confuse red and green can now tell every arrow of a map apart.
 - Compose your own skin under **Personalization → Skin → Custom skin**. Choose
   seven colours, including the three text colours, and the typefaces for
   titles, text and figures, with a live preview and contrast warnings. Timing

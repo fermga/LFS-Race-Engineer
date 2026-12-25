@@ -19,9 +19,11 @@ from contextlib import closing
 import pytest
 
 from lfs_telemetry.app import observer_server
+from lfs_telemetry.app.observer_highlights import PAIR_COLOURS
 from lfs_telemetry.app.observer_page import PAGE
 from lfs_telemetry.app.observer_server import ObserverServer, lan_addresses
 from lfs_telemetry.app_paths import data_dir
+from lfs_telemetry.telemetry.map_markers import MAP_ARROW_HEX
 from lfs_telemetry.telemetry.observer_feed import observer_state
 
 
@@ -512,10 +514,7 @@ def test_map_palette_matches_overlay_even_with_flags_pits_and_fastest_lap():
     _run_page_script(
         r"""
 const assert = require("node:assert/strict");
-const palette = {
-  own: "#20e020", ahead: "#e0e020", behind: "#ffa000",
-  lap_ahead: "#ffffc0", lap_behind: "#d06000", unknown: "#f0f0f6"
-};
+const palette = __MAP_ARROW_HEX__;
 const legend = {dataset:{}};
 global.document = {getElementById: () => legend};
 drawLegend({session:{mode:"race"},me:{row:3}});
@@ -563,7 +562,7 @@ for (const mode of ["qualifying","practice"]) {
 drawLegend({session:{mode:"race"},me:null});
 assert.ok(!legend.innerHTML.includes("#d3a6ff"));
 assert.ok(!legend.innerHTML.includes(palette.own) && legend.innerHTML.includes(palette.unknown));
-"""
+""".replace("__MAP_ARROW_HEX__", json.dumps(MAP_ARROW_HEX))
     )
 
 
@@ -602,14 +601,14 @@ assert.ok(mapHits.marks.find(m=>m.c.plid===2).selected);
 chooseSide(race,"A",a);
 chooseSide(race,"B",d);
 drawMap(mapAt(POLL_MS/2));
-assert.deepEqual(slotColours,{A:"#6993ff",B:"#ff51d4",C:"#6de0ef",D:"#d3baff"});
+assert.deepEqual(slotColours,__PAIR_COLOURS__);
 assert.deepEqual(colours(),[slotColours.A,gold,bronze,slotColours.B]);
-assert.match(legend.innerHTML,/#6993ff.*h_driver A.*#ff51d4.*h_driver B/);
+assert.match(legend.innerHTML,new RegExp(slotColours.A+".*h_driver A.*"+slotColours.B+".*h_driver B"));
 chooseSide(race,"C",b);
 chooseSide(race,"D",c);
 drawMap(mapAt(POLL_MS/2));
 assert.deepEqual(colours(),[slotColours.A,slotColours.C,slotColours.D,slotColours.B]);
-assert.match(legend.innerHTML,/#6de0ef.*h_driver C.*#d3baff.*h_driver D/);
+assert.match(legend.innerHTML,new RegExp(slotColours.C+".*h_driver C.*"+slotColours.D+".*h_driver D"));
 chooseSide(race,"C",null);
 chooseSide(race,"D",null);
 assert.ok(mapHits.marks.find(m=>m.c.plid===2).selected);
@@ -658,7 +657,7 @@ drawMap({...race,me:{row:0},rows:[{...a,me:true},b,c,d]});
 assert.deepEqual(colours(),[MAP_COLORS.own,unknown,unknown,unknown]);
 assert.ok(!legend.innerHTML.includes(gold));
 assert.deepEqual(text,[]);
-"""
+""".replace("__PAIR_COLOURS__", json.dumps(PAIR_COLOURS))
     )
 
 

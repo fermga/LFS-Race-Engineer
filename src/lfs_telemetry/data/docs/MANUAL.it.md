@@ -1136,7 +1136,7 @@ LFS.
 
 Nell’overlay il circuito resta fisso mentre le frecce ruotano. Un quadrato
 indica che manca l’orientamento. Le frecce delle auto hanno tutte le stesse
-dimensioni e luminosità. L’auto osservata resta verde. Una **P** identifica le
+dimensioni. L’auto osservata resta verde brillante. Una **P** identifica le
 auto in corsia box. Un tempo più veloce non cambia i colori della mappa. Attiva
 il livello separato **Bandiere** per gli avvisi di bandiera blu e gialla.
 
@@ -1146,8 +1146,12 @@ dall’IA. I colori personalizzati nel gioco non modificano questa legenda.
 
 | Altra auto | Davanti a te | Dietro di te |
 | --- | --- | --- |
-| Meno di un giro di differenza | Giallo | Arancione |
-| Un giro intero o più di differenza | Giallo chiaro | Arancione scuro |
+| Meno di un giro di differenza | Verde scuro | Rosso |
+| Un giro intero o più di differenza | Giallo chiaro | Rosa |
+
+I colori intensi indicano i rivali diretti, quelli chiari le auto a un giro
+intero di distanza. I colori si distinguono anche per luminosità e restano
+riconoscibili per chi confonde rosso e verde.
 
 L’ultima riga ha la precedenza. Due auto che nello stesso giro superano il
 traguardo a un secondo di distanza restano a meno di un giro di distacco anche
@@ -1985,7 +1989,7 @@ circuito e le **Azioni**, poi torna a **Generale** per la classifica.
   **Ingegnere di pista** la tua auto resta verde anche se le assegni una scheda.
   Svuota la scheda per ripristinare il colore abituale del pilota. Le
   assegnazioni non modificano la mappa dell’overlay.
-- Per gli altri piloti, **Spettatore** usa oro per P1, argento azzurrato per P2,
+- Per gli altri piloti, **Spettatore** usa oro per P1, argento per P2,
   bronzo per P3 e bianco per gli altri. In prova e in qualifica solo i piloti
   con un giro cronometrato possono rientrare nei primi tre.
   **Ingegnere di pista** usa i

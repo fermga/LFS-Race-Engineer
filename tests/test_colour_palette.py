@@ -1,0 +1,250 @@
+"""The map arrow colours, measured with ``tools/colour_palette.py``.
+
+Arrows are read at a glance and without a label. Two colours that share
+a map have to stay apart, also for drivers who confuse red and green.
+A podium colour of the spectator map must not pass for a position colour
+of the driver's map either: the old bronze read as the orange of a car
+behind, and the old gold as the yellow of a car ahead.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+from lfs_telemetry.app.observer_highlights import HIGHLIGHT_STYLE, PAIR_COLOURS
+from lfs_telemetry.app.observer_page import PAGE
+from lfs_telemetry.appearance import SKINS
+from lfs_telemetry.telemetry.map_markers import MAP_ARROW_HEX, MAP_PODIUM_HEX
+from lfs_telemetry.telemetry.map_style import MAP_RGBA, MAP_STYLE
+
+REPO = Path(__file__).resolve().parents[1]
+RECIPE = REPO / "tools" / "palettes" / "map_arrows.json"
+# The colours the application shipped before the palette was measured.
+BEFORE = {
+    "lap_ahead": "#ffffc0",
+    "ahead": "#e0e020",
+    "own": "#20e020",
+    "behind": "#ffa000",
+    "lap_behind": "#d06000",
+    "unknown": "#f0f0f6",
+    "gold": "#ffda32",
+    "silver": "#91cfff",
+    "bronze": "#f38949",
+    "A": "#6993ff",
+    "B": "#ff51d4",
+    "C": "#6de0ef",
+    "D": "#d3baff",
+}
+
+
+@pytest.fixture(scope="module")
+def tool():
+    path = REPO / "tools" / "colour_palette.py"
+    spec = importlib.util.spec_from_file_location("colour_palette_under_test", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture(scope="module")
+def recipe(tool):
+    return tool.parse(json.loads(RECIPE.read_text(encoding="utf-8")))
+
+
+def _in_use() -> dict[str, str]:
+    return {**MAP_ARROW_HEX, **MAP_PODIUM_HEX, **PAIR_COLOURS}
+
+
+def test_the_recipe_holds_the_colours_in_use_inside_their_ranges(tool, recipe):
+    assert recipe.colours == _in_use()
+    for name, box in recipe.ranges.items():
+        assert tool.inside(recipe.colours[name], box), name
+    # The driver's own green and the white of an unranked car are not up for tuning.
+    assert set(recipe.colours) - set(recipe.ranges) == {"own", "unknown"}
+
+
+def test_the_views_of_the_recipe_are_the_three_live_maps(recipe):
+    driver, cards, podium = set(MAP_ARROW_HEX), set(PAIR_COLOURS), set(MAP_PODIUM_HEX)
+    assert set(recipe.views["driver"]) == driver
+    assert set(recipe.views["engineer"]) == driver | cards
+    assert set(recipe.views["spectator"]) == podium | cards | {"unknown"}
+    assert set(recipe.glance) == driver
+    # Every podium colour is kept apart from every position colour of the driver's map.
+    assert set(recipe.apart) == {
+        (metal, role) for metal in MAP_PODIUM_HEX for role in driver - {"unknown"}
+    }
+
+
+def test_no_two_arrow_colours_read_alike(tool, recipe):
+    totals = tool.score(recipe, _in_use())
+    assert totals["views"] >= tool.NORMAL_FLOOR
+    assert totals["apart"] >= tool.NORMAL_FLOOR
+    assert totals["views_weak"] >= tool.WEAK_TARGET
+    assert totals["glance_weak"] >= tool.WEAK_TARGET
+    # The same measure rejects what was there before, pair by pair.
+    before = tool.score(recipe, BEFORE)
+    assert before["views"] < 7 and before["apart"] < 5 and before["views_weak"] < 1
+    assert tool.distance(BEFORE["silver"], BEFORE["C"]) < 7  # P2 against a card
+    assert tool.distance(BEFORE["bronze"], BEFORE["behind"]) < 8  # P3 against a car behind
+    assert tool.distance(BEFORE["gold"], BEFORE["ahead"]) < 5  # P1 against a car ahead
+    assert tool.weak(BEFORE["own"], BEFORE["behind"]) < 3  # your car against the one behind
+
+
+def test_a_lapping_car_is_not_taken_for_your_own(tool):
+    # A pale green there sat 16.5 from the driver's green and read as the same colour.
+    assert tool.distance(MAP_ARROW_HEX["own"], MAP_ARROW_HEX["lap_ahead"]) > 22
+    assert tool.distance(MAP_ARROW_HEX["own"], MAP_ARROW_HEX["ahead"]) > 22
+    assert MAP_ARROW_HEX["own"] == BEFORE["own"] and MAP_ARROW_HEX["unknown"] == BEFORE["unknown"]
+
+
+def test_every_arrow_shows_on_the_road_of_the_map(tool, recipe):
+    background = [int(str(MAP_STYLE["background"])[i : i + 2], 16) for i in (1, 3, 5)]
+    *wash, alpha = MAP_RGBA["tarmac"]
+    road = "#" + "".join(
+        f"{round(under + (over - under) * alpha / 255):02x}"
+        for under, over in zip(background, wash, strict=True)
+    )
+    assert recipe.surface == road
+    assert recipe.floor == 3.5
+    for name, colour in _in_use().items():
+        assert tool.contrast(colour, road) >= recipe.floor, name
+
+
+def test_card_letters_stay_readable_on_their_badge_and_on_dark_panels(tool):
+    found = re.search(r"--pair-ink: (#[0-9a-f]{6});", HIGHLIGHT_STYLE)
+    assert found
+    panels = {key: skin.panel for (key, light), skin in SKINS.items() if not light}
+    assert len(panels) == 12
+    for side, colour in PAIR_COLOURS.items():
+        assert tool.contrast(colour, found.group(1)) >= 4.5, side
+        # The letters are also written on the panels of the dark skins. Darker
+        # blues and fuchsias separate better on the map and fall to 3:1 there.
+        for key, panel in panels.items():
+            now, before = tool.contrast(colour, panel), tool.contrast(BEFORE[side], panel)
+            assert now >= 4.5 or now >= 0.9 * before, (side, key)
+
+
+def test_the_page_takes_the_podium_from_the_shared_table():
+    assert f"...{json.dumps(MAP_PODIUM_HEX)}}};" in PAGE
+    assert not re.search(r'(gold|silver|bronze):\s*"#', PAGE)
+    assert "__MAP_PODIUM_HEX__" not in PAGE
+
+
+def test_known_distances(tool):
+    assert tool.distance("#000000", "#ffffff") == pytest.approx(100.0, abs=0.01)
+    assert tool.distance("#3366cc", "#3366cc") == 0.0
+    assert tool.contrast("#000000", "#ffffff") == pytest.approx(21.0)
+    # Red and green of the same lightness: far apart, yet one colour to a deuteranope.
+    assert tool.distance("#c8553d", "#5a8f3c") > 20
+    assert tool.weak("#c8553d", "#5a8f3c") < tool.WEAK_FLOOR
+    lightness, chroma, hue = tool.lch("#20e020")
+    assert tool.from_lch(lightness, chroma, hue) == "#20e020"
+    assert tool.from_lch(0.9, 0.4, 30.0) is None  # no screen shows it
+    # A hue range may pass 360: this one runs from 350 round to 40.
+    box = ((0.7, 0.9), (0.05, 0.2), (350.0, 400.0))
+    assert tool.inside(tool.from_lch(0.75, 0.10, 20.0), box)
+    assert tool.inside(tool.from_lch(0.75, 0.10, 355.0), box)
+    assert not tool.inside(tool.from_lch(0.75, 0.10, 60.0), box)
+    assert not tool.inside(tool.from_lch(0.75, 0.10, 345.0), box)
+
+
+def test_tuning_moves_a_colour_away_from_its_neighbours(tool):
+    spec = tool.parse(
+        {
+            "surface": "#101418",
+            "colours": {
+                "grass": "#20e020",
+                "sand": "#e0e020",
+                "mark": {"colour": "#80e020", "range": [[0.6, 0.9], [0.1, 0.25], [0, 360]]},
+            },
+            "views": {"map": ["grass", "sand", "mark"]},
+            "glance": ["grass", "sand", "mark"],
+        }
+    )
+    start = tool.score(spec, spec.colours)
+    tuned = tool.tune(spec, seed=5, rounds=400, restarts=2)
+    assert tuned == tool.tune(spec, seed=5, rounds=400, restarts=2)
+    assert tuned["grass"] == "#20e020" and tuned["sand"] == "#e0e020"
+    assert tool.inside(tuned["mark"], spec.ranges["mark"])
+    assert tool.contrast(tuned["mark"], spec.surface) >= spec.floor
+    result = tool.score(spec, tuned)
+    # Sand and grass cannot move, so the view keeps their distance and the mark leaves both.
+    assert start["views"] < 9 and result["views"] == pytest.approx(
+        tool.distance("#20e020", "#e0e020")
+    )
+    assert min(tool.distance(tuned["mark"], tuned[n]) for n in ("grass", "sand")) > 30
+
+
+def test_the_tool_reports_on_the_palette_of_the_map(tool, capsys):
+    assert tool.main([str(RECIPE)]) == 0
+    out = capsys.readouterr()
+    assert out.err == ""
+    assert "Closest pair in a view: 15.5" in out.out
+    assert "Closest pair kept apart across views: 15.3" in out.out
+    assert "colour-blind readers: 8.3" in out.out
+    for name, colour in _in_use().items():
+        assert re.search(rf"^  {name} +{colour} ", out.out, flags=re.MULTILINE), name
+
+
+def test_the_tool_tunes_a_file_and_prints_the_colours(tool, tmp_path, capsys):
+    palette = tmp_path / "pair.json"
+    palette.write_text(
+        json.dumps(
+            {
+                "surface": "#000000",
+                "colours": {
+                    "one": "#ffffff",
+                    "other": {"range": [[0.5, 0.9], [0.0, 0.2], [0, 360]]},
+                },
+                "views": {"all": ["one", "other"]},
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert tool.main([str(palette)]) == 1
+    assert "pass --tune to choose these colours: other" in capsys.readouterr().err
+    assert tool.main([str(palette), "--tune", "--rounds", "200"]) == 0
+    out = capsys.readouterr().out
+    tuned = json.loads(out[out.index("Tuned colours:") + len("Tuned colours:") :])
+    assert set(tuned) == {"other"} and re.fullmatch(r"#[0-9a-f]{6}", tuned["other"])
+
+
+@pytest.mark.parametrize(
+    ("content", "message"),
+    [
+        ("{", "cannot use"),
+        ('{"views": {}}', "needs a 'colours' table"),
+        ('{"colours": {"a": "#12345"}, "views": {"v": ["a"]}}', "must be a colour such as"),
+        ('{"colours": {"a": "#123456"}}', "at least one list under 'views'"),
+        ('{"colours": {"a": "#123456"}, "views": {"v": ["b"]}}', "must list colours of the file"),
+        ('{"colours": {"a": {"colour": "#123456"}}, "views": {"v": ["a"]}}', "needs a 'range'"),
+        (
+            '{"colours": {"a": {"range": [[0.9, 0.1], [0, 0.1], [0, 9]]}}, "views": {"v": ["a"]}}',
+            "starts above its end",
+        ),
+        ('{"colours": {"a": {"range": [1, 2]}}, "views": {"v": ["a"]}}', "three pairs of numbers"),
+        (
+            '{"colours": {"a": "#123456"}, "views": {"v": ["a"]}, "apart": [["a"]]}',
+            "must be a pair",
+        ),
+    ],
+)
+def test_a_palette_file_that_cannot_be_used_is_reported(tool, tmp_path, capsys, content, message):
+    palette = tmp_path / "broken.json"
+    palette.write_text(content, encoding="utf-8")
+    assert tool.main([str(palette)]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == "" and message in captured.err
+
+
+def test_a_missing_palette_file_is_reported(tool, tmp_path, capsys):
+    assert tool.main([str(tmp_path / "nowhere.json")]) == 1
+    assert "error: cannot use" in capsys.readouterr().err
