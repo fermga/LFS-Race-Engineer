@@ -26,6 +26,7 @@ from tests.test_observer_camera_access import (
     _frame,
     _request,
 )
+from tests.test_observer_server import answer_to_a_late_body
 
 _HOST = "observer-test.trycloudflare.com"
 _ORIGIN = f"https://{_HOST}"
@@ -285,6 +286,17 @@ def test_tunnel_headers_origin_prefix_and_pair_document_are_checked(invite):
         assert room.call("pair", raw)[0] == 400
     cookie = room.approve()
     assert room.call("state.json", cookie=cookie, headers={"Origin": "null"})[0] == 403
+
+
+def test_a_refused_guest_reads_the_answer_when_the_body_arrives_late(invite):
+    """The tunnel can deliver the head and the body of a request apart."""
+    room = invite()
+    head = (
+        f"POST {room.path}pair HTTP/1.1\r\nHost: {_HOST}.invalid\r\nOrigin: {_ORIGIN}\r\n"
+        "Content-Type: application/json\r\nContent-Length: 20\r\n\r\n"
+    )
+    answer = answer_to_a_late_body(room.port, head, b'{"action":"request"}')
+    assert answer.startswith(b"HTTP/1.1 403 ") and answer.endswith(b"{}")
 
 
 def test_remote_access_defaults_to_read_only_even_with_a_valid_local_camera_grant(invite):

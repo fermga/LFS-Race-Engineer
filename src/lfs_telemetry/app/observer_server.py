@@ -65,6 +65,9 @@ _CIRCUITS = {"AS", "AU", "BL", "FE", "KY", "RO", "SO", "WE"}
 _LOCAL = object()
 #: Seconds a browser may take to send its request before it is dropped.
 REQUEST_TIMEOUT_S = 10.0
+#: Longest wait, and most bytes, for the body of a request already answered.
+_LINGER_S = 1.0
+_LINGER_BYTES = 256 * 1024
 _CAMERA_TTL_S = 0.5
 _COMMAND_LIMIT = 512
 _SIGNAL_LIMIT = 64 * 1024
@@ -176,6 +179,29 @@ class _ObserverHandler(BaseHTTPRequestHandler):
         # A phone can leave Wi-Fi while a response is in flight.
         with suppress(ConnectionError):
             super().handle()
+
+    def finish(self) -> None:
+        """Let a body that nobody read come in before the connection closes.
+
+        A request can be refused on its head alone. Closing on data that is
+        still unread or on its way resets the connection, and Windows then
+        drops the answer the client had not read yet. As RFC 9112 (9.6) says,
+        end our side, read on until the client closes, and do not wait long.
+        """
+        super().finish()
+        headers = getattr(self, "headers", None)
+        if not headers or not ("Content-Length" in headers or "Transfer-Encoding" in headers):
+            return
+        deadline = time.monotonic() + _LINGER_S
+        left = _LINGER_BYTES
+        with suppress(OSError):
+            self.connection.shutdown(socket.SHUT_WR)
+            while left > 0 and (wait := deadline - time.monotonic()) > 0:
+                self.connection.settimeout(wait)
+                received = len(self.connection.recv(min(left, 65536)))
+                if not received:
+                    return
+                left -= received
 
     def _document_headers(self, status: int, body: bytes, kind: str) -> bytes:
         self.send_response(status)
