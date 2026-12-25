@@ -149,6 +149,15 @@ def is_npl(
     )
 
 
+def is_plp(plid: int) -> bytes:
+    return insim_packet(
+        ("byte", "Size", 4 // 4),
+        ("byte", "Type", ISP["ISP_PLP"]),
+        ("byte", "ReqI", 0),
+        ("byte", "PLID", plid),
+    )
+
+
 def is_pll(plid: int) -> bytes:
     return insim_packet(
         ("byte", "Size", 4 // 4),

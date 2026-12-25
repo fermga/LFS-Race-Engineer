@@ -231,8 +231,14 @@ class ShotPlanner:
 
     def select(self, current: int | None, now: float, *, immediate: bool = False) -> int | None:
         """Return at most one target. The director owns all InSim commands."""
-        if current is None or not self._options:
+        if not self._options or (current is None and not immediate):
             return None
+        if current is None:
+            # No car is on camera: the one being shown has left the track.
+            self._shot = max(self._options, key=lambda s: s.score)
+            self._since = now
+            self._hold_until = -math.inf
+            return self._shot.target
         if immediate or self._shot is None or current != self._shot.target:
             self._shot = _Shot(current, "quiet", 0)
             self._since = now
