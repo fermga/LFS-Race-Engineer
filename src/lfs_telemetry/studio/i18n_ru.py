@@ -134,6 +134,7 @@ RU: dict[str, str] = {
     "Recorded lap": "Записанный круг",
     "Theoretical line": "Теоретическая траектория",
     "Theoretical line unavailable for {track}.": "Для {track} нет теоретической траектории.",
+    "Draw a geometric estimate of the line through the circuit. It does not account for the car or the driver. Zoom the map to see where it runs on the road.": "Показывает геометрическую оценку траектории по трассе. Она не учитывает машину и пилота. Приблизьте карту, чтобы увидеть, где она проходит по полотну.",
     "Fit": "Вписать",
     "Show the entire track": "Показать всю трассу",
     (

@@ -1136,6 +1136,12 @@ nuovo clic sulla lente quando hai finito. Fino ad allora i pulsanti restano
 visibili. Dopo, né la rotellina né un clic accidentale cambiano qualcosa.
 Studio ricorda lo zoom. Con gli overlay bloccati, il livello ignora il mouse.
 
+Per vedere la traiettoria teorica sulla pista, seleziona
+**Mappa del circuito** nell’elenco dei livelli e spunta
+**Traiettoria teorica**. È la stessa stima geometrica della mappa
+dell’analisi. Non tiene conto dell’auto né del pilota. Con la mappa
+ingrandita si vede dove passa sulla pista.
+
 Tutte le mappe usano brevi linee trasversali sulla pista senza scritte accanto.
 Il traguardo è bianco, con una freccia bianca che indica il senso di marcia. Gli
 intermedi sono grigio chiaro. Sulle due mappe in diretta i segni degli intermedi

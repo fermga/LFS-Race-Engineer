@@ -1092,6 +1092,11 @@ stay in view. After that, the wheel and stray clicks change nothing.
 Studio remembers the zoom. While the overlays are locked, the layer
 ignores the mouse.
 
+To see the theoretical line on the road, select **Track map** in the list
+of layers and tick **Theoretical line**. It is the same geometric estimate as
+on the Analysis map. It does not account for the car or the driver. A closer
+map shows where it runs inside the road.
+
 All maps use short lines across the road without text beside them.
 The finish is white, with a white arrow beside it showing the direction
 of travel. All splits are light grey. On the two live maps, split marks require

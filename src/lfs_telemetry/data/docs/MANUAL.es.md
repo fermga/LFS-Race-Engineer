@@ -1161,6 +1161,11 @@ siguen a la vista. Después, ni la rueda ni un clic accidental cambian
 nada. Studio recuerda el zoom. Con los overlays bloqueados, la capa no
 responde al ratón.
 
+Para ver la trazada teórica sobre la pista, selecciona **Mapa del circuito**
+en la lista de capas y marca **Trazada teórica**. Es la misma estimación
+geométrica del mapa de Análisis. No tiene en cuenta el coche ni al piloto.
+Con el mapa acercado se ve por dónde pasa dentro de la pista.
+
 Todos los mapas usan líneas transversales sin rótulos. La meta es
 blanca y una flecha junto a ella indica el sentido de marcha. Todos los
 parciales son de color gris claro. En los dos mapas en directo solo se

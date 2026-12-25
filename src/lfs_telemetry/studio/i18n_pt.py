@@ -86,6 +86,7 @@ PT: dict[str, str] = {
     "Recorded lap": "Volta gravada",
     "Theoretical line": "Trajetória teórica",
     "Theoretical line unavailable for {track}.": "Trajetória teórica indisponível para {track}.",
+    "Draw a geometric estimate of the line through the circuit. It does not account for the car or the driver. Zoom the map to see where it runs on the road.": "Desenha uma estimativa geométrica da trajetória no circuito. Não tem em conta o carro nem o piloto. Aproxime o mapa para ver por onde passa na pista.",
     "Fit": "Ajustar",
     "Show the entire track": "Ver o circuito completo",
     "Solid lines are the selected laps. In lap colours, the highlighted lap sits on top. The white dashed line is a geometric estimate for the circuit. It does not account for the car or the driver. Time colours show the local change per 100 m. Zoom with the wheel or the + and − buttons. Drag to pan. Double-click to fit the track.": "As linhas contínuas mostram as voltas selecionadas. Com as cores por volta, a volta escolhida fica em primeiro plano. A linha branca tracejada é uma estimativa geométrica independente do carro e do piloto. As cores por tempo indicam a variação local por cada 100 m. Use a roda do rato ou os botões + e − para ajustar o zoom. Arraste o mapa para o mover. Faça duplo clique para ver todo o circuito.",

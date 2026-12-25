@@ -1136,6 +1136,11 @@ botões ficam à vista. Depois, nem a roda nem um clique acidental alteram nada.
 O Studio memoriza o zoom. Com as camadas bloqueadas, a camada não responde ao
 rato.
 
+Para ver a trajetória teórica sobre a pista, selecione **Mapa do circuito**
+na lista de camadas e assinale **Trajetória teórica**. É a mesma estimativa
+geométrica do mapa da análise. Não tem em conta o carro nem o piloto. Com o
+mapa aproximado vê-se por onde passa na pista.
+
 Todos os mapas usam linhas transversais sem legendas. A linha da meta é branca e
 uma seta junto a ela indica o sentido da prova. As linhas dos parciais aparecem
 todas a cinzento-claro. Nos dois mapas em direto, os parciais só aparecem se a
