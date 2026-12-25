@@ -567,7 +567,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     # gives a focused error instead of a dependency tower-of-babel
     # traceback at import time.
     from lfs_telemetry.studio.app import create_app
-    from lfs_telemetry.studio.main_window import MainWindow
 
     _hold_app_mutex()
     app = create_app(sys.argv)
@@ -578,13 +577,27 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
     workspace, capture_file = selected
     log.info("workspace: %s (log file: %s)", workspace, log_path)
-    window = MainWindow(workspace)
-    window.show()
+    from lfs_telemetry.studio.startup_splash import StartupSplash
+
+    splash = StartupSplash()
+    splash.show()
+    app.processEvents()
+    try:
+        from lfs_telemetry.studio import button_sound
+        from lfs_telemetry.studio.main_window import MainWindow
+
+        window = MainWindow(workspace)
+        button_sound.install(window)
+        window.show()
+    except Exception:
+        splash.close()
+        raise
     # Only here: a window built by a test or by the self-test never looks
     # for LFS (see ``MainWindow.start_lfs_link``).
     window.start_lfs_link()
     if capture_file is not None:
         window.open_capture(capture_file)
+    splash.reveal(window)
     return app.exec()
 
 

@@ -77,6 +77,35 @@ def test_opening_the_left_hand_lap_drawer_leaves_the_right_map_and_analysis_in_p
         assert (win._center.geometry(), track.geometry()) == before
 
 
+@pytest.mark.parametrize("maximized", [False, True])
+def test_studio_full_screen_preserves_the_window_and_drawer(qapp, tmp_path, maximized):
+    with _session(qapp, tmp_path) as win:
+        if maximized:
+            win.showMaximized()
+        qapp.processEvents()
+        before = win.geometry()
+        QTest.keyClick(win, Qt.Key.Key_F11)
+        qapp.processEvents()
+        assert win.isFullScreen() and win._full_screen.isChecked()
+        assert win.menuBar().isVisible()
+        win._lap_drawer.open_action.trigger()
+        qapp.processEvents()
+        assert win._lap_drawer.isVisible()
+        QTest.keyClick(win, Qt.Key.Key_Escape)
+        assert not win._lap_drawer.isVisible()
+        assert win.isFullScreen()
+        QTest.keyClick(win, Qt.Key.Key_Escape)
+        qapp.processEvents()
+        assert not win.isFullScreen() and not win._full_screen.isChecked()
+        assert win.isMaximized() == maximized
+        assert win.geometry() == before
+        win._full_screen.trigger()
+        assert win.isFullScreen()
+        QTest.keyClick(win, Qt.Key.Key_F11)
+        qapp.processEvents()
+        assert not win.isFullScreen() and win.isMaximized() == maximized
+
+
 def test_hover_keeps_the_drawer_closed_and_click_toggles_it(qapp, tmp_path):
     with _session(qapp, tmp_path) as win:
         handle = win._lap_drawer.handle

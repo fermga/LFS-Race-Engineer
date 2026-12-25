@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (
 
 from ... import app_paths, user_dirs
 from ...lfs_paths import settings
-from .. import theme
+from .. import button_sound, startup_sound, theme
 from ..i18n import tr
 from ..lfs_link import LFS_WINDOW_TITLE
 
@@ -178,6 +178,17 @@ class PersonalizationMenu(QMenu):
             action.setData(mode)
             self._images.addAction(action)
         self._images.triggered.connect(self._select_image)
+
+        if startup_sound.winsound is not None:
+            self.addSeparator()
+            sound = self.addAction(tr("Startup sound"))
+            sound.setCheckable(True)
+            sound.setChecked(startup_sound.enabled())
+            sound.toggled.connect(startup_sound.set_enabled)
+            clicks = self.addAction(tr("Button clicks"))
+            clicks.setCheckable(True)
+            clicks.setChecked(button_sound.enabled())
+            clicks.toggled.connect(lambda checked: button_sound.set_enabled(bar.window(), checked))
 
         self._header = _Header(bar, badge).image
         self._show_image(str(settings().value(_IMAGE_KEY, "lfs")))

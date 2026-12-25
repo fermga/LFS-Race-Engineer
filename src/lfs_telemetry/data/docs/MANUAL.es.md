@@ -209,6 +209,7 @@ del anfitrión.
 | <kbd>Ctrl</kbd>+<kbd>L</kbd> | Abrir la lista de vueltas y situar el cursor en el buscador |
 | <kbd>Espacio</kbd> | Marcar o desmarcar la vuelta actual con la lista activa |
 | <kbd>Esc</kbd> | Cerrar la lista emergente |
+| <kbd>F11</kbd> | **Ver → Pantalla completa** · Alternar entre pantalla completa y la vista anterior. <kbd>Esc</kbd> también permite salir si ningún menú, panel o diálogo usa esa tecla. |
 | <kbd>F5</kbd> | **Archivo → Actualizar capturas** |
 | <kbd>Ctrl</kbd>+<kbd>Q</kbd> | **Archivo → Salir** |
 | <kbd>F1</kbd> | **Ayuda → Guía de canales…** |
@@ -2556,6 +2557,14 @@ imagen en la barra de menús. Usa un archivo PNG, JPG o WebP de hasta 8 MB
 y 25 megapíxeles. Studio guarda una copia reducida en tu perfil local.
 Al cambiar de skin se conserva la imagen. Selecciona **Sin imagen** para
 ocultarla o **Live for Speed** para recuperar el logotipo original.
+
+En Windows, Studio reproduce un sonido breve al iniciarse. Para silenciarlo,
+desmarca **Personalización → Sonido de inicio**.
+
+En Windows, activa **Personalización → Clic en botones** para oír un clic
+al pulsar botones y opciones de menú de Studio. El Observador tiene su propio
+control **Clic en botones** en la cabecera, junto a **Pantalla completa**.
+Ambas opciones vienen desactivadas. Cada navegador recuerda su elección.
 
 ### 14.4. Configurar LFS…
 
