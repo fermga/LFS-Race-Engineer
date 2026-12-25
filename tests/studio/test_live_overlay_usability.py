@@ -542,7 +542,8 @@ def test_size_given_by_the_user_is_remembered(qapp):
 def test_ticked_modules_and_their_settings_come_back(make_tab):
     tab = make_tab()
     assert not any(cb.isChecked() for cb in tab._checkboxes.values()), "nothing on a first start"
-    for mid in ("radar", "gear", "rpm", "delta", "gmeter"):
+    chosen = {"radar", "gear", "rpm", "rpm_dial", "speed_dial", "delta", "gmeter"}
+    for mid in chosen:
         tab._checkboxes[mid].setChecked(True)
     tab._radar_scale.setValue(45.0)
     tab._red_m.setValue(3.0)
@@ -550,13 +551,14 @@ def test_ticked_modules_and_their_settings_come_back(make_tab):
     tab._white_m.setValue(20.0)
     tab._delta_scale.setValue(1500)
     tab._rpm_redline.setValue(9500)
+    tab._speed_scale.setValue(250)
     tab._g_full_scale.setValue(1.5)
     tab._opacity_spins["gear"].setValue(60)
     tab.shutdown()  # Studio closes: the modules close, nothing is unticked
 
     again = make_tab()
     ticked = {mid for mid, cb in again._checkboxes.items() if cb.isChecked()}
-    assert ticked == {"radar", "gear", "rpm", "delta", "gmeter"}
+    assert ticked == chosen
     for mid in ticked:
         assert again._widgets[mid].isVisible()
     assert again._widgets["speed"] is None
@@ -569,6 +571,7 @@ def test_ticked_modules_and_their_settings_come_back(make_tab):
     )
     assert again._delta_scale.value() == 1500
     assert again._rpm_redline.value() == 9500
+    assert again._speed_scale.value() == 250
     assert again._g_full_scale.value() == 1.5
     assert again._opacity_spins["gear"].value() == 60
 
@@ -577,9 +580,16 @@ def test_ticked_modules_and_their_settings_come_back(make_tab):
     assert radar._radar_scale_m == 45.0
     assert (radar._red_m, radar._yellow_m, radar._white_m) == (3.0, 8.0, 20.0)
     assert again._widgets["delta"]._full_scale == 1500
-    assert again._widgets["rpm"]._redline == 9500
+    assert again._widgets["rpm"]._redline == again._widgets["rpm_dial"]._redline == 9500
+    assert again._widgets["speed_dial"]._full_scale_kmh == 250
     assert again._widgets["gmeter"]._full_scale_g == 1.5
     assert again._widgets["gear"].current_opacity_pct() == 60
+
+    # The two layers with a red line share it, and take a new one while on screen.
+    again._rpm_redline.setValue(7000)
+    assert again._widgets["rpm"]._redline == again._widgets["rpm_dial"]._redline == 7000
+    again._speed_scale.setValue(350)
+    assert again._widgets["speed_dial"]._full_scale_kmh == 350
 
 
 @pytest.mark.parametrize("select_all", [True, False])
@@ -890,8 +900,8 @@ def test_preview_is_separate_from_visibility_and_capture(make_tab, qapp):
         assert tab._checkboxes[mid].accessibleName() == tr("Show {layer}").format(layer=tr(label))
         assert not tab._preview._image.isNull()
         assert tab._legend.isVisible() == (mid == "grip")
-        for key, box in tab._specific.items():
-            assert box.isVisible() == (mid == key)
+        for box in tab._specific.values():
+            assert box.isVisible() == (box is tab._specific.get(mid))
         for key, reset in tab._reset_buttons.items():
             assert reset.isVisible() == (mid == key)
     tab._display_btn.click()

@@ -903,12 +903,12 @@ the controls before you go out on track.
 If you are spectating, tick **Spectator camera** to
 [control the LFS camera](#109-spectator-camera). This separate
 desktop panel works without a capture. The steps below cover the
-17 driving layers.
+19 driving layers.
 
 1. Under **Layers**, select a name to read the description and try
    settings in the **Preview with sample data**. Selecting a name
    leaves the live window as it is.
-2. Tick the box to show a layer. **Select all** enables the 17 driving
+2. Tick the box to show a layer. **Select all** enables the 19 driving
    layers. **Deselect all** hides the windows. Use **Restore selection** to
    recover your previous choice, even after restarting Studio.
 3. Press **● CAPTURE** on the top bar to receive live data. To drive
@@ -919,7 +919,7 @@ For a simple practice layout, try **Delta bar** and **Grip**. In a race
 you can add **Radar**, **Flags** and **Laps of fuel**. Studio remembers
 the ticked layers, their position, size and opacity.
 
-### 10.1. The 17 layers
+### 10.1. The 19 layers
 
 **Timing**
 
@@ -952,9 +952,11 @@ speeds you may see just the distance.
 | --- | --- |
 | **Gear** | Forward gears in white, neutral (`N`) in light blue and reverse (`R`) in yellow. |
 | **RPM bar** | Number and bar marked every 1000 rpm. At 84 % of the configured redline, one chevron appears on a yellow background. At 95 % and above, two chevrons appear on red. |
+| **Rev counter** | Round dial with a needle, numbered in thousands of rpm, and the exact figure below it. Yellow and red start at 84 % and 95 % of the configured redline, as on the **RPM bar**. |
 | **Speed** | Speed in km/h. A stationary car can give a valid reading of `0`. |
-| **Fuel %** | Fuel level with quarter-tank marks. Yellow below 15 % and red below 5 %. |
-| **Laps of fuel** | Range at your recent rate of consumption. When a finish estimate is available, the warning colour reflects the margin at the flag. The margin disappears in the pit lane. |
+| **Speedometer** | Round dial with a needle, in km/h, and the exact figure below it. Past the end of the scale the needle waits there and the figure keeps rising. |
+| **Fuel %** | Fuel level beside a fuel pump, over a strip with quarter-tank marks. Yellow below 15 % and red below 5 %. |
+| **Laps of fuel** | Beside the pump, your range at your recent rate of consumption. When a finish estimate is available, the margin at the flag appears below it, beside a chequered flag, and its colour is the warning. The margin disappears in the pit lane. |
 | **Grip** | Four percentages in the centre and three lamps on the outer side of each wheel. Section 10.5 explains the colours and symbols. |
 | **G-meter** | The dot combines longitudinal and lateral acceleration. Each ring marks half a g. The dot is green below 0.5 g, yellow from 0.5 g and orange from 1 g. If it reaches the rim, the number still shows the total. |
 
@@ -994,9 +996,10 @@ If data stop arriving for about 1.5 s, the windows dim and show
 telemetry.
 
 The windows use letters drawn for this application in the style of those
-LFS shows while you drive. In **Session info**, your three lap times use
-the digits of a stopwatch. Characters missing from these typefaces, such
-as Chinese ones, use a system font.
+LFS shows while you drive. Your three lap times in **Session info**, the
+seconds in the gap layers, the laps of fuel and the figures of the two
+dials use the digits of a stopwatch. Characters missing from these
+typefaces, such as Chinese ones, use a system font.
 
 ### 10.3. Adjusting a layer
 
@@ -1008,7 +1011,8 @@ the initial size even while the layer is hidden.
 | Layer | Setting | Default and adjustment range |
 | --- | --- | --- |
 | **Delta bar** | **Full scale (±)** | 2000 ms on each side. Adjustable from 200 to 10 000 ms. |
-| **RPM bar** | **Redline** | 8000 rpm. Adjustable from 2000 to 20 000 rpm. Sets the end of the bar and the shift warnings. |
+| **RPM bar**, **Rev counter** | **Redline** | 8000 rpm. Adjustable from 2000 to 20 000 rpm. Shared by the two layers. Sets where their scales end and where yellow and red start. |
+| **Speedometer** | **Full scale** | 300 km/h. Adjustable from 100 to 500 km/h. The last value on the dial. |
 | **G-meter** | **Full scale** | 2 g at the rim. Adjustable from 0.5 to 4 g. |
 | **Pit limiter** | **Speed limit** | 80 km/h. Adjustable from 20 to 200 km/h. Match it to the session limit. This setting only changes the display. |
 | **Radar** | **Scale** | 30 m. Adjustable from 5 to 200 m. |
@@ -1060,12 +1064,13 @@ finish crossings with valid readings. Laps with refuelling, sudden level
 changes or missing readings are excluded. When only range is shown,
 yellow warns below two laps and red below one.
 
-In a fixed-lap race, **AT FINISH** estimates the surplus or shortfall at
-that rate of consumption. It uses the fuel at the last finish crossing,
-so the margin can hold steady as the range falls. A margin of `+0.9`
-means nearly a lap to spare. Zero to less than half a lap appears in
-yellow and a shortfall such as `−0.4` in red. The margin disappears once
-you are a lap down, have finished or lack reliable data.
+In a fixed-lap race, the figure beside the chequered flag estimates the
+surplus or shortfall at that rate of consumption. It uses the fuel at
+the last finish crossing, so the margin can hold steady as the range
+falls. A margin of `+0.9` means nearly a lap to spare. Zero to less than
+half a lap appears in yellow and a shortfall such as `−0.4` in red. The
+margin disappears once you are a lap down, have finished or lack
+reliable data.
 
 ### 10.7. Distinguishing rivals from traffic
 

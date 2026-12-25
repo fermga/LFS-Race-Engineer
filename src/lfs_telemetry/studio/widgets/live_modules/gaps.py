@@ -127,6 +127,7 @@ class _GapWindow(_LiveModuleWindow):
             # At walking speed the estimate can grow to four or five digits.
             base_pt=VALUE_PT * min(1.0, 3 / len(seconds)),
             unit_pt=NOTE_PT + 2,
+            clock=True,
         )
 
 

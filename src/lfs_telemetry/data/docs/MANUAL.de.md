@@ -967,14 +967,14 @@ die Bedienelemente vor der Fahrt ausprobieren.
 
 Als Zuschauer aktivierst du **Zuschauerkamera**, um die
 [LFS-Kamera zu steuern](#109-zuschauerkamera). Dieses eigene Desktopfenster
-funktioniert ohne Aufnahme. Die folgenden Schritte betreffen die 17 Ebenen
+funktioniert ohne Aufnahme. Die folgenden Schritte betreffen die 19 Ebenen
 für die Fahrt.
 
 1. Wähle unter **Ebenen** einen Namen, um die Beschreibung zu lesen und
    Einstellungen in der **Vorschau mit Beispieldaten** auszuprobieren.
    Die Namensauswahl lässt das Live-Fenster unverändert.
 2. Setze das Häkchen, um eine Ebene anzuzeigen. **Alle auswählen**
-   aktiviert alle 17 Ebenen für die Fahrt. **Alle abwählen** blendet die
+   aktiviert alle 19 Ebenen für die Fahrt. **Alle abwählen** blendet die
    Fenster aus. Mit **Auswahl wiederherstellen** bekommst du deine bisherige
    Auswahl auch nach einem Neustart von Studio zurück.
 3. Drücke oben **● AUFNEHMEN** für Live-Daten. Um ohne gespeicherte Runden
@@ -985,7 +985,7 @@ Probiere im Training zunächst **Deltabalken** und **Grip** aus. Im Rennen
 kannst du **Radar**, **Flaggen** und **Reichweite in Runden** ergänzen.
 Studio merkt sich aktivierte Ebenen, Position, Größe und Deckkraft.
 
-### 10.1. Die 17 Ebenen
+### 10.1. Die 19 Ebenen
 
 **Zeitnahme**
 
@@ -1019,9 +1019,11 @@ unter Umständen nur die Entfernung.
 | --- | --- |
 | **Gang** | Vorwärtsgänge weiß, Leerlauf (`N`) hellblau und Rückwärtsgang (`R`) gelb. |
 | **Drehzahlbalken** | Drehzahl und Balken mit Markierungen alle 1000 U/min. Ab 84 % der eingestellten Drehzahlgrenze erscheint ein Pfeil auf gelbem Grund, ab 95 % erscheinen zwei Pfeile auf rotem Grund. |
+| **Drehzahlmesser** | Rundinstrument mit Zeiger, beziffert in Tausend U/min, darunter der genaue Wert. Gelb und Rot beginnen wie im **Drehzahlbalken** bei 84 % und 95 % der eingestellten Drehzahlgrenze. |
 | **Geschwindigkeit** | Geschwindigkeit in km/h. Für ein stehendes Fahrzeug kann `0` ein gültiger Messwert sein. |
-| **Kraftstoff %** | Tankstand mit Viertelmarkierungen. Gelb unter 15 % und rot unter 5 %. |
-| **Reichweite in Runden** | Reichweite beim jüngsten Verbrauch. Bei verfügbarer Zielprognose richtet sich die Warnfarbe nach der Reserve im Ziel. In der Boxengasse verschwindet die Reserve. |
+| **Tachometer** | Rundinstrument mit Zeiger in km/h, darunter der genaue Wert. Jenseits des Skalenendes bleibt der Zeiger dort stehen und die Zahl steigt weiter. |
+| **Kraftstoff %** | Tankstand neben einer Zapfsäule, darunter ein Streifen mit Viertelmarkierungen. Gelb unter 15 % und rot unter 5 %. |
+| **Reichweite in Runden** | Neben der Zapfsäule die Reichweite beim jüngsten Verbrauch. Bei verfügbarer Zielprognose steht darunter neben einer Zielflagge die Reserve im Ziel. Ihre Farbe ist die Warnung. In der Boxengasse verschwindet die Reserve. |
 | **Grip** | Vier Prozentwerte in der Mitte und drei Leuchten außen an jedem Rad. Abschnitt 10.5 erklärt Farben und Symbole. |
 | **G-Messer** | Der Punkt kombiniert Längs- und Querbeschleunigung. Jeder Ring markiert ein halbes g. Unter 0,5 g ist der Punkt grün, ab 0,5 g gelb und ab 1 g orange. Am Rand zeigt die Zahl weiterhin den Gesamtwert. |
 
@@ -1061,9 +1063,11 @@ Bleiben Daten für etwa 1,5 s aus, dunkeln die Fenster ab und zeigen
 **KEINE DATEN**. Prüfe, ob die Aufnahme läuft und LFS Telemetrie sendet.
 
 Die Fenster verwenden Buchstaben, die für diese Anwendung im Stil der
-LFS-Anzeigen während der Fahrt gezeichnet wurden. In **Sitzungsinfo** stehen
-deine drei Rundenzeiten in den Ziffern einer Stoppuhr. Zeichen, die in diesen
-Schriften fehlen, etwa chinesische, erscheinen in einer Systemschrift.
+LFS-Anzeigen während der Fahrt gezeichnet wurden. Deine drei Rundenzeiten
+in **Sitzungsinfo**, die Sekunden der Abstandsebenen, die Reichweite in
+Runden und die Werte der beiden Rundinstrumente erscheinen in den Ziffern
+einer Stoppuhr. Zeichen, die in diesen Schriften fehlen, etwa chinesische,
+erscheinen in einer Systemschrift.
 
 ### 10.3. Eine Ebene anpassen
 
@@ -1076,7 +1080,8 @@ die ursprüngliche Größe wieder her.
 | Ebene | Einstellung | Vorgabe und Einstellbereich |
 | --- | --- | --- |
 | **Deltabalken** | **Skalenendwert (±)** | 2000 ms je Seite. Einstellbar von 200 bis 10 000 ms. |
-| **Drehzahlbalken** | **Drehzahlgrenze** | 8000 U/min. Einstellbar von 2000 bis 20 000 U/min. Bestimmt Balkenende und Schalthinweise. |
+| **Drehzahlbalken**, **Drehzahlmesser** | **Drehzahlgrenze** | 8000 U/min. Einstellbar von 2000 bis 20 000 U/min. Gilt für beide Ebenen. Bestimmt, wo ihre Skalen enden und wo Gelb und Rot beginnen. |
+| **Tachometer** | **Skalenendwert** | 300 km/h. Einstellbar von 100 bis 500 km/h. Der letzte Wert auf dem Rundinstrument. |
 | **G-Messer** | **Skalenendwert** | 2 g am Rand. Einstellbar von 0,5 bis 4 g. |
 | **Boxenlimiter** | **Tempolimit** | 80 km/h. Einstellbar von 20 bis 200 km/h. Stelle das Limit der Sitzung ein. Die Einstellung ändert nur die Anzeige. |
 | **Radar** | **Skalierung** | 30 m. Einstellbar von 5 bis 200 m. |
@@ -1129,13 +1134,13 @@ Messwerten. Runden mit Nachtanken, sprunghaften Tankstandsänderungen oder
 fehlenden Werten entfallen. Bei alleiniger Reichweitenanzeige warnt Gelb
 unter zwei Runden, Rot unter einer Runde.
 
-In Rennen mit fester Rundenzahl schätzt **IM ZIEL** den Überschuss oder
-Fehlbetrag bei diesem Verbrauch. Grundlage ist der Tankstand bei der
-letzten Zieldurchfahrt. Die Reserve kann also trotz sinkender Reichweite
-gleich bleiben. `+0.9` bedeutet fast eine Runde Reserve. Null bis knapp
-eine halbe Runde erscheint gelb, ein Fehlbetrag wie `−0.4` rot. Die Reserve
-verschwindet, sobald du eine Runde zurückliegst, im Ziel bist oder
-zuverlässige Daten fehlen.
+In Rennen mit fester Rundenzahl schätzt die Zahl neben der Zielflagge den
+Überschuss oder Fehlbetrag bei diesem Verbrauch. Grundlage ist der
+Tankstand bei der letzten Zieldurchfahrt. Die Reserve kann also trotz
+sinkender Reichweite gleich bleiben. `+0.9` bedeutet fast eine Runde
+Reserve. Null bis knapp eine halbe Runde erscheint gelb, ein Fehlbetrag
+wie `−0.4` rot. Die Reserve verschwindet, sobald du eine Runde
+zurückliegst, im Ziel bist oder zuverlässige Daten fehlen.
 
 ### 10.7. Direkte Gegner und Verkehr unterscheiden
 

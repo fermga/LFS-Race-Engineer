@@ -960,13 +960,13 @@ sekmesini açın. Piste çıkmadan önce kontrolleri deneyebilirsiniz.
 Seyirci olarak izliyorsanız
 [LFS kamerasını kontrol etmek](#109-seyirci-kamerası) için
 **Seyirci kamerası** kutusunu işaretleyin. Bu ayrı masaüstü paneli kayıt
-olmadan çalışır. Aşağıdaki adımlar 17 sürüş katmanını kapsar.
+olmadan çalışır. Aşağıdaki adımlar 19 sürüş katmanını kapsar.
 
 1. **Katmanlar** altında bir ad seçerek açıklamasını okuyun ve ayarları
    **Örnek verilerle önizleme** alanında deneyin. Bir ad seçmek canlı
    pencereyi değiştirmez.
 2. Bir katmanı göstermek için kutusunu işaretleyin.
-   **Tümünü seç** düğmesi 17 sürüş katmanını etkinleştirir.
+   **Tümünü seç** düğmesi 19 sürüş katmanını etkinleştirir.
    **Tümünün seçimini kaldır** düğmesi pencereleri gizler. Önceki seçiminizi,
    Studio’yu yeniden başlattıktan sonra bile, **Seçimi geri yükle** düğmesiyle
    geri getirebilirsiniz.
@@ -979,7 +979,7 @@ katmanlarını deneyin. Yarışta bunlara **Radar**, **Bayraklar** ve
 **Tur cinsinden yakıt** katmanlarını ekleyebilirsiniz. Studio; işaretli
 katmanları ve bunların konumunu, boyutunu ve opaklığını hatırlar.
 
-### 10.1. 17 katman
+### 10.1. 19 katman
 
 **Zamanlama**
 
@@ -1011,9 +1011,11 @@ hızlarda yalnızca mesafeyi görebilirsiniz.
 | --- | --- |
 | **Vites** | İleri vitesler beyaz, boş vites (`N`) açık mavi ve geri vites (`R`) sarı renkte gösterilir. |
 | **Devir çubuğu** | Sayı ve 1000 rpm aralıklarla işaretlenmiş çubuk. Ayarlanan kırmızı çizginin %84’ünde sarı arka plan üzerinde bir ok işareti belirir. %95 ve üzerinde kırmızı arka plan üzerinde iki ok işareti belirir. |
+| **Devir saati** | Bin rpm cinsinden numaralandırılmış, ibreli yuvarlak kadran ve altında tam değer. Sarı ve kırmızı, **Devir çubuğu** katmanındaki gibi ayarlanan kırmızı çizginin %84’ünde ve %95’inde başlar. |
 | **Hız** | Hız, km/h cinsinden. Duran bir araç geçerli bir `0` okuması verebilir. |
-| **Yakıt %** | Çeyrek depo işaretleriyle yakıt seviyesi. %15’in altında sarı, %5’in altında kırmızıdır. |
-| **Tur cinsinden yakıt** | Son tüketim hızınıza göre menzil. Bitiş tahmini mevcutsa uyarı rengi damalı bayraktaki yakıt payını yansıtır. Bu pay pit yolunda kaybolur. |
+| **Hız göstergesi** | km/h cinsinden, ibreli yuvarlak kadran ve altında tam değer. Ölçeğin sonu aşılırsa ibre orada kalır, sayı artmaya devam eder. |
+| **Yakıt %** | Pompa simgesinin yanında yakıt seviyesi, altında çeyrek depo işaretli bir şerit. %15’in altında sarı, %5’in altında kırmızıdır. |
+| **Tur cinsinden yakıt** | Pompa simgesinin yanında, son tüketim hızınıza göre menzil. Bitiş tahmini mevcutsa bitişteki yakıt payı altta, damalı bayrağın yanında görünür ve rengi uyarı görevi görür. Bu pay pit yolunda kaybolur. |
 | **Tutuş** | Ortada dört yüzde değeri ve her tekerleğin dış tarafında üç ışık. Renkler ve simgeler bölüm 10.5’te açıklanır. |
 | **G ölçer** | Nokta, boyuna ve yanal ivmeyi birleştirir. Halkalar yarım g aralıklıdır. Nokta 0,5 g’nin altında yeşil, 0,5 g’den itibaren sarı ve 1 g’den itibaren turuncudur. Kenara ulaşsa bile sayı toplamı göstermeye devam eder. |
 
@@ -1053,10 +1055,12 @@ Veri yaklaşık 1,5 s boyunca gelmezse pencereler soluklaşır ve **VERİ YOK**
 yazısını gösterir. Kaydın çalıştığını ve LFS’nin telemetri gönderdiğini
 kontrol edin.
 
-Pencereler, LFS’nin sürüş sırasında gösterdiği harflerin tarzında bu uygulama
-için çizilmiş harfler kullanır. **Seans bilgisi** katmanında üç tur zamanınız
-kronometre rakamlarıyla yazılır. Çince karakterler gibi bu yazı tiplerinde
-bulunmayan karakterler bir sistem yazı tipiyle gösterilir.
+Pencereler, LFS’nin sürüş sırasında gösterdiği harflerin tarzında bu
+uygulama için çizilmiş harfler kullanır. **Seans bilgisi** katmanındaki üç
+tur zamanınız, fark katmanlarındaki saniyeler, tur cinsinden yakıt ve iki
+kadrandaki sayılar kronometre rakamlarıyla yazılır. Çince karakterler gibi
+bu yazı tiplerinde bulunmayan karakterler bir sistem yazı tipiyle
+gösterilir.
 
 ### 10.3. Bir katmanı ayarlama
 
@@ -1068,7 +1072,8 @@ katman gizliyken bile başlangıçtaki boyutu geri yükler.
 | Katman | Ayar | Varsayılan değer ve ayar aralığı |
 | --- | --- | --- |
 | **Delta çubuğu** | **Tam ölçek (±)** | Her iki yanda 2000 ms. 200 ile 10 000 ms arasında ayarlanabilir. |
-| **Devir çubuğu** | **Kırmızı çizgi** | 8000 rpm. 2000 ile 20 000 rpm arasında ayarlanabilir. Çubuğun bitiş noktasını ve vites değiştirme uyarılarını belirler. |
+| **Devir çubuğu**, **Devir saati** | **Kırmızı çizgi** | 8000 rpm. 2000 ile 20 000 rpm arasında ayarlanabilir. İki katman için ortaktır. Ölçeklerinin nerede bittiğini ve sarı ile kırmızının nerede başladığını belirler. |
+| **Hız göstergesi** | **Tam ölçek** | 300 km/h. 100 ile 500 km/h arasında ayarlanabilir. Kadrandaki son değerdir. |
 | **G ölçer** | **Tam ölçek** | Kenarda 2 g. 0,5 ile 4 g arasında ayarlanabilir. |
 | **Pit hız sınırlayıcı** | **Hız sınırı** | 80 km/h. 20 ile 200 km/h arasında ayarlanabilir. Seansın hız sınırıyla eşleştirin. Bu ayar yalnızca göstergeyi değiştirir. |
 | **Radar** | **Ölçek** | 30 m. 5 ile 200 m arasında ayarlanabilir. |
@@ -1122,13 +1127,13 @@ seviyenin aniden değiştiği veya okumaların eksik olduğu turlar hesaba
 katılmaz. Yalnızca menzil gösterilirken iki turun altında sarı, bir turun
 altında kırmızı renk uyarır.
 
-Tur sayısı sabit bir yarışta **BİTİŞTE** değeri, bu tüketim hızıyla yarış
-sonunda artacak veya eksik kalacak yakıtı tahmin eder. Son bitiş çizgisi
-geçişindeki yakıtı kullandığından, menzil düşerken bu pay sabit kalabilir.
-`+0.9` değerindeki bir pay, neredeyse bir turluk yakıtın artacağı anlamına
-gelir. Sıfır ile yarım turdan az arasındaki pay sarı, `−0.4` gibi bir eksik
-ise kırmızı görünür. Size tur bindirildiğinde, yarışı bitirdiğinizde veya
-güvenilir veri olmadığında pay kaybolur.
+Tur sayısı sabit bir yarışta damalı bayrağın yanındaki değer, bu tüketim
+hızıyla yarış sonunda artacak veya eksik kalacak yakıtı tahmin eder. Son
+bitiş çizgisi geçişindeki yakıtı kullandığından, menzil düşerken bu pay
+sabit kalabilir. `+0.9` değerindeki bir pay, neredeyse bir turluk yakıtın
+artacağı anlamına gelir. Sıfır ile yarım turdan az arasındaki pay sarı,
+`−0.4` gibi bir eksik ise kırmızı görünür. Size tur bindirildiğinde, yarışı
+bitirdiğinizde veya güvenilir veri olmadığında pay kaybolur.
 
 ### 10.7. Rakipleri trafikten ayırt etme
 

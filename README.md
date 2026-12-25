@@ -70,7 +70,7 @@ snapshot updated ten times a second.
 | Area | How to use it |
 | --- | --- |
 | **Analysis** | Open any of the nine topics below. Returning from another area brings back the last topic. |
-| **Overlay** | Choose from 17 independent windows for timing, car data and race information. Preview a module, place it over LFS or mirror it in SteamVR. |
+| **Overlay** | Choose from 19 independent windows for timing, car data and race information. Preview a module, place it over LFS or mirror it in SteamVR. |
 | **Observer** | Follow public timing as a spectator or share your telemetry with a race engineer. Share one private Internet link with up to two browsers or use a trusted local network. Each browser starts read-only. |
 | **Telemetry channels** | Inspect specific signals. Two built-in views provide starting points. *Standard view* groups Pedals, Contact, Loads, Steering, Forces and Drivetrain. *Blank view* starts with one empty chart. |
 
@@ -361,7 +361,7 @@ application in the style of those LFS shows while you drive.
 | Group | Driver's guide |
 | --- | --- |
 | Timing | *Delta bar* and *Speed delta* compare your current position with your best lap in the live session. *Session info* switches between a compact view and standings. *Gap ahead* and *Gap behind* refer to the cars next to you in the standings. |
-| Car | Read gear, RPM, speed, fuel percentage, estimated laps of fuel, grip and acceleration. *Grip* shows how much of each tyre's contact patch still grips. Separate lamps signal lock-up, wheelspin and sideways sliding. Several can light together. |
+| Car | Read gear, RPM, speed, fuel percentage, estimated laps of fuel, grip and acceleration. Show RPM and speed as figures, on the round dials *Rev counter* and *Speedometer*, or both. *Grip* shows how much of each tyre's contact patch still grips. Separate lamps signal lock-up, wheelspin and sideways sliding. Several can light together. |
 | Race | *Radar* covers 360° around the car. *Track traffic* and *Track map* help you find clear track. *Flags* has two pilot lamps that light up during blue and yellow flags. *Pit limiter* stays visible while ticked. On track with the limiter off, it shows only *PIT LIMITER OFF* and the pit speed limit. In the pit lane or with the limiter on it adds your speed, the difference and a warning if you are too fast. |
 
 ### Track map and traffic

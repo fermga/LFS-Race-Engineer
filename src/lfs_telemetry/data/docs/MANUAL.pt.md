@@ -943,12 +943,12 @@ controlos e ajustar o aspeto antes de entrar em pista.
 Se estiver a assistir à sessão, selecione **Câmara de espectador** para
 [mudar a câmara do LFS](#109-câmara-de-espectador). Este painel independente
 funciona no ambiente de trabalho sem iniciar a captura. Os passos seguintes
-aplicam-se às 17 camadas de condução.
+aplicam-se às 19 camadas de condução.
 
 1. Em **Camadas**, clique no nome de uma camada para ler a descrição e testar as
    definições na **Pré-visualização com dados de exemplo**. Clicar no nome
    mantém a janela sobre o jogo no estado em que se encontra.
-2. Marque a caixa para mostrar a camada. **Marcar tudo** ativa as 17 camadas
+2. Marque a caixa para mostrar a camada. **Marcar tudo** ativa as 19 camadas
    de condução. **Desmarcar tudo** oculta as janelas. **Recuperar seleção**
    repõe a seleção anterior, mesmo depois de reiniciar o Studio.
 3. Clique em **● CAPTURAR** na barra superior para receber dados em direto. Para
@@ -960,7 +960,7 @@ Para começar com poucas janelas, experimente a **Barra do delta** e a
 e **Autonomia em voltas**. O Studio guarda as camadas selecionadas, a posição, o
 tamanho e a opacidade de cada uma.
 
-### 10.1. As 17 camadas
+### 10.1. As 19 camadas
 
 **Tempos**
 
@@ -993,9 +993,11 @@ apenas a distância.
 | --- | --- |
 | **Mudança** | Mudanças para a frente a branco, ponto morto (`N`) a azul-claro e marcha-atrás (`R`) a amarelo. |
 | **Barra de RPM** | Valor numérico e barra com marcas a cada 1000 rpm. Aos 84 % do limite configurado, aparece uma seta sobre fundo amarelo. A partir dos 95 %, aparecem duas setas sobre fundo vermelho. |
+| **Conta-rotações** | Mostrador com ponteiro, numerado em milhares de rpm, com o valor exato por baixo. O amarelo e o vermelho começam aos 84 % e aos 95 % do limite configurado, como na **Barra de RPM**. |
 | **Velocidade** | Velocidade em km/h. Com o carro parado, `0` é uma leitura válida. |
-| **Combustível %** | Nível de combustível com marcas a cada quarto do depósito. Amarelo abaixo de 15 % e vermelho abaixo de 5 %. |
-| **Autonomia em voltas** | Autonomia com base no consumo recente. Quando há uma estimativa para o fim da corrida, a cor do aviso reflete a margem à chegada. A margem fica oculta na via das boxes. |
+| **Velocímetro** | Mostrador com ponteiro em km/h, com o valor exato por baixo. Para lá do fim da escala, o ponteiro fica aí parado e o número continua a subir. |
+| **Combustível %** | Nível de combustível junto a uma bomba, sobre uma faixa com marcas a cada quarto do depósito. Amarelo abaixo de 15 % e vermelho abaixo de 5 %. |
+| **Autonomia em voltas** | Junto à bomba, a autonomia com base no consumo recente. Quando há uma estimativa para o fim da corrida, a margem à chegada aparece por baixo, junto a uma bandeira de xadrez, e a sua cor é o aviso. A margem fica oculta na via das boxes. |
 | **Aderência** | Quatro percentagens ao centro e três indicadores no lado exterior de cada roda. A secção 10.5 explica as cores e os símbolos. |
 | **Medidor G** | O ponto combina a aceleração longitudinal e a lateral. Cada anel representa meio g. O ponto é verde abaixo de 0,5 g, amarelo a partir de 0,5 g e laranja a partir de 1 g. Mesmo quando chega ao limite da escala, o valor numérico continua a indicar a aceleração total. |
 
@@ -1037,9 +1039,11 @@ esbatidas e mostram **SEM DADOS**. Verifique se a captura continua ativa e se
 o LFS está a enviar telemetria.
 
 As janelas usam letras desenhadas para esta aplicação ao estilo das que o LFS
-mostra durante a condução. Em **Informação da sessão**, os seus três tempos
-por volta usam os algarismos de um cronómetro. Os caracteres que faltam nestes
-tipos de letra, como os chineses, usam um tipo de letra do sistema.
+mostra durante a condução. Os seus três tempos por volta em **Informação da
+sessão**, os segundos das camadas de diferenças, a autonomia em voltas e os
+valores dos dois mostradores usam os algarismos de um cronómetro. Os caracteres
+que faltam nestes tipos de letra, como os chineses, usam um tipo de letra do
+sistema.
 
 ### 10.3. Ajustar uma camada
 
@@ -1051,7 +1055,8 @@ repõe o tamanho inicial mesmo com a camada oculta.
 | Camada | Definição | Valor inicial e intervalo de ajuste |
 | --- | --- | --- |
 | **Barra do delta** | **Escala máxima (±)** | 2000 ms para cada lado. Pode escolher entre 200 e 10 000 ms. |
-| **Barra de RPM** | **Limite de RPM** | 8000 rpm. Pode escolher entre 2000 e 20 000 rpm. Define o fim da barra e o momento dos avisos para subir de mudança. |
+| **Barra de RPM**, **Conta-rotações** | **Limite de RPM** | 8000 rpm. Pode escolher entre 2000 e 20 000 rpm. É o mesmo para as duas camadas. Define onde acabam as escalas e onde começam o amarelo e o vermelho. |
+| **Velocímetro** | **Escala máxima** | 300 km/h. Pode escolher entre 100 e 500 km/h. É o último valor do mostrador. |
 | **Medidor G** | **Escala máxima** | 2 g no limite exterior. Pode escolher entre 0,5 e 4 g. |
 | **Limitador das boxes** | **Limite de velocidade** | 80 km/h. Pode escolher entre 20 e 200 km/h. Ajuste o valor ao limite da sessão. Esta definição só altera a indicação. |
 | **Radar** | **Escala** | 30 m. Pode escolher entre 5 e 200 m. |
@@ -1103,13 +1108,14 @@ com reabastecimento, variações bruscas do nível ou falhas de dados. Enquanto 
 aparece a autonomia, o amarelo avisa que resta combustível para menos de duas
 voltas e o vermelho para menos de uma.
 
-Numa corrida com um número fixo de voltas, **NA META** estima quanto combustível
-sobraria ou faltaria se mantivesse esse consumo. O cálculo é feito à passagem
-pela meta com o combustível disponível nesse momento. Por isso, a margem pode
-manter-se estável enquanto a autonomia diminui. Uma margem de `+0.9` equivale a
-quase uma volta de sobra. Uma margem entre zero e menos de meia volta aparece a
-amarelo e um défice como `−0.4` a vermelho. A margem fica oculta se já tiver
-sido dobrado, tiver terminado a corrida ou faltarem dados fiáveis.
+Numa corrida com um número fixo de voltas, o valor junto à bandeira de xadrez
+estima quanto combustível sobraria ou faltaria se mantivesse esse consumo. O
+cálculo é feito à passagem pela meta com o combustível disponível nesse momento.
+Por isso, a margem pode manter-se estável enquanto a autonomia diminui. Uma
+margem de `+0.9` equivale a quase uma volta de sobra. Uma margem entre zero e
+menos de meia volta aparece a amarelo e um défice como `−0.4` a vermelho. A
+margem fica oculta se já tiver sido dobrado, tiver terminado a corrida ou
+faltarem dados fiáveis.
 
 ### 10.7. Distinguir adversários e tráfego
 

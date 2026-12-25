@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF
 from PySide6.QtGui import QColor, QPainter, QPen
 
-from ...i18n import tr, tr_noop
-from ...theme import OVERLAY_CAPTION, OVERLAY_DRIVER, OVERLAY_INK, OVERLAY_LINE, OVERLAY_TEXT
+from ...i18n import tr_noop
+from ...theme import (
+    OVERLAY_ABSENT,
+    OVERLAY_CAPTION,
+    OVERLAY_DRIVER,
+    OVERLAY_INK,
+    OVERLAY_TEXT,
+)
 from .._format import (
     NO_VALUE,
     format_fuel_laps,
@@ -18,18 +24,41 @@ from .._format import (
 )
 from ..live_data_source import snapshot_fuel_margin
 from ._base import (
+    NOTE_PT,
     PAD,
+    VALUE_PT,
     _LabeledValueWindow,
-    fit_width,
     level_color,
 )
+from ._symbols import finish_flag, fuel_pump
 
 
-class FuelPctWindow(_LabeledValueWindow):
+class _FuelWindow(_LabeledValueWindow):
+    """Figures beside a fuel pump, which says what they are without a word."""
+
+    def _paint_pump(self, p: QPainter, box: QRectF, colour: QColor) -> None:
+        pump = fuel_pump(box)
+        if self._edged():
+            p.strokePath(pump, QPen(OVERLAY_INK, max(2.0, self._px(2.4))))
+        p.fillPath(pump, colour)
+
+    def _paint_flag(self, p: QPainter, box: QRectF) -> None:
+        light, cloth = finish_flag(box)
+        if self._edged():
+            edge = QPen(OVERLAY_INK, max(2.0, self._px(2.4)))
+            p.strokePath(light, edge)
+            p.strokePath(cloth, edge)
+        else:
+            p.strokePath(cloth, QPen(OVERLAY_CAPTION, max(1.0, self._px(0.8))))
+        p.fillPath(cloth, OVERLAY_INK)
+        p.fillPath(light, OVERLAY_TEXT)
+
+
+class FuelPctWindow(_FuelWindow):
     MODULE_ID = "fuel_pct"
-    LABEL = tr_noop("FUEL")
+    TITLE = "LFS Live - FUEL"
     UNIT = "%"
-    TEMPLATE = "888"
+    TEMPLATE = "88"
     DEFAULT_SIZE = (150, 84)
 
     def _value_text(self) -> str:
@@ -39,17 +68,30 @@ class FuelPctWindow(_LabeledValueWindow):
         return level_color(fuel_pct_level(self._snap.get("view_fuel_pct")))
 
     def _paint_content(self, p: QPainter, view: tuple[str, int, str]) -> None:
-        super()._paint_content(p, view)
         text, rgba, _note = view
-        if text == NO_VALUE:
+        colour = QColor.fromRgba(rgba)
+        absent = text == NO_VALUE
+        px = self._px
+        height = self.height() - px(20)
+        pump = QRectF(px(16), height / 2 - px(13), px(28), px(34))
+        self._paint_pump(p, pump, OVERLAY_ABSENT if absent else colour)
+        self._draw_value(
+            p,
+            QRectF(px(46), px(4), self.width() - px(52), height),
+            text,
+            unit=self.UNIT,
+            template=self.TEMPLATE,
+            colour=colour,
+            base_pt=VALUE_PT + 3,
+            unit_pt=NOTE_PT + 2,
+        )
+        if absent:
             return
         # Use the displayed percentage so the scale and number change together.
         fraction = min(1.0, max(0.0, float(text) / 100))
-        px = self._px
         pad = px(PAD)
         strip = QRectF(pad, self.height() - px(12), self.width() - 2 * pad, px(5))
         p.fillRect(strip, self._inset())
-        colour = QColor.fromRgba(rgba)
         filled = QRectF(strip)
         filled.setWidth(strip.width() * fraction)
         p.fillRect(filled, OVERLAY_DRIVER if colour == OVERLAY_TEXT else colour)
@@ -59,9 +101,11 @@ class FuelPctWindow(_LabeledValueWindow):
             p.drawLine(QPointF(x, strip.top()), QPointF(x, strip.bottom()))
 
 
-class FuelLapsRemainingWindow(_LabeledValueWindow):
+class FuelLapsRemainingWindow(_FuelWindow):
+    """The laps in the tank and, in a race, those over at the chequered flag."""
+
     MODULE_ID = "fuel_laps"
-    LABEL = tr_noop("RANGE (LAPS)")
+    TITLE = "LFS Live - RANGE (LAPS)"
     TEMPLATE = "88.8"
     DEFAULT_SIZE = (170, 84)
 
@@ -75,25 +119,43 @@ class FuelLapsRemainingWindow(_LabeledValueWindow):
 
     def _paint_content(self, p: QPainter, view: tuple[str, int, str]) -> None:
         text, rgba, margin = view
-        if not margin or text == NO_VALUE:
-            super()._paint_content(p, (text, rgba, ""))
-            return
-        # Keep the amount in the tank visually distinct from the race forecast.
         px = self._px
-        split = self.width() * 0.53
-        p.setPen(QPen(OVERLAY_LINE, max(0.8, px(1))))
-        p.drawLine(QPointF(split, px(8)), QPointF(split, self.height() - px(10)))
-        for left, right, caption, value, pt, colour in (
-            (0.0, split, tr(self.LABEL), text, 26, OVERLAY_TEXT),
-            (split, self.width(), tr("AT FINISH"), margin, 21, QColor.fromRgba(rgba)),
-        ):
-            width = right - left - px(8)
-            label = QRectF(left + px(4), px(6), width, px(16))
-            area = QRectF(label.left(), label.bottom(), width, self.height() - px(30))
-            font = fit_width(self._caption_font(), caption, width)
-            centre = int(Qt.AlignmentFlag.AlignCenter)
-            self._draw_text(p, label, centre, caption, font, OVERLAY_CAPTION)
-            self._draw_text(p, area, centre, value, fit_width(self._font(pt), value, width), colour)
+        colour = QColor.fromRgba(rgba)
+        absent = text == NO_VALUE
+        if absent or not margin:
+            pump = QRectF(px(18), self.height() / 2 - px(19), px(32), px(38))
+            self._paint_pump(p, pump, OVERLAY_ABSENT if absent else colour)
+            self._draw_value(
+                p,
+                QRectF(px(52), 0, self.width() - px(58), self.height()),
+                text,
+                unit="",
+                template=self.TEMPLATE,
+                colour=colour,
+                base_pt=VALUE_PT + 3,
+                clock=True,
+            )
+            return
+        # One under the other, as the game writes its own: the amount in the
+        # tank is a fact, and the colour goes to what is left at the finish.
+        height = (self.height() - px(10)) / 2
+        for row, value, tone in ((0, text, OVERLAY_TEXT), (1, margin, colour)):
+            top = px(5) + row * height
+            sign = QRectF(px(22), top + height / 2 - px(14), px(28), px(28))
+            if row:
+                self._paint_flag(p, sign)
+            else:
+                self._paint_pump(p, sign, tone)
+            self._draw_value(
+                p,
+                QRectF(px(56), top, self.width() - px(68), height),
+                value,
+                unit="",
+                template="+88.8",
+                colour=tone,
+                base_pt=VALUE_PT - 5,
+                clock=True,
+            )
 
 
 class SpeedWindow(_LabeledValueWindow):

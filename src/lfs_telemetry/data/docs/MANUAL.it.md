@@ -944,12 +944,12 @@ comandi prima di scendere in pista.
 Se sei spettatore, spunta **Telecamera spettatore** per
 [controllare la telecamera di LFS](#109-telecamera-dello-spettatore). Questo
 pannello separato sul desktop funziona anche senza registrazione. I passaggi
-seguenti riguardano i 17 livelli per la guida.
+seguenti riguardano i 19 livelli per la guida.
 
 1. In **Livelli** seleziona un nome per leggere la descrizione e provare le
    impostazioni nell’**Anteprima con dati di esempio**. Selezionare il nome non
    modifica la finestra in diretta.
-2. Spunta la casella per mostrare un livello. **Seleziona tutto** attiva i 17
+2. Spunta la casella per mostrare un livello. **Seleziona tutto** attiva i 19
    livelli di guida. **Deseleziona tutto** nasconde le finestre. Con
    **Ripristina selezione** recuperi la selezione precedente anche dopo il
    riavvio di Studio.
@@ -962,7 +962,7 @@ Per una disposizione semplice in prova usa **Barra delta** e **Aderenza**. In
 gara puoi aggiungere **Radar**, **Bandiere** e **Autonomia in giri**. Studio
 ricorda i livelli selezionati, la loro posizione, le dimensioni e l’opacità.
 
-### 10.1. I 17 livelli
+### 10.1. I 19 livelli
 
 **Tempi**
 
@@ -994,9 +994,11 @@ velocità. A velocità molto basse potresti vedere solo la distanza.
 | --- | --- |
 | **Marcia** | Marce avanti in bianco, folle (`N`) in azzurro e retromarcia (`R`) in giallo. |
 | **Barra RPM** | Numero e barra con tacche ogni 1000 giri/min. All’84 % della zona rossa configurata compare una freccia su fondo giallo. Dal 95 % in su appaiono due frecce su fondo rosso. |
+| **Contagiri** | Quadrante con lancetta, numerato in migliaia di giri/min, con il valore esatto sotto. Il giallo e il rosso iniziano all’84 % e al 95 % della zona rossa configurata, come nella **Barra RPM**. |
 | **Velocità** | Velocità in km/h. Un’auto ferma può dare una lettura valida di `0`. |
-| **Carburante %** | Livello del carburante con tacche a ogni quarto di serbatoio. Giallo sotto il 15 % e rosso sotto il 5 %. |
-| **Autonomia in giri** | Autonomia al ritmo di consumo recente. Quando è disponibile una stima all’arrivo, il colore di avviso riflette il margine al traguardo. Il margine scompare in corsia box. |
+| **Tachimetro** | Quadrante con lancetta in km/h, con il valore esatto sotto. Oltre la fine della scala la lancetta resta ferma lì e il numero continua a salire. |
+| **Carburante %** | Livello del carburante accanto a una pompa, sopra una striscia con tacche a ogni quarto di serbatoio. Giallo sotto il 15 % e rosso sotto il 5 %. |
+| **Autonomia in giri** | Accanto alla pompa, l’autonomia al ritmo di consumo recente. Quando è disponibile una stima all’arrivo, sotto compare il margine al traguardo, accanto a una bandiera a scacchi, e il suo colore è l’avviso. Il margine scompare in corsia box. |
 | **Aderenza** | Quattro percentuali al centro e tre spie sul lato esterno di ogni ruota. La sezione 10.5 spiega i colori e i simboli. |
 | **Misuratore G** | Il punto combina accelerazione longitudinale e laterale. Ogni anello indica mezzo g. Il punto è verde sotto 0,5 g, giallo da 0,5 g e arancione da 1 g. Se raggiunge il bordo, il numero continua a indicare il totale. |
 
@@ -1037,9 +1039,10 @@ mostrano **NESSUN DATO**. Verifica che la registrazione sia in corso e che LFS
 invii la telemetria.
 
 Le finestre usano lettere disegnate per questa applicazione nello stile di
-quelle che LFS mostra durante la guida. In **Info sessione** i tuoi tre tempi
-sul giro usano le cifre di un cronometro. I caratteri che mancano in questi
-font, come quelli cinesi, usano un font di sistema.
+quelle che LFS mostra durante la guida. I tuoi tre tempi sul giro in **Info
+sessione**, i secondi dei livelli dei distacchi, l’autonomia in giri e i valori
+dei due quadranti usano le cifre di un cronometro. I caratteri che mancano in
+questi font, come quelli cinesi, usano un font di sistema.
 
 ### 10.3. Regolare un livello
 
@@ -1051,7 +1054,8 @@ dimensione iniziale anche con il livello nascosto.
 | Livello | Impostazione | Valore iniziale e intervallo |
 | --- | --- | --- |
 | **Barra delta** | **Fondo scala (±)** | 2000 ms per lato. Regolabile da 200 a 10 000 ms. |
-| **Barra RPM** | **Zona rossa** | 8000 giri/min. Regolabile da 2000 a 20 000 giri/min. Determina la fine della barra e gli avvisi di cambiata. |
+| **Barra RPM**, **Contagiri** | **Zona rossa** | 8000 giri/min. Regolabile da 2000 a 20 000 giri/min. Vale per entrambi i livelli. Determina dove finiscono le scale e dove iniziano il giallo e il rosso. |
+| **Tachimetro** | **Fondo scala** | 300 km/h. Regolabile da 100 a 500 km/h. È l’ultimo valore del quadrante. |
 | **Misuratore G** | **Fondo scala** | 2 g sul bordo. Regolabile da 0,5 a 4 g. |
 | **Limitatore box** | **Limite di velocità** | 80 km/h. Regolabile da 20 a 200 km/h. Imposta il limite della sessione. Cambia solo la visualizzazione. |
 | **Radar** | **Scala** | 30 m. Regolabile da 5 a 200 m. |
@@ -1104,13 +1108,13 @@ esclusi i giri con rifornimenti, brusche variazioni del livello o letture
 mancanti. Quando compare solo l’autonomia, il giallo avverte sotto i due giri e
 il rosso sotto un giro.
 
-In una gara con numero di giri fisso, **ALL’ARRIVO** stima l’eccedenza o la
-mancanza di carburante a quel ritmo di consumo. Usa il livello all’ultimo
-passaggio sul traguardo, quindi il margine può restare invariato anche se
-l’autonomia cala. Un margine di `+0.9` indica quasi un giro di riserva. Da zero
-a meno di mezzo giro compare in giallo e un deficit come `−0.4` in rosso. Il
-margine scompare se vieni doppiato, hai finito la gara o mancano dati
-affidabili.
+In una gara con numero di giri fisso, il numero accanto alla bandiera a scacchi
+stima l’eccedenza o la mancanza di carburante a quel ritmo di consumo. Usa il
+livello all’ultimo passaggio sul traguardo, quindi il margine può restare
+invariato anche se l’autonomia cala. Un margine di `+0.9` indica quasi un giro
+di riserva. Da zero a meno di mezzo giro compare in giallo e un deficit come
+`−0.4` in rosso. Il margine scompare se vieni doppiato, hai finito la gara o
+mancano dati affidabili.
 
 ### 10.7. Distinguere gli avversari dal traffico
 

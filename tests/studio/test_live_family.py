@@ -6,7 +6,7 @@ sizes of type, its own greys, its own reds. The driver reads them at
 means has to be the same in all of them. What is pinned here:
 
 * every colour comes from ``theme.py``, where each has one meaning;
-* one typeface, with a second face for lap times, and one scale: a module
+* one typeface, with a stopwatch for times and a few counts, and one scale: a module
   is the same picture at any size, and none can be dragged so small that it cannot be read;
 * the opacity the user sets fades the card and not the numbers;
 * a module that has never been on screen gets a place of its own;
@@ -183,9 +183,15 @@ def test_without_its_files_the_overlay_writes_with_the_font_of_studio(
 
 
 @pytest.mark.parametrize("scale", [0.6, 1.0, 2.0])
-def test_every_text_is_in_the_race_letters_and_lap_times_in_the_clock(
-    qapp, source, monkeypatch, scale
-):
+def test_every_text_is_in_the_race_letters_or_in_the_clock(qapp, source, monkeypatch, scale):
+    # Metres, percentages and the rest of the figures are in the race letters.
+    stopwatch = {
+        "session_info": {"0:23.298", "1:46.582"},
+        "gap_ahead": {"6.5"},
+        "fuel_laps": {"38.3", "+0.9"},
+        "rpm_dial": {"4100"},
+        "speed_dial": {"148"},
+    }
     drawn = set()
     draw = _base._LiveModuleWindow._draw_text
 
@@ -194,7 +200,11 @@ def test_every_text_is_in_the_race_letters_and_lap_times_in_the_clock(
         draw(self, p, rect, flags, text, font, colour)
 
     monkeypatch.setattr(_base._LiveModuleWindow, "_draw_text", observe)
-    source.feed(real_snapshot(view_speed_kmh=148.0, view_speed_ms=148 / 3.6, view_gear=5))
+    source.feed(
+        real_snapshot(
+            view_speed_kmh=148.0, view_speed_ms=148 / 3.6, view_gear=5, fuel_margin_laps=0.9
+        )
+    )
     for module_id in MODULE_IDS:
         win = _make(module_id, source)
         try:
@@ -203,8 +213,7 @@ def test_every_text_is_in_the_race_letters_and_lap_times_in_the_clock(
                 drawn.clear()
                 assert not render(win).isNull()
                 clocks = {text for text, family in drawn if family == RACE_CLOCK}
-                timed = {"0:23.298", "1:46.582"} if module_id == "session_info" else set()
-                assert clocks == timed
+                assert clocks == stopwatch.get(module_id, set()), module_id
                 assert {family for _text, family in drawn} <= {RACE_DISPLAY, RACE_CLOCK}
         finally:
             win.deleteLater()
@@ -299,6 +308,23 @@ def test_opacity_fades_the_card_and_not_what_is_drawn_on_it(qapp, source):
         assert win._edged()
         win.set_opacity_pct(85)
         assert not win._edged()
+    finally:
+        dispose(win)
+
+
+@pytest.mark.parametrize(("module_id", "pct"), [("gear", 0), ("speed_dial", 85)])
+def test_the_resize_corner_can_be_grabbed_where_there_is_no_card(source, module_id, pct):
+    """Windows gives the clicks on a clear pixel to the game."""
+    win = show(_make(module_id, source))
+    try:
+        source.feed(real_snapshot())
+        win.set_opacity_pct(pct)
+        size = _base.RESIZE_GRIP_PX
+        inner = (win.width() - size, win.height() - size)  # clear of the three strokes
+        assert _on_screen(win).pixelColor(*inner).alpha() > 0
+        assert _on_screen(win).pixelColor(inner[0] - 1, inner[1] - 1).alpha() == 0
+        win.set_locked(True)
+        assert _on_screen(win).pixelColor(*inner).alpha() == 0
     finally:
         dispose(win)
 

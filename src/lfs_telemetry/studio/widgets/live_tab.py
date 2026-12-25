@@ -66,9 +66,11 @@ from .live_modules import (
     GMeterWindow,
     PitLimiterWindow,
     RadarWindow,
+    RpmDialWindow,
     RpmWindow,
     SessionInfoWindow,
     SpeedDeltaBarWindow,
+    SpeedDialWindow,
     SpeedWindow,
     TrackMapWindow,
     TrackTrafficWindow,
@@ -101,7 +103,9 @@ _MODULES: list[tuple[str, str, _ModuleFactory]] = [
     # Car
     ("gear", tr_noop("Gear"), _factory(GearWindow)),
     ("rpm", tr_noop("RPM bar"), _factory(RpmWindow)),
+    ("rpm_dial", tr_noop("Rev counter"), _factory(RpmDialWindow)),
     ("speed", tr_noop("Speed"), _factory(SpeedWindow)),
+    ("speed_dial", tr_noop("Speedometer"), _factory(SpeedDialWindow)),
     ("fuel_pct", tr_noop("Fuel %"), _factory(FuelPctWindow)),
     ("fuel_laps", tr_noop("Laps of fuel"), _factory(FuelLapsRemainingWindow)),
     ("grip", tr_noop("Grip"), _factory(TyreRiskWindow)),
@@ -117,7 +121,20 @@ _MODULES: list[tuple[str, str, _ModuleFactory]] = [
 # The headings of the list, and the modules under each.
 _GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     (tr_noop("Timing"), ("delta", "speed_delta", "session_info", "gap_ahead", "gap_behind")),
-    (tr_noop("Car"), ("gear", "rpm", "speed", "fuel_pct", "fuel_laps", "grip", "gmeter")),
+    (
+        tr_noop("Car"),
+        (
+            "gear",
+            "rpm",
+            "rpm_dial",
+            "speed",
+            "speed_dial",
+            "fuel_pct",
+            "fuel_laps",
+            "grip",
+            "gmeter",
+        ),
+    ),
     (tr_noop("Race"), ("flags", "pit_limiter", "radar", "track_traffic", "track_map")),
 )
 
@@ -130,9 +147,19 @@ _DESCRIPTIONS: dict[str, str] = {
     "gap_behind": tr_noop("Seconds and metres to the car behind you in the standings"),
     "gear": tr_noop("The gear, as one big digit"),
     "rpm": tr_noop("Engine speed and shift warnings relative to your redline"),
+    "rpm_dial": tr_noop(
+        "Engine speed on a round dial with a needle, as in the car, and as a figure. "
+        "Yellow and red start where they do on the RPM bar."
+    ),
     "speed": tr_noop("Speed in km/h"),
+    "speed_dial": tr_noop(
+        "Speed in km/h on a round dial with a needle, as in the car, and as a figure"
+    ),
     "fuel_pct": tr_noop("Fuel left in the tank"),
-    "fuel_laps": tr_noop("Laps the fuel lasts and, in a race, the margin at the flag"),
+    "fuel_laps": tr_noop(
+        "Beside the pump, the laps the fuel lasts. In a race, beside the chequered flag, "
+        "the laps of fuel left over at the finish."
+    ),
     "grip": tr_noop("Remaining grip at each wheel. The side lights identify the type of slip."),
     "gmeter": tr_noop("Braking, acceleration and cornering, as a dot on a dial"),
     "flags": tr_noop(
@@ -163,7 +190,8 @@ _KEY_RADAR_RED = "overlay/radar/red_m"
 _KEY_RADAR_YELLOW = "overlay/radar/yellow_m"
 _KEY_RADAR_WHITE = "overlay/radar/white_m"
 _KEY_DELTA_SCALE = "overlay/delta/full_scale_ms"
-_KEY_RPM_REDLINE = "overlay/rpm/redline"
+_KEY_RPM_REDLINE = "overlay/rpm/redline"  # of the bar and of the rev counter
+_KEY_SPEED_SCALE = "overlay/speed_dial/full_scale_kmh"
 _KEY_G_SCALE = "overlay/gmeter/full_scale_g"
 _KEY_PREVIOUS_SELECTION = "overlay/previous_selection"
 
@@ -286,6 +314,18 @@ class LiveTab(QWidget):
         rpm_form.addRow(tr("Redline:"), self._rpm_redline)
         rpm_box = QGroupBox(tr("RPM"), self)
         rpm_box.setLayout(rpm_form)
+
+        # ----- Speedometer --------------------------------------------
+        self._speed_scale = QSpinBox(self)
+        self._speed_scale.setRange(100, 500)
+        self._speed_scale.setSingleStep(50)
+        self._speed_scale.setSuffix(" km/h")
+        self._speed_scale.setValue(round(_stored_number(_KEY_SPEED_SCALE, 300)))
+        speed_form = QFormLayout()
+        speed_form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
+        speed_form.addRow(tr("Full scale:"), self._speed_scale)
+        speed_box = QGroupBox(tr("Speedometer"), self)
+        speed_box.setLayout(speed_form)
 
         # ----- G-meter ------------------------------------------------
         self._g_full_scale = QDoubleSpinBox(self)
@@ -439,12 +479,14 @@ class LiveTab(QWidget):
             "radar": radar_box,
             "delta": delta_box,
             "rpm": rpm_box,
+            "rpm_dial": rpm_box,  # one red line for the two
+            "speed_dial": speed_box,
             "gmeter": gmeter_box,
             "session_info": session_box,
             "pit_limiter": pit_box,
             "track_map": map_box,
         }
-        for form in (radar_form, delta_form, rpm_form, gmeter_form, pit_form):
+        for form in (radar_form, delta_form, rpm_form, speed_form, gmeter_form, pit_form):
             form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.FieldsStayAtSizeHint)
             form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
             form.setFormAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
@@ -457,6 +499,7 @@ class LiveTab(QWidget):
         self._white_m.valueChanged.connect(self._apply_radar_config)
         self._delta_scale.valueChanged.connect(self._apply_delta_config)
         self._rpm_redline.valueChanged.connect(self._apply_rpm_config)
+        self._speed_scale.valueChanged.connect(self._apply_speed_scale)
         self._g_full_scale.valueChanged.connect(self._apply_g_config)
         self._pit_limit_kmh.valueChanged.connect(self._apply_pit_limiter_config)
         self._session_compact.toggled.connect(self._apply_session_overlay_mode)
@@ -473,6 +516,7 @@ class LiveTab(QWidget):
             self._white_m,
             self._delta_scale,
             self._rpm_redline,
+            self._speed_scale,
             self._g_full_scale,
             self._pit_limit_kmh,
             *self._opacity_spins.values(),
@@ -643,7 +687,7 @@ class LiveTab(QWidget):
         right.addWidget(self._map_legend)
         for controls in self._common.values():
             right.addWidget(controls)
-        for box in self._specific.values():
+        for box in dict.fromkeys(self._specific.values()):
             right.addWidget(box)
         self._arrange = QLabel(
             tr(
@@ -765,8 +809,8 @@ class LiveTab(QWidget):
         self._vr_position_btn.setVisible(bool(mid))
         for key, controls in self._common.items():
             controls.setVisible(key == mid)
-        for key, box in self._specific.items():
-            box.setVisible(key == mid)
+        for box in dict.fromkeys(self._specific.values()):
+            box.setVisible(box is self._specific.get(mid))
         for box in self._display_boxes:
             box.setVisible(not mid)
         self._details_scroll.verticalScrollBar().setValue(0)
@@ -996,8 +1040,10 @@ class LiveTab(QWidget):
             w.set_thresholds(red_m=red, yellow_m=yellow, white_m=white)
         elif mid == "delta" and isinstance(w, DeltaBarWindow):
             w.set_full_scale_ms(self._delta_scale.value())
-        elif mid == "rpm" and isinstance(w, RpmWindow):
+        elif isinstance(w, RpmWindow | RpmDialWindow):
             w.set_rpm_redline(self._rpm_redline.value())
+        elif isinstance(w, SpeedDialWindow):
+            w.set_full_scale_kmh(self._speed_scale.value())
         elif mid == "gmeter" and isinstance(w, GMeterWindow):
             w.set_full_scale_g(self._g_full_scale.value())
         elif mid == "pit_limiter" and isinstance(w, PitLimiterWindow):
@@ -1073,9 +1119,16 @@ class LiveTab(QWidget):
 
     def _apply_rpm_config(self) -> None:
         app_settings().setValue(_KEY_RPM_REDLINE, int(self._rpm_redline.value()))
-        w = self._widgets.get("rpm")
-        if isinstance(w, RpmWindow):
-            w.set_rpm_redline(self._rpm_redline.value())
+        for mid in ("rpm", "rpm_dial"):
+            w = self._widgets.get(mid)
+            if isinstance(w, RpmWindow | RpmDialWindow):
+                w.set_rpm_redline(self._rpm_redline.value())
+
+    def _apply_speed_scale(self) -> None:
+        app_settings().setValue(_KEY_SPEED_SCALE, int(self._speed_scale.value()))
+        w = self._widgets.get("speed_dial")
+        if isinstance(w, SpeedDialWindow):
+            w.set_full_scale_kmh(self._speed_scale.value())
 
     def _apply_g_config(self) -> None:
         app_settings().setValue(_KEY_G_SCALE, float(self._g_full_scale.value()))

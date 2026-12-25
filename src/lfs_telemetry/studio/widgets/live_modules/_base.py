@@ -625,17 +625,26 @@ class _LiveModuleWindow(QWidget):
         # At zero the frame goes with the background. Keep the resize grip
         # available while positioning an unlocked layer.
         if self._card_opacity() > 0:
-            radius = max(5.0, min(24.0, self._px(CARD_RADIUS)))
-            p.setPen(QPen(OVERLAY_BORDER, 1))
-            p.setBrush(self._surface(OVERLAY_CARD))
-            card = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-            p.drawRoundedRect(card, radius, radius)
+            self._paint_backing(p)
         if self._locked:
             return  # nothing to grab: no resize grip
-        p.setPen(QPen(OVERLAY_BORDER, 1))
         x0, y0 = self.width() - 4, self.height() - 4
+        # Windows gives the clicks on a clear pixel to the game: where there
+        # is no card, a fill nobody can see is what the mouse takes hold of.
+        hold = QColor(OVERLAY_CARD)
+        hold.setAlpha(1)
+        size = RESIZE_GRIP_PX
+        p.fillRect(self.width() - size, self.height() - size, size, size, hold)
+        p.setPen(QPen(OVERLAY_BORDER, 1))
         for d in (3, 6, 9):
             p.drawLine(x0 - d, y0, x0, y0 - d)
+
+    def _paint_backing(self, p: QPainter) -> None:
+        """The card itself, as see-through as the user set it."""
+        radius = max(5.0, min(24.0, self._px(CARD_RADIUS)))
+        p.setPen(QPen(OVERLAY_BORDER, 1))
+        p.setBrush(self._surface(OVERLAY_CARD))
+        p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
 
     # ----- Scale and type -------------------------------------------------
 
@@ -701,6 +710,7 @@ class _LiveModuleWindow(QWidget):
         colour: QColor,
         base_pt: float,
         unit_pt: float = NOTE_PT,
+        clock: bool = False,
     ) -> None:
         """A value, the biggest thing of its window, with its unit small beside it.
 
@@ -712,7 +722,7 @@ class _LiveModuleWindow(QWidget):
         absent = text == NO_VALUE
         if absent:
             unit = ""  # dashes have no unit
-        font = self._font(base_pt)
+        font = self._font(base_pt, clock=clock and not absent)
         metrics = QFontMetricsF(font)
         unit_font = self._font(unit_pt)
         unit_metrics = QFontMetricsF(unit_font)
@@ -726,11 +736,10 @@ class _LiveModuleWindow(QWidget):
         # The unit's ink can extend two pixels beyond its advance. Reserve
         # that space at both edges of the centred pair, even at minimum scale.
         overhang = 2.0
-        if unit:
-            room = max(1.0, area.width() - gap - unit_w - 2 * overhang - 1.0)
-            if room < box_w:
-                font = fit_width(font, sample, room)
-                box_w = room
+        room = max(1.0, area.width() - gap - unit_w - 2 * overhang - 1.0)
+        if room < box_w:
+            font = fit_width(font, sample, room)
+            box_w = room
         left = area.center().x() - (box_w + gap + unit_w) / 2.0
         line = QRectF(left, area.top(), box_w, area.height())
         self._draw_text(
@@ -904,6 +913,8 @@ class _LabeledValueWindow(_LiveModuleWindow):
     """A caption, one big value with its unit, and room for a second value."""
 
     LABEL: str = ""
+    #: Name of the window, for a module without a caption to take it from.
+    TITLE: str = ""
     #: Unit written small beside the value ("" when the caption says it).
     UNIT: str = ""
     #: The widest text the value takes: the digits are laid out for it.
@@ -919,7 +930,7 @@ class _LabeledValueWindow(_LiveModuleWindow):
         super().__init__(
             source,
             size=self.DEFAULT_SIZE,
-            title=f"LFS Live - {self.LABEL or self.__class__.__name__}",
+            title=self.TITLE or f"LFS Live - {self.LABEL or self.__class__.__name__}",
             opacity=opacity,
         )
 

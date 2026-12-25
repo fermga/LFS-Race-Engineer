@@ -5,10 +5,20 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- Two new overlay layers show revs and speed on round dials, like the
+  instruments of the cars. The needle turns clockwise and the exact figure is
+  below it. On **Rev counter**, yellow and red start where they do on the
+  **RPM bar** and both follow the same **Redline**. **Speedometer** goes up to
+  300 km/h and you can choose another **Full scale**.
+- **Fuel %** and **Laps of fuel** no longer carry a caption. A fuel pump says
+  what they are and, in a race, a chequered flag marks the laps of fuel left
+  over at the finish.
 - The overlay has letters of its own, drawn for this application in the style
-  of those Live for Speed shows while you drive. In **Session info**, your
-  three lap times use the digits of a stopwatch. Characters missing from
-  these typefaces, such as Chinese ones, use a system font.
+  of those Live for Speed shows while you drive. Your three lap times in
+  **Session info**, the seconds in **Gap ahead** and **Gap behind**, the laps
+  of fuel and the figures of the dials use the digits of a stopwatch.
+  Characters missing from these typefaces, such as Chinese ones, use a system
+  font.
 - **Flags** is now two pilot lamps, blue and yellow. They stay on screen while
   the layer is ticked, like every other layer, and light up while their flag
   is out. Drag the window straight into place: the floating sample is gone.

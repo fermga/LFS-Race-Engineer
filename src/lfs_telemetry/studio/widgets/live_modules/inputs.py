@@ -33,6 +33,8 @@ from ._base import (
 #: red from 7600, wherever the needle is.
 RPM_CAUTION_FROM = 0.84
 RPM_RED_FROM = 0.95
+#: The lowest red line that can be set.
+MIN_REDLINE_RPM = 2000.0
 
 
 class GearWindow(_LiveModuleWindow):
@@ -100,10 +102,10 @@ class RpmWindow(_LiveModuleWindow):
             title="LFS Live - rpm",
             opacity=opacity,
         )
-        self._redline = max(2000.0, float(redline))
+        self._redline = max(MIN_REDLINE_RPM, float(redline))
 
     def set_rpm_redline(self, rpm: float) -> None:
-        self._redline = max(2000.0, float(rpm))
+        self._redline = max(MIN_REDLINE_RPM, float(rpm))
         self._invalidate()
 
     def _build_view(self) -> tuple[str, float, str]:

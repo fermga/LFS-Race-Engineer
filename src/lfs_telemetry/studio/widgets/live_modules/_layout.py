@@ -10,7 +10,7 @@ overlay is already usable and leaves the road and the mirror free:
   grows downwards with the grid;
 * the car along the bottom: speed, gear and revs in the middle with the
   two delta bars above them, grip and G-meter to their left, fuel to
-  their right;
+  their right, and the two dials over both sides;
 * the race on the right edge: flags, pit limiter and traffic above the radar.
   The map goes beside this column, or beside the gaps on narrow screens.
 
@@ -66,6 +66,8 @@ _SLOTS: dict[str, tuple[float, _Coordinate, float, _Coordinate]] = {
     "grip": (_RIGHT, ("c", -(55 + GAP + 170 + GAP + 180 + GAP)), _BOTTOM, -MARGIN),
     "fuel_laps": (_LEFT, ("c", 55 + GAP + 260 + GAP), _BOTTOM, -MARGIN),
     "fuel_pct": (_LEFT, ("c", 55 + GAP + 260 + GAP), _BOTTOM, -(MARGIN + 84 + GAP)),
+    "speed_dial": (_RIGHT, ("c", -267), _BOTTOM, -(MARGIN + 180 + GAP)),
+    "rpm_dial": (_LEFT, ("c", 267), _BOTTOM, -(MARGIN + 180 + GAP)),
     # --- the race: right edge -------------------------------------------------
     "flags": (_RIGHT, -MARGIN, _TOP, _SIDE_TOP),
     "pit_limiter": (_RIGHT, -MARGIN, _TOP, _SIDE_TOP + 84 + GAP),

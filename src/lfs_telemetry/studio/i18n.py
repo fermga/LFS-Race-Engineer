@@ -2120,6 +2120,8 @@ _ES: dict[str, str] = {
     "No other cars on track": "Sin otros coches en pista",
     "Speed delta": "Delta de velocidad",
     "RPM bar": "Barra de RPM",
+    "Rev counter": "Cuentarrevoluciones",
+    "Speedometer": "Velocímetro",
     "Fuel %": "Combustible %",
     "Laps of fuel": "Vueltas de combustible",
     "Grip": "Agarre",
@@ -2131,9 +2133,11 @@ _ES: dict[str, str] = {
     "Seconds and metres to the car behind you in the standings": "Segundos y metros hasta el coche que va detrás de ti en la clasificación",
     "The gear, as one big digit": "La marcha, en un dígito grande",
     "Engine speed and shift warnings relative to your redline": "Revoluciones y avisos de cambio según la línea roja que elijas",
+    "Engine speed on a round dial with a needle, as in the car, and as a figure. Yellow and red start where they do on the RPM bar.": "Revoluciones en una esfera con aguja, como la del coche, y también en cifras. El amarillo y el rojo empiezan en el mismo punto que en la barra de RPM.",
     "Speed in km/h": "Velocidad en km/h",
+    "Speed in km/h on a round dial with a needle, as in the car, and as a figure": "Velocidad en km/h en una esfera con aguja, como la del coche, y también en cifras",
     "Fuel left in the tank": "Combustible que queda en el depósito",
-    "Laps the fuel lasts and, in a race, the margin at the flag": "Vueltas para las que alcanza el combustible y, en carrera, el margen en meta",
+    "Beside the pump, the laps the fuel lasts. In a race, beside the chequered flag, the laps of fuel left over at the finish.": "Junto al surtidor, las vueltas que dura el combustible. En carrera, junto a la bandera a cuadros, las vueltas de combustible que sobran en meta.",
     "Remaining grip at each wheel. The side lights identify the type of slip.": (
         "Agarre disponible en cada rueda. Los pilotos laterales indican el tipo de deslizamiento."
     ),
@@ -2285,9 +2289,6 @@ _ES: dict[str, str] = {
     "Set up layers at any time. Press Capture above for live data.": "Configura las capas cuando quieras. Pulsa Capturar para ver datos en directo.",
     # --- Overlay modules (short texts: they are drawn in small windows) ----
     "NO DATA": "SIN DATOS",
-    "FUEL": "COMBUSTIBLE",
-    "RANGE (LAPS)": "AUTONOMÍA (v)",
-    "AT FINISH": "EN META",
     "SPEED": "VELOCIDAD",
     "SPEED DELTA": "DELTA DE VELOCIDAD",
     "AHEAD": "DELANTE",
