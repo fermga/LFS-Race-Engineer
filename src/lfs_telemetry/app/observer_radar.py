@@ -46,7 +46,7 @@ RADAR_STYLE = r"""
 """
 
 RADAR_JS = r"""
-// The dial uses the same 220 px reference frame as the desktop overlay.
+// The dial uses the 220 px reference frame and the letters of the desktop overlay.
 // Right-positive x, forward-positive y and counterclockwise headings.
 const radarCarSize = __RADAR_CAR_SIZE__;
 const radarColours = ["#ff5050","#ffdc3c","#e6e6e6","#8c8c8c"];
@@ -129,7 +129,7 @@ function drawRadar(sample) {
   for (const [gap,sign] of [[sample.ahead_m,-1],[sample.behind_m,1]]) {
     if (!(gap>0)) continue;
     const label=gap>=999.5 ? decimal((gap/1000).toFixed(1))+" km" : gap+" m";
-    g.font='650 13px Oxanium, "Segoe UI", sans-serif';
+    g.font='bold 13px "Race Engineer Display", Oxanium, "Segoe UI", sans-serif';
     g.textAlign="right"; g.textBaseline="middle";
     const x=99-Math.min(51,g.measureText(label).width), y=sign*96;
     g.fillStyle=paper; g.fillText(label,108,y,51);

@@ -2,7 +2,7 @@
 
 Kept as a string in a module, not as a data file, so that it is in every
 install and in the Windows build without a packaging rule of its own. It
-uses the local Oxanium font served alongside the page. Every text
+uses the local typefaces served alongside the page. Every text
 that comes from the game (the names of the drivers) is escaped before it
 is put into the document. It asks the server that sent it for four
 timing documents. It reads ``strings.json`` when it opens, ``state.json``
@@ -92,6 +92,14 @@ PAGE = (
     font-family: Oxanium; src: url('/Oxanium.ttf') format('truetype');
     font-weight: 200 800; font-display: swap;
   }
+  @font-face {
+    font-family: "Race Engineer Display"; font-weight: 400 800; font-display: swap;
+    src: url('/RaceEngineerDisplay.ttf') format('truetype');
+  }
+  @font-face {
+    font-family: "Race Engineer Clock"; font-weight: 400 800; font-display: swap;
+    src: url('/RaceEngineerClock.ttf') format('truetype');
+  }
   :root {
     color-scheme: dark;
     --bg: #0b1119; --panel: #121c28; --tile: #1b2939; --line: #2b3c50;
@@ -104,6 +112,7 @@ PAGE = (
     --impact:#ff77d5; --wall:#ff9aaf; --object:#ffc9ee; --repair:#c09aff;
     --font: "Segoe UI", system-ui, sans-serif;
     --title-font:var(--font); --figure-font:Oxanium,var(--font); --figures:var(--figure-font);
+    --clock-font:var(--figure-font);
     --rule:#243346; --ink-on-accent:#101418; --warn:#ffdc3c;
   }
   * { box-sizing: border-box; }
@@ -603,7 +612,7 @@ PAGE = (
   .block { min-width: 0; background: var(--tile); border-radius: 5px; padding: 8px 10px; }
   .times { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 6px; }
   .fact + .fact { border-left: 1px solid var(--rule); padding-left: 10px; }
-  .fact .v { font: 650 20px/1.2 var(--figures); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .fact .v { font: 650 20px/1.2 var(--clock-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .sectors { table-layout: fixed; border-top: 1px solid var(--rule); margin-top: 6px; }
   .sectors :is(th,td) { position: static; background: none; border: 0; padding: 1px 5px;
     color: var(--dim); font-size: 13px; font-weight: 600; }
@@ -3750,6 +3759,8 @@ function customStyle(value) {
   style["--radius"] = value.radius + "px";
   style["--title-font"] = "'" + fonts.title + "',var(--font)";
   style["--figure-font"] = "'" + fonts.figures + "',Oxanium,var(--font)";
+  if (fonts.figures === "Race Engineer Display")
+    style["--clock-font"] = "'Race Engineer Clock',var(--figure-font)";
   if (fonts.text) style["--font"] = "'" + fonts.text + "','Segoe UI',system-ui,sans-serif";
   return style;
 }

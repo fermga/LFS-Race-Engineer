@@ -2564,12 +2564,14 @@ Usa las entradas de cada panel para mostrarlo u ocultarlo.
 
 ### 14.3. Personalización
 
-En **Personalización → Skin** puedes elegir entre doce diseños.
+En **Personalización → Skin** puedes elegir entre trece diseños.
 El predeterminado es **LFS Race Engineer**. También puedes elegir
 **Aurora**, **Años 90**, **Monoplaza**, **Rally**, **Esmeralda**, **Neón**,
-**Grafito**, **Carbono**, **Plano técnico**, **Voltaje** o **CESAV**.
-Con cualquier diseño puedes alternar entre **Oscuro** y **Claro**.
-Studio aplica los cambios al momento y recuerda tu elección.
+**Grafito**, **Carbono**, **Plano técnico**, **Voltaje**, **CESAV** o
+**LFS**, que lleva el negro, el azul y el dorado del logotipo del juego y
+las letras del overlay. Con cualquier diseño puedes alternar entre
+**Oscuro** y **Claro**. Studio aplica los cambios al momento y recuerda tu
+elección.
 
 El Observador adopta la skin y el modo claro u oscuro de Studio sin
 recargar la página. La imagen personalizada se queda en Studio. Los mapas
@@ -2586,7 +2588,7 @@ conservan su tono y solo ajustan su claridad.
 **Empezar de nuevo desde este diseño** recupera los colores y tipografías
 del diseño elegido. Con **Guardar archivo de skin…** y
 **Abrir archivo de skin…** puedes compartir una skin. El archivo solo
-contiene colores y nombres de tipografías. Las doce skins de serie siguen
+contiene colores y nombres de tipografías. Las trece skins de serie siguen
 disponibles. Al elegir una, o al cambiar entre **Oscuro** y **Claro**, tu
 skin a medida queda guardada para más adelante. El Observador también adopta
 tu skin a medida.

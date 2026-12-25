@@ -31,7 +31,7 @@ and restart to switch. **Shift+F1** opens the user manual in the active
 language. **F1** opens the channel guide with units and reading tips.
 
 Open [Personalization](src/lfs_telemetry/data/docs/MANUAL.en.md#143-personalization)
-to choose one of twelve Studio skins, switch between light and dark modes
+to choose one of thirteen Studio skins, switch between light and dark modes
 or replace the Live for Speed logo on the menu bar with your own image.
 Observer picks up skin and mode changes without a refresh. Your image
 stays in Studio.

@@ -2493,12 +2493,13 @@ cambia la lingua al riavvio.
 
 ### 14.3. Personalizzazione
 
-In **Personalizzazione → Tema** puoi scegliere fra dodici temi.
+In **Personalizzazione → Tema** puoi scegliere fra tredici temi.
 Il tema predefinito è **LFS Race Engineer**. Puoi anche scegliere
 **Aurora**, **Anni 90**, **Monoposto**, **Rally**, **Smeraldo**, **Neon**,
-**Grafite**, **Carbonio**, **Disegno tecnico**, **Alta tensione** o **CESAV**.
-Per ogni tema puoi passare da **Scuro** a **Chiaro** e viceversa.
-Studio applica subito le modifiche e ricorda le tue scelte.
+**Grafite**, **Carbonio**, **Disegno tecnico**, **Alta tensione**, **CESAV**
+o **LFS**, che riprende il nero, il blu e l’oro del logo del gioco e le
+lettere dell’overlay. Per ogni tema puoi passare da **Scuro** a **Chiaro** e
+viceversa. Studio applica subito le modifiche e ricorda le tue scelte.
 
 La pagina Osservatore adotta il tema e la modalità chiara o scura di
 Studio senza dover ricaricare la pagina. La tua immagine resta in Studio.
@@ -2514,7 +2515,7 @@ tempi più veloci o più lenti e degli avvisi, mantengono la tonalità e
 regolano solo la luminosità. **Ricomincia da questo tema** ripristina i
 colori e i caratteri del tema scelto. Con **Salva file del tema…** e
 **Apri file del tema…** puoi condividere un tema. Il file contiene solo
-colori e nomi di caratteri. I dodici temi integrati restano disponibili. Se
+colori e nomi di caratteri. I tredici temi integrati restano disponibili. Se
 ne scegli uno, o passi da **Scuro** a **Chiaro**, il tuo tema personalizzato
 resta salvato per dopo. Anche la pagina Osservatore adotta il tuo tema
 personalizzato.

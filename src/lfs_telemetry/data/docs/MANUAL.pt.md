@@ -2500,12 +2500,13 @@ Use a opção de cada painel para o mostrar ou ocultar.
 
 ### 14.3. Personalização
 
-Em **Personalização → Tema**, pode escolher entre doze temas.
+Em **Personalização → Tema**, pode escolher entre treze temas.
 O tema predefinido é **LFS Race Engineer**. Também pode escolher
 **Aurora**, **Anos 90**, **Monolugar**, **Rali**, **Esmeralda**, **Néon**,
-**Grafite**, **Carbono**, **Desenho técnico**, **Alta tensão** ou **CESAV**.
-Em qualquer tema pode alternar entre **Escuro** e **Claro**. O Studio
-aplica as alterações de imediato e guarda as suas escolhas.
+**Grafite**, **Carbono**, **Desenho técnico**, **Alta tensão**, **CESAV** ou
+**LFS**, que usa o preto, o azul e o dourado do logótipo do jogo e as letras
+do overlay. Em qualquer tema pode alternar entre **Escuro** e **Claro**. O
+Studio aplica as alterações de imediato e guarda as suas escolhas.
 
 O Observador adota o tema e o modo claro ou escuro do Studio sem que
 seja preciso recarregar a página. A imagem personalizada fica no Studio.
@@ -2521,7 +2522,7 @@ como as dos tempos mais rápidos ou mais lentos e dos avisos, mantêm o tom e
 só ajustam a luminosidade. **Recomeçar a partir deste tema** repõe as cores
 e os tipos de letra do tema escolhido. Com **Guardar ficheiro de tema…** e
 **Abrir ficheiro de tema…** pode partilhar um tema. O ficheiro contém apenas
-cores e nomes de tipos de letra. Os doze temas incluídos continuam
+cores e nomes de tipos de letra. Os treze temas incluídos continuam
 disponíveis. Ao escolher um, ou ao alternar entre **Escuro** e **Claro**, o
 seu tema personalizado fica guardado para mais tarde. O Observador também
 adota o seu tema personalizado.

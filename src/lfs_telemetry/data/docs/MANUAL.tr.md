@@ -2547,12 +2547,14 @@ kullanın. **Düzeni sıfırla** komutu orijinal yerleşimi geri yükler.
 
 ### 14.3. Kişiselleştirme
 
-**Kişiselleştirme → Tema** menüsünde on iki tasarım arasından seçim yapın.
+**Kişiselleştirme → Tema** menüsünde on üç tasarım arasından seçim yapın.
 Studio, **LFS Race Engineer** temasıyla başlar. Ayrıca **Aurora**,
 **90’lar**, **Tek koltuklu**, **Ralli**, **Zümrüt**, **Neon**, **Grafit**,
-**Karbon**, **Teknik çizim**, **Voltaj** veya **CESAV** temalarından birini
-de seçebilirsiniz. Her tema **Koyu mod** ve **Açık mod** seçeneklerini
-destekler. Studio değişiklikleri hemen uygular ve seçimlerinizi hatırlar.
+**Karbon**, **Teknik çizim**, **Voltaj**, **CESAV** veya **LFS** temalarından
+birini de seçebilirsiniz. **LFS** teması, oyunun logosundaki siyah, mavi ve
+altın renklerini ve overlay harflerini kullanır. Her tema **Koyu mod** ve
+**Açık mod** seçeneklerini destekler. Studio değişiklikleri hemen uygular ve
+seçimlerinizi hatırlar.
 
 Gözlemci sayfası, Studio’nun temasını ve açık veya koyu modunu sayfayı
 yenilemeye gerek kalmadan izler. Özel görüntünüz Studio’da kalır. Haritalara
@@ -2569,7 +2571,7 @@ taşıyan renkler renk tonunu korur; yalnızca açıklıkları ayarlanır.
 **Bu tasarımdan yeniden başla** düğmesi, seçilen tasarımın renklerini ve yazı
 tiplerini geri yükler. Bir temayı paylaşmak için **Tema dosyasını kaydet…**
 ve **Tema dosyası aç…** seçeneklerini kullanın. Dosya yalnızca renkleri ve
-yazı tipi adlarını içerir. On iki yerleşik tema kullanılabilir olmaya devam
+yazı tipi adlarını içerir. On üç yerleşik tema kullanılabilir olmaya devam
 eder. Bunlardan birini ya da **Koyu mod** veya **Açık mod** seçeneğini
 seçtiğinizde özel temanız daha sonra kullanılmak üzere kayıtlı kalır.
 Gözlemci sayfası özel temanızı da izler.

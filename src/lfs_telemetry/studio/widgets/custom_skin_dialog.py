@@ -37,7 +37,6 @@ from ...appearance import (
 )
 from .. import theme
 from ..i18n import tr
-from ._type import display_family
 
 # A shared skin holds seven colours and three names. Anything larger is not one.
 _MAX_FILE_BYTES = 65_536
@@ -78,7 +77,6 @@ class CustomSkinDialog(QDialog):
         self._original = theme.current_skin()
         self._colours = dict(colours)
         self._labels = _colour_labels()
-        display_family()  # The bundled typeface must be on offer too.
         layout = QVBoxLayout(self)
 
         design = QFormLayout()

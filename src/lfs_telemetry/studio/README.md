@@ -57,7 +57,7 @@ tab widget.
 
 Studio loads the saved appearance with `theme.install_studio_skin`.
 The **Personalization** menu in `widgets/personalization.py` lets the user
-choose any of the twelve designs in `skins.py` and independently switch
+choose any of the thirteen designs in `skins.py` and independently switch
 between light and dark modes. `theme.set_skin` updates the running window.
 Open Observer pages follow the selected skin and mode automatically.
 The custom menu bar image stays in Studio. Maps, video and the in-game

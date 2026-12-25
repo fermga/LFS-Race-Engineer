@@ -2386,12 +2386,13 @@ Use the panel entries to show or hide individual panels.
 
 ### 14.3. Personalization
 
-Choose from twelve designs in **Personalization → Skin**. Studio starts
+Choose from thirteen designs in **Personalization → Skin**. Studio starts
 with **LFS Race Engineer**. You can also choose **Aurora**, **90s**,
 **Single-seater**, **Rally**, **Emerald**, **Neon**, **Graphite**,
-**Carbon**, **Blueprint**, **Voltage** or **CESAV**. Each skin supports
-**Dark mode** and **Light mode**. Studio applies changes immediately
-and remembers your choices.
+**Carbon**, **Blueprint**, **Voltage**, **CESAV** or **LFS**, which has the
+black, blue and gold of the game's logo and the letters of the overlay.
+Each skin supports **Dark mode** and **Light mode**. Studio applies changes
+immediately and remembers your choices.
 
 The Observer page follows Studio’s skin and light or dark mode without
 a refresh. Your custom image stays in Studio. Maps and video stay unfiltered.
@@ -2405,7 +2406,7 @@ has little contrast. Colours with a meaning, such as faster and slower times
 or warnings, keep their hue and only adjust how light they are.
 **Start again from this design** restores the colours and typefaces of the
 chosen design. Use **Save skin file…** and **Open skin file…** to share a
-skin. The file holds only colours and typeface names. The twelve built-in
+skin. The file holds only colours and typeface names. The thirteen built-in
 skins stay available. Choosing one, or **Dark mode** or **Light mode**,
 leaves your custom skin saved for later. The Observer page follows your
 custom skin too.

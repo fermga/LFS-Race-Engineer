@@ -2522,12 +2522,14 @@ wieder her. **Sprache** wechselt die Sprache beim Neustart.
 
 ### 14.3. Personalisierung
 
-Unter **Personalisierung → Design** stehen zwölf Designs zur Auswahl.
+Unter **Personalisierung → Design** stehen dreizehn Designs zur Auswahl.
 Voreingestellt ist **LFS Race Engineer**. Du kannst auch **Polarlicht**,
 **90er-Jahre**, **Formelwagen**, **Rallye**, **Smaragd**, **Neon**,
-**Graphit**, **Carbon**, **Blaupause**, **Hochspannung** oder **CESAV**
-wählen. Bei jedem Design kannst du zwischen **Dunkel** und **Hell**
-wechseln. Studio übernimmt deine Auswahl sofort und speichert sie.
+**Graphit**, **Carbon**, **Blaupause**, **Hochspannung**, **CESAV** oder
+**LFS** wählen. **LFS** trägt das Schwarz, Blau und Gold des Spiellogos und
+die Buchstaben des Overlays. Bei jedem Design kannst du zwischen **Dunkel**
+und **Hell** wechseln. Studio übernimmt deine Auswahl sofort und speichert
+sie.
 
 Die Beobachterseite übernimmt das Design und den hellen oder dunklen Modus
 von Studio, ohne dass du die Seite neu laden musst. Dein eigenes Bild bleibt
@@ -2544,7 +2546,7 @@ langsamere Zeiten oder Warnungen, behalten ihren Farbton und passen nur ihre
 Helligkeit an. **Von diesem Design neu beginnen** stellt die Farben und
 Schriftarten des gewählten Designs wieder her. Mit
 **Design-Datei speichern…** und **Design-Datei öffnen…** kannst du ein
-Design weitergeben. Die Datei enthält nur Farben und Schriftnamen. Die zwölf
+Design weitergeben. Die Datei enthält nur Farben und Schriftnamen. Die dreizehn
 mitgelieferten Designs bleiben verfügbar. Wenn du eines davon wählst oder
 zwischen **Dunkel** und **Hell** wechselst, bleibt dein eigenes Design für
 später gespeichert. Die Beobachterseite übernimmt auch dein eigenes Design.

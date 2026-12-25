@@ -31,7 +31,7 @@ from ..studio_styles import tile_sheet
 from ._format import EMDASH
 from ._info_button import InfoButton
 from ._session_help import session_help
-from ._type import display_family, tabular_font
+from ._type import installed_family, tabular_font
 
 # A tile is never narrower than this (the longest value, "+0.800 s/vuelta",
 # fits, and four tiles fit across the tab of a window with its three panels
@@ -134,9 +134,10 @@ class KpiTile(QFrame):
         if self._level and self._level in theme.KPI_LEVEL_COLORS:
             colour = getattr(skin, self._level)
         style = "font-style: italic;" if skin.key in {"nineties", "single", "voltage"} else ""
-        family = display_family() if skin.figures == "Oxanium" else skin.figures
+        family = skin.clock if skin.race and self._key == "lap" else skin.figures
         sheet = (
-            f'color: {colour}; font-family: "{family}"; font-size: 14pt; font-weight: 600; {style}'
+            f'color: {colour}; font-family: "{installed_family(family)}"; '
+            f"font-size: 14pt; font-weight: 600; {style}"
         )
         if self._value.styleSheet() != sheet:
             self._value.setStyleSheet(sheet)

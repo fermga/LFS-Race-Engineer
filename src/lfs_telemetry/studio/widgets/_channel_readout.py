@@ -26,7 +26,7 @@ from ..theme import trace_color
 from ._analysis_values import LapReading
 from ._format import EMDASH
 from ._info_button import InfoButton
-from ._type import display_family, tabular_font
+from ._type import installed_family, tabular_font
 from .capture_bar import ElidedLabel
 
 
@@ -90,7 +90,7 @@ class ChannelReadout(QWidget):
             self._table.headerItem().setTextAlignment(
                 col, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
             )
-        self._digits = tabular_font(QFont(display_family(), 10, QFont.Weight.DemiBold))
+        self._digits = self._digit_font()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(4)
@@ -98,7 +98,20 @@ class ChannelReadout(QWidget):
         layout.addWidget(self._table)
         self.hide()
 
-        theme.on_skin_change(self._select_lap)
+        theme.on_skin_change(self._apply_skin)
+
+    @staticmethod
+    def _digit_font() -> QFont:
+        family = installed_family(theme.current_skin().digits)
+        return tabular_font(QFont(family, 10, QFont.Weight.DemiBold))
+
+    def _apply_skin(self) -> None:
+        self._digits = self._digit_font()
+        for row in self._rows:
+            for column in (1, 2):
+                row.setFont(column, self._digits)
+        self._fit_digits()
+        self._select_lap()
 
     def set_laps(self, laps: Sequence[LapTelemetry]) -> None:
         if len(laps) == len(self._laps) and all(
@@ -165,6 +178,9 @@ class ChannelReadout(QWidget):
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
+        self._fit_digits()
+
+    def _fit_digits(self) -> None:
         digits = QFontMetrics(self._digits)
         width = min(digits.horizontalAdvance("−888.888 km/h") + 16, self.width() // 3)
         self._table.setColumnWidth(1, width)

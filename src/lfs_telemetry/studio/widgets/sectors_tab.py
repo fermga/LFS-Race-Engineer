@@ -86,7 +86,7 @@ from ._format import format_finite, format_lap_time_s, format_signed_delta_s
 from ._info_button import InfoButton
 from ._session_help import session_help
 from ._tiles import TileRow
-from ._type import display_family, tabular_font
+from ._type import installed_family, tabular_font
 from .stint_tab import selection_status_html, swatch_html, with_failures
 
 LOG = logging.getLogger(__name__)
@@ -423,7 +423,7 @@ def _digits_font(font: QFont, *, bold: bool = False) -> QFont:
     """Align the clocks even as the fastest lap switches to bold."""
     weight = QFont.Weight.Bold if bold else QFont.Weight.Medium
     out = tabular_font(font, minimum=10.5, weight=weight)
-    out.setFamily(display_family())
+    out.setFamily(installed_family(theme.current_skin().digits))
     return out
 
 

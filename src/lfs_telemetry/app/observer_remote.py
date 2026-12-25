@@ -31,14 +31,15 @@ from .observer_server import (
     _HTML,
     _JSON,
     _SIGNAL_LIMIT,
+    TYPEFACES,
     ObserverServer,
     _CameraAccess,
     _command,
-    _display_font,
     _encode,
     _ObserverHandler,
     _Server,
     _unique_keys,
+    typeface,
 )
 from .observer_tunnel import EngineerTunnel
 
@@ -66,15 +67,13 @@ def _remote_page(*, engineer: bool, video: bool, audio: bool, nonce: str) -> byt
     start = '<script>\n"use strict";'
     if PAGE.count(start) != 1:
         raise ValueError("Unexpected Observer page")
-    return (
-        PAGE.replace(
-            start,
-            f'<script nonce="{nonce}">\n"use strict";\nglobalThis.LFS_REMOTE = {flags};',
-        )
-        .replace("'/Oxanium.ttf'", "'./Oxanium.ttf'")
-        .replace("<head>", '<head><link rel="icon" href="data:,">', 1)
-        .encode()
-    )
+    page = PAGE.replace(
+        start,
+        f'<script nonce="{nonce}">\n"use strict";\nglobalThis.LFS_REMOTE = {flags};',
+    ).replace("<head>", '<head><link rel="icon" href="data:,">', 1)
+    for path in TYPEFACES:  # The page is not at the root of the tunnel.
+        page = page.replace(f"'{path}'", f"'.{path}'")
+    return page.encode()
 
 
 @dataclass(frozen=True, repr=False)
@@ -637,7 +636,7 @@ class RemoteShare:
                         self._reply(403, device_notice(full), _HTML)
                 elif path == "/":
                     self._reply(200, share._source.themed_page(share._page), _HTML)
-                elif path == "/Oxanium.ttf" and (font := _display_font()):
+                elif font := typeface(path):
                     self._reply(200, font, "font/ttf")
                 elif path == "/circuit.webp":
                     image = share._source.circuit_image(share._session)

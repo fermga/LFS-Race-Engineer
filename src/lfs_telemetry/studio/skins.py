@@ -21,6 +21,7 @@ SKIN_NAMES = {
     "blueprint": tr_noop("Blueprint"),
     "voltage": tr_noop("Voltage"),
     "cesav": "CESAV",
+    "lfs": "LFS",
 }
 
 
@@ -36,4 +37,5 @@ def skin_colors(key: str, light: bool) -> tuple[str, str]:
         "neon": ("#ad7eff", "#ff80d4"),
         "graphite": (skin.trim, "#838994"),
         "blueprint": ("#215994", "#83e2ff"),
+        "lfs": ("#26b8eb", "#f3c51b"),
     }.get(key, (skin.trim, "#50565f"))

@@ -68,7 +68,7 @@ from ._driver_name import rich_name
 from ._format import format_clock_ms, format_lap_number, format_position, format_signed_delta_s
 from ._observer_controls import ModeCard, ObserverCheckBox
 from ._tiles import TileRow
-from ._type import FONT_FAMILY, display_family
+from ._type import FONT_FAMILY
 from .camera_panel import CameraPanel, StudioCamera
 from .live_data_source import shared_live_source
 from .remote_invitation import RemoteInvitation
@@ -540,9 +540,6 @@ class ObserverTab(QWidget):
         scroll.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
         outer.addWidget(scroll)
         panel = QWidget()
-        # Register the bundled face before measuring any controls, including
-        # the copy button whose width must survive its "Copied" state.
-        figures = display_family()
         face = panel.font()
         face.setFamily(FONT_FAMILY)
         panel.setFont(face)
@@ -727,7 +724,7 @@ class ObserverTab(QWidget):
         self._address.setTextFormat(Qt.TextFormat.RichText)
         self._address.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
         self._address.setOpenExternalLinks(True)
-        self._address.setStyleSheet(f"font-family:'{figures}'; font-size:15px; font-weight:600;")
+        theme.set_style(self._address, "font-family:'@digits'; font-size:15px; font-weight:600;")
         self._address.setWordWrap(True)
         links.addWidget(self._address)
         theme.on_skin_change(self._render_address)
@@ -759,10 +756,10 @@ class ObserverTab(QWidget):
         self._video_code.setTextFormat(Qt.TextFormat.PlainText)
         self._video_code.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self._video_code.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._video_code.setStyleSheet(
-            f"font-family:'{figures}'; background:palette(base); "
-            "border-radius:5px; padding:5px; "
-            "font-size:19px; font-weight:600;"
+        theme.set_style(
+            self._video_code,
+            "font-family:'@digits'; background:palette(base); "
+            "border-radius:5px; padding:5px; font-size:19px; font-weight:600;",
         )
         self._video_code.hide()
         self._video_hint = caption("")

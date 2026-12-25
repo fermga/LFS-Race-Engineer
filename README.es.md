@@ -33,7 +33,7 @@ manual en el idioma activo. **F1** abre la guía de canales con las unidades
 y las indicaciones para interpretar cada señal.
 
 En [Personalización](src/lfs_telemetry/data/docs/MANUAL.es.md#143-personalización)
-puedes elegir entre doce skins para Studio, alternar entre el modo claro
+puedes elegir entre trece skins para Studio, alternar entre el modo claro
 y el oscuro o sustituir el logotipo de Live for Speed de la barra de
 menús por tu propia imagen.
 El Observador refleja los cambios de skin y modo sin recargar la página.

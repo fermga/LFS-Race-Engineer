@@ -2623,12 +2623,14 @@ d’origine. **Langue** change la langue au redémarrage.
 
 ### 14.3. Personnalisation
 
-Dans **Personnalisation → Thème**, choisissez parmi douze thèmes.
+Dans **Personnalisation → Thème**, choisissez parmi treize thèmes.
 Le thème par défaut est **LFS Race Engineer**. Vous pouvez aussi choisir
 **Aurore boréale**, **Années 90**, **Monoplace**, **Rallye**, **Émeraude**,
-**Néon**, **Graphite**, **Carbone**, **Plan technique**, **Haute tension**
-ou **CESAV**. Chaque thème propose les modes **Sombre** et **Clair**.
-Studio applique vos choix immédiatement et les mémorise.
+**Néon**, **Graphite**, **Carbone**, **Plan technique**, **Haute tension**,
+**CESAV** ou **LFS**, qui reprend le noir, le bleu et l’or du logo du jeu
+ainsi que les lettres de l’overlay. Chaque thème propose les modes
+**Sombre** et **Clair**. Studio applique vos choix immédiatement et les
+mémorise.
 
 La page Observateur reprend le thème et le mode clair ou sombre de Studio
 sans avoir à la recharger. Votre image personnalisée reste dans Studio.
@@ -2646,7 +2648,7 @@ gardent leur teinte et n’ajustent que leur clarté. **Repartir de ce thème**
 rétablit les couleurs et les polices du thème choisi. Utilisez
 **Enregistrer le fichier de thème…** et **Ouvrir un fichier de thème…** pour
 partager un thème. Le fichier ne contient que des couleurs et des noms de
-polices. Les douze thèmes intégrés restent disponibles. En choisir un, ou
+polices. Les treize thèmes intégrés restent disponibles. En choisir un, ou
 passer de **Sombre** à **Clair**, laisse votre thème personnalisé enregistré
 pour plus tard. La page Observateur reprend aussi votre thème personnalisé.
 
