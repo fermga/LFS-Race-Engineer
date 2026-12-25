@@ -15,7 +15,7 @@ from PySide6.QtTest import QTest
 from lfs_telemetry.studio import theme
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
-from lfs_telemetry.studio.theme import KPI_LEVEL_COLORS, MAP_GAIN_COLOR, MAP_LOSS_COLOR
+from lfs_telemetry.studio.theme import MAP_GAIN_COLOR, MAP_LOSS_COLOR
 from lfs_telemetry.studio.widgets import corner_table as table_mod
 from lfs_telemetry.studio.widgets._format import EMDASH
 from lfs_telemetry.studio.widgets.corner_table import CornerTable
@@ -86,7 +86,11 @@ def test_gain_and_loss_bars_share_a_zero_and_clear_without_a_reference(table, qa
 
     def bar_pixels(row, colour):
         qapp.processEvents()
-        cell = table.visualItemRect(table.item(row, DELTA))
+        # Wider translated headers can place the last column off screen.
+        item = table.item(row, DELTA)
+        table.scrollToItem(item)
+        cell = table.visualItemRect(item)
+        assert table.viewport().rect().contains(cell)
         image = table.viewport().grab(cell).toImage()
         # Sample the track at half height, clear of the right-aligned digits.
         return [
@@ -157,7 +161,7 @@ def test_against_a_reference_every_figure_says_its_difference_and_the_time_it_co
     assert table.cell_text(1, 2) == "180 (±0)"
     lost = table.cell_text(0, DELTA)
     assert lost.startswith("+") and float(lost) > 1.0, "the time is in corner 1"
-    assert table.item(0, DELTA).foreground().color().name() == KPI_LEVEL_COLORS["bad"]
+    assert table.item(0, DELTA).foreground().color().name() == theme.current_skin().bad
     assert table.cell_text(1, DELTA) == "±0.00", "none in corner 2"
     # The column adds up to the difference between the two laps.
     parts = [
@@ -169,7 +173,7 @@ def test_against_a_reference_every_figure_says_its_difference_and_the_time_it_co
     # The other way round the corner gives time: green, with a real minus.
     table.set_laps(reference, lap)
     assert table.cell_text(0, DELTA).startswith("−")
-    assert table.item(0, DELTA).foreground().color().name() == KPI_LEVEL_COLORS["good"]
+    assert table.item(0, DELTA).foreground().color().name() == theme.current_skin().good
 
 
 def test_a_click_on_a_corner_says_which_and_the_table_is_as_tall_as_its_rows(table, monkeypatch):

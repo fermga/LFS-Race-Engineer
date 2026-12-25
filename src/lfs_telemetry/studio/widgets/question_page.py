@@ -21,7 +21,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, QSignalBlocker, Qt, QTimer, Signal
+from PySide6.QtCore import QPoint, QRect, QSignalBlocker, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QButtonGroup,
@@ -158,7 +158,8 @@ class _ChartReading(QLabel):
         # Keep room for signs, units and the second lap. Do not query or
         # rescan telemetry on resize, or move plots as the numbers change.
         metrics = self.fontMetrics()
-        span = metrics.horizontalAdvance(reading_sample(channels, comparing))
+        sample = reading_sample(channels, comparing)
+        span = metrics.horizontalAdvance(sample)
         available = max(1, width - 18)
         below = span + self._heading.minimumSize().width() + 12 > available
         if below != self._below:
@@ -172,7 +173,15 @@ class _ChartReading(QLabel):
                 self._heading.takeAt(self._slot)
                 self._heading.insertWidget(self._slot, self, 1)
         self.setWordWrap(below and span > available)
-        self.setMinimumHeight(metrics.height() * (2 if self.wordWrap() else 1))
+        # Rich text rounds each line independently. Reserve its leading and
+        # fractional pixels up front, including extra wraps on narrow screens.
+        height = max(metrics.lineSpacing(), metrics.height()) + 2
+        if self.wordWrap():
+            bounds = metrics.boundingRect(
+                QRect(0, 0, available, 16_777_215), int(Qt.TextFlag.TextWordWrap), sample
+            )
+            height = max(2 * height, bounds.height() + 4)
+        self.setMinimumHeight(height)
 
 
 class QuestionPage(QWidget):

@@ -383,6 +383,7 @@ def test_narrow_wheel_readings_use_the_full_row_before_the_cursor_moves(page, qa
         qapp.processEvents()
         assert all(wheel in reading.text() for wheel in ("FL", "FR", "RL", "RR"))
         assert reading.geometry() == before
+        assert reading.heightForWidth(reading.width()) <= reading.height()
     widget.resize(1400, 900)
     _show(widget, qapp)
     assert not reading._below
