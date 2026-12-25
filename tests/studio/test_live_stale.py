@@ -331,7 +331,7 @@ def test_every_module_has_a_visible_no_data_state(qapp, clock, module_id):
     source = LiveDataSource(clock=clock)
     win = show(factory(source, 0.85))
     if hasattr(win, "_clock"):
-        win._clock = clock  # the flashing band of the pit limiter
+        win._clock = clock  # the needles, and the lamps that flash
     try:
         assert win.is_stale, "no data before the first snapshot"
         no_data_yet = _on_screen(win)
@@ -402,7 +402,7 @@ def test_modules_show_dashes_once_the_data_are_stale(qapp, clock):
         assert windows["speed"]._value_text() == fmt.NO_VALUE
         assert windows["gear"]._build_view() == fmt.NO_VALUE
         assert windows["fuel"]._value_text() == fmt.NO_VALUE
-        assert windows["rpm"]._build_view() == (fmt.NO_VALUE, 0.0, "8000")
+        assert windows["rpm"]._build_view() == (fmt.NO_VALUE, 0, False)
         assert windows["gap"]._build_view() == (tr("AHEAD"), fmt.NO_VALUE, "", False)
         assert windows["session"]._build_view() == build_session_view({})
         assert windows["session"]._build_view().rows == ()

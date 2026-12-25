@@ -96,6 +96,11 @@ OVERLAY_INSET = QColor(46, 47, 56)  # bar tracks, dial faces, lights that are of
 OVERLAY_LINE = QColor(104, 106, 118)  # rings, ticks and axes of a dial
 OVERLAY_METAL = QColor(214, 218, 226)  # the ring of a flag lamp or a dial, where the light falls
 OVERLAY_NEEDLE = QColor(236, 52, 62)  # the needle of a dial, red as in the cars
+# Pilot lamps, besides those of the two flags. Chosen with tools/colour_palette.py
+# (tools/palettes/lamps.json). The shift lights are in the order they light up on the wheel of a
+# single-seater. Orange are the two at their end and the pit limiter, apart from the yellow flag.
+SHIFT_LIGHTS = (QColor("#1fe07a"), QColor("#ff2f35"), QColor("#4f63ff"))
+LAMP_ORANGE = QColor("#ff9000")
 # The theoretical line of the live map. Chosen with tools/colour_palette.py: apart from
 # every arrow of that map, also for readers who confuse red and green, and clear of its road.
 OVERLAY_GUIDE = QColor("#6de0fb")
@@ -622,6 +627,7 @@ __all__ = [
     "ELEVATION_LINE_COLOR",
     "ELEVATION_TERRAIN_COLOR",
     "GRID_COLOR",
+    "LAMP_ORANGE",
     "LED_IDLE_COLOR",
     "LED_OK_COLOR",
     "LED_RECORDING_COLOR",
@@ -666,6 +672,7 @@ __all__ = [
     "PROXIMITY_RED",
     "PROXIMITY_WHITE",
     "PROXIMITY_YELLOW",
+    "SHIFT_LIGHTS",
     "SKIN_NAMES",
     "STATUS_ERROR_COLOR",
     "TEXT_COLOR",

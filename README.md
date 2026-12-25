@@ -361,8 +361,8 @@ application in the style of those LFS shows while you drive.
 | Group | Driver's guide |
 | --- | --- |
 | Timing | *Delta bar* and *Speed delta* compare your current position with your best lap in the live session. *Session info* switches between a compact view and standings. *Gap ahead* and *Gap behind* refer to the cars next to you in the standings. |
-| Car | Read gear, RPM, speed, fuel percentage, estimated laps of fuel, grip and acceleration. Show RPM and speed as figures, on the round dials *Rev counter* and *Speedometer*, or both. *Grip* shows the four tyres from above. Each one empties as less of its contact patch grips, and all of it lights up with a sign when it locks, spins or slides. |
-| Race | *Radar* covers 360° around the car. *Track traffic* and *Track map* help you find clear track. *Flags* has two pilot lamps that light up during blue and yellow flags. *Pit limiter* stays visible while ticked. On track with the limiter off, it shows only *PIT LIMITER OFF* and the pit speed limit. In the pit lane or with the limiter on it adds your speed, the difference and a warning if you are too fast. |
+| Car | Read gear, RPM, speed, fuel percentage, estimated laps of fuel, grip and acceleration. *Shift lights* are a row of lamps that light up with the revs, and the two at the end flash when it is time to change up. Show RPM and speed as figures, on the round dials *Rev counter* and *Speedometer*, or both. *Grip* shows the four tyres from above. Each one empties as less of its contact patch grips, and all of it lights up with a sign when it locks, spins or slides. |
+| Race | *Radar* covers 360° around the car. *Track traffic* and *Track map* help you find clear track. *Flags* has two pilot lamps that light up during blue and yellow flags. *Pit limiter* stays visible while ticked. Its orange lamp is lit while the limiter is on. On track with the limiter off, it shows only *PIT LIMITER OFF* and the pit speed limit. In the pit lane or with the limiter on it adds your speed, the difference and a warning if you are too fast. |
 
 ### Track map and traffic
 
@@ -943,7 +943,7 @@ repository root.
 | `scripts/third_party_notices.py` | the licences of the libraries in the build environment | `THIRD_PARTY_NOTICES.txt`, at the path given |
 | `scripts/track_view.py` | copies of `.pth` track files | per track, an overview PNG and a per-node CSV in `tracks/` |
 | `scripts/wheel_view.py` | one lap CSV | three per-wheel figures (tyres, friction use, balance) in windows, or as PNG with `--output` |
-| `tools/colour_palette.py` | a palette file of `tools/palettes`, such as `map_arrows.json` or `grip_layer.json` | the pairs of colours that look most alike, also to colour-blind readers, and with `--tune` the tones that keep them furthest apart |
+| `tools/colour_palette.py` | a palette file of `tools/palettes`, such as `map_arrows.json`, `grip_layer.json` or `lamps.json` | the pairs of colours that look most alike, also to colour-blind readers, and with `--tune` the tones that keep them furthest apart |
 | `tools/full_lap_plots.py` | one lap CSV | nine PNG plots in the folder given |
 | `tools/full_lap_report.py` | one lap CSV | a Markdown report and a JSON file with the range of every channel |
 | `tools/race_fonts.py` | nothing: the letters are drawn in the script, which needs fonttools and skia-pathops | the two typefaces of the overlay and the LFS skin, in the folder given |

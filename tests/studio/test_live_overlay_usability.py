@@ -84,7 +84,7 @@ def test_pit_layer_stays_visible_until_unchecked_even_as_the_only_layer(make_tab
     track = real_snapshot(view_speed_kmh=182.6, view_pit_limiter=False)
     track["standings"][0]["in_pit"] = True  # a rival in the pits
     source.feed(track)
-    assert win.isVisible() and win._build_view() == (False, 0, "80", "", NO_VALUE, None)
+    assert win.isVisible() and win._build_view() == (False, False, "80", "", NO_VALUE, None)
     source.feed(_pit_entry())
     assert win.isVisible() and win._build_view()[4] == "+4.2"
     win.move(80, 120)
@@ -125,7 +125,7 @@ def test_pit_layer_warns_before_entry_only_for_the_observed_cars_confirmed_limit
     for lights in (DL_ABS, None, -1, "8"):
         source.feed(dict(active, view_show_lights=lights))
         assert win.isVisible()
-        assert win._build_view() == (False, 0, "80", "", NO_VALUE, None)
+        assert win._build_view() == (False, False, "80", "", NO_VALUE, None)
 
     source.feed(dict(_pit_entry(), view_show_lights=0))
     assert win.isVisible() and not win._build_view()[0]

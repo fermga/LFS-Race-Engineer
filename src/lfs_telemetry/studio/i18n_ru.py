@@ -2142,7 +2142,7 @@ RU: dict[str, str] = {
     "Partial data": "Неполные данные",
     "No other cars on track": "Других машин на трассе нет",
     "Speed delta": "Разница скоростей",
-    "RPM bar": "Шкала оборотов",
+    "Shift lights": "Индикатор переключения",
     "Rev counter": "Тахометр",
     "Speedometer": "Спидометр",
     "Fuel %": "Топливо %",
@@ -2155,8 +2155,8 @@ RU: dict[str, str] = {
     "Seconds and metres to the car ahead of you in the standings": "Секунды и метры до машины на позицию выше",
     "Seconds and metres to the car behind you in the standings": "Секунды и метры до машины на позицию ниже",
     "The gear, as one big digit": "Передача одной крупной цифрой",
-    "Engine speed and shift warnings relative to your redline": "Обороты двигателя и подсказки для переключения относительно красной зоны",
-    "Engine speed on a round dial with a needle, as in the car, and as a figure. Yellow and red start where they do on the RPM bar.": "Обороты двигателя на круглой шкале со стрелкой, как в машине, и цифрами. Жёлтая и красная зоны начинаются там же, где в слое «Шкала оборотов».",
+    "Lamps light up one by one as the revs rise, as on the wheel of a single-seater. The two orange ones at the end flash close to your redline: time to change up.": "Лампы загораются одна за другой с ростом оборотов, как на руле формульной машины. Две оранжевые в конце мигают вблизи красной зоны: пора переключаться вверх.",
+    "Engine speed on a round dial with a needle, as in the car, and as a figure. Red starts where the orange shift lights begin to flash.": "Обороты двигателя на круглой шкале со стрелкой, как в машине, и цифрами. Красная зона начинается там, где начинают мигать оранжевые лампы индикатора переключения.",
     "Speed in km/h": "Скорость в км/ч",
     "Speed in km/h on a round dial with a needle, as in the car, and as a figure": "Скорость в км/ч на круглой шкале со стрелкой, как в машине, и цифрами",
     "Fuel left in the tank": "Остаток топлива в баке",
@@ -2164,13 +2164,7 @@ RU: dict[str, str] = {
     "Each tyre empties as it loses grip. It lights up with a sign when it locks, spins or slides.": "Каждая шина пустеет по мере потери сцепления. При блокировке, пробуксовке или скольжении она загорается со своим значком.",
     "Braking, acceleration and cornering, as a dot on a dial": "Торможение, разгон и прохождение поворотов в виде точки на шкале",
     "Two lamps, blue on the left and yellow on the right. Each one lights up while its flag is out.": "Две контрольные лампы: синяя слева, жёлтая справа. Каждая горит, пока действует её флаг.",
-    (
-        "Always shows the pit speed limit. In the pit lane or with the limiter on, "
-        "it also shows your speed and the difference."
-    ): (
-        "Всегда показывает ограничение скорости на пит-лейне. На пит-лейне или при "
-        "включённом ограничителе также показывает вашу скорость и разницу."
-    ),
+    "An orange lamp is lit while the limiter is on, and flashes while you are too fast. The pit speed limit is always shown. In the pit lane or with the limiter on, so are your speed and the difference.": "Оранжевая лампа горит при включённом ограничителе и мигает, пока вы едете слишком быстро. Ограничение скорости на пит-лейне показано всегда, а на пит-лейне или при включённом ограничителе — ещё ваша скорость и разница.",
     (
         "360° view. A split yellow light means a car is close. A solid red bar means it is "
         "alongside."

@@ -993,8 +993,8 @@ velocità. A velocità molto basse potresti vedere solo la distanza.
 | Livello | Come leggerlo |
 | --- | --- |
 | **Marcia** | Marce avanti in bianco, folle (`N`) in azzurro e retromarcia (`R`) in giallo. |
-| **Barra RPM** | Numero e barra con tacche ogni 1000 giri/min. All’84 % della zona rossa configurata compare una freccia su fondo giallo. Dal 95 % in su appaiono due frecce su fondo rosso. |
-| **Contagiri** | Quadrante con lancetta, numerato in migliaia di giri/min, con il valore esatto sotto. Il giallo e il rosso iniziano all’84 % e al 95 % della zona rossa configurata, come nella **Barra RPM**. |
+| **Luci di cambiata** | Quindici luci in fila, come sul volante di una monoposto, e sotto il numero. Si accendono una dopo l’altra dal 60 % della zona rossa configurata: cinque verdi, cinque rosse e cinque blu, queste ultime dall’84 %. Al 95 % altre due, arancioni, iniziano a lampeggiare alla fine della fila: è il momento di salire di marcia. Alla zona rossa tutte e quindici diventano blu. |
+| **Contagiri** | Quadrante con lancetta, numerato in migliaia di giri/min, con il valore esatto sotto. Il giallo e il rosso iniziano all’84 % e al 95 % della zona rossa configurata, dove si accendono le blu e le arancioni di **Luci di cambiata**. |
 | **Velocità** | Velocità in km/h. Un’auto ferma può dare una lettura valida di `0`. |
 | **Tachimetro** | Quadrante con lancetta in km/h, con il valore esatto sotto. Oltre la fine della scala la lancetta resta ferma lì e il numero continua a salire. |
 | **Carburante %** | Livello del carburante accanto a una pompa, sopra una striscia con tacche a ogni quarto di serbatoio. Giallo sotto il 15 % e rosso sotto il 5 %. |
@@ -1007,15 +1007,15 @@ velocità. A velocità molto basse potresti vedere solo la distanza.
 | Livello | Come leggerlo |
 | --- | --- |
 | **Bandiere** | Due spie che restano al loro posto finché la casella è spuntata. La blu, a sinistra, si accende con la bandiera blu del pilota osservato. La gialla, a destra, si accende quando LFS segnala un’auto lenta o ferma. Possono essere accese insieme. |
-| **Limitatore box** | Resta visibile finché la casella è spuntata. In pista, con il limitatore disattivato, mostra solo **LIMITATORE OFF** e il limite di velocità impostato per la corsia box. In corsia box o con il limitatore attivo mostra anche la tua velocità e la differenza rispetto al limite e segnala l’eccesso di velocità. Le spie laterali lampeggiano con il limitatore attivo. |
+| **Limitatore box** | Resta visibile finché la casella è spuntata. Una spia arancione si accende con il limitatore attivo e lampeggia finché non scendi al limite. In pista, con il limitatore disattivato, mostra solo **LIMITATORE OFF** e il limite di velocità impostato per la corsia box. In corsia box o con il limitatore attivo mostra anche la tua velocità e la differenza rispetto al limite e segnala l’eccesso di velocità. |
 | **Radar** | Vista a 360° delle auto vicine. La tua auto azzurra punta verso l’alto. Il muso e i finestrini indicano l’orientamento di ogni rivale. |
 | **Traffico in pista** | La tua riga azzurra resta al centro. Sopra vedi fino a tre auto che ti precedono e sotto fino a tre che ti seguono. Le più vicine sono accanto alla tua riga. La colonna sinistra mostra i metri lungo il tracciato. In gara quella destra indica la posizione. |
 | **Mappa del circuito** | Segui tutto il gruppo su un circuito riconosciuto grazie alle posizioni InSim. Ogni freccia punta nella direzione del muso dell’auto. Un simbolo senza direzione indica che manca l’orientamento. |
 
-Quando viene mostrata la differenza, l’indicatore è verde se sei almeno
-1 km/h sotto il limite, rosso se lo superi di oltre 1 km/h e giallo tra
-le due soglie. Rispetta il limite effettivo anche se l’indicatore è ancora
-giallo. Se si perde il segnale, le spie di **Bandiere** si spengono e tutti i
+Quando viene mostrata la differenza, la cifra è verde se sei almeno
+1 km/h sotto il limite, rossa se lo superi di oltre 1 km/h e gialla tra
+le due soglie. Rispetta il limite effettivo anche se la cifra è ancora
+gialla. Se si perde il segnale, le spie di **Bandiere** si spengono e tutti i
 pannelli si attenuano, anche in VR.
 
 ### 10.2. Disporre le finestre
@@ -1054,7 +1054,7 @@ dimensione iniziale anche con il livello nascosto.
 | Livello | Impostazione | Valore iniziale e intervallo |
 | --- | --- | --- |
 | **Barra delta** | **Fondo scala (±)** | 2000 ms per lato. Regolabile da 200 a 10 000 ms. |
-| **Barra RPM**, **Contagiri** | **Zona rossa** | 8000 giri/min. Regolabile da 2000 a 20 000 giri/min. Vale per entrambi i livelli. Determina dove finiscono le scale e dove iniziano il giallo e il rosso. |
+| **Luci di cambiata**, **Contagiri** | **Zona rossa** | 8000 giri/min. Regolabile da 2000 a 20 000 giri/min. Vale per entrambi i livelli. Determina dove si accendono e lampeggiano le luci, dove finisce la scala del quadrante e dove iniziano il suo giallo e il suo rosso. |
 | **Tachimetro** | **Fondo scala** | 300 km/h. Regolabile da 100 a 500 km/h. È l’ultimo valore del quadrante. |
 | **Misuratore G** | **Fondo scala** | 2 g sul bordo. Regolabile da 0,5 a 4 g. |
 | **Limitatore box** | **Limite di velocità** | 80 km/h. Regolabile da 20 a 200 km/h. Imposta il limite della sessione. Cambia solo la visualizzazione. |

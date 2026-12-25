@@ -1,0 +1,17 @@
+{
+  "surface": "#121216",
+  "contrast": 4.0,
+  "colours": {
+    "green": {"colour": "#1fe07a", "range": [[0.78, 0.82], [0.18, 0.22], [148, 156]]},
+    "red": "#ff2f35",
+    "blue": "#4f63ff",
+    "orange": {"colour": "#ff9000", "range": [[0.74, 0.79], [0.16, 0.19], [56, 66]]},
+    "blue_flag": "#4078eb",
+    "yellow_flag": "#ffdc3c"
+  },
+  "views": {
+    "shift_lights": ["green", "red", "blue", "orange"],
+    "signals": ["blue_flag", "yellow_flag", "orange"]
+  },
+  "glance": ["green", "red", "blue", "orange"]
+}

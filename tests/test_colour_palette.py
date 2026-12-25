@@ -294,6 +294,31 @@ def test_a_lit_tyre_is_not_taken_for_a_full_or_an_empty_one(tool):
     assert tool.distance(in_use["lock"], in_use["far"]) > 20
 
 
+def test_no_two_pilot_lamps_are_taken_for_each_other(tool):
+    """The orange of the pit limiter beside the yellow flag, and of the last shift lights."""
+    from lfs_telemetry.studio import theme
+
+    recipe = tool.parse(json.loads((RECIPE.parent / "lamps.json").read_text(encoding="utf-8")))
+    in_use = dict(zip(("green", "red", "blue"), theme.SHIFT_LIGHTS, strict=True))
+    in_use |= {
+        "orange": theme.LAMP_ORANGE,
+        "blue_flag": theme.OVERLAY_BLUE_FLAG,
+        "yellow_flag": theme.OVERLAY_CAUTION,
+    }
+    assert recipe.colours == {name: colour.name() for name, colour in in_use.items()}
+    assert recipe.surface == theme.OVERLAY_INK.name()
+    assert set(recipe.views["signals"]) == {"blue_flag", "yellow_flag", "orange"}
+    assert set(recipe.views["shift_lights"]) == {"green", "red", "blue", "orange"}
+    for name, box in recipe.ranges.items():
+        assert tool.inside(recipe.colours[name], box), name
+    assert min(tool.contrast(lamp, recipe.surface) for lamp in recipe.colours.values()) >= (
+        recipe.floor
+    )
+    totals = tool.score(recipe, recipe.colours)
+    assert round(totals["views"], 1) >= tool.NORMAL_FLOOR
+    assert round(totals["views_weak"], 1) >= tool.WEAK_TARGET
+
+
 def test_observer_lights_the_same_colours_as_the_overlay():
     from lfs_telemetry.studio.widgets.live_modules import tyre_risk
 

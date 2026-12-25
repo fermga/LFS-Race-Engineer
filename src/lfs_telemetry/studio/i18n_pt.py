@@ -1277,7 +1277,7 @@ PT: dict[str, str] = {
     "Partial data": "Dados parciais",
     "No other cars on track": "Sem outros carros em pista",
     "Speed delta": "Diferença de velocidade",
-    "RPM bar": "Barra de RPM",
+    "Shift lights": "Luzes de mudança",
     "Rev counter": "Conta-rotações",
     "Speedometer": "Velocímetro",
     "Fuel %": "Combustível %",
@@ -1290,8 +1290,8 @@ PT: dict[str, str] = {
     "Seconds and metres to the car ahead of you in the standings": "Segundos e metros até ao piloto à frente na classificação",
     "Seconds and metres to the car behind you in the standings": "Segundos e metros até ao piloto atrás na classificação",
     "The gear, as one big digit": "Mudança engrenada em tamanho grande",
-    "Engine speed and shift warnings relative to your redline": "Regime do motor e avisos de mudança em relação ao início da zona vermelha",
-    "Engine speed on a round dial with a needle, as in the car, and as a figure. Yellow and red start where they do on the RPM bar.": "Regime do motor num mostrador com ponteiro, como no carro, e também em algarismos. O amarelo e o vermelho começam nos mesmos pontos da barra de RPM.",
+    "Lamps light up one by one as the revs rise, as on the wheel of a single-seater. The two orange ones at the end flash close to your redline: time to change up.": "As luzes acendem-se uma a uma à medida que as rotações sobem, como no volante de um monolugar. As duas laranja, no fim, piscam perto do limite de RPM: é altura de subir de mudança.",
+    "Engine speed on a round dial with a needle, as in the car, and as a figure. Red starts where the orange shift lights begin to flash.": "Regime do motor num mostrador com ponteiro, como no carro, e também em algarismos. O vermelho começa onde as luzes de mudança laranja começam a piscar.",
     "Speed in km/h": "Velocidade em km/h",
     "Speed in km/h on a round dial with a needle, as in the car, and as a figure": "Velocidade em km/h num mostrador com ponteiro, como no carro, e também em algarismos",
     "Fuel left in the tank": "Combustível no depósito",
@@ -1299,13 +1299,7 @@ PT: dict[str, str] = {
     "Each tyre empties as it loses grip. It lights up with a sign when it locks, spins or slides.": "Cada pneu esvazia-se à medida que perde aderência. Acende-se com um símbolo quando bloqueia, patina ou desliza.",
     "Braking, acceleration and cornering, as a dot on a dial": "Travagem, aceleração e curvas representadas por um ponto num mostrador",
     "Two lamps, blue on the left and yellow on the right. Each one lights up while its flag is out.": "Duas luzes avisadoras, azul à esquerda e amarela à direita. Cada uma acende enquanto a sua bandeira estiver ativa.",
-    (
-        "Always shows the pit speed limit. In the pit lane or with the limiter on, "
-        "it also shows your speed and the difference."
-    ): (
-        "Mostra sempre o limite de velocidade das boxes. Na via das boxes ou com o "
-        "limitador ligado, mostra também a sua velocidade e a diferença."
-    ),
+    "An orange lamp is lit while the limiter is on, and flashes while you are too fast. The pit speed limit is always shown. In the pit lane or with the limiter on, so are your speed and the difference.": "Uma luz laranja está acesa com o limitador ligado e pisca se for demasiado depressa. Mostra sempre o limite de velocidade das boxes. Na via das boxes ou com o limitador ligado, mostra também a sua velocidade e a diferença.",
     "360° view. A split yellow light means a car is close. A solid red bar means it is alongside.": "Vista de 360°. Uma luz amarela dividida indica um carro próximo. A barra vermelha contínua indica um carro ao lado.",
     "Select all": "Marcar tudo",
     "Restore selection": "Recuperar seleção",

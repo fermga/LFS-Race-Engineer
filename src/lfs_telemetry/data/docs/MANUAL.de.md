@@ -1018,8 +1018,8 @@ unter Umständen nur die Entfernung.
 | Ebene | Anzeige |
 | --- | --- |
 | **Gang** | Vorwärtsgänge weiß, Leerlauf (`N`) hellblau und Rückwärtsgang (`R`) gelb. |
-| **Drehzahlbalken** | Drehzahl und Balken mit Markierungen alle 1000 U/min. Ab 84 % der eingestellten Drehzahlgrenze erscheint ein Pfeil auf gelbem Grund, ab 95 % erscheinen zwei Pfeile auf rotem Grund. |
-| **Drehzahlmesser** | Rundinstrument mit Zeiger, beziffert in Tausend U/min, darunter der genaue Wert. Gelb und Rot beginnen wie im **Drehzahlbalken** bei 84 % und 95 % der eingestellten Drehzahlgrenze. |
+| **Schaltlichter** | Fünfzehn Lichter in einer Reihe wie am Lenkrad eines Formelwagens, darunter die Drehzahl. Sie gehen ab 60 % der eingestellten Drehzahlgrenze nacheinander an: fünf grüne, fünf rote und fünf blaue, die blauen ab 84 %. Ab 95 % blinken am Ende zwei orangefarbene: Zeit zum Hochschalten. An der Drehzahlgrenze werden alle fünfzehn blau. |
+| **Drehzahlmesser** | Rundinstrument mit Zeiger, beziffert in Tausend U/min, darunter der genaue Wert. Gelb und Rot beginnen bei 84 % und 95 % der eingestellten Drehzahlgrenze, dort, wo die blauen und die orangefarbenen **Schaltlichter** angehen. |
 | **Geschwindigkeit** | Geschwindigkeit in km/h. Für ein stehendes Fahrzeug kann `0` ein gültiger Messwert sein. |
 | **Tachometer** | Rundinstrument mit Zeiger in km/h, darunter der genaue Wert. Jenseits des Skalenendes bleibt der Zeiger dort stehen und die Zahl steigt weiter. |
 | **Kraftstoff %** | Tankstand neben einer Zapfsäule, darunter ein Streifen mit Viertelmarkierungen. Gelb unter 15 % und rot unter 5 %. |
@@ -1032,15 +1032,15 @@ unter Umständen nur die Entfernung.
 | Ebene | Anzeige |
 | --- | --- |
 | **Flaggen** | Zwei Kontrollleuchten, die an ihrem Platz bleiben, solange das Häkchen gesetzt ist. Links leuchtet Blau bei blauer Flagge für den beobachteten Fahrer. Rechts leuchtet Gelb, wenn LFS ein langsames oder stehendes Fahrzeug meldet. Beide können gleichzeitig leuchten. |
-| **Boxenlimiter** | Bleibt sichtbar, solange das Häkchen gesetzt ist. Auf der Strecke siehst du bei ausgeschaltetem Limiter nur **BOXENLIMITER AUS** und das eingestellte Tempolimit der Boxengasse. In der Boxengasse oder bei aktivem Limiter zeigt das Fenster auch dein Tempo und die Differenz zum Limit an und warnt bei zu hohem Tempo. Die Seitenleuchten blinken bei aktivem Limiter. |
+| **Boxenlimiter** | Bleibt sichtbar, solange das Häkchen gesetzt ist. Eine orangefarbene Kontrollleuchte leuchtet bei aktivem Limiter und blinkt, bis du auf das Limit abgebremst hast. Auf der Strecke siehst du bei ausgeschaltetem Limiter nur **BOXENLIMITER AUS** und das eingestellte Tempolimit der Boxengasse. In der Boxengasse oder bei aktivem Limiter zeigt das Fenster auch dein Tempo und die Differenz zum Limit an und warnt bei zu hohem Tempo. |
 | **Radar** | 360°-Ansicht naher Fahrzeuge. Dein hellblaues Fahrzeug zeigt nach oben. Front und Fenster zeigen die Ausrichtung der Gegner. |
 | **Verkehr** | Deine hellblaue Zeile bleibt in der Mitte. Darüber erscheinen bis zu drei Fahrzeuge vor dir, darunter bis zu drei hinter dir. Die nächsten stehen direkt über und unter deiner Zeile. Links stehen Meter entlang der Strecke, im Rennen rechts die Position. |
 | **Streckenkarte** | Verfolge auf einer erkannten Strecke das gesamte Feld anhand der InSim-Positionen. Jeder Pfeil zeigt in die Richtung der Fahrzeugfront. Bei einer richtungslosen Markierung fehlt die Ausrichtung. |
 
-Wenn die Differenz angezeigt wird, ist die Anzeige bei mindestens
+Wenn die Differenz angezeigt wird, ist die Zahl bei mindestens
 1 km/h unter dem Limit grün und bei mehr als 1 km/h darüber rot.
 Dazwischen ist sie gelb. Halte das tatsächliche Limit auch bei gelber
-Anzeige ein. Bei Signalverlust erlöschen die Leuchten der Ebene **Flaggen**
+Zahl ein. Bei Signalverlust erlöschen die Leuchten der Ebene **Flaggen**
 und alle Fenster werden abgedunkelt, auch in VR.
 
 ### 10.2. Fenster platzieren
@@ -1080,7 +1080,7 @@ die ursprüngliche Größe wieder her.
 | Ebene | Einstellung | Vorgabe und Einstellbereich |
 | --- | --- | --- |
 | **Deltabalken** | **Skalenendwert (±)** | 2000 ms je Seite. Einstellbar von 200 bis 10 000 ms. |
-| **Drehzahlbalken**, **Drehzahlmesser** | **Drehzahlgrenze** | 8000 U/min. Einstellbar von 2000 bis 20 000 U/min. Gilt für beide Ebenen. Bestimmt, wo ihre Skalen enden und wo Gelb und Rot beginnen. |
+| **Schaltlichter**, **Drehzahlmesser** | **Drehzahlgrenze** | 8000 U/min. Einstellbar von 2000 bis 20 000 U/min. Gilt für beide Ebenen. Bestimmt, wo die Lichter angehen und blinken, wo die Skala des Rundinstruments endet und wo Gelb und Rot beginnen. |
 | **Tachometer** | **Skalenendwert** | 300 km/h. Einstellbar von 100 bis 500 km/h. Der letzte Wert auf dem Rundinstrument. |
 | **G-Messer** | **Skalenendwert** | 2 g am Rand. Einstellbar von 0,5 bis 4 g. |
 | **Boxenlimiter** | **Tempolimit** | 80 km/h. Einstellbar von 20 bis 200 km/h. Stelle das Limit der Sitzung ein. Die Einstellung ändert nur die Anzeige. |

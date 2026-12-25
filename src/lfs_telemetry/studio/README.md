@@ -374,8 +374,9 @@ all share), `_layout.py` (where a module appears the first time it is
 shown), `radar.py`, `track_traffic.py`, `track_map.py`,
 `diagnostics.py` (flags, pit limiter, G-meter),
 `delta_bar.py`, `session.py`, `tyre_risk.py`, `gaps.py`, `inputs.py`
-(gear, RPM bar), `dials.py` (rev counter, speedometer) and `simple.py`
-(speed, fuel, with the signs of `_symbols.py`). A module is written in two
+(gear, shift lights), `dials.py` (rev counter, speedometer) and `simple.py`
+(speed, fuel, with the signs of `_symbols.py`). Every pilot lamp, and the
+beat of those that flash, is in `_lamp.py`. A module is written in two
 halves: one turns the snapshot into the values it shows, the other
 paints them, so what a module shows is tested as data. A module is
 designed at its default size and painted at one scale, with the fonts
@@ -398,7 +399,8 @@ On track with the limiter off the pit limiter shows
 only `PIT LIMITER OFF` and the configured pit speed limit. When InSim
 places the observed car in the pit lane or OutGauge confirms its
 limiter is on, the panel adds the car's speed and the difference
-from the limit, and warns of excess speed.
+from the limit, and warns of excess speed. Its orange lamp is lit while
+the limiter is on and flashes until the car is down to the limit.
 On signal loss the panel dims like the other layers on the desktop
 and in the VR mirror.
 
