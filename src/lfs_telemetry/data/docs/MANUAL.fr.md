@@ -197,7 +197,7 @@ disposition peut replacer les panneaux de leur côté par défaut.
 ### Langue
 
 Dans **Affichage → Langue**, choisissez **English**, **Español**, **Français**,
-**Deutsch**, **Italiano**, **Português**, **Русский** ou **简体中文**.
+**Deutsch**, **Italiano**, **Português**, **Русский**, **简体中文** ou **Türkçe**.
 Au premier lancement, Studio utilise la langue du système si elle est
 disponible, sinon l’anglais. Le changement prend effet à la prochaine
 ouverture de Studio. Vous pouvez relancer Studio tout de suite ou plus tard.
@@ -570,7 +570,7 @@ retirer. Si vous fermez le panneau, rouvrez-le avec **Affichage → Canaux** dan
 
 Recherchez un nom, un groupe, un identifiant CSV ou une unité. La recherche
 accepte plusieurs mots et ignore les accents. Les noms anglais fonctionnent dans
-les huit langues. Par exemple, `wheel_FL` trouve les signaux de la roue avant
+les neuf langues. Par exemple, `wheel_FL` trouve les signaux de la roue avant
 gauche. *Disponibles* indique combien de canaux numériques contient le tour de
 référence et permet de les afficher seuls.
 **Sélection** affiche les canaux du graphique actif. Vous pouvez combiner ces deux

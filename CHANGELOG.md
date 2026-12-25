@@ -5,6 +5,10 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- Turkish joins the languages of Studio, the overlay, Observer, the channel
+  guide, the user manual and the installer. Choose **Türkçe** under
+  **View → Language**. Titles in capitals keep the dot of the Turkish i, and
+  Observer writes percentages the Turkish way (%95).
 - Studio records one CSV per lap and no longer writes a session file with
   the same rows, which halves the disk space of a recording. If a capture
   is cut short, the lap in progress is kept as a partial lap. Session

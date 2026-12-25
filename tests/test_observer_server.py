@@ -1383,6 +1383,29 @@ assert.equal($("driver-inputs").hidden,true);
     )
 
 
+def test_turkish_writes_the_percent_mark_before_the_figure():
+    """%12,5 and −%0,50, where the other languages write 12,5 % and −0,50 %."""
+    _run_page_script(
+        _DRIVER_DOM
+        + """
+T = {lang: "tr", me_fuel_margin: "Bitiş ≈ {margin} tur"};
+const me = {row: 0, fuel_pct: 12.5, fuel_laps: 5.0, fuel_burn_pct_per_lap: 2.5,
+            fuel_margin_laps: -0.2};
+const shown = strategy(me, true);
+for (const text of ["%12,5<", "%2,50<", "Bitiş ≈ −0,2 tur · −%0,50<"]) {
+  assert.ok(shown.includes(text), text);
+}
+assert.doesNotMatch(shown, /[0-9] ?%/);
+pedal("brake", 55);
+assert.equal($("val-brake").textContent, "%55");
+T.lang = "es";
+pedal("brake", 56);
+assert.equal($("val-brake").textContent, "56%");
+assert.ok(strategy(me, true).includes("12,5 %<"));
+"""
+    )
+
+
 def test_the_driver_panel_prioritises_pace_wheels_rivals_and_strategy():
     for key in ("me_performance", "me_car", "me_rivals", "me_strategy", "me_gear", "me_speed"):
         assert f'say("{key}")' in PAGE

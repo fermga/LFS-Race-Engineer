@@ -184,7 +184,7 @@ _QT_DROP_PREFIXES = (
 _QT_TRANSLATIONS_KEPT = {
     f"{module}_{lang}.qm"
     for module in ("qtbase", "qt")
-    for lang in ("en", "es", "fr", "de", "it", "pt_br", "ru", "zh_cn")
+    for lang in ("en", "es", "fr", "de", "it", "pt_br", "ru", "zh_cn", "tr")
 }
 
 

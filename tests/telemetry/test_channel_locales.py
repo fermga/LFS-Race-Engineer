@@ -16,7 +16,7 @@ from lfs_telemetry.telemetry.tyre_state import (
 )
 
 
-@pytest.mark.parametrize("language", ["fr", "de", "it", "pt", "ru", "zh"])
+@pytest.mark.parametrize("language", ["fr", "de", "it", "pt", "ru", "zh", "tr"])
 def test_channel_catalogues_cover_the_same_explanations_and_focus_notes(language):
     other = channel_catalogue("es")
     current = channel_catalogue(language)
@@ -35,7 +35,7 @@ def test_channel_catalogues_cover_the_same_explanations_and_focus_notes(language
         assert list(dict(translated.prefixes)) == list(dict(source.prefixes))
 
 
-@pytest.mark.parametrize("language", ["fr", "de", "it", "pt", "ru", "zh"])
+@pytest.mark.parametrize("language", ["fr", "de", "it", "pt", "ru", "zh", "tr"])
 def test_every_channel_has_localized_text_with_original_units_and_wheel_codes(language):
     catalogue = channel_catalogue(language)
     assert catalogue
@@ -82,7 +82,7 @@ def test_localized_channel_overrides_and_fallbacks(language, travel):
     assert channel.localized(language="unknown") == channel.localized()
 
 
-@pytest.mark.parametrize("language", ["en", "es", "fr", "de", "it", "pt", "ru", "zh"])
+@pytest.mark.parametrize("language", ["en", "es", "fr", "de", "it", "pt", "ru", "zh", "tr"])
 def test_tyre_event_help_matches_the_detector(language):
     for wheel in WHEEL_ORDER:
         notes = {
@@ -90,7 +90,10 @@ def test_tyre_event_help_matches_the_detector(language):
             for event in ("lockup", "wheelspin", "sliding")
         }
         assert len(set(notes.values())) == 3
-        assert all(f"{SATURATED_SLIP_FRACTION * 100:g} %" in note for note in notes.values())
+        share = f"{SATURATED_SLIP_FRACTION * 100:g}"
+        # Turkish writes the percent mark first: %95.
+        percent = f"%{share}" if language == "tr" else f"{share} %"
+        assert all(percent in note for note in notes.values())
         kmh, ms = ("км/ч", "м/с") if language == "ru" else ("km/h", "m/s")
         assert f"{LOCK_MIN_SPEED_MS * 3.6:g} {kmh}" in notes["lockup"]
         assert f"{SLIDE_MIN_SPEED_MS:g} {ms}" in notes["sliding"]

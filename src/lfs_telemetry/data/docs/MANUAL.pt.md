@@ -188,7 +188,7 @@ posição original.
 ### Idioma
 
 Em **Ver → Idioma**, escolha **English**, **Español**, **Français**, **Deutsch**,
-**Italiano**, **Português**, **Русский** ou **简体中文**. Na primeira utilização, o
+**Italiano**, **Português**, **Русский**, **简体中文** ou **Türkçe**. Na primeira utilização, o
 Studio adota o idioma do sistema se estiver disponível. Caso contrário, abre em
 inglês. A alteração aplica-se na próxima abertura. Pode reiniciar agora ou mais
 tarde.

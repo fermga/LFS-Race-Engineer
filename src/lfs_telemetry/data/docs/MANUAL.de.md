@@ -188,8 +188,8 @@ ihre Standardseite verschieben.
 ### Sprache
 
 Wähle unter **Ansicht → Sprache** zwischen **English**, **Español**,
-**Français**, **Deutsch**, **Italiano**, **Português**, **Русский** und
-**简体中文**. Beim ersten Start verwendet Studio die Systemsprache, sofern sie
+**Français**, **Deutsch**, **Italiano**, **Português**, **Русский**,
+**简体中文** und **Türkçe**. Beim ersten Start verwendet Studio die Systemsprache, sofern sie
 verfügbar ist, sonst Englisch. Eine Änderung wird beim nächsten Start
 wirksam. Du kannst Studio sofort oder später neu starten.
 
@@ -562,7 +562,7 @@ hinzuzufügen oder daraus zu entfernen. Die geschlossene Seitenleiste
 
 Suche nach Name, Gruppe, CSV-Kennung oder Einheit. Die Suche akzeptiert
 mehrere Wörter und ignoriert Akzente. Englische Namen funktionieren in
-allen acht Sprachen. So findet `wheel_FL` die Signale des linken Vorderrads.
+allen neun Sprachen. So findet `wheel_FL` die Signale des linken Vorderrads.
 *Verfügbar* zeigt numerische Kanäle der Referenzrunde, **Ausgewählt** die
 Kanäle des aktiven Diagramms. Kombiniere beide Filter, ohne Auswahl oder
 Reihenfolge zu ändern. Fehlende Kanäle erscheinen abgeblendet. Wenn du

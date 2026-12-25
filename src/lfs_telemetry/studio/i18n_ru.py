@@ -262,6 +262,7 @@ RU: dict[str, str] = {
     "Portuguese": "португальский",
     "Russian": "русский",
     "Chinese": "китайский",
+    "Turkish": "турецкий",
     # Studio appearance
     "&Personalization": "&Персонализация",
     "Skin": "Тема",

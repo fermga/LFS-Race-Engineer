@@ -5,7 +5,7 @@ from html import escape
 
 def device_notice(full: bool) -> bytes:
     """Return a readable refusal on mobile, without any Observer state or scripts."""
-    es, en, fr, de, it, pt, ru, zh = (
+    es, en, fr, de, it, pt, ru, zh, tr = (
         (
             "Ya hay dos dispositivos autorizados. Pide al anfitrión que desconecte uno, "
             "pulse «Añadir dispositivo» y después actualiza esta página.",
@@ -22,6 +22,8 @@ def device_notice(full: bool) -> bytes:
             "Уже подключены два устройства. Попросите пригласившего отключить одно из них "
             "и нажать «Добавить устройство». Затем обновите страницу.",
             "已有两台设备获授权。请让邀请人断开其中一台设备，点击“添加设备”，然后刷新此页面。",
+            "İki cihaz zaten yetkilendirilmiş. Ev sahibinden bunlardan birinin bağlantısını "
+            "kesip “Cihaz ekle” düğmesine tıklamasını isteyin, ardından bu sayfayı yenileyin.",
         )
         if full
         else (
@@ -40,6 +42,8 @@ def device_notice(full: bool) -> bytes:
             "Попросите пригласившего нажать «Добавить устройство» в Studio. "
             "Затем обновите страницу и запросите свой код.",
             "请让邀请人在 Studio 中点击“添加设备”，然后刷新此页面并申请自己的验证码。",
+            "Ev sahibinden Studio’da “Cihaz ekle” düğmesine tıklamasını isteyin. Ardından bu "
+            "sayfayı yenileyin ve kendi kodunuzu isteyin.",
         )
     )
     return f"""<!doctype html>
@@ -56,7 +60,8 @@ p+p {{padding-top:16px; border-top:1px solid #33404e}}
 </style></head>
 <body><main><h1>LFS Race Engineer</h1><p lang="es">{es}</p><p>{en}</p>
 <p lang="fr">{fr}</p><p lang="de">{de}</p>
-<p lang="it">{it}</p><p lang="pt">{pt}</p><p lang="ru">{ru}</p><p lang="zh">{zh}</p></main></body></html>""".encode()
+<p lang="it">{it}</p><p lang="pt">{pt}</p><p lang="ru">{ru}</p><p lang="zh">{zh}</p>
+<p lang="tr">{tr}</p></main></body></html>""".encode()
 
 
 def pairing_page(nonce: str) -> bytes:
@@ -120,12 +125,14 @@ _PAGE = r"""<!doctype html>
       <option value="pt" lang="pt">Português</option>
       <option value="ru" lang="ru">Русский</option>
       <option value="zh" lang="zh">简体中文</option>
+      <option value="tr" lang="tr">Türkçe</option>
     </select>
   </header>
   <noscript>Enable JavaScript to request access. Activa JavaScript para solicitar acceso.
     Activez JavaScript pour demander l’accès. Aktiviere JavaScript, um Zugriff anzufordern.
     Attiva JavaScript per richiedere l’accesso. Ative o JavaScript para pedir acesso.
-    Для запроса доступа включите JavaScript. 请启用 JavaScript 以申请访问。</noscript>
+    Для запроса доступа включите JavaScript. 请启用 JavaScript 以申请访问。
+    Erişim istemek için JavaScript’i etkinleştirin.</noscript>
   <h1 id="title"></h1>
   <p id="guide"></p>
   <div id="ticket" hidden>
@@ -219,6 +226,16 @@ const words = {
     reconnecting:"正在重新连接以确认授权状态…",
     expires:"验证码剩余有效时间", busy:"请求过多，请稍候", expired:"验证码已过期。",
     approved:"已授权，正在连接…", closed:"此链接已失效，请向邀请人索取新链接。"
+  },
+  tr: {
+    language:"Dil", title:"Gözlemci erişimi", request:"Erişim iste", again:"Yeni kod iste",
+    intro:"Ev sahibinize vereceğiniz altı haneli kodu almak için bu tarayıcıdan erişim isteyin.",
+    guide:"Bu sayfayı açık tutun. Kodu, Studio’ya girebilmesi için ev sahibinize özel olarak iletin.",
+    sending:"Erişim isteniyor…", waiting:"Ev sahibinin onayı bekleniyor…",
+    retry:"Bağlantı kesildi. Yeniden erişim isteyin.",
+    reconnecting:"Onayı kontrol etmek için yeniden bağlanılıyor…",
+    expires:"Kodun kalan süresi", busy:"Çok fazla istek. Bekleme süresi", expired:"Bu kodun süresi doldu.",
+    approved:"Erişim onaylandı. Katılınıyor…", closed:"Bu bağlantı artık kullanılamıyor. Ev sahibinden yeni bir bağlantı isteyin."
   }
 };
 const $ = id => document.getElementById(id);

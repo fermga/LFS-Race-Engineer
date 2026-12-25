@@ -589,6 +589,7 @@ class MainWindow(QMainWindow):
             "pt": tr("Portuguese"),
             "ru": tr("Russian"),
             "zh": tr("Chinese"),
+            "tr": tr("Turkish"),
         }
         answer = QMessageBox.question(
             self,

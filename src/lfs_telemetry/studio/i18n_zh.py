@@ -213,6 +213,7 @@ ZH: dict[str, str] = {
     "Portuguese": "葡萄牙语",
     "Russian": "俄语",
     "Chinese": "简体中文",
+    "Turkish": "土耳其语",
     # Studio appearance
     "&Personalization": "个性化(&P)",
     "Skin": "主题",

@@ -2301,11 +2301,13 @@ function rival(key, car, closingIsGood) {
     + `<strong class="trend ${style}">${change == null ? "" : esc(signed(change))}</strong></div>`;
 }
 
-const decimal = value => ["es","fr","de","it","pt","ru"].includes(T.lang) ? value.replace(".", ",") : value;
-const percent = (n, digits) => Number.isFinite(n) ? decimal(n.toFixed(digits)) + " %" : "—";
+const decimal = value => ["es","fr","de","it","pt","ru","tr"].includes(T.lang) ? value.replace(".", ",") : value;
+// Turkish writes the percent mark before the figure and after its sign: −%0,50.
+const percentage = (text, gap = " ") => T.lang === "tr" ? text.replace(/^[+−]?/, "$&%") : text + gap + "%";
+const percent = (n, digits) => Number.isFinite(n) ? percentage(decimal(n.toFixed(digits))) : "—";
 function lapLabel(n, compact = false) {
   if (T.lang === "zh") return "第" + n + "圈";
-  if (compact) return ({es:"V", fr:"T", de:"R", it:"G", pt:"V", ru:"К"}[T.lang] || "L") + n;
+  if (compact) return ({es:"V", fr:"T", de:"R", it:"G", pt:"V", ru:"К", tr:"T"}[T.lang] || "L") + n;
   return say("h_lap") + " " + n;
 }
 function lapUnit(value) {
@@ -2329,7 +2331,7 @@ function fuelMetric(label, value) {
 function fuelFinish(margin, burn) {
   if (!Number.isFinite(margin)) return "";
   const cls = margin < 0 ? "bad" : margin < 0.5 ? "low" : "good";
-  const pct = burn > 0 ? " · " + decimal(signed(margin * burn, 2)) + " %" : "";
+  const pct = burn > 0 ? " · " + percentage(decimal(signed(margin * burn, 2))) : "";
   return `<div class="fuel-margin ${cls}">${esc(fuelNote(margin) + pct)}</div>`;
 }
 function strategy(me, live) {
@@ -2349,7 +2351,7 @@ function level(id, text, amount) {
 }
 function pedal(id, pct) {
   const n = Number.isFinite(pct) && pct >= 0 && pct <= 100 ? Math.round(pct) : null;
-  level(id,n == null ? "—" : n+"%",(n ?? 0)/100);
+  level(id,n == null ? "—" : percentage(String(n), ""),(n ?? 0)/100);
 }
 // OutSim reports the road-wheel demand, positive left. CSS rotates clockwise.
 // Use the measured angle directly without guessing a steering ratio.

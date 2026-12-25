@@ -10,7 +10,7 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter
 
 from ....telemetry.track.proximity import cached_proximity
-from ...i18n import tr
+from ...i18n import tr, upper
 from ...theme import OVERLAY_CAPTION, OVERLAY_DRIVER, OVERLAY_TEXT
 from .._driver_name import NameRuns, draw_name, name_runs
 from .._format import format_position
@@ -141,7 +141,7 @@ class TrackTrafficWindow(_LiveModuleWindow):
         pad = px(PAD)
         has_rivals = bool(view.ahead or view.behind)
         note = view.message if has_rivals else ""
-        self._draw_caption(p, tr("Track traffic").upper(), note)
+        self._draw_caption(p, upper(tr("Track traffic")), note)
         area = QRectF(
             pad, px(_HEADER), self.width() - 2 * pad, self.height() - px(_HEADER + _FOOTER)
         )

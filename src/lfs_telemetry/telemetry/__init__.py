@@ -35,7 +35,7 @@ What is not re-exported is imported from its module:
   best.
 * :mod:`.channels`: column identifiers and units, with labels, groups
   and help in English, Spanish, French, German, Italian, Portuguese,
-  Russian and Simplified Chinese.
+  Russian, Simplified Chinese and Turkish.
 * :mod:`.catalog`: listing the captures of a folder without reading them.
 * :mod:`.observables`, :mod:`.car_calibration`, :mod:`.car_info_bin`,
   :mod:`.calibrate`: car data (:class:`CarSpec`), from the built-in table,

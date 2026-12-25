@@ -42,7 +42,7 @@ from ....telemetry.map_markers import (
 )
 from ....telemetry.map_style import MAP_SECTOR_COLORS
 from ....telemetry.observer_feed import track_outline
-from ...i18n import tr
+from ...i18n import tr, upper
 from ...theme import (
     MAP_ARROW_COLORS,
     MAP_FINISH_COLOR,
@@ -714,7 +714,7 @@ class TrackMapWindow(_LiveModuleWindow):
 
     def _paint_content(self, p: QPainter, view: _MapView) -> None:
         # A known circuit still has timing lines while waiting for positions.
-        caption = view.message if view.track and view.message else tr("Track map").upper()
+        caption = view.message if view.track and view.message else upper(tr("Track map"))
         # A closer view says how much road it shows.
         note = f"{view.track} · {round(view.frame[0])} m" if view.frame else view.track
         self._draw_caption(p, caption, note, OVERLAY_DRIVER)

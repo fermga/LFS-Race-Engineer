@@ -192,7 +192,7 @@ lado predeterminado.
 ### Idioma
 
 En **Ver → Idioma**, elige **English**, **Español**, **Français**,
-**Deutsch**, **Italiano**, **Português**, **Русский** o **简体中文**. La primera vez, Studio usa el idioma del sistema si está
+**Deutsch**, **Italiano**, **Português**, **Русский**, **简体中文** o **Türkçe**. La primera vez, Studio usa el idioma del sistema si está
 disponible. En los demás casos se abre en inglés. El cambio se aplica
 al volver a abrir Studio. Puedes reiniciar ahora o más tarde.
 

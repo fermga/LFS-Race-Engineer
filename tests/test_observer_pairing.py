@@ -54,6 +54,7 @@ def _guest(script: str) -> None:
         ("pt-BR", "pt", "Acesso ao Observador"),
         ("ru-RU", "ru", "Доступ к наблюдателю"),
         ("zh-CN", "zh", "访问观察台"),
+        ("tr-TR", "tr", "Gözlemci erişimi"),
         ("xx", "en", "Observer access"),
     ],
 )
@@ -66,7 +67,7 @@ def test_browser_locale_and_manual_switch_never_request_access(browser, code, ti
         + f"""
 assert.equal($("title").textContent,"{title}");
 assert.equal($("language").value,"{code}");
-for(const lang of ["en","es","fr","de","it","pt","ru","zh"]) {{
+for(const lang of ["en","es","fr","de","it","pt","ru","zh","tr"]) {{
   $("language").value=lang;
   $("language").change();
   assert.equal(document.documentElement.lang,lang);

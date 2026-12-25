@@ -175,7 +175,7 @@ normally. A layout update can move panels back to their default side.
 ### Language
 
 Open **View → Language** and choose **English**, **Español**, **Français**,
-**Deutsch**, **Italiano**, **Português**, **Русский** or **简体中文**. On first launch Studio uses the system language if supported,
+**Deutsch**, **Italiano**, **Português**, **Русский**, **简体中文** or **Türkçe**. On first launch Studio uses the system language if supported,
 otherwise English. Your choice takes effect when Studio next starts. You can
 restart now or later.
 
@@ -529,7 +529,7 @@ it. If you close the panel, reopen it with **View → Channels** while in
 | **Context** | car, track, weather, lap and split times |
 
 Search by name, group, CSV identifier or unit. Search accepts several
-words and ignores accents. English names work in all eight languages.
+words and ignores accents. English names work in all nine languages.
 For example, `wheel_FL` finds the front left wheel signals. *Available*
 shows numeric channels in the reference lap. **Selected** shows the
 active chart's channels. You can combine both filters without changing

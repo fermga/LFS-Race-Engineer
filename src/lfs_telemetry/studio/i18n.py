@@ -144,6 +144,7 @@ from ..languages import (
     LANG_PORTUGUESE,
     LANG_RUSSIAN,
     LANG_SPANISH,
+    LANG_TURKISH,
     LANGUAGE_NAMES,
     QT_TRANSLATIONS,
 )
@@ -182,6 +183,18 @@ def tr(text: str, *, context: str = _CONTEXT, language: str | None = None) -> st
     if app is None:
         return text
     return QCoreApplication.translate(context, text)
+
+
+def upper(text: str) -> str:
+    """``text`` in capitals, as the language on screen writes them.
+
+    Turkish has two letters i. The dotted one keeps its dot in capitals
+    (i, İ) and the dotless one never has it (ı, I), so ``str.upper`` alone
+    would turn "pist" into "PIST".
+    """
+    if current_language() == LANG_TURKISH:
+        text = text.replace("i", "İ")
+    return text.upper()
 
 
 def tr_noop(text: str) -> str:
@@ -582,6 +595,7 @@ _ES: dict[str, str] = {
     "Portuguese": "portugués",
     "Russian": "ruso",
     "Chinese": "chino",
+    "Turkish": "turco",
     # Studio appearance
     "&Personalization": "&Personalización",
     "Skin": "Skin",
@@ -2678,6 +2692,10 @@ def catalogue(language: str) -> dict[str, str]:
         from .i18n_zh import ZH
 
         return ZH
+    if language == LANG_TURKISH:
+        from .i18n_tr import TR
+
+        return TR
     return {}
 
 
@@ -2692,6 +2710,7 @@ __all__ = [
     "LANG_PORTUGUESE",
     "LANG_RUSSIAN",
     "LANG_SPANISH",
+    "LANG_TURKISH",
     "catalogue",
     "channel_group",
     "channel_label",
@@ -2704,4 +2723,5 @@ __all__ = [
     "set_language",
     "tr",
     "tr_noop",
+    "upper",
 ]

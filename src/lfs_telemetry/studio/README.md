@@ -6,8 +6,9 @@ moves between them, and the rules the code follows. What the user sees
 is described in the [English](../data/docs/MANUAL.en.md),
 [Spanish](../data/docs/MANUAL.es.md), [French](../data/docs/MANUAL.fr.md),
 [German](../data/docs/MANUAL.de.md), [Italian](../data/docs/MANUAL.it.md),
-[Portuguese](../data/docs/MANUAL.pt.md), [Russian](../data/docs/MANUAL.ru.md)
-and [Simplified Chinese](../data/docs/MANUAL.zh.md) user manuals.
+[Portuguese](../data/docs/MANUAL.pt.md), [Russian](../data/docs/MANUAL.ru.md),
+[Simplified Chinese](../data/docs/MANUAL.zh.md) and
+[Turkish](../data/docs/MANUAL.tr.md) user manuals.
 
 Studio only shows and arranges. Reading LFS, the file format, laps,
 comparison and every derived channel live in
@@ -964,14 +965,14 @@ The F1 channel guide combines the localized introduction in
 `widgets/help_dialog.py` with the channel registry. Shift+F1 opens
 the bundled Markdown manual. Qt does not create heading targets while
 reading Markdown, so `widgets/manual_dialog.py` attaches the anchors
-used by the contents and cross-references. Keep all eight manuals in sync
+used by the contents and cross-references. Keep all nine manuals in sync
 and run `python -m pytest tests/test_docs.py tests/studio/test_help_menu.py`
 after editing their headings.
 
 Use `i18n.tr` for Studio interface text. English is the source and
 fallback. `i18n.py` contains the Spanish dictionary and loads one of
-`i18n_fr.py`, `i18n_de.py`, `i18n_it.py`, `i18n_pt.py`, `i18n_ru.py`
-or `i18n_zh.py` on demand. The channel registry in
+`i18n_fr.py`, `i18n_de.py`, `i18n_it.py`, `i18n_pt.py`, `i18n_ru.py`,
+`i18n_zh.py` or `i18n_tr.py` on demand. The channel registry in
 `lfs_telemetry.telemetry.channels` supplies localized labels and help
 from a separate set of catalogues.
 
@@ -1020,5 +1021,5 @@ text on screen with `i18n.tr(...)`, never with a literal.
   `workbooks.COMPONENT_TYPES`, a renderer in `widgets/workbook_tab.py`
   and a choice in the editor.
 - **A channel** needs an entry in `lfs_telemetry.telemetry.channels` and
-  [labels and help in all eight languages](../telemetry/README.md#9-channels).
+  [labels and help in all nine languages](../telemetry/README.md#9-channels).
   The channels dock, the help and the charts pick it up from there.

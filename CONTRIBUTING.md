@@ -93,8 +93,8 @@ is set in `[tool.coverage.report]` in `pyproject.toml`.
 - **Keep the manuals and interface in sync.** Tests compare the manuals
   with the running UI. When you rename a control, update the catalogues
   and every affected reference in `src/lfs_telemetry/data/docs/` in the
-  same commit. Check all eight manuals (English, Spanish, French, German,
-  Italian, Portuguese, Russian and Simplified Chinese).
+  same commit. Check all nine manuals (English, Spanish, French, German,
+  Italian, Portuguese, Russian, Simplified Chinese and Turkish).
 - **Check protocol and file formats against the LFS documentation.**
   See `InSim.txt`, `OutSimPack.txt` and
   <https://en.lfsmanual.net/wiki/File_Formats>. OutSim acceleration and

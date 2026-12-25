@@ -195,7 +195,7 @@ della disposizione può riportare i pannelli sul lato predefinito.
 ### Lingua
 
 Apri **Visualizza → Lingua** e scegli **English**, **Español**, **Français**,
-**Deutsch**, **Italiano**, **Português**, **Русский** o **简体中文**. Al primo avvio
+**Deutsch**, **Italiano**, **Português**, **Русский**, **简体中文** o **Türkçe**. Al primo avvio
 Studio usa la lingua del sistema se supportata, altrimenti l’inglese. La scelta
 avrà effetto al prossimo avvio. Puoi riavviare subito o più tardi.
 

@@ -66,7 +66,7 @@ print(round(float(longitudinal), 3), round(float(lateral), 3))  # 5.0 0.0
 | `track_map` | `TrackMap`, `LapTrace`: the path of a lap, for maps and cursors; `line_paint`, `LinePaint`: a lap as a line painted by a datum (time gained, speed, pedals, tyres); `TrackAxis`: the middle of the road, to place marks beside it |
 | `corners` | `corners_of`, `corner_at`: the corners of a track, numbered from the finish line (one list for the map, the charts and the tables) |
 | `channels`, `channel_interpretations`, `channel_catalogue` | channel registry, units, English labels and help, and rules for looking up translations |
-| `i18n_es`, `i18n_fr`, `i18n_de`, `i18n_it`, `i18n_pt`, `i18n_ru`, `i18n_zh` | channel catalogues for Spanish, French, German, Italian, Portuguese, Russian and Simplified Chinese |
+| `i18n_es`, `i18n_fr`, `i18n_de`, `i18n_it`, `i18n_pt`, `i18n_ru`, `i18n_zh`, `i18n_tr` | channel catalogues for Spanish, French, German, Italian, Portuguese, Russian, Simplified Chinese and Turkish |
 | `catalog` | listing the captures of a folder without reading them |
 | `lap_cache` | the size-limited cache of enriched laps on disk |
 | `observables`, `car_calibration`, `car_info_bin`, `calibrate` | car data from the built-in table, local copies of `CAR_info.bin`, the user's `cars.json` and calibration |
@@ -331,9 +331,9 @@ When you add a column to the capture or to `derived.enrich_dataframe`,
 register it in `channels.py` and check the English interpretation and
 driver and engineer notes in `channel_interpretations.py`. Update
 `i18n_es.py`, `i18n_fr.py`, `i18n_de.py`, `i18n_it.py`, `i18n_pt.py`,
-`i18n_ru.py` and `i18n_zh.py` in this package. The
+`i18n_ru.py`, `i18n_zh.py` and `i18n_tr.py` in this package. The
 [localization guide](../../../LOCALIZATION.md) lists the checks for all
-eight languages.
+nine languages.
 
 ## 10. Car data
 

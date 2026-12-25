@@ -287,6 +287,7 @@ FR: dict[str, str] = {
     "Portuguese": "portugais",
     "Russian": "russe",
     "Chinese": "chinois",
+    "Turkish": "turc",
     # Studio appearance
     "&Personalization": "&Personnalisation",
     "Skin": "Thème",

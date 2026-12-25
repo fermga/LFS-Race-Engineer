@@ -2,7 +2,7 @@
 
 [Leer en español](README.es.md)
 
-**User manuals** · [English](src/lfs_telemetry/data/docs/MANUAL.en.md) · [Español](src/lfs_telemetry/data/docs/MANUAL.es.md) · [Français](src/lfs_telemetry/data/docs/MANUAL.fr.md) · [Deutsch](src/lfs_telemetry/data/docs/MANUAL.de.md) · [Italiano](src/lfs_telemetry/data/docs/MANUAL.it.md) · [Português](src/lfs_telemetry/data/docs/MANUAL.pt.md) · [Русский](src/lfs_telemetry/data/docs/MANUAL.ru.md) · [简体中文](src/lfs_telemetry/data/docs/MANUAL.zh.md)
+**User manuals** · [English](src/lfs_telemetry/data/docs/MANUAL.en.md) · [Español](src/lfs_telemetry/data/docs/MANUAL.es.md) · [Français](src/lfs_telemetry/data/docs/MANUAL.fr.md) · [Deutsch](src/lfs_telemetry/data/docs/MANUAL.de.md) · [Italiano](src/lfs_telemetry/data/docs/MANUAL.it.md) · [Português](src/lfs_telemetry/data/docs/MANUAL.pt.md) · [Русский](src/lfs_telemetry/data/docs/MANUAL.ru.md) · [简体中文](src/lfs_telemetry/data/docs/MANUAL.zh.md) · [Türkçe](src/lfs_telemetry/data/docs/MANUAL.tr.md)
 
 Record telemetry from [Live for Speed](https://www.lfs.net/), compare laps
 corner by corner and follow a session from the cockpit or a second screen.
@@ -26,7 +26,7 @@ Check *Help → About* for your build and [CHANGELOG.md](CHANGELOG.md)
 for changes in each release.
 
 Studio and the Windows installer support English, Spanish, French, German, Italian,
-Portuguese, Russian and Simplified Chinese. Choose *View → Language*
+Portuguese, Russian, Simplified Chinese and Turkish. Choose *View → Language*
 and restart to switch. **Shift+F1** opens the user manual in the active
 language. **F1** opens the channel guide with units and reading tips.
 
@@ -900,7 +900,7 @@ requirements/
 | `telemetry` | Packet formats and InSim client in `protocol`, track geometry in `track`, lap and stint analysis, comparison, sectors and channels. |
 | `studio` | PySide6 interface. Widgets include analysis pages, dialogs and overlay modules. Charts use pyqtgraph. Models handle indexing, selection and loading. The VR mirror uses SteamVR. |
 | `app` | Shared capture runner, loaded laps and observer server and web page. |
-| `data` | Bundled track tables and manifest, pictures, configuration examples, user manuals in all eight languages and the Oxanium font. |
+| `data` | Bundled track tables and manifest, pictures, configuration examples, user manuals in all nine languages and the Oxanium font. |
 | `lfs_config.py`, `lfs_paths.py` | Manual connection instructions and application settings. |
 | `user_dirs.py`, `app_paths.py` | User profile and package resources respectively. |
 | `tests`, `assets` | Automated tests, two synthetic laps and the icon. |
@@ -1028,7 +1028,7 @@ _internal\
   ...
 ```
 
-The installer script `installer/lfs-race-engineer.iss` supports all eight Studio
+The installer script `installer/lfs-race-engineer.iss` supports all nine Studio
 languages. It asks you to close Studio before replacing files. Choose
 an empty folder for a new installation or the existing installation for
 an update. Uninstalling preserves your recordings, profile, saved views

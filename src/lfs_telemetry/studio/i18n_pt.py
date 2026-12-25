@@ -153,6 +153,7 @@ PT: dict[str, str] = {
     "Portuguese": "português",
     "Russian": "russo",
     "Chinese": "chinês",
+    "Turkish": "turco",
     # Studio appearance
     "&Personalization": "&Personalização",
     "Skin": "Tema",

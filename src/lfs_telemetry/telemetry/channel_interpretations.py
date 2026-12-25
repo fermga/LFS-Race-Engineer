@@ -10,6 +10,7 @@ from ..languages import (
     LANG_PORTUGUESE,
     LANG_RUSSIAN,
     LANG_SPANISH,
+    LANG_TURKISH,
 )
 from .channel_catalogue import ChannelCatalogue, ChannelHelp
 from .i18n_es import (
@@ -1079,6 +1080,10 @@ def channel_catalogue(language: str | None) -> ChannelCatalogue | None:
         from .i18n_zh import ZH
 
         return ZH
+    if code == LANG_TURKISH:
+        from .i18n_tr import TR
+
+        return TR
     return None
 
 

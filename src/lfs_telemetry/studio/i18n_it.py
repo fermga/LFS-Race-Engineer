@@ -261,6 +261,7 @@ IT: dict[str, str] = {
     "Portuguese": "portoghese",
     "Russian": "russo",
     "Chinese": "cinese",
+    "Turkish": "turco",
     # Studio appearance
     "&Personalization": "&Personalizzazione",
     "Skin": "Tema",

@@ -2,7 +2,7 @@
 
 [Read in English](README.md)
 
-**Manuales de usuario** · [English](src/lfs_telemetry/data/docs/MANUAL.en.md) · [Español](src/lfs_telemetry/data/docs/MANUAL.es.md) · [Français](src/lfs_telemetry/data/docs/MANUAL.fr.md) · [Deutsch](src/lfs_telemetry/data/docs/MANUAL.de.md) · [Italiano](src/lfs_telemetry/data/docs/MANUAL.it.md) · [Português](src/lfs_telemetry/data/docs/MANUAL.pt.md) · [Русский](src/lfs_telemetry/data/docs/MANUAL.ru.md) · [简体中文](src/lfs_telemetry/data/docs/MANUAL.zh.md)
+**Manuales de usuario** · [English](src/lfs_telemetry/data/docs/MANUAL.en.md) · [Español](src/lfs_telemetry/data/docs/MANUAL.es.md) · [Français](src/lfs_telemetry/data/docs/MANUAL.fr.md) · [Deutsch](src/lfs_telemetry/data/docs/MANUAL.de.md) · [Italiano](src/lfs_telemetry/data/docs/MANUAL.it.md) · [Português](src/lfs_telemetry/data/docs/MANUAL.pt.md) · [Русский](src/lfs_telemetry/data/docs/MANUAL.ru.md) · [简体中文](src/lfs_telemetry/data/docs/MANUAL.zh.md) · [Türkçe](src/lfs_telemetry/data/docs/MANUAL.tr.md)
 
 Graba la telemetría de [Live for Speed](https://www.lfs.net/), compara
 vueltas curva a curva y sigue la sesión desde el coche o desde otra
@@ -27,7 +27,7 @@ Consulta *Ayuda → Acerca de* para identificar tu compilación y
 [CHANGELOG.md](CHANGELOG.md) para ver los cambios de cada versión.
 
 Studio y el instalador de Windows están disponibles en español, inglés,
-francés, alemán, italiano, portugués, ruso y chino simplificado. Selecciona *Ver → Idioma*
+francés, alemán, italiano, portugués, ruso, chino simplificado y turco. Selecciona *Ver → Idioma*
 y reinicia la aplicación para cambiar de idioma. **Mayús+F1** abre el
 manual en el idioma activo. **F1** abre la guía de canales con las unidades
 y las indicaciones para interpretar cada señal.
@@ -963,7 +963,7 @@ requirements/
 | `telemetry` | Formato de paquetes y cliente InSim en `protocol`, geometría de los circuitos en `track`, análisis de vueltas y tandas, comparaciones, sectores y canales. |
 | `studio` | Interfaz en PySide6. Los componentes incluyen páginas de análisis, diálogos y módulos del overlay. Las gráficas usan pyqtgraph. Los modelos gestionan el índice, la selección y la carga. La duplicación en RV usa SteamVR. |
 | `app` | Proceso de captura compartido, vueltas cargadas, servidor y página web del observador. |
-| `data` | Tablas de circuitos y manifiesto, imágenes, ejemplos de configuración, manuales en los ocho idiomas y la fuente Oxanium. |
+| `data` | Tablas de circuitos y manifiesto, imágenes, ejemplos de configuración, manuales en los nueve idiomas y la fuente Oxanium. |
 | `lfs_config.py`, `lfs_paths.py` | Instrucciones de conexión manual y ajustes de la aplicación. |
 | `user_dirs.py`, `app_paths.py` | Perfil de usuario y recursos del paquete, respectivamente. |
 | `tests`, `assets` | Pruebas automáticas, dos vueltas sintéticas y el icono. |
@@ -1096,7 +1096,7 @@ _internal\
   ...
 ```
 
-El script `installer/lfs-race-engineer.iss` admite los ocho idiomas de Studio.
+El script `installer/lfs-race-engineer.iss` admite los nueve idiomas de Studio.
 Solicita cerrar Studio antes de sustituir archivos. Elige una carpeta
 vacía para una instalación nueva o la instalación existente para actualizar.
 Al desinstalar se conservan las capturas, el perfil, las vistas guardadas
