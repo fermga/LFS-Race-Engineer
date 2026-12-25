@@ -1114,7 +1114,13 @@ def test_wheel_events_reach_the_next_page_poll_and_clear_on_signal_loss(tab):
     quiet = _driver(ts=10.25, tyres=[{"corner": "FL", "temp_c": 76}])
     source.feed(quiet)
     wheel = fetch(tab, "/state.json")["me"]["tyres"][0]
-    assert wheel == {"corner": "FL", "temp_c": 76, "delta_c": None, "active": ["lock"]}
+    assert wheel == {
+        "corner": "FL",
+        "temp_c": 76,
+        "grip_pct": None,
+        "delta_c": None,
+        "active": ["lock"],
+    }
     source._lose_data()
     assert fetch(tab, "/state.json")["me"] is None
     _engineer(tab, {**quiet, "ts": 10.5})
