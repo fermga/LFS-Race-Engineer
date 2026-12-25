@@ -5,6 +5,9 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- The floating lap list waits longer before it closes and stays open
+  while the pointer is near it or its button. It used to close on the
+  way from **Choose laps** to the first lap.
 - The Observer page no longer has an **LFS camera** tab. A button at the
   top opens the same controls as a panel over the page in use. Drag it by
   its title and it returns where you left it. On a phone it opens along the
