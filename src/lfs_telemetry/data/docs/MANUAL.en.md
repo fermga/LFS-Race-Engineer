@@ -1080,8 +1080,8 @@ driving, the capture updates these positions about ten times per second.
 The Observer map uses the same data and interpolates between positions
 for smoother motion in the browser.
 
-The layer shows the whole circuit until you bring it closer. Point at
-the layer over LFS and click the magnifier in its lower left corner.
+The layer shows the whole circuit until you bring it closer. Click the
+magnifier in the lower left corner of the layer over LFS.
 Then turn the mouse wheel or use − and +. The closer map follows the
 observed car and stays north up, and its caption shows how many metres
 it spans. The frame button or a double click brings the whole circuit

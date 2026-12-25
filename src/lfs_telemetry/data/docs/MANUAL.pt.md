@@ -1126,8 +1126,8 @@ movimento, a captura atualiza esses dados cerca de dez vezes por segundo. O mapa
 do Observador usa os mesmos dados e calcula posições intermédias para suavizar o
 movimento no navegador.
 
-A camada mostra todo o circuito até a aproximar. Aponte para a camada sobre o
-LFS e clique na lupa, no canto inferior esquerdo. Depois rode a roda do rato
+A camada mostra todo o circuito até a aproximar. Clique na lupa no canto
+inferior esquerdo da camada, sobre o LFS. Depois rode a roda do rato
 ou use − e +. O mapa ampliado segue o carro observado com o norte para cima, e
 o título indica quantos metros abrange. O botão da moldura ou um duplo clique
 repõe o circuito completo. Volte a clicar na lupa quando terminar. Até lá, os

@@ -1647,11 +1647,11 @@ ZH: dict[str, str] = {
     "Change the map zoom": "调整地图缩放",
     (
         "Arrows point where each car is facing. A P marks cars in the pit lane. "
-        "To zoom, point at the layer over the game and click the magnifier. "
+        "To zoom, click the magnifier on the layer over the game. "
         "The closer map follows your car."
     ): (
         "箭头指示车头朝向，P 表示车辆位于维修区通道。"
-        "要缩放地图，请将指针移到游戏上方的图层并点击放大镜。放大后的地图会跟随你的车。"
+        "要缩放地图，请点击游戏上方图层中的放大镜。放大后的地图会跟随你的车。"
     ),
     "Your car": "你的车",
     "Has lapped you": "已套你圈",

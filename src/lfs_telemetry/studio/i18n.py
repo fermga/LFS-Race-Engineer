@@ -2046,11 +2046,11 @@ _ES: dict[str, str] = {
     "Change the map zoom": "Cambiar el zoom del mapa",
     (
         "Arrows point where each car is facing. A P marks cars in the pit lane. "
-        "To zoom, point at the layer over the game and click the magnifier. "
+        "To zoom, click the magnifier on the layer over the game. "
         "The closer map follows your car."
     ): (
         "Las flechas indican hacia dónde apunta cada coche. La P señala a los que están en boxes."
-        " Para acercar el mapa, pasa el ratón por la capa sobre el juego y haz clic en la lupa. El mapa acercado sigue a tu coche."
+        " Para acercar el mapa, haz clic en la lupa de la capa sobre el juego. El mapa acercado sigue a tu coche."
     ),
     "Your car": "Tu coche",
     "Has lapped you": "Te ha doblado",

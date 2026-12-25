@@ -150,7 +150,7 @@ _DESCRIPTIONS: dict[str, str] = {
     ),
     "track_map": tr_noop(
         "Arrows point where each car is facing. A P marks cars in the pit lane. "
-        "To zoom, point at the layer over the game and click the magnifier. "
+        "To zoom, click the magnifier on the layer over the game. "
         "The closer map follows your car."
     ),
 }

@@ -1149,8 +1149,8 @@ la capture actualise ces positions environ dix fois par seconde. La carte de
 l’Observateur utilise les mêmes données et interpole les positions pour fluidifier
 les mouvements dans le navigateur.
 
-Le calque montre tout le circuit tant que vous ne le rapprochez pas. Pointez le
-calque au-dessus de LFS et cliquez sur la loupe, dans son coin inférieur gauche.
+Le calque montre tout le circuit tant que vous ne le rapprochez pas. Cliquez sur
+la loupe dans le coin inférieur gauche du calque, au-dessus de LFS.
 Tournez ensuite la molette ou utilisez − et +. La carte rapprochée suit la voiture
 observée, nord en haut, et son titre indique combien de mètres elle couvre. Le
 bouton du cadre ou un double clic ramène le circuit entier. Cliquez de nouveau

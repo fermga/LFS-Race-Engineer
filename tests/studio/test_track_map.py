@@ -25,6 +25,7 @@ from PySide6.QtGui import (
     QTransform,
     QWheelEvent,
 )
+from PySide6.QtWidgets import QApplication
 
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
@@ -651,11 +652,6 @@ def _wheel(win, notches: float) -> QWheelEvent:
     return event
 
 
-def _point_at(win) -> None:
-    pos = QPointF(win.rect().center())
-    win.enterEvent(QEnterEvent(pos, pos, QPointF(win.mapToGlobal(pos.toPoint()))))
-
-
 def _own(view):
     return next(car for car in view.cars if car.own)
 
@@ -668,11 +664,19 @@ def test_the_whole_circuit_is_the_view_until_the_zoom_is_switched_on(panel):
     revision = win.content_revision
     middle = win._area().center()
     assert win._span is None and whole.frame is None and not win._adjusting
-    assert win._controls() == {}  # nothing to press while the pointer is elsewhere
-
-    # Passing over the layer, turning the wheel or clicking it changes no view.
-    _point_at(win)
+    # The magnifier is always there to be pressed. Nothing else is.
     assert list(win._controls()) == ["adjust"]
+    # The pointer passing over the layer shows nothing new and repaints nothing.
+    pos = QPointF(win.rect().center())
+    QApplication.processEvents()
+    painted = win.paint_count
+    win.enterEvent(QEnterEvent(pos, pos, QPointF(win.mapToGlobal(pos.toPoint()))))
+    win.mouseMoveEvent(_mouse(QEvent.Type.MouseMove, win, pos))
+    win.leaveEvent(QEvent(QEvent.Type.Leave))
+    QApplication.processEvents()
+    assert list(win._controls()) == ["adjust"] and win.paint_count == painted
+
+    # Turning the wheel or clicking the layer changes no view either.
     assert not _wheel(win, 3).isAccepted()
     _double_click(win, middle)
     assert win._span is None and win._build_view() == whole
@@ -683,17 +687,14 @@ def test_the_whole_circuit_is_the_view_until_the_zoom_is_switched_on(panel):
     _click(win, win._controls()["adjust"].center())
     assert win._adjusting and list(win._controls()) == ["adjust", "out", "in", "fit"]
     assert win._span is None and win.content_revision == revision
-    win.leaveEvent(QEvent(QEvent.Type.Leave))
-    assert list(win._controls()) == ["adjust", "out", "in", "fit"]  # still on: still in view
     assert _wheel(win, 1).isAccepted()
     assert win._span is not None and win.content_revision > revision
 
     # And off again: the view stays as chosen and the mouse changes nothing.
     chosen = win._span
     _click(win, win._controls()["adjust"].center())
-    assert not win._adjusting and win._controls() == {}
+    assert not win._adjusting and list(win._controls()) == ["adjust"]
     assert not _wheel(win, -5).isAccepted()
-    _point_at(win)
     _double_click(win, middle)
     assert win._span == chosen
 
@@ -756,7 +757,6 @@ def test_zoom_runs_from_the_whole_circuit_to_the_closest_view(panel):
     source.feed(example)
     whole = win.render_to_image()
     win.set_adjusting(True)
-    _point_at(win)
     controls = win._controls()
     assert not win._can_zoom("out") and win._can_zoom("in")
 
@@ -834,7 +834,6 @@ def test_the_chosen_zoom_comes_back_and_the_samples_ignore_it(panel):
         # The sample of the layer picker always shows the whole circuit, with no buttons.
         assert sample._span is None
         sample.set_adjusting(True)
-        _point_at(sample)
         assert not sample._adjusting and sample._controls() == {}
         sample.zoom(3)
         assert TrackMapWindow(source)._span == chosen
@@ -862,7 +861,6 @@ def test_locking_or_hiding_the_layer_switches_its_zoom_off(panel):
         assert not _wheel(win, 3).isAccepted() and win._span == chosen
         win.set_adjusting(True)
         assert not win._adjusting  # a locked layer does not see the mouse at all
-        _point_at(win)
         assert win._controls() == {}
     finally:
         win.set_locked(False)
@@ -873,7 +871,8 @@ def test_locking_or_hiding_the_layer_switches_its_zoom_off(panel):
     win.hide()
     assert not win._adjusting
     win.show()
-    assert not win._adjusting and win._controls() == {}
+    source.feed(deepcopy(example))
+    assert not win._adjusting and list(win._controls()) == ["adjust"]
 
 
 def test_a_closer_view_needs_a_position_and_keeps_the_last_one(panel):
@@ -907,7 +906,6 @@ def test_a_closer_view_needs_a_position_and_keeps_the_last_one(panel):
 
     # No circuit, no buttons: there is nothing to bring closer.
     source.feed({"track": "", "standings": []})
-    _point_at(win)
     assert win._controls() == {}
     kept = win._span
     win.zoom(2)

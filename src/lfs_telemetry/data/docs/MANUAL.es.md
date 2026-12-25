@@ -1150,8 +1150,8 @@ la marcha, la captura actualiza esos datos unas diez veces por segundo.
 El mapa del Observador usa los mismos datos y añade posiciones
 intermedias para suavizar el movimiento en el navegador.
 
-La capa muestra todo el circuito hasta que la acercas. Pasa el ratón por
-la capa sobre LFS y haz clic en la lupa de su esquina inferior izquierda.
+La capa muestra todo el circuito hasta que la acercas. Haz clic en la
+lupa de la esquina inferior izquierda de la capa, sobre LFS.
 Después gira la rueda del ratón o usa − y +. El mapa acercado sigue al
 coche observado con el norte arriba, y su título indica cuántos metros
 abarca. El botón del marco o un doble clic devuelven el circuito completo.

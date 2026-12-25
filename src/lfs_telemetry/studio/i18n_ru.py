@@ -2077,11 +2077,11 @@ RU: dict[str, str] = {
     "Change the map zoom": "Изменить масштаб карты",
     (
         "Arrows point where each car is facing. A P marks cars in the pit lane. "
-        "To zoom, point at the layer over the game and click the magnifier. "
+        "To zoom, click the magnifier on the layer over the game. "
         "The closer map follows your car."
     ): (
         "Стрелки показывают направление каждой машины. Буква P отмечает машины на пит-лейне."
-        " Чтобы приблизить карту, наведите указатель на слой поверх игры и нажмите на лупу. Приближенная карта следует за вашей машиной."
+        " Чтобы приблизить карту, нажмите на лупу на слое поверх игры. Приближенная карта следует за вашей машиной."
     ),
     "Your car": "Ваша машина",
     "Has lapped you": "Обогнал вас на круг",

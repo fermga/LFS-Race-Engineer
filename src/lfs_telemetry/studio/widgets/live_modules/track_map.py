@@ -1,9 +1,9 @@
 """Lightweight live map. Keep the track still and rotate only the cars.
 
 The whole circuit is the view by default. The layer itself can bring the
-map closer: a magnifier appears under the pointer and switches the zoom
-controls on, so that a stray click or turn of the wheel over the game
-changes nothing. A closer view follows the observed car and stays north
+map closer: the magnifier in its corner switches the zoom controls on, so
+that a stray click or turn of the wheel over the game changes nothing
+until it is pressed. A closer view follows the observed car and stays north
 up. It is kept as the metres of road it shows, so it means the same on
 every circuit and at every size of the layer.
 """
@@ -386,7 +386,6 @@ class TrackMapWindow(_LiveModuleWindow):
         self._centre: tuple[str, float, float] | None = None
         # The zoom answers the mouse only while the user has switched it on.
         self._adjusting = False
-        self._hover = False
         self._pressed_control = ""
         super().__init__(source, size=_SIZE, title="LFS Live - track map", opacity=opacity)
         if not self._example:
@@ -476,12 +475,11 @@ class TrackMapWindow(_LiveModuleWindow):
     def _controls(self) -> dict[str, QRectF]:
         """The buttons on show, each with its place on the layer.
 
-        Only the magnifier appears, under the pointer, until it is pressed.
-        The others then stay in view, to show that the zoom still answers.
+        Only the magnifier is there until it is pressed. The others then stay
+        in view, to show that the zoom still answers. A locked layer has none:
+        it does not see the mouse.
         """
         if self._locked or self._example or self._exporting:
-            return {}
-        if not (self._hover or self._adjusting):
             return {}
         code = self._code()
         if not code or _circuit(code) is None:
@@ -521,25 +519,13 @@ class TrackMapWindow(_LiveModuleWindow):
     def set_locked(self, locked: bool) -> None:
         if locked:
             self._adjusting = False
-            self._hover = False
             self._pressed_control = ""
         super().set_locked(locked)
-
-    def enterEvent(self, event) -> None:
-        self._hover = True
-        self.update()
-        super().enterEvent(event)
-
-    def leaveEvent(self, event) -> None:
-        self._hover = False
-        self.update()
-        super().leaveEvent(event)
 
     def hideEvent(self, event) -> None:
         if not self._reflagging:
             # Never left switched on where it cannot be seen.
             self._adjusting = False
-            self._hover = False
         super().hideEvent(event)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:

@@ -1150,8 +1150,8 @@ Während der Fahrt aktualisiert die Aufnahme diese Positionen etwa zehnmal
 pro Sekunde. Die Karte im Beobachter verwendet dieselben Daten und
 interpoliert zwischen den Positionen für flüssigere Bewegungen im Browser.
 
-Die Ebene zeigt die ganze Strecke, bis du sie näher holst. Bewege den
-Mauszeiger auf die Ebene über LFS und klicke auf die Lupe unten links.
+Die Ebene zeigt die ganze Strecke, bis du sie näher holst. Klicke auf die
+Lupe unten links in der Ebene über LFS.
 Drehe dann das Mausrad oder verwende − und +. Die nähere Karte folgt dem
 beobachteten Fahrzeug, Norden bleibt oben, und ihr Titel zeigt, wie viele
 Meter sie umfasst. Die Rahmen-Schaltfläche oder ein Doppelklick zeigt

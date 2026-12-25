@@ -1218,11 +1218,11 @@ PT: dict[str, str] = {
     "Change the map zoom": "Alterar o zoom do mapa",
     (
         "Arrows point where each car is facing. A P marks cars in the pit lane. "
-        "To zoom, point at the layer over the game and click the magnifier. "
+        "To zoom, click the magnifier on the layer over the game. "
         "The closer map follows your car."
     ): (
         "As setas indicam a orientação dos carros. Um P identifica os carros na via das boxes."
-        " Para ampliar, aponte para a camada sobre o jogo e clique na lupa. O mapa ampliado segue o seu carro."
+        " Para ampliar, clique na lupa da camada sobre o jogo. O mapa ampliado segue o seu carro."
     ),
     "Your car": "O seu carro",
     "Has lapped you": "Dobrou-o",
