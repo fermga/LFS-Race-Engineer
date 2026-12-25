@@ -10,9 +10,11 @@ import gzip
 import http.client
 import json
 import re
+import select
 import shutil
 import socket
 import subprocess
+import time
 from collections.abc import Iterator
 from contextlib import closing
 
@@ -317,6 +319,47 @@ def test_nothing_else_is_there(server, path):
 @pytest.mark.parametrize("method", ["POST", "PUT", "DELETE", "PATCH", "OPTIONS"])
 def test_it_only_answers_reads(server, method):
     assert ask(server, "/state.json", method)[0] == 501
+
+
+def answer_to_a_late_body(port: int, head: str, body: bytes) -> bytes:
+    """All a client reads when its body arrives after the server has answered the head.
+
+    A slow network does that. Reading to the end also sees a connection that was reset.
+    """
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as client:
+        client.sendall(head.encode("ascii"))
+        assert select.select([client], [], [], 5)[0], "no answer to the head"
+        time.sleep(0.05)  # enough for a server that does not wait to be gone
+        client.sendall(body)
+        time.sleep(0.05)
+        answer = b""
+        while chunk := client.recv(65536):
+            answer += chunk
+    return answer
+
+
+@pytest.mark.parametrize("size", [20, 4_000, 60_000])
+def test_a_refusal_reaches_a_client_whose_body_arrives_late(server, size):
+    """Closing on an unread body reset the connection, and Windows then drops the answer."""
+    head = (
+        "POST /camera HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
+        f"Content-Length: {size}\r\n\r\n"
+    )
+    answer = answer_to_a_late_body(server.port(), head, b"x" * size)
+    assert answer.startswith(b"HTTP/1.1 501 ")
+
+
+def test_a_client_that_never_sends_its_body_is_not_waited_for_long(server, monkeypatch):
+    monkeypatch.setattr(observer_server, "_LINGER_S", 0.2)
+    head = "POST /camera HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 9\r\n\r\n"
+    with socket.create_connection(("127.0.0.1", server.port()), timeout=5) as client:
+        client.sendall(head.encode("ascii"))
+        assert client.recv(65536).startswith(b"HTTP/1.1 501 ")
+        deadline = time.monotonic() + 3
+        while server._server._clients and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert not server._server._clients  # released with the client still there
+    assert ask(server, "/")[0] == 200
 
 
 def test_a_browser_that_says_nothing_is_dropped(monkeypatch):

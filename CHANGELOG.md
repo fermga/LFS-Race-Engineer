@@ -100,6 +100,10 @@ versioning; dates are UTC.
 - Detect car and circuit changes even when LFS reuses a driver slot. Reset
   the distance used to recognise complete laps on a shorter circuit, both
   during capture and when reslicing a session.
+- Observer answers a refused request even when its body arrives after the
+  headers, as can happen over Wi-Fi or an Internet invitation. On Windows
+  the connection was reset before the answer was read, and the page could
+  take the refusal for a lost connection.
 
 ## [0.7.3] — 2026-12-24
 
