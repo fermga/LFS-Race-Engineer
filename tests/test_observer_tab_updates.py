@@ -18,7 +18,7 @@ drawHighlights=()=>boards++;
 chooseSide(state,"A",rows[0]);
 inspected=driverRef(state,rows[0]);
 revealRow=true;
-workspace.dataset.view="camera";
+workspace.dataset.view="driver";
 drawBoard(state);
 workspace.dataset.view="broadcast";
 workspace.classList.toggle("bc-controls",true);

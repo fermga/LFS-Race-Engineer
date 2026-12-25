@@ -35,6 +35,7 @@ def test_the_data_is_inside_the_package():
         ("pt", "MANUAL.pt.md"),
         ("ru", "MANUAL.ru.md"),
         ("zh", "MANUAL.zh.md"),
+        ("tr", "MANUAL.tr.md"),
         ("xx", "MANUAL.en.md"),
     ],
 )

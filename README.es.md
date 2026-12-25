@@ -2,7 +2,7 @@
 
 [Read in English](README.md)
 
-**Manuales de usuario** · [English](src/lfs_telemetry/data/docs/MANUAL.en.md) · [Español](src/lfs_telemetry/data/docs/MANUAL.es.md) · [Français](src/lfs_telemetry/data/docs/MANUAL.fr.md) · [Deutsch](src/lfs_telemetry/data/docs/MANUAL.de.md) · [Italiano](src/lfs_telemetry/data/docs/MANUAL.it.md) · [Português](src/lfs_telemetry/data/docs/MANUAL.pt.md) · [Русский](src/lfs_telemetry/data/docs/MANUAL.ru.md) · [简体中文](src/lfs_telemetry/data/docs/MANUAL.zh.md)
+**Manuales de usuario** · [English](src/lfs_telemetry/data/docs/MANUAL.en.md) · [Español](src/lfs_telemetry/data/docs/MANUAL.es.md) · [Français](src/lfs_telemetry/data/docs/MANUAL.fr.md) · [Deutsch](src/lfs_telemetry/data/docs/MANUAL.de.md) · [Italiano](src/lfs_telemetry/data/docs/MANUAL.it.md) · [Português](src/lfs_telemetry/data/docs/MANUAL.pt.md) · [Русский](src/lfs_telemetry/data/docs/MANUAL.ru.md) · [简体中文](src/lfs_telemetry/data/docs/MANUAL.zh.md) · [Türkçe](src/lfs_telemetry/data/docs/MANUAL.tr.md)
 
 Graba la telemetría de [Live for Speed](https://www.lfs.net/), compara
 vueltas curva a curva y sigue la sesión desde el coche o desde otra
@@ -27,7 +27,7 @@ Consulta *Ayuda → Acerca de* para identificar tu compilación y
 [CHANGELOG.md](CHANGELOG.md) para ver los cambios de cada versión.
 
 Studio y el instalador de Windows están disponibles en español, inglés,
-francés, alemán, italiano, portugués, ruso y chino simplificado. Selecciona *Ver → Idioma*
+francés, alemán, italiano, portugués, ruso, chino simplificado y turco. Selecciona *Ver → Idioma*
 y reinicia la aplicación para cambiar de idioma. **Mayús+F1** abre el
 manual en el idioma activo. **F1** abre la guía de canales con las unidades
 y las indicaciones para interpretar cada señal.
@@ -63,9 +63,10 @@ La imagen personalizada se queda en Studio.
 ## Funciones principales
 
 Studio combina los datos de OutSim, OutGauge e InSim mientras conduces.
-Al grabar, guarda un CSV de la sesión y otro por vuelta. Usa el cruce de
+Al grabar, guarda un CSV por vuelta. Usa el cruce de
 la línea de meta y los tiempos que comunica LFS. Si la grabación se
-interrumpe, las muestras ya escritas permanecen en el disco. Las vistas
+interrumpe, las muestras ya escritas permanecen en el disco, incluida la
+vuelta en curso. Las vistas
 en directo leen un archivo independiente que se actualiza diez veces por
 segundo.
 
@@ -588,7 +589,7 @@ de LFS.
 
 | Objetivo de la captura | Opciones que puedes combinar |
 | --- | --- |
-| Generar los mismos archivos de vuelta que Studio | Usa `--per-lap --include-out-lap` para conservar las dos vueltas parciales, incluido el tramo hasta el primer cruce de meta. Esto también hace que se espere a que el coche se mueva. Añade `--no-aggregate` solo si quieres omitir el archivo de sesión. |
+| Generar los mismos archivos de vuelta que Studio | Usa `--per-lap --include-out-lap` para conservar las dos vueltas parciales, incluido el tramo hasta el primer cruce de meta. Esto también hace que se espere a que el coche se mueva. Studio añade además `--no-aggregate` para no escribir el archivo de sesión. |
 | Empezar en meta | Usa `--trim-out-lap` o descarta además las N primeras vueltas completas con `--warmup-laps N`. Ambas opciones requieren `--per-lap` o `--laps` y son incompatibles con `--include-out-lap`. |
 | Esperar al piloto | `--wait-on-track` espera a que el coche supere 3 m/s. Si usas `--seconds`, el límite de tiempo empieza a contar en ese momento. `--laps` cuenta vueltas completas entre dos cruces de meta. |
 | Alimentar una pantalla en directo | `--live-file PATH` actualiza un archivo JSON. Añade `--no-csv` para desactivar la grabación y omite las opciones anteriores relacionadas con los archivos. Sigue siendo obligatorio indicar la ruta de salida como argumento posicional. |
@@ -716,7 +717,7 @@ de error estándar.
 Elige *Abrir carpeta…* en Capturas o *Archivo → Abrir espacio de
 trabajo…* (**Ctrl+O**) para cambiar tanto la carpeta de búsqueda como
 el destino de las nuevas grabaciones. Cada sesión grabada tiene su
-propia subcarpeta `<stem>_<date>-<time>` con el archivo de sesión, las
+propia subcarpeta `<stem>_<date>-<time>` con sus
 vueltas y `live.json`. Si el nombre ya existe, Studio añade `_2`, `_3`
 y así sucesivamente al nombre de la carpeta y a la base del nombre
 de los archivos. El modo de solo overlay reutiliza
@@ -962,7 +963,7 @@ requirements/
 | `telemetry` | Formato de paquetes y cliente InSim en `protocol`, geometría de los circuitos en `track`, análisis de vueltas y tandas, comparaciones, sectores y canales. |
 | `studio` | Interfaz en PySide6. Los componentes incluyen páginas de análisis, diálogos y módulos del overlay. Las gráficas usan pyqtgraph. Los modelos gestionan el índice, la selección y la carga. La duplicación en RV usa SteamVR. |
 | `app` | Proceso de captura compartido, vueltas cargadas, servidor y página web del observador. |
-| `data` | Tablas de circuitos y manifiesto, imágenes, ejemplos de configuración, manuales en los ocho idiomas y la fuente Oxanium. |
+| `data` | Tablas de circuitos y manifiesto, imágenes, ejemplos de configuración, manuales en los nueve idiomas y la fuente Oxanium. |
 | `lfs_config.py`, `lfs_paths.py` | Instrucciones de conexión manual y ajustes de la aplicación. |
 | `user_dirs.py`, `app_paths.py` | Perfil de usuario y recursos del paquete, respectivamente. |
 | `tests`, `assets` | Pruebas automáticas, dos vueltas sintéticas y el icono. |
@@ -985,6 +986,8 @@ desde la raíz del repositorio.
 - Para los circuitos, `track_view.py` y `racing_line_view.py` trabajan con
   copias de los archivos de pista. `convert_track_images.py` genera
   imágenes WebP.
+- Para los colores que comparten un mapa o una gráfica, `colour_palette.py`
+  mide cuánto se parecen y ajusta los tonos para separarlos.
 - Usa `build.ps1` para empaquetar la aplicación. Ejecuta
   `test_installer.ps1` solo en un equipo de pruebas de Windows que
   puedas restaurar, ya que instala y desinstala programas reales.
@@ -1003,6 +1006,7 @@ desde la raíz del repositorio.
 | `scripts/third_party_notices.py` | Licencias de las bibliotecas del entorno de compilación | Escribe `THIRD_PARTY_NOTICES.txt` en la ruta indicada. |
 | `scripts/track_view.py` | Copias de archivos `.pth` de los circuitos | Genera en `tracks/` un PNG general por circuito y un CSV con una fila por nodo. |
 | `scripts/wheel_view.py` | CSV de una vuelta | Muestra tres figuras por rueda con datos de neumáticos, uso de la adherencia y balance. Con `--output` las guarda como PNG. |
+| `tools/colour_palette.py` | Un archivo de paleta, como `tools/palettes/map_arrows.json` | Muestra qué pares de colores se parecen más, también para personas daltónicas. Con `--tune` busca los tonos que mejor los separan. |
 | `tools/full_lap_plots.py` | CSV de una vuelta | Guarda nueve gráficas PNG en la carpeta indicada. |
 | `tools/full_lap_report.py` | CSV de una vuelta | Genera un informe Markdown y un archivo JSON con el intervalo de valores de cada canal. |
 | `tools/synth_stint_v2.py` | Una tabla de circuito y un código de coche | Genera vueltas sintéticas en formato de captura, como las dos de `assets/`. |
@@ -1092,7 +1096,7 @@ _internal\
   ...
 ```
 
-El script `installer/lfs-race-engineer.iss` admite los ocho idiomas de Studio.
+El script `installer/lfs-race-engineer.iss` admite los nueve idiomas de Studio.
 Solicita cerrar Studio antes de sustituir archivos. Elige una carpeta
 vacía para una instalación nueva o la instalación existente para actualizar.
 Al desinstalar se conservan las capturas, el perfil, las vistas guardadas

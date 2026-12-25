@@ -41,7 +41,7 @@ from ....telemetry.radar import (
     side_warnings,
 )
 from ....telemetry.radar import RadarView as _RadarView
-from ...i18n import tr
+from ...i18n import tr, upper
 from ...theme import (
     OVERLAY_BAD,
     OVERLAY_BORDER,
@@ -331,7 +331,7 @@ class RadarWindow(_LiveModuleWindow):
         self._paint_dial(p, dial, scale)
         pad = self._px(8)
         frame = QRectF(self.rect()).adjusted(pad, 0, -pad, 0)
-        self._draw_caption(p, tr("Radar").upper())
+        self._draw_caption(p, upper(tr("Radar")))
         scale_text = format_gap_meters(reach_m)
         self._draw_text(
             p,

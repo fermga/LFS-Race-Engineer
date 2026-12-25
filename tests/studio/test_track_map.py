@@ -13,8 +13,19 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
-from PySide6.QtCore import QLineF, QPointF
-from PySide6.QtGui import QColor, QFontMetricsF, QImage, QPainter, QTransform
+from PySide6.QtCore import QEvent, QLineF, QPoint, QPointF, Qt
+from PySide6.QtGui import (
+    QColor,
+    QEnterEvent,
+    QFontMetricsF,
+    QHelpEvent,
+    QImage,
+    QMouseEvent,
+    QPainter,
+    QTransform,
+    QWheelEvent,
+)
+from PySide6.QtWidgets import QApplication
 
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
@@ -23,6 +34,8 @@ from lfs_telemetry.studio.widgets._plot_items import TrackOutlineItem
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
 from lfs_telemetry.studio.widgets.live_modules._example import ExampleSource
 from lfs_telemetry.studio.widgets.live_modules.track_map import (
+    _MIN_SPAN_M,
+    _ZOOM_STEP,
     TrackMapWindow,
     _circuit,
     _draw_car,
@@ -30,7 +43,7 @@ from lfs_telemetry.studio.widgets.live_modules.track_map import (
     _pit_badges,
     _projection,
 )
-from lfs_telemetry.telemetry.map_markers import map_splits
+from lfs_telemetry.telemetry.map_markers import map_podium, map_splits
 from lfs_telemetry.telemetry.map_pits import map_pit_paths
 from lfs_telemetry.telemetry.map_style import (
     MAP_PIT_WIDTH_M,
@@ -75,7 +88,10 @@ def test_observer_and_overlay_agree_for_the_same_capture(panel, mode):
         by_pos = {c.position: c for c in overlay}
         for r in web:
             marker = by_pos[r["pos"]]
-            assert r["arrow"] == marker.arrow
+            # The page draws the podium from the place. Its relative colour stays in the data.
+            assert marker.arrow == (map_podium(r["pos"]) or r["arrow"])
+            assert marker.own == r["me"]
+        assert [by_pos[pos].arrow for pos in (1, 2, 3)] == ["gold", "silver", "bronze"]
     else:
         assert all(r["arrow"] == ("own" if r["me"] else "unknown") for r in web)
         assert all(c.arrow == ("own" if c.own else "unknown") for c in overlay)
@@ -85,20 +101,24 @@ def test_position_colours_include_ai_and_preserve_pit_badges(panel):
     win, source, example = panel
     source.feed(example)
     cars = {car.position: car for car in win._build_view().cars}
-    assert cars[4].own and cars[11].pit
+    assert cars[7].own and cars[11].pit
+    # The podium of a race keeps its colours, also a full lap ahead.
     expected = {
-        1: (255, 255, 192),
-        2: (224, 224, 32),
-        3: (224, 224, 32),
-        4: (32, 224, 32),
-        5: (255, 160, 0),
-        8: (255, 160, 0),
-        12: (208, 96, 0),
+        1: "gold",
+        2: "silver",
+        3: "bronze",
+        4: "lap_ahead",
+        5: "ahead",
+        6: "ahead",
+        7: "own",
+        8: "behind",
+        12: "lap_behind",
     }
     image = win.render_to_image()
-    for pos, rgb in expected.items():
+    for pos, role in expected.items():
         car = cars[pos]
-        assert MAP_ARROW_COLORS[car.arrow].getRgb()[:3] == rgb
+        assert car.arrow == role
+        rgb = MAP_ARROW_COLORS[role].getRgb()[:3]
         dpr = image.devicePixelRatio()
         assert image.pixelColor(round(car.x * dpr), round(car.y * dpr)).getRgb()[:3] == rgb
     assert all(c.pit for c, _ in _badges(win, tuple(cars.values())))
@@ -554,3 +574,359 @@ def test_open_road_has_no_shortcut_and_legacy_outline_still_draws(panel, monkeyp
         assert not win._background("LEGACY", ()).isNull()
     finally:
         _circuit.cache_clear()
+
+
+@pytest.mark.parametrize(("place", "role"), [(1, "gold"), (2, "silver"), (3, "bronze")])
+def test_the_podium_of_a_race_replaces_even_the_colour_of_the_observed_car(panel, place, role):
+    win, source, example = panel
+    for row in example["standings"]:
+        row["view"] = row["pos"] == place
+        row["laps_vs_view"] = 0
+    source.feed(deepcopy(example))
+    view = win._build_view()
+    cars = {car.position: car for car in view.cars}
+    assert [cars[pos].arrow for pos in (1, 2, 3)] == ["gold", "silver", "bronze"]
+    # The colour says the place. The car is still the observed one: drawn on top, and followed.
+    mine = cars[place]
+    assert mine.own and mine.arrow == role and mine.priority == 3
+    assert [car.own for car in view.cars].count(True) == 1 and view.cars[0] is mine
+    image = win.render_to_image()
+    dpr = image.devicePixelRatio()
+    assert image.pixelColor(round(mine.x * dpr), round(mine.y * dpr)) == MAP_ARROW_COLORS[role]
+    # Everyone off the podium is behind the driver here.
+    assert {cars[pos].arrow for pos in range(4, 13)} == {"behind"}
+    win.zoom(8)
+    close = win._build_view()
+    row = next(r for r in example["standings"] if r["view"])
+    assert close.frame[1:] == pytest.approx((row["x"], row["y"]))
+    assert _own(close).arrow == role
+
+    # Outside a race the order is a ranking of best laps: no podium on the driver's map.
+    win.fit_circuit()
+    for mode in ("practice", "qualifying"):
+        timed = deepcopy(example)
+        timed["session_mode"] = mode
+        source.feed(timed)
+        shown = win._build_view().cars
+        assert {car.arrow for car in shown} == {"own", "unknown"}
+        assert [car.arrow for car in shown if car.own] == ["own"]
+
+
+# ---------------------------------------------------------------------------
+# Zoom from the layer itself
+# ---------------------------------------------------------------------------
+
+
+def _mouse(kind: QEvent.Type, win, pos: QPointF) -> QMouseEvent:
+    left = Qt.MouseButton.LeftButton
+    held = Qt.MouseButton.NoButton if kind == QEvent.Type.MouseButtonRelease else left
+    spot = QPointF(win.mapToGlobal(pos.toPoint()))
+    return QMouseEvent(kind, pos, spot, left, held, Qt.KeyboardModifier.NoModifier)
+
+
+def _click(win, pos: QPointF) -> None:
+    win.mousePressEvent(_mouse(QEvent.Type.MouseButtonPress, win, pos))
+    win.mouseReleaseEvent(_mouse(QEvent.Type.MouseButtonRelease, win, pos))
+
+
+def _double_click(win, pos: QPointF) -> None:
+    _click(win, pos)
+    win.mouseDoubleClickEvent(_mouse(QEvent.Type.MouseButtonDblClick, win, pos))
+    win.mouseReleaseEvent(_mouse(QEvent.Type.MouseButtonRelease, win, pos))
+
+
+def _wheel(win, notches: float) -> QWheelEvent:
+    pos = QPointF(win.rect().center())
+    event = QWheelEvent(
+        pos,
+        QPointF(win.mapToGlobal(pos.toPoint())),
+        QPoint(0, 0),
+        QPoint(0, round(120 * notches)),
+        Qt.MouseButton.NoButton,
+        Qt.KeyboardModifier.NoModifier,
+        Qt.ScrollPhase.NoScrollPhase,
+        False,
+    )
+    event.ignore()
+    win.wheelEvent(event)
+    return event
+
+
+def _own(view):
+    return next(car for car in view.cars if car.own)
+
+
+def test_the_whole_circuit_is_the_view_until_the_zoom_is_switched_on(panel):
+    win, source, example = panel
+    source.feed(example)
+    whole = win._build_view()
+    picture = win.render_to_image()
+    revision = win.content_revision
+    middle = win._area().center()
+    assert win._span is None and whole.frame is None and not win._adjusting
+    # The magnifier is always there to be pressed. Nothing else is.
+    assert list(win._controls()) == ["adjust"]
+    # The pointer passing over the layer shows nothing new and repaints nothing.
+    pos = QPointF(win.rect().center())
+    QApplication.processEvents()
+    painted = win.paint_count
+    win.enterEvent(QEnterEvent(pos, pos, QPointF(win.mapToGlobal(pos.toPoint()))))
+    win.mouseMoveEvent(_mouse(QEvent.Type.MouseMove, win, pos))
+    win.leaveEvent(QEvent(QEvent.Type.Leave))
+    QApplication.processEvents()
+    assert list(win._controls()) == ["adjust"] and win.paint_count == painted
+
+    # Turning the wheel or clicking the layer changes no view either.
+    assert not _wheel(win, 3).isAccepted()
+    _double_click(win, middle)
+    assert win._span is None and win._build_view() == whole
+    assert win.content_revision == revision
+    assert win.render_to_image() == picture  # the buttons never go to VR
+
+    # The magnifier switches the zoom on, and the rest of the buttons with it.
+    _click(win, win._controls()["adjust"].center())
+    assert win._adjusting and list(win._controls()) == ["adjust", "out", "in", "fit"]
+    assert win._span is None and win.content_revision == revision
+    assert _wheel(win, 1).isAccepted()
+    assert win._span is not None and win.content_revision > revision
+
+    # And off again: the view stays as chosen and the mouse changes nothing.
+    chosen = win._span
+    _click(win, win._controls()["adjust"].center())
+    assert not win._adjusting and list(win._controls()) == ["adjust"]
+    assert not _wheel(win, -5).isAccepted()
+    _double_click(win, middle)
+    assert win._span == chosen
+
+
+def test_a_closer_view_follows_the_observed_car_north_up(panel):
+    win, source, example = panel
+    source.feed(deepcopy(example))
+    circuit = _circuit("AS5")
+    whole = win._build_view()
+    fit = win._fit_span(circuit)
+    area = win._area()
+    win.set_adjusting(True)
+
+    _wheel(win, 1)
+    view = win._build_view()
+    row = next(r for r in example["standings"] if r["view"])
+    assert win._span == pytest.approx(fit / _ZOOM_STEP)
+    assert view.frame == pytest.approx((fit / _ZOOM_STEP, row["x"], row["y"]))
+    # The observed car is in the middle and every arrow keeps its heading.
+    assert (_own(view).x, _own(view).y) == pytest.approx(
+        (area.center().x(), area.center().y()), abs=0.5
+    )
+    headings = {car.position: car.heading for car in whole.cars}
+    assert all(headings[car.position] == car.heading for car in view.cars)
+    # The span is the road across the shorter side of the map, at any size of the layer.
+    projection = win._map_projection(circuit, view.frame)
+    assert projection.m11() == pytest.approx(min(area.width(), area.height()) / win._span)
+    assert projection.m22() == pytest.approx(-projection.m11()) and projection.m12() == 0
+
+    # Closer still, the cars that fall outside the map are left out.
+    _wheel(win, 8)
+    close = win._build_view()
+    assert 1 <= len(close.cars) < len(whole.cars)
+    assert all(area.contains(QPointF(car.x, car.y)) for car in close.cars)
+    assert (_own(close).x, _own(close).y) == pytest.approx(
+        (area.center().x(), area.center().y()), abs=0.5
+    )
+
+    # The map moves with the car, not the car over the map.
+    moved = deepcopy(example)
+    next(r for r in moved["standings"] if r["view"]).update(x=row["x"] + 40.0, y=row["y"] - 25.0)
+    revision = win.content_revision
+    source.feed(moved)
+    after = win._build_view()
+    assert after.frame[1:] == pytest.approx((row["x"] + 40.0, row["y"] - 25.0))
+    assert (_own(after).x, _own(after).y) == (_own(close).x, _own(close).y)
+    assert win.content_revision > revision
+
+    # A larger layer shows the same stretch of road, drawn larger.
+    span = win._span
+    scale = win._map_projection(circuit, after.frame).m11()
+    win.resize(win.width() * 2, win.height() * 2)
+    larger = win._build_view()
+    assert larger.frame == after.frame and win._span == span
+    assert win._map_projection(circuit, larger.frame).m11() == pytest.approx(2 * scale)
+
+
+def test_zoom_runs_from_the_whole_circuit_to_the_closest_view(panel):
+    win, source, example = panel
+    source.feed(example)
+    whole = win.render_to_image()
+    win.set_adjusting(True)
+    controls = win._controls()
+    assert not win._can_zoom("out") and win._can_zoom("in")
+
+    # A press on a button zooms and never drags the layer.
+    place = win.pos()
+    centre = controls["in"].center()
+    win.mousePressEvent(_mouse(QEvent.Type.MouseButtonPress, win, centre))
+    win.mouseMoveEvent(_mouse(QEvent.Type.MouseMove, win, centre + QPointF(3, 2)))
+    win.mouseReleaseEvent(_mouse(QEvent.Type.MouseButtonRelease, win, centre + QPointF(3, 2)))
+    assert win.pos() == place
+    once = win._span
+    assert once == pytest.approx(win._fit_span(_circuit("AS5")) / _ZOOM_STEP)
+    # Letting go off the button cancels the press.
+    win.mousePressEvent(_mouse(QEvent.Type.MouseButtonPress, win, centre))
+    win.mouseReleaseEvent(_mouse(QEvent.Type.MouseButtonRelease, win, win._area().center()))
+    assert win._span == once and win.pos() == place
+    # A quick pair of clicks counts twice.
+    _double_click(win, centre)
+    assert win._span == pytest.approx(once / _ZOOM_STEP**2)
+    _click(win, controls["out"].center())
+    assert win._span == pytest.approx(once / _ZOOM_STEP)
+
+    # The wheel stops at the closest view, and the plus has nothing left to do.
+    _wheel(win, 60)
+    assert win._span == _MIN_SPAN_M and not win._can_zoom("in")
+    close = win.render_to_image()
+    _click(win, controls["in"].center())
+    _wheel(win, 2)
+    assert win._span == _MIN_SPAN_M and win.render_to_image() == close
+
+    # Back out, the whole circuit returns exactly as it was.
+    _wheel(win, -60)
+    assert win._span is None and not win._can_zoom("out")
+    assert win.render_to_image() == whole
+    _wheel(win, 4)
+    _click(win, controls["fit"].center())
+    assert win._span is None and win.render_to_image() == whole
+    # A double click on the map does the same, as on the Analysis and Observer maps.
+    _wheel(win, 4)
+    _double_click(win, win._area().center())
+    assert win._span is None
+
+    # Up close the road runs past the map. None of it reaches the caption.
+    _wheel(win, 12)
+    view = win._build_view()
+    road = win._background(view.track, view.splits, view.frame)
+    dpr = road.devicePixelRatio()
+    top = int(win._area().top() * dpr) - 1
+    assert any(
+        road.pixelColor(x, y).alpha()
+        for x in range(0, road.width(), 3)
+        for y in range(top + 2, road.height(), 3)
+    )
+    assert not any(
+        road.pixelColor(x, y).alpha() for x in range(road.width()) for y in range(0, top, 2)
+    )
+
+
+def test_the_chosen_zoom_comes_back_and_the_samples_ignore_it(panel):
+    win, source, example = panel
+    source.feed(example)
+    win.set_adjusting(True)
+    _wheel(win, 5)
+    chosen = win._span
+    assert chosen == pytest.approx(win._fit_span(_circuit("AS5")) / _ZOOM_STEP**5)
+
+    again = TrackMapWindow(source)
+    sample = TrackMapWindow(ExampleSource("track_map"))
+    try:
+        # The stretch of road is kept. Whether the mouse may change it is not.
+        assert again._span == chosen and not again._adjusting
+        again.resize(*again._default_size)
+        again.show()
+        assert again._build_view().frame == win._build_view().frame
+        # The sample of the layer picker always shows the whole circuit, with no buttons.
+        assert sample._span is None
+        sample.set_adjusting(True)
+        assert not sample._adjusting and sample._controls() == {}
+        sample.zoom(3)
+        assert TrackMapWindow(source)._span == chosen
+    finally:
+        dispose(again, sample)
+
+    win.fit_circuit()
+    fresh = TrackMapWindow(source)
+    try:
+        assert fresh._span is None
+    finally:
+        dispose(fresh)
+
+
+def test_locking_or_hiding_the_layer_switches_its_zoom_off(panel):
+    win, source, example = panel
+    source.feed(example)
+    win.set_adjusting(True)
+    _wheel(win, 3)
+    chosen = win._span
+
+    win.set_locked(True)
+    try:
+        assert not win._adjusting and win._controls() == {}
+        assert not _wheel(win, 3).isAccepted() and win._span == chosen
+        win.set_adjusting(True)
+        assert not win._adjusting  # a locked layer does not see the mouse at all
+        assert win._controls() == {}
+    finally:
+        win.set_locked(False)
+    assert not win._adjusting and win._span == chosen
+    assert win._build_view().frame[0] == chosen  # the view itself stays
+
+    win.set_adjusting(True)
+    win.hide()
+    assert not win._adjusting
+    win.show()
+    source.feed(deepcopy(example))
+    assert not win._adjusting and list(win._controls()) == ["adjust"]
+
+
+def test_a_closer_view_needs_a_position_and_keeps_the_last_one(panel):
+    win, source, example = panel
+    blind = deepcopy(example)
+    own = next(r for r in blind["standings"] if r["view"])
+    place = own["x"], own["y"]
+    own.update(x=None, y=None)
+    source.feed(blind)
+    win.set_adjusting(True)
+    win.zoom(6)
+    # Nothing to follow yet: the whole circuit stays, and the choice is kept.
+    assert win._span is not None and win._build_view().frame is None
+
+    source.feed(deepcopy(example))
+    assert win._build_view().frame[1:] == pytest.approx(place)
+
+    # A delayed car has no fresh position: the map stays where it last saw it.
+    late = deepcopy(example)
+    next(r for r in late["standings"] if r["view"]).update(node=None, x=0.0, y=0.0)
+    source.feed(late)
+    assert win._build_view().frame[1:] == pytest.approx(place)
+    source.feed(blind)
+    assert win._build_view().frame[1:] == pytest.approx(place)
+
+    # Another circuit starts whole: the old position means nothing there.
+    elsewhere = deepcopy(blind)
+    elsewhere["track"] = "BL1"
+    source.feed(elsewhere)
+    assert win._build_view().track == "BL1" and win._build_view().frame is None
+
+    # No circuit, no buttons: there is nothing to bring closer.
+    source.feed({"track": "", "standings": []})
+    assert win._controls() == {}
+    kept = win._span
+    win.zoom(2)
+    assert win._span == kept
+
+
+def test_each_zoom_button_says_what_it_does(panel):
+    win, source, example = panel
+    source.feed(example)
+    win.set_adjusting(True)
+    shown = []
+    from PySide6.QtWidgets import QToolTip
+
+    original = QToolTip.showText
+    QToolTip.showText = staticmethod(lambda *args: shown.append(args[1]))
+    try:
+        for box in win._controls().values():
+            spot = box.center().toPoint()
+            assert win.event(QHelpEvent(QEvent.Type.ToolTip, spot, win.mapToGlobal(spot)))
+        elsewhere = win._area().center().toPoint()
+        assert win.event(QHelpEvent(QEvent.Type.ToolTip, elsewhere, win.mapToGlobal(elsewhere)))
+    finally:
+        QToolTip.showText = original
+    assert shown == [tr("Change the map zoom"), tr("Zoom out"), tr("Zoom in"), tr("Full map")]

@@ -1,5 +1,7 @@
 """Local broadcast timing, viewport selection and playback permissions."""
 
+import re
+
 import pytest
 
 from lfs_telemetry.telemetry.observer_events import EventWatch
@@ -84,8 +86,50 @@ for (const [width,height] of [[400,840],[400,620],[896,390],[1920,1040]]) {
   assert.ok(w<=width+.01 && h<=height+.01 && Math.abs(w/h-16/9)<.001);
   assert.equal(band.style.width,frame.style.width);
   assert.equal(parseFloat(band.style.top),Math.max(0,Math.floor((height-h)/2)));
+  // The case of the monitor is drawn around a box of the picture's size.
+  assert.deepEqual($("bc-case").style,{width:frame.style.width,height:frame.style.height});
 }
 """)
+
+
+def test_every_broadcast_style_frames_the_picture_as_a_monitor():
+    from lfs_telemetry.app.observer_broadcast import BROADCAST_PANEL
+    from lfs_telemetry.app.observer_broadcast import BROADCAST_STYLE as style
+
+    # The case is an element of its own: under the picture, with it or not at all.
+    assert BROADCAST_PANEL.count('<div id="bc-case" aria-hidden="true"></div>') == 1
+    assert BROADCAST_PANEL.index('id="bc-case"') < BROADCAST_PANEL.index('id="bc-frame"')
+    assert "#bc-case:has(+ #bc-frame[hidden]) { display:none; }" in style
+    assert "#bc-frame, #bc-case { position:absolute; inset:0; margin:auto; }" in style
+    # It takes its room outside the picture, more of it along the lower edge.
+    assert "#bc-fit { --rim:7px; --chin:14px;" in style
+    assert "inset:calc(var(--rim) + 3px) calc(var(--rim) + 3px) calc(var(--chin) + 6px); }" in style
+    assert (
+        "#bc-case::before { inset:calc(-1 * var(--rim)) calc(-1 * var(--rim)) "
+        "calc(-1 * var(--chin)); }"
+    ) in style
+    # Modern, 1990s and vintage each have a case and something on its lower edge.
+    for screen in ("flat", "nineties", "vintage"):
+        assert f"[data-screen={screen}] #bc-case::before {{ border-radius:" in style, screen
+        assert f"[data-screen={screen}] #bc-case::after {{ left:" in style, screen
+    # Nothing is drawn over the picture of the modern monitor.
+    assert "[data-screen=flat] #bc-frame::after" not in style
+    # LFS draws up to the last pixel of the lower corners: the glass is round at the top only.
+    radii = re.findall(r"\[data-screen=\w+\] #bc-frame \{ border-radius:([^;]+);", style)
+    assert len(radii) == 2 and all(" 0 0 / " in radius for radius in radii)
+    # In full screen the modern monitor is the one on the desk. The period ones stay.
+    assert (
+        "main[data-fullscreen] #bc-fit[data-screen=flat] { --rim:0px; --chin:0px; inset:0; }"
+        in style
+    )
+    assert "main[data-fullscreen] [data-screen=flat] #bc-case { display:none; }" in style
+    assert "main[data-fullscreen] #bc-fit[data-screen=nineties]" not in style
+    # The small player keeps a thin case and drops the controls of the period monitors.
+    assert "main.bc-mini:not([data-fullscreen]) #bc-fit { --rim:4px; --chin:8px; }" in style
+    assert (
+        "main.bc-mini:not([data-fullscreen]) :is([data-screen=nineties],[data-screen=vintage]) "
+        "#bc-case::after {"
+    ) in style
 
 
 def test_history_uses_the_previous_frame_and_forgets_stale_samples_and_old_sessions():
@@ -158,14 +202,23 @@ const post = (body,current) => {if(current()) posts.push(JSON.parse(body))};
 const grant = {replay:{token:732,position_ms:26004,length_ms:90000,paused:true,busy:false}};
 broadcast.access(grant,post);
 assert.equal($("bc-play").disabled,false);
-// The same transport follows the authorised operator between differently sized panels.
+// The same transport follows the authorised operator between differently sized panels:
+// the floating camera panel over a timing page, and the Monitor.
 const transport=$("bc-transport");
-for (const view of ["camera","broadcast"]) {
+for (const [view,floating] of [["overview",true],["map",true],["broadcast",true],["broadcast",false]]) {
   workspace.dataset.view=view;
+  if (floating) workspace.dataset.director="open"; else delete workspace.dataset.director;
   broadcast.refresh();
-  assert.equal(transport.parentElement,$(view==="camera" ? "camera-panel" : "broadcast"));
+  const mount=floating && view!=="broadcast" ? "camera-panel" : "broadcast";
+  assert.equal(transport.parentElement,$(mount),view);
   assert.equal(transport.hidden,false);
 }
+// With the panel closed, a timing page has no transport on show.
+workspace.dataset.view="overview";
+broadcast.refresh();
+assert.equal(transport.parentElement,$("broadcast"));
+workspace.dataset.view="broadcast";
+broadcast.refresh();
 $("bc-back").onclick();
 assert.deepEqual(posts,[{token:732,position_ms:16004,paused:true}]);
 assert.deepEqual(seeks,[]);
@@ -311,19 +364,19 @@ assert.equal($("bc-fit").dataset.screen,"flat");
 assert.equal($("bc-frame").dataset.look,"nineties");
 assert.equal($("bc-frame").dataset.tint,"off");
 fitted=0;
-for(const view of ["overview","map","cards","camera"]){
+for(const view of ["overview","map","cards"]){
   setView(view);
   assert.ok(classes.has("bc-mini"));
   assert.equal($("bc-event-strap").innerHTML,"");
   assert.equal($("history").parentElement,$("map"));
   assert.equal(broadcast.pick(last),last);
 }
-assert.equal(fitted,4);
+assert.equal(fitted,3);
 $("bc-enlarge").onclick();
 assert.equal(workspace.dataset.view,"broadcast");
 assert.equal($("history").parentElement,$("broadcast"));
 assert.ok(!classes.has("bc-mini"));
-assert.equal(fitted,5);
+assert.equal(fitted,4);
 last.rows=[{pos:1,plid:5,name:"<Driver>",name_runs:[[2,"<Driver>"]],last_ms:71220,fastest:true,best_ms:71220}];
 $("bc-on-air-toggle").checked=true;
 last.session.on_air=5;

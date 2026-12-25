@@ -31,9 +31,9 @@ import json
 
 from ..app_paths import data_dir
 from ..appearance import SKINS
-from ..telemetry.map_markers import MAP_ARROW_HEX
+from ..telemetry.map_markers import MAP_ARROW_HEX, MAP_PODIUM_HEX
 from ..telemetry.map_style import MAP_STYLE
-from .observer_appearance import OBSERVER_STYLE
+from .observer_appearance import CUSTOM_COLOURS, CUSTOM_PROPERTIES, OBSERVER_STYLE
 from .observer_broadcast import BROADCAST_JS, BROADCAST_LAUNCHER, BROADCAST_PANEL, BROADCAST_STYLE
 from .observer_highlights import HIGHLIGHT_SCRIPT, HIGHLIGHT_STYLE, PAIR_COLOURS
 from .observer_peer import PEER_JS
@@ -219,11 +219,27 @@ PAGE = (
   #map { grid-area: 1 / 2; container: map / size; }
   #detail { grid-area: 2 / 1; container: board / inline-size; padding: 12px; }
   #driver { grid-area: 2 / 2; }
-  /* LFS camera controls use their own view. The map keeps its own target. */
-  main[data-view=camera] { grid-template-columns: clamp(396px,39vw,580px) minmax(0,1fr); }
-  main[data-view=camera] :is(#timing,#driver), main:not([data-view=camera]) #camera-panel { display: none; }
-  #camera-panel { grid-area: 1 / 1; align-self: start; max-height: 100%;
+  /* LFS camera controls float over the page in use, opened from the header.
+     The Monitor docks the same panel. The map keeps its own target. */
+  main:not([data-director]) #camera-panel { display: none; }
+  #camera-panel { align-self: start; max-height: 100%;
     container: camera / inline-size; overflow-y: auto; }
+  main[data-director]:not([data-view=broadcast],[data-fullscreen]) #camera-panel:not([hidden]) {
+    display: block; position: fixed; z-index: 11; right: 14px; top: 112px;
+    width: min(430px,calc(100vw - 28px)); max-height: calc(100dvh - 126px);
+    box-shadow: 0 12px 36px #000c; }
+  main[data-director]:not([data-view=broadcast],[data-fullscreen]) #camera-panel h2 {
+    cursor: grab; touch-action: none; user-select: none; }
+  /* On a phone it is a sheet along the lower edge, wherever it was left. */
+  @media (max-width: 700px) {
+    main[data-director]:not([data-view=broadcast],[data-fullscreen]) #camera-panel:not([hidden]) {
+      left: 0 !important; right: 0 !important; top: auto !important; bottom: 0;
+      width: auto; max-height: 64dvh; border-radius: 14px 14px 0 0; }
+  }
+  #view-lfs { color: var(--me); }
+  #view-lfs[aria-pressed=true] { border-color: var(--accent); background: var(--active); color: var(--accent); }
+  /* The Monitor has its own button for the same panel. */
+  body:has(main[data-view=broadcast]) #view-lfs { display: none; }
   #camera-panel h2 { padding-block: 9px; }
   #camera-panel button, #camera-driver { border: 1px solid var(--outline); border-radius: 6px;
     background: var(--tile); color: var(--text); font: 600 14px var(--font); padding: 6px 9px;
@@ -869,7 +885,6 @@ PAGE = (
     header { gap: 4px 6px; }
     .state { letter-spacing: .01em; }
     .record { font-size: 12px; gap: 5px; }
-    #views #view-lfs { flex: 1.3; }
     .camera-alert { padding-block: 6px; }
     #camera-panel #camera-views button { padding-inline: 2px; }
     .camera-pick { gap: 6px; }
@@ -917,8 +932,6 @@ PAGE = (
   }
   /* In landscape, keep the full alert list reachable beside the controls. */
   @media (min-width: 520px) and (max-width: 1000px) and (max-height: 480px) {
-    body:has(main[data-view=camera]) header { padding-block: 4px; gap: 3px 8px; }
-    body:has(main[data-view=camera]) .session { flex-basis: auto; gap: 8px; }
     #camera-panel { flex: 1; overflow-y: auto; }
     @container camera (width >= 480px) {
       .camera-body { display: grid; flex: 1; min-height: min-content; gap: 4px 8px;
@@ -1058,13 +1071,13 @@ __OBSERVER_STYLE__
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="m3 10 7 2 2 9 2-9 7-2"/></svg>
       <span id="view-driver"></span>
     </button>
-    <button type="button" data-view="camera" aria-pressed="false" aria-controls="camera-panel" id="view-lfs" hidden disabled>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="13" height="14" rx="2"/><path d="M15 10l7-4v12l-7-4z"/></svg>
-      <span id="camera-tab"></span>
-    </button>
   </nav>
   <span class="state" id="state" role="status"></span>
 __BROADCAST_LAUNCHER__
+  <button type="button" aria-pressed="false" aria-controls="camera-panel" id="view-lfs" hidden disabled>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="13" height="14" rx="2"/><path d="M15 10l7-4v12l-7-4z"/></svg>
+    <span id="camera-tab"></span>
+  </button>
   <button type="button" id="remote-leave" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg>
     <span id="remote-label"></span>
@@ -1259,7 +1272,7 @@ __SLOT_ACTIONS__
 // The comparison colours are local to Observer. Only spectators see podium colours.
 const slotColours = __PAIR_COLOURS__;
 const comparisonSides = Object.keys(slotColours);
-const MAP_COLORS = {...__MAP_ARROW_HEX__, ...slotColours, gold:"#ffda32", silver:"#91cfff", bronze:"#f38949"};
+const MAP_COLORS = {...__MAP_ARROW_HEX__, ...slotColours, ...__MAP_PODIUM_HEX__};
 const MAP_STYLE = __MAP_STYLE__;
 const PODIUM = [null,"gold","silver","bronze"];
 let T = {}, track = null, trackName = null, last = null, lastSeen = 0, asking = false;
@@ -1883,7 +1896,7 @@ function drawBoard(state) {
   // Resolve identities above even while hidden. Repaint only the panels
   // visible in this layout, keeping a pending map selection for the table.
   const view = workspace?.dataset.view;
-  if (view === "driver" || view === "camera" || workspace?.dataset.fullscreen) return;
+  if (view === "driver" || workspace?.dataset.fullscreen) return;
   if (view === "broadcast" && workspace.classList.contains("bc-controls")) return;
   if (!workspace || view === "overview" || view === "cards") syncComparison(state, picked);
   if (workspace && compactScreen() && view !== "overview" && view !== "broadcast") return;
@@ -2288,11 +2301,13 @@ function rival(key, car, closingIsGood) {
     + `<strong class="trend ${style}">${change == null ? "" : esc(signed(change))}</strong></div>`;
 }
 
-const decimal = value => ["es","fr","de","it","pt","ru"].includes(T.lang) ? value.replace(".", ",") : value;
-const percent = (n, digits) => Number.isFinite(n) ? decimal(n.toFixed(digits)) + " %" : "—";
+const decimal = value => ["es","fr","de","it","pt","ru","tr"].includes(T.lang) ? value.replace(".", ",") : value;
+// Turkish writes the percent mark before the figure and after its sign: −%0,50.
+const percentage = (text, gap = " ") => T.lang === "tr" ? text.replace(/^[+−]?/, "$&%") : text + gap + "%";
+const percent = (n, digits) => Number.isFinite(n) ? percentage(decimal(n.toFixed(digits))) : "—";
 function lapLabel(n, compact = false) {
   if (T.lang === "zh") return "第" + n + "圈";
-  if (compact) return ({es:"V", fr:"T", de:"R", it:"G", pt:"V", ru:"К"}[T.lang] || "L") + n;
+  if (compact) return ({es:"V", fr:"T", de:"R", it:"G", pt:"V", ru:"К", tr:"T"}[T.lang] || "L") + n;
   return say("h_lap") + " " + n;
 }
 function lapUnit(value) {
@@ -2316,7 +2331,7 @@ function fuelMetric(label, value) {
 function fuelFinish(margin, burn) {
   if (!Number.isFinite(margin)) return "";
   const cls = margin < 0 ? "bad" : margin < 0.5 ? "low" : "good";
-  const pct = burn > 0 ? " · " + decimal(signed(margin * burn, 2)) + " %" : "";
+  const pct = burn > 0 ? " · " + percentage(decimal(signed(margin * burn, 2))) : "";
   return `<div class="fuel-margin ${cls}">${esc(fuelNote(margin) + pct)}</div>`;
 }
 function strategy(me, live) {
@@ -2336,7 +2351,7 @@ function level(id, text, amount) {
 }
 function pedal(id, pct) {
   const n = Number.isFinite(pct) && pct >= 0 && pct <= 100 ? Math.round(pct) : null;
-  level(id,n == null ? "—" : n+"%",(n ?? 0)/100);
+  level(id,n == null ? "—" : percentage(String(n), ""),(n ?? 0)/100);
 }
 // OutSim reports the road-wheel demand, positive left. CSS rotates clockwise.
 // Use the measured angle directly without guessing a steering ratio.
@@ -2426,10 +2441,10 @@ function drawLegend(state) {
   const kind = (state.me ? "driver" : "field") + (race ? "-race" : "-timed") + pair;
   if (legend.dataset.kind === kind) return;
   legend.dataset.kind = kind;
-  const entries = state.me ? [["own", "h_me"]]
-    : [["gold", "lg_first"], ["silver", "lg_second"], ["bronze", "lg_third"]];
+  const podium = [["gold", "lg_first"], ["silver", "lg_second"], ["bronze", "lg_third"]];
+  const entries = state.me ? [["own", "h_me"]] : podium;
   const relative = state.me && race;
-  if (relative) entries.push(["pit", "h_pit"]);
+  if (relative) entries.push(...podium, ["pit", "h_pit"]);
   else entries.push(["unknown", "lg_other"]);
   for (const side of pair) entries.push([side, "h_driver"]);
   if (relative) {
@@ -2454,9 +2469,11 @@ function markerExtent({r, selected}) {
 
 function podiumPlace(state,c) {
   // Use the full classification even if a car is off the map or outside the zoom.
-  if (state.me || !Number.isInteger(c.pos) || c.pos < 1 || c.pos > 3) return 0;
-  if (state.session.mode !== "race" && !(c.best_ms > 0)) return 0;
-  return c.pos;
+  if (!Number.isInteger(c.pos) || c.pos < 1 || c.pos > 3) return 0;
+  // A race podium shows on every map, also on the driver's own car.
+  if (state.session.mode === "race") return c.pos;
+  // Outside a race the order is a ranking of best laps, for spectators only.
+  return !state.me && c.best_ms > 0 ? c.pos : 0;
 }
 
 // InSim gives the direction of the nose, anticlockwise from north.
@@ -3443,13 +3460,45 @@ function cameraControls(send) {
     updateDisabled(button,!action);
     actions.set(button, action ? JSON.stringify(action) : null);
   }
+  // The floating panel moves by its heading and comes back where it was left.
+  let grip = null;
+  function place(x, y) {
+    const style = panel.style;
+    style.left = Math.max(0,Math.min(innerWidth - (panel.offsetWidth || 0),x)) + "px";
+    style.top = Math.max(0,Math.min(innerHeight - 48,y)) + "px";
+    style.right = "auto";
+  }
+  function float(open) {
+    if (!workspace) return;
+    if (open) {
+      workspace.dataset.director = "open";
+      let spot = null;
+      try { spot = JSON.parse(localStorage.getItem("observer-director")); } catch { /* private mode */ }
+      if (Array.isArray(spot) && spot.every(Number.isFinite)) place(...spot);
+    } else delete workspace.dataset.director;
+    pressed(tab,!!open);
+  }
+  tab.onclick = () => float(!workspace?.dataset.director);
   // Standings and Auto can change between pressing a control and releasing it.
   function remember(e) {
     const button = e.target.closest("button");
     held = {button,body:actions.get(button)};
+    if (button || !workspace?.dataset.director || !e.target.closest("h2")) return;
+    const box = panel.getBoundingClientRect();
+    grip = {id:e.pointerId,x:e.clientX - box.left,y:e.clientY - box.top};
+    panel.setPointerCapture?.(e.pointerId);
   }
   panel.addEventListener("pointerdown",remember);
-  panel.addEventListener("pointercancel",() => { held = null; });
+  panel.addEventListener("pointermove",e => {
+    if (grip?.id === e.pointerId) place(e.clientX - grip.x,e.clientY - grip.y);
+  });
+  panel.addEventListener("pointerup",e => {
+    if (grip?.id !== e.pointerId) return;
+    grip = null;
+    const spot = [parseFloat(panel.style.left),parseFloat(panel.style.top)];
+    try { localStorage.setItem("observer-director",JSON.stringify(spot)); } catch { /* private mode */ }
+  });
+  panel.addEventListener("pointercancel",() => { held = grip = null; });
   panel.addEventListener("keydown",e => {
     if ((e.key !== " " && e.key !== "Enter") || !e.target.closest("button")) return;
     if (e.repeat) e.preventDefault();
@@ -3482,7 +3531,7 @@ function cameraControls(send) {
   function close() {
     disable();
     tab.hidden = tab.disabled = panel.hidden = true;
-    if (workspace?.dataset.view === "camera") setView("overview");
+    float(false);
   }
   function render({director:d,rows}, changed) {
     tab.hidden = tab.disabled = panel.hidden = false;
@@ -3680,15 +3729,46 @@ async function pollTiming() {
       pollTimer = setTimeout(pollTiming,Math.max(0,Math.ceil(due-performance.now())));
   }
 }
-// Timing also carries two public appearance settings. Read the newest ones
+// Timing also carries the public appearance settings. Read the newest ones
 // even while looking back at a recording, without resetting any viewer controls.
 const studioSkins = new Set(__OBSERVER_SKINS__);
+const [customColours, customProperties] = __OBSERVER_CUSTOM__;
+let shownAppearance = "";
+// A skin of the user's own arrives as plain colours, a radius and typeface
+// names. Anything else leaves the page exactly as it is.
+function customStyle(value) {
+  const colours = value.colours, fonts = value.fonts, style = {};
+  const face = name => typeof name === "string"
+    && /^[^\u0000-\u001f\u007f"'\\;{}<>&]{0,64}$/.test(name);
+  if (!colours || !fonts || !Number.isInteger(value.radius) || value.radius < 0
+      || value.radius > 24 || ![fonts.title,fonts.text,fonts.figures].every(face)
+      || !fonts.title || !fonts.figures) return null;
+  for (const name of customColours) {
+    if (typeof colours[name] !== "string" || !/^#[0-9a-f]{6}$/.test(colours[name])) return null;
+    style[name] = colours[name];
+  }
+  style["--radius"] = value.radius + "px";
+  style["--title-font"] = "'" + fonts.title + "',var(--font)";
+  style["--figure-font"] = "'" + fonts.figures + "',Oxanium,var(--font)";
+  if (fonts.text) style["--font"] = "'" + fonts.text + "','Segoe UI',system-ui,sans-serif";
+  return style;
+}
 function syncAppearance(value) {
-  if (!value || !studioSkins.has(value.skin) || typeof value.light !== "boolean") return;
-  const root = document.documentElement.dataset;
+  if (!value || typeof value.light !== "boolean") return;
+  const custom = value.skin === "custom" ? customStyle(value) : null;
+  if (!custom && !studioSkins.has(value.skin)) return;
+  const key = JSON.stringify(value);
+  if (key === shownAppearance) return;
+  shownAppearance = key;
+  const html = document.documentElement, root = html.dataset;
   const mode = value.light ? "light" : "dark";
   if (root.skin !== value.skin) root.skin = value.skin;
   if (root.mode !== mode) root.mode = mode;
+  for (const name of customProperties) {
+    if (custom?.[name]) html.style.setProperty(name,custom[name]);
+    else html.style.removeProperty(name);
+  }
+  html.style.setProperty("color-scheme",custom ? mode : "");
 }
 async function tick() {
   if (remoteEnded || leaving || (retryTimingAt && Date.now() < retryTimingAt)) return;
@@ -3897,6 +3977,7 @@ start();
 </body>
 </html>
 """.replace("__MAP_ARROW_HEX__", json.dumps(MAP_ARROW_HEX))
+    .replace("__MAP_PODIUM_HEX__", json.dumps(MAP_PODIUM_HEX))
     .replace("__SLOT_CHOICES__", _CHOICES)
     .replace("__CLICK_SAMPLE__", _click_sample())
     .replace("__SLOT_CARDS__", _CARDS)
@@ -3906,6 +3987,10 @@ start();
     .replace(
         "__OBSERVER_SKINS__",
         json.dumps(sorted({key for key, light in SKINS}), separators=(",", ":")),
+    )
+    .replace(
+        "__OBSERVER_CUSTOM__",
+        json.dumps([list(CUSTOM_COLOURS), list(CUSTOM_PROPERTIES)], separators=(",", ":")),
     )
     .replace("__MAP_BG__", str(MAP_STYLE["background"]))
     .replace("__PAIR_COLOURS__", json.dumps(PAIR_COLOURS))

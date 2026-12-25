@@ -25,7 +25,9 @@ from lfs_telemetry.capture.store import CaptureFiles
 from lfs_telemetry.cli import _state
 from lfs_telemetry.cli import capture as capture_module
 from lfs_telemetry.cli.capture import _cmd_capture
-from lfs_telemetry.telemetry.lap_files import StreamedCsv
+from lfs_telemetry.telemetry.catalog import inspect_capture
+from lfs_telemetry.telemetry.csv_meta import read_preamble
+from lfs_telemetry.telemetry.lap_files import StreamedCsv, recover_unfinished_laps
 from lfs_telemetry.telemetry.lap_slicer import LapObservation, LapTracker, reslice_csv
 from lfs_telemetry.telemetry.live import LiveTelemetry, TelemetrySample
 from lfs_telemetry.telemetry.replay import read_csv_dataframe
@@ -179,6 +181,96 @@ time.sleep(60)
     recovered = reslice_csv(session_file, out_dir=tmp_path / "again", include_out_lap=True)
     assert [(lap.lap_index, n) for _, lap, n in recovered][:3] == [(0, 20), (1, 200), (2, 200)]
     assert recovered[3][2] >= 60
+
+
+def test_a_killed_capture_without_a_session_file_keeps_the_lap_it_was_writing(tmp_path):
+    """Studio records laps only: the lap in progress comes back from its temporary file."""
+    script = f"""
+import sys, time
+from pathlib import Path
+from lfs_telemetry.capture import CaptureOptions, CaptureSession
+from tests._capture_sim import Drive
+
+session = CaptureSession(CaptureOptions(
+    output=Path({str(tmp_path / "stint.csv")!r}), per_lap=True, include_out_lap=True,
+    no_aggregate=True))
+drive = Drive(ctx=None)
+drive.run(100 + 2000 + 300)
+for sample in drive.arrivals():
+    session.handle_sample(sample)
+time.sleep(1.6)   # more than the flush interval
+late = Drive(ctx=None, start_m=300.0, t0_ms=drive.time_ms)
+late.run(25)
+for sample in late.arrivals():
+    session.handle_sample(sample)
+print("READY", flush=True)
+time.sleep(60)
+"""
+    proc = subprocess.Popen(
+        [sys.executable, "-c", script], cwd=REPO, stdout=subprocess.PIPE, text=True
+    )
+    try:
+        assert proc.stdout is not None
+        assert proc.stdout.readline().strip() == "READY"
+    finally:
+        proc.kill()
+        proc.wait(10)
+
+    assert not (tmp_path / "stint.csv").exists()
+    assert _lap_files(tmp_path) == {"lap00": 20, "lap01": 200, "lap02": 200}
+    (part,) = tmp_path.glob("*.part")
+    # Nothing lists a temporary file: without this the lap being driven would be lost.
+    (lap,) = recover_unfinished_laps(tmp_path)
+    assert lap.name == part.name.removesuffix(".part") and not part.exists()
+    rows = data_rows(lap)
+    # At most the last second is missing: the 5 samples sent just before the kill.
+    assert 60 <= len(rows) <= 65
+    meta = read_preamble(lap).meta
+    assert meta["kind"] == "lap" and meta["lap_index"] == 3 and meta["complete"] is False
+    assert meta["samples"] == len(rows) and meta["duration_s"] > 0
+    frame = read_csv_dataframe(lap)
+    assert len(frame) == len(rows) and frame["time_ms"].is_monotonic_increasing
+    # The list shows it as a piece of a lap, which no average counts.
+    info = inspect_capture(lap)
+    assert info is not None and info.kind == "lap" and not info.complete
+    assert info.lap_index == 3 and info.samples == len(rows) and not info.counts_as_lap
+    # The whole run is on disk once: the laps hold every row a session file would.
+    assert sum(_lap_files(tmp_path).values()) == 420 + len(rows)
+    assert recover_unfinished_laps(tmp_path) == []
+
+
+def test_recovery_keeps_whole_rows_and_never_replaces_a_lap(tmp_path):
+    schema, header = "# lfs-telemetry telemetry schema=3\n", "time_ms,speed\n"
+
+    def unfinished(name: str, *rows: str, torn: str = "") -> Path:
+        file = StreamedCsv(tmp_path / name, schema, header, {"kind": "lap", "lap_index": 4})
+        for row in rows:
+            file.write(row)
+        file._fp.write(torn)  # the process died in the middle of a row
+        file._fp.close()
+        return file.path
+
+    torn = unfinished("stint_lap04.csv.part", "1000,10\n", "1010,11\n", torn="1020,")
+    empty = unfinished("stint_lap05.csv.part", torn="2000,")
+    taken = unfinished("stint_lap06.csv.part", "3000,30\n")
+    (tmp_path / "stint_lap06.csv").write_text("already here", encoding="utf-8")
+    other = tmp_path / "notes.csv.part"
+    other.write_text("not a lap", encoding="utf-8")
+
+    assert recover_unfinished_laps(tmp_path) == [tmp_path / "stint_lap04.csv"]
+    lap = tmp_path / "stint_lap04.csv"
+    assert data_rows(lap) == ["1000,10", "1010,11"]
+    meta = read_preamble(lap).meta
+    assert (meta["samples"], meta["complete"], meta["duration_s"]) == (2, False, 0.01)
+    assert meta["lap_index"] == 4 and "created_utc" in meta
+    # The line of facts keeps its reserved width, so the rows did not move.
+    assert lap.read_text(encoding="utf-8").startswith(schema + "# meta ")
+    assert not torn.exists() and not empty.exists()
+    assert not (tmp_path / "stint_lap05.csv").exists()
+    # A lap already on disk wins, and its temporary twin stays for a person to look at.
+    assert (tmp_path / "stint_lap06.csv").read_text(encoding="utf-8") == "already here"
+    assert taken.exists() and other.read_text(encoding="utf-8") == "not a lap"
+    assert recover_unfinished_laps(tmp_path / "missing") == []
 
 
 # ---------------------------------------------------------------------------

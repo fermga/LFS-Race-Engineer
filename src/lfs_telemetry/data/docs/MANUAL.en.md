@@ -175,7 +175,7 @@ normally. A layout update can move panels back to their default side.
 ### Language
 
 Open **View → Language** and choose **English**, **Español**, **Français**,
-**Deutsch**, **Italiano**, **Português**, **Русский** or **简体中文**. On first launch Studio uses the system language if supported,
+**Deutsch**, **Italiano**, **Português**, **Русский**, **简体中文** or **Türkçe**. On first launch Studio uses the system language if supported,
 otherwise English. Your choice takes effect when Studio next starts. You can
 restart now or later.
 
@@ -529,7 +529,7 @@ it. If you close the panel, reopen it with **View → Channels** while in
 | **Context** | car, track, weather, lap and split times |
 
 Search by name, group, CSV identifier or unit. Search accepts several
-words and ignores accents. English names work in all eight languages.
+words and ignores accents. English names work in all nine languages.
 For example, `wheel_FL` finds the front left wheel signals. *Available*
 shows numeric channels in the reference lap. **Selected** shows the
 active chart's channels. You can combine both filters without changing
@@ -847,9 +847,11 @@ also writes [diagnostic logs](#16-files-and-backups).
 
 Each recording creates a subfolder in the workspace with the filename
 stem, date and time. If the name is taken, Studio adds a number
-such as `_2` to keep both recordings. The folder contains two types of CSV.
+such as `_2` to keep both recordings. The folder holds one CSV per lap,
+so the run is on disk once. If recording is cut short, the lap in progress
+is kept as a partial lap. Recordings made with earlier versions also
+contain a session file with the whole run.
 
-- The session file covers the whole run, including incomplete laps.
 - Individual files have the car, track and lap number in their names.
   Lap 00 runs from the start of recording to the first finish-line
   crossing. This may be an out-lap or a standing start. The lap in
@@ -1080,6 +1082,16 @@ driving, the capture updates these positions about ten times per second.
 The Observer map uses the same data and interpolates between positions
 for smoother motion in the browser.
 
+The layer shows the whole circuit until you bring it closer. Click the
+magnifier in the lower left corner of the layer over LFS.
+Then turn the mouse wheel or use − and +. The closer map follows the
+observed car and stays north up, and its caption shows how many metres
+it spans. The frame button or a double click brings the whole circuit
+back. Click the magnifier again when you finish. Until then the buttons
+stay in view. After that, the wheel and stray clicks change nothing.
+Studio remembers the zoom. While the overlays are locked, the layer
+ignores the mouse.
+
 All maps use short lines across the road without text beside them.
 The finish is white, with a white arrow beside it showing the direction
 of travel. All splits are light grey. On the two live maps, split marks require
@@ -1088,8 +1100,8 @@ The marker sits on the track node, which can be a few metres from the
 exact timing line. Sector times come directly from LFS.
 
 On the overlay, the circuit stays fixed as each arrow turns. A square
-means the heading is missing. All cars use the same arrow size and
-brightness. The observed car stays green. A **P** marks cars in the pit
+means the heading is missing. All cars use the same arrow size. The
+observed car is bright green off the podium. A **P** marks cars in the pit
 lane. Setting a faster time leaves the map colours unchanged. Enable the
 separate **Flags** layer for blue and yellow flag alerts.
 
@@ -1099,8 +1111,16 @@ Changing your in-game colours leaves this palette unchanged.
 
 | Other car | Ahead of you | Behind you |
 | --- | --- | --- |
-| Less than one lap apart | Yellow | Orange |
-| One full lap or more apart | Pale yellow | Dark orange |
+| Less than one lap apart | Dark green | Red |
+| One full lap or more apart | Pale yellow | Pink |
+
+Strong colours are direct rivals and pale colours are a full lap away.
+The colours also differ in lightness, which keeps them apart for
+drivers who confuse red and green.
+
+In a race, the first three places are gold, silver and bronze instead,
+whatever the gap in laps. Your own car is no exception: on the podium it
+wears the colour of its place.
 
 The last row takes priority. Two cars crossing the line a second apart
 on the same lap remain less than a lap apart even while their lap
@@ -1587,6 +1607,11 @@ For an Internet guest, use the [separate permission in Studio](#sharing-over-the
    off by default. Click **Open local controls** on this PC. For a
    camera operator on your LAN, use **Copy control link** and keep the link private.
 
+The **LFS camera** button is at the top of the page. It opens the
+controls as a panel over the page in use. Drag the panel by its title
+and it returns where you left it. On a phone it opens along the lower
+edge. **Monitor** docks the same panel with its own button.
+
 Anyone with the control link can open **LFS camera** in the browser
 and use the [spectator camera controls](#109-spectator-camera),
 including the four views, ↑ and ↓ in the standings, **Watch**, **Auto**
@@ -1794,7 +1819,10 @@ access restores the previous panel visibility.
 In **Monitor** → **Layers** → **Style**, choose **Modern** (default),
 **Vintage** or **1990s**. Both retro styles change the graphics and let
 you turn off **Video tint** and **Period monitor** independently.
-The bezel preserves the game's aspect ratio. The optional graphics
+Every picture sits in a monitor. **Modern** uses a flat screen that
+disappears in full screen. With **Period monitor** on, **1990s** shows
+a studio monitor and **Vintage** a wooden television. The frame
+preserves the game's aspect ratio. The optional graphics
 stay visible in the compact view and during delayed playback. Styles
 leave the capture resolution and the picture in LFS unchanged.
 
@@ -1812,7 +1840,7 @@ starts a fresh buffer. Without buffering support you can still watch live.
 *Multiplayer replay (MPR).* The normal link lets you watch without
 changing LFS. With [local operator access](#sharing-camera-control), the
 timeline and pause button control the replay running in LFS. This
-also applies to the LAN operator's **LFS camera** tab. There is no
+also applies to the LAN operator's **LFS camera** panel. There is no
 separate three-minute buffer for replays.
 
 In **Monitor**, click an event’s timestamp (↶) in **Actions** to watch
@@ -1884,13 +1912,13 @@ and **Actions**, then return to **Overview** for the standings.
 
 - In both modes, a selected driver's arrow matches the card colour.
   A is electric blue, B fuchsia, C cyan and D lilac. In **Race engineer**
-  your car stays green even on a card. Clear a card to restore the
+  a card never colours your own car. Clear a card to restore the
   driver's usual colour. Assignments leave the overlay map unchanged.
-- For the remaining drivers, **Spectator** uses gold for P1, blue-tinted
-  silver for P2, bronze for P3 and white for the rest. In practice and
-  qualifying only drivers with a timed lap count towards the top three.
-  **Race engineer** uses the [overlay's relative colours](#108-live-map-and-colours)
-  for drivers outside the comparison.
+- For the remaining drivers, the first three places of a race are gold,
+  silver and bronze in both modes, your own car included. **Spectator**
+  paints the rest white. In practice and qualifying it ranks the top three
+  among drivers with a timed lap. **Race engineer** uses the
+  [overlay's colours](#108-live-map-and-colours) for the rest.
 - In races, both Observer modes use the same gap as the standings.
   A car at least one full lap behind the leader has a hollow arrow,
   or a hollow square if its heading is missing. The marker keeps its
@@ -2372,6 +2400,20 @@ and remembers your choices.
 
 The Observer page follows Studio’s skin and light or dark mode without
 a refresh. Your custom image stays in Studio. Maps and video stay unfiltered.
+
+With **Custom skin** you choose your own colours and typefaces. In
+**Personalization → Skin**, select **Edit custom skin…**, pick the design to
+start from under **Based on**, then set the background, panels, menu bar,
+accent and the three text colours, and the typefaces for titles, text and
+figures. Studio shows each change at once and warns you when a text colour
+has little contrast. Colours with a meaning, such as faster and slower times
+or warnings, keep their hue and only adjust how light they are.
+**Start again from this design** restores the colours and typefaces of the
+chosen design. Use **Save skin file…** and **Open skin file…** to share a
+skin. The file holds only colours and typeface names. The twelve built-in
+skins stay available. Choosing one, or **Dark mode** or **Light mode**,
+leaves your custom skin saved for later. The Observer page follows your
+custom skin too.
 
 Under **Custom image**, select **Choose image…** to put your own image
 on the menu bar. Use a PNG, JPG or WebP up to 8 MB and 25 megapixels.

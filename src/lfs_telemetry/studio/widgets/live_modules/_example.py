@@ -48,9 +48,9 @@ class ExampleSource(LiveDataSource):
                     "standings": [
                         {
                             "pos": pos,
-                            "view": pos == 4,
-                            "lap": 7 if pos == 12 else 9,
-                            "laps_vs_view": 1 if pos == 1 else -1 if pos == 12 else 0,
+                            "view": pos == 7,
+                            "lap": 10 if pos <= 4 else 7 if pos == 12 else 9,
+                            "laps_vs_view": 1 if pos <= 4 else -1 if pos == 12 else 0,
                             "is_ai": pos in (2, 8),
                             "node": node,
                             "x": x,

@@ -54,6 +54,11 @@ def _rows(csv_file: Path) -> int:
     return len([line for line in lines if not line.startswith("#")]) - 1
 
 
+def _named(folder: Path, pattern: str) -> list[Path]:
+    """The files of ``folder`` that match ``pattern``, by name."""
+    return sorted(folder.glob(pattern))
+
+
 def _snapshot(live_file: Path) -> dict:
     """The live snapshot on disk now."""
     # The capture replaces the file ten times a second. On Windows a read
@@ -98,10 +103,50 @@ def test_existing_capture_keeps_its_csv_snapshot_and_stop_file(tmp_path, monkeyp
     runner.start(workspace=tmp_path, stem="race")
     assert runner.wait(10.0)
     session = tmp_path / f"{name}_3"
-    assert Path(runner.status()["output"]) == session / f"{name}_3.csv"
+    # A capture of laps has no whole-session file: what it reports is its folder.
+    assert Path(runner.status()["output"]) == session
     assert Path(runner.status()["live_file"]) == session / "live.json"
     assert runner._stop_file == session / ".stop"
     assert all(path.read_text() == "previous" for path in files)
+
+
+def test_studio_records_laps_without_a_whole_session_file():
+    record = lambda **asked: capture_runner._what_to_record(  # noqa: E731
+        seconds=0, laps=0, warmup_laps=0, **{"include_out_lap": True, "write_csv": True, **asked}
+    )
+    assert record(per_lap=True) == ["--per-lap", "--no-aggregate", "--include-out-lap"]
+    assert record(per_lap=True, include_out_lap=False)[:2] == ["--per-lap", "--no-aggregate"]
+    # Without lap files the session file is the capture, and nothing asks to drop it.
+    assert "--no-aggregate" not in record(per_lap=False)
+    assert record(per_lap=True, write_csv=False) == ["--no-csv", "--wait-on-track"]
+
+
+def test_the_lap_being_written_is_kept_when_the_capture_dies(tmp_path):
+    """The child leaves a temporary lap file, as a killed capture does, and exits badly."""
+    code = r"""
+import sys
+from pathlib import Path
+folder = Path(sys.argv[sys.argv.index("capture") + 1]).parent
+part = folder / "stint_20261225-101500_lap02.csv.part"
+meta = '# meta {"kind": "lap", "lap_index": 2, "car": "XFG", "track": "BL1"}'
+part.write_text("# lfs-telemetry telemetry schema=3\n" + meta.ljust(399) + "\n"
+                "time_ms,speed\n1000,10\n1010,11\n1020,", encoding="utf-8", newline="")
+sys.exit(3)
+"""
+    runner = CaptureRunner(launcher=[sys.executable, "-c", code])
+    runner.start(workspace=tmp_path)
+    assert runner.wait(10.0)
+    _until(lambda: runner.status()["exit_code"] is not None, 5, "the exit code")
+    final = runner.status()
+    folder = Path(final["output"])
+    assert final["exit_code"] == 3 and folder.is_dir()
+    (lap,) = folder.glob("*.csv")
+    assert lap.name == "stint_20261225-101500_lap02.csv" and not list(folder.glob("*.part"))
+    assert _rows(lap) == 2
+    assert "[runner] kept 1 unfinished lap file(s)" in final["log"]
+    assert final["log"].index("[runner] kept 1 unfinished lap file(s)") < final["log"].index(
+        "[runner] process exited (code=3)"
+    )
 
 
 def test_simultaneous_starts_reserve_separate_folders(tmp_path, monkeypatch):
@@ -118,9 +163,9 @@ def test_simultaneous_starts_reserve_separate_folders(tmp_path, monkeypatch):
         runner.start(workspace=tmp_path)
         assert runner.wait(10.0)
         output = Path(runner.status()["output"])
-        assert output.parent.is_dir() and output.stem == output.parent.name
-        assert Path(runner.status()["live_file"]).parent == output.parent
-        return output.parent.name
+        assert output.is_dir()
+        assert Path(runner.status()["live_file"]).parent == output
+        return output.name
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         starts = [pool.submit(start) for _ in range(2)]
@@ -390,8 +435,11 @@ async def test_a_real_capture_tells_studio_what_happens_to_it(tmp_path):
     assert final["exit_code"] == 0 and final["finished"] and final["error"] == "", _log(runner)
     assert final["samples"] == 400
     assert final["partial_laps"] == 1, "the piece that was driven got its lap file"
-    assert _rows(Path(final["output"])) == 400
-    (lap,) = Path(final["output"]).parent.glob("*_lap*.csv")
+    # Studio records laps only: no file holds the whole run a second time.
+    folder = Path(final["output"])
+    (lap,) = _named(folder, "*.csv")
     assert re.fullmatch(r"stint_\d{8}-\d{6}_XFG_BL1_lap00\.csv", lap.name)
+    assert _rows(lap) == 400
+    assert _named(folder, "*.part") == []
     assert _snapshot(live_file)["capture_ended"] is True
     assert "armed: car moving" in _log(runner)

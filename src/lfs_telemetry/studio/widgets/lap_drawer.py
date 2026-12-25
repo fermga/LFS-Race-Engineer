@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QObject, QPoint, Qt, QTimer
-from PySide6.QtGui import QAction, QKeyEvent, QKeySequence
+from PySide6.QtCore import QEvent, QObject, QPoint, QRect, Qt, QTimer
+from PySide6.QtGui import QAction, QCursor, QKeyEvent, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
     QDockWidget,
@@ -22,7 +22,16 @@ from ..i18n import tr
 from .captures_dock import CapturesDock
 
 _PINNED = "window/pin_lap_list"
-_CLOSE_MS = 380
+#: The list waits this long after the pointer leaves it. A shorter wait closed
+#: it on the way from the button to the list, or on a slip past its edge.
+_CLOSE_MS = 900
+#: While the pointer stays this near the list or its button, the list stays open.
+_REACH_PX = 56
+
+
+def _pointer() -> QPoint:
+    """Where the pointer is on the screen."""
+    return QCursor.pos()
 
 
 class LapDrawer(QFrame):
@@ -179,6 +188,13 @@ class LapDrawer(QFrame):
         height = min(self._browser.drawer_height() + 32, self._main.height() - top - 28)
         self.setGeometry(4, top, width, height)
 
+    def _within_reach(self) -> bool:
+        """Is the pointer near the list, its button or the gap between them?"""
+        pos = self._main.mapFromGlobal(_pointer())
+        handle = QRect(self.handle.mapTo(self._main, QPoint(0, 0)), self.handle.size())
+        near = self.geometry().united(handle)
+        return near.adjusted(-_REACH_PX, -_REACH_PX, _REACH_PX, _REACH_PX).contains(pos)
+
     def _leave_if_idle(self) -> None:
         if not self.isVisible() or self._keyboard or self.underMouse() or self.handle.underMouse():
             return
@@ -186,7 +202,9 @@ class LapDrawer(QFrame):
             QApplication.activePopupWidget()
             or QApplication.activeModalWidget()
             or QWidget.mouseGrabber()
+            or self._within_reach()
         ):
+            # Not yet: look again after another wait.
             self._hide_timer.start()
         elif not self._browser.search_in_progress():
             self.dismiss()

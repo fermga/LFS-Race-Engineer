@@ -33,7 +33,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from .csv_meta import KIND_LAP, format_meta_line
+from .csv_meta import KIND_LAP, format_meta_line, read_preamble
 from .lap_slicer import LapRecord, lap_file_path, lap_gets_file
 from .session_naming import session_tag as make_session_tag
 
@@ -83,6 +83,65 @@ def remove_unfinished_laps(out_dir: Path, stem: str, suffix: str = ".csv") -> in
             path.unlink()
             removed += 1
     return removed
+
+
+def recover_unfinished_laps(out_dir: Path, suffix: str = ".csv") -> list[Path]:
+    """Keep the laps a capture was still writing when it was killed.
+
+    Each ``..._lapNN<suffix>.part`` in ``out_dir`` becomes ``..._lapNN<suffix>``
+    and its ``# meta`` line says the lap is incomplete. Without a whole-session
+    file these temporary files are the only copy of what was driven after the
+    last line crossing. A file without a whole row is deleted, a torn last row
+    is dropped and nothing already on disk is replaced. Call it only when no
+    capture is writing into ``out_dir``. Returns the laps recovered.
+    """
+    pattern = re.compile(rf".+_lap\d{{2,}}{re.escape(suffix)}{re.escape(PART_SUFFIX)}")
+    try:
+        parts = sorted(p for p in out_dir.iterdir() if pattern.fullmatch(p.name))
+    except OSError:
+        return []
+    recovered = []
+    for part in parts:
+        final = part.with_name(part.name[: -len(PART_SUFFIX)])
+        with contextlib.suppress(OSError, UnicodeError, ValueError):
+            if _seal_unfinished(part, final):
+                recovered.append(final)
+    return recovered
+
+
+def _seal_unfinished(part: Path, final: Path) -> bool:
+    """Write ``part`` as the incomplete lap ``final``. False if there is nothing to keep."""
+    meta = read_preamble(part).meta
+    lines = part.read_text(encoding="utf-8").splitlines(keepends=True)
+    at = next((i for i, line in enumerate(lines[:3]) if line.startswith("# meta")), None)
+    if at is None or len(lines) < at + 2:
+        return False
+    # The capture died between two writes: the last row may be half a row.
+    rows = [line for line in lines[at + 2 :] if line.endswith("\n") and line.strip()]
+    if not rows:
+        part.unlink()
+        return False
+    if final.exists():
+        return False
+    columns = lines[at + 1].strip().split(",")
+    span = None
+    if "time_ms" in columns:
+        clock = columns.index("time_ms")
+        first, last = (float(row.split(",")[clock]) for row in (rows[0], rows[-1]))
+        span = span_seconds(round(first), round(last))
+    lines[at] = reserved_meta_line(
+        {
+            **meta,
+            "kind": KIND_LAP,
+            "samples": len(rows),
+            "complete": False,
+            "duration_s": span,
+            "created_utc": utc_now_text(),
+        }
+    )
+    part.write_text("".join([*lines[: at + 2], *rows]), encoding="utf-8", newline="")
+    os.replace(part, final)
+    return True
 
 
 def utc_now_text() -> str:

@@ -639,6 +639,74 @@ _DATA_SOURCES_ZH = """
 如果在<b>{capture}</b>中更改过端口，请从<b>{configure}</b>复制更新后的命令。</p>
 """
 
+_APP_GUIDE_TR = """
+<h2>Studio’da bir turu okuma</h2>
+<ul>
+  <li><b>Tur seç</b>, listeyi tek tıklamayla açar. Aramak için Ctrl+L tuşlarına basın.
+      Tek bir tur için bir satıra tıklayın, ardından başka turlar eklemek için kutuları
+      işaretleyin. O araç ve pist için bir referans sabitlemediyseniz ilk tur referansınız
+      olur. Sabitlenmiş referansı tanımak için yıldız simgesine bakın.</li>
+  <li><b>Analiz</b>; zamanlama, sürüş ve şasi sayfalarını açar. Özet sayfasında
+      bir viraj seçin ve her değerin nasıl hesaplandığını görmek için bilgi
+      simgelerini kullanın. Freni ve gazı, haritada aynı noktadaki hızla
+      karşılaştırın.</li>
+  <li><b>Telemetri kanalları</b>, bir görünüm oluşturmanızı sağlar. Bir grafiğe tıklayın,
+      ardından Kanallar panelinde kanalları işaretleyin. Mavi çerçeve etkin grafiği
+      gösterir. Sürtünme çemberi veya Yük transferi gibi bir ön ayar tek bir grafiği
+      doldurur. Görünümü kaydettiğinizde tüm sekmeleri ve grafikleri saklanır.</li>
+  <li><b>Mesafe</b>, turları konuma göre hizalar. <b>Zaman</b>, vites değişimi gibi kısa
+      olayları okumanıza yardımcı olur. Mesafe grafiğinde zaman deltası kümülatiftir.
+      Yükseliş, süre kaybettiğinizi gösterir. +0,30’dan +0,10 s’ye düşüş ise 0,20 s
+      kazandığınız ve hâlâ 0,10 s arkada olduğunuz anlamına gelir.</li>
+  <li><b>Sektörler</b>, en iyi geçerli ara zamanları teorik bir turda birleştirir. <b>Stint</b>;
+      temponun, yakıtın, lastiklerin ve yüklerin bir stint boyunca nasıl değiştiğini gösterir.
+      Sabitlenmiş bir referansın buraya dahil edilmesini istiyorsanız onu işaretleyin.</li>
+  <li><b>Amortisörler</b>, seçili ilk iki turu karşılaştırır. Düşük ve yüksek amortisör
+      hızları arasındaki eşik varsayılan olarak {low_speed} mm/s’dir. Benzer turlarda
+      aynı tekerleğe bakın. Süspansiyon aynı olsa bile bir kerb veya yarış çizgisindeki
+      bir değişiklik histogramı değiştirebilir.</li>
+  <li><b>Kayıt</b>, canlı veri akışını başlatır. Yalnızca overlay modunda CSV
+      dosyası kaydedilmez. Canlı delta, mevcut turunuzu bu kayıttaki en iyi
+      turla karşılaştırır.</li>
+  <li><b>Gözlemci</b>, bir seansı tarayıcıda açar. Canlı bir seansta veya çok oyunculu bir
+      tekrarda herkese açık zamanlama için <b>Seyirci</b> modunu kullanın. Kayıt sırasında
+      kendi canlı telemetrinizi paylaşmak için <b>Yarış mühendisi</b> modunu kullanın.</li>
+</ul>
+<p>Görüntü için PNG, ekranda gösterilen birimlerde yuvarlanmış değerler için grafik CSV’si
+kullanın. Kaydı yeniden açabilmek için turun özgün CSV dosyasını saklayın. Kullanım kılavuzu
+(Shift+F1) her sayfayı ve dışa aktarma kontrollerini açıklar.</p>
+"""
+
+_DATA_SOURCES_TR = """
+<h2>Verilerin kaynağı</h2>
+<p>Herkese açık zamanlama için InSim ile başlayın. Kendi sürüşünüzü kaydetmek için üçünü de ayarlayın.</p>
+<ul>
+  <li><b>InSim</b>; tur ve sektör zamanlarını, sıralamayı, bayrakları ve pit stopları bildirir.</li>
+  <li><b>OutGauge</b>; hız göstergesi değerini, motor devrini, vitesi, pedal konumlarını,
+      yakıtı, turbo basıncını ve gösterge paneli ışıklarını sağlar.</li>
+  <li><b>OutSim</b>; konumu, hızı, ivmeyi ve açısal hızı dünya koordinatlarında
+      (X doğu, Y kuzey, Z yukarı) bildirir. Ayrıca yön açısını, yunuslamayı, yalpayı,
+      pedal girdilerini, el frenini, direksiyonu ve direksiyon torkunu da bildirir.
+      Genişletilmiş OutSim; süspansiyon hareketini, yükü, kuvvetleri, kaymayı, direksiyon
+      açısını ve her lastiğin içindeki hava sıcaklığını ekler.</li>
+</ul>
+<p>Windows’ta LFS’yi kapatın, <b>{configure}</b> öğesini açın ve <b>{automatic}</b> seçeneğini belirleyin.
+<b>{choose}</b> düğmesine tıklayın, <code>cfg.txt</code> dosyasındaki değişiklikleri inceleyin ve
+<b>{apply}</b> ile onaylayın. Ardından oyunu başlatmak için <b>{start}</b> düğmesini kullanın.</p>
+<p>Manuel yapılandırma için <b>{manual}</b> seçeneğini belirleyin. LFS kapalıyken <code>cfg.txt</code>
+dosyasını yedekleyin ve OutSim ile OutGauge satırlarını kendi portlarınıza ait satırlarla değiştirin.
+Bu örnek varsayılan değerleri kullanır.</p>
+<pre>{cfg_snippet}</pre>
+<p>Windows’ta <b>{launcher}</b>, canlı seanslar ve tekrarlar için Studio’nun InSim portunu kullanır.
+<b>{pedals}</b> ve <b>{mirror}</b> başlangıçta işaretlidir.
+Studio, işaretli seçeneklerden <code>cfg.txt</code> dosyasında bulunanları uygular
+ve LFS kapandığında bunları eski haline getirir. <code>cfg.txt</code> dosyasını okumadan
+ve dosyaya yazmadan başlatmak için ikisinin de işaretini kaldırın.</p>
+<p>LFS’yi elle başlattığınızda T tuşuna basın ve sohbete <code>/insim {insim_port}</code>
+yazın. InSim portunu <b>{capture}</b> içinde değiştirdiyseniz
+güncellenmiş komutu <b>{configure}</b> öğesinden kopyalayın.</p>
+"""
+
 _GUIDES = {
     "en": (_APP_GUIDE, _DATA_SOURCES),
     "es": (_APP_GUIDE_ES, _DATA_SOURCES_ES),
@@ -648,6 +716,7 @@ _GUIDES = {
     "pt": (_APP_GUIDE_PT, _DATA_SOURCES_PT),
     "ru": (_APP_GUIDE_RU, _DATA_SOURCES_RU),
     "zh": (_APP_GUIDE_ZH, _DATA_SOURCES_ZH),
+    "tr": (_APP_GUIDE_TR, _DATA_SOURCES_TR),
 }
 
 

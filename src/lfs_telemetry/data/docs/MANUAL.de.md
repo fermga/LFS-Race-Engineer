@@ -188,8 +188,8 @@ ihre Standardseite verschieben.
 ### Sprache
 
 Wähle unter **Ansicht → Sprache** zwischen **English**, **Español**,
-**Français**, **Deutsch**, **Italiano**, **Português**, **Русский** und
-**简体中文**. Beim ersten Start verwendet Studio die Systemsprache, sofern sie
+**Français**, **Deutsch**, **Italiano**, **Português**, **Русский**,
+**简体中文** und **Türkçe**. Beim ersten Start verwendet Studio die Systemsprache, sofern sie
 verfügbar ist, sonst Englisch. Eine Änderung wird beim nächsten Start
 wirksam. Du kannst Studio sofort oder später neu starten.
 
@@ -562,7 +562,7 @@ hinzuzufügen oder daraus zu entfernen. Die geschlossene Seitenleiste
 
 Suche nach Name, Gruppe, CSV-Kennung oder Einheit. Die Suche akzeptiert
 mehrere Wörter und ignoriert Akzente. Englische Namen funktionieren in
-allen acht Sprachen. So findet `wheel_FL` die Signale des linken Vorderrads.
+allen neun Sprachen. So findet `wheel_FL` die Signale des linken Vorderrads.
 *Verfügbar* zeigt numerische Kanäle der Referenzrunde, **Ausgewählt** die
 Kanäle des aktiven Diagramms. Kombiniere beide Filter, ohne Auswahl oder
 Reihenfolge zu ändern. Fehlende Kanäle erscheinen abgeblendet. Wenn du
@@ -908,10 +908,12 @@ schreibt auch [Diagnoseprotokolle](#16-dateien-und-sicherungen).
 
 Jede Aufnahme erstellt im Arbeitsbereich einen Unterordner mit Basisdateiname,
 Datum und Uhrzeit. Ist der Name vergeben, hängt Studio eine Nummer wie
-`_2` an, damit beide Aufnahmen erhalten bleiben. Der Ordner enthält zwei
-Arten von CSV-Dateien.
+`_2` an, damit beide Aufnahmen erhalten bleiben. Der Ordner enthält eine
+CSV-Datei pro Runde. Die Fahrt liegt damit nur einmal auf der Festplatte.
+Bricht die Aufnahme ab, bleibt die laufende Runde als Teilrunde erhalten.
+Aufnahmen früherer Versionen enthalten zusätzlich eine Sitzungsdatei mit der
+gesamten Fahrt.
 
-- Die Sitzungsdatei umfasst die gesamte Fahrt einschließlich unvollständiger Runden.
 - Einzeldateien enthalten Fahrzeug, Strecke und Rundennummer im Namen.
   Runde 00 reicht vom Aufnahmestart bis zur ersten Überquerung der Ziellinie.
   Das kann eine Ausfahrt aus der Box oder ein stehender Start sein.
@@ -1150,6 +1152,16 @@ Während der Fahrt aktualisiert die Aufnahme diese Positionen etwa zehnmal
 pro Sekunde. Die Karte im Beobachter verwendet dieselben Daten und
 interpoliert zwischen den Positionen für flüssigere Bewegungen im Browser.
 
+Die Ebene zeigt die ganze Strecke, bis du sie näher holst. Klicke auf die
+Lupe unten links in der Ebene über LFS.
+Drehe dann das Mausrad oder verwende − und +. Die nähere Karte folgt dem
+beobachteten Fahrzeug, Norden bleibt oben, und ihr Titel zeigt, wie viele
+Meter sie umfasst. Die Rahmen-Schaltfläche oder ein Doppelklick zeigt
+wieder die ganze Strecke. Klicke erneut auf die Lupe, wenn du fertig bist.
+Bis dahin bleiben die Schaltflächen sichtbar. Danach ändern weder das
+Mausrad noch ein versehentlicher Klick etwas. Studio merkt sich den Zoom.
+Solange die Overlays gesperrt sind, reagiert die Ebene nicht auf die Maus.
+
 Alle Karten verwenden kurze Querstriche über die Fahrbahn ohne Text
 daneben. Die Ziellinie ist weiß. Ein weißer Pfeil daneben zeigt die
 Fahrtrichtung. Alle Zwischenzeiten sind hellgrau markiert. Auf den beiden
@@ -1159,9 +1171,9 @@ liegt am Streckenknoten und kann einige Meter von der genauen Messlinie
 abweichen. Die Sektorzeiten kommen direkt von LFS.
 
 Im Overlay bleibt die Strecke fest stehen, während sich die Pfeile drehen.
-Bei fehlender Ausrichtung erscheint ein Quadrat. Größe und Helligkeit der
-Pfeile sind für alle Fahrzeuge gleich. Das beobachtete Fahrzeug bleibt
-grün. Ein **P** markiert Fahrzeuge in der Boxengasse. Eine schnellere Zeit
+Bei fehlender Ausrichtung erscheint ein Quadrat. Die Pfeile sind für alle
+Fahrzeuge gleich groß. Außerhalb des Podiums ist das beobachtete Fahrzeug
+leuchtend grün. Ein **P** markiert Fahrzeuge in der Boxengasse. Eine schnellere Zeit
 ändert die Kartenfarben nicht. Aktiviere die separate Ebene **Flaggen**
 für blaue und gelbe Flaggen.
 
@@ -1172,8 +1184,16 @@ unverändert.
 
 | Anderes Fahrzeug | Vor dir | Hinter dir |
 | --- | --- | --- |
-| Weniger als eine Runde Abstand | Gelb | Orange |
-| Mindestens eine volle Runde Abstand | Hellgelb | Dunkelorange |
+| Weniger als eine Runde Abstand | Dunkelgrün | Rot |
+| Mindestens eine volle Runde Abstand | Hellgelb | Rosa |
+
+Kräftige Farben stehen für direkte Gegner, blasse für Fahrzeuge mit einer
+vollen Runde Abstand. Die Farben unterscheiden sich auch in der Helligkeit
+und bleiben so bei Rot-Grün-Schwäche unterscheidbar.
+
+Im Rennen sind die ersten drei Plätze stattdessen gold, silber und bronze,
+unabhängig vom Rundenabstand. Das gilt auch für dein eigenes Auto: Auf dem
+Podium trägt es die Farbe seines Platzes.
 
 Die letzte Zeile hat Vorrang. Fahren zwei Fahrzeuge in derselben Runde
 eine Sekunde nacheinander über die Linie, beträgt ihr Abstand auch dann
@@ -1692,6 +1712,12 @@ Netz. Für einen Internetgast nutze die [eigene Berechtigung in Studio](#freigab
    öffnen**. Für eine Bedienung im LAN wähle **Steuerungslink kopieren**
    und behandle den Link vertraulich.
 
+Die Schaltfläche **LFS-Kamera** befindet sich oben auf der Seite. Sie
+öffnet die Bedienelemente als Feld über der aktuellen Seite. Ziehe das Feld
+an seinem Titel. Es öffnet sich später wieder an derselben Stelle. Auf dem
+Smartphone erscheint es am unteren Rand. **Monitor** dockt dasselbe Feld mit
+seiner eigenen Schaltfläche an.
+
 Wer den Link hat, kann im Browser **LFS-Kamera** öffnen und die
 [Kamerasteuerung für Zuschauer](#109-zuschauerkamera) nutzen, einschließlich
 der vier Ansichten, ↑ und ↓ im Klassement, **Ansehen**, **Auto** und
@@ -1906,7 +1932,11 @@ Ein Widerruf stellt die vorherige Sichtbarkeit wieder her.
 
 Wähle unter **Monitor → Ebenen → Stil** zwischen **Modern** (Standard),
 **Vintage** und **1990er**. Beide Retrostile ändern die Grafik. **Farbtönung**
-und **Zeittypischer Monitor** lassen sich einzeln abschalten. Der Rahmen
+und **Zeittypischer Monitor** lassen sich einzeln abschalten. Das Bild
+erscheint immer in einem Monitor. **Modern** zeigt einen Flachbildschirm,
+der im Vollbild verschwindet. Mit **Zeittypischer Monitor** zeigt
+**1990er** einen Studiomonitor und **Vintage** einen Fernseher im
+Holzgehäuse. Der Rahmen
 bewahrt das Seitenverhältnis. Die optionalen Grafiken bleiben in der
 kompakten Ansicht und bei zeitversetzter Wiedergabe sichtbar. Die Stile
 lassen Aufnahmeauflösung und LFS-Bild unverändert.
@@ -1926,7 +1956,7 @@ kannst du weiterhin live zuschauen.
 *Mehrspieler-Wiederholung (MPR).* Über den normalen Link schaust du zu,
 ohne LFS zu beeinflussen. Mit [lokaler Steuerungsberechtigung](#kamerasteuerung-freigeben)
 steuern Zeitleiste und Pausentaste die in LFS laufende Wiederholung.
-Das gilt auch für den Tab **LFS-Kamera** bei Bedienung im LAN. Für
+Das gilt auch für das Feld **LFS-Kamera** bei Bedienung im LAN. Für
 Wiederholungen gibt es keinen getrennten Drei-Minuten-Puffer.
 
 Klicke im Tab **Monitor** unter **Aktionen** auf die Zeitangabe (↶).
@@ -2002,14 +2032,15 @@ für Strecke und **Aktionen** und kehre für das Klassement zur **Übersicht** z
 
 - In beiden Modi entspricht der Pfeil eines ausgewählten Fahrers seiner
   Kartenfarbe. A ist leuchtend blau, B fuchsia, C cyan und D fliederfarben.
-  Als **Renningenieur** bleibt dein eigenes Auto auch bei Auswahl grün.
+  Als **Renningenieur** färbt eine Karte dein eigenes Auto nie um.
   Entfernst du eine Zuordnung, erhält das Auto seine normale Farbe zurück.
   Die Overlay-Karte bleibt von den Zuordnungen unberührt.
-- Die übrigen Fahrzeuge erscheinen im Modus **Zuschauer** in Gold für P1,
-  bläulichem Silber für P2, Bronze für P3 und Weiß für den Rest. In Training
-  und Qualifying zählen für die ersten drei Plätze nur Fahrer mit gezeiteter
-  Runde. Im Modus **Renningenieur** gelten für die übrigen Fahrer die
-  [relativen Farben des Overlays](#108-live-karte-und-farben).
+- Für die übrigen Fahrzeuge sind die ersten drei Plätze eines Rennens in
+  beiden Modi gold, silber und bronze, auch wenn dein eigenes Auto dazugehört.
+  Der Modus **Zuschauer** zeigt den Rest in Weiß. In Training und Qualifying
+  zählen für die ersten drei Plätze nur Fahrer mit gezeiteter Runde. Im Modus
+  **Renningenieur** gelten für die übrigen Fahrer die
+  [Farben des Overlays](#108-live-karte-und-farben).
 - Im Rennen nutzen beide Modi denselben Rückstand wie das Klassement.
   Ab einer vollen Runde Rückstand auf die Spitze erscheint ein hohler
   Pfeil, bei fehlender Ausrichtung ein hohles Quadrat. Farbe, Boxen-**P**
@@ -2507,6 +2538,22 @@ wechseln. Studio übernimmt deine Auswahl sofort und speichert sie.
 Die Beobachterseite übernimmt das Design und den hellen oder dunklen Modus
 von Studio, ohne dass du die Seite neu laden musst. Dein eigenes Bild bleibt
 in Studio. Karten und Video werden ohne Filter angezeigt.
+
+Mit **Eigenes Design** wählst du deine eigenen Farben und Schriftarten.
+Wähle unter **Personalisierung → Design** den Eintrag
+**Eigenes Design bearbeiten…**, lege unter **Basiert auf** das
+Ausgangsdesign fest und stelle Hintergrund, Paneele, Menüleiste, Akzent und
+die drei Textfarben sowie die Schriftarten für Überschriften, Text und
+Zahlen ein. Studio zeigt jede Änderung sofort und warnt dich, wenn ein Text
+zu wenig Kontrast hat. Farben mit Bedeutung, etwa für schnellere und
+langsamere Zeiten oder Warnungen, behalten ihren Farbton und passen nur ihre
+Helligkeit an. **Von diesem Design neu beginnen** stellt die Farben und
+Schriftarten des gewählten Designs wieder her. Mit
+**Design-Datei speichern…** und **Design-Datei öffnen…** kannst du ein
+Design weitergeben. Die Datei enthält nur Farben und Schriftnamen. Die zwölf
+mitgelieferten Designs bleiben verfügbar. Wenn du eines davon wählst oder
+zwischen **Dunkel** und **Hell** wechselst, bleibt dein eigenes Design für
+später gespeichert. Die Beobachterseite übernimmt auch dein eigenes Design.
 
 Klicke unter **Eigenes Bild** auf **Bild auswählen…**, um dein Bild in
 der Menüleiste anzuzeigen. Verwende eine PNG-, JPG- oder WebP-Datei mit

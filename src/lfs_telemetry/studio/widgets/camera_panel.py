@@ -45,7 +45,7 @@ from ...lfs_paths import settings as app_settings
 from ...telemetry.protocol.packets import VIEW_CAM, VIEW_DRIVER, VIEW_FOLLOW, VIEW_HELI
 from .. import theme
 from ..camera_director import visible_driver
-from ..i18n import tr
+from ..i18n import tr, upper
 from ._driver_name import NameRuns, draw_name, name_runs
 from ._format import format_speed_kmh, with_unit
 from ._type import display_family
@@ -481,7 +481,7 @@ class CameraPanel(_CameraControls):
         header = QHBoxLayout()
         header.setSpacing(4)
         heading = _label("heading")
-        heading.setText(tr("LFS camera").upper())
+        heading.setText(upper(tr("LFS camera")))
         heading.setCursor(Qt.CursorShape.SizeAllCursor)
         self._skins = QPushButton(tr("Skins…"))
         self._skins.setFixedWidth(58)

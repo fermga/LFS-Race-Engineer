@@ -73,6 +73,7 @@ Name: "italian"; MessagesFile: "compiler:Languages\Italian.isl"
 Name: "portuguese"; MessagesFile: "compiler:Languages\Portuguese.isl"
 Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 Name: "chinesesimplified"; MessagesFile: "ChineseSimplified.isl"
+Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
 
 [LangOptions]
 portuguese.LanguageName=Português
@@ -126,6 +127,12 @@ chinesesimplified.CarsSavedAs=车辆设置已保存至 %1。请核对目标路�
 chinesesimplified.CsvOpenWith=在 .csv 文件的打开方式中添加 LFS Race Engineer
 chinesesimplified.Associations=文件关联
 chinesesimplified.LaunchApp=打开 LFS Race Engineer
+turkish.ChooseAppFolder=Bu klasörde başka dosyalar var. Boş bir klasör veya mevcut LFS Race Engineer kurulumunu seçin.
+turkish.CannotProtectCars=%1 dosyası korunamadığı için kaldırma işlemi durduruldu. Bu dosyayı kullanan tüm programları kapatıp yeniden deneyin.
+turkish.CarsSavedAs=Araç ayarlarınız %1 dosyasında güvende. Hedefi kontrol ettikten sonra bu dosyayı elle %2 konumuna geri yükleyin.
+turkish.CsvOpenWith=LFS Race Engineer, .csv dosyalarını açmak için önerilsin
+turkish.Associations=Dosya ilişkilendirmeleri
+turkish.LaunchApp=LFS Race Engineer uygulamasını aç
 
 ; === SETUP TASKS ===
 [Tasks]

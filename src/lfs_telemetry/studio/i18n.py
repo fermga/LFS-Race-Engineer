@@ -144,6 +144,7 @@ from ..languages import (
     LANG_PORTUGUESE,
     LANG_RUSSIAN,
     LANG_SPANISH,
+    LANG_TURKISH,
     LANGUAGE_NAMES,
     QT_TRANSLATIONS,
 )
@@ -182,6 +183,18 @@ def tr(text: str, *, context: str = _CONTEXT, language: str | None = None) -> st
     if app is None:
         return text
     return QCoreApplication.translate(context, text)
+
+
+def upper(text: str) -> str:
+    """``text`` in capitals, as the language on screen writes them.
+
+    Turkish has two letters i. The dotted one keeps its dot in capitals
+    (i, İ) and the dotless one never has it (ı, I), so ``str.upper`` alone
+    would turn "pist" into "PIST".
+    """
+    if current_language() == LANG_TURKISH:
+        text = text.replace("i", "İ")
+    return text.upper()
 
 
 def tr_noop(text: str) -> str:
@@ -582,6 +595,7 @@ _ES: dict[str, str] = {
     "Portuguese": "portugués",
     "Russian": "ruso",
     "Chinese": "chino",
+    "Turkish": "turco",
     # Studio appearance
     "&Personalization": "&Personalización",
     "Skin": "Skin",
@@ -602,6 +616,28 @@ _ES: dict[str, str] = {
     "Custom image": "Imagen personalizada",
     "No image": "Sin imagen",
     "Choose image…": "Elegir imagen…",
+    "Custom skin": "Skin a medida",
+    "Edit custom skin…": "Editar skin a medida…",
+    "Based on": "Basada en",
+    "Colours": "Colores",
+    "Typefaces": "Tipografías",
+    "Background": "Fondo",
+    "Panels": "Paneles",
+    "Menu bar": "Barra de menús",
+    "Accent": "Acento",
+    "Text": "Texto",
+    "Secondary text": "Texto secundario",
+    "Menu text": "Texto del menú",
+    "Titles": "Títulos",
+    "Figures": "Cifras",
+    "Start again from this design": "Empezar de nuevo desde este diseño",
+    "Open skin file…": "Abrir archivo de skin…",
+    "Save skin file…": "Guardar archivo de skin…",
+    "LFS Race Engineer skin (*.lfsre-skin)": "Skin de LFS Race Engineer (*.lfsre-skin)",
+    "This file is not a skin of LFS Race Engineer.": "Este archivo no es una skin de LFS Race Engineer.",
+    "The skin could not be saved. Check your storage space and permissions.": "No se pudo guardar la skin. Comprueba el espacio disponible y los permisos.",
+    "Low contrast: {first} on {second} ({ratio}:1)": "Poco contraste: {first} sobre {second} ({ratio}:1)",
+    "Colours with a meaning, such as faster and slower times or warnings, keep their hue. Studio only adjusts how light they are so that they stay readable. The map is never recoloured.": "Los colores con significado, como los de tiempos más rápidos o más lentos y los avisos, conservan su tono. Studio solo ajusta su claridad para que sigan leyéndose. El mapa nunca cambia de color.",
     "Images (*.png *.jpg *.jpeg *.webp)": "Imágenes (*.png *.jpg *.jpeg *.webp)",
     "Choose a PNG, JPG or WebP image up to 8 MB and 25 megapixels.": "Elige una imagen PNG, JPG o WebP de hasta 8 MB y 25 megapíxeles.",
     "The image could not be saved. Check your storage space and permissions.": "No se ha podido guardar la imagen. Comprueba el espacio disponible y los permisos de escritura.",
@@ -2021,8 +2057,14 @@ _ES: dict[str, str] = {
     "Race": "Carrera",
     "Radar": "Radar",
     "Track traffic": "Tráfico en pista",
-    "Arrows point where each car is facing. A P marks cars in the pit lane.": (
+    "Change the map zoom": "Cambiar el zoom del mapa",
+    (
+        "Arrows point where each car is facing. A P marks cars in the pit lane. "
+        "To zoom, click the magnifier on the layer over the game. "
+        "The closer map follows your car."
+    ): (
         "Las flechas indican hacia dónde apunta cada coche. La P señala a los que están en boxes."
+        " Para acercar el mapa, haz clic en la lupa de la capa sobre el juego. El mapa acercado sigue a tu coche."
     ),
     "Your car": "Tu coche",
     "Has lapped you": "Te ha doblado",
@@ -2650,6 +2692,10 @@ def catalogue(language: str) -> dict[str, str]:
         from .i18n_zh import ZH
 
         return ZH
+    if language == LANG_TURKISH:
+        from .i18n_tr import TR
+
+        return TR
     return {}
 
 
@@ -2664,6 +2710,7 @@ __all__ = [
     "LANG_PORTUGUESE",
     "LANG_RUSSIAN",
     "LANG_SPANISH",
+    "LANG_TURKISH",
     "catalogue",
     "channel_group",
     "channel_label",
@@ -2676,4 +2723,5 @@ __all__ = [
     "set_language",
     "tr",
     "tr_noop",
+    "upper",
 ]

@@ -148,7 +148,11 @@ _DESCRIPTIONS: dict[str, str] = {
     "track_traffic": tr_noop(
         "Up to three cars ahead and three behind. The closest are next to your row. Distances follow the track, including lapped cars."
     ),
-    "track_map": tr_noop("Arrows point where each car is facing. A P marks cars in the pit lane."),
+    "track_map": tr_noop(
+        "Arrows point where each car is facing. A P marks cars in the pit lane. "
+        "To zoom, click the magnifier on the layer over the game. "
+        "The closer map follows your car."
+    ),
 }
 
 

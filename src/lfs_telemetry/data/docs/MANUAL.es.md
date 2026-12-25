@@ -192,7 +192,7 @@ lado predeterminado.
 ### Idioma
 
 En **Ver → Idioma**, elige **English**, **Español**, **Français**,
-**Deutsch**, **Italiano**, **Português**, **Русский** o **简体中文**. La primera vez, Studio usa el idioma del sistema si está
+**Deutsch**, **Italiano**, **Português**, **Русский**, **简体中文** o **Türkçe**. La primera vez, Studio usa el idioma del sistema si está
 disponible. En los demás casos se abre en inglés. El cambio se aplica
 al volver a abrir Studio. Puedes reiniciar ahora o más tarde.
 
@@ -906,10 +906,11 @@ La aplicación también genera [registros de diagnóstico](#16-archivos-y-copias
 
 Cada grabación crea una subcarpeta en el espacio de trabajo con el
 nombre base, la fecha y la hora. Si el nombre ya existe, Studio añade un
-número como `_2` para conservar ambas grabaciones. Hay dos tipos de CSV.
+número como `_2` para conservar ambas grabaciones. La carpeta guarda un CSV por vuelta,
+de modo que la tanda está en disco una sola vez. Si la grabación se corta,
+la vuelta en curso se conserva como vuelta parcial. Las grabaciones de
+versiones anteriores incluyen además un archivo de sesión con toda la tanda.
 
-- El archivo de sesión abarca toda la tanda, incluidas las vueltas
-  incompletas.
 - Los archivos individuales llevan el coche, el circuito y el número de
   vuelta en el nombre. La vuelta 00 cubre desde el inicio de la captura
   hasta el primer paso por meta. Puede ser una salida de boxes o una
@@ -1150,6 +1151,16 @@ la marcha, la captura actualiza esos datos unas diez veces por segundo.
 El mapa del Observador usa los mismos datos y añade posiciones
 intermedias para suavizar el movimiento en el navegador.
 
+La capa muestra todo el circuito hasta que la acercas. Haz clic en la
+lupa de la esquina inferior izquierda de la capa, sobre LFS.
+Después gira la rueda del ratón o usa − y +. El mapa acercado sigue al
+coche observado con el norte arriba, y su título indica cuántos metros
+abarca. El botón del marco o un doble clic devuelven el circuito completo.
+Vuelve a hacer clic en la lupa al terminar. Hasta entonces los botones
+siguen a la vista. Después, ni la rueda ni un clic accidental cambian
+nada. Studio recuerda el zoom. Con los overlays bloqueados, la capa no
+responde al ratón.
+
 Todos los mapas usan líneas transversales sin rótulos. La meta es
 blanca y una flecha junto a ella indica el sentido de marcha. Todos los
 parciales son de color gris claro. En los dos mapas en directo solo se
@@ -1159,8 +1170,8 @@ circuito, que puede quedar a unos metros de la línea exacta. Los
 tiempos de cada sector los da LFS.
 
 En el overlay, la pista permanece fija y cada flecha gira con el coche.
-Un cuadrado indica que falta la orientación. Las flechas tienen igual tamaño
-y brillo. El coche observado siempre es verde. La **P** señala los coches
+Un cuadrado indica que falta la orientación. Las flechas tienen igual tamaño.
+Fuera del podio, el coche observado es verde vivo. La **P** señala los coches
 en boxes. Marcar un mejor tiempo no cambia el color de la flecha.
 Activa la capa **Banderas** para ver los avisos de bandera azul y amarilla.
 
@@ -1171,8 +1182,16 @@ La paleta se mantiene aunque personalices los colores en el juego.
 
 | Otro coche | Por delante de ti | Por detrás de ti |
 | --- | --- | --- |
-| Menos de una vuelta de diferencia | Amarillo | Naranja |
-| Una vuelta completa o más de diferencia | Amarillo pálido | Naranja oscuro |
+| Menos de una vuelta de diferencia | Verde oscuro | Rojo |
+| Una vuelta completa o más de diferencia | Amarillo pálido | Rosa |
+
+Los colores intensos son rivales directos y los pálidos están a una vuelta
+completa. También se diferencian por su claridad, para que los distinga
+quien confunde el rojo y el verde.
+
+En carrera, los tres primeros puestos son oro, plata y bronce, sea cual
+sea la diferencia de vueltas. Tu coche no es una excepción: en el podio
+lleva el color de su puesto.
 
 La última fila tiene prioridad. Si dos coches completan la misma vuelta
 con un segundo de diferencia, conservan sus colores habituales aunque
@@ -1702,6 +1721,12 @@ un invitado por Internet, usa el [permiso específico de Studio](#compartir-por-
    Para un operador de tu red local, usa **Copiar enlace de control** y mantén
    el enlace en privado.
 
+El botón **Cámara de LFS** está en la parte superior de la página. Abre
+los mandos en un panel sobre la página que estés usando. Arrastra el panel
+por su título y volverá a abrirse donde lo dejaste. En un móvil se abre
+junto al borde inferior. **Monitor** acopla el mismo panel con su propio
+botón.
+
 Quien tenga el enlace de control puede abrir **Cámara de LFS** en el
 navegador y usar los [mandos de la cámara de espectador](#109-cámara-de-espectador),
 incluidas las cuatro vistas, las flechas ↑ y ↓ para moverse por la
@@ -1932,7 +1957,11 @@ el control. Al retirar el permiso, el panel recupera su visibilidad anterior.
 En **Monitor** → **Capas** → **Estilo**, elige **Actual**
 (predeterminado), **Vintage** o **Años 90**. Los dos últimos cambian
 los rótulos y permiten desactivar por separado **Color del vídeo** y
-**Monitor de época**. El marco respeta las proporciones del juego.
+**Monitor de época**. La imagen siempre aparece dentro de un monitor.
+**Moderno** usa una pantalla plana que desaparece a pantalla completa.
+Con **Monitor de época** activado, **Años 90** muestra un monitor de
+estudio y **Vintage** un televisor de madera. El marco respeta las
+proporciones del juego.
 Los rótulos son opcionales y se mantienen en la vista compacta y en diferido.
 El estilo no cambia la resolución de captura ni la imagen en LFS.
 
@@ -1951,7 +1980,7 @@ de vídeo se reinicia al cambiar de sesión. Sin búfer puedes ver el directo.
 *Repetición multijugador (MPR).* El enlace normal permite mirar sin
 mover LFS. Con [permiso de operador local](#compartir-el-control-de-la-cámara),
 la línea de tiempo y la pausa actúan sobre la repetición abierta
-en LFS. También lo hacen desde la pestaña **Cámara de LFS**
+en LFS. También lo hacen desde el panel **Cámara de LFS**
 del operador de tu red local. En una MPR no hay un búfer aparte de tres minutos.
 
 En **Monitor**, pulsa la marca de tiempo (↶) de una entrada de
@@ -2030,15 +2059,15 @@ la clasificación.
 
 - En ambos modos, la flecha de cada piloto seleccionado toma el color de
   su ficha. A es azul eléctrico, B fucsia, C cian y D lila. En **Ingeniero
-  de carrera** tu coche sigue en verde aunque esté en una ficha. Al quitar al piloto
+  de carrera** una ficha nunca cambia el color de tu coche. Al quitar al piloto
   de la ficha, la flecha recupera su color habitual. Las fichas dejan
   intacto el mapa del overlay.
-- Para los demás pilotos, **Espectador** usa oro para P1, plata azulada
-  para P2, bronce para P3 y blanco para el resto. En práctica y
-  clasificación solo cuentan para el podio los pilotos con vuelta
-  cronometrada. **Ingeniero de carrera** usa los
-  [colores relativos del overlay](#108-mapa-en-directo-y-colores)
-  para quienes quedan fuera de la comparación.
+- Para los demás pilotos, los tres primeros puestos de una carrera son oro,
+  plata y bronce en ambos modos, también si uno de ellos es tu coche.
+  **Espectador** pinta al resto de blanco. En práctica y clasificación
+  ordena el podio entre los pilotos con vuelta cronometrada.
+  **Ingeniero de carrera** usa para el resto los
+  [colores del overlay](#108-mapa-en-directo-y-colores).
 - En carrera, ambos modos del Observador usan la misma distancia que
   la clasificación. Si el líder le saca una vuelta completa o más a un
   coche, su flecha aparece hueca. Si falta la orientación, se ve un
@@ -2551,6 +2580,22 @@ Studio aplica los cambios al momento y recuerda tu elección.
 El Observador adopta la skin y el modo claro u oscuro de Studio sin
 recargar la página. La imagen personalizada se queda en Studio. Los mapas
 y el vídeo se muestran sin filtros.
+
+Con **Skin a medida** eliges tus propios colores y tipografías. En
+**Personalización → Skin**, pulsa **Editar skin a medida…**, elige en
+**Basada en** el diseño del que partes y cambia el fondo, los paneles, la
+barra de menús, el acento y los tres colores de letra, además de las
+tipografías de títulos, texto y cifras. Studio enseña cada cambio al momento
+y te avisa si un texto queda con poco contraste. Los colores con
+significado, como los de tiempos más rápidos o más lentos y los avisos,
+conservan su tono y solo ajustan su claridad.
+**Empezar de nuevo desde este diseño** recupera los colores y tipografías
+del diseño elegido. Con **Guardar archivo de skin…** y
+**Abrir archivo de skin…** puedes compartir una skin. El archivo solo
+contiene colores y nombres de tipografías. Las doce skins de serie siguen
+disponibles. Al elegir una, o al cambiar entre **Oscuro** y **Claro**, tu
+skin a medida queda guardada para más adelante. El Observador también adopta
+tu skin a medida.
 
 En **Imagen personalizada** pulsa **Elegir imagen…** para poner tu propia
 imagen en la barra de menús. Usa un archivo PNG, JPG o WebP de hasta 8 MB

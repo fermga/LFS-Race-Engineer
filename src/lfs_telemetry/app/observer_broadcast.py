@@ -30,18 +30,18 @@ BROADCAST_STYLE = r"""
   #bc-mode { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #bc-quality { color:var(--dim); font:550 12px var(--figures); letter-spacing:0; white-space:nowrap; }
   main.bc-mini:not([data-view=driver]) #bc-quality, main[data-fullscreen] #bc-quality { display:none; }
-  #view-broadcast, #broadcast button, #bc-transport button, #bc-layers summary {
+  #view-broadcast, #view-lfs, #broadcast button, #bc-transport button, #bc-layers summary {
     display:inline-flex; align-items:center; justify-content:center; gap:6px; flex:none;
     border:1px solid var(--line); background:var(--panel); color:var(--text);
     font:600 13px/1.2 var(--font); padding:5px 10px; border-radius:8px;
     min-height:var(--bc-size,var(--control,34px)); cursor:pointer; }
   #view-broadcast { color:var(--me); }
   #view-broadcast.active svg { color:var(--good); }
-  #broadcast button svg, #bc-layers summary svg { color:inherit; width:17px; height:17px; flex:none;
+  #view-lfs svg, #broadcast button svg, #bc-layers summary svg { color:inherit; width:17px; height:17px; flex:none;
     stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
   #broadcast :is(button,input,summary,select):focus-visible, #bc-transport :is(button,input):focus-visible,
-  #view-broadcast:focus-visible { outline:2px solid var(--me); outline-offset:2px; }
-  #view-broadcast:hover, #broadcast button:enabled:hover, #bc-transport button:enabled:hover,
+  :is(#view-broadcast,#view-lfs):focus-visible { outline:2px solid var(--me); outline-offset:2px; }
+  #view-broadcast:hover, #view-lfs:enabled:hover, #broadcast button:enabled:hover, #bc-transport button:enabled:hover,
   #bc-layers summary:hover { border-color:var(--accent); background:var(--tile); }
   #broadcast button[aria-pressed=true], #bc-layers[open] summary {
     color:var(--accent); background:var(--active); border-color:var(--accent); }
@@ -76,7 +76,9 @@ BROADCAST_STYLE = r"""
   #bc-on-air:has(#bc-on-air-name:empty) { visibility:hidden; }
   #bc-on-air:not([hidden]) + #bc-fit { margin-top:calc(var(--caption-height) + 1px); }
   #bc-fit { position:absolute; inset:0; pointer-events:none; }
-  #bc-frame { position:absolute; inset:0; margin:auto; overflow:hidden; container:picture / size; }
+  #bc-frame, #bc-case { position:absolute; inset:0; margin:auto; }
+  #bc-frame { overflow:hidden; container:picture / size; }
+  #bc-case:has(+ #bc-frame[hidden]) { display:none; }
   #bc-frame video { width:100%; height:100%; position:absolute; left:0; top:0; object-fit:fill; }
   #bc-layers { font:600 13px var(--font); text-transform:none; letter-spacing:0; }
   #bc-layers summary { list-style:none; }
@@ -135,25 +137,76 @@ BROADCAST_STYLE = r"""
   [data-look=nineties] .bc-graphic > span { border-left:2px solid #ffcf24; }
   [data-look=nineties] .bc-graphic::before { content:""; flex:none; align-self:stretch; width:.84em;
     background:repeating-linear-gradient(-55deg,#ffcf24 0 .23em,#15191d .23em .48em); }
-  /* The bezel takes its space outside the picture. Never stretch a wide
-     feed to 4:3, distort the glass or run a second per-frame render loop. */
-  #bc-fit[data-screen=vintage] { inset:16px; }
-  #bc-fit[data-screen=nineties] { inset:11px; }
-  /* Round the bezel at the top only. LFS draws the throttle right up
+  /* The monitor takes its space outside the picture. Never stretch a wide
+     feed to 4:3, distort the glass or run a second per-frame render loop.
+     --rim is the case around the picture and --chin its deeper lower edge. */
+  #bc-fit { --rim:7px; --chin:14px;
+    inset:calc(var(--rim) + 3px) calc(var(--rim) + 3px) calc(var(--chin) + 6px); }
+  #bc-fit[data-screen=nineties] { --rim:16px; --chin:34px; }
+  #bc-fit[data-screen=vintage] { --rim:20px; --chin:40px; }
+  main.bc-mini:not([data-fullscreen]) #bc-fit { --rim:4px; --chin:8px; }
+  main.bc-mini:not([data-fullscreen]) #bc-fit:is([data-screen=nineties],[data-screen=vintage]) {
+    --rim:8px; --chin:10px; }
+  /* In full screen the modern monitor is the one on the desk. */
+  main[data-fullscreen] #bc-fit[data-screen=flat] { --rim:0px; --chin:0px; inset:0; }
+  main[data-fullscreen] [data-screen=flat] #bc-case { display:none; }
+  #bc-case::before, #bc-case::after { content:""; position:absolute; }
+  #bc-case::before { inset:calc(-1 * var(--rim)) calc(-1 * var(--rim)) calc(-1 * var(--chin)); }
+  /* Modern: a thin dark bezel, a deeper lower edge and the power light. */
+  [data-screen=flat] #bc-case::before { border-radius:8px;
+    background:linear-gradient(#2a3039,#171b21 55%,#0e1115);
+    box-shadow:inset 0 1px 0 #55606e,0 0 0 1px #323a46,0 7px 18px #000a; }
+  [data-screen=flat] #bc-case::after { left:50%; bottom:calc(-.5 * var(--chin) - 2px);
+    width:4px; height:4px; margin-left:-2px; border-radius:50%; background:#5fe891;
+    box-shadow:0 0 5px 1px #5fe89188; }
+  [data-screen=flat] #bc-frame { box-shadow:0 0 0 1px #000; }
+  /* Round the glass at the top only. LFS draws the throttle right up
      to the final pixel in the lower right corner. */
-  [data-screen=vintage] #bc-frame { border-radius:2.6% 2.6% 0 0 / 4% 4% 0 0;
-    box-shadow:0 0 0 4px #211d18,0 0 0 6px #b6a075,0 0 0 8px #513c28,0 0 0 13px #735336,0 0 0 15px #352a20; }
-  [data-screen=nineties] #bc-frame { border-radius:1.6% 1.6% 0 0 / 2.4% 2.4% 0 0;
-    box-shadow:0 0 0 3px #090a0d,0 0 0 4px #555963,0 0 0 9px #30333b,0 0 0 10px #111419; }
+  /* 1990s: the moulded case of a studio monitor, its controls and tally light. */
+  [data-screen=nineties] #bc-case::before { border-radius:15px 15px 9px 9px;
+    background:linear-gradient(165deg,#565b65,#33363e 34%,#202227 72%,#17181c);
+    box-shadow:inset 0 2px 1px #7b818d,inset 2px 0 1px #4d525b,inset 0 -3px 5px #08090b,
+      inset 0 0 0 1px #08090b,0 10px 24px #000b; }
+  [data-screen=nineties] #bc-frame { border-radius:2% 2% 0 0 / 3.2% 3.2% 0 0;
+    box-shadow:0 0 0 3px #040506,0 0 0 6px #121317,0 0 0 7px #4a4e57; }
+  [data-screen=nineties] #bc-case::after { left:0; right:0; top:calc(100% + 11px);
+    height:calc(var(--chin) - 18px);
+    background:
+      radial-gradient(circle at calc(100% - 9px) 50%,#ff5a4d 0 2px,#ff5a4d66 2.4px 4.6px,#0000 5px),
+      radial-gradient(circle at calc(100% - 30px) 50%,#0b0c0f 0 4.6px,#6a6f7a 5px 5.8px,#0000 6.2px),
+      radial-gradient(circle at calc(100% - 48px) 50%,#0b0c0f 0 4.6px,#6a6f7a 5px 5.8px,#0000 6.2px),
+      radial-gradient(circle at calc(100% - 66px) 50%,#0b0c0f 0 4.6px,#6a6f7a 5px 5.8px,#0000 6.2px),
+      linear-gradient(#b4b9c3,#7d828c) 4px 50% / 44px 5px no-repeat,
+      repeating-linear-gradient(90deg,#0c0d10 0 2px,#0000 2px 5px) 62px 50% / min(34%,150px) 9px no-repeat; }
+  /* Vintage: a walnut cabinet, a brass trim, the speaker cloth and two dials. */
+  [data-screen=vintage] #bc-case::before { border-radius:18px 18px 11px 11px;
+    background:
+      repeating-linear-gradient(93deg,#0000 0 6px,#2a170a26 6px 8px,#0000 8px 17px,#a26d3d14 17px 18px),
+      linear-gradient(172deg,#96633a,#74482a 40%,#4f2f19 82%,#402514);
+    box-shadow:inset 0 2px 1px #c99a67,inset 2px 0 1px #a8743f,inset 0 -3px 6px #20110799,
+      inset 0 0 0 1px #2a180b,0 10px 24px #000b; }
+  [data-screen=vintage] #bc-frame { border-radius:3.2% 3.2% 0 0 / 5% 5% 0 0;
+    box-shadow:0 0 0 4px #14100c,0 0 0 6px #c2aa78,0 0 0 7px #7d6a41,0 0 0 9px #2f2015; }
+  [data-screen=vintage] #bc-case::after { left:0; right:0; top:calc(100% + 13px);
+    height:calc(var(--chin) - 21px);
+    background:
+      radial-gradient(circle at calc(100% - 12px) 50%,#f3e6c0 0 1.6px,#33271b 2px 7.4px,#cdb680 7.8px 9px,#0000 9.4px),
+      radial-gradient(circle at calc(100% - 40px) 50%,#f3e6c0 0 1.6px,#33271b 2px 7.4px,#cdb680 7.8px 9px,#0000 9.4px),
+      repeating-linear-gradient(90deg,#d8c79a 0 1px,#5a4631 1px 3px) 2px 50% / min(58%,330px) 13px no-repeat; }
+  main.bc-mini:not([data-fullscreen]) :is([data-screen=nineties],[data-screen=vintage]) #bc-case::after {
+    display:none; }
+  /* The glass: a soft reflection and a darker edge. Scan lines only at full size. */
   [data-screen=vintage] #bc-frame::after, [data-screen=nineties] #bc-frame::after {
     content:""; position:absolute; inset:0; pointer-events:none; border-radius:inherit; }
   [data-screen=vintage] #bc-frame::after {
-    background:radial-gradient(ellipse at 34% -22%,#fff5dc33,transparent 58%);
-    box-shadow:inset 0 0 3.2cqw #1f120d66,inset 0 .4cqw 1cqw #160f0b44; }
+    background:radial-gradient(ellipse at 30% -24%,#fff5dc38,transparent 58%);
+    box-shadow:inset 0 0 3.4cqw #1f120d70,inset 0 .4cqw 1cqw #160f0b4d; }
   [data-screen=nineties] #bc-frame::after {
-    box-shadow:inset 0 0 1.4cqw #07132280;
-    background:repeating-linear-gradient(transparent 0 2px,#0b122411 2px 3px); }
-  main.bc-mini [data-screen=nineties] #bc-frame::after { background:none; }
+    box-shadow:inset 0 0 1.6cqw #06101d8c;
+    background:radial-gradient(ellipse at 24% -30%,#ffffff1c,transparent 55%),
+      repeating-linear-gradient(transparent 0 2px,#0b122412 2px 3px); }
+  main.bc-mini [data-screen=nineties] #bc-frame::after {
+    background:radial-gradient(ellipse at 24% -30%,#ffffff1c,transparent 55%); }
   @container picture (width < 850px) {
     #bc-event-strap { max-width:88%; }
   }
@@ -239,7 +292,7 @@ BROADCAST_STYLE = r"""
   }
   #bc-fullscreen[aria-pressed=false] .bc-shrink, #bc-fullscreen[aria-pressed=true] .bc-expand { display:none; }
   @media (min-width:1001px) {
-    main.bc-mini:is([data-view=overview],[data-view=camera],[data-view=driver]) {
+    main.bc-mini:is([data-view=overview],[data-view=driver]) {
       grid-template-rows:minmax(178px,46fr) minmax(295px,54fr); }
     main.bc-mini[data-view=overview]:not(.no-driver) {
       grid-template-rows:minmax(168px,42fr) minmax(240px,58fr) auto; }
@@ -250,11 +303,10 @@ BROADCAST_STYLE = r"""
       grid-template-rows:minmax(225px,58fr) minmax(226px,42fr); }
     main.bc-mini[data-view=overview] #timing { grid-area:1 / 1 / -1 / 2; display:grid;
       grid-template-rows:minmax(0,1fr) auto; gap:var(--gap); min-height:0; min-width:0; }
-    main.bc-mini[data-view=camera] #camera-panel { grid-row:1 / -1; }
-    main.bc-mini:is([data-view=overview],[data-view=camera],[data-view=driver]) #broadcast { grid-area:1 / 2; }
-    main.bc-mini:is([data-view=overview],[data-view=camera],[data-view=driver]) #map { grid-area:2 / 2; }
-    main.bc-mini:is([data-view=overview],[data-view=camera],[data-view=driver]) #map h2 { padding:6px 10px; }
-    main.bc-mini:is([data-view=overview],[data-view=camera],[data-view=driver]) .legend { padding:5px 9px; font-size:11px; }
+    main.bc-mini:is([data-view=overview],[data-view=driver]) #broadcast { grid-area:1 / 2; }
+    main.bc-mini:is([data-view=overview],[data-view=driver]) #map { grid-area:2 / 2; }
+    main.bc-mini:is([data-view=overview],[data-view=driver]) #map h2 { padding:6px 10px; }
+    main.bc-mini:is([data-view=overview],[data-view=driver]) .legend { padding:5px 9px; font-size:11px; }
     main.bc-mini:is([data-view=map],[data-view=cards]) {
       grid-template-rows:min(35vh,clamp(210px,calc(14.6vw + 36px),298px)) minmax(246px,1fr); }
     main.bc-ready:is([data-view=map],[data-view=cards]) {
@@ -320,8 +372,7 @@ BROADCAST_STYLE = r"""
     main.bc-mini[data-view=overview]:not(.bc-ready) #board { min-height:160px; }
     main.bc-mini[data-view=overview] #driver { grid-area:2 / 2; }
     main.bc-mini[data-view=overview] #driver h2 { padding-block:4px; }
-    main.bc-mini[data-view=cards] #detail, main.bc-mini[data-view=camera] #camera-panel {
-      grid-area:1 / 1; min-height:0; }
+    main.bc-mini[data-view=cards] #detail { grid-area:1 / 1; min-height:0; }
     main.bc-mini #bc-mode { white-space:nowrap; }
     main.bc-mini #bc-sound-label { display:none; }
   }
@@ -355,7 +406,7 @@ BROADCAST_STYLE = r"""
   }
   /* The driver feed lives in the timing views. Only reserve video space after
      the viewer opts in, keeping the start and pairing controls available. */
-  main.bc-mini.bc-ready:is([data-view=overview],[data-view=driver],[data-view=camera]) { grid-template-rows:auto minmax(295px,1fr); }
+  main.bc-mini.bc-ready:is([data-view=overview],[data-view=driver]) { grid-template-rows:auto minmax(295px,1fr); }
   main.bc-mini.bc-ready[data-view=overview]:not(.no-driver) {
     grid-template-rows:auto minmax(240px,1fr) auto; }
   /* Idle miniatures form a single toolbar. The LAN instructions expand in
@@ -490,6 +541,7 @@ BROADCAST_PANEL = r"""
         <span id="bc-on-air-name" dir="auto"></span>
       </div>
       <div id="bc-fit">
+        <div id="bc-case" aria-hidden="true"></div>
         <div id="bc-frame" hidden>
           <video id="bc-live" muted playsinline disablepictureinpicture hidden></video>
           <video id="bc-delay" muted playsinline disablepictureinpicture hidden></video>
@@ -577,6 +629,8 @@ function fitBroadcastWindow(local = true) {
     previous = key;
     frame.style.width = v.width * scale + "px";
     frame.style.height = v.height * scale + "px";
+    // The case of the monitor is drawn around a box of the same size.
+    Object.assign($("bc-case").style,{width:frame.style.width,height:frame.style.height});
     // Keep the caption attached to the picture even on a portrait phone
     // with letterboxing. No per-frame measurement of the caption or text.
     const band = $("bc-on-air");
@@ -1175,7 +1229,8 @@ function setupBroadcast() {
         enlarge.setAttribute("aria-expanded",String(active()));
       }
     }
-    const onCamera = !driver && workspace.dataset.view === "camera" && replay() && operator;
+    // A replay brings its transport into the floating camera panel.
+    const onCamera = !driver && !active() && !!workspace.dataset.director && replay() && operator;
     const ready = canStartHere() && available && !v.active && (!startVideo.hidden || !join.hidden);
     const compact = ready || (!active() && available && v.active && (driver || mini.checked));
     workspace.classList.toggle("bc-mini",compact);
@@ -1309,12 +1364,10 @@ function setupBroadcast() {
     code.value = "";
   };
   sound.onclick = () => { video.setMuted(!video.state().muted); refresh(); };
-  // Keep the player mounted and restore the originating timing view. Camera
-  // permission can be withdrawn while the viewer is directing a broadcast.
+  // Keep the player mounted and restore the originating timing view.
   enlarge.onclick = reopen.onclick = () => {
     if (driver || !windowed()) return;
     if (active()) {
-      if (returnView === "camera" && $("view-lfs").hidden) returnView = "overview";
       setView(returnView);
     } else {
       returnView = workspace.dataset.view;

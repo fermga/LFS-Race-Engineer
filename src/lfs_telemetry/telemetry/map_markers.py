@@ -23,14 +23,30 @@ from .protocol.packets import (
 
 # Position and lap colours are shared by all drivers. The Observer applies
 # tracking colours separately, without changing the underlying race order.
+# Green means ahead and red behind. A pale tone is a full lap away.
+# tools/palettes/map_arrows.json keeps the ranges these tones were tuned in:
+# no two colours of a map, a podium colour included, read alike.
 MAP_ARROW_HEX = {
-    "lap_ahead": "#ffffc0",
-    "ahead": "#e0e020",
-    "own": "#20e020",
-    "behind": "#ffa000",
-    "lap_behind": "#d06000",
+    "lap_ahead": "#fdfd58",
+    "ahead": "#179356",
+    "own": "#3ee15c",
+    "behind": "#fc3c53",
+    "lap_behind": "#ff99a1",
     "unknown": "#f0f0f6",
 }
+
+# The first three places. In a race they replace the colours above on every map.
+MAP_PODIUM_HEX = {"gold": "#fab701", "silver": "#9397a1", "bronze": "#ab7507"}
+_PODIUM = dict(zip((1, 2, 3), MAP_PODIUM_HEX, strict=True))
+
+
+def map_podium(pos: int | None) -> str | None:
+    """Return the colour key of a podium place of the race, or None off the podium.
+
+    *pos* comes from :func:`race_position`, so best-lap rankings never count.
+    The observed car is no exception: on the podium it wears its place.
+    """
+    return _PODIUM.get(pos) if pos else None
 
 
 def penalty_label(code: object) -> str:

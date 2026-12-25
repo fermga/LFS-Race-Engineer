@@ -130,12 +130,14 @@ foreach ($relative in @(
     "lfs_telemetry\data\docs\MANUAL.pt.md",
     "lfs_telemetry\data\docs\MANUAL.ru.md",
     "lfs_telemetry\data\docs\MANUAL.zh.md",
+    "lfs_telemetry\data\docs\MANUAL.tr.md",
     "PySide6\translations\qtbase_es.qm", "PySide6\translations\qtbase_fr.qm",
     "PySide6\translations\qtbase_de.qm",
     "PySide6\translations\qtbase_it.qm",
     "PySide6\translations\qtbase_pt_BR.qm",
     "PySide6\translations\qtbase_ru.qm",
     "PySide6\translations\qtbase_zh_CN.qm",
+    "PySide6\translations\qtbase_tr.qm",
     "lfs_telemetry\data\fonts\Oxanium.ttf", "lfs_telemetry\data\fonts\OFL.txt",
     "openvr\libopenvr_api_64.dll"
 )) {

@@ -1,8 +1,9 @@
 # Localization guide for LFS Race Engineer
 
-Since 0.7.3, the Windows installer, Studio, the overlay, Observer, the
-F1 channel guide and the Shift+F1 manual support eight languages. The two
-root READMEs cover English and Spanish and link to all eight manuals.
+The Windows installer, Studio, the overlay, Observer, the F1 channel
+guide and the Shift+F1 manual support nine languages: the eight of 0.7.3
+and Turkish, added after it. The two root READMEs cover English and
+Spanish and link to all nine manuals.
 
 ## Languages and catalogues
 
@@ -22,6 +23,7 @@ relative to the [Studio](src/lfs_telemetry/studio/),
 | Português | `pt` | `i18n_pt.py` | `i18n_pt.py` | `MANUAL.pt.md` |
 | Русский | `ru` | `i18n_ru.py` | `i18n_ru.py` | `MANUAL.ru.md` |
 | 简体中文 | `zh` | `i18n_zh.py` | `i18n_zh.py` | `MANUAL.zh.md` |
+| Türkçe | `tr` | `i18n_tr.py` | `i18n_tr.py` | `MANUAL.tr.md` |
 
 Studio uses the saved language, then the system language and finally
 English. Restart Studio to apply a new choice. The Observer invitation
@@ -33,6 +35,15 @@ Chinese uses Simplified Chinese. Portuguese has one menu entry. For Qt's
 own dialogs, `QT_TRANSLATIONS` maps `pt` to `qtbase_pt_BR.qm` and `zh` to
 `qtbase_zh_CN.qm`. Keep the two-letter codes in application settings,
 catalogues and manual names.
+
+Turkish has two letters i: the dotted one keeps its dot in capitals
+(i, İ) and the dotless one never has it (ı, I). Use `i18n.upper` for a
+title shown in capitals. Keep the capital İ out of the headings of the
+Turkish manual: its lower case is two characters (i and a combining
+dot), and the manual window and the tests do not build the same anchor
+from them, so a link to such a heading would break. Turkish also writes
+the percent mark before the figure (%95), in the catalogues and in
+Observer.
 
 ## Background on language selection
 
@@ -75,7 +86,8 @@ identify the language used by drivers.
 
 ## How to read the sample
 
-Turkish and Lithuanian appear only in the survey. The sample is too
+Turkish was added after this survey, where it was the second group.
+Lithuanian appears only in the survey. The sample is too
 small and too concentrated in cruise servers to rank racing communities.
 Future comparisons should cover several time zones and championship
 events. Store only aggregates. Do not infer a player's language from
@@ -92,8 +104,9 @@ their country or add usage reporting to the application.
    gaps, sectors and flags.
 3. Check missing and unused entries, formatting placeholders, accelerators
    and line wrapping. Check font coverage for accented Latin characters,
-   Cyrillic and Simplified Chinese. Include Russian lap counts such as
-   1, 2, 5, 11 and 21 in plural tests. Keep channel IDs, units, saved
+   the Turkish letters, Cyrillic and Simplified Chinese. Include Russian
+   lap counts such as 1, 2, 5, 11 and 21 in plural tests, and Turkish
+   capitals and percentages. Keep channel IDs, units, saved
    preferences, telemetry formats and CSV headers stable.
 4. Review the same synthetic laps on desktop at 1280 × 720 and 1500 × 900,
    the overlay at minimum, normal and double size, and Observer on mobile

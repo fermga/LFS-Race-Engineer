@@ -261,6 +261,7 @@ IT: dict[str, str] = {
     "Portuguese": "portoghese",
     "Russian": "russo",
     "Chinese": "cinese",
+    "Turkish": "turco",
     # Studio appearance
     "&Personalization": "&Personalizzazione",
     "Skin": "Tema",
@@ -281,6 +282,28 @@ IT: dict[str, str] = {
     "Custom image": "Immagine personalizzata",
     "No image": "Nessuna immagine",
     "Choose image…": "Scegli immagine…",
+    "Custom skin": "Tema personalizzato",
+    "Edit custom skin…": "Modifica tema personalizzato…",
+    "Based on": "Basato su",
+    "Colours": "Colori",
+    "Typefaces": "Caratteri",
+    "Background": "Sfondo",
+    "Panels": "Pannelli",
+    "Menu bar": "Barra dei menu",
+    "Accent": "Accento",
+    "Text": "Testo",
+    "Secondary text": "Testo secondario",
+    "Menu text": "Testo del menu",
+    "Titles": "Titoli",
+    "Figures": "Cifre",
+    "Start again from this design": "Ricomincia da questo tema",
+    "Open skin file…": "Apri file del tema…",
+    "Save skin file…": "Salva file del tema…",
+    "LFS Race Engineer skin (*.lfsre-skin)": "Tema di LFS Race Engineer (*.lfsre-skin)",
+    "This file is not a skin of LFS Race Engineer.": "Questo file non è un tema di LFS Race Engineer.",
+    "The skin could not be saved. Check your storage space and permissions.": "Impossibile salvare il tema. Controlla lo spazio disponibile e i permessi.",
+    "Low contrast: {first} on {second} ({ratio}:1)": "Contrasto basso: {first} su {second} ({ratio}:1)",
+    "Colours with a meaning, such as faster and slower times or warnings, keep their hue. Studio only adjusts how light they are so that they stay readable. The map is never recoloured.": "I colori con un significato, come quelli dei tempi più veloci o più lenti e degli avvisi, mantengono la tonalità. Studio ne regola solo la luminosità perché restino leggibili. La mappa non viene mai ricolorata.",
     "Images (*.png *.jpg *.jpeg *.webp)": "Immagini (*.png *.jpg *.jpeg *.webp)",
     "Choose a PNG, JPG or WebP image up to 8 MB and 25 megapixels.": "Scegli un’immagine PNG, JPG o WebP di massimo 8 MB e 25 megapixel.",
     "The image could not be saved. Check your storage space and permissions.": "Impossibile salvare l’immagine. Controlla lo spazio disponibile e i permessi di scrittura.",
@@ -2043,7 +2066,15 @@ IT: dict[str, str] = {
     "Race": "Gara",
     "Radar": "Radar",
     "Track traffic": "Traffico in pista",
-    "Arrows point where each car is facing. A P marks cars in the pit lane.": "Le frecce indicano l’orientamento di ogni auto. Una P identifica le auto in corsia box.",
+    "Change the map zoom": "Modifica lo zoom della mappa",
+    (
+        "Arrows point where each car is facing. A P marks cars in the pit lane. "
+        "To zoom, click the magnifier on the layer over the game. "
+        "The closer map follows your car."
+    ): (
+        "Le frecce indicano l’orientamento di ogni auto. Una P identifica le auto in corsia box."
+        " Per ingrandire, fai clic sulla lente del livello sopra il gioco. La mappa ravvicinata segue la tua auto."
+    ),
     "Your car": "La tua auto",
     "Has lapped you": "Ti ha doppiato",
     "You have lapped": "L’hai doppiata",

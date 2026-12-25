@@ -195,7 +195,7 @@ della disposizione può riportare i pannelli sul lato predefinito.
 ### Lingua
 
 Apri **Visualizza → Lingua** e scegli **English**, **Español**, **Français**,
-**Deutsch**, **Italiano**, **Português**, **Русский** o **简体中文**. Al primo avvio
+**Deutsch**, **Italiano**, **Português**, **Русский**, **简体中文** o **Türkçe**. Al primo avvio
 Studio usa la lingua del sistema se supportata, altrimenti l’inglese. La scelta
 avrà effetto al prossimo avvio. Puoi riavviare subito o più tardi.
 
@@ -887,10 +887,11 @@ scrittura. L’applicazione scrive anche
 
 Ogni registrazione crea una sottocartella nell’area di lavoro con il nome base
 del file, la data e l’ora. Se il nome esiste già, Studio aggiunge un numero come
-`_2` per conservare entrambe le registrazioni. La cartella contiene due tipi di
-CSV.
+`_2` per conservare entrambe le registrazioni. La cartella contiene un CSV per
+giro, quindi l’uscita è su disco una sola volta. Se la registrazione si
+interrompe, il giro in corso resta come giro parziale. Le registrazioni delle
+versioni precedenti contengono anche un file di sessione con l’intera uscita.
 
-- Il file di sessione comprende l’intera uscita, inclusi i giri incompleti.
 - I nomi dei file singoli comprendono auto, circuito e numero del giro. Il giro
   00 va dall’inizio della registrazione al primo passaggio sul traguardo. Può
   essere un giro di uscita o una partenza da fermo. Viene conservato anche il
@@ -1126,6 +1127,15 @@ guida la registrazione aggiorna queste posizioni circa dieci volte al secondo.
 La mappa dell’Osservatore usa gli stessi dati e interpola le posizioni per
 rendere il movimento più fluido nel browser.
 
+Il livello mostra tutto il circuito finché non lo avvicini. Fai clic sulla
+lente nell’angolo in basso a sinistra del livello, sopra LFS.
+Poi ruota la rotellina del mouse o usa − e +. La mappa ravvicinata segue l’auto
+osservata con il nord in alto, e il titolo indica quanti metri copre. Il
+pulsante della cornice o un doppio clic riporta il circuito intero. Fai di
+nuovo clic sulla lente quando hai finito. Fino ad allora i pulsanti restano
+visibili. Dopo, né la rotellina né un clic accidentale cambiano qualcosa.
+Studio ricorda lo zoom. Con gli overlay bloccati, il livello ignora il mouse.
+
 Tutte le mappe usano brevi linee trasversali sulla pista senza scritte accanto.
 Il traguardo è bianco, con una freccia bianca che indica il senso di marcia. Gli
 intermedi sono grigio chiaro. Sulle due mappe in diretta i segni degli intermedi
@@ -1136,7 +1146,7 @@ LFS.
 
 Nell’overlay il circuito resta fisso mentre le frecce ruotano. Un quadrato
 indica che manca l’orientamento. Le frecce delle auto hanno tutte le stesse
-dimensioni e luminosità. L’auto osservata resta verde. Una **P** identifica le
+dimensioni. Fuori dal podio l’auto osservata è verde brillante. Una **P** identifica le
 auto in corsia box. Un tempo più veloce non cambia i colori della mappa. Attiva
 il livello separato **Bandiere** per gli avvisi di bandiera blu e gialla.
 
@@ -1146,8 +1156,16 @@ dall’IA. I colori personalizzati nel gioco non modificano questa legenda.
 
 | Altra auto | Davanti a te | Dietro di te |
 | --- | --- | --- |
-| Meno di un giro di differenza | Giallo | Arancione |
-| Un giro intero o più di differenza | Giallo chiaro | Arancione scuro |
+| Meno di un giro di differenza | Verde scuro | Rosso |
+| Un giro intero o più di differenza | Giallo chiaro | Rosa |
+
+I colori intensi indicano i rivali diretti, quelli chiari le auto a un giro
+intero di distanza. I colori si distinguono anche per luminosità e restano
+riconoscibili per chi confonde rosso e verde.
+
+In gara, i primi tre posti sono invece oro, argento e bronzo, qualunque sia
+il distacco in giri. La tua auto non fa eccezione: sul podio prende il colore
+del suo posto.
 
 L’ultima riga ha la precedenza. Due auto che nello stesso giro superano il
 traguardo a un secondo di distanza restano a meno di un giro di distacco anche
@@ -1668,6 +1686,12 @@ un ospite via Internet usa
    **Apri comandi locali**. Per un operatore sulla LAN usa
    **Copia link di controllo** e mantieni privato il link.
 
+Il pulsante **Telecamera LFS** si trova in alto nella pagina. Apre i
+comandi in un pannello sopra la pagina in uso. Trascina il pannello dal
+titolo e si riaprirà dove l’hai lasciato. Su un telefono si apre lungo il
+bordo inferiore. **Monitor** aggancia lo stesso pannello con il proprio
+pulsante.
+
 Chiunque abbia il link di controllo può aprire **Telecamera LFS** nel browser e
 usare i [comandi della telecamera spettatore](#109-telecamera-dello-spettatore),
 incluse le quattro viste, ↑ e ↓ in classifica, **Guarda**, **Auto** e
@@ -1888,7 +1912,10 @@ l’accesso ripristina la visibilità precedente del pannello.
 In **Monitor** → **Livelli** → **Stile** scegli **Moderno** (predefinito),
 **Vintage** o **Anni ’90**. Entrambi gli stili rétro cambiano la grafica e
 permettono di disattivare **Tonalità video** e **Monitor d’epoca**
-separatamente. La cornice conserva le proporzioni dell’immagine di gioco. La
+separatamente. L’immagine appare sempre dentro un monitor. **Moderno** usa
+uno schermo piatto che scompare a schermo intero. Con **Monitor d’epoca**
+attivo, **Anni ’90** mostra un monitor da studio e **Vintage** un televisore
+in legno. La cornice conserva le proporzioni dell’immagine di gioco. La
 grafica facoltativa resta visibile nella vista compatta e durante la
 riproduzione in differita. Gli stili non modificano la risoluzione di
 acquisizione né l’immagine in LFS.
@@ -1908,7 +1935,7 @@ temporanea. Anche senza questa funzione puoi guardare in diretta.
 modificare LFS. Con
 [l’accesso da operatore locale](#condividere-il-controllo-della-telecamera), la
 barra temporale e il pulsante di pausa controllano il replay in esecuzione in
-LFS. Vale anche per la scheda **Telecamera LFS** dell’operatore sulla LAN. Per i
+LFS. Vale anche per il pannello **Telecamera LFS** dell’operatore sulla LAN. Per i
 replay non esiste una memoria separata di tre minuti.
 
 In **Monitor**, fai clic sul tempo (↶) di un evento in **Azioni** per
@@ -1982,15 +2009,15 @@ circuito e le **Azioni**, poi torna a **Generale** per la classifica.
 
 - In entrambe le modalità la freccia di un pilota selezionato ha il colore della
   scheda. A è blu elettrico, B fucsia, C ciano e D lilla. In
-  **Ingegnere di pista** la tua auto resta verde anche se le assegni una scheda.
+  **Ingegnere di pista** una scheda non cambia mai il colore della tua auto.
   Svuota la scheda per ripristinare il colore abituale del pilota. Le
   assegnazioni non modificano la mappa dell’overlay.
-- Per gli altri piloti, **Spettatore** usa oro per P1, argento azzurrato per P2,
-  bronzo per P3 e bianco per gli altri. In prova e in qualifica solo i piloti
-  con un giro cronometrato possono rientrare nei primi tre.
-  **Ingegnere di pista** usa i
-  [colori relativi dell’overlay](#108-mappa-in-diretta-e-colori) per i piloti
-  fuori dal confronto.
+- Per gli altri piloti, i primi tre posti di una gara sono oro, argento e
+  bronzo in entrambe le modalità, anche quando uno è la tua auto.
+  **Spettatore** mostra gli altri in bianco. In prova e in qualifica solo i
+  piloti con un giro cronometrato possono rientrare nei primi tre.
+  **Ingegnere di pista** usa per gli altri i
+  [colori dell’overlay](#108-mappa-in-diretta-e-colori).
 - In gara entrambe le modalità dell’Osservatore usano il distacco della
   classifica. Un’auto ad almeno un giro intero dal leader ha una freccia vuota o
   un quadrato vuoto se manca l’orientamento. Il simbolo conserva il colore, la
@@ -2482,6 +2509,21 @@ Studio applica subito le modifiche e ricorda le tue scelte.
 La pagina Osservatore adotta il tema e la modalità chiara o scura di
 Studio senza dover ricaricare la pagina. La tua immagine resta in Studio.
 Le mappe e il video rimangono senza filtri.
+
+Con **Tema personalizzato** scegli i tuoi colori e caratteri. In
+**Personalizzazione → Tema** seleziona **Modifica tema personalizzato…**,
+scegli il tema di partenza in **Basato su** e imposta lo sfondo, i pannelli,
+la barra dei menu, l’accento e i tre colori del testo, oltre ai caratteri di
+titoli, testo e cifre. Studio mostra subito ogni modifica e ti avvisa quando
+un testo ha poco contrasto. I colori con un significato, come quelli dei
+tempi più veloci o più lenti e degli avvisi, mantengono la tonalità e
+regolano solo la luminosità. **Ricomincia da questo tema** ripristina i
+colori e i caratteri del tema scelto. Con **Salva file del tema…** e
+**Apri file del tema…** puoi condividere un tema. Il file contiene solo
+colori e nomi di caratteri. I dodici temi integrati restano disponibili. Se
+ne scegli uno, o passi da **Scuro** a **Chiaro**, il tuo tema personalizzato
+resta salvato per dopo. Anche la pagina Osservatore adotta il tuo tema
+personalizzato.
 
 In **Immagine personalizzata** fai clic su **Scegli immagine…** per
 mostrare la tua immagine nella barra dei menu. Usa un file PNG, JPG

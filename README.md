@@ -2,7 +2,7 @@
 
 [Leer en español](README.es.md)
 
-**User manuals** · [English](src/lfs_telemetry/data/docs/MANUAL.en.md) · [Español](src/lfs_telemetry/data/docs/MANUAL.es.md) · [Français](src/lfs_telemetry/data/docs/MANUAL.fr.md) · [Deutsch](src/lfs_telemetry/data/docs/MANUAL.de.md) · [Italiano](src/lfs_telemetry/data/docs/MANUAL.it.md) · [Português](src/lfs_telemetry/data/docs/MANUAL.pt.md) · [Русский](src/lfs_telemetry/data/docs/MANUAL.ru.md) · [简体中文](src/lfs_telemetry/data/docs/MANUAL.zh.md)
+**User manuals** · [English](src/lfs_telemetry/data/docs/MANUAL.en.md) · [Español](src/lfs_telemetry/data/docs/MANUAL.es.md) · [Français](src/lfs_telemetry/data/docs/MANUAL.fr.md) · [Deutsch](src/lfs_telemetry/data/docs/MANUAL.de.md) · [Italiano](src/lfs_telemetry/data/docs/MANUAL.it.md) · [Português](src/lfs_telemetry/data/docs/MANUAL.pt.md) · [Русский](src/lfs_telemetry/data/docs/MANUAL.ru.md) · [简体中文](src/lfs_telemetry/data/docs/MANUAL.zh.md) · [Türkçe](src/lfs_telemetry/data/docs/MANUAL.tr.md)
 
 Record telemetry from [Live for Speed](https://www.lfs.net/), compare laps
 corner by corner and follow a session from the cockpit or a second screen.
@@ -26,7 +26,7 @@ Check *Help → About* for your build and [CHANGELOG.md](CHANGELOG.md)
 for changes in each release.
 
 Studio and the Windows installer support English, Spanish, French, German, Italian,
-Portuguese, Russian and Simplified Chinese. Choose *View → Language*
+Portuguese, Russian, Simplified Chinese and Turkish. Choose *View → Language*
 and restart to switch. **Shift+F1** opens the user manual in the active
 language. **F1** opens the channel guide with units and reading tips.
 
@@ -60,9 +60,9 @@ stays in Studio.
 ## What it does
 
 Studio combines OutSim, OutGauge and InSim as you drive. In recording
-mode it writes a session CSV and a separate CSV for each lap, using the
+mode it writes a separate CSV for each lap, using the
 finish crossing and the lap times LFS reports. If recording is interrupted,
-the samples already written remain on disk. Live views read a separate
+the samples already written remain on disk, the lap in progress included. Live views read a separate
 snapshot updated ten times a second.
 
 ### Four work areas
@@ -544,7 +544,7 @@ file lacks the official LFS time.
 
 | Recording goal | Options to combine |
 | --- | --- |
-| Match Studio's lap files | Use `--per-lap --include-out-lap` to keep both partial laps, including the drive to the first finish crossing. This also waits for the car to move. Add `--no-aggregate` only if you want to omit the session file. |
+| Match Studio's lap files | Use `--per-lap --include-out-lap` to keep both partial laps, including the drive to the first finish crossing. This also waits for the car to move. Studio also passes `--no-aggregate`, so it writes no session file. |
 | Start at the line | Use `--trim-out-lap` or skip the first N complete laps as well with `--warmup-laps N`. Either needs `--per-lap` or `--laps` and conflicts with `--include-out-lap`. |
 | Wait for the driver | `--wait-on-track` waits for the car to exceed 3 m/s. A `--seconds` limit then starts at that moment. `--laps` counts complete laps between finish crossings. |
 | Feed a live display | `--live-file PATH` updates a JSON snapshot. Add `--no-csv` to skip recording and leave out the file options above. The positional output path is still required. |
@@ -670,7 +670,7 @@ on standard error.
 *Open folder…* in Captures or *File → Open Workspace…* (**Ctrl+O**) to
 change both the folder searched and the destination of new recordings.
 Each recorded session gets its own `<stem>_<date>-<time>` subfolder
-with the session file, lap files and `live.json`. If that name is taken,
+with its lap files and `live.json`. If that name is taken,
 Studio adds `_2`, `_3` and so on to the folder and file stem. Overlay-only mode
 reuses `_overlay\live.json` without writing CSV files.
 
@@ -900,7 +900,7 @@ requirements/
 | `telemetry` | Packet formats and InSim client in `protocol`, track geometry in `track`, lap and stint analysis, comparison, sectors and channels. |
 | `studio` | PySide6 interface. Widgets include analysis pages, dialogs and overlay modules. Charts use pyqtgraph. Models handle indexing, selection and loading. The VR mirror uses SteamVR. |
 | `app` | Shared capture runner, loaded laps and observer server and web page. |
-| `data` | Bundled track tables and manifest, pictures, configuration examples, user manuals in all eight languages and the Oxanium font. |
+| `data` | Bundled track tables and manifest, pictures, configuration examples, user manuals in all nine languages and the Oxanium font. |
 | `lfs_config.py`, `lfs_paths.py` | Manual connection instructions and application settings. |
 | `user_dirs.py`, `app_paths.py` | User profile and package resources respectively. |
 | `tests`, `assets` | Automated tests, two synthetic laps and the icon. |
@@ -921,6 +921,8 @@ repository root.
   channel statistics. `synth_stint_v2.py` creates synthetic laps.
 - For circuit data, `track_view.py` and `racing_line_view.py` work on
   copies of track files. `convert_track_images.py` creates WebP images.
+- For colours that share a map or a chart, `colour_palette.py` measures
+  how alike they look and tunes them apart.
 - Use `build.ps1` to package the app. Run `test_installer.ps1` only on
   a disposable Windows machine because it installs and removes real
   applications.
@@ -939,6 +941,7 @@ repository root.
 | `scripts/third_party_notices.py` | the licences of the libraries in the build environment | `THIRD_PARTY_NOTICES.txt`, at the path given |
 | `scripts/track_view.py` | copies of `.pth` track files | per track, an overview PNG and a per-node CSV in `tracks/` |
 | `scripts/wheel_view.py` | one lap CSV | three per-wheel figures (tyres, friction use, balance) in windows, or as PNG with `--output` |
+| `tools/colour_palette.py` | a palette file such as `tools/palettes/map_arrows.json` | the pairs of colours that look most alike, also to colour-blind readers, and with `--tune` the tones that keep them furthest apart |
 | `tools/full_lap_plots.py` | one lap CSV | nine PNG plots in the folder given |
 | `tools/full_lap_report.py` | one lap CSV | a Markdown report and a JSON file with the range of every channel |
 | `tools/synth_stint_v2.py` | a track table and a car code | synthetic laps as capture files (the two in `assets/` were made with it) |
@@ -1025,7 +1028,7 @@ _internal\
   ...
 ```
 
-The installer script `installer/lfs-race-engineer.iss` supports all eight Studio
+The installer script `installer/lfs-race-engineer.iss` supports all nine Studio
 languages. It asks you to close Studio before replacing files. Choose
 an empty folder for a new installation or the existing installation for
 an update. Uninstalling preserves your recordings, profile, saved views

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -14,6 +15,7 @@ pytest.importorskip("pyqtgraph")
 
 from PySide6.QtGui import QImage
 
+from lfs_telemetry.appearance import CUSTOM_SKIN, custom_skin, custom_values, dump_custom
 from lfs_telemetry.lfs_paths import settings
 from lfs_telemetry.studio import theme
 from lfs_telemetry.studio.app import create_app
@@ -66,6 +68,26 @@ def test_unknown_skin_falls_back_without_resetting_light_mode(monkeypatch):
     prefs.sync()
     theme.install_studio_skin()
     assert installed == [SKINS[DEFAULT_SKIN, True]]
+
+
+def test_saved_custom_skin_is_restored_and_an_unreadable_one_keeps_the_mode(monkeypatch):
+    installed = []
+    monkeypatch.setattr(theme, "_current", CLASSIC)
+    monkeypatch.setattr(theme, "_apply_skin", installed.append)
+    colours, fonts = custom_values(SKINS["neon", True])
+    prefs = settings()
+    try:
+        prefs.setValue("studio/skin", CUSTOM_SKIN)
+        prefs.setValue(theme._LIGHT_KEY, True)
+        prefs.setValue(theme._CUSTOM_KEY, json.dumps(dump_custom("neon", colours, fonts)))
+        prefs.sync()
+        theme.install_studio_skin()
+        prefs.setValue(theme._CUSTOM_KEY, "{not json")
+        prefs.sync()
+        theme.install_studio_skin()
+    finally:
+        prefs.remove(theme._CUSTOM_KEY)
+    assert installed == [custom_skin("neon", colours, fonts), SKINS[DEFAULT_SKIN, True]]
 
 
 def test_changing_skin_does_not_tint_or_zoom_the_track_map(tmp_path):

@@ -38,6 +38,7 @@ from ...app.observer_car import exported_fuel, local_driver
 from ...app.observer_pit_access import LOCAL_OPERATOR, PitTarget
 from ...app.observer_pits import pit_strings
 from ...app.observer_server import DEFAULT_PORT, ObserverServer, lan_addresses
+from ...appearance import CUSTOM_SKIN
 from ...lfs_paths import settings as app_settings
 from ...lfs_paths import settings_bool
 from ...telemetry.observer_battles import BattleWatch
@@ -903,6 +904,8 @@ class ObserverTab(QWidget):
         skin = theme.current_skin()
         if skin.key in theme.SKIN_NAMES:
             self._server.set_appearance(skin.key, skin.light)
+        elif skin.key == CUSTOM_SKIN:
+            self._server.set_custom_appearance(skin)
 
     def is_serving(self) -> bool:
         return self._server.is_running()

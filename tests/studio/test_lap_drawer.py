@@ -11,7 +11,7 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
-from PySide6.QtCore import QEvent, QPointF, Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, Qt
 from PySide6.QtGui import QEnterEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QDockWidget, QMainWindow
@@ -19,6 +19,7 @@ from PySide6.QtWidgets import QDockWidget, QMainWindow
 from lfs_telemetry import lfs_paths
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.main_window import MainWindow
+from lfs_telemetry.studio.widgets import lap_drawer
 from tests.studio._tab_fixtures import write_lap_csv
 from tests.studio._workbook_fixtures import dispose, forbid_modal_dialogs
 
@@ -167,18 +168,68 @@ def test_loading_progress_includes_the_reference_but_stint_uses_only_checked_lap
         assert [lap.source_path for lap in center.dampers._export_laps()] == paths[4:2:-1]
 
 
-def test_pointer_leave_closes_the_drawer_but_keeps_an_active_search(qapp, tmp_path):
+def _far_away(monkeypatch, win) -> None:
+    """Put the pointer well outside the list and its button."""
+    monkeypatch.setattr(lap_drawer, "_pointer", lambda: win.mapToGlobal(QPoint(5000, 5000)))
+
+
+def test_pointer_leave_closes_the_drawer_but_keeps_an_active_search(qapp, tmp_path, monkeypatch):
     with _session(qapp, tmp_path) as win:
         drawer = win._lap_drawer
+        _far_away(monkeypatch, win)
         drawer.reveal()
         win._captures._search.setFocus()
         win._captures._search.setText("practice")
         qapp.sendEvent(drawer, QEvent(QEvent.Type.Leave))
-        QTest.qWait(500)
+        QTest.qWait(lap_drawer._CLOSE_MS + 150)
         assert drawer.isVisible()
         win._captures._search.clear()
         qapp.sendEvent(drawer, QEvent(QEvent.Type.Leave))
-        QTest.qWait(500)
+        QTest.qWait(lap_drawer._CLOSE_MS + 150)
+        assert not drawer.isVisible()
+
+
+def test_the_drawer_gives_time_and_room_to_reach_it(qapp, tmp_path, monkeypatch):
+    with _session(qapp, tmp_path) as win:
+        drawer = win._lap_drawer
+        where = {"pos": QPoint(5000, 5000)}
+        monkeypatch.setattr(lap_drawer, "_pointer", lambda: win.mapToGlobal(where["pos"]))
+        drawer.reveal()
+        box, reach = drawer.geometry(), lap_drawer._REACH_PX
+        button = QRect(drawer.handle.mapTo(win, QPoint(0, 0)), drawer.handle.size())
+
+        # It used to close 380 ms after the pointer left: too soon to reach a lap.
+        qapp.sendEvent(drawer, QEvent(QEvent.Type.Leave))
+        QTest.qWait(550)
+        assert drawer.isVisible()
+        QTest.qWait(lap_drawer._CLOSE_MS - 550 + 200)
+        assert not drawer.isVisible()
+
+        # Near the list, its button or the gap between them, it stays open for good.
+        near = (
+            QPoint(box.right() + reach - 4, box.center().y()),
+            QPoint(box.center().x(), box.bottom() + reach - 4),
+            QPoint(button.right() + reach - 4, button.center().y()),
+            QPoint(button.center().x(), (button.bottom() + box.top()) // 2),
+        )
+        for spot in near:
+            where["pos"] = spot
+            drawer.reveal()
+            assert drawer._within_reach(), spot
+            qapp.sendEvent(drawer, QEvent(QEvent.Type.Leave))
+            QTest.qWait(lap_drawer._CLOSE_MS + 200)
+            assert drawer.isVisible(), spot
+
+        # Past that margin it closes after the wait, with no further event.
+        where["pos"] = QPoint(box.right() + reach + 8, box.center().y())
+        assert not drawer._within_reach()
+        QTest.qWait(lap_drawer._CLOSE_MS + 250)
+        assert not drawer.isVisible()
+
+        # A press elsewhere still closes it at once, however near.
+        where["pos"] = near[0]
+        drawer.reveal()
+        QTest.mouseClick(win.centralWidget(), Qt.MouseButton.LeftButton)
         assert not drawer.isVisible()
 
 

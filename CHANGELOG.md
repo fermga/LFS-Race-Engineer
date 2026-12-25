@@ -5,6 +5,45 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- Turkish joins the languages of Studio, the overlay, Observer, the channel
+  guide, the user manual and the installer. Choose **Türkçe** under
+  **View → Language**. Titles in capitals keep the dot of the Turkish i, and
+  Observer writes percentages the Turkish way (%95).
+- Studio records one CSV per lap and no longer writes a session file with
+  the same rows, which halves the disk space of a recording. If a capture
+  is cut short, the lap in progress is kept as a partial lap. Session
+  files of earlier recordings still open. The command line keeps writing
+  one unless `--no-aggregate` is given.
+- The floating lap list waits longer before it closes and stays open
+  while the pointer is near it or its button. It used to close on the
+  way from **Choose laps** to the first lap.
+- The Observer page no longer has an **LFS camera** tab. A button at the
+  top opens the same controls as a panel over the page in use. Drag it by
+  its title and it returns where you left it. On a phone it opens along the
+  lower edge. **Monitor** still docks the panel with its own button.
+- The Observer **Monitor** now frames its picture as a monitor. **Modern**
+  shows a flat screen, which disappears in full screen. The two period
+  monitors are redrawn: a studio monitor for **1990s** and a wooden
+  television for **Vintage**. The frames keep the game's aspect ratio and
+  never cover the picture.
+- Zoom the overlay **Track map** from the layer itself. Click its magnifier
+  over LFS and turn the wheel or use − and +. The closer map follows the
+  observed car and Studio remembers the zoom. Until the magnifier is on,
+  the wheel and stray clicks change nothing. The whole circuit remains the
+  default view.
+- Map arrows have new colours that no longer resemble each other. On the
+  overlay and in **Race engineer**, a car ahead of you is dark green and a
+  car behind is red. A full lap apart they turn pale yellow and pink. In a
+  race, the first three places are gold, silver and bronze on every map,
+  your own car included. Silver is now a plain grey and bronze a brown.
+  Your green and the four card colours are slightly retuned. Drivers who
+  confuse red and green can tell every arrow of a map apart.
+- Compose your own skin under **Personalization → Skin → Custom skin**. Choose
+  seven colours, including the three text colours, and the typefaces for
+  titles, text and figures, with a live preview and contrast warnings. Timing
+  and warning colours keep their hue and stay readable. The Observer page
+  follows your skin, and a skin file shares it with other drivers. The twelve
+  built-in skins are unchanged.
 - Ticking **LFS audio** in Studio or in the Observer player now says how to keep
   the game audible while another window is in front: enable *Sound when window
   is inactive* in the LFS sound options.

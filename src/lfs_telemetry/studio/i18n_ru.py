@@ -262,6 +262,7 @@ RU: dict[str, str] = {
     "Portuguese": "португальский",
     "Russian": "русский",
     "Chinese": "китайский",
+    "Turkish": "турецкий",
     # Studio appearance
     "&Personalization": "&Персонализация",
     "Skin": "Тема",
@@ -282,6 +283,28 @@ RU: dict[str, str] = {
     "Custom image": "Своё изображение",
     "No image": "Без изображения",
     "Choose image…": "Выбрать изображение…",
+    "Custom skin": "Своя тема",
+    "Edit custom skin…": "Изменить свою тему…",
+    "Based on": "На основе",
+    "Colours": "Цвета",
+    "Typefaces": "Шрифты",
+    "Background": "Фон",
+    "Panels": "Панели",
+    "Menu bar": "Строка меню",
+    "Accent": "Акцент",
+    "Text": "Текст",
+    "Secondary text": "Вторичный текст",
+    "Menu text": "Текст меню",
+    "Titles": "Заголовки",
+    "Figures": "Цифры",
+    "Start again from this design": "Начать заново с этой темы",
+    "Open skin file…": "Открыть файл темы…",
+    "Save skin file…": "Сохранить файл темы…",
+    "LFS Race Engineer skin (*.lfsre-skin)": "Тема LFS Race Engineer (*.lfsre-skin)",
+    "This file is not a skin of LFS Race Engineer.": "Этот файл не является темой LFS Race Engineer.",
+    "The skin could not be saved. Check your storage space and permissions.": "Не удалось сохранить тему. Проверьте свободное место и права доступа.",
+    "Low contrast: {first} on {second} ({ratio}:1)": "Низкий контраст: «{first}» на фоне «{second}» ({ratio}:1)",
+    "Colours with a meaning, such as faster and slower times or warnings, keep their hue. Studio only adjusts how light they are so that they stay readable. The map is never recoloured.": "Цвета со значением, например более быстрое и более медленное время или предупреждения, сохраняют оттенок. Studio меняет только их яркость, чтобы они оставались читаемыми. Карта никогда не перекрашивается.",
     "Images (*.png *.jpg *.jpeg *.webp)": "Изображения (*.png *.jpg *.jpeg *.webp)",
     "Choose a PNG, JPG or WebP image up to 8 MB and 25 megapixels.": "Выберите изображение PNG, JPG или WebP размером до 8 МБ и разрешением до 25 мегапикселей.",
     "The image could not be saved. Check your storage space and permissions.": "Не удалось сохранить изображение. Проверьте свободное место на диске и права на запись.",
@@ -2052,8 +2075,14 @@ RU: dict[str, str] = {
     "Race": "Гонка",
     "Radar": "Радар",
     "Track traffic": "Трафик на трассе",
-    "Arrows point where each car is facing. A P marks cars in the pit lane.": (
+    "Change the map zoom": "Изменить масштаб карты",
+    (
+        "Arrows point where each car is facing. A P marks cars in the pit lane. "
+        "To zoom, click the magnifier on the layer over the game. "
+        "The closer map follows your car."
+    ): (
         "Стрелки показывают направление каждой машины. Буква P отмечает машины на пит-лейне."
+        " Чтобы приблизить карту, нажмите на лупу на слое поверх игры. Приближенная карта следует за вашей машиной."
     ),
     "Your car": "Ваша машина",
     "Has lapped you": "Обогнал вас на круг",

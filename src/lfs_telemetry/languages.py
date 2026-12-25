@@ -10,6 +10,7 @@ LANG_ITALIAN: Final = "it"
 LANG_PORTUGUESE: Final = "pt"
 LANG_RUSSIAN: Final = "ru"
 LANG_CHINESE: Final = "zh"
+LANG_TURKISH: Final = "tr"
 
 # Native names keep the menu usable after an accidental language change.
 LANGUAGE_NAMES: Final = {
@@ -21,6 +22,7 @@ LANGUAGE_NAMES: Final = {
     LANG_PORTUGUESE: "Português",
     LANG_RUSSIAN: "Русский",
     LANG_CHINESE: "简体中文",
+    LANG_TURKISH: "Türkçe",
 }
 AVAILABLE_LANGS: Final = tuple(LANGUAGE_NAMES)
 

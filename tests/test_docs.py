@@ -512,6 +512,7 @@ def test_the_connection_guide_separates_cfg_entries_from_the_insim_command(path:
         "it": "Configura LFS…",
         "ru": "Настроить LFS…",
         "zh": "配置 LFS…",
+        "tr": "LFS’yi yapılandır…",
     }[language]
     assert menu in guide and f"→ {menu}" not in guide
     assert "`cfg.txt`" in guide
@@ -696,6 +697,7 @@ KEY_NAMES = {
     "Strg": "Ctrl",
     "Umschalt": "Shift",
     "Leertaste": "Space",
+    "Boşluk": "Space",
 }
 
 
@@ -1024,6 +1026,7 @@ def test_the_numbers_the_manuals_give_are_the_ones_of_the_program():
             "it": "due",
             "ru": "два",
             "zh": "两",
+            "tr": "iki",
         },
         8: {
             "en": "eight",
@@ -1034,6 +1037,7 @@ def test_the_numbers_the_manuals_give_are_the_ones_of_the_program():
             "it": "otto",
             "ru": "восемь",
             "zh": "八",
+            "tr": "sekiz",
         },
     }
     for language, manual in MANUALS.items():
@@ -1064,9 +1068,23 @@ def test_manual_distinguishes_pedal_time_from_the_coasting_channel(language):
     title = next(title for _, title in headings(manual) if title.startswith("5.2."))
     section = " ".join(_section(manual, title).split())
     assert "`coasting`" in section
-    assert re.search(rf"(?<!\d){PEDAL_ON * 100:g}\s*%", section)
-    assert re.search(r"(?<!\d)5\s*%", section)
+
+    def percent(figure: str) -> str:
+        # Turkish writes the mark first: %2.
+        return rf"%{figure}(?!\d)" if language == "tr" else rf"(?<!\d){figure}\s*%"
+
+    assert re.search(percent(f"{PEDAL_ON * 100:g}"), section)
+    assert re.search(percent("5"), section)
     assert re.search(r"(?<!\d)3\s*(?:m/s|м/с)", section)
+
+
+def test_turkish_headings_keep_clear_of_the_dotted_capital_i():
+    """Lower-casing İ gives two characters (i and a combining dot).
+
+    The manual window keeps that dot in the anchor of a heading and these checks drop it, so a
+    link to such a heading could not satisfy both.
+    """
+    assert not [title for _level, title in headings(MANUALS["tr"]) if "İ" in title]
 
 
 def test_the_manuals_are_the_ones_the_application_opens():

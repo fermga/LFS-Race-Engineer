@@ -19,7 +19,7 @@ def test_hidden_by_default_with_complete_translations():
     assert 'id="f12-draft" disabled' in PITS_PANEL
     assert "F12" not in PITS_PANEL and "f12-more" not in PITS_JS
     keys = set(re.findall(r'say\("(f12_\w+)"', PITS_JS))
-    for language in ("en", "es", "de", "fr", "it", "pt", "ru", "zh"):
+    for language in ("en", "es", "de", "fr", "it", "pt", "ru", "zh", "tr"):
         assert keys == set(pit_strings(language))
     assert pit_strings("de")["f12_title"] == "Nächster Stopp"
     assert pit_strings("fr")["f12_title"] == "Prochain arrêt"
@@ -27,6 +27,7 @@ def test_hidden_by_default_with_complete_translations():
     assert pit_strings("pt")["f12_title"] == "Próxima paragem"
     assert pit_strings("ru")["f12_title"] == "Следующий пит-стоп"
     assert pit_strings("zh")["f12_title"] == "下次进站"
+    assert pit_strings("tr")["f12_title"] == "Sonraki pit stop"
     assert pit_strings("xx") == pit_strings("en")
     assert pit_strings("es")["f12_title"] == "Próxima parada"
     assert pit_strings("en")["f12_title"] == "Next stop"
@@ -117,6 +118,11 @@ def test_lap_labels_and_fuel_use_the_displayed_number_in_each_language():
         T.lang = "zh";
         assert.equal(lapLabel(7, true), "第7圈");
         assert.equal(lapLabel(7), "第7圈");
+        T.lang = "tr";
+        T.lap_down = T.laps_down = "tur";
+        assert.equal(lapLabel(7, true), "T7");
+        assert.equal(fuelLaps(1, 0), "1 tur");
+        assert.equal(fuelLaps(3.2), "3,2 tur");
         """,
         "ru",
     )
@@ -248,7 +254,7 @@ def test_opening_the_draft_only_scrolls_the_driver_panel_as_far_as_needed():
     )
 
 
-@pytest.mark.parametrize("language", ["fr", "de", "it", "pt", "ru", "zh"])
+@pytest.mark.parametrize("language", ["fr", "de", "it", "pt", "ru", "zh", "tr"])
 def test_local_decimal_inputs_keep_the_same_pit_command(language):
     _run(
         r"""

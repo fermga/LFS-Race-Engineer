@@ -213,6 +213,7 @@ ZH: dict[str, str] = {
     "Portuguese": "葡萄牙语",
     "Russian": "俄语",
     "Chinese": "简体中文",
+    "Turkish": "土耳其语",
     # Studio appearance
     "&Personalization": "个性化(&P)",
     "Skin": "主题",
@@ -233,6 +234,28 @@ ZH: dict[str, str] = {
     "Custom image": "自定义图片",
     "No image": "不显示图片",
     "Choose image…": "选择图片…",
+    "Custom skin": "自定义主题",
+    "Edit custom skin…": "编辑自定义主题…",
+    "Based on": "基于",
+    "Colours": "颜色",
+    "Typefaces": "字体",
+    "Background": "背景",
+    "Panels": "面板",
+    "Menu bar": "菜单栏",
+    "Accent": "强调色",
+    "Text": "文字",
+    "Secondary text": "次要文字",
+    "Menu text": "菜单文字",
+    "Titles": "标题",
+    "Figures": "数字",
+    "Start again from this design": "从此主题重新开始",
+    "Open skin file…": "打开主题文件…",
+    "Save skin file…": "保存主题文件…",
+    "LFS Race Engineer skin (*.lfsre-skin)": "LFS Race Engineer 主题 (*.lfsre-skin)",
+    "This file is not a skin of LFS Race Engineer.": "此文件不是 LFS Race Engineer 主题。",
+    "The skin could not be saved. Check your storage space and permissions.": "无法保存主题。请检查存储空间和权限。",
+    "Low contrast: {first} on {second} ({ratio}:1)": "对比度低：{first}与{second}（{ratio}:1）",
+    "Colours with a meaning, such as faster and slower times or warnings, keep their hue. Studio only adjusts how light they are so that they stay readable. The map is never recoloured.": "有含义的颜色（如更快或更慢的时间以及警告）保持色相不变，Studio 只调整其明暗以保证清晰可读。地图不会改变颜色。",
     "Images (*.png *.jpg *.jpeg *.webp)": "图片 (*.png *.jpg *.jpeg *.webp)",
     "Choose a PNG, JPG or WebP image up to 8 MB and 25 megapixels.": "请选择 PNG、JPG 或 WebP 图片，文件大小不超过 8 MB，分辨率不超过 2500 万像素。",
     "The image could not be saved. Check your storage space and permissions.": "无法保存图片。请检查可用磁盘空间和写入权限。",
@@ -1622,7 +1645,15 @@ ZH: dict[str, str] = {
     "Race": "正赛",
     "Radar": "雷达",
     "Track traffic": "赛道车流",
-    "Arrows point where each car is facing. A P marks cars in the pit lane.": "箭头指示车头朝向，P 表示车辆位于维修区通道。",
+    "Change the map zoom": "调整地图缩放",
+    (
+        "Arrows point where each car is facing. A P marks cars in the pit lane. "
+        "To zoom, click the magnifier on the layer over the game. "
+        "The closer map follows your car."
+    ): (
+        "箭头指示车头朝向，P 表示车辆位于维修区通道。"
+        "要缩放地图，请点击游戏上方图层中的放大镜。放大后的地图会跟随你的车。"
+    ),
     "Your car": "你的车",
     "Has lapped you": "已套你圈",
     "You have lapped": "已被你套圈",

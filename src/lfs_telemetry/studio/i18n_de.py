@@ -274,6 +274,7 @@ DE: dict[str, str] = {
     "Portuguese": "Portugiesisch",
     "Russian": "Russisch",
     "Chinese": "Chinesisch",
+    "Turkish": "Türkisch",
     # Studio appearance
     "&Personalization": "&Personalisierung",
     "Skin": "Design",
@@ -294,6 +295,28 @@ DE: dict[str, str] = {
     "Custom image": "Eigenes Bild",
     "No image": "Kein Bild",
     "Choose image…": "Bild auswählen…",
+    "Custom skin": "Eigenes Design",
+    "Edit custom skin…": "Eigenes Design bearbeiten…",
+    "Based on": "Basiert auf",
+    "Colours": "Farben",
+    "Typefaces": "Schriftarten",
+    "Background": "Hintergrund",
+    "Panels": "Paneele",
+    "Menu bar": "Menüleiste",
+    "Accent": "Akzent",
+    "Text": "Text",
+    "Secondary text": "Sekundärtext",
+    "Menu text": "Menütext",
+    "Titles": "Überschriften",
+    "Figures": "Zahlen",
+    "Start again from this design": "Von diesem Design neu beginnen",
+    "Open skin file…": "Design-Datei öffnen…",
+    "Save skin file…": "Design-Datei speichern…",
+    "LFS Race Engineer skin (*.lfsre-skin)": "LFS-Race-Engineer-Design (*.lfsre-skin)",
+    "This file is not a skin of LFS Race Engineer.": "Diese Datei ist kein Design von LFS Race Engineer.",
+    "The skin could not be saved. Check your storage space and permissions.": "Das Design konnte nicht gespeichert werden. Prüfe Speicherplatz und Berechtigungen.",
+    "Low contrast: {first} on {second} ({ratio}:1)": "Geringer Kontrast: {first} auf {second} ({ratio}:1)",
+    "Colours with a meaning, such as faster and slower times or warnings, keep their hue. Studio only adjusts how light they are so that they stay readable. The map is never recoloured.": "Farben mit Bedeutung, etwa für schnellere und langsamere Zeiten oder Warnungen, behalten ihren Farbton. Studio passt nur ihre Helligkeit an, damit sie lesbar bleiben. Die Karte wird nie umgefärbt.",
     "Images (*.png *.jpg *.jpeg *.webp)": "Bilder (*.png *.jpg *.jpeg *.webp)",
     "Choose a PNG, JPG or WebP image up to 8 MB and 25 megapixels.": "Wähle ein PNG-, JPG- oder WebP-Bild mit höchstens 8 MB und 25 Megapixeln.",
     "The image could not be saved. Check your storage space and permissions.": "Das Bild konnte nicht gespeichert werden. Prüfe den freien Speicherplatz und die Schreibrechte.",
@@ -2095,9 +2118,14 @@ DE: dict[str, str] = {
     "Race": "Rennen",
     "Radar": "Radar",
     "Track traffic": "Verkehr",
-    "Arrows point where each car is facing. A P marks cars in the pit lane.": (
-        "Die Pfeile zeigen die Ausrichtung der Fahrzeuge. Ein P kennzeichnet Fahrzeuge in der "
-        "Boxengasse."
+    "Change the map zoom": "Kartenzoom ändern",
+    (
+        "Arrows point where each car is facing. A P marks cars in the pit lane. "
+        "To zoom, click the magnifier on the layer over the game. "
+        "The closer map follows your car."
+    ): (
+        "Die Pfeile zeigen die Ausrichtung der Fahrzeuge. Ein P kennzeichnet Fahrzeuge in der Boxengasse."
+        " Zum Zoomen auf die Lupe der Ebene über dem Spiel klicken. Die nähere Karte folgt deinem Fahrzeug."
     ),
     "Your car": "Dein Fahrzeug",
     "Has lapped you": "Hat dich überrundet",

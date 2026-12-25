@@ -4,7 +4,7 @@ Inline assets ship with the application and require no additional web dependenci
 """
 
 # Cards, standings badges and the spectator canvas share one palette.
-PAIR_COLOURS = {"A": "#6993ff", "B": "#ff51d4", "C": "#6de0ef", "D": "#d3baff"}
+PAIR_COLOURS = {"A": "#4d95ff", "B": "#fc47d9", "C": "#28defe", "D": "#c89cff"}
 _PAIR_STYLE = "".join(
     f"  .side-{side.lower()} {{ --pair-color: {colour}; }}\n"
     for side, colour in PAIR_COLOURS.items()

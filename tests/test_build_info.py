@@ -65,7 +65,7 @@ def test_self_test_builds_the_window_and_writes_a_report(tmp_path, monkeypatch):
     assert code == 0, report.get("error")
     assert report["ok"] is True
     assert report["version"] == lfs_telemetry.__version__
-    assert report["languages"] == ["en", "es", "fr", "de", "it", "pt", "ru", "zh"]
+    assert report["languages"] == ["en", "es", "fr", "de", "it", "pt", "ru", "zh", "tr"]
     assert report["racing_line_found"] and report["track_image_found"]
     assert report["connection"] is True
     assert report["layout_upgrade"] is True

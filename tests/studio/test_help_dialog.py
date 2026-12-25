@@ -159,6 +159,7 @@ def test_key_channels_are_explained_with_the_registry_text(pages, language):
             ("Choose laps", "Elegir vueltas"),
         ),
         ("zh", ("选择圈次", "遥测通道", "观察台"), ("Choose laps", "Elegir vueltas")),
+        ("tr", ("Tur seç", "Telemetri kanalları", "Gözlemci"), ("Choose laps", "Elegir vueltas")),
     ],
 )
 def test_guide_uses_the_current_workspaces(pages, language, expected, retired):

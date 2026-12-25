@@ -19,9 +19,11 @@ from contextlib import closing
 import pytest
 
 from lfs_telemetry.app import observer_server
+from lfs_telemetry.app.observer_highlights import PAIR_COLOURS
 from lfs_telemetry.app.observer_page import PAGE
 from lfs_telemetry.app.observer_server import ObserverServer, lan_addresses
 from lfs_telemetry.app_paths import data_dir
+from lfs_telemetry.telemetry.map_markers import MAP_ARROW_HEX
 from lfs_telemetry.telemetry.observer_feed import observer_state
 
 
@@ -156,6 +158,100 @@ def test_only_the_built_in_appearance_reaches_live_and_waiting_viewers(server):
     server.set_state(state)
     assert json.loads(ask(server, "/state.json")[2]) == {**state, "appearance": expected}
     assert "appearance" not in state
+
+
+def test_a_custom_skin_reaches_viewers_as_plain_colours_and_typeface_names(server):
+    from dataclasses import replace
+
+    from lfs_telemetry.app.observer_appearance import CUSTOM_COLOURS
+    from lfs_telemetry.appearance import SKINS, custom_skin, custom_values
+
+    state = observer_state({})
+    server.set_state(state)
+    guest = server.remote_session(False)
+    colours, _ = custom_values(SKINS["rally", True])
+    skin = custom_skin("rally", {**colours, "accent": "#aa3300"}, ("Bahnschrift", "", "Consolas"))
+    server.set_custom_appearance(skin)
+    shared = json.loads(server.remote_document(guest, "/state.json"))["appearance"]
+    assert shared == json.loads(ask(server, "/state.json")[2])["appearance"]
+    assert set(shared) == {"skin", "light", "colours", "radius", "fonts"}
+    assert (shared["skin"], shared["light"], shared["radius"]) == ("custom", True, skin.radius)
+    assert list(shared["colours"]) == list(CUSTOM_COLOURS)
+    assert all(re.fullmatch(r"#[0-9a-f]{6}", value) for value in shared["colours"].values())
+    assert shared["colours"]["--accent"] == "#aa3300" and shared["colours"]["--text"] == skin.ink
+    assert shared["fonts"] == {"title": "Bahnschrift", "text": "", "figures": "Consolas"}
+    page = ask(server, "/")[2].decode("utf-8")
+    opening = page[page.index("<html ") : page.index(">", page.index("<html "))]
+    assert opening.startswith('<html data-skin="custom" data-mode="light" style="--bg:')
+    assert "--title-font:'Bahnschrift',var(--font);" in opening and "--font:" not in opening
+    assert opening.count('"') == 8 and "<" not in opening[1:]
+    # Nothing but a colour or a typeface name can leave Studio this way.
+    for damaged in (
+        replace(skin, bg="#fff"),
+        replace(skin, accent="red; background:url(//x)"),
+        replace(skin, fonts=('Arial"><script>', "", "Consolas")),
+        replace(skin, fonts=("Arial", "x';}*{color:red", "Consolas")),
+        replace(skin, fonts=("", "", "Consolas")),
+        replace(skin, radius=400),
+        replace(skin, key="rally"),
+    ):
+        with pytest.raises(ValueError):
+            server.set_custom_appearance(damaged)
+    assert json.loads(ask(server, "/state.json")[2])["appearance"] == shared
+    server.set_appearance("rally", False)
+    assert json.loads(ask(server, "/state.json")[2])["appearance"] == {
+        "skin": "rally",
+        "light": False,
+    }
+    assert b'<html data-skin="rally" data-mode="dark" lang' in ask(server, "/")[2]
+
+
+def test_the_page_applies_a_custom_skin_and_clears_it_for_a_built_in_one():
+    _run_page_script(
+        r"""
+const assert = require("node:assert/strict");
+const set = {}, calls = [];
+global.document = {documentElement:{dataset:{}, style:{
+  setProperty(name,value) { calls.push(name); if (value) set[name] = value; else delete set[name]; },
+  removeProperty(name) { calls.push(name); delete set[name]; }
+}}};
+const root = document.documentElement.dataset;
+const colours = Object.fromEntries(customColours.map((name,i) => [name,"#0000" + (16+i).toString(16)]));
+const own = {skin:"custom", light:true, radius:9, colours,
+  fonts:{title:"Georgia", text:"Verdana", figures:"Consolas"}};
+syncAppearance(own);
+assert.deepEqual([root.skin,root.mode],["custom","light"]);
+assert.equal(set["--bg"],colours["--bg"]);
+assert.equal(set["--radius"],"9px");
+assert.equal(set["--title-font"],"'Georgia',var(--font)");
+assert.equal(set["--figure-font"],"'Consolas',Oxanium,var(--font)");
+assert.equal(set["--font"],"'Verdana','Segoe UI',system-ui,sans-serif");
+assert.equal(set["color-scheme"],"light");
+assert.deepEqual(Object.keys(set).sort(),[...customProperties,"color-scheme"].sort());
+const applied = calls.length;
+syncAppearance(JSON.parse(JSON.stringify(own)));
+assert.equal(calls.length,applied);  // unchanged: no restyling on every poll
+// Studio's own typeface for text leaves the page's.
+syncAppearance({...own, fonts:{...own.fonts, text:""}});
+assert.ok(!("--font" in set));
+const before = JSON.stringify([set,root.skin,root.mode]);
+for (const bad of [
+  {...own, colours:{...colours, "--bg":"red"}},
+  {...own, colours:{...colours, "--accent":"#fff;background:url(x)"}},
+  {...own, colours:{...colours, "--text":undefined}},
+  {...own, radius:"9px"}, {...own, radius:99},
+  {...own, fonts:{...own.fonts, title:"a';}*{color:red"}},
+  {...own, fonts:{...own.fonts, figures:"<b>"}},
+  {...own, fonts:{...own.fonts, title:""}},
+  {...own, fonts:null}, {...own, colours:null}, {...own, light:"yes"},
+  {skin:"missing", light:true},
+]) syncAppearance(bad);
+assert.equal(JSON.stringify([set,root.skin,root.mode]),before);
+syncAppearance({skin:"cesav", light:false});
+assert.deepEqual([root.skin,root.mode],["cesav","dark"]);
+assert.deepEqual(set,{});
+"""
+    )
 
 
 def test_finite_timing_encodes_once_without_copying_driver_trees(server, monkeypatch):
@@ -418,10 +514,7 @@ def test_map_palette_matches_overlay_even_with_flags_pits_and_fastest_lap():
     _run_page_script(
         r"""
 const assert = require("node:assert/strict");
-const palette = {
-  own: "#20e020", ahead: "#e0e020", behind: "#ffa000",
-  lap_ahead: "#ffffc0", lap_behind: "#d06000", unknown: "#f0f0f6"
-};
+const palette = __MAP_ARROW_HEX__;
 const legend = {dataset:{}};
 global.document = {getElementById: () => legend};
 drawLegend({session:{mode:"race"},me:{row:3}});
@@ -469,7 +562,7 @@ for (const mode of ["qualifying","practice"]) {
 drawLegend({session:{mode:"race"},me:null});
 assert.ok(!legend.innerHTML.includes("#d3a6ff"));
 assert.ok(!legend.innerHTML.includes(palette.own) && legend.innerHTML.includes(palette.unknown));
-"""
+""".replace("__MAP_ARROW_HEX__", json.dumps(MAP_ARROW_HEX))
     )
 
 
@@ -508,27 +601,30 @@ assert.ok(mapHits.marks.find(m=>m.c.plid===2).selected);
 chooseSide(race,"A",a);
 chooseSide(race,"B",d);
 drawMap(mapAt(POLL_MS/2));
-assert.deepEqual(slotColours,{A:"#6993ff",B:"#ff51d4",C:"#6de0ef",D:"#d3baff"});
+assert.deepEqual(slotColours,__PAIR_COLOURS__);
 assert.deepEqual(colours(),[slotColours.A,gold,bronze,slotColours.B]);
-assert.match(legend.innerHTML,/#6993ff.*h_driver A.*#ff51d4.*h_driver B/);
+assert.match(legend.innerHTML,new RegExp(slotColours.A+".*h_driver A.*"+slotColours.B+".*h_driver B"));
 chooseSide(race,"C",b);
 chooseSide(race,"D",c);
 drawMap(mapAt(POLL_MS/2));
 assert.deepEqual(colours(),[slotColours.A,slotColours.C,slotColours.D,slotColours.B]);
-assert.match(legend.innerHTML,/#6de0ef.*h_driver C.*#d3baff.*h_driver D/);
+assert.match(legend.innerHTML,new RegExp(slotColours.C+".*h_driver C.*"+slotColours.D+".*h_driver D"));
 chooseSide(race,"C",null);
 chooseSide(race,"D",null);
 assert.ok(mapHits.marks.find(m=>m.c.plid===2).selected);
+// A race podium is drawn for the engineer as well, also on the driver's own car.
+// A card still wins for the others, and never colours the driver's car.
 drawMap({...race,me:{row:2},rows:[d,b,{...a,me:true},c]});
-assert.deepEqual(colours(),[MAP_COLORS.own,unknown,unknown,MAP_COLORS.B]);
+assert.deepEqual(colours(),[gold,silver,bronze,MAP_COLORS.B]);
 assert.ok(!legend.innerHTML.includes("h_driver A") && legend.innerHTML.includes("h_driver B"));
+assert.match(legend.innerHTML,/h_me.*lg_first.*lg_second.*lg_third.*h_pit/);
 const engineer = {...race,me:{row:1},
     rows:[{...d,arrow:"behind"},{...b,me:true},{...a,arrow:"ahead"},{...c,arrow:"lap_ahead"}]};
 drawMap(engineer);
-assert.deepEqual(colours(),[MAP_COLORS.A,MAP_COLORS.own,MAP_COLORS.lap_ahead,MAP_COLORS.B]);
+assert.deepEqual(colours(),[MAP_COLORS.A,silver,bronze,MAP_COLORS.B]);
 assert.match(legend.innerHTML,/h_driver A.*h_driver B/);
 assert.ok(mapHits.marks.find(m=>m.c.plid===2).selected);
-assert.ok(!legend.innerHTML.includes(gold));
+for (const color of [MAP_COLORS.own,gold,silver,bronze]) assert.ok(legend.innerHTML.includes(color));
 followed=driverRef(race,d);
 drawMap(next);
 assert.deepEqual(colours(),[undefined,undefined,undefined,MAP_COLORS.B]);
@@ -542,8 +638,14 @@ drawMap(next);
 assert.deepEqual(colours(),[silver,gold,MAP_COLORS.A,unknown]);
 chooseSide(next,"A",null);
 drawMap(engineer);
-assert.deepEqual(colours(),[MAP_COLORS.ahead,MAP_COLORS.own,MAP_COLORS.lap_ahead,MAP_COLORS.behind]);
+assert.deepEqual(colours(),[gold,silver,bronze,MAP_COLORS.behind]);
 assert.ok(!legend.innerHTML.includes("h_driver"));
+// Behind the podium the driver stays green and the others keep their relative colours.
+const chase = (pos,id,more) => ({...row(pos),heading_rad:id,...more});
+drawMap({...race,me:{row:1},rows:[chase(4,1,{arrow:"ahead"}),chase(5,2,{me:true}),
+    chase(6,3,{arrow:"behind"}),chase(7,4,{arrow:"lap_behind"})]});
+assert.deepEqual(colours(),
+    [MAP_COLORS.ahead,MAP_COLORS.own,MAP_COLORS.behind,MAP_COLORS.lap_behind]);
 drawMap({...race,rows:[{...a,x:null},b,c,d]});
 assert.deepEqual(colours(),[undefined,silver,bronze,unknown]);
 assert.ok(!legend.innerHTML.includes("h_driver"));
@@ -561,10 +663,10 @@ for (const mode of ["practice","qualifying"]) {
   chooseSide(timed,"B",null);
 }
 drawMap({...race,me:{row:0},rows:[{...a,me:true},b,c,d]});
-assert.deepEqual(colours(),[MAP_COLORS.own,unknown,unknown,unknown]);
-assert.ok(!legend.innerHTML.includes(gold));
+assert.deepEqual(colours(),[gold,silver,bronze,unknown]);
+assert.ok(legend.innerHTML.includes(gold));
 assert.deepEqual(text,[]);
-"""
+""".replace("__PAIR_COLOURS__", json.dumps(PAIR_COLOURS))
     )
 
 
@@ -612,16 +714,21 @@ for (const laps_down of [null,undefined,0]) {
   assert.ok(legend.innerHTML.includes("lg_lapped") && !mapHits.marks[0].lapped);
   assert.ok(fills.includes(MAP_COLORS.silver));
 }
-drawMap({...race,me:{row:0},rows:[{...car,heading_rad:null,me:true,laps_down:2}]});
+drawMap({...race,me:{row:0},rows:[{...car,pos:5,heading_rad:null,me:true,laps_down:2}]});
 assert.ok(strokes.includes(MAP_COLORS.own) && !fills.includes(MAP_COLORS.own));
 assert.ok(legend.innerHTML.includes("lg_lapped"));
-drawMap({...race,me:{row:0},rows:[{...car,me:true,laps_down:0}]});
+drawMap({...race,me:{row:0},rows:[{...car,pos:5,me:true,laps_down:0}]});
 assert.ok(fills.includes(MAP_COLORS.own) && !mapHits.marks[0].lapped);
+// Second in the race, the driver's own car is silver, hollow or not.
+drawMap({...race,me:{row:0},rows:[{...car,me:true,laps_down:0}]});
+assert.ok(fills.includes(MAP_COLORS.silver) && !fills.includes(MAP_COLORS.own));
+drawMap({...race,me:{row:0},rows:[{...car,me:true,laps_down:2}]});
+assert.ok(strokes.includes(MAP_COLORS.silver) && !strokes.includes(MAP_COLORS.own));
 """
     )
 
 
-def test_map_uses_equal_arrows_and_keeps_the_observed_driver_green_even_with_fastest_lap():
+def test_map_uses_equal_arrows_and_ignores_fastest_lap_and_flags_for_colour():
     _run_page_script(
         """
 const assert = require("node:assert/strict");
@@ -647,7 +754,14 @@ for (const mode of ["race", "practice", "qualifying"]) {
     assert.deepEqual(text, []);
     assert.equal(tips.length, 3);
     assert.ok(tips.every(r => r === tips[0])); // A close pair and an isolated car have the same size.
-    assert.deepEqual(fills, ["#f0f0f6", "#f0f0f6", "#20e020"]);
+    // Fastest lap and flags change no colour. The observed driver is drawn last, on top.
+    const {gold, silver, bronze, own, unknown} = MAP_COLORS;
+    if (mode === "race") {
+      assert.deepEqual([...fills].sort(), [gold, silver, bronze].sort());
+      assert.equal(fills.at(-1), first ? gold : silver);
+    } else {
+      assert.deepEqual(fills, [unknown, unknown, own]);
+    }
   }
 }
 """
@@ -1265,6 +1379,29 @@ for (const id of ["brake","throttle","clutch"]) {
 }
 drawDriver({...state,me:null});
 assert.equal($("driver-inputs").hidden,true);
+"""
+    )
+
+
+def test_turkish_writes_the_percent_mark_before_the_figure():
+    """%12,5 and −%0,50, where the other languages write 12,5 % and −0,50 %."""
+    _run_page_script(
+        _DRIVER_DOM
+        + """
+T = {lang: "tr", me_fuel_margin: "Bitiş ≈ {margin} tur"};
+const me = {row: 0, fuel_pct: 12.5, fuel_laps: 5.0, fuel_burn_pct_per_lap: 2.5,
+            fuel_margin_laps: -0.2};
+const shown = strategy(me, true);
+for (const text of ["%12,5<", "%2,50<", "Bitiş ≈ −0,2 tur · −%0,50<"]) {
+  assert.ok(shown.includes(text), text);
+}
+assert.doesNotMatch(shown, /[0-9] ?%/);
+pedal("brake", 55);
+assert.equal($("val-brake").textContent, "%55");
+T.lang = "es";
+pedal("brake", 56);
+assert.equal($("val-brake").textContent, "56%");
+assert.ok(strategy(me, true).includes("12,5 %<"));
 """
     )
 

@@ -197,7 +197,7 @@ disposition peut replacer les panneaux de leur côté par défaut.
 ### Langue
 
 Dans **Affichage → Langue**, choisissez **English**, **Español**, **Français**,
-**Deutsch**, **Italiano**, **Português**, **Русский** ou **简体中文**.
+**Deutsch**, **Italiano**, **Português**, **Русский**, **简体中文** ou **Türkçe**.
 Au premier lancement, Studio utilise la langue du système si elle est
 disponible, sinon l’anglais. Le changement prend effet à la prochaine
 ouverture de Studio. Vous pouvez relancer Studio tout de suite ou plus tard.
@@ -570,7 +570,7 @@ retirer. Si vous fermez le panneau, rouvrez-le avec **Affichage → Canaux** dan
 
 Recherchez un nom, un groupe, un identifiant CSV ou une unité. La recherche
 accepte plusieurs mots et ignore les accents. Les noms anglais fonctionnent dans
-les huit langues. Par exemple, `wheel_FL` trouve les signaux de la roue avant
+les neuf langues. Par exemple, `wheel_FL` trouve les signaux de la roue avant
 gauche. *Disponibles* indique combien de canaux numériques contient le tour de
 référence et permet de les afficher seuls.
 **Sélection** affiche les canaux du graphique actif. Vous pouvez combiner ces deux
@@ -909,9 +909,11 @@ conflit de ports, une adresse inaccessible ou une erreur d’écriture. L’appl
 Chaque enregistrement crée dans l’espace de travail un sous-dossier dont le nom
 contient la base du nom de fichier, la date et l’heure. Si le nom est déjà pris,
 Studio ajoute un numéro tel que `_2` pour conserver les deux enregistrements. Le
-dossier contient deux types de CSV.
+dossier contient un CSV par tour. Le roulage n’est donc enregistré qu’une fois.
+Si l’enregistrement est interrompu, le tour en cours est conservé comme tour
+partiel. Les enregistrements des versions précédentes contiennent aussi un
+fichier de session couvrant tout le roulage.
 
-- Le fichier de session couvre tout le roulage, y compris les tours incomplets.
 - Les fichiers individuels portent le nom de la voiture, le circuit et le numéro
   du tour. Le tour 00 s’étend du début de l’enregistrement au premier passage sur
   la ligne d’arrivée. Il peut s’agir d’un tour de sortie des stands ou d’un départ
@@ -1149,6 +1151,16 @@ la capture actualise ces positions environ dix fois par seconde. La carte de
 l’Observateur utilise les mêmes données et interpole les positions pour fluidifier
 les mouvements dans le navigateur.
 
+Le calque montre tout le circuit tant que vous ne le rapprochez pas. Cliquez sur
+la loupe dans le coin inférieur gauche du calque, au-dessus de LFS.
+Tournez ensuite la molette ou utilisez − et +. La carte rapprochée suit la voiture
+observée, nord en haut, et son titre indique combien de mètres elle couvre. Le
+bouton du cadre ou un double clic ramène le circuit entier. Cliquez de nouveau
+sur la loupe quand vous avez terminé. Jusque-là, les boutons restent visibles.
+Ensuite, ni la molette ni un clic accidentel ne changent quoi que ce soit.
+Studio mémorise le zoom. Quand les overlays sont verrouillés, le calque ignore
+la souris.
+
 Toutes les cartes utilisent de courts traits en travers de la piste, sans texte à
 côté. La ligne d’arrivée est blanche et une flèche blanche à côté indique le sens
 de circulation. Tous les intermédiaires sont gris clair. Sur les deux cartes en
@@ -1158,8 +1170,8 @@ du tracé, parfois à quelques mètres de la ligne exacte de chronométrage. Les
 de secteur proviennent directement de LFS.
 
 Sur l’overlay, le circuit reste fixe et chaque flèche pivote. Un carré indique que
-le cap manque. Toutes les voitures ont des flèches de même taille et de même
-luminosité. La voiture observée reste verte. Un **P** repère les voitures dans la
+le cap manque. Toutes les voitures ont des flèches de même taille. La voiture
+observée est vert vif hors du podium. Un **P** repère les voitures dans la
 voie des stands. Un meilleur chrono ne change pas les couleurs de la carte.
 Activez le calque distinct **Drapeaux** pour les alertes de drapeau bleu et jaune.
 
@@ -1169,8 +1181,16 @@ IA. Les couleurs choisies dans le jeu ne modifient pas cette palette.
 
 | Autre voiture | Devant vous | Derrière vous |
 | --- | --- | --- |
-| Moins d’un tour d’écart | Jaune | Orange |
-| Un tour complet d’écart ou plus | Jaune pâle | Orange foncé |
+| Moins d’un tour d’écart | Vert foncé | Rouge |
+| Un tour complet d’écart ou plus | Jaune pâle | Rose |
+
+Les couleurs vives désignent vos rivaux directs et les couleurs pâles les
+voitures à un tour complet. Elles diffèrent aussi par leur clarté et restent
+distinctes pour qui confond le rouge et le vert.
+
+En course, les trois premières places sont or, argent et bronze, quel que soit
+l’écart en tours. Votre voiture ne fait pas exception. Sur le podium, elle
+prend la couleur de sa place.
 
 La dernière ligne est prioritaire. Deux voitures qui franchissent la ligne à une
 seconde d’intervalle dans le même tour restent à moins d’un tour d’écart même
@@ -1720,6 +1740,12 @@ votre réseau local. Pour un invité sur Internet, utilisez
    **Ouvrir les commandes locales**. Pour un opérateur sur le réseau
    local, utilisez **Copier le lien de contrôle** et gardez le lien privé.
 
+Le bouton **Caméra LFS** se trouve en haut de la page. Il ouvre les
+commandes dans un panneau au-dessus de la page affichée. Faites glisser le
+panneau par son titre. Il se rouvrira au même endroit. Sur un téléphone,
+il s’ouvre le long du bord inférieur. **Moniteur** ancre le même panneau
+avec son propre bouton.
+
 Toute personne disposant du lien de contrôle peut ouvrir **Caméra LFS**
 dans le navigateur et utiliser les [commandes de caméra spectateur](#109-caméra-spectateur),
 y compris les quatre vues, les flèches ↑ et ↓ dans le classement, **Voir**,
@@ -1959,7 +1985,10 @@ précédente du panneau.
 Dans **Moniteur** → **Calques** → **Style**, choisissez **Moderne** (par
 défaut), **Vintage** ou **Années 1990**. Les deux styles rétro modifient
 l’habillage graphique et permettent de désactiver séparément **Teinte vidéo**
-et **Écran d’époque**. Le cadre préserve les proportions du jeu. Les
+et **Écran d’époque**. L’image apparaît toujours dans un moniteur.
+**Moderne** utilise un écran plat qui disparaît en plein écran. Avec
+**Écran d’époque**, **Années 1990** affiche un moniteur de studio et
+**Vintage** un téléviseur en bois. Le cadre préserve les proportions du jeu. Les
 éléments graphiques facultatifs restent visibles en vue compacte et en
 lecture différée. Les styles ne modifient ni la résolution de la capture
 ni l’image dans LFS.
@@ -1981,7 +2010,7 @@ disponible.
 *Replay multijoueur (MPR).* Le lien habituel permet de regarder sans agir
 sur LFS. Avec [l’accès local aux commandes](#partager-les-commandes-de-caméra),
 la barre de lecture et le bouton de pause agissent sur le replay en cours
-dans LFS. Cela vaut aussi pour l’onglet **Caméra LFS** de l’opérateur sur
+dans LFS. Cela vaut aussi pour le panneau **Caméra LFS** de l’opérateur sur
 le réseau local. Les replays n’ont pas de mémoire tampon de trois minutes
 distincte.
 
@@ -2065,16 +2094,15 @@ consulter le classement.
 
 - Dans les deux modes, la flèche d’un pilote sélectionné reprend la couleur
   de sa fiche. A est bleu électrique, B fuchsia, C cyan et D lilas.
-  En mode **Ingénieur de course**, votre voiture reste verte même si elle
-  figure sur une fiche. Videz une fiche pour rétablir la couleur habituelle
+  En mode **Ingénieur de course**, une fiche ne change jamais la couleur
+  de votre voiture. Videz une fiche pour rétablir la couleur habituelle
   du pilote. Les affectations ne modifient pas la carte de l’overlay.
-- Pour les autres pilotes, le mode **Spectateur** utilise l’or pour P1,
-  l’argent bleuté pour P2, le bronze pour P3 et le blanc pour le reste du
-  peloton. En essais et en qualifications, seuls les pilotes ayant effectué
-  un tour chronométré peuvent figurer dans ce trio de tête.
-  **Ingénieur de course** reprend les
-  [couleurs relatives de l’overlay](#108-carte-en-direct-et-couleurs)
-  pour les pilotes hors comparaison.
+- Pour les autres pilotes, les trois premières places d’une course sont or,
+  argent et bronze dans les deux modes, votre voiture comprise. Le mode
+  **Spectateur** affiche le reste du peloton en blanc. En essais et en
+  qualifications, il classe ce trio de tête parmi les pilotes ayant effectué
+  un tour chronométré. **Ingénieur de course** reprend pour le reste les
+  [couleurs de l’overlay](#108-carte-en-direct-et-couleurs).
 - En course, les deux modes de l’Observateur utilisent le même écart que le
   classement. Une voiture ayant au moins un tour complet de retard sur le
   leader apparaît sous forme de flèche creuse ou de carré creux si son
@@ -2609,6 +2637,22 @@ Studio applique vos choix immédiatement et les mémorise.
 La page Observateur reprend le thème et le mode clair ou sombre de Studio
 sans avoir à la recharger. Votre image personnalisée reste dans Studio.
 Les cartes et la vidéo s’affichent sans filtre.
+
+Avec **Thème personnalisé**, vous choisissez vos propres couleurs et
+polices. Dans **Personnalisation → Thème**, sélectionnez
+**Modifier le thème personnalisé…**, choisissez le thème de départ sous
+**Basé sur**, puis réglez l’arrière-plan, les panneaux, la barre de menus,
+l’accent et les trois couleurs de texte, ainsi que les polices des titres,
+du texte et des chiffres. Studio affiche chaque changement immédiatement et
+vous avertit quand un texte manque de contraste. Les couleurs qui ont un
+sens, comme celles des temps plus rapides ou plus lents et des alertes,
+gardent leur teinte et n’ajustent que leur clarté. **Repartir de ce thème**
+rétablit les couleurs et les polices du thème choisi. Utilisez
+**Enregistrer le fichier de thème…** et **Ouvrir un fichier de thème…** pour
+partager un thème. Le fichier ne contient que des couleurs et des noms de
+polices. Les douze thèmes intégrés restent disponibles. En choisir un, ou
+passer de **Sombre** à **Clair**, laisse votre thème personnalisé enregistré
+pour plus tard. La page Observateur reprend aussi votre thème personnalisé.
 
 Dans **Image personnalisée**, cliquez sur **Choisir une image…** pour
 afficher votre image dans la barre de menus. Utilisez un fichier PNG,

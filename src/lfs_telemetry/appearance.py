@@ -2,9 +2,19 @@
 
 from __future__ import annotations
 
+import colorsys
+import re
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 DEFAULT_SKIN = "engineer"
+# The skin a user composes. It is never part of the built-in catalogue.
+CUSTOM_SKIN = "custom"
+CUSTOM_COLOURS = ("bg", "panel", "menu", "accent", "ink", "soft", "menu_ink")
+CUSTOM_FONTS = ("title", "text", "figures")
+# What a shared skin file and the saved entry say they are.
+CUSTOM_FORMAT = "lfs-race-engineer-skin"
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,13 +44,23 @@ class Skin:
     lap: str
     base: str
     capture: str
+    # Only a custom skin names its typefaces (titles, text, figures) and menu text.
+    fonts: tuple[str, str, str] | None = None
+    menu_text: str = ""
 
     @property
     def tile(self) -> str:
         return self.strip if self.key == "classic" else self.panel
 
     @property
+    def text(self) -> str:
+        """The typeface of running text. Empty for the application's own."""
+        return self.fonts[1] if self.fonts else ""
+
+    @property
     def title(self) -> str:
+        if self.fonts:
+            return self.fonts[0]
         if self.key in {"engineer", "aurora", "single", "neon"}:
             return "Oxanium"
         if self.key in {"rally", "voltage", "carbon"}:
@@ -49,6 +69,8 @@ class Skin:
 
     @property
     def figures(self) -> str:
+        if self.fonts:
+            return self.fonts[2]
         return {
             "emerald": "Consolas",
             "graphite": "Segoe UI",
@@ -60,6 +82,8 @@ class Skin:
 
     @property
     def menu_ink(self) -> str:
+        if self.menu_text:
+            return self.menu_text
         return self.ink if self.key in {"graphite", "blueprint"} else "#f5f8ff"
 
 
@@ -311,3 +335,200 @@ SKINS = {
     ),
 }
 # fmt: on
+
+
+_HEX = re.compile(r"#[0-9a-f]{6}")
+_FONT = re.compile(r"[^\x00-\x1f\x7f\"'\\;{}<>&]{1,64}")
+# Above this relative luminance black text reads better than white.
+_LIGHT_FROM = 0.179
+
+
+def is_colour(value: object) -> bool:
+    """Only ``#rrggbb`` in lower case: nothing a style sheet could read as more."""
+    return isinstance(value, str) and _HEX.fullmatch(value) is not None
+
+
+def is_typeface(value: object) -> bool:
+    """A plain family name, safe between quotes in a style sheet or an attribute."""
+    return isinstance(value, str) and _FONT.fullmatch(value) is not None
+
+
+def _rgb(colour: str) -> tuple[int, int, int]:
+    return int(colour[1:3], 16), int(colour[3:5], 16), int(colour[5:7], 16)
+
+
+def _hex(channels: Iterable[float]) -> str:
+    return "#" + "".join(f"{max(0, min(255, round(value))):02x}" for value in channels)
+
+
+def _hls(colour: str) -> tuple[float, float, float]:
+    red, green, blue = _rgb(colour)
+    return colorsys.rgb_to_hls(red / 255, green / 255, blue / 255)
+
+
+def luminance(colour: str) -> float:
+    """WCAG relative luminance of ``#rrggbb``, from 0 for black to 1 for white."""
+    return sum(
+        weight * (x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4)
+        for x, weight in zip(
+            (value / 255 for value in _rgb(colour)), (0.2126, 0.7152, 0.0722), strict=True
+        )
+    )
+
+
+def contrast(first: str, second: str) -> float:
+    """WCAG contrast ratio of two ``#rrggbb`` colours, from 1 to 21."""
+    a, b = luminance(first) + 0.05, luminance(second) + 0.05
+    return max(a, b) / min(a, b)
+
+
+def _follow(tone: str, low: tuple[str, str], high: tuple[str, str]) -> str:
+    """Move a tone by as much as the two it sits between have moved."""
+    (old_low, new_low), (old_high, new_high) = low, high
+    start, end = luminance(old_low), luminance(old_high)
+    share = 0.5 if start == end else min(1.0, max(0.0, (luminance(tone) - start) / (end - start)))
+    return _hex(
+        own + (nl - ol) * (1 - share) + (nh - oh) * share
+        for own, ol, nl, oh, nh in zip(
+            _rgb(tone), _rgb(old_low), _rgb(new_low), _rgb(old_high), _rgb(new_high), strict=True
+        )
+    )
+
+
+def _recolour(tone: str, old: str, new: str) -> str:
+    """Turn a tone of the accent family by the same hue and strength as the accent."""
+    if old == new:
+        return tone
+    hue, lightness, strength = _hls(tone)
+    old_hue, _, old_strength = _hls(old)
+    new_hue, _, new_strength = _hls(new)
+    if old_strength < 0.05:
+        hue, strength = new_hue, new_strength
+    else:
+        hue = (hue + new_hue - old_hue) % 1.0
+        strength = min(1.0, strength * new_strength / old_strength)
+    return _hex(value * 255 for value in colorsys.hls_to_rgb(hue, lightness, strength))
+
+
+def _legible(colour: str, grounds: Sequence[str], ratio: float = 4.5) -> str:
+    """Keep the hue of a colour that carries a meaning. Only its lightness adapts."""
+
+    def worst(candidate: str) -> float:
+        return min(contrast(candidate, ground) for ground in grounds)
+
+    best, score = colour, worst(colour)
+    if score >= ratio:
+        return colour
+    hue, lightness, strength = _hls(colour)
+    for step in range(1, 41):
+        for target in (lightness + step * 0.025, lightness - step * 0.025):
+            if not 0.0 <= target <= 1.0:
+                continue
+            candidate = _hex(value * 255 for value in colorsys.hls_to_rgb(hue, target, strength))
+            found = worst(candidate)
+            if found >= ratio:
+                return candidate
+            if found > score:
+                best, score = candidate, found
+    return best
+
+
+def custom_values(skin: Skin) -> tuple[dict[str, str], tuple[str, str, str]]:
+    """The seven colours and three typefaces a user may change, as ``skin`` has them."""
+    colours = {name: str(getattr(skin, name)) for name in CUSTOM_COLOURS}
+    return colours, (skin.title, skin.text, skin.figures)
+
+
+def custom_skin(base: str, colours: Mapping[str, str], fonts: Sequence[str]) -> Skin:
+    """Complete a palette from the colours and typefaces a user chose.
+
+    The remaining tones start from the built-in skin ``base``, in its light or
+    dark variant, and follow the chosen ones. Colours with a meaning keep their
+    hue. Left untouched, the result has exactly the colours of that skin.
+    """
+    c = {name: colours[name] for name in CUSTOM_COLOURS}
+    light = luminance(c["panel"]) > _LIGHT_FROM
+    ref = SKINS.get((base, light), SKINS[DEFAULT_SKIN, light])
+    panel, ink = (ref.panel, c["panel"]), (ref.ink, c["ink"])
+    tone = {
+        name: _follow(getattr(ref, name), panel, ink)
+        for name in ("strip", "base", "line", "rule", "grid")
+    }
+    paper = _follow(ref.paper, (ref.bg, c["bg"]), panel)
+    active = _recolour(ref.active, ref.accent, c["accent"])
+    hit = ref.hit
+    if contrast(hit, active) < 4.5:
+        hit = max(("#ffffff", "#101418", c["ink"], c["bg"]), key=lambda x: contrast(x, active))
+    surfaces = (c["panel"], tone["base"], tone["strip"])
+    return Skin(
+        CUSTOM_SKIN,
+        light,
+        ref.radius,
+        ref.corner,
+        bg=c["bg"],
+        panel=c["panel"],
+        paper=paper,
+        strip=tone["strip"],
+        menu=c["menu"],
+        ink=c["ink"],
+        soft=c["soft"],
+        line=tone["line"],
+        rule=tone["rule"],
+        grid=tone["grid"],
+        accent=c["accent"],
+        active=active,
+        hit=hit,
+        trim=_recolour(ref.trim, ref.accent, c["accent"]),
+        good=_legible(ref.good, surfaces),
+        bad=_legible(ref.bad, surfaces),
+        warn=_legible(ref.warn, (c["panel"],)),
+        blue=_legible(ref.blue, (paper,)),
+        lap=_legible(ref.lap, (paper,)),
+        base=tone["base"],
+        capture=ref.capture,
+        fonts=(fonts[0], fonts[1], fonts[2]),
+        menu_text=c["menu_ink"],
+    )
+
+
+def dump_custom(base: str, colours: Mapping[str, str], fonts: Sequence[str]) -> dict[str, Any]:
+    """What a profile or a shared file keeps of a custom skin."""
+    return {
+        "format": CUSTOM_FORMAT,
+        "version": 1,
+        "base": base,
+        "colours": {name: colours[name] for name in CUSTOM_COLOURS},
+        "fonts": dict(zip(CUSTOM_FONTS, fonts, strict=True)),
+    }
+
+
+def parse_custom(data: object) -> tuple[str, dict[str, str], tuple[str, str, str]]:
+    """Check a saved or shared custom skin. Raise ``ValueError`` if it is not one.
+
+    Only ``#rrggbb`` colours and plain typeface names pass. Nothing else of
+    the document reaches a style sheet or a page.
+    """
+    if (
+        not isinstance(data, dict)
+        or data.get("format") != CUSTOM_FORMAT
+        or data.get("version") != 1
+    ):
+        raise ValueError("not a custom skin")
+    base, colours, fonts = data.get("base"), data.get("colours"), data.get("fonts")
+    if not isinstance(base, str) or not isinstance(colours, dict) or not isinstance(fonts, dict):
+        raise ValueError("incomplete custom skin")
+    if (base, False) not in SKINS:
+        base = DEFAULT_SKIN  # A design from a later version keeps its colours.
+    chosen = {}
+    for name in CUSTOM_COLOURS:
+        value = colours.get(name)
+        if not isinstance(value, str) or not is_colour(value.lower()):
+            raise ValueError(f"colour {name}")
+        chosen[name] = value.lower()
+    faces = []
+    for name in CUSTOM_FONTS:
+        value = fonts.get(name)
+        if not is_typeface(value) and not (value == "" and name == "text"):
+            raise ValueError(f"typeface {name}")
+        faces.append(str(value).strip())
+    return base, chosen, (faces[0], faces[1], faces[2])

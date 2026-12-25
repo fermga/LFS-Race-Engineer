@@ -53,6 +53,7 @@ _MARKING = {"tr_noop"}
 #: ``tr(variable)`` calls: where each one's texts are marked.
 _DYNAMIC_TR = {
     ("widgets/observer_tab.py", "tr(BACKGROUND_SOUND)"): "BACKGROUND_SOUND, tr_noop",
+    ("widgets/custom_skin_dialog.py", "tr(name)"): "SKIN_NAMES in skins.py, tr_noop",
     ("widgets/live_tab.py", "tr(labels[mid])"): "_MODULES, tr_noop",
     ("widgets/live_tab.py", "tr(label)"): "VR placement uses the same _MODULES, tr_noop",
     ("widgets/live_tab.py", "tr(title)"): "_GROUPS, tr_noop",
@@ -590,6 +591,7 @@ _SKIPPED_FILES = {
     "i18n_pt.py": "Portuguese catalogue validated against the same source keys",
     "i18n_ru.py": "Russian catalogue validated against the same source keys",
     "i18n_zh.py": "Chinese catalogue validated against the same source keys",
+    "i18n_tr.py": "Turkish catalogue validated against the same source keys",
     "theme.py": "style sheets and colours",
 }
 
@@ -724,6 +726,7 @@ def test_bilingual_constants_are_found():
         "_APP_GUIDE_PT",
         "_APP_GUIDE_RU",
         "_APP_GUIDE_ZH",
+        "_APP_GUIDE_TR",
         "_DATA_SOURCES",
         "_DATA_SOURCES_ES",
         "_DATA_SOURCES_FR",
@@ -732,6 +735,7 @@ def test_bilingual_constants_are_found():
         "_DATA_SOURCES_PT",
         "_DATA_SOURCES_RU",
         "_DATA_SOURCES_ZH",
+        "_DATA_SOURCES_TR",
     }
 
 
@@ -1007,6 +1011,16 @@ def language(qapp):
     i18n.install_translator(qapp)
 
 
+def test_capitals_keep_the_dot_of_the_turkish_i(language):
+    """An overlay title in capitals: "Pist haritası" is PİST HARİTASI, not PIST HARITASI."""
+    language("tr")
+    assert i18n.upper(i18n.tr("Track map")) == "PİST HARİTASI"
+    assert i18n.upper("ışık") == "IŞIK"
+    language("en")
+    assert i18n.upper(i18n.tr("Track map")) == "TRACK MAP"
+    assert i18n.upper("pit") == "PIT"
+
+
 def test_tr_follows_the_installed_language(language):
     language("es")
     assert i18n.current_language() == "es"
@@ -1027,6 +1041,7 @@ def test_tr_follows_the_installed_language(language):
         ("pt", "Sim", "Cancelar"),
         ("ru", "Да", "Отмена"),
         ("zh", "是(Y)", "取消"),
+        ("tr", "Evet", "İptal"),
     ],
 )
 def test_qt_own_buttons_are_translated(language, code, yes, cancel):
@@ -1103,6 +1118,7 @@ def test_the_table_does_not_answer_for_qt(language):
         ("pt_PT", "pt"),
         ("pt_BR", "pt"),
         ("zh_CN", "zh"),
+        ("tr_TR", "tr"),
         ("nl_NL", "en"),
     ],
 )
@@ -1223,6 +1239,7 @@ def test_language_menu_uses_native_names_and_saves_the_selected_language(
         "pt": "Português",
         "ru": "Русский",
         "zh": "简体中文",
+        "tr": "Türkçe",
     }
     for code, action in window._lang_actions.items():
         action.trigger()

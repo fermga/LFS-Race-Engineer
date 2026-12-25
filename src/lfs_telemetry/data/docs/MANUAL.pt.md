@@ -188,7 +188,7 @@ posição original.
 ### Idioma
 
 Em **Ver → Idioma**, escolha **English**, **Español**, **Français**, **Deutsch**,
-**Italiano**, **Português**, **Русский** ou **简体中文**. Na primeira utilização, o
+**Italiano**, **Português**, **Русский**, **简体中文** ou **Türkçe**. Na primeira utilização, o
 Studio adota o idioma do sistema se estiver disponível. Caso contrário, abre em
 inglês. A alteração aplica-se na próxima abertura. Pode reiniciar agora ou mais
 tarde.
@@ -885,10 +885,11 @@ portas, um endereço inacessível ou um erro de escrita. A aplicação também g
 
 Cada gravação cria uma subpasta no espaço de trabalho com o nome base, a data e
 a hora. Se o nome já existir, o Studio acrescenta um número, por exemplo `_2`,
-para conservar ambas as gravações. Há dois tipos de ficheiros CSV.
+para conservar ambas as gravações. A pasta guarda um ficheiro CSV por volta,
+pelo que a série fica em disco uma única vez. Se a gravação for interrompida,
+a volta em curso é conservada como volta parcial. As gravações de versões
+anteriores incluem também um ficheiro da sessão com toda a série.
 
-- O ficheiro da sessão abrange toda a série de voltas, incluindo as voltas
-  incompletas.
 - Os ficheiros individuais indicam o carro, o circuito e o número da volta no
   nome. A volta 00 vai do início da captura à primeira passagem pela meta. Pode
   corresponder à saída das boxes ou à partida da grelha. A volta em curso ao
@@ -1126,6 +1127,15 @@ movimento, a captura atualiza esses dados cerca de dez vezes por segundo. O mapa
 do Observador usa os mesmos dados e calcula posições intermédias para suavizar o
 movimento no navegador.
 
+A camada mostra todo o circuito até a aproximar. Clique na lupa no canto
+inferior esquerdo da camada, sobre o LFS. Depois rode a roda do rato
+ou use − e +. O mapa ampliado segue o carro observado com o norte para cima, e
+o título indica quantos metros abrange. O botão da moldura ou um duplo clique
+repõe o circuito completo. Volte a clicar na lupa quando terminar. Até lá, os
+botões ficam à vista. Depois, nem a roda nem um clique acidental alteram nada.
+O Studio memoriza o zoom. Com as camadas bloqueadas, a camada não responde ao
+rato.
+
 Todos os mapas usam linhas transversais sem legendas. A linha da meta é branca e
 uma seta junto a ela indica o sentido da prova. As linhas dos parciais aparecem
 todas a cinzento-claro. Nos dois mapas em direto, os parciais só aparecem se a
@@ -1134,8 +1144,8 @@ incluído. A marca fica no nó do circuito, que pode estar a alguns metros da
 linha exata. O LFS fornece os tempos de cada setor.
 
 No overlay, a pista mantém-se fixa e cada seta roda com o carro. Um quadrado
-indica que falta a orientação. As setas têm o mesmo tamanho e brilho. O carro
-observado é sempre verde. A letra **P** identifica os carros nas boxes. Fazer o
+indica que falta a orientação. As setas têm o mesmo tamanho. Fora do pódio, o carro
+observado é verde-vivo. A letra **P** identifica os carros nas boxes. Fazer o
 melhor tempo não altera a cor da seta. Ative a camada **Bandeiras** para ver os
 avisos de bandeira azul e amarela.
 
@@ -1145,8 +1155,16 @@ os da IA. A paleta mantém-se mesmo que personalize as cores no jogo.
 
 | Outro carro | À sua frente | Atrás de si |
 | --- | --- | --- |
-| Menos de uma volta de diferença | Amarelo | Laranja |
-| Uma volta completa ou mais de diferença | Amarelo-claro | Laranja-escuro |
+| Menos de uma volta de diferença | Verde-escuro | Vermelho |
+| Uma volta completa ou mais de diferença | Amarelo-claro | Rosa |
+
+As cores fortes são os rivais diretos e as claras estão a uma volta completa.
+Também diferem na luminosidade, para que as distinga quem confunde o vermelho
+e o verde.
+
+Em corrida, os três primeiros lugares são dourado, prateado e bronze, seja
+qual for a diferença de voltas. O seu carro não é exceção: no pódio fica com a
+cor do seu lugar.
 
 A última linha tem prioridade. Se dois carros completarem a mesma volta com um
 segundo de diferença, mantêm as cores habituais mesmo que os contadores de
@@ -1657,6 +1675,11 @@ convidado pela Internet, use a
    desativada. Neste PC, clique em **Abrir controlos locais**. Para um operador
    da rede local, use **Copiar link de controlo** e mantenha o link em privado.
 
+O botão **Câmara do LFS** está no topo da página. Abre os comandos num
+painel sobre a página em uso. Arraste o painel pelo título e ele voltará a
+abrir onde o deixou. Num telemóvel abre junto à margem inferior. O
+**Monitor** acopla o mesmo painel com o seu próprio botão.
+
 Quem tiver o link de controlo pode abrir **Câmara do LFS** no navegador e usar os
 [controlos da câmara de espectador](#109-câmara-de-espectador), incluindo as
 quatro vistas, as setas ↑ e ↓ para percorrer a classificação, **Ver**, **Auto** e
@@ -1871,7 +1894,10 @@ volta ao estado de visibilidade anterior.
 
 Em **Monitor** → **Camadas** → **Estilo**, escolha **Moderno** (predefinido),
 **Vintage** ou **Anos 90**. Os dois últimos alteram os grafismos e permitem
-desativar em separado **Tonalidade do vídeo** e **Monitor de época**. A moldura
+desativar em separado **Tonalidade do vídeo** e **Monitor de época**. A imagem
+aparece sempre dentro de um monitor. **Moderno** usa um ecrã plano que
+desaparece em ecrã inteiro. Com **Monitor de época** ativo, **Anos 90** mostra
+um monitor de estúdio e **Vintage** um televisor de madeira. A moldura
 respeita as proporções do jogo. As legendas são opcionais e mantêm-se na vista
 compacta e em diferido. O estilo não altera a resolução da captura nem a imagem
 no LFS.
@@ -1890,7 +1916,7 @@ sem memória temporária, pode ver o direto.
 *Repetição multijogador (MPR).* O link normal permite assistir sem interferir no
 LFS. Com [autorização de operador local](#partilhar-o-controlo-da-câmara), a
 linha temporal e a pausa atuam sobre a repetição aberta no LFS. O mesmo acontece
-a partir do separador **Câmara do LFS** do operador da sua rede local. Numa MPR
+a partir do painel **Câmara do LFS** do operador da sua rede local. Numa MPR
 não existe uma memória temporária independente de três minutos.
 
 Em **Monitor**, clique na indicação de tempo (↶) em **Ações**.
@@ -1965,15 +1991,14 @@ circuito e as **Ações** e volte a **Geral** para ver a classificação.
 
 - Nos dois modos, a seta de cada piloto selecionado assume a cor da respetiva
   ficha. A é azul elétrico, B é fúcsia, C é ciano e D é lilás. Em
-  **Engenheiro de pista**, o seu carro mantém-se a verde mesmo que esteja numa
-  ficha. Ao retirar um piloto da ficha, a seta recupera a cor habitual. As fichas
+  **Engenheiro de pista**, uma ficha nunca altera a cor do seu carro. Ao retirar um piloto da ficha, a seta recupera a cor habitual. As fichas
   não alteram o mapa do overlay.
-- Entre os pilotos sem ficha, o modo **Espectador** assinala P1 a dourado, P2 a
-  prateado azulado, P3 a bronze e os restantes a branco. Nos treinos e na
+- Entre os pilotos sem ficha, os três primeiros lugares de uma corrida são
+  dourado, prateado e bronze nos dois modos, mesmo que um deles seja o seu
+  carro. O modo **Espectador** mostra os restantes a branco. Nos treinos e na
   qualificação, só os pilotos com uma volta cronometrada podem receber as cores
-  do pódio. O modo **Engenheiro de pista** usa as
-  [cores relativas do overlay](#108-mapa-em-direto-e-cores) para os pilotos que
-  ficam fora da comparação.
+  do pódio. O modo **Engenheiro de pista** usa para os restantes as
+  [cores do overlay](#108-mapa-em-direto-e-cores).
 - Em corrida, os dois modos do Observador usam a mesma distância que a
   classificação. Se o líder tiver uma vantagem de pelo menos uma volta completa
   sobre um carro, a seta desse carro aparece apenas em contorno. Se faltar a
@@ -2491,6 +2516,21 @@ aplica as alterações de imediato e guarda as suas escolhas.
 O Observador adota o tema e o modo claro ou escuro do Studio sem que
 seja preciso recarregar a página. A imagem personalizada fica no Studio.
 Os mapas e o vídeo são apresentados sem filtros.
+
+Com **Tema personalizado** escolhe as suas próprias cores e tipos de letra.
+Em **Personalização → Tema**, selecione **Editar tema personalizado…**,
+escolha o tema de partida em **Baseado em** e defina o fundo, os painéis, a
+barra de menus, o destaque e as três cores do texto, além dos tipos de letra
+de títulos, texto e números. O Studio mostra cada alteração de imediato e
+avisa quando um texto fica com pouco contraste. As cores com significado,
+como as dos tempos mais rápidos ou mais lentos e dos avisos, mantêm o tom e
+só ajustam a luminosidade. **Recomeçar a partir deste tema** repõe as cores
+e os tipos de letra do tema escolhido. Com **Guardar ficheiro de tema…** e
+**Abrir ficheiro de tema…** pode partilhar um tema. O ficheiro contém apenas
+cores e nomes de tipos de letra. Os doze temas incluídos continuam
+disponíveis. Ao escolher um, ou ao alternar entre **Escuro** e **Claro**, o
+seu tema personalizado fica guardado para mais tarde. O Observador também
+adota o seu tema personalizado.
 
 Em **Imagem personalizada**, clique em **Escolher imagem…** para mostrar
 a sua imagem na barra de menus. Use um ficheiro PNG, JPG ou WebP com
