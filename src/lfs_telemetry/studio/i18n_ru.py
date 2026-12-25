@@ -277,6 +277,8 @@ RU: dict[str, str] = {
     "Voltage": "Высокое напряжение",
     "Dark mode": "Тёмный режим",
     "Light mode": "Светлый режим",
+    "Startup sound": "Звук при запуске",
+    "Button clicks": "Звук нажатия кнопок",
     "Custom image": "Своё изображение",
     "No image": "Без изображения",
     "Choose image…": "Выбрать изображение…",

@@ -50,6 +50,20 @@ def build_menu(qapp, monkeypatch):
     assert not dialogs
 
 
+def test_startup_sound_preference_survives_reopening_the_menu(build_menu, monkeypatch):
+    monkeypatch.setattr(ui.startup_sound, "winsound", object())
+
+    def choice():
+        return next(a for a in build_menu().actions() if a.text() == tr("Startup sound"))
+
+    sound = choice()
+    assert sound.isChecked()
+    sound.trigger()
+    assert not choice().isChecked()
+    choice().trigger()
+    assert ui.startup_sound.enabled()
+
+
 def _choose(menu, monkeypatch, path):
     monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(path), ""))
     menu._images.actions()[-1].trigger()

@@ -38,6 +38,17 @@ their respective licences.
 
 ## Material included in the distribution
 
+### Interface sounds
+
+The two recordings from Freesound are available under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+- Startup — [JosVtpMin.aif](https://freesound.org/people/Heigh-hoo/sounds/14828/)
+  by Heigh-hoo. A Minardi passing at Suzuka in 2003. The excerpt was
+  trimmed, faded and level-adjusted to match the logo animation.
+- Studio and Observer buttons — [Normal click](https://freesound.org/people/Breviceps/sounds/448086/)
+  by Breviceps. The playback level was adjusted for repeated use.
+
 ### Oxanium overlay font
 
 Copyright 2019 [The Oxanium Project Authors](https://github.com/sevmeyer/oxanium).

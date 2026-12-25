@@ -205,6 +205,7 @@ Internet. Depois de entrarem, veem o Observador no idioma do anfitrião.
 | <kbd>Ctrl</kbd>+<kbd>L</kbd> | Abrir a lista de voltas com o cursor no campo de pesquisa |
 | <kbd>Espaço</kbd> | Marcar ou desmarcar a volta atual com a lista ativa |
 | <kbd>Esc</kbd> | Fechar a lista flutuante |
+| <kbd>F11</kbd> | **Ver → Ecrã inteiro** · Alternar entre o ecrã inteiro e a vista anterior. <kbd>Esc</kbd> também permite sair do ecrã inteiro se nenhum menu, painel ou caixa de diálogo usar essa tecla. |
 | <kbd>F5</kbd> | **Ficheiro → Atualizar capturas** |
 | <kbd>Ctrl</kbd>+<kbd>Q</kbd> | **Ficheiro → Sair** |
 | <kbd>F1</kbd> | **Ajuda → Guia de canais…** |
@@ -2496,6 +2497,15 @@ a sua imagem na barra de menus. Use um ficheiro PNG, JPG ou WebP com
 até 8 MB e 25 megapíxeis. O Studio guarda uma cópia reduzida no perfil
 local. A imagem mantém-se quando muda de tema. Selecione **Sem imagem**
 para a ocultar ou **Live for Speed** para repor o logótipo original.
+
+No Windows, o Studio reproduz um som breve ao iniciar. Para o desativar,
+desmarque **Personalização → Som de arranque**.
+
+No Windows, ative **Personalização → Som dos botões** para ouvir um clique
+ao premir um botão ou escolher uma opção de menu no Studio. O Observador
+tem um controlo **Som dos botões** independente no cabeçalho, junto a
+**Ecrã inteiro**. Ambas as opções vêm desativadas. Cada navegador guarda
+a sua escolha.
 
 ### 14.4. Configurar LFS…
 

@@ -215,6 +215,7 @@ la langue de l’hôte.
 | <kbd>Ctrl</kbd>+<kbd>L</kbd> | Ouvrir la liste des tours et placer le curseur dans le champ de recherche |
 | <kbd>Espace</kbd> | Cocher ou décocher le tour courant lorsque la liste est active |
 | <kbd>Échap</kbd> | Fermer la liste flottante |
+| <kbd>F11</kbd> | **Affichage → Plein écran** · Passer du plein écran à la vue précédente et inversement. <kbd>Échap</kbd> permet aussi de quitter le plein écran si aucun menu, panneau ou dialogue n’utilise cette touche. |
 | <kbd>F5</kbd> | **Fichier → Actualiser les captures** |
 | <kbd>Ctrl</kbd>+<kbd>Q</kbd> | **Fichier → Quitter** |
 | <kbd>F1</kbd> | **Aide → Guide des canaux…** |
@@ -2615,6 +2616,14 @@ JPG ou WebP de 8 Mo et 25 mégapixels maximum. Studio enregistre une copie
 réduite dans votre profil local. L’image reste en place si vous changez
 de thème. Sélectionnez **Aucune image** pour la masquer ou **Live for Speed**
 pour rétablir le logo d’origine.
+
+Sous Windows, Studio joue un son bref au démarrage. Pour le désactiver,
+décochez **Personnalisation → Son au démarrage**.
+
+Sous Windows, activez **Personnalisation → Clic des boutons** pour entendre
+un clic sur les boutons et les menus de Studio. L’Observateur a son propre
+réglage **Clic des boutons** dans l’en-tête, à côté de **Plein écran**.
+Les deux options sont désactivées par défaut. Chaque navigateur mémorise son réglage.
 
 ### 14.4. Configurer LFS…
 

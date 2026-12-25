@@ -289,6 +289,8 @@ DE: dict[str, str] = {
     "Voltage": "Hochspannung",
     "Dark mode": "Dunkel",
     "Light mode": "Hell",
+    "Startup sound": "Startton",
+    "Button clicks": "Klickton",
     "Custom image": "Eigenes Bild",
     "No image": "Kein Bild",
     "Choose image…": "Bild auswählen…",

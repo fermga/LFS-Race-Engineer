@@ -191,6 +191,7 @@ connected, they see the dashboard in the host’s language.
 | <kbd>Ctrl</kbd>+<kbd>L</kbd> | Open the lap list and focus the search field |
 | <kbd>Space</kbd> | Toggle the current lap when the list has focus |
 | <kbd>Esc</kbd> | Close the floating list |
+| <kbd>F11</kbd> | **View → Full screen** · Switch between full screen and the previous window state. <kbd>Esc</kbd> also exits full screen if no menu, panel or dialog uses it. |
 | <kbd>F5</kbd> | **File → Refresh Captures** |
 | <kbd>Ctrl</kbd>+<kbd>Q</kbd> | **File → Quit** |
 | <kbd>F1</kbd> | **Help → Channel guide…** |
@@ -2377,6 +2378,14 @@ on the menu bar. Use a PNG, JPG or WebP up to 8 MB and 25 megapixels.
 Studio stores a small copy in your local profile. Changing the skin
 keeps the image. Select **No image** to hide it or **Live for Speed**
 to restore the default logo.
+
+On Windows, Studio plays a short sound at startup. To turn it off,
+clear **Personalization → Startup sound**.
+
+On Windows, turn on **Personalization → Button clicks** to hear a click
+when you press a button or choose a menu item in Studio. Observer has
+its own **Button clicks** switch in the header next to **Full screen**.
+Both options are off by default. Each browser remembers its own setting.
 
 ### 14.4. Configure LFS…
 

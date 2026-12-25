@@ -206,6 +206,7 @@ Gastgebers.
 | <kbd>Ctrl</kbd>+<kbd>L</kbd> | Rundenliste öffnen und Suchfeld aktivieren |
 | <kbd>Space</kbd> | Aktuelle Runde umschalten, wenn die Liste den Fokus hat |
 | <kbd>Esc</kbd> | Schwebende Liste schließen |
+| <kbd>F11</kbd> | **Ansicht → Vollbild** · Zwischen Vollbild und vorheriger Fensteransicht wechseln. <kbd>Esc</kbd> beendet den Vollbildmodus auch, wenn kein Menü, Panel oder Dialog die Taste verwendet. |
 | <kbd>F5</kbd> | **Datei → Aufnahmen aktualisieren** |
 | <kbd>Ctrl</kbd>+<kbd>Q</kbd> | **Datei → Beenden** |
 | <kbd>F1</kbd> | **Hilfe → Kanalübersicht…** |
@@ -2513,6 +2514,15 @@ höchstens 8 MB und 25 Megapixeln. Studio speichert eine verkleinerte Kopie
 in deinem lokalen Profil. Das Bild bleibt beim Wechsel des Designs erhalten.
 Mit **Kein Bild** blendest du es aus. Mit **Live for Speed** stellst du
 das ursprüngliche Logo wieder her.
+
+Unter Windows spielt Studio beim Start einen kurzen Ton ab.
+Du kannst ihn unter **Personalisierung → Startton** ausschalten.
+
+Unter Windows kannst du mit **Personalisierung → Klickton** einen Ton beim
+Anklicken von Schaltflächen und Menüeinträgen in Studio einschalten. Der
+Beobachter hat einen eigenen Schalter **Klickton** in der Kopfzeile neben
+**Vollbild**. Beide Optionen sind zunächst aus. Jeder Browser speichert
+seine Einstellung separat.
 
 ### 14.4. LFS konfigurieren…
 

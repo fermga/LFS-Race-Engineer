@@ -22,8 +22,8 @@ import json
 import logging
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QSettings, Qt
-from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtCore import QByteArray, QEvent, QSettings, Qt
+from PySide6.QtGui import QAction, QKeyEvent, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
     QDockWidget,
@@ -277,6 +277,30 @@ class MainWindow(QMainWindow):
     # Lifecycle
     # ------------------------------------------------------------------
 
+    def _set_full_screen(self, enabled: bool) -> None:
+        # Keep the maximized bit and normal geometry for the return trip.
+        state = self.windowState()
+        flag = Qt.WindowState.WindowFullScreen
+        self.setWindowState(state | flag if enabled else state & ~flag)
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.WindowStateChange and hasattr(self, "_full_screen"):
+            self._full_screen.setChecked(self.isFullScreen())
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        # Let menus, dialogs and the lap drawer handle Escape first.
+        if (
+            self.isFullScreen()
+            and event.key() == Qt.Key.Key_Escape
+            and event.modifiers() == Qt.KeyboardModifier.NoModifier
+            and not event.isAutoRepeat()
+        ):
+            self._set_full_screen(False)
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
     def start_lfs_link(self) -> None:
         """Start looking for LFS (the light of the capture bar).
 
@@ -390,6 +414,12 @@ class MainWindow(QMainWindow):
         file_menu.addAction(quit_act)
 
         view_menu = menubar.addMenu(tr("&View"))
+        self._full_screen = view_menu.addAction(tr("Full screen"))
+        self._full_screen.setCheckable(True)
+        self._full_screen.setShortcut(QKeySequence("F11"))
+        self._full_screen.setAutoRepeat(False)
+        self._full_screen.triggered.connect(self._set_full_screen)
+        view_menu.addSeparator()
         view_menu.addAction(self._lap_drawer.open_action)
         view_menu.addAction(self._captures_dock.toggleViewAction())
         view_menu.addAction(self._channels_dock.toggleViewAction())

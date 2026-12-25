@@ -212,6 +212,7 @@ che condivide la sessione.
 | <kbd>Ctrl</kbd>+<kbd>L</kbd> | Apri l’elenco dei giri e attiva il campo di ricerca |
 | <kbd>Spazio</kbd> | Seleziona o deseleziona il giro corrente quando l’elenco è attivo |
 | <kbd>Esc</kbd> | Chiudi l’elenco mobile |
+| <kbd>F11</kbd> | **Visualizza → Schermo intero** · Passa a schermo intero o torna alla vista precedente. Puoi uscire anche con <kbd>Esc</kbd> se nessun menu, pannello o finestra di dialogo usa il tasto. |
 | <kbd>F5</kbd> | **File → Aggiorna registrazioni** |
 | <kbd>Ctrl</kbd>+<kbd>Q</kbd> | **File → Esci** |
 | <kbd>F1</kbd> | **Aiuto → Guida ai canali…** |
@@ -2488,6 +2489,15 @@ o WebP di massimo 8 MB e 25 megapixel. Studio salva una copia ridotta
 nel profilo locale. L’immagine resta visibile quando cambi tema. Seleziona
 **Nessuna immagine** per nasconderla o **Live for Speed** per ripristinare
 il logo originale.
+
+Su Windows, Studio riproduce un breve suono all’avvio. Per disattivarlo,
+deseleziona **Personalizzazione → Suono di avvio**.
+
+Su Windows, attiva **Personalizzazione → Clic sui pulsanti** per sentire
+un clic quando premi un pulsante o scegli una voce di menu in Studio.
+L’Osservatore ha un comando **Clic sui pulsanti** indipendente nella barra
+in alto, accanto a **Schermo intero**. Entrambe le opzioni sono disattivate
+per impostazione predefinita. Ogni browser ricorda la propria scelta.
 
 ### 14.4. Configura LFS…
 

@@ -5,6 +5,13 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- Enable optional button clicks independently in Studio on Windows and
+  in each Observer browser. Both start muted. Clicks stay on the device.
+- Toggle Studio full screen with **View → Full screen** or F11. Press Esc
+  to return to the previous window size or maximized view.
+- Studio opens with a brief animation of the three-stripe logo. On Windows,
+  an F1 car passes with the animation. Click to skip both or
+  turn off **Personalization → Startup sound** for future launches.
 - Keep the selected **Pit limiter** panel visible. With the limiter off on
   track, it shows only its status and the configured speed limit. Switching
   it on or entering the pit lane adds speed, delta and overspeed warnings.

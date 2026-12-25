@@ -168,6 +168,8 @@ PT: dict[str, str] = {
     "Voltage": "Alta tensão",
     "Dark mode": "Escuro",
     "Light mode": "Claro",
+    "Startup sound": "Som de arranque",
+    "Button clicks": "Som dos botões",
     "Custom image": "Imagem personalizada",
     "No image": "Sem imagem",
     "Choose image…": "Escolher imagem…",

@@ -11,6 +11,7 @@
 *.webp binary
 *.ico binary
 *.ttf binary
+*.wav binary
 *.exe binary
 *.raf binary
 *.pth binary

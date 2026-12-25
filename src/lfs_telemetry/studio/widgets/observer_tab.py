@@ -154,6 +154,7 @@ def page_strings() -> dict[str, str]:
         "bc_fullscreen": tr("Full screen"),
         "bc_exit_fullscreen": tr("Exit full screen"),
         "observer_fullscreen": tr("Full screen for the entire Observer"),
+        "observer_clicks": tr("Button clicks"),
         "timing_all": tr("Show all timing columns"),
         "timing_auto": tr("Fit timing columns to the panel"),
         "observer_fullscreen_error": tr("The browser could not switch full screen mode."),

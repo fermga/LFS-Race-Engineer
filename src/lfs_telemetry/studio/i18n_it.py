@@ -276,6 +276,8 @@ IT: dict[str, str] = {
     "Voltage": "Alta tensione",
     "Dark mode": "Scuro",
     "Light mode": "Chiaro",
+    "Startup sound": "Suono di avvio",
+    "Button clicks": "Clic sui pulsanti",
     "Custom image": "Immagine personalizzata",
     "No image": "Nessuna immagine",
     "Choose image…": "Scegli immagine…",
