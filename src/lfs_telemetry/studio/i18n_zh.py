@@ -1569,7 +1569,10 @@ ZH: dict[str, str] = {
     "Crew Chief is open. It gets a copy of OutSim while a capture runs.": "Crew Chief 已打开。采集期间它会收到一份 OutSim 数据。",
     "Show its window": "显示其窗口",
     "Save and restart Crew Chief": "保存并重启 Crew Chief",
-    "Crew Chief is not installed on this PC. Install it from thecrewchief.org and Studio will open it when you start a capture.": "本机未安装 Crew Chief。请从 thecrewchief.org 安装，之后开始采集时 Studio 会自动打开它。",
+    "Get Crew Chief": "获取 Crew Chief",
+    "Choose CrewChiefV4.exe": "选择 CrewChiefV4.exe",
+    "Studio does not find Crew Chief on this PC. Download it or, if you already have it, choose its CrewChiefV4.exe.": "Studio 在本机找不到 Crew Chief。请获取它；如果已有，请选择其 CrewChiefV4.exe。",
+    "Choose the local CrewChiefV4.exe file.": "请选择本机的 CrewChiefV4.exe 文件。",
     (
         "Send a copy of OutSim to port {outsim} and of OutGauge to port {outgauge}, where "
         "SimHub listens. Do not let SimHub configure LFS: it would make LFS send to "

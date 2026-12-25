@@ -1962,7 +1962,10 @@ _ES: dict[str, str] = {
     "Crew Chief is open. It gets a copy of OutSim while a capture runs.": "Crew Chief está abierto. Recibe una copia de OutSim mientras hay una captura en marcha.",
     "Show its window": "Mostrar su ventana",
     "Save and restart Crew Chief": "Guardar y reiniciar Crew Chief",
-    "Crew Chief is not installed on this PC. Install it from thecrewchief.org and Studio will open it when you start a capture.": "Crew Chief no está instalado en este PC. Instálalo desde thecrewchief.org y Studio lo abrirá cuando empieces una captura.",
+    "Get Crew Chief": "Descargar Crew Chief",
+    "Choose CrewChiefV4.exe": "Elegir CrewChiefV4.exe",
+    "Studio does not find Crew Chief on this PC. Download it or, if you already have it, choose its CrewChiefV4.exe.": "Studio no encuentra Crew Chief en este PC. Descárgalo o, si ya lo tienes, elige su CrewChiefV4.exe.",
+    "Choose the local CrewChiefV4.exe file.": "Elige el archivo CrewChiefV4.exe de este equipo.",
     (
         "Send a copy of OutSim to port {outsim} and of OutGauge to port {outgauge}, where "
         "SimHub listens. Do not let SimHub configure LFS: it would make LFS send to "

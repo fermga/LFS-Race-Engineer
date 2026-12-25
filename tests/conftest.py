@@ -167,9 +167,9 @@ def _no_crew_chief_here(monkeypatch: pytest.MonkeyPatch):
     def refuse(exe: Path) -> None:
         raise AssertionError(f"a test tried to open {exe}")
 
-    monkeypatch.setattr(crew_chief, "find", lambda: None)
+    monkeypatch.setattr(crew_chief, "find", lambda _preferred="": None)
     monkeypatch.setattr(crew_chief, "_start", refuse)
-    monkeypatch.setattr(crew_chief, "launch", lambda *_a: SimpleNamespace(poll=lambda: None))
+    monkeypatch.setattr(crew_chief, "launch", lambda *_a, **_k: SimpleNamespace(poll=lambda: None))
     monkeypatch.setattr(crew_chief, "look", lambda: (False, 0))
     monkeypatch.setattr(crew_chief, "show", refuse)
     nowhere = Path(os.environ["LFS_RACE_ENGINEER_HOME"]) / "no Crew Chief"

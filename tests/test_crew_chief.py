@@ -17,7 +17,16 @@ from unittest.mock import Mock
 import pytest
 
 from lfs_telemetry.app import crew_chief, crew_chief_profile, replay_launch
-from lfs_telemetry.app.crew_chief import Result, _image, _start, find, launch, look, show
+from lfs_telemetry.app.crew_chief import (
+    Result,
+    _image,
+    _on_the_network,
+    _start,
+    find,
+    launch,
+    look,
+    show,
+)
 
 _READ, _VIEW_32, _VIEW_64 = 0x20019, 0x0200, 0x0100
 
@@ -78,6 +87,33 @@ def test_the_folder_its_installer_wrote_down_is_where_it_is(monkeypatch, install
     assert asked == ([_VIEW_32] if view == _VIEW_32 else [_VIEW_32, _VIEW_64])
 
 
+def test_a_copy_the_user_chose_goes_first_while_it_is_there(monkeypatch, installed, tmp_path):
+    asked = _registry(monkeypatch, {_VIEW_32: str(installed.parent)})
+    remote: list[Path] = []
+    monkeypatch.setattr(crew_chief, "_on_the_network", lambda exe: exe in remote)
+    copy = tmp_path / "another copy" / "crewchiefv4.EXE"
+    copy.parent.mkdir()
+    copy.touch()
+    assert find(str(copy)) == copy
+    assert not asked, "there is nothing to look up"
+
+    other = copy.with_name("notepad.exe")
+    other.touch()
+    monkeypatch.chdir(copy.parent)
+    for wrong in (other, copy.parent, copy.name, tmp_path / "gone" / copy.name):
+        assert find(str(wrong)) == installed, wrong
+    remote.append(copy)
+    assert find(str(copy)) == installed, "Studio would wait for a server"
+    copy.unlink()
+    assert find(str(copy)) == installed
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="asks Windows for the kind of drive")
+def test_a_share_is_on_the_network_and_the_disk_of_windows_is_not():
+    assert _on_the_network(Path(r"\\server\share\CrewChiefV4.exe"))
+    assert not _on_the_network(Path(os.environ["SYSTEMROOT"]) / "CrewChiefV4.exe")
+
+
 def test_no_installation_a_deleted_one_and_another_system_are_all_none(monkeypatch, installed):
     _registry(monkeypatch, {})
     assert find() is None
@@ -87,7 +123,7 @@ def test_no_installation_a_deleted_one_and_another_system_are_all_none(monkeypat
     _registry(monkeypatch, {_VIEW_32: "relative"})
     assert find() is None
     monkeypatch.setattr(crew_chief, "sys", SimpleNamespace(platform="linux"))
-    assert find() is None
+    assert find() is None and find(str(installed)) is None
 
 
 @pytest.mark.parametrize(
@@ -104,7 +140,7 @@ def test_it_is_started_only_when_it_is_known_to_be_closed(
 ):
     start = Mock()
     look = Mock(side_effect=running if isinstance(running, OSError) else [running])
-    monkeypatch.setattr(crew_chief, "find", lambda: installed)
+    monkeypatch.setattr(crew_chief, "find", lambda _preferred="": installed)
     monkeypatch.setattr(crew_chief, "_running", look)
     monkeypatch.setattr(crew_chief, "_start", start)
     assert crew_chief.open_for_lfs() is outcome
@@ -122,7 +158,7 @@ def test_it_opens_even_if_lfs_cannot_join_its_games_or_it_has_no_settings_yet(
     monkeypatch, installed, saved
 ):
     start = Mock()
-    monkeypatch.setattr(crew_chief, "find", lambda: installed)
+    monkeypatch.setattr(crew_chief, "find", lambda _preferred="": installed)
     monkeypatch.setattr(crew_chief, "_running", lambda image: False)
     monkeypatch.setattr(crew_chief, "_start", start)
     saved.write_text("broken", encoding="utf-8")
@@ -147,7 +183,7 @@ def program(monkeypatch, installed, saved):
         state.starts.append(crew_chief_profile.read(saved)["enable_spotter"])
         state.open = True
 
-    monkeypatch.setattr(crew_chief, "find", lambda: installed)
+    monkeypatch.setattr(crew_chief, "find", lambda _preferred="": installed)
     monkeypatch.setattr(crew_chief, "_running", lambda image: state.open)
     monkeypatch.setattr(crew_chief, "_start", start)
     monkeypatch.setattr(crew_chief.subprocess, "run", run)
@@ -201,7 +237,7 @@ def test_nothing_is_closed_when_it_is_not_known_to_be_open_or_there_is_no_profil
 def test_missing_and_a_start_that_fails_are_told_apart(monkeypatch, installed):
     assert crew_chief.open_for_lfs() is Result.MISSING
     assert crew_chief.main([]) == Result.MISSING
-    monkeypatch.setattr(crew_chief, "find", lambda: installed)
+    monkeypatch.setattr(crew_chief, "find", lambda _preferred="": installed)
     monkeypatch.setattr(crew_chief, "_running", lambda image: False)
     monkeypatch.setattr(crew_chief, "_start", Mock(side_effect=PermissionError("blocked")))
     assert crew_chief.open_for_lfs() is Result.FAILED
@@ -232,8 +268,38 @@ def test_the_helper_is_a_hidden_process_of_its_own(monkeypatch):
     applied = Mock(return_value=Result.SAVED)
     monkeypatch.setattr(crew_chief, "apply", applied)
     assert crew_chief.main(process.call_args.args[0][4:]) == Result.SAVED
-    applied.assert_called_once_with(changes)
+    applied.assert_called_once_with(changes, "")
     assert crew_chief.main(["--apply", "[1]"]) == Result.FAILED
+
+
+def test_the_helper_is_told_which_copy_the_user_chose(monkeypatch, installed):
+    process, opened, applied = Mock(), Mock(return_value=0), Mock(return_value=0)
+    monkeypatch.setattr(replay_launch.subprocess, "Popen", process)
+    monkeypatch.setattr(crew_chief, "open_for_lfs", opened)
+    monkeypatch.setattr(crew_chief, "apply", applied)
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    copy = str(installed)
+    launch(preferred=copy)
+    assert process.call_args.args[0][1:4] == ["--open-crew-chief", "--exe", copy]
+    crew_chief.main(process.call_args.args[0][2:])
+    opened.assert_called_once_with(copy)
+    launch({"use_metric": True}, preferred=copy)
+    crew_chief.main(process.call_args.args[0][2:])
+    applied.assert_called_once_with({"use_metric": True}, copy)
+
+
+def test_the_copy_the_user_chose_is_the_one_opened_and_closed(monkeypatch, installed, saved):
+    asked, start, close = Mock(return_value=installed), Mock(), Mock(return_value=True)
+    monkeypatch.setattr(crew_chief, "find", asked)
+    monkeypatch.setattr(crew_chief, "_start", start)
+    monkeypatch.setattr(crew_chief, "_close", close)
+    monkeypatch.setattr(crew_chief, "_running", lambda image: False)
+    assert crew_chief.open_for_lfs("chosen") is Result.OPENED
+    monkeypatch.setattr(crew_chief, "_running", lambda image: True)
+    assert crew_chief.apply({"enable_spotter": False}, "chosen") is Result.RESTARTED
+    assert [call.args for call in asked.call_args_list] == [("chosen",), ("chosen",)]
+    close.assert_called_once_with(installed)
+    assert [call.args for call in start.call_args_list] == [(installed,), (installed,)]
 
 
 def test_the_process_list_is_searched_for_the_program_asked_for(monkeypatch):

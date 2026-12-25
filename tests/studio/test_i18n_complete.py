@@ -213,6 +213,7 @@ _NOT_TRANSLATED = {
     "Description": "keyword of a PNG text chunk (studio/export.py), read by programs",
     "Software": "keyword of a PNG text chunk (studio/export.py), read by programs",
     "CESAV": "community name used as a Studio skin label in all languages",
+    "Crew Chief (CrewChiefV4.exe)": "filter of a file dialog: the names of a program and its file",
     "Oxanium": "font family",
     "Segoe UI": "font family",
     "openvr package not installed": (

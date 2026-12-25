@@ -1,6 +1,6 @@
 """The Crew Chief tab: whether it is open, and the settings most used with LFS.
 
-The tab is there while captures are shared with an installed Crew Chief. It
+The tab is there while captures are shared with a Crew Chief on this PC. It
 shows the settings of the profile Crew Chief opens with and saves only what
 the user changed (:mod:`lfs_telemetry.app.crew_chief_profile`). Crew Chief
 reads them when it opens: saving closes an open one and opens it again, and
@@ -120,6 +120,7 @@ class CrewChiefTab(QWidget):
     def __init__(self, runner: Any, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._runner = runner
+        self._exe = ""
         # The profile on show, as it was when read, and its settings.
         self._path: Path | None = None
         self._stamp: tuple[int, int] | None = None
@@ -355,6 +356,10 @@ class CrewChiefTab(QWidget):
     # Crew Chief itself
     # ------------------------------------------------------------------
 
+    def use(self, exe: Path) -> None:
+        """The program to open: the installed one or the copy the user chose."""
+        self._exe = str(exe)
+
     def _open_or_show(self) -> None:
         self._open, self._window = crew_chief.look()
         if self._window:
@@ -371,7 +376,7 @@ class CrewChiefTab(QWidget):
     def _run(self, changes: dict[str, bool | int] | None) -> bool:
         """Have the work done in a process of its own. The buttons wait until it ends."""
         try:
-            self._helper = crew_chief.launch(changes)
+            self._helper = crew_chief.launch(changes, preferred=self._exe)
         except OSError as exc:
             self._message.setText(tr("Start failed: {error}").format(error=exc))
             return False

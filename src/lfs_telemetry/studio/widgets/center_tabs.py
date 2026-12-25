@@ -12,6 +12,8 @@ Chief one has its shortcut only while captures are shared with it.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
@@ -157,17 +159,19 @@ class CenterTabs(QTabWidget):
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             self._modes.addButton(button, index)
             row.addWidget(button)
-        self.link_crew_chief(False)
+        self.link_crew_chief(None)
         self._modes.idClicked.connect(self._switch_mode)
         self.currentChanged.connect(self._sync_mode)
         self._sync_mode(self.currentIndex())
         theme.on_skin_change(self._refresh_icons)
 
-    def link_crew_chief(self, linked: bool) -> None:
-        """Offer the Crew Chief tab, or take it away and leave it if it is the one open."""
+    def link_crew_chief(self, exe: Path | None) -> None:
+        """Offer the tab of this Crew Chief. Without one, take it away and leave it if open."""
         index = self.indexOf(self.crew_chief)
-        self._modes.button(index).setVisible(linked)
-        if not linked and self.currentIndex() == index:
+        self._modes.button(index).setVisible(exe is not None)
+        if exe is not None:
+            self.crew_chief.use(exe)
+        elif self.currentIndex() == index:
             self._switch_mode(0)
 
     def _refresh_icons(self) -> None:

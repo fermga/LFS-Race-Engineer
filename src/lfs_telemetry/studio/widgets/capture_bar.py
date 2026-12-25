@@ -502,7 +502,7 @@ class CaptureBar(QWidget):
         if self._crew_chief is not None and self._crew_chief.poll() is None:
             return  # still at it since the last start
         try:
-            self._crew_chief = crew_chief.launch()
+            self._crew_chief = crew_chief.launch(preferred=self._settings.crew_chief_exe)
         except OSError as exc:
             self._crew_chief = None
             self._runner.note(crew_chief.log_line(exc))

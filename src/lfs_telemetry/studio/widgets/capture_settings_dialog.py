@@ -13,16 +13,20 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, Qt, QUrl
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
     QDialogButtonBox,
+    QFileDialog,
     QFormLayout,
     QFrame,
     QGroupBox,
+    QHBoxLayout,
     QLabel,
     QLineEdit,
+    QPushButton,
     QScrollArea,
     QSpinBox,
     QVBoxLayout,
@@ -48,6 +52,7 @@ KEY_OUTSIM_PORT = "capture/outsim_port"
 KEY_OUTGAUGE_PORT = "capture/outgauge_port"
 KEY_OVERLAY_ONLY = "capture/overlay_only"
 KEY_SHARE_CREW_CHIEF = "capture/share_crew_chief"
+KEY_CREW_CHIEF_EXE = "capture/crew_chief_exe"
 KEY_SHARE_SIMHUB = "capture/share_simhub"
 KEY_FORWARD_OUTSIM = "capture/forward_outsim"
 KEY_FORWARD_OUTGAUGE = "capture/forward_outgauge"
@@ -110,6 +115,8 @@ class CaptureSettings:
     #: listen on, and to the other addresses written out (``[HOST:]PORT``,
     #: separated by commas). Crew Chief is also opened with the capture.
     share_crew_chief: bool = False
+    #: The copy of Crew Chief the user chose. Empty, the installed one.
+    crew_chief_exe: str = ""
     share_simhub: bool = False
     forward_outsim: str = ""
     forward_outgauge: str = ""
@@ -182,6 +189,7 @@ class CaptureSettings:
             outgauge_port=_port(store.value(KEY_OUTGAUGE_PORT), OUTGAUGE_DEFAULT_PORT),
             overlay_only=settings_bool(store.value(KEY_OVERLAY_ONLY), False),
             share_crew_chief=settings_bool(store.value(KEY_SHARE_CREW_CHIEF), False),
+            crew_chief_exe=str(store.value(KEY_CREW_CHIEF_EXE, "") or "").strip(),
             share_simhub=settings_bool(store.value(KEY_SHARE_SIMHUB), False),
             forward_outsim=str(store.value(KEY_FORWARD_OUTSIM, "") or "").strip(),
             forward_outgauge=str(store.value(KEY_FORWARD_OUTGAUGE, "") or "").strip(),
@@ -196,6 +204,7 @@ class CaptureSettings:
         store.setValue(KEY_OUTGAUGE_PORT, int(self.outgauge_port))
         store.setValue(KEY_OVERLAY_ONLY, bool(self.overlay_only))
         store.setValue(KEY_SHARE_CREW_CHIEF, bool(self.share_crew_chief))
+        store.setValue(KEY_CREW_CHIEF_EXE, self.crew_chief_exe)
         store.setValue(KEY_SHARE_SIMHUB, bool(self.share_simhub))
         store.setValue(KEY_FORWARD_OUTSIM, self.forward_outsim)
         store.setValue(KEY_FORWARD_OUTGAUGE, self.forward_outgauge)
@@ -299,6 +308,24 @@ class CaptureSettingsDialog(QDialog):
                 "PC, no port or cfg.txt change is needed."
             )
         )
+        # Under its box while it is ticked: where it is, or the two ways to get there.
+        self._crew_chief_exe = settings.crew_chief_exe
+        self._crew_chief_path = QLineEdit(self)
+        self._crew_chief_path.setReadOnly(True)
+        self._get_crew_chief = QPushButton(tr("Get Crew Chief"), self)
+        self._get_crew_chief.clicked.connect(
+            lambda: QDesktopServices.openUrl(QUrl(crew_chief.DOWNLOAD))
+        )
+        self._choose_crew_chief = QPushButton(tr("Choose CrewChiefV4.exe"), self)
+        self._choose_crew_chief.clicked.connect(self._browse_crew_chief)
+        self._crew_chief_row = QWidget(self)
+        place = QHBoxLayout(self._crew_chief_row)
+        place.setContentsMargins(0, 0, 0, 0)
+        place.addStretch()
+        place.addWidget(self._crew_chief_path, 1)
+        for button in (self._get_crew_chief, self._choose_crew_chief):
+            button.setAutoDefault(False)
+            place.addWidget(button)
         self._share_simhub = QCheckBox(tr("SimHub"), self)
         self._share_simhub.setChecked(settings.share_simhub)
         self._share_simhub.setToolTip(
@@ -320,6 +347,7 @@ class CaptureSettingsDialog(QDialog):
         share_form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
         share_form.addRow(share_info)
         share_form.addRow("", self._share_crew_chief)
+        share_form.addRow(self._crew_chief_row)
         share_form.addRow("", self._share_simhub)
         share_form.addRow(tr("Also send OutSim to:"), self._forward_outsim)
         share_form.addRow(tr("Also send OutGauge to:"), self._forward_outgauge)
@@ -353,15 +381,58 @@ class CaptureSettingsDialog(QDialog):
         layout.addWidget(self._share_notice)
         layout.addWidget(buttons)
         self.resize(640, min(580, self.screen().availableGeometry().height() - 80))
+        if self._place_crew_chief() is None and settings.share_crew_chief:
+            self._explain_crew_chief(True)
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        # Back from the browser or from its installer: it may be here by now.
+        if (
+            event.type() == QEvent.Type.ActivationChange
+            and not self._get_crew_chief.isHidden()
+            and self._share_crew_chief.isChecked()
+            and crew_chief.find(self._crew_chief_exe) is not None
+        ):
+            self._explain_crew_chief(True)
+
+    def _place_crew_chief(self) -> Path | None:
+        """Show where Crew Chief is, or how to get it. Nothing while its box is clear."""
+        on = self._share_crew_chief.isChecked()
+        exe = crew_chief.find(self._crew_chief_exe) if on else None
+        self._crew_chief_row.setVisible(on)
+        self._crew_chief_path.setVisible(exe is not None)
+        self._crew_chief_path.setText(str(exe or ""))
+        self._crew_chief_path.setToolTip(self._crew_chief_path.text())
+        self._crew_chief_path.setCursorPosition(0)
+        self._get_crew_chief.setVisible(exe is None)
+        return exe
+
+    def _browse_crew_chief(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            tr("Choose CrewChiefV4.exe"),
+            self._crew_chief_path.text() or self._crew_chief_exe,
+            "Crew Chief (CrewChiefV4.exe)",
+        )
+        if not path:
+            return
+        chosen = Path(path)
+        if crew_chief.find(str(chosen)) != chosen:
+            self._share_notice.setText(tr("Choose the local CrewChiefV4.exe file."))
+            return
+        # Of the installed one there is nothing to note: it is found wherever it goes.
+        self._crew_chief_exe = "" if chosen == crew_chief.find() else str(chosen)
+        self._explain_crew_chief(True)
 
     def _explain_crew_chief(self, on: bool) -> None:
         """Say what will happen, or that there is no Crew Chief to open."""
+        exe = self._place_crew_chief()
         if not on:
             text = ""
-        elif crew_chief.find() is None:
+        elif exe is None:
             text = tr(
-                "Crew Chief is not installed on this PC. Install it from thecrewchief.org and "
-                "Studio will open it when you start a capture."
+                "Studio does not find Crew Chief on this PC. Download it or, if you already "
+                "have it, choose its CrewChiefV4.exe."
             )
         else:
             text = tr(
@@ -434,6 +505,7 @@ class CaptureSettingsDialog(QDialog):
             outgauge_port=int(self._outgauge_port.value()),
             overlay_only=self._overlay_only.isChecked(),
             share_crew_chief=self._share_crew_chief.isChecked(),
+            crew_chief_exe=self._crew_chief_exe,
             share_simhub=self._share_simhub.isChecked(),
             forward_outsim=self._forward_outsim.text().strip(),
             forward_outgauge=self._forward_outgauge.text().strip(),

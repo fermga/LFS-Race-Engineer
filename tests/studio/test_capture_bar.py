@@ -689,8 +689,8 @@ def helpers(monkeypatch):
     """The helper processes that were asked to open Crew Chief."""
     made: list[SimpleNamespace] = []
 
-    def launch() -> SimpleNamespace:
-        made.append(SimpleNamespace(code=None, poll=lambda: made[-1].code))
+    def launch(*, preferred: str) -> SimpleNamespace:
+        made.append(SimpleNamespace(code=None, preferred=preferred, poll=lambda: made[-1].code))
         return made[-1]
 
     monkeypatch.setattr(crew_chief, "launch", launch)
@@ -702,16 +702,16 @@ def helpers(monkeypatch):
     [
         (crew_chief.Result.OPENED, "opened with LFS chosen"),
         (crew_chief.Result.ALREADY_OPEN, "already open"),
-        (crew_chief.Result.MISSING, "not installed"),
+        (crew_chief.Result.MISSING, "not found on this PC"),
         (crew_chief.Result.FAILED, "could not be opened"),
         (1, "could not be opened (code=1)"),
     ],
 )
 def test_a_capture_shared_with_crew_chief_opens_it_and_says_how_it_went(bar, helpers, code, said):
-    bar.apply_settings(replace(bar.settings, share_crew_chief=True))
+    bar.apply_settings(replace(bar.settings, share_crew_chief=True, crew_chief_exe="chosen"))
     assert not helpers, "ticking the box opens nothing"
     _start(bar)
-    assert len(helpers) == 1 and bar.fake.running
+    assert len(helpers) == 1 and bar.fake.running and helpers[0].preferred == "chosen"
     assert bar.fake.started[-1]["forward_outsim"] == ["127.0.0.2:30000"]
     bar._poll()
     assert not bar.fake.log, "nothing to say yet"
@@ -748,7 +748,7 @@ def test_crew_chief_is_opened_once_and_never_without_a_capture_or_the_box(bar, h
 
 
 def test_a_helper_that_cannot_start_leaves_the_capture_running(bar, monkeypatch):
-    def broken():
+    def broken(**_asked):
         raise OSError("blocked")
 
     monkeypatch.setattr(crew_chief, "launch", broken)

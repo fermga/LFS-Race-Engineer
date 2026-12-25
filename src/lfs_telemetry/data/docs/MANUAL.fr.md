@@ -888,11 +888,14 @@ aux autres applications. La retransmission fonctionne aussi en mode overlay seul
 | **SimHub** | envoie une copie d’OutSim au port 63393 et d’OutGauge au port 63392, où écoute SimHub |
 | **Envoyer aussi OutSim à :**, **Envoyer aussi OutGauge à :** | un port (`4445`), ou un hôte et un port pour un autre ordinateur (`192.168.1.20:30000`). Séparez les destinations par des virgules. |
 
-Pour utiliser Crew Chief, installez-le depuis
-[thecrewchief.org](https://thecrewchief.org/), cochez sa case et lancez une
-capture. Studio l’ouvre avec LFS sélectionné. Quand LFS tourne sur ce PC, il n’y
-a rien à changer dans `cfg.txt` car la capture et Crew Chief partagent le
-port 30000. Si Crew Chief est déjà ouvert, Studio le laisse tel quel.
+Crew Chief est un programme distinct, avec son propre installateur. Cochez sa
+case et lancez une capture : Studio l’ouvre avec LFS sélectionné. Si Studio ne
+le trouve pas sur ce PC, **Télécharger Crew Chief** récupère l’installateur
+depuis [thecrewchief.org](https://thecrewchief.org/) et **Choisir
+CrewChiefV4.exe** permet d’indiquer une copie que vous avez déjà. Quand LFS
+tourne sur ce PC, il n’y a rien à changer dans `cfg.txt` car la capture et Crew
+Chief partagent le port 30000. Si Crew Chief est déjà ouvert, Studio le laisse
+tel quel.
 
 Si un autre programme a besoin d’un port de la capture, ou si LFS tourne sur un
 autre PC, Studio propose un port libre en commençant à 30002 pour OutSim ou

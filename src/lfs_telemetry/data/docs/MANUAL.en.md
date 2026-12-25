@@ -828,11 +828,13 @@ the other applications. Overlay-only mode also supports forwarding.
 | **SimHub** | sends a copy of OutSim to port 63393 and of OutGauge to port 63392, where SimHub listens |
 | **Also send OutSim to:**, **Also send OutGauge to:** | A port (`4445`), or a host and a port for another computer (`192.168.1.20:30000`), separated by commas |
 
-To use Crew Chief, install it from
-[thecrewchief.org](https://thecrewchief.org/), tick its box and start a capture.
-Studio opens it with LFS chosen. While LFS runs on this PC there is nothing to
-change in `cfg.txt`: the capture and Crew Chief share port 30000. An open Crew
-Chief is left as it is.
+Crew Chief is a separate program with its own installer. Tick its box and start
+a capture: Studio opens it with LFS chosen. If Studio does not find it on this
+PC, **Get Crew Chief** downloads the installer from
+[thecrewchief.org](https://thecrewchief.org/) and **Choose CrewChiefV4.exe**
+lets you point to a copy you already have. While LFS runs on this PC there is
+nothing to change in `cfg.txt`: the capture and Crew Chief share port 30000. An
+open Crew Chief is left as it is.
 
 If another program needs a port of the capture, or LFS runs on another PC,
 Studio proposes a free port, starting at 30002 for OutSim or 30003 for

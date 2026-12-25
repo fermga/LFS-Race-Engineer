@@ -882,9 +882,12 @@ gönderin. Yalnızca overlay modu da iletmeyi destekler.
 | **SimHub** | OutSim verisinin bir kopyasını 63393, OutGauge verisinin bir kopyasını 63392 numaralı porta gönderir; SimHub bu portları dinler |
 | **OutSim verisini şuraya da gönder:**, **OutGauge verisini şuraya da gönder:** | Bir port (`4445`) veya başka bir bilgisayar için bir ana bilgisayar ve bir port (`192.168.1.20:30000`); birden fazlası virgülle ayrılır |
 
-Crew Chief’i kullanmak için onu [thecrewchief.org](https://thecrewchief.org/)
-adresinden yükleyin, kutusunu işaretleyin ve bir kayıt başlatın. Studio onu LFS
-seçili olarak açar. LFS bu bilgisayarda çalışırken `cfg.txt` dosyasında
+Crew Chief, kendi yükleyicisi olan ayrı bir programdır. Kutusunu işaretleyip bir
+kayıt başlatın: Studio onu LFS seçili olarak açar. Studio onu bu bilgisayarda
+bulamazsa **Crew Chief’i indir** yükleyiciyi
+[thecrewchief.org](https://thecrewchief.org/) adresinden indirir,
+**CrewChiefV4.exe dosyasını seç** ise zaten sahip olduğunuz bir kopyayı
+göstermenizi sağlar. LFS bu bilgisayarda çalışırken `cfg.txt` dosyasında
 değişiklik gerekmez, çünkü kayıt ve Crew Chief 30000 numaralı portu birlikte
 kullanır. Crew Chief zaten açıksa Studio onu olduğu gibi bırakır.
 

@@ -324,9 +324,10 @@ class MainWindow(QMainWindow):
         self._sync_crew_chief()
 
     def _sync_crew_chief(self) -> None:
-        """Its tab is there while captures are shared with a Crew Chief that is installed."""
-        shared = self._capture.settings.share_crew_chief
-        self._center.link_crew_chief(shared and crew_chief.find() is not None)
+        """Its tab is there while captures are shared with a Crew Chief that is on this PC."""
+        settings = self._capture.settings
+        exe = crew_chief.find(settings.crew_chief_exe) if settings.share_crew_chief else None
+        self._center.link_crew_chief(exe)
 
     def _on_log_dock_visibility(self, visible: bool) -> None:
         # Qt (seen with 6.12) leaves behind the tab bar it first made for a

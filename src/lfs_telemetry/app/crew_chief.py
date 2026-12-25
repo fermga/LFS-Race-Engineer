@@ -2,10 +2,11 @@
 
 Crew Chief is a program of its own, with its own installer, voice and
 settings (https://thecrewchief.org). Studio does not ship it. It looks up the
-installation, leaves an open Crew Chief alone and otherwise starts it with
-Live for Speed chosen. The user can also change its basic settings from
-Studio (:mod:`.crew_chief_profile`). Crew Chief reads them when it opens, so
-an open one is asked to close first and is opened again.
+installation, or uses the copy the user points to, leaves an open Crew Chief
+alone and otherwise starts it with Live for Speed chosen. The user can also
+change its basic settings from Studio (:mod:`.crew_chief_profile`). Crew
+Chief reads them when it opens, so an open one is asked to close first and is
+opened again.
 
 The windowed launcher dispatches ``--open-crew-chief`` before importing Qt.
 A short process of its own does the work: listing the processes can take a
@@ -26,6 +27,9 @@ from pathlib import Path
 
 from . import crew_chief_profile as profile
 from .replay_launch import _child_environment, _running, hidden_studio
+
+#: Its installer, at the address its own updater takes it from.
+DOWNLOAD = "https://thecrewchief.org/downloads.php"
 
 _IMAGE = "CrewChiefV4.exe"
 #: Where its installer writes the folder of the program.
@@ -56,10 +60,30 @@ class Result(IntEnum):
     RESTARTED = 8
 
 
-def find() -> Path | None:
-    """The installed program, or ``None``."""
+def _on_the_network(exe: Path) -> bool:
+    if sys.platform != "win32" or exe.drive.startswith("\\\\"):
+        return True
+    import ctypes
+
+    return ctypes.WinDLL("kernel32").GetDriveTypeW(exe.anchor) == 4  # DRIVE_REMOTE
+
+
+def find(preferred: str = "") -> Path | None:
+    """The copy the user chose while it is there, else the installed one, or ``None``.
+
+    Studio asks from the thread of its window. A copy on the network does not
+    count: a server that does not answer would hold it.
+    """
     if sys.platform != "win32":
         return None
+    exe = Path(preferred)
+    if (
+        exe.name.lower() == _IMAGE.lower()
+        and exe.is_absolute()
+        and not _on_the_network(exe)
+        and exe.is_file()
+    ):
+        return exe
     import winreg
 
     # The installer is a 32-bit one. Look in the other view too, for the day it is not.
@@ -89,9 +113,9 @@ def _start(exe: Path) -> None:
     )
 
 
-def open_for_lfs() -> Result:
+def open_for_lfs(preferred: str = "") -> Result:
     """Open Crew Chief for LFS unless it is open already, for whatever game."""
-    exe = find()
+    exe = find(preferred)
     if exe is None:
         return Result.MISSING
     try:
@@ -130,9 +154,9 @@ def _close(exe: Path) -> bool:
     return True
 
 
-def apply(changes: Mapping[str, bool | int]) -> Result:
+def apply(changes: Mapping[str, bool | int], preferred: str = "") -> Result:
     """Save settings in the active profile. An open Crew Chief is closed and opened again."""
-    exe, saved = find(), profile.active()
+    exe, saved = find(preferred), profile.active()
     if exe is None or saved is None:
         return Result.MISSING
     try:
@@ -236,12 +260,16 @@ def show(window: int) -> None:
     user.SetForegroundWindow(window)
 
 
-def launch(changes: Mapping[str, bool | int] | None = None) -> subprocess.Popen[bytes]:
+def launch(
+    changes: Mapping[str, bool | int] | None = None, *, preferred: str = ""
+) -> subprocess.Popen[bytes]:
     """Open Crew Chief, or save ``changes``, in a process of its own and without waiting.
 
     Its exit code is a :class:`Result`.
     """
-    extra = [] if changes is None else ["--apply", json.dumps(changes)]
+    extra = ["--exe", preferred] if preferred else []
+    if changes is not None:
+        extra += ["--apply", json.dumps(changes)]
     return hidden_studio("--open-crew-chief", *extra)
 
 
@@ -251,7 +279,7 @@ def log_line(outcome: int | OSError) -> str:
         Result.OPENED: "opened with LFS chosen",
         Result.FIRST_TIME: "opened for the first time: the next time it opens with LFS chosen",
         Result.ALREADY_OPEN: "already open: left as it is",
-        Result.MISSING: "not installed on this PC",
+        Result.MISSING: "not found on this PC",
     }
     if isinstance(outcome, OSError):
         return f"[crew chief] could not be opened: {outcome}"
@@ -260,8 +288,9 @@ def log_line(outcome: int | OSError) -> str:
 
 def main(args: Sequence[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--exe", default="", metavar="PATH")
     parser.add_argument("--apply", type=json.loads, metavar="JSON")
-    changes = parser.parse_args(args).apply
-    if changes is None:
-        return open_for_lfs()
-    return apply(changes) if isinstance(changes, dict) else Result.FAILED
+    asked = parser.parse_args(args)
+    if asked.apply is None:
+        return open_for_lfs(asked.exe)
+    return apply(asked.apply, asked.exe) if isinstance(asked.apply, dict) else Result.FAILED

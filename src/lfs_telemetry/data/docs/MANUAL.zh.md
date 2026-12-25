@@ -438,7 +438,7 @@ Studio、叠加层、观察台仪表板和两个帮助窗口都使用此语言�
 | **SimHub** | 将 OutSim 副本发往端口 63393，OutGauge 副本发往端口 63392，供 SimHub 接收 |
 | **同时将 OutSim 发送到:**、**同时将 OutGauge 发送到:** | 输入端口号（`4445`），或另一台电脑的主机地址和端口（`192.168.1.20:30000`）。多项用英文逗号分隔 |
 
-要使用 Crew Chief，请从 [thecrewchief.org](https://thecrewchief.org/) 安装，勾选对应选项并开始采集。Studio 会打开它并选定 LFS。LFS 在本机运行时，无需修改 `cfg.txt`，采集与 Crew Chief 可共用端口 30000。如果 Crew Chief 已打开，则保持原样。
+Crew Chief 是一款独立程序，有自己的安装程序。勾选对应选项并开始采集，Studio 就会打开它并选定 LFS。如果 Studio 在本机找不到它，**获取 Crew Chief** 会从 [thecrewchief.org](https://thecrewchief.org/) 下载安装程序，**选择 CrewChiefV4.exe** 可指定你已有的副本。LFS 在本机运行时，无需修改 `cfg.txt`，采集与 Crew Chief 可共用端口 30000。如果 Crew Chief 已打开，则保持原样。
 
 如果其他程序需要占用采集端口，或 LFS 在另一台电脑上运行，Studio 会推荐空闲端口，OutSim 从 30002 开始查找，OutGauge 从 30003 开始。保存设置。关闭 LFS，使用新数值重复第 2.1 节。新配置行可能是 `OutSim Port 30002`。
 

@@ -57,10 +57,11 @@ def _write(path: Path, settings: dict) -> None:
 @pytest.fixture
 def program(monkeypatch):
     """Crew Chief, and the process that opens it or saves its settings."""
-    state = SimpleNamespace(seen=(False, 0), code=None, asked=[], shown=[])
+    state = SimpleNamespace(seen=(False, 0), code=None, asked=[], copies=[], shown=[])
 
-    def launch(changes=None):
+    def launch(changes=None, *, preferred=""):
         state.asked.append(changes)
+        state.copies.append(preferred)
         state.code = None
         return SimpleNamespace(poll=lambda: state.code)
 
@@ -205,7 +206,7 @@ def test_it_is_opened_or_brought_to_the_front(tab, program):
 
 
 def test_a_process_that_does_not_start_is_told(tab, monkeypatch):
-    def fail(changes=None):
+    def fail(changes=None, *, preferred=""):
         raise OSError("blocked")
 
     monkeypatch.setattr(crew_chief, "launch", fail)
@@ -285,23 +286,26 @@ def test_the_cards_stack_when_there_is_no_room_for_two_columns(qapp, tab):
     assert first.mapTo(tab, QPoint()).x() == second.mapTo(tab, QPoint()).x()
 
 
-def test_the_tab_is_offered_only_while_it_is_shared_and_installed(
+def test_the_tab_is_offered_only_while_it_is_shared_and_found(
     qapp, tmp_path, monkeypatch, saved, program
 ):
-    CaptureSettings(share_crew_chief=True).save()
+    exe = tmp_path / "CrewChiefV4.exe"
+    CaptureSettings(share_crew_chief=True, crew_chief_exe="chosen").save()
     window = MainWindow(tmp_path)
     try:
         window.show()
         tabs = window._center
         button = tabs._modes.button(tabs.indexOf(tabs.crew_chief))
-        assert button.isHidden(), "it is not installed"
+        assert button.isHidden(), "it is not on this PC"
         # Installed while Studio was behind: seen as soon as the user is back.
-        monkeypatch.setattr(crew_chief, "find", lambda: tmp_path / "CrewChiefV4.exe")
+        monkeypatch.setattr(crew_chief, "find", {"chosen": exe, "": exe}.get)
         qapp.sendEvent(window, QEvent(QEvent.Type.ActivationChange))
         assert button.isVisible()
         button.click()
         assert tabs.currentWidget() is tabs.crew_chief and tabs.crew_chief.isVisible()
         assert tabs.tabBar().isHidden()
+        tabs.crew_chief._show.click()
+        assert program.copies == [str(exe)], "the copy that was found is the one opened"
         # No longer shared: the tab goes, and Studio with it to the analysis.
         window._capture.apply_settings(CaptureSettings())
         assert button.isHidden() and tabs.currentIndex() == 0

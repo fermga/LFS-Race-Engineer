@@ -865,9 +865,11 @@ funciona no modo só de overlay.
 | **SimHub** | Envia uma cópia do OutSim para a porta 63393 e do OutGauge para a porta 63392, usadas pelo SimHub. |
 | **Enviar também o OutSim para**, **Enviar também o OutGauge para** | Indique uma porta (`4445`) ou o endereço e a porta de outro computador (`192.168.1.20:30000`). Separe vários destinos por vírgulas. |
 
-Para usar o Crew Chief, instale-o a partir de
-[thecrewchief.org](https://thecrewchief.org/), assinale a respetiva caixa e
-inicie uma captura. O Studio abre-o com o LFS selecionado. Com o LFS neste PC,
+O Crew Chief é um programa à parte, com o seu próprio instalador. Assinale a
+respetiva caixa e inicie uma captura: o Studio abre-o com o LFS selecionado. Se
+o Studio não o encontrar neste PC, **Obter o Crew Chief** descarrega o
+instalador de [thecrewchief.org](https://thecrewchief.org/) e **Escolher
+CrewChiefV4.exe** permite indicar uma cópia que já tenha. Com o LFS neste PC,
 não há nada a alterar no `cfg.txt`, porque a captura e o Crew Chief partilham a
 porta 30000. Se o Crew Chief já estiver aberto, o Studio deixa-o como está.
 

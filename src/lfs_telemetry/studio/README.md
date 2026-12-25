@@ -163,9 +163,11 @@ Markdown files in `lfs_telemetry/data/docs`) and
 worker thread behind a progress dialog).
 
 With the *Crew Chief* box of *Capture settings…* ticked, each capture
-started from the bar runs `app.crew_chief` in a helper process. It finds
-the installation through the registry, leaves an open Crew Chief alone and
-otherwise starts it with `-game LFS`. The capture log says how it went.
+started from the bar runs `app.crew_chief` in a helper process. It uses the
+copy chosen in that dialog or finds the installation through the registry,
+leaves an open Crew Chief alone and otherwise starts it with `-game LFS`.
+The capture log says how it went. Crew Chief is not shipped with Studio:
+the dialog opens the address its own updater downloads the installer from.
 The copy of OutSim goes to `127.0.0.2:30000`: Crew Chief listens on every
 address of that port and the capture on `127.0.0.1` alone, and Windows lets
 both have it. With LFS on another PC the capture needs every address, so it

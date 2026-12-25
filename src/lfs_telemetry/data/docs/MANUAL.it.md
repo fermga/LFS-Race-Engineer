@@ -866,11 +866,14 @@ alle altre applicazioni. L’inoltro funziona anche in modalità Solo overlay.
 | **SimHub** | Invia una copia di OutSim alla porta 63393 e di OutGauge alla porta 63392 su cui è in ascolto SimHub |
 | **Invia OutSim anche a:**, **Invia OutGauge anche a:** | Una porta (`4445`) oppure un host e una porta per un altro computer (`192.168.1.20:30000`). Separa le voci con virgole |
 
-Per usare Crew Chief, installalo da
-[thecrewchief.org](https://thecrewchief.org/), spunta la sua casella e avvia una
-registrazione. Studio lo apre con LFS selezionato. Con LFS su questo PC non c’è
-nulla da cambiare in `cfg.txt`, perché la registrazione e Crew Chief condividono
-la porta 30000. Se Crew Chief è già aperto, Studio lo lascia com’è.
+Crew Chief è un programma a parte, con il proprio programma di installazione.
+Spunta la sua casella e avvia una registrazione: Studio lo apre con LFS
+selezionato. Se Studio non lo trova su questo PC, **Scarica Crew Chief** preleva
+il programma di installazione da [thecrewchief.org](https://thecrewchief.org/) e
+**Scegli CrewChiefV4.exe** ti permette di indicare una copia che hai già. Con
+LFS su questo PC non c’è nulla da cambiare in `cfg.txt`, perché la registrazione
+e Crew Chief condividono la porta 30000. Se Crew Chief è già aperto, Studio lo
+lascia com’è.
 
 Se un altro programma ha bisogno di una porta della registrazione, o se LFS è
 su un altro PC, Studio propone una porta libera a partire da 30002 per OutSim o
