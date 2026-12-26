@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -56,6 +58,16 @@ def test_theme_catalogue_has_paired_modes_and_legible_values():
         ):
             ratio = luminance(foreground) / luminance(background)
             assert max(ratio, 1 / ratio) >= 4.5, (pair, foreground, background)
+
+
+def test_the_text_colour_of_active_buttons_is_only_used_on_their_background():
+    """``@hit`` is made for ``@active``: on a panel of a dark skin it cannot be read."""
+    package = Path(theme.__file__).parent
+    for path in package.rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                for rule in re.split("[{}]", node.value):
+                    assert "@hit" not in rule or "@active" in rule, f"{path.name}: {rule.strip()}"
 
 
 def test_unknown_skin_falls_back_without_resetting_light_mode(monkeypatch):
