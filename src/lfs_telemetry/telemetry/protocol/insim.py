@@ -49,7 +49,6 @@ from ..constants import INSIM_DEFAULT_PORT, SPEED_MS_TO_KMH, timed_ms
 from .packets import (
     CCI_BLUE,
     CCI_LAG,
-    CCI_LAST,
     CCI_OOB,
     CCI_RETIRED,
     CCI_YELLOW,
@@ -221,6 +220,9 @@ _EVENT_LOG_MAX = 2048
 _EVENT_QUEUE_MAX = 2048
 # A car missing from IS_MCI for this long has left the track.
 _MCI_STALE_S = 2.0
+# A car slower than this (m/s) is still in its place on the grid. LFS drops the
+# cars onto the road when a race starts, and they read about 1 m/s.
+_GRID_SPEED_MS = 3.0
 _INCIDENT_HOLD_S = 5.0
 _REPAIRED_HOLD_S = 6.0
 # With nothing received for this long the connection is taken for dead even
@@ -482,7 +484,7 @@ class RaceContext:
     # Stint pace is reset independently of session bests and recorded laps.
     _pace: dict[int, _LapPace] = field(default_factory=lambda: defaultdict(_LapPace), init=False)
     _checkpoints: dict[int, _Checkpoints] = field(default_factory=dict, init=False)
-    # A spontaneous race start arms exactly one stationary grid observation.
+    # A spontaneous race start arms one reading of the grid, before it moves.
     # An answer to TINY_RST halfway through a race can never provide a grid.
     _pending_grid_size: int = field(default=0, init=False)
     grid_positions: dict[int, int] = field(default_factory=dict, init=False)
@@ -1309,24 +1311,25 @@ class RaceContext:
         self.grid_positions.clear()
 
     def _read_grid(self, cars: list[CompCar]) -> None:
-        """Only trust a complete, stationary first field after a race start."""
+        """Take the places of the whole field while it is still on the grid.
+
+        LFS says place 0 for every car during the first second, and tells a
+        large field in several packets. So this waits for all the places,
+        but only until the first car moves off.
+        """
+        if any(car.lap != 1 or car.speed_ms > _GRID_SPEED_MS for car in cars):
+            self._pending_grid_size = 0
+            return
         size = self._pending_grid_size
-        # An MCI set can span several packets. Never wait for moving cars
-        # to stop again or complete a partial field from a later set.
-        if any(
-            car.lap != 1
-            or car.speed_ms != 0
-            or car.info & (CCI_LAG | CCI_OOB | CCI_RETIRED)
+        if {car.position for car in cars} != set(range(1, size + 1)) or len(cars) != size:
+            return
+        if not any(
+            car.info & (CCI_LAG | CCI_OOB | CCI_RETIRED)
             or not car.player_id
             or self.pit_lane.get(car.player_id)
             for car in cars
         ):
             self._pending_grid_size = 0
-            return
-        if len(cars) < size and not any(car.info & CCI_LAST for car in cars):
-            return
-        self._pending_grid_size = 0
-        if len(cars) == size and {car.position for car in cars} == set(range(1, size + 1)):
             self.grid_positions = {car.player_id: car.position for car in cars}
 
     def _on_mci(self, packet: InSimMCI) -> None:

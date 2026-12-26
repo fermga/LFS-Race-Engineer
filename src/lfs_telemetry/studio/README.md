@@ -612,8 +612,8 @@ The Observer tab connects the following components that run without Qt.
 
 - `lfs_telemetry.telemetry.observer_feed` builds `observer_state` from the
   snapshot, recent changes of position (`PlaceWatch`), race gap
-  trends (`GapWatch`) and short wheel alerts (`TyreWatch`). A complete
-  stationary starting grid supplies `grid_pos` for the net place change.
+  trends (`GapWatch`) and short wheel alerts (`TyreWatch`). The starting
+  grid, read before it moves off, supplies `grid_pos` for the net place change.
   The latest race `checkpoint` carries the lap, split number (zero for
   the finish) and elapsed time in milliseconds. Both fields are nullable.
 - `telemetry.observer_battles.BattleWatch` ranks the sustained battles for

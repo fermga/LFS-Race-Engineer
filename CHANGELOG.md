@@ -13,6 +13,9 @@ versioning; dates are UTC.
   fall as you get near.
 - Race gaps no longer read 0.0 or a lap down for a couple of seconds as cars
   cross the finish line, nor 0.0 to the leader just after a standing start.
+- The standings of Observer show the places gained or lost since the start.
+  That number stayed blank, because LFS only numbers the cars a second after
+  placing them on the grid.
 - Laps now arrange themselves. Studio saves each one as soon as it ends, in the
   folder of its circuit, its car and the start of its stint, such as
   `BL1\XFG\2026-12-26 10-15-30`. Laps imported from a RAF file go by circuit
