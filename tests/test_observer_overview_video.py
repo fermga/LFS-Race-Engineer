@@ -198,6 +198,16 @@ for(const [view,granted] of [["overview",false],["map",false],["overview",true]]
   assert.ok(classes.has("bc-mini") && !classes.has("bc-controls") && v.active);
   assert.equal(joins,1);
 }
+// Camera controls floating over the page stay on show when the picture grows, in place of
+// the standings. The button of the standings brings those back, and the page keeps its panel.
+workspace.dataset.director="open";
+$("bc-enlarge").onclick();
+assert.ok(workspace.dataset.view === "broadcast" && classes.has("bc-controls"));
+$("bc-board").onclick();
+assert.ok(!classes.has("bc-controls") && workspace.dataset.director === "open");
+$("bc-enlarge").onclick();
+assert.ok(workspace.dataset.view === "overview" && !classes.has("bc-controls"));
+delete workspace.dataset.director;
 // If the camera grant is withdrawn in the Monitor, its button goes and the page returns as before.
 $("bc-enlarge").onclick();
 remoteCameraGrant=false;

@@ -79,6 +79,10 @@ LOG = logging.getLogger(__name__)
 KEY_SERVE = "observer/serve"
 KEY_LAN = "observer/lan"
 
+# What the camera controls need of each car. With the entry and the handover
+# the page knows the driver of the timing, whose number LFS can give to another.
+_CAMERA_ROW = ("plid", "entry_id", "handover", "name", "name_runs", "pos", "speed_kmh")
+
 
 @dataclass(slots=True)
 class _ReplayFocus:
@@ -1838,7 +1842,7 @@ class ObserverTab(QWidget):
                 self._operator_cut = True
 
         rows = [
-            {k: row[k] for k in ("plid", "name", "pos", "speed_kmh", "name_runs") if k in row}
+            {k: row[k] for k in _CAMERA_ROW if k in row}
             for row in state["rows"]
             if not self._seeking and visible_driver(row)
         ]
