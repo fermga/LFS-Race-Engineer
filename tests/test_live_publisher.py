@@ -991,6 +991,13 @@ def test_whole_laps_are_measured_against_the_viewed_car_in_both_directions():
     assert all(r["laps_vs_view"] is None for r in _standings(ctx, None).values())
 
 
+def test_a_car_a_lap_down_is_told_in_laps_though_the_next_one_is_not() -> None:
+    rows = _standings(_race((1, 1, 50, 6), (2, 2, 0, 6), (3, 3, 45, 5)), None)
+    assert rows[2]["gap_to_leader_s"] == 500.0 / SPEED_MS
+    assert rows[3]["interval_s"] == 550.0 / SPEED_MS
+    assert (rows[3]["laps_down"], rows[3]["gap_to_leader_s"]) == (1, None)
+
+
 def test_a_car_between_the_finish_node_and_the_timing_line_is_not_a_lap_down() -> None:
     """ERR-22: for an update or two it has the start of the ruler and the old lap.
 
@@ -1035,6 +1042,108 @@ def test_the_car_behind_the_leader_keeps_its_gap_while_the_leader_crosses() -> N
     assert crossing[2]["interval_s"] == 50.0 / SPEED_MS
 
 
+def test_a_car_whose_lap_is_counted_before_the_finish_node_keeps_its_gap() -> None:
+    """In a multiplayer race LFS can count the lap some metres before the node.
+
+    The second car had raced a whole lap more for a moment, and 100 m further
+    on it was still credited one: two seconds with no gap to the leader.
+    """
+    seam = FinishLineSeam()
+    _standings(_race((1, 1, 27, 4), (2, 2, 97, 3)), seam)
+    for node, lap in ((98, 4), (99, 4), (0, 4), (5, 4), (9, 4), (11, 4)):
+        leader = (node + 30) % 100
+        row = _standings(_race((1, 1, leader, 4), (2, 2, node, lap)), seam)[2]
+        assert row["gap_to_leader_s"] == row["interval_s"] == 300.0 / SPEED_MS, node
+        assert row["laps_down"] == 0
+
+
+def test_the_others_are_not_a_lap_down_when_the_lap_of_the_leader_is_counted_early() -> None:
+    seam = FinishLineSeam()
+    _standings(_race((1, 1, 97, 3), (2, 2, 92, 3)), seam)
+    for node in (98, 99, 0, 4):
+        rows = _standings(_race((1, 1, node, 4), (2, 2, (node - 5) % 100, 3)), seam)
+        assert rows[2]["laps_down"] == rows[1]["laps_vs_view"] == 0
+        assert rows[2]["gap_to_leader_s"] == 50.0 / SPEED_MS
+
+
+def _from_the_grid(*metres: int) -> RaceContext:
+    """A race with each car so many metres past the line; LFS says lap 1 before it too."""
+    ctx = _race(
+        *(
+            (plid, plid, raced // 10 % 100, max(1, raced // 1000 + 1))
+            for plid, raced in enumerate(metres, 1)
+        )
+    )
+    ctx.grid_positions = {plid: plid for plid in range(1, len(metres) + 1)}
+    return ctx
+
+
+def test_crossing_the_line_after_the_start_is_not_a_lap() -> None:
+    """The cars still on the grid read no gap to the ones 100 m past the line."""
+    seam = FinishLineSeam()
+    for leader in (-20, -10, 0, 50, 120, 200, 500, 800, 950, 990, 1000, 1050, 1150):
+        rows = _standings(_from_the_grid(leader, leader - 140), seam)
+        assert rows[2]["gap_to_leader_s"] == 140.0 / SPEED_MS, leader
+        assert rows[2]["laps_down"] == rows[1]["laps_vs_view"] == 0
+
+
+def test_a_car_left_on_the_grid_falls_back_until_it_is_lapped() -> None:
+    seam = FinishLineSeam()
+    for leader in (-20, 50, 200, 500, 800, 950):
+        row = _standings(_from_the_grid(leader, -40), seam)[2]
+        assert (row["gap_to_leader_s"], row["laps_down"]) == ((leader + 40) / SPEED_MS, 0)
+    row = _standings(_from_the_grid(990, -40), seam)[2]
+    assert (row["gap_to_leader_s"], row["laps_down"]) == (None, 1)
+
+
+def test_the_grid_can_be_known_after_the_first_look() -> None:
+    """LFS tells a large field in several packets, before the start."""
+    seam = FinishLineSeam()
+    ctx = _from_the_grid(-20, -160)
+    ctx.grid_positions.clear()
+    _standings(ctx, seam)
+    for leader in (-20, 40, 120):
+        row = _standings(_from_the_grid(leader, leader - 140), seam)[2]
+        assert (row["gap_to_leader_s"], row["laps_down"]) == (140.0 / SPEED_MS, 0), leader
+
+
+@pytest.mark.parametrize("info", [CCI_OOB, CCI_LAG])
+def test_a_car_without_a_valid_place_for_a_moment_is_not_back_on_the_grid(info) -> None:
+    seam = FinishLineSeam()
+    for leader in (-20, 200, 600):
+        _standings(_from_the_grid(leader, leader - 100), seam)
+    ctx = _from_the_grid(700, 590)
+    ctx.last_mci.cars[1].info = info
+    assert _standings(ctx, seam)[2]["gap_to_leader_s"] is None
+    row = _standings(_from_the_grid(800, 680), seam)[2]
+    assert (row["gap_to_leader_s"], row["laps_down"]) == (120.0 / SPEED_MS, 0)
+
+
+def test_joining_in_the_middle_of_the_first_lap_takes_the_cars_as_they_come() -> None:
+    """Where they started is not known, so neither is who has yet to start."""
+    seam = FinishLineSeam()
+    for node in (40, 60):
+        row = _standings(_race((1, 1, node + 20, 1), (2, 2, node, 1)), seam)[2]
+        assert (row["gap_to_leader_s"], row["laps_down"]) == (200.0 / SPEED_MS, 0)
+
+
+def test_a_car_first_seen_on_a_later_lap_has_been_over_the_line() -> None:
+    """The grid is known from the start, and the capture may have looked away since."""
+    ctx = _race((1, 1, 20, 4), (2, 2, 80, 3))
+    ctx.grid_positions = {1: 1, 2: 2}
+    row = _standings(ctx, FinishLineSeam())[2]
+    assert (row["gap_to_leader_s"], row["laps_down"]) == (400.0 / SPEED_MS, 0)
+
+
+def test_a_lap_missing_at_first_sight_is_not_missing_for_the_rest_of_the_lap() -> None:
+    """Seen first past the finish node, before LFS counted the lap."""
+    seam = FinishLineSeam()
+    assert _standings(_race((1, 1, 10, 4), (2, 2, 1, 3)), seam)[2]["laps_down"] == 1
+    for node in (15, 30, 60):
+        row = _standings(_race((1, 1, node + 9, 4), (2, 2, node, 4)), seam)[2]
+        assert (row["gap_to_leader_s"], row["laps_down"]) == (90.0 / SPEED_MS, 0), node
+
+
 def test_the_same_update_seen_twice_changes_nothing() -> None:
     """Snapshots are built more often than IS_MCI reports the cars."""
     seam = FinishLineSeam()
@@ -1063,12 +1172,15 @@ def test_a_car_put_back_at_the_start_of_the_lap_gets_no_credit() -> None:
 
 
 def test_cars_that_left_are_forgotten() -> None:
+    """Back with the same number, nothing is known of where one was."""
     seam = FinishLineSeam()
-    seam.credit_m(7, 3, 990.0, TRACK_M)
-    seam.keep_only([8])
+    _standings(_race((1, 1, 30, 4), (2, 2, 99, 3)), seam)
+    _standings(_race((1, 1, 30, 4)), seam)
+    assert _standings(_race((1, 1, 30, 4), (2, 2, 0, 3)), seam)[2]["laps_down"] == 1
 
-    # Back with the same number: nothing is known of where it was.
-    assert seam.credit_m(7, 3, 0.0, TRACK_M) == 0.0
+    assert seam.credit_m(7, 1, 300.0, TRACK_M, from_grid=True) == 0.0
+    seam.keep_only([8])
+    assert seam.credit_m(7, 1, 800.0, TRACK_M, from_grid=True) == -TRACK_M
 
 
 # ------------------------------------------- the sectors of the last lap

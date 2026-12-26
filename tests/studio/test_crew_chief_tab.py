@@ -136,6 +136,43 @@ def test_the_button_says_that_an_open_one_is_restarted(tab, program):
     assert _end(tab, program, Result.RESTARTED) == tr("Saved. Crew Chief is opening again.")
 
 
+def test_what_a_restart_costs_in_a_race_is_told_before_the_button_is_pressed(qapp, tab, program):
+    """Crew Chief loses count of the laps if it opens during a race. It can wait."""
+    warning, saves = tab._warning, tab._save
+    program.seen = (True, _WINDOW)
+    tab._runner.running = True
+    tab._look()
+    assert not warning.isVisible(), "there is nothing to save"
+    tab._controls["use_metric"].click()
+    assert warning.isVisible() and saves.isEnabled()
+    assert warning.text() == saves.accessibleDescription()
+    assert warning.text() == tr(
+        "If it restarts in mid-race, Crew Chief loses count of the laps. "
+        "You can leave it for after the race."
+    )
+    tab.resize(460, 700)
+    qapp.processEvents()
+    assert tab.width() == 460, "a long line takes two, it does not widen the window"
+    assert warning.height() >= warning.heightForWidth(warning.width()), "all of it is in sight"
+
+    # Only while saving would restart it with a capture running.
+    tab._runner.running = False
+    tab._look()
+    assert not warning.isVisible() and not saves.accessibleDescription()
+    tab._runner.running, program.seen = True, (False, 0)
+    tab._look()
+    assert not warning.isVisible()
+    program.seen = (True, _WINDOW)
+    tab._look()
+    assert warning.isVisible()
+    tab._discard.click()
+    assert not warning.isVisible()
+    tab._controls["use_metric"].click()
+    assert warning.isVisible()
+    saves.click()
+    assert not warning.isVisible(), "it is already on its way"
+
+
 def test_changes_that_could_not_be_saved_are_still_there(tab, program):
     tab._controls["enable_spotter"].click()
     tab._save.click()
@@ -284,6 +321,13 @@ def test_the_cards_stack_when_there_is_no_room_for_two_columns(qapp, tab):
     tab.resize(520, 700)
     qapp.processEvents()
     assert first.mapTo(tab, QPoint()).x() == second.mapTo(tab, QPoint()).x()
+
+
+def test_what_there_is_to_save_stays_by_the_cards_in_a_wide_window(qapp, tab):
+    tab.resize(1800, 1000)
+    qapp.processEvents()
+    ends = [button.mapTo(tab, QPoint(button.width(), 0)).x() for button in (tab._show, tab._save)]
+    assert ends[0] < 1500 and abs(ends[0] - ends[1]) < 16
 
 
 def test_the_tab_is_offered_only_while_it_is_shared_and_found(

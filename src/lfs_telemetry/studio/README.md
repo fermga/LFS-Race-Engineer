@@ -194,11 +194,12 @@ The Crew Chief tab shows the settings of the profile Crew Chief opens with.
 only ones Studio may change. Crew Chief can write its profile while it is
 open, so saving runs in the helper process: it asks an open Crew Chief to
 close, changes the lines that differ, reads the result back before replacing
-the file and opens Crew Chief again. The file as it was goes to `crew-chief`
-in the data folder, five copies per profile. Starting Crew Chief also adds
-LFS to its `limit_available_games`, which leaves LFS out in a new
-installation. Volume, voices and buttons are in another file and stay in the
-window of Crew Chief.
+the file and opens Crew Chief again. A Crew Chief that starts in mid-race
+loses count of the laps, so the tab says so above the button while a capture
+runs. The file as it was goes to `crew-chief` in the data folder, five copies
+per profile. Starting Crew Chief also adds LFS to its
+`limit_available_games`, which leaves LFS out in a new installation. Volume,
+voices and buttons are in another file and stay in the window of Crew Chief.
 
 `MainWindow.closeEvent` is the one place that shuts things down, in
 order: ask about unsaved view changes, save the layout, stop a
@@ -612,8 +613,8 @@ The Observer tab connects the following components that run without Qt.
 
 - `lfs_telemetry.telemetry.observer_feed` builds `observer_state` from the
   snapshot, recent changes of position (`PlaceWatch`), race gap
-  trends (`GapWatch`) and short wheel alerts (`TyreWatch`). A complete
-  stationary starting grid supplies `grid_pos` for the net place change.
+  trends (`GapWatch`) and short wheel alerts (`TyreWatch`). The starting
+  grid, read before it moves off, supplies `grid_pos` for the net place change.
   The latest race `checkpoint` carries the lap, split number (zero for
   the finish) and elapsed time in milliseconds. Both fields are nullable.
 - `telemetry.observer_battles.BattleWatch` ranks the sustained battles for
@@ -625,13 +626,14 @@ The Observer tab connects the following components that run without Qt.
   public events received by Observer in memory, newest first. The
   [event fields](../telemetry/README.md#observer-session-log) come from
   changes in public state. Each watch runs once per update for all viewers.
-- `telemetry.observer_timing.TimingWatch` holds displayed gaps in the
-  standings, trends, fuel strategy and differences in
-  time and speed from the observed driver's best lap. It takes the first
-  valid reading and refreshes at splits and finish crossings, or once a
-  lap without splits. A rival or status change, pit visit or refuelling
-  updates the affected readings immediately. The raw live snapshot and
-  battle detection keep their original cadence.
+- `telemetry.observer_timing.TimingWatch` gives the live race gaps to a
+  tenth of a second. A reading moves on to another tenth once the gap is
+  0.08 s away from it, so it does not hop between two. Trends, fuel strategy
+  and differences in time and speed from the observed driver's best lap
+  hold: it takes the first valid reading and refreshes at splits and finish
+  crossings, or once a lap without splits. A rival or status change, pit
+  visit or refuelling updates the affected readings immediately. The raw
+  live snapshot and battle detection keep their original cadence.
 - `lfs_telemetry.app.observer_server` (`ObserverServer`) is a
   standard-library HTTP server in a thread of its own. It serves the page,
   the bundled typefaces, the current circuit picture when available

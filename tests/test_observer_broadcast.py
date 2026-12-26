@@ -45,8 +45,13 @@ for (const mode of ["race","practice","qualifying"]) {
   state.live=false;
   assert.equal(panel(),"");
 }
-assert.equal(gap(0.01,11,0),"+0.011");
 assert.equal(gap(1.17,null,0),"+1.2");
+assert.equal(gap(0,60,0),"+0.0");
+assert.equal(gap(null,1249,0),"+1.2");
+assert.equal(gap(3,null,2),"+2 laps_down");
+assert.equal(gap(null,null,0),"");
+assert.equal(bestGap(11),"+0.011");
+assert.equal(bestGap(null),"");
 """)
 
 

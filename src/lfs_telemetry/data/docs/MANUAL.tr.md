@@ -950,7 +950,8 @@ ve konuşma tanıma kendi penceresindedir: **Crew Chief’i aç** programı baş
 Crew Chief ayarlarını açılırken okur. Kapalıysa **Kaydet** bunları bir sonraki
 açılışa hazırlar. Açıksa düğmede **Kaydet ve Crew Chief’i yeniden başlat**
 yazar, çünkü Studio’nun onu kapatıp yeniden açması gerekir. Bunu yarışın
-ortasında yapmaktan kaçının.
+ortasında yapmaktan kaçının: o sırada yeniden başlarsa Crew Chief tur sayısını
+şaşırır. Kayıt sürerken sekme bunu düğmenin üstünde hatırlatır.
 
 Studio yalnızca sizin seçtiklerinizi, Crew Chief’in kullandığı profilde
 değiştirir. Tek bir istisna vardır. Crew Chief sunduğu oyunların bir listesini
@@ -1025,7 +1026,7 @@ katmanları ve bunların konumunu, boyutunu ve opaklığını hatırlar.
 | **Delta çubuğu** | Pistin bu noktasındaki zamanınızı kayıttaki en iyi turunuzla karşılaştırır. Solda yeşil, önde olduğunuzu gösterir (`−0.024 s`, 24 milisaniye). Sağda kırmızı, geride olduğunuzu gösterir (`+0.054 s`, 54 milisaniye). |
 | **Hız deltası** | Aynı noktadaki hızınızı karşılaştırır. Burada kazanç daha yüksek hız anlamına gelir ve sağa doğru yeşil renkte gösterilir. Daha düşük hız, çubuğu sola doğru kırmızı renkte uzatır. Çubuğun ölçeği ±20 km/h aralığını kapsar. |
 | **Seans bilgisi** | Seans türü, sıra, pilotun turu, mevcut, son ve en iyi tur zamanları, delta, farklar ve sıralama. Tur sayısı sabit bir yarışta `9/20`, pilotun yirmi turluk yarışın dokuzuncu turunda olduğunu gösterir. Kompakt görünümde uyarı olarak yalnızca [etkin cezanız](#122-seansı-takip-etme), iki farkın arasında turuncu renkte görünür. Genişletilmiş sıralama her pilotun etkin cezasını gösterir ve yarış dışı kalanları gri bir çarpıyla işaretler. |
-| **Öndekiyle fark**, **Arkadakiyle fark** | Rakibin sırası, mesafesi ve saniye cinsinden tahmini fark. Bu katmanlar sıralamadaki düzene öncelik verir. Sıralamadaki komşu araç yoksa pistteki fiziksel yakınlığı esas alabilirler. |
+| **Öndekiyle fark**, **Arkadakiyle fark** | Rakibin sırası, mesafesi ve saniye cinsinden fark. Bu katmanlar sıralamadaki düzene öncelik verir. Sıralamadaki komşu araç yoksa pistteki fiziksel yakınlığı esas alabilirler. |
 
 Delta çubukları için kayıtta, iki bitiş çizgisi geçişi arasında tamamlanmış
 bir tur gerekir. Duran start bu referans için sayılmaz. Tire işareti, henüz
@@ -1039,8 +1040,13 @@ Sıralamada açık mavi satırınızı bulun. Yarışta devam eden turu, son tur
 zamanını, liderle farkı, öndeki araçla aralığı ve pit stopları karşılaştırın.
 Antrenmanda ve sıralama turlarında en iyi turlar karşılaştırılır.
 [Sıra ve tur renkleri](#122-seansı-takip-etme) Gözlemci’dekilerle
-aynıdır. Fark katmanları saniyeyi mesafe ve hızdan tahmin eder. Çok düşük
-hızlarda yalnızca mesafeyi görebilirsiniz.
+aynıdır. Fark katmanlarındaki ve yarış sıralamasındaki saniyeler, öndeki
+aracın, arkadakinin şu anda bulunduğu yerden ne kadar önce geçtiğini gösterir.
+Bu yüzden sabit bir fark düzlükte de yavaş bir virajda da aynı görünür.
+Öndeki araç durursa diğeri yaklaştıkça saniyeler azalır. Duran starttan
+sonra, bağlantı kurulduğunda ve tekrarda başka bir ana geçildiğinde saniyeler,
+arkadaki araç öndekinin o anda bulunduğu yere varınca görünür. O zamana kadar
+fark katmanları yalnızca mesafeyi gösterir.
 
 **Araç**
 
@@ -2042,16 +2048,17 @@ temizlenir. Pilot değişimi sırasında herkese açık zamanlama kullanılabili
 kalır.
 
 Tarayıcı, güncellemeleri her 100 ms’de bir (10 Hz) kontrol eder. Yarış
-sıralaması, sıra değişiklikleri, hız, vites, pilot girdileri, tur kronometresi,
-lastik sıcaklıkları, bayraklar ve uyarılar canlı kalır. Harita, sabit arka
-planı önbelleğe alır ve güncellemeler düzensiz gelse bile konumlar arasında en
-fazla 30 FPS ile enterpolasyon yapar. Bunun için Studio’ya ek istek gönderilmez.
+sıralaması, sıra değişiklikleri, yarıştaki farklar (saniyenin onda birine
+kadar), hız, vites, pilot girdileri, tur kronometresi, lastik sıcaklıkları,
+bayraklar ve uyarılar canlı kalır. Harita, sabit arka planı önbelleğe alır ve
+güncellemeler düzensiz gelse bile konumlar arasında en fazla 30 FPS ile
+enterpolasyon yapar. Bunun için Studio’ya ek istek gönderilmez.
 
-Farklar, eğilimler, yakıt stratejisi ve gözlemlenen pilotun en iyi turuna göre
-zaman ve hız farkları, ilk kez elde edildiklerinde görünür. Ardından o araç bir
-sonraki ara zamana veya bitiş çizgisine ulaşana kadar sabit kalır. Ara zamanı
-olmayan pistlerde her turda bir kez güncellenir. Rakibin veya durumun
-değişmesi, pite giriş ya da yakıt ikmali, etkilenen değerleri hemen yeniler.
+Eğilimler, yakıt stratejisi ve gözlemlenen pilotun en iyi turuna göre zaman ve
+hız farkları, ilk kez elde edildiklerinde görünür. Ardından o araç bir sonraki
+ara zamana veya bitiş çizgisine ulaşana kadar sabit kalır. Ara zamanı olmayan
+pistlerde her turda bir kez güncellenir. Rakibin veya durumun değişmesi, pite
+giriş ya da yakıt ikmali, etkilenen değerleri hemen yeniler.
 
 Sekmede **Sıra** alanı, gözlemlenen pilotun sıralamadaki yerini ve yarışta
 liderle farkını gösterir. **Tur** alanı, pilotun turunu liderin turundan ayrı
@@ -2124,9 +2131,10 @@ görünümüne dönün.
   pilotun tamamladığı en iyi turdaki aynı noktayla karşılaştırır. Yeşil,
   pilotun önde; kırmızı ise geride olduğu anlamına gelir. Karşılaştırılabilir
   bir ara zaman yoksa veya süreler eşitse çizgi görünmez.
-- Gözlemci’nin yarış sıralamasında liderle fark veya öndeki araçla aralık,
-  azaldığında yeşile, arttığında kırmızıya döner. Bunun için art arda iki
-  resmi zamanlama çizgisinde rakibin aynı olması gerekir.
+- Gözlemci’nin yarış sıralamasında liderle farkın veya öndeki araçla aralığın
+  rengi, son iki resmi zamanlama çizgisini karşılaştırır. Yeşil azaldığını,
+  kırmızı arttığını gösterir. Bunun için rakibin iki çizgide de aynı olması
+  gerekir.
 - Sıralamada yeşil ok sıra kazanıldığını, kırmızı ok ise sıra kaybedildiğini
   gösterir. Oklar yaklaşık 12 s boyunca görünür kalır. Yarışta sıra
   numarasının yanındaki artı veya eksi işaretli sayı, starttan bu yana net

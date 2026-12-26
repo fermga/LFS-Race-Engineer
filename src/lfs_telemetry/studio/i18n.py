@@ -2014,6 +2014,7 @@ _ES: dict[str, str] = {
     "Crew Chief is open. It gets a copy of OutSim while a capture runs.": "Crew Chief está abierto. Recibe una copia de OutSim mientras hay una captura en marcha.",
     "Show its window": "Mostrar su ventana",
     "Save and restart Crew Chief": "Guardar y reiniciar Crew Chief",
+    "If it restarts in mid-race, Crew Chief loses count of the laps. You can leave it for after the race.": "Si se reinicia en plena carrera, Crew Chief pierde la cuenta de las vueltas. Puedes dejarlo para después de la carrera.",
     "Get Crew Chief": "Descargar Crew Chief",
     "Choose CrewChiefV4.exe": "Elegir CrewChiefV4.exe",
     "Studio does not find Crew Chief on this PC. Download it or, if you already have it, choose its CrewChiefV4.exe.": "Studio no encuentra Crew Chief en este PC. Descárgalo o, si ya lo tienes, elige su CrewChiefV4.exe.",

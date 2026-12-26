@@ -220,11 +220,10 @@ class CameraDirector:
             front, rear = self._rows.get(battle["front"]), self._rows.get(battle["rear"])
             if front and rear:
                 caption = tr("Battle for P{pos}").format(pos=front["pos"])
-                gap = battle["gap_ms"] / 1000
                 notice(
                     ("battle", front["plid"], rear["plid"]),
                     rear,
-                    f"{caption} · {gap:.2f} s",
+                    f"{caption} · {battle['gap_s']:.1f} s",
                     math.inf,
                 )
 

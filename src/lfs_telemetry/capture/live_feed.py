@@ -35,6 +35,7 @@ from ..telemetry.frames import world_to_car
 from ..telemetry.fuel_tracker import FuelTracker
 from ..telemetry.lap_slicer import NEW_STINT, LapRecord
 from ..telemetry.live import ContextSnapshot, TelemetrySample
+from ..telemetry.live_gaps import PassageBook
 from ..telemetry.node_delta import LapDeltaTracker, NodeDeltaTracker
 from ..telemetry.predict import SplitPredictor
 from ..telemetry.protocol.insim import RaceContext
@@ -131,6 +132,8 @@ class LiveFeed:
         # Where each car was at the last snapshot, for the standings of a
         # race while a car is between the finish node and the timing line.
         self._seam = live_publisher.FinishLineSeam()
+        # When each car was at each place of the track, for the gaps.
+        self._passages = PassageBook()
         # The best time of each sector, of each car and of them all, kept
         # lap after lap for the sectors the standings show.
         self._sector_book = live_publisher.SectorBook()
@@ -468,6 +471,7 @@ class LiveFeed:
                 track_length_m=self._track_length_m,
                 seam=self._seam,
                 sector_book=self._sector_book,
+                passages=self._passages,
             )
         lap_ms = self._current_lap_ms(sample, ctx, now)
         delta_ms, speed_delta = self._delta(sample, ctx, lap_ms)
@@ -498,6 +502,7 @@ class LiveFeed:
             track_length_m=self._track_length_m,
             seam=self._seam,
             sector_book=self._sector_book,
+            passages=self._passages,
             **values,
         )
 

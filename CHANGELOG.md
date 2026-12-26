@@ -5,6 +5,22 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- Live gaps in seconds are now the time since the car in front was at the same
+  place, as at a timing line. They used to be a distance over the speed of the
+  moment, so a steady gap grew in every slow corner and shrank on the
+  straights. This covers **Gap ahead**, **Gap behind** and the race standings
+  of **Session info** and Observer. If the car in front stops, the seconds
+  fall as you get near. After a standing start, on connecting and after a jump
+  in a replay, they appear once the car behind reaches the place where the one
+  in front was.
+- The race gaps of Observer are live, to a tenth of a second. They used to hold
+  until the next split, which left a wild first guess on screen for the whole
+  first sector after a standing start.
+- Race gaps no longer read 0.0 or a lap down for a couple of seconds as cars
+  cross the finish line, nor 0.0 to the leader just after a standing start.
+- The standings of Observer show the places gained or lost since the start.
+  That number stayed blank, because LFS only numbers the cars a second after
+  placing them on the grid.
 - Laps now arrange themselves. Studio saves each one as soon as it ends, in the
   folder of its circuit, its car and the start of its stint, such as
   `BL1\XFG\2026-12-26 10-15-30`. Laps imported from a RAF file go by circuit
@@ -120,8 +136,10 @@ versioning; dates are UTC.
   Studio finds Crew Chief. Choose there whether it starts talking at once,
   what it tells you, how often and in which units. Volume, voices and buttons
   stay in its own window, which the tab opens. Crew Chief reads its settings
-  when it opens, so saving them restarts an open one. Studio keeps the last
-  five versions of each profile it changes.
+  when it opens, so saving them restarts an open one. During a capture the tab
+  first warns you that in mid-race it would lose count of the laps, so you can
+  leave it for later. Studio keeps the last five versions of each profile it
+  changes.
 - Studio records one CSV per lap and no longer writes a session file with
   the same rows, which halves the disk space of a recording. If a capture
   is cut short, the lap in progress is kept as a partial lap. Session

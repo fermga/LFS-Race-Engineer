@@ -66,7 +66,7 @@ class _Session:
 
 
 def _pair(front, gap):
-    return {"front": front, "rear": front + 1, "gap_ms": gap}
+    return {"front": front, "rear": front + 1, "gap_ms": gap, "gap_s": gap / 1000}
 
 
 def test_closing_pair_beats_a_steady_pair_without_reordering_the_buttons():

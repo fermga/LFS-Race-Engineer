@@ -1,7 +1,7 @@
 """Race battles and per-pair official intervals for the camera of the Observer.
 
-The live distance estimate can pick a close pair before its next split. Only
-two LFS race clocks from the same timing line can say how the interval changed.
+The live gap can pick a close pair before its next split. Only two LFS race
+clocks from the same timing line can say how the interval changed.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from itertools import pairwise
 from typing import Any
 
-from .observer_feed import DriverKey, driver_identity, unique_race_places
+from .observer_feed import DriverKey, driver_identity, steady_tenth, unique_race_places
 
 _Row = dict[str, Any]
 _Point = tuple[int, int, int]  # lap, split (zero at the finish), elapsed milliseconds
@@ -80,6 +80,7 @@ class _Pair:
     far_at: float | None = None
     active: bool = False
     gap: int = 0
+    shown: float | None = None  # the gap as it is read, to a tenth of a second
     measured_at: float = 0.0
     smoothed: float | None = None
 
@@ -109,10 +110,14 @@ class _Pair:
     def change(self) -> int | None:
         return self.trace[-1][2] - self.trace[-2][2] if len(self.trace) > 1 else None
 
-    def sample(self, gap: int, now: float, weight: float) -> None:
+    def read(self, gap: int) -> None:
         self.gap = gap
+        self.shown = steady_tenth(self.shown, gap / 1000)
+
+    def sample(self, gap: int, now: float, weight: float) -> None:
+        self.read(gap)
         self.measured_at = now
-        # Rank on live estimates, not on the readings held for the page.
+        # Rank on a smooth gap: one reading does not change the order.
         if self.smoothed is None:
             self.smoothed = gap
         else:
@@ -217,7 +222,7 @@ class BattleWatch:
                 if not (crossing and pair.trace):
                     continue
                 # Keep the trace but never announce a battle on an old clock.
-                pair.gap = pair.trace[-1][2]
+                pair.read(pair.trace[-1][2])
                 if now - pair.measured_at > _LEAVE_S:
                     pair.active = False
                     pair.close_at = pair.far_at = None
@@ -236,6 +241,7 @@ class BattleWatch:
                 "front": key[0],
                 "rear": key[1],
                 "gap_ms": self._pairs[key].gap,
+                "gap_s": self._pairs[key].shown,
                 "change_ms": self._pairs[key].change,
             }
             for key in active

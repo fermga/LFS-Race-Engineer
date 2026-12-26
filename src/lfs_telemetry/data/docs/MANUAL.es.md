@@ -952,7 +952,8 @@ el programa y **Mostrar su ventana** la trae al frente.
 Crew Chief lee sus ajustes al abrirse. Si está cerrado, **Guardar** los deja
 listos para la próxima vez. Si está abierto, el botón dice **Guardar y reiniciar
 Crew Chief**, porque Studio tiene que cerrarlo y volver a abrirlo. Evítalo en
-mitad de una carrera.
+mitad de una carrera: si se reinicia ahí, Crew Chief pierde la cuenta de las
+vueltas. Con una captura en marcha, la pestaña te lo recuerda encima del botón.
 
 Studio solo cambia lo que tú eliges, en el perfil que usa Crew Chief. Hay una
 excepción. Crew Chief tiene una lista de los juegos que ofrece y una instalación
@@ -1028,7 +1029,7 @@ su posición, tamaño y opacidad.
 | **Barra de delta** | Compara el tiempo al pasar por el mismo punto de tu mejor vuelta de la captura. Verde a la izquierda indica que ganas tiempo (`−0.024 s`, 24 milésimas). Rojo a la derecha indica que lo pierdes (`+0.054 s`, 54 milésimas). |
 | **Delta de velocidad** | Compara la velocidad en ese punto. Aquí ganas al ir más rápido, en verde hacia la derecha. Si vas más lento, la barra crece en rojo hacia la izquierda. La escala es de ±20 km/h. |
 | **Información de sesión** | Tipo de sesión, posición, vuelta, tiempos actual, anterior y mejor, delta, diferencias y clasificación. En una carrera a vueltas, `9/20` significa que el piloto va por la novena de veinte. El único aviso de la vista compacta es tu [sanción activa](#122-seguir-la-sesión), en naranja entre las diferencias. La clasificación ampliada muestra las sanciones de cada piloto y marca los abandonos con un aspa gris. |
-| **Diferencia delante**, **Diferencia detrás** | Puesto del rival, distancia y diferencia estimada en segundos. Dan prioridad al orden de la clasificación. Si falta un puesto, pueden usar la proximidad física. |
+| **Diferencia delante**, **Diferencia detrás** | Puesto del rival, distancia y diferencia en segundos. Dan prioridad al orden de la clasificación. Si falta un puesto, pueden usar la proximidad física. |
 
 Las barras de delta necesitan una vuelta completa de meta a meta en la
 captura. Si sales de parrilla, la vuelta de salida no sirve de referencia.
@@ -1042,9 +1043,15 @@ En la clasificación, busca tu fila celeste. En carrera, compara la
 vuelta en curso, la última vuelta, la diferencia con el líder, el
 intervalo con el rival anterior y las paradas. En práctica y clasificación
 se compara la mejor vuelta. Los [colores del puesto y de los tiempos](#122-seguir-la-sesión)
-coinciden con los del Observador. Las capas de diferencias estiman los
-segundos a partir de la distancia y la velocidad. A muy baja velocidad
-puede quedar solo la distancia.
+coinciden con los del Observador. Los segundos de las capas de diferencias
+y de la clasificación en carrera indican cuánto hace que el coche de
+delante pasó por donde está ahora el de detrás. Así, una diferencia
+constante se lee igual en una recta que en una curva lenta. Si el de
+delante se para, los segundos bajan a medida que el otro se acerca. Tras
+una salida desde parado, al conectar y después de un salto en una
+repetición, aparecen cuando el coche de detrás llega a donde estaba el de
+delante en ese momento. Hasta entonces, las capas de diferencias muestran
+solo la distancia.
 
 **Coche**
 
@@ -2056,19 +2063,19 @@ ver las lecturas privadas. Durante un relevo conserva el cronometraje
 público.
 
 El navegador consulta los datos cada 100 ms (10 Hz). El orden de carrera,
-los cambios de posición, la velocidad, la marcha, los pedales, la dirección,
-el cronómetro de vuelta, la temperatura de las gomas, las banderas y
-los avisos siguen en directo.
+los cambios de posición, las diferencias de carrera (con un decimal), la
+velocidad, la marcha, los pedales, la dirección, el cronómetro de vuelta, la
+temperatura de las gomas, las banderas y los avisos siguen en directo.
 El mapa reutiliza el fondo fijo e interpola las posiciones de los coches
 hasta 30 FPS, aunque lleguen a intervalos irregulares. El navegador
 mantiene la misma frecuencia de consulta a Studio.
 
-Los intervalos, las tendencias, la estrategia de combustible y las
-diferencias de tiempo y velocidad respecto a la mejor vuelta del piloto
-observado aparecen en cuanto hay datos. Se mantienen hasta que el coche
-pasa por el siguiente parcial o por meta. Sin parciales, se actualizan
-una vez por vuelta. Los cambios de rival o de estado, las entradas en
-boxes y los repostajes actualizan las cifras afectadas al instante.
+Las tendencias, la estrategia de combustible y las diferencias de tiempo y
+velocidad respecto a la mejor vuelta del piloto observado aparecen en
+cuanto hay datos. Se mantienen hasta que el coche pasa por el siguiente
+parcial o por meta. Sin parciales, se actualizan una vez por vuelta. Los
+cambios de rival o de estado, las entradas en boxes y los repostajes
+actualizan las cifras afectadas al instante.
 
 En la pestaña, **Posición** muestra el puesto del piloto observado
 entre los coches de la sesión y, en carrera, la diferencia con el líder.
@@ -2143,10 +2150,10 @@ la clasificación.
   parcial con el del mismo punto de la mejor vuelta completa del piloto.
   Si gana tiempo es verde y si lo pierde, roja. Sin un parcial comparable
   o si los tiempos coinciden, no aparece.
-- En la tabla de carrera del Observador, la diferencia con el líder y el
-  intervalo con el coche de delante se ven en verde si disminuyen y en
-  rojo si aumentan. Cada comparación requiere el mismo rival en dos puntos
-  de cronometraje oficiales consecutivos.
+- En la tabla de carrera del Observador, el color de la diferencia con el
+  líder y del intervalo con el coche de delante compara los dos últimos
+  puntos de cronometraje oficiales. El verde indica que ha disminuido y el
+  rojo, que ha aumentado. El rival debe ser el mismo en ambos puntos.
 - En la tabla, una flecha verde indica que un coche ha ganado posición
   y una roja, que ha perdido. Permanecen unos 12 s. En carrera, la cifra
   con signo junto al puesto indica el cambio neto desde la salida.
