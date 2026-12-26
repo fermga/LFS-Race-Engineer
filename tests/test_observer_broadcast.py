@@ -185,10 +185,13 @@ lastSeen = Date.now();
 broadcast=setupBroadcast();
 broadcast.refresh();
 assert.ok($("bc-transport").hidden && $("bc-play").disabled);
+// On the PC with LFS, Monitor says how to get the controls that are missing.
+assert.equal($("bc-note").textContent,"cam_locked_here");
 const post = (body,current) => {if(current()) posts.push(JSON.parse(body))};
 const grant = {replay:{token:732,position_ms:26004,length_ms:90000,paused:true,busy:false}};
 broadcast.access(grant,post);
 assert.equal($("bc-play").disabled,false);
+assert.equal($("bc-note").textContent,"");
 // The same transport follows the authorised operator between differently sized panels:
 // the floating camera panel over a timing page, and the Monitor.
 const transport=$("bc-transport");
@@ -570,6 +573,53 @@ sample(driving);
 sample(driving);
 assert.equal(resumes,mode==="remote" ? 1 : 0);
 assert.equal(joins,0);
+"""
+    )
+
+
+def test_the_code_given_by_studio_connects_the_video_once_as_the_page_opens():
+    _guest(
+        r"""
+delete globalThis.LFS_REMOTE;
+fitBroadcastWindow = () => () => {};
+const codes = [];
+let resumes = 0;
+const makePeer = createBroadcastPeer;
+createBroadcastPeer = notify => ({...makePeer(notify),resume(){ resumes++; },join(code){
+  codes.push(code); viewer = {role:"viewer"}; notify();
+}});
+const racing = {...last,rows:[{plid:7,name:"Driver"}]};
+// It waits for the first frame of a session.
+last = {...racing,live:false};
+handover.video = "012345";
+openPage();
+assert.deepEqual([codes,resumes],[[],0]);
+broadcast.sample(racing);
+assert.deepEqual([codes,resumes],[["012345"],0]);
+assert.equal(handover.video,"");
+viewer = {};
+broadcast.sample(racing);
+broadcast.sample(racing);
+assert.deepEqual([codes,resumes],[["012345"],0]);
+// Without a code, the page goes back to the video that this browser had.
+openPage();
+broadcast.sample(racing);
+assert.deepEqual([codes,resumes],[["012345"],1]);
+"""
+    )
+
+
+def test_the_code_of_studio_is_dropped_by_a_browser_that_cannot_receive_video():
+    _guest(
+        r"""
+delete globalThis.LFS_REMOTE;
+delete globalThis.RTCPeerConnection;
+fitBroadcastWindow = () => () => {};
+createBroadcastPeer = () => ({state:()=>viewer,join:()=>assert.fail("No WebRTC here"),stop(){}});
+handover.video = "012345";
+last.rows = [{plid:7,name:"Driver"}];
+openPage();
+assert.equal(handover.video,"");
 """
     )
 

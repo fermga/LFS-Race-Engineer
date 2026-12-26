@@ -727,7 +727,7 @@ RU: dict[str, str] = {
     "{gap} s to fastest": "{gap} с к лучшему",
     "Enable observer page": "Включить страницу наблюдателя",
     "Spectator": "Зритель",
-    "LFS camera": "Камера LFS",
+    "Director": "Режиссура",
     "LFS panel": "Панель LFS",
     "Tyres (F9)": "Шины (F9)",
     "Damage (F10)": "Повреждения (F10)",
@@ -746,7 +746,9 @@ RU: dict[str, str] = {
     "Driver behind": "Пилот сзади",
     "On camera": "В кадре",
     "Waiting for LFS": "Ожидание LFS",
-    "Open local controls": "Открыть управление на этом ПК",
+    "Click {button} within five minutes and the video connects by itself. In a page that is already open, enter the code in the {view} panel on Overview.": (
+        "Нажмите «{button}» в течение пяти минут, и видео подключится само. Если страница уже открыта, введите код на панели «{view}» во вкладке «Обзор»."
+    ),
     "Hide floating controls": "Скрыть плавающую панель",
     "Share over the Internet": "Поделиться через интернет",
     (
@@ -802,8 +804,14 @@ RU: dict[str, str] = {
     "Choose cloudflared.exe": "Выберите cloudflared.exe",
     "Cloudflare connector (cloudflared.exe cloudflared-windows-amd64.exe)": "Коннектор Cloudflare (cloudflared.exe cloudflared-windows-amd64.exe)",
     "Get cloudflared": "Скачать cloudflared",
-    "Share timing, the map and driver tracking. LFS camera access is off by default.": (
-        "Поделиться хронометражем, картой и карточками пилотов. Доступ к камере LFS по умолчанию отключён."
+    "Share timing, the map and driver tracking.": (
+        "Поделиться хронометражем, картой и карточками пилотов."
+    ),
+    "Only you direct the camera until you allow it.": (
+        "Камерой управляете только вы, пока не дадите разрешение."
+    ),
+    "The first device you authorize gets this permission as soon as LFS allows it. You can revoke it at any time.": (
+        "Первое устройство, которому вы откроете доступ, получит это право, как только позволит LFS. Его можно отозвать в любой момент."
     ),
     "Invite my engineer before driving": "Пригласить инженера до выезда",
     (
@@ -998,9 +1006,16 @@ RU: dict[str, str] = {
     "Live": "В эфире",
     "Return to live": "Вернуться в эфир",
     "Replay the lead-up to this event for {driver}": "Посмотреть, что предшествовало этому событию у пилота {driver}",
-    "To navigate the replay, enable camera control in Studio and open local controls.": (
-        "Для перемотки повтора разрешите управление камерой в Studio и откройте управление "
-        "на этом ПК."
+    "Focus in LFS": "Показать в LFS",
+    "Permission needed": "Нужно разрешение",
+    "To direct from this PC, choose Spectator in Studio with capture stopped and click {button}.": (
+        "Чтобы вести режиссуру с этого ПК, остановите запись, выберите в Studio режим «Зритель» и нажмите «{button}»."
+    ),
+    "To direct from this device, tick {permission} in Studio, click {copy} and open that link here.": (
+        "Чтобы вести режиссуру с этого устройства, установите в Studio флажок «{permission}», нажмите «{copy}» и откройте ссылку здесь."
+    ),
+    "The host can let this device choose the driver and the camera from Studio.": (
+        "Ведущий может разрешить в Studio, чтобы пилота и камеру выбирали на этом устройстве."
     ),
     "Window sharing is unavailable. Try Chrome or Edge on the PC running LFS.": "Передача окна недоступна. Попробуйте Chrome или Edge на ПК с LFS.",
     "No window was shared.": "Передача окна не включена.",
@@ -1014,7 +1029,6 @@ RU: dict[str, str] = {
     "Close camera panel": "Закрыть панель камеры",
     "Battle for P{pos}": "Борьба за P{pos}",
     "Pit lane": "Пит-лейн",
-    "Spectator camera": "Камера зрителя",
     "Allow camera control": "Разрешить управление камерой",
     "Allow next pit stop instructions (F12)": "Разрешить указания на следующий пит-стоп (F12)",
     "Let this engineer manage my pit stops (F12)": "Разрешить инженеру управлять моими пит-стопами (F12)",
@@ -1027,32 +1041,22 @@ RU: dict[str, str] = {
     ),
     "Driver change": "Смена пилота",
     "Driver swap · Public timing": "Смена пилота · Общий хронометраж",
-    (
-        "Share this link only with your engineer. Anyone with the link can send "
-        "instructions to LFS for your next stop."
-    ): (
-        "Отправляйте эту ссылку только своему инженеру. Любой, у кого она есть, может "
-        "передавать в LFS указания на следующий пит-стоп."
+    "Tick this before you open the page to manage your next stop on this PC. Share the link only with your engineer. Anyone with the link can send instructions to LFS for your next stop.": (
+        "Установите флажок до открытия страницы, чтобы управлять следующим пит-стопом на этом ПК. Отправляйте ссылку только своему инженеру. Любой, у кого она есть, может передавать в LFS указания на следующий пит-стоп."
     ),
     "One device at a time. Changes go directly to LFS.": "Только одно устройство одновременно. Изменения передаются прямо в LFS.",
-    "Open pit controls": "Открыть управление пит-стопами",
     "Copy pit control link": "Скопировать ссылку управления пит-стопами",
     "Check the full tank capacity before converting percentages to litres.": "Перед пересчётом процентов в литры проверьте ёмкость полного бака.",
     "Full tank for {car}: {litres} L": "Полный бак {car}: {litres} л",
     "Copy control link": "Скопировать ссылку управления",
-    (
-        "This creates a separate control link. Share it only with someone you trust. Untick "
-        "to revoke it."
-    ): (
-        "Эта настройка создаёт отдельную ссылку для управления. Отправляйте её только тому, "
-        "кому доверяете. Снимите флажок, чтобы отозвать ссылку."
+    "Ticked when you open the page on this PC. To direct from another device, share the control link only with someone you trust. Untick to revoke both.": (
+        "Флажок ставится при открытии страницы на этом ПК. Чтобы вести режиссуру с другого устройства, отправьте ссылку управления только тому, кому доверяете. Снимите флажок, чтобы отозвать оба доступа."
     ),
     "To control the camera, enable the Observer page with capture stopped.": (
         "Чтобы управлять камерой, остановите запись и включите страницу наблюдателя."
     ),
-    ("Open local controls to direct the camera on this PC. Guests need separate permission."): (
-        "Откройте управление на этом ПК, чтобы переключать камеру. Гостям нужно отдельное "
-        "разрешение."
+    "Ticked when you open the page on this PC. Guests need separate permission.": (
+        "Флажок ставится при открытии страницы на этом ПК. Гостям нужно отдельное разрешение."
     ),
     "Cars": "Машины",
     "Object": "Объект",

@@ -979,10 +979,10 @@ conteggio dei campioni.
 Apri **Overlay** per scegliere quali finestre mostrare sopra LFS. Puoi provare i
 comandi prima di scendere in pista.
 
-Se sei spettatore, spunta **Telecamera spettatore** per
-[controllare la telecamera di LFS](#109-telecamera-dello-spettatore). Questo
-pannello separato sul desktop funziona anche senza registrazione. I passaggi
-seguenti riguardano i 19 livelli per la guida.
+Se sei spettatore, spunta **Regia** per
+[controllare la telecamera di LFS](#109-regia). Questo pannello separato sul
+desktop funziona anche senza registrazione. I passaggi seguenti riguardano i 19
+livelli per la guida.
 
 1. In **Livelli** seleziona un nome per leggere la descrizione e provare le
    impostazioni nell’**Anteprima con dati di esempio**. Selezionare il nome non
@@ -1246,15 +1246,15 @@ posizioni InSim. Se manca il profilo della pista,
 l’[Osservatore](#122-seguire-la-sessione) può comunque mostrare le posizioni
 relative delle auto su uno sfondo vuoto.
 
-### 10.9. Telecamera dello spettatore
+### 10.9. Regia
 
 Sullo stesso PC di Studio entra come spettatore in una sessione in diretta di
 LFS o apri un replay multigiocatore (`.mpr`) in LFS.
 [Attiva InSim locale](#22-insim-in-lfs) (`127.0.0.1`), ferma l’eventuale
-registrazione e spunta **Telecamera spettatore** in **Overlay**. Studio si
-connette direttamente a LFS senza leggere i file di gioco né aprire un browser.
-Trascina il pannello per il titolo. Resta cliccabile anche con i livelli di
-guida bloccati.
+registrazione e spunta **Regia** in **Overlay**. Studio si connette
+direttamente a LFS senza leggere i file di gioco né aprire un browser. Trascina
+il pannello per il titolo. Resta cliccabile anche con i livelli di guida
+bloccati.
 
 - Il pannello mobile si apre nella vista **TV** predefinita. Passa fra **TV**,
   **Abitacolo**, **Inseguimento** e **Aerea** senza cambiare pilota. Quando
@@ -1282,17 +1282,16 @@ guida bloccati.
 - In prova e in qualifica un avviso compare quando un pilota migliora il proprio
   tempo all’ultimo intermedio. In qualifica si confronta anche l’intermedio con
   il ritmo della pole provvisoria.
-- **Auto** si attiva quando apri il pannello della telecamera spettatore o
-  condividi il video da spettatore in Studio. Se apri solo i tempi, la
-  telecamera resta invariata. Auto conserva la visuale scelta e adatta la
-  durata di ogni inquadratura all’azione. Privilegia la partenza, l’arrivo,
-  le lotte in gruppo e i piloti che riducono il distacco. Può mantenere
-  l’inquadratura per qualche secondo dopo un sorpasso. In prova segue chi
-  sta migliorando il proprio tempo. In qualifica privilegia i giri che
-  possono valere la pole, soprattutto nell’ultimo settore. Gli urti forti
-  hanno la priorità. Per i contatti lievi premi **Guarda**. Nei momenti di
-  calma Auto può alternare i piloti in pista. Cambiare manualmente pilota
-  o visuale disattiva **Auto**.
+- **Auto** si attiva quando apri questo pannello o condividi il video da
+  spettatore in Studio. Se apri solo i tempi, la telecamera resta invariata.
+  Auto conserva la visuale scelta e adatta la durata di ogni inquadratura
+  all’azione. Privilegia la partenza, l’arrivo, le lotte in gruppo e i piloti
+  che riducono il distacco. Può mantenere l’inquadratura per qualche secondo
+  dopo un sorpasso. In prova segue chi sta migliorando il proprio tempo. In
+  qualifica privilegia i giri che possono valere la pole, soprattutto
+  nell’ultimo settore. Gli urti forti hanno la priorità. Per i contatti lievi
+  premi **Guarda**. Nei momenti di calma Auto può alternare i piloti in pista.
+  Cambiare manualmente pilota o visuale disattiva **Auto**.
 
 In un replay multigiocatore l’Osservatore mostra *Replay* o *In pausa*. La pausa
 conserva le posizioni delle auto sulla mappa e sospende **Auto**. Tornare
@@ -1312,8 +1311,8 @@ libera (Maiusc+U), chiudi le finestre di dialogo del gioco, riprendi la sessione
 e attendi che InSim confermi i piloti.
 
 Nella [pagina Osservatore](#121-aprire-la-pagina) le schede dei piloti e
-**Segui sulla mappa** funzionano indipendentemente da **Telecamera LFS**. Puoi
-scegliere lo stesso pilota o piloti diversi. Per condividere il controllo della
+**Segui sulla mappa** funzionano indipendentemente da **Regia**. Puoi scegliere
+lo stesso pilota o piloti diversi. Per condividere il controllo della
 telecamera di LFS usa il
 [link per l’operatore in LAN](#condividere-il-controllo-della-telecamera)
 oppure concedi
@@ -1391,7 +1390,7 @@ della trasmissione vedono la stessa telecamera di LFS.
 | Vedere la telemetria del pilota locale | [Ingegnere di pista](#ingegnere-di-pista) | Avvia la registrazione sul PC del pilota. Il pilota deve essere al volante in una sessione in diretta. Funziona anche con Solo overlay. |
 | Guardare da un telefono sulla stessa rete | [Condividere la pagina](#condividere-la-pagina) · [Condividere il video in diretta](#condividere-il-video-in-diretta) | Apri l’indirizzo LAN sul telefono. Per il video inserisci nel lettore del telefono il codice mostrato in Studio. Dura cinque minuti. |
 | Invitare un ospite esterno alla rete | [Condividere via Internet](#condividere-via-internet) | L’ospite richiede l’accesso dal browser. Chi lo invita inserisce il codice dell’ospite in Studio entro due minuti. Autorizza ogni browser separatamente. |
-| Scegliere l’inquadratura visibile a tutti | [Condividere il controllo della telecamera](#condividere-il-controllo-della-telecamera) | Serve l’autorizzazione per controllare la telecamera spettatore. Scegliere un pilota sulla mappa cambia solo la tua mappa. |
+| Scegliere l’inquadratura visibile a tutti | [Condividere il controllo della telecamera](#condividere-il-controllo-della-telecamera) | Questo PC è autorizzato quando fai clic su **Apri nel browser** in **Spettatore**. Gli altri dispositivi hanno bisogno della tua autorizzazione. Scegliere un pilota sulla mappa cambia solo la tua mappa. |
 | Preparare una sosta | [Prossima sosta (F12)](#prossima-sosta-f12) | Il pilota concede l’autorizzazione separatamente. Controlla l’ordine prima di inviarlo. Il pilota decide quando rientrare ai box. |
 
 Il normale link LAN è in sola lettura. Gli ospiti via Internet iniziano con
@@ -1404,7 +1403,8 @@ modalità **Ingegnere di pista**. In **Accesso dal browser** →
 **Permessi locali** puoi autorizzare il controllo della telecamera in modalità
 **Spettatore** o le istruzioni per la sosta in modalità **Ingegnere di pista**.
 Per gli ospiti via Internet, concedi i permessi a ciascun dispositivo
-separatamente.
+separatamente. Puoi spuntare il permesso del primo ospite prima di creare il
+link.
 
 #### Avviare LFS come spettatore su Windows
 
@@ -1455,8 +1455,10 @@ LFS. Al termine fai di nuovo clic sul pulsante di avvio.
    anche se sei alla guida. Un invito da spettatore condivide solo i dati
    pubblici di cronometraggio.
 3. Quando la pagina è **Disponibile**, fai clic su **Apri nel browser**. Puoi
-   seguire classifica, mappa, intertempi e **Azioni**. Fai clic destro su un
-   pilota per [seguirlo su una scheda](#125-piloti-seguiti).
+   seguire classifica, mappa, intertempi e **Azioni**. A registrazione ferma la
+   pagina si apre con la **Regia** pronta e puoi scegliere anche la telecamera.
+   Fai clic destro su un pilota per
+   [seguirlo su una scheda](#125-piloti-seguiti).
 
 Studio usa i dati pubblici di una registrazione InSim in diretta quando
 disponibile. Altrimenti si collega direttamente tramite InSim senza registrare
@@ -1495,18 +1497,20 @@ diretta con InSim sullo stesso PC di Studio e LFS. Il video è facoltativo.
 
 1. In **Osservatore → Ingegnere di pista** attendi che il pilota locale venga
    identificato in pista. Il normale link dei tempi resta in sola lettura. Su
-   questo PC o su una LAN fidata spunta
-   **Consenti istruzioni per la prossima sosta (F12)**. Usa **Apri comandi box**
-   o **Copia link comandi box**. Mantieni privato il link. Chiunque lo abbia può
-   modificare le istruzioni per quella sosta. Usa un nuovo link di controllo per
-   ogni sosta.
-2. Via Internet spunta **Consenti a questo ingegnere di gestire le soste (F12)**
-   nella riga del dispositivo connesso. Scegliere un altro dispositivo
-   trasferisce il controllo. In gara, l’ingresso ai box o un cambio pilota
-   sospende l’autorizzazione. Si riattiva senza un nuovo codice quando torni in
-   pista con la stessa auto nella stessa gara, purché il dispositivo sia ancora
+   questo PC spunta **Consenti istruzioni per la prossima sosta (F12)** e poi
+   fai clic su **Apri nel browser**. Per un altro dispositivo su una LAN fidata
+   usa **Copia link comandi box**. Mantieni privato il link. Chiunque lo abbia
+   può modificare le istruzioni per quella sosta. Per ogni sosta metti di nuovo
+   la spunta e usa un nuovo link.
+2. Via Internet spunta
+   **Consenti a questo ingegnere di gestire le soste (F12)** nella riga del
+   dispositivo connesso. Scegliere un altro dispositivo trasferisce il
+   controllo. In gara, l’ingresso ai box o un cambio pilota sospende
+   l’autorizzazione. Si riattiva senza un nuovo codice quando torni in pista
+   con la stessa auto nella stessa gara, purché il dispositivo sia ancora
    autorizzato. Togli la spunta per revocarla anche durante la sospensione.
-   Fuori gara concedi di nuovo l’accesso per ogni sosta.
+   Fuori gara concedi di nuovo l’accesso per ogni sosta. Puoi mettere la spunta
+   anche [prima di creare il link](#condividere-via-internet).
 3. Apri **Ingegnere** nel browser e seleziona **Prossima sosta** accanto a
    **Pilota osservato**. Il collegamento compare quando hai l’autorizzazione e
    l’auto può ricevere istruzioni. Aprire il pannello non invia ordini. In
@@ -1629,7 +1633,11 @@ indipendentemente dalla telecamera di LFS.
    altre auto sono già in pista. Per il video facoltativo spunta
    **Includi il video del gioco in diretta**. Spunta **Audio di LFS** per
    includere il suono del gioco. L’ospite vede tutto ciò che appare nella
-   finestra di gioco, inclusi menu e chat.
+   finestra di gioco, inclusi menu e chat. Per decidere subito che cosa potrà
+   fare il tuo ospite, spunta
+   **Consenti all’ospite di scegliere pilota e telecamera di LFS** o, per un
+   ingegnere, **Consenti a questo ingegnere di gestire le soste (F12)**. Il
+   primo dispositivo che autorizzi riceve quel permesso appena LFS lo consente.
 5. Fai clic su **Crea link privato**. Il *passaggio 1* mostra il tempo
    trascorso. Studio attende fino a due minuti per la connessione e fino a
    quindici perché Cloudflare pubblichi l’indirizzo nel DNS. Puoi annullare
@@ -1671,13 +1679,13 @@ riconnettersi con l’audio disattivato se il browser è ancora autorizzato. Se
 necessario, premi di nuovo **Guarda in diretta**.
 
 *Scegliere l’inquadratura da Studio.* In **Osservatore → Spettatore** attiva la
-pagina e ferma la registrazione. Quando InSim conferma che sei spettatore o stai
-guardando un replay multigiocatore, usa **Telecamera LFS** in Studio per
-scegliere un pilota e la vista **TV**, **Abitacolo**, **Inseguimento** o
-**Aerea**. Aprire l’Osservatore non modifica la visuale attuale. Puoi usare
-questo selettore senza aprire l’overlay mobile né concedere il controllo della
-telecamera ai browser, anche durante la condivisione via Internet. Il gioco e le
-due trasmissioni mostrano la stessa inquadratura. Le schede e
+pagina e ferma la registrazione. Quando InSim conferma che sei spettatore o
+stai guardando un replay multigiocatore, usa **Regia** in Studio per scegliere
+un pilota e la vista **TV**, **Abitacolo**, **Inseguimento** o **Aerea**.
+Aprire l’Osservatore non modifica la visuale attuale. Puoi usare questo
+selettore senza aprire l’overlay mobile né concedere il controllo della
+telecamera ai browser, anche durante la condivisione via Internet. Il gioco e
+le due trasmissioni mostrano la stessa inquadratura. Le schede e
 **Segui sulla mappa** rimangono indipendenti. Il controllo della telecamera non
 è disponibile in **Ingegnere di pista**.
 
@@ -1686,10 +1694,12 @@ facoltativa vale solo per l’invito **Spettatore** attuale.
 
 1. Quando InSim permette i cambi di telecamera, spunta
    **Consenti all’ospite di scegliere pilota e telecamera di LFS** nella riga
-   del dispositivo autorizzato in Studio. Non serve un link di controllo
-   separato.
-2. L’ospite apre **Telecamera LFS** nel browser e seleziona un pilota e una
-   visuale. Tutti gli spettatori del video condiviso vedono il cambiamento.
+   del dispositivo autorizzato in Studio. Se l’hai fatto prima di creare il
+   link, il primo dispositivo ha già il permesso. Non serve un link di
+   controllo separato.
+2. Nella pagina dell’ospite scompare il lucchetto dal pulsante **Regia**.
+   L’ospite apre il pannello e seleziona un pilota e una visuale. Tutti gli
+   spettatori del video condiviso vedono il cambiamento.
 3. Solo un ospite alla volta può controllare la telecamera. Spuntare la casella
    dell’altro dispositivo trasferisce il controllo. Togliendo la spunta o
    perdendo l’autorizzazione di InSim, i comandi spariscono subito. Entrambi i
@@ -1744,33 +1754,36 @@ un ospite via Internet usa
 [l’autorizzazione separata in Studio](#condividere-via-internet).
 
 1. Ferma la registrazione e attiva la pagina in modalità **Spettatore**. Il
-   [pannello mobile della telecamera spettatore](#109-telecamera-dello-spettatore)
-   è facoltativo. Per un altro dispositivo attiva prima l’accesso dalla rete
-   locale.
-2. In **Osservatore** spunta **Consenti controllo telecamera**. L’autorizzazione
-   è disattivata per impostazione predefinita. Su questo PC fai clic su
-   **Apri comandi locali**. Per un operatore sulla LAN usa
-   **Copia link di controllo** e mantieni privato il link.
+   [pannello mobile Regia](#109-regia) è facoltativo. Per un altro dispositivo
+   attiva prima l’accesso dalla rete locale.
+2. Su questo PC fai clic su **Apri nel browser**. La pagina si apre con i
+   comandi pronti e Studio spunta **Consenti controllo telecamera**. Per un
+   operatore sulla LAN spunta tu l’opzione, usa **Copia link di controllo** e
+   mantieni privato il link.
 
-Il pulsante **Telecamera LFS** si trova in alto nella pagina. Apre i
-comandi in un pannello sopra la pagina in uso. Trascina il pannello dal
-titolo e si riaprirà dove l’hai lasciato. Su un telefono si apre lungo il
-bordo inferiore. **Monitor** aggancia lo stesso pannello con il proprio
-pulsante.
+Il pulsante **Regia** si trova in alto nella pagina. Apre i comandi in un
+pannello sopra la pagina in uso, sotto l’immagine così vedi ogni stacco.
+Trascina il pannello dal titolo e si riaprirà dove l’hai lasciato. Quando
+Studio apre la pagina, il pannello è già aperto, a meno che tu non l’abbia
+lasciato chiuso. Su un telefono si apre lungo il bordo inferiore. **Monitor**
+aggancia lo stesso pannello con il proprio pulsante. Un lucchetto sul pulsante
+indica che questo browser non è autorizzato. Fai clic per vedere come ottenere
+l’autorizzazione.
 
-Chiunque abbia il link di controllo può aprire **Telecamera LFS** nel browser e
-usare i [comandi della telecamera spettatore](#109-telecamera-dello-spettatore),
-incluse le quattro viste, ↑ e ↓ in classifica, **Guarda**, **Auto** e
-**Pannello LFS**. In un MPR l’operatore può anche mettere in pausa o spostarsi
-nel replay di LFS. Le richieste di livree restano sul pannello del desktop. La
-pagina usa HTTP non cifrato. Usa una rete fidata e mantieni privato il link. Per
-revocarlo, togli la spunta da **Consenti controllo telecamera**, disattiva la
-pagina, chiudi il pannello mobile se aperto o esci da Studio. I vecchi link
-scadono anche quando avvii la registrazione o inizi o termini la condivisione
-via Internet. Durante la condivisione puoi concedere di nuovo il controllo su
-questo PC appena LFS consente i cambi di telecamera. Concedere il controllo a un
+Chiunque abbia il link di controllo può aprire **Regia** nel browser e usare i
+[suoi comandi](#109-regia), incluse le quattro viste, ↑ e ↓ in classifica,
+**Guarda**, **Auto** e **Pannello LFS**. Per passare direttamente a un pilota,
+apri il suo [menu](#seguire-unauto-sulla-mappa) e scegli **Inquadra in LFS**.
+In un MPR l’operatore può anche mettere in pausa o spostarsi nel replay di LFS.
+Le richieste di livree restano sul pannello del desktop. La pagina usa HTTP non
+cifrato. Usa una rete fidata e mantieni privato il link. Per revocarlo, togli
+la spunta da **Consenti controllo telecamera**, disattiva la pagina, chiudi il
+pannello mobile se aperto o esci da Studio. I vecchi link scadono anche quando
+avvii la registrazione o inizi o termini la condivisione via Internet. Durante
+la condivisione fai clic su **Apri nel browser** per curare la regia da questo
+PC appena LFS consente i cambi di telecamera. Concedere il controllo a un
 ospite via Internet revoca il link del browser. Per riprenderlo, revoca
-l’autorizzazione dell’ospite e riapri i comandi locali.
+l’autorizzazione dell’ospite e fai di nuovo clic su **Apri nel browser**.
 
 #### Trasmissione sul PC di LFS
 
@@ -1801,12 +1814,13 @@ Internet segui [Condividere via Internet](#condividere-via-internet).
    fai clic su **Condividi video di LFS**. Solo chi è davanti a questo PC può
    avviare la condivisione. Studio mostra un codice monouso di sei cifre.
 3. Scegli un browser che supporti WebRTC. Su questo PC fai clic su
-   **Apri nel browser** per usare l’indirizzo `127.0.0.1`. Su un altro
+   **Apri nel browser** per usare l’indirizzo `127.0.0.1`. Se l’accesso dalla
+   rete locale è disattivato, il video si connette da solo. Su un altro
    dispositivo apri il normale indirizzo di rete indicato da Studio.
-4. Trova il lettore in **Generale**. Inserisci il codice e tocca **Connetti**.
-   Hai cinque minuti per collegarti. Questo limite vale solo per l’accesso. Il
-   lettore parte con l’audio disattivato. Tocca **Attiva audio** per sentire il
-   gioco.
+4. Trova il lettore in **Generale**. Se non è ancora connesso, inserisci il
+   codice e tocca **Connetti**. Hai cinque minuti per collegarti. Questo limite
+   vale solo per l’accesso. Il lettore parte con l’audio disattivato. Tocca
+   **Attiva audio** per sentire il gioco.
 
 Se la stessa scheda dello spettatore si ricarica entro 15 secondi, l’Osservatore
 prova a riconnettersi a Studio. È normale una breve pausa. Il lettore riparte
@@ -1932,14 +1946,13 @@ inutilizzato, una finestra scelta manualmente nel browser e la modalità
 **Ingegnere** lasciano invariati i pannelli. LFS mantiene i propri nomi, tempi e
 posizioni.
 
-Usa **Pannello LFS** nella
-[telecamera spettatore](#109-telecamera-dello-spettatore), in Studio o nel
-browser con l’autorizzazione per la telecamera su questo PC o sulla LAN. Gli
-ospiti via Internet vedono il risultato. Se cambi pannello nel gioco, LFS
-riprende il controllo. Scegli di nuovo una delle opzioni per restituirlo a
-Studio. Alla fine della trasmissione Studio prova a ripristinare il pannello
-precedente se LFS conferma il cambio nella stessa sessione. Se il pannello
-originale era sconosciuto, chiude quello che ha aperto.
+Usa **Pannello LFS** nella [Regia](#109-regia), in Studio o nel browser con
+l’autorizzazione per la telecamera su questo PC o sulla LAN. Gli ospiti via
+Internet vedono il risultato. Se cambi pannello nel gioco, LFS riprende il
+controllo. Scegli di nuovo una delle opzioni per restituirlo a Studio. Alla
+fine della trasmissione Studio prova a ripristinare il pannello precedente se
+LFS conferma il cambio nella stessa sessione. Se il pannello originale era
+sconosciuto, chiude quello che ha aperto.
 
 In **Monitor** la [classifica](#122-seguire-la-sessione) compare accanto o
 sotto il video. Se sono aperti i comandi della telecamera, seleziona
@@ -1971,11 +1984,10 @@ guardare in diretta.
 modificare LFS. Con
 [l’accesso da operatore locale](#condividere-il-controllo-della-telecamera), la
 barra temporale, il pulsante di pausa e **Rallentatore** controllano il replay
-in esecuzione in LFS. Vale anche per il pannello **Telecamera LFS**
-dell’operatore sulla LAN. Tutti gli spettatori vedono quella velocità e il
-pulsante mostra quella comunicata da LFS. Se revochi l’accesso o chiudi Studio,
-il replay torna alla velocità normale. Per i replay non esiste una memoria
-separata di tre minuti.
+in esecuzione in LFS. Vale anche per il pannello **Regia** dell’operatore sulla
+LAN. Tutti gli spettatori vedono quella velocità e il pulsante mostra quella
+comunicata da LFS. Se revochi l’accesso o chiudi Studio, il replay torna alla
+velocità normale. Per i replay non esiste una memoria separata di tre minuti.
 
 In **Monitor**, fai clic sul tempo (↶) di un evento in **Azioni** per
 rivederlo da circa cinque secondi prima o dal primo istante disponibile.
@@ -2111,10 +2123,9 @@ circuito e le **Azioni**, poi torna a **Generale** per la classifica.
 
 - In gara cerca i distacchi ridotti in **Classifica**. Il colore di
   **Intervallo** mostra se l’inseguitore guadagna o perde tempo. In modalità
-  **Spettatore** anche il
-  [pannello della telecamera](#109-telecamera-dello-spettatore) elenca i
-  duelli. C’è un duello quando due piloti in posizioni consecutive restano
-  entro un secondo di distacco per almeno due secondi.
+  **Spettatore** anche il [pannello di regia](#109-regia) elenca i duelli. C’è
+  un duello quando due piloti in posizioni consecutive restano entro un secondo
+  di distacco per almeno due secondi.
 - In prova e in qualifica, **Giri in miglioramento** confronta il tempo cumulato
   fino all’ultimo intermedio con lo stesso punto del miglior giro completo del
   pilota. In qualifica hanno la priorità i piloti in vantaggio sul giro della
@@ -2175,6 +2186,9 @@ scheda per aprire il menu del pilota. Su un touchscreen tieni il dito premuto.
   **Libera** per quella scheda e disabilita le altre lettere.
 - **Segui sulla mappa**, indicato da un mirino, centra la mappa su quell’auto.
   Se la stai già seguendo, il menu propone **Mappa completa**.
+- **Inquadra in LFS** porta quel pilota nell’inquadratura e mantiene la
+  visuale. Appare solo in un browser
+  [autorizzato alla regia](#condividere-il-controllo-della-telecamera).
 
 La mappa si apre sull’intero circuito. Se disponibile, l’immagine aerea
 calibrata appare con opacità del 35 %. Seguendo un’auto l’opacità sale al 68 %
@@ -2185,10 +2199,10 @@ hanno una copertura parziale. Puoi seguire le auto anche senza immagine.
 L’Osservatore fornisce solo l’immagine inclusa in Studio per l’ambiente attuale.
 Le immagini personali restano sul tuo PC.
 
-Nell’intestazione della mappa usa **Segui sulla mappa** per scegliere un
-pilota per posizione e nome. La mappa si centra sull’auto con il nord in alto.
-I segni degli intermedi restano visibili. Lo stesso mirino appare accanto al
-nome del pilota in classifica. Questa scelta non modifica **Telecamera LFS**.
+Nell’intestazione della mappa usa **Segui sulla mappa** per scegliere un pilota
+per posizione e nome. La mappa si centra sull’auto con il nord in alto. I segni
+degli intermedi restano visibili. Lo stesso mirino appare accanto al nome del
+pilota in classifica. Questa scelta non modifica la telecamera di LFS.
 
 Regola lo zoom con + e − o con la rotellina. Trascina la mappa per spostarla.
 Su uno schermo tattile usa due dita per regolare lo zoom e spostare la mappa.
@@ -2726,7 +2740,7 @@ personali o indirizzi di rete.
 | Sono scomparse la media del passo e le variazioni di temperatura delle gomme | Un passaggio ai box, un cambio pilota o un’interruzione dei dati ha spezzato la sequenza | Controlla il [pannello del pilota](#123-pannello-del-pilota-osservato). Attendi due letture consecutive sul traguardo per la variazione di temperatura e tre giri cronometrati consecutivi per la media. |
 | I tempi funzionano ma non c’è video | Il video ha una connessione separata | Sulla LAN inserisci nel lettore il [codice video](#condividere-il-video-in-diretta) di Studio. Per un [invito via Internet](#condividere-via-internet) con video scegli **Guarda in diretta**. Mantieni aperta e visibile la finestra di LFS. |
 | Il codice viene rifiutato | Il codice è scaduto o appartiene all’altro metodo di connessione | Il codice video locale va nel lettore. Per l’accesso via Internet chi ospita la sessione inserisce in Studio il codice dell’ospite. Richiedi un altro codice se il conto alla rovescia è terminato. |
-| La mappa segue un’auto diversa da quella del video | La mappa e la telecamera di LFS sono indipendenti | Usa **Segui sulla mappa** per la tua mappa. Cambiare **Telecamera LFS** influisce su tutti gli spettatori della trasmissione. |
+| La mappa segue un’auto diversa da quella del video | La mappa e la telecamera di LFS sono indipendenti | Usa **Segui sulla mappa** per la tua mappa. Scegliere un altro pilota in **Regia** influisce su tutti gli spettatori della trasmissione. |
 | Manca **Prossima sosta** | Il controllo dei box non è disponibile o non è stato autorizzato | Verifica [pilota e autorizzazioni per i box](#prossima-sosta-f12) in Studio. Durante un cambio pilota attendi che il pilota locale torni in pista con la stessa auto. |
 
 [Torna all’indice](#indice)

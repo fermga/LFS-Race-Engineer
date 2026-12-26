@@ -491,9 +491,9 @@ standing space and keeps the translation and yaw until the mirror shuts
 down. Never read a fresh head pose each frame or save a room transform
 across sessions. LFS camera coordinates are independent of this origin.
 
-### Spectator camera panel
+### Director panel
 
-**Overlay → Spectator camera** opens `widgets/camera_panel.py`, an
+**Overlay → Director** opens `widgets/camera_panel.py`, an
 interactive desktop window. It works with the browser server off and
 stays clickable when driving layers are locked. `widgets/observer_tab.py`
 shares one direct `SpectatorFeed` with the public timing page. An active
@@ -525,7 +525,7 @@ independently of the short list for broadcast alerts. Practice and
 qualifying use cumulative splits from completed personal best laps,
 with the provisional pole lap as an additional qualifying reference.
 
-The floating desktop panel, Studio's inline **LFS camera** selector
+The floating desktop panel, Studio's inline **Director** selector
 and the optional browser controls share the same director. The floating
 panel starts in **TV** by default. Opening Observer or granting a
 remote guest control leaves the current shot unchanged.
@@ -536,7 +536,7 @@ Ambiguous positions disable the corresponding action. **On camera**
 tracks the confirmed car. The panel reports pending manual changes
 and missing confirmations.
 
-**Auto** starts once when the spectator camera panel opens or Studio
+**Auto** starts once when the floating panel opens or Studio
 starts sharing spectator video. Timing alone never enables it. The
 director keeps the chosen view and adapts shot length to the action.
 It favours starts, finishes, groups of battling cars and drivers
@@ -549,20 +549,29 @@ track. Pausing, a manual selection, an unexpected camera change in LFS
 or lost confirmation cancels automatic switching.
 
 With capture stopped and the page running in **Spectator** mode,
-**Allow camera control** creates a temporary operator link. The
-floating panel is optional. Studio
-opens it on loopback with **Open local controls**. **Copy control link**
+**Allow camera control** creates a temporary operator key. The
+floating panel is optional. **Open in browser** ticks that box when LFS
+allows it and opens the page on loopback with the key. It also hands over
+the pit key of a permitted stop and, with LAN access off, the one-use
+video code. They travel in the fragment of the address, which browsers
+never send, and the page removes them at once. **Copy control link**
 lets a trusted operator use the same controls over the LAN when sharing
 is enabled. In multiplayer replays the operator can also pause or seek
-the actual replay through **LFS camera**. Studio does not save the
+the actual replay through **Director**. Studio does not save the
 permission. Disabling it, closing an open panel, starting capture,
-changing mode or stopping the server revokes the link and cancels pending
+changing mode or stopping the server revokes the key and cancels pending
 commands. Starting or stopping Internet sharing also revokes previous
-links. During sharing, the host can
-reopen local controls when InSim confirms camera access. Giving control
-to a remote guest invalidates the local link. The ordinary page remains
-read-only. Cards and **Follow on map** are independent of LFS, even in
-the operator's browser.
+keys. During sharing, **Open in browser** gives the host a new one when
+InSim confirms camera access. Giving control to a remote guest revokes it.
+The ordinary page remains read-only. Cards and **Follow on map** are
+independent of LFS, even in the operator's browser.
+
+On the page, the **Director** button of the header opens the controls as
+a panel over the view in use. It starts below the picture and each browser
+remembers where it was dragged and whether it was closed. **Monitor** docks
+the same panel. A padlock marks a browser without a key, and the panel then
+says who can give it one. **Focus in LFS**, in the menu of a driver, sends
+the same request as the driver list of the panel.
 
 ### The Observer page
 
@@ -710,7 +719,7 @@ The Observer tab connects the following components that run without Qt.
   LFS view.
 - With the Observer page enabled in **Spectator**, capture stopped and
   InSim confirming spectator or replay access, `StudioCamera` in
-  `widgets/camera_panel.py` provides the host's **LFS camera** selector.
+  `widgets/camera_panel.py` provides the host's **Director** selector.
   The host can choose the driver and **TV**, **Cockpit**, **Chase** or
   **Aerial** even during Internet sharing with the floating panel closed
   and neither guest authorised to control the camera. All viewers see
@@ -728,6 +737,12 @@ The Observer tab connects the following components that run without Qt.
   **LFS panel**, control replay playback or request skins. Unticking the
   box or losing camera permission invalidates controls and pending commands
   without ending the invitation or video.
+- The form of the invitation has the same box, or **Let this engineer manage
+  my pit stops (F12)** in **Race engineer**, to tick before the link exists.
+  `widgets/remote_invitation.py` keeps that promise for the first authorised
+  device alone. It grants the permission once, when that browser is connected
+  and LFS allows it. Changing any permission by hand, losing that device or
+  ending the invitation cancels it.
 - The HTTPS tunnel carries the page, the four timing documents, the
   font, the circuit picture, permitted camera choices and optional video signalling.
   Cloudflare can process those data. `app.observer_remote_video`
@@ -816,7 +831,7 @@ The Observer tab connects the following components that run without Qt.
   authorised operator. The speed in the web camera panel belongs to the car
   that `session["on_air"]` confirms, never to one still being requested.
 - An MPR uses the replay clock instead of a local buffer. With operator
-  access, the same transport appears in **Monitor** and **LFS camera**.
+  access, the same transport appears in **Monitor** and **Director**.
   Playback commands go through `POST /camera` and affect LFS itself, even
   from a LAN operator. Internet guests have no replay controls.
 - `app.observer_highlights` supplies inline styles and scripts for the

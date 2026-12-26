@@ -104,6 +104,13 @@ def test_studio_video_is_opt_in_and_stopping_it_keeps_timing_active(tab, monkeyp
     active, code = tab._server.game_video_status()
     assert active and len(code) == 6 and code in tab._video_code.text()
     assert not tab._video_code.isHidden() and tr("Monitor") in tab._video_hint.text()
+    # Without the network, the page that Studio opens connects its video alone.
+    assert tr("Open in browser") in tab._video_hint.text()
+    with monkeypatch.context() as lan:
+        lan.setattr(tab._server, "on_lan", lambda: True)
+        tab._refresh_video()
+        assert tr("Open in browser") not in tab._video_hint.text()
+        assert tr("Monitor") in tab._video_hint.text()
     assert fetch(tab, "/strings.json")["bc_tab"] == tr("Monitor")
     assert not tab._video_audio.isEnabled()
     assert tab._video.text() == tr("Stop video")
@@ -221,8 +228,8 @@ def test_pit_link_and_tank_confirmation_belong_to_one_verified_session(tab, monk
     assert "fuel_capacity_l" not in fetch(tab, "/state.json")["me"]
     tab._tank_confirm.click()
     tab._pit_control.click()
-    url = tab._pit_url(local=True)
-    assert "#pits=" in url and tab._pit_url() == url
+    url = tab._pit_url()
+    assert "#pits=" in url and not tab._pit_copy.isHidden()
     tab._source.feed(deepcopy(snap))
     assert fetch(tab, "/state.json")["me"]["fuel_capacity_l"] == 45.0
     assert tab._pit_url() == url
@@ -485,21 +492,21 @@ def test_camera_grant_requires_a_deliberate_choice_and_survives_layout_changes(r
     qapp.processEvents()
     box = tab._control
     assert box.isVisible() and box.isEnabled() and not box.isChecked()
-    assert not tab._control_url() and not tab._control_open.isVisible()
+    assert not tab._control_url() and not tab._control_copy.isVisible()
     # The entire labelled row is a target, including the space after the text.
     QTest.mouseClick(
         box, Qt.MouseButton.LeftButton, pos=QPoint(box.width() - 12, box.height() // 2)
     )
     link = tab._control_url()
-    assert link and box.isChecked() and tab._control_open.isVisible()
-    assert tab._control_copy.isVisible() and not tab._lan.isChecked()
+    assert link and box.isChecked() and tab._control_copy.isVisible()
+    assert not tab._lan.isChecked()
     tab.resize(450, 730)
     qapp.processEvents()
     QTest.mouseClick(tab._spectator_card, Qt.MouseButton.LeftButton)
     assert tab._control_url() == link and box.isChecked()
     QTest.keyClick(box, Qt.Key.Key_Space)
     assert not box.isChecked() and not tab._control_url()
-    assert tab._control_open.isHidden() and tab._control_copy.isHidden()
+    assert tab._control_copy.isHidden()
 
 
 def test_changing_insim_target_clears_the_old_live_session_before_a_new_frame(
@@ -821,7 +828,9 @@ def test_cancelled_seek_restores_timing_without_waiting_for_a_selectable_camera(
     assert not tab._seeking and state["rows"] and state["session"]["epoch"] == 5
 
 
-def test_local_control_opens_on_loopback_even_when_copying_a_lan_link(replay_tab, monkeypatch):
+def test_opening_the_page_here_lets_this_pc_direct_with_the_key_of_the_lan_link(
+    replay_tab, monkeypatch
+):
     tab, _, snap = replay_tab
     opened = []
     monkeypatch.setattr(observer_tab, "QDesktopServices", Mock(openUrl=opened.append))
@@ -829,18 +838,61 @@ def test_local_control_opens_on_loopback_even_when_copying_a_lan_link(replay_tab
     monkeypatch.setattr(tab._server, "on_lan", lambda: True)
     monkeypatch.setattr(observer_tab, "lan_addresses", lambda: ["192.0.2.7"])
     tab._show_status()
-    assert tab._control_open.isHidden()
-    tab._control.click()
-    tab._publish(snap)
-    assert not tab._control_open.isHidden()
-    tab._control_open.click()
+    assert not tab._control_key and tab._control_copy.isHidden()
     tab._open.click()
-    assert opened[0].toString() == tab.addresses()[0] + "#camera=" + tab._control_key
-    assert opened[1].toString() == tab.addresses()[0]
-    assert tab._control_url() == tab.addresses()[1] + "#camera=" + tab._control_key
-    tab._control.click()
-    tab._open_control()
-    assert len(opened) == 2 and tab._control_open.isHidden()
+    key = tab._control_key
+    assert key and tab._control.isChecked() and not tab._control_copy.isHidden()
+    assert _request(tab._server, key)[0] == 200
+    local, lan = tab.addresses()
+    assert local.startswith("http://127.0.0.1:")
+    assert tab._control_url() == f"{lan}#camera={key}"
+    # Opening it once more keeps the permission that another browser may be using.
+    tab._publish(snap)
+    tab._open.click()
+    assert tab._control_key == key
+    assert [url.toString() for url in opened] == [f"{local}#camera={key}"] * 2
+    # Capture takes the camera away, even between two frames. The page still opens.
+    tab._runner.running = True
+    tab._open.click()
+    assert opened[-1].toString() == local
+    assert not tab._control_key and not tab._control.isChecked()
+    assert _request(tab._server, key)[0] == 403
+
+
+def test_opening_the_page_here_brings_the_pit_key_and_the_one_use_video_code(tab, monkeypatch):
+    opened = []
+    monkeypatch.setattr(observer_tab, "QDesktopServices", Mock(openUrl=opened.append))
+    monkeypatch.setattr(tab, "_game_video", True)
+    monkeypatch.setattr("lfs_telemetry.app.observer_server.lan_addresses", list)
+
+    def handed():
+        tab._open.click()
+        address, _, keys = opened[-1].toString().partition("#")
+        assert address == tab.addresses()[0]
+        return dict(part.split("=") for part in keys.split("&")) if keys else {}
+
+    tab._open_page()
+    assert not opened  # Nothing is served yet.
+    tab._runner.running = True
+    tab.set_insim_target("127.0.0.1", 29999)
+    tab._serve.click()
+    assert handed() == {}
+    _engineer(tab, _driver(session_generation=1, session_mode="race", track="SO4"))
+    # The pits need their own tick: opening the page is no order to LFS.
+    assert handed() == {} and not tab._pit_control.isChecked()
+    tab._pit_control.click()
+    pits = tab._pit_url().partition("#pits=")[2]
+    assert pits and handed() == {"pits": pits}
+    tab._video.click()
+    code = tab._server.game_video_status()[1]
+    assert code and handed() == {"pits": pits, "video": code}
+    # On the network, the code may be meant for another device.
+    with monkeypatch.context() as lan:
+        lan.setattr(tab._server, "on_lan", lambda: True)
+        assert handed() == {"pits": pits}
+    tab._pit_control.click()
+    tab._video.click()
+    assert handed() == {}
 
 
 def test_hiding_floating_controls_keeps_the_same_browser_grant_and_feed(replay_tab):

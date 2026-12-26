@@ -567,7 +567,7 @@ function setupBroadcast() {
     $("view-broadcast").hidden = $("broadcast").hidden = true;
     return null;
   }
-  const local = !remote && globalThis.isSecureContext && ["127.0.0.1","localhost","[::1]"].includes(location.hostname);
+  const local = !remote && globalThis.isSecureContext && onThisPC();
   const supported = local && !!navigator.mediaDevices?.getDisplayMedia;
   const canPair = !!globalThis.RTCPeerConnection;
   let firstSample = true, away = false, rejoin = false, viewerEndedAt = -Infinity;
@@ -808,7 +808,10 @@ function setupBroadcast() {
       void peer.join();
     } else if (firstSample && (frame.live || (remote && s.waiting_driver))) {
       firstSample = false;
-      if (canPair) void peer.resume?.();
+      // Studio already gave its one-use code when it opened this page.
+      const invited = handover.video;
+      handover.video = "";
+      if (canPair) void (invited ? peer.join(invited) : peer.resume?.());
     }
     const id = JSON.stringify([s.track,s.epoch,s.mode,!!s.replay]);
     // An MPR can be identified before its first grid. Retire the live
@@ -976,7 +979,7 @@ function setupBroadcast() {
         : compact ? say("bc_live") : $("bc-label").textContent);
       const msg = message || (p.role === "viewer" && !p.connected ? say("bc_connecting")
         : p.code ? say("bc_pair_hint") : v.delayed ? say("bc_delay_hint")
-        : active() && local && replay() && !operator ? say("bc_permission") : "");
+        : active() && local && replay() && !operator ? say("cam_locked_here") : "");
       if (note.textContent !== msg) note.textContent = msg;
     }
     if (!active() && !onCamera) { workspace.classList.remove("bc-controls"); return; }

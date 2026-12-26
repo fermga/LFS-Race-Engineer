@@ -123,7 +123,8 @@ globalThis.LFS_REMOTE = {engineer:true};
 T = {driver_away:"Relevo · Tiempos públicos",live:"Directo",no_signal:"Sin señal"};
 const incoming = {live:true,session:{mode:"race",driver_away:true,waiting_driver:true},
   rows:[{plid:1,entry_id:10,name:"Driver",lap:8}],flags:{yellow:[]},me:null};
-let paused = [];
+let paused = [], shown = [];
+directorPanel = () => ({show(state){ shown.push(state); }});
 pauseRemote = waiting => paused.push(waiting);
 json = async () => incoming;
 drawBoard = refreshMap = updateTrack = () => {};
@@ -136,6 +137,7 @@ $("detail").append = () => {};
   await tick();
   assert.equal(last,incoming);
   assert.deepEqual(paused,[]);
+  assert.deepEqual(shown,[""]);  // An engineer has no camera controls.
   assert.equal(workspace.dataset.view,"overview");
   assert.equal($("state").textContent,"Relevo · Tiempos públicos");
   assert.ok($("view-car").hidden && $("driver").hidden);
@@ -157,25 +159,26 @@ def test_public_timing_never_grants_camera_access_to_a_lan_or_remote_engineer():
         r"""
 const assert = require("node:assert/strict");
 const flush = () => new Promise(resolve=>setImmediate(resolve));
-let send, closed = 0, disabled = 0, requests = [], finishPoll, now = 10000;
+let send, disabled = 0, requests = [], shown = [], finishPoll, now = 10000;
 Date.now = () => now;
+directorPanel = () => ({show(state){ shown.push(state); },welcome(){}});
 cameraControls = action => {
   send = action;
-  return {render(){},disable(){ disabled++; },close(){ closed++; }};
+  return {render(){},disable(){ disabled++; }};
 };
 globalThis.fetch = async (path,options) => {
   requests.push(options.method);
   if (requests.length === 2) await new Promise(resolve=>{finishPoll = resolve;});
   return {status:200,ok:true,json:async()=>({director:{token:4},rows:[]})};
 };
-globalThis.history = {replaceState(){}};
 (async () => {
   for (const remote of [false,true]) {
-    globalThis.location = {hash:"#camera="+"x".repeat(36),href:"http://localhost/",protocol:"http:"};
     globalThis.LFS_REMOTE = remote ? {engineer:false} : null;
     remoteCameraGrant = remote;
-    const sync = cameraAccess();
+    lfsCamera = null;
+    const sync = cameraAccess(remote ? undefined : "x".repeat(36));
     requests = [];
+    shown = [];
     lastSeen = Date.now();
     last = {live:true,me:null,session:{}};
     sync(last);
@@ -188,13 +191,16 @@ globalThis.history = {replaceState(){}};
     finishPoll();
     await queued;
     assert.deepEqual(requests,["GET","GET"]);
+    disabled = 0;
     sync(last);
+    assert.ok(disabled > 0);
     last.session.driver_away = false;
     await send('{"token":4,"plid":1,"view":2}',()=>true);
     assert.deepEqual(requests,["GET","GET"]);
+    // The seat costs the permission, also after leaving it.
+    sync(last);
+    assert.deepEqual(shown,["open","open","","locked"]);
   }
-  assert.equal(disabled,2);
-  assert.equal(closed,2);
 })().catch(error=>{console.error(error);process.exitCode=1;});
 """
     )

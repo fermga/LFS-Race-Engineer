@@ -760,7 +760,7 @@ DE: dict[str, str] = {
     "{gap} s to fastest": "{gap} s zur Bestzeit",
     "Enable observer page": "Beobachterseite aktivieren",
     "Spectator": "Zuschauer",
-    "LFS camera": "LFS-Kamera",
+    "Director": "Regie",
     "LFS panel": "LFS-Anzeige",
     "Tyres (F9)": "Reifen (F9)",
     "Damage (F10)": "Schäden (F10)",
@@ -779,7 +779,9 @@ DE: dict[str, str] = {
     "Driver behind": "Hintermann",
     "On camera": "Im Bild",
     "Waiting for LFS": "Warte auf LFS",
-    "Open local controls": "Lokale Steuerung öffnen",
+    "Click {button} within five minutes and the video connects by itself. In a page that is already open, enter the code in the {view} panel on Overview.": (
+        "Klicke innerhalb von fünf Minuten auf „{button}“, dann verbindet sich das Video von selbst. Ist die Seite schon offen, gib den Code unter „Übersicht“ im Bereich „{view}“ ein."
+    ),
     "Hide floating controls": "Schwebende Steuerung ausblenden",
     "Share over the Internet": "Über das Internet teilen",
     (
@@ -836,8 +838,12 @@ DE: dict[str, str] = {
     "Choose cloudflared.exe": "cloudflared.exe wählen",
     "Cloudflare connector (cloudflared.exe cloudflared-windows-amd64.exe)": "Cloudflare-Verbindung (cloudflared.exe cloudflared-windows-amd64.exe)",
     "Get cloudflared": "cloudflared herunterladen",
-    "Share timing, the map and driver tracking. LFS camera access is off by default.": (
-        "Zeiten, Karte und Fahrerverfolgung teilen. Der Zugriff auf die LFS-Kamera ist standardmäßig aus."
+    "Share timing, the map and driver tracking.": "Zeiten, Karte und Fahrerverfolgung teilen.",
+    "Only you direct the camera until you allow it.": (
+        "Nur du steuerst die Kamera, bis du es anderen erlaubst."
+    ),
+    "The first device you authorize gets this permission as soon as LFS allows it. You can revoke it at any time.": (
+        "Das erste Gerät, das du freigibst, erhält diese Berechtigung, sobald LFS es zulässt. Du kannst sie jederzeit entziehen."
     ),
     "Invite my engineer before driving": "Ingenieur vor Fahrtbeginn einladen",
     (
@@ -1044,9 +1050,16 @@ DE: dict[str, str] = {
     "Live": "Live",
     "Return to live": "Zurück zu Live",
     "Replay the lead-up to this event for {driver}": "Szene vor diesem Ereignis mit {driver} wiedergeben",
-    "To navigate the replay, enable camera control in Studio and open local controls.": (
-        "Aktiviere in Studio die Kamerasteuerung und öffne die lokale Steuerung, um in der "
-        "Wiederholung zu spulen."
+    "Focus in LFS": "In LFS zeigen",
+    "Permission needed": "Freigabe nötig",
+    "To direct from this PC, choose Spectator in Studio with capture stopped and click {button}.": (
+        "Um von diesem PC aus Regie zu führen, beende die Aufnahme, wähle in Studio „Zuschauer“ und klicke auf „{button}“."
+    ),
+    "To direct from this device, tick {permission} in Studio, click {copy} and open that link here.": (
+        "Um von diesem Gerät aus Regie zu führen, setze in Studio das Häkchen bei „{permission}“, klicke auf „{copy}“ und öffne den Link hier."
+    ),
+    "The host can let this device choose the driver and the camera from Studio.": (
+        "Der Gastgeber kann diesem Gerät in Studio erlauben, Fahrer und Kamera zu wählen."
     ),
     "Window sharing is unavailable. Try Chrome or Edge on the PC running LFS.": "Fensterfreigabe nicht verfügbar. Versuche es mit Chrome oder Edge auf dem LFS-PC.",
     "No window was shared.": "Kein Fenster freigegeben.",
@@ -1062,7 +1075,6 @@ DE: dict[str, str] = {
     "Close camera panel": "Kamerasteuerung schließen",
     "Battle for P{pos}": "Kampf um P{pos}",
     "Pit lane": "Boxengasse",
-    "Spectator camera": "Zuschauerkamera",
     "Allow camera control": "Kamerasteuerung erlauben",
     "Allow next pit stop instructions (F12)": "Anweisungen für den nächsten Boxenstopp erlauben (F12)",
     "Let this engineer manage my pit stops (F12)": "Dieser Ingenieur darf meine Boxenstopps planen (F12)",
@@ -1073,26 +1085,22 @@ DE: dict[str, str] = {
     "Driver swap. Your engineer sees public timing only until you return.": "Fahrerwechsel. Bis zu deiner Rückkehr sieht dein Ingenieur nur öffentliche Zeiten.",
     "Driver change": "Fahrerwechsel",
     "Driver swap · Public timing": "Fahrerwechsel · Öffentliche Zeiten",
-    "Share this link only with your engineer. Anyone with the link can send instructions to LFS for your next stop.": "Gib den Link nur deinem Ingenieur. Wer ihn hat, kann Anweisungen für deinen nächsten Boxenstopp an LFS senden.",
+    "Tick this before you open the page to manage your next stop on this PC. Share the link only with your engineer. Anyone with the link can send instructions to LFS for your next stop.": (
+        "Setze das Häkchen, bevor du die Seite öffnest, um deinen nächsten Boxenstopp auf diesem PC zu planen. Gib den Link nur deinem Ingenieur. Wer ihn hat, kann Anweisungen für deinen nächsten Boxenstopp an LFS senden."
+    ),
     "One device at a time. Changes go directly to LFS.": "Immer nur ein Gerät. Bestätigte Anweisungen gehen direkt an LFS.",
-    "Open pit controls": "Boxensteuerung öffnen",
     "Copy pit control link": "Link zur Boxensteuerung kopieren",
     "Check the full tank capacity before converting percentages to litres.": "Prüfe das Tankvolumen, bevor du Prozentangaben in Liter umrechnest.",
     "Full tank for {car}: {litres} L": "Tankvolumen für {car}: {litres} L",
     "Copy control link": "Steuerungslink kopieren",
-    (
-        "This creates a separate control link. Share it only with someone you trust. Untick "
-        "to revoke it."
-    ): (
-        "Diese Option erstellt einen separaten Steuerungslink. Teile ihn nur mit einer "
-        "Person, der du vertraust. Entferne das Häkchen, um den Link zu sperren."
+    "Ticked when you open the page on this PC. To direct from another device, share the control link only with someone you trust. Untick to revoke both.": (
+        "Wird gesetzt, wenn du die Seite auf diesem PC öffnest. Um von einem anderen Gerät aus Regie zu führen, teile den Steuerungslink nur mit einer Person, der du vertraust. Entferne das Häkchen, um beide Zugänge zu sperren."
     ),
     "To control the camera, enable the Observer page with capture stopped.": (
         "Um die Kamera zu steuern, beende die Aufnahme und aktiviere die Beobachterseite."
     ),
-    ("Open local controls to direct the camera on this PC. Guests need separate permission."): (
-        "Öffne die lokale Steuerung, um die Kamera auf diesem PC zu bedienen. Gäste benötigen "
-        "eine eigene Freigabe."
+    "Ticked when you open the page on this PC. Guests need separate permission.": (
+        "Wird gesetzt, wenn du die Seite auf diesem PC öffnest. Gäste benötigen eine eigene Freigabe."
     ),
     "Cars": "Fahrzeuge",
     "Object": "Objekt",

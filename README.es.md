@@ -349,7 +349,7 @@ los tiempos directamente por InSim.
 Para dirigir la cámara, entra como espectador en una sesión en directo
 o abre una repetición multijugador (`.mpr`) en LFS en este equipo.
 Activa InSim local, detén la captura si la hay y marca
-[Cámara de espectador](src/lfs_telemetry/data/docs/MANUAL.es.md#109-cámara-de-espectador)
+[Realización](src/lfs_telemetry/data/docs/MANUAL.es.md#109-realización)
 en *Overlay*. Este panel de escritorio funciona sin navegador y empieza
 en *TV* por defecto. Puedes elegir
 entre *TV*, *Cabina*, *Persecución* y *Aérea* en cualquier momento.
@@ -358,8 +358,8 @@ Studio conserva la vista que elijas al cambiar de piloto.
 Elige un piloto, pulsa *Líder* o usa *Ver* junto a un aviso. Los avisos siguen
 el orden de la clasificación. *En cámara* marca al piloto confirmado
 por LFS. Con ↑ y ↓ pasas al piloto de delante o de detrás en la
-clasificación sin cambiar de vista. *Auto* se activa al abrir el panel
-de cámara de espectador o compartir su vídeo desde Studio. En carrera
+clasificación sin cambiar de vista. *Auto* se activa al abrir este panel
+o compartir el vídeo de espectador desde Studio. En carrera
 da preferencia a los incidentes y las luchas. Si eliges piloto o vista
 a mano o pausas la repetición, pulsa *Auto* para reanudarlo. Abrir
 solo los tiempos deja la cámara como estaba.
@@ -454,13 +454,15 @@ el juego si quieres dejar `cfg.txt` intacto.
   y otros sucesos recientes.
 - **Cambiar la imagen compartida.** En *Espectador*, detén la captura.
   Si estás como espectador en LFS o ves una repetición multijugador,
-  usa *Cámara de LFS* para elegir piloto y vista. Todos ven la misma
-  imagen. El mapa y las fichas mantienen sus selecciones. El ingeniero
-  ve la ventana del piloto y no puede mover la cámara.
+  usa *Realización* en Studio o en la página de este PC para elegir piloto
+  y vista. Todos ven la misma imagen. El mapa y las fichas mantienen sus
+  selecciones. El ingeniero ve la ventana del piloto y no puede mover la
+  cámara.
 
 #### Conectar otro dispositivo
 
-Para ver los tiempos en el PC del juego basta con *Abrir en el navegador*.
+En el PC del juego basta con *Abrir en el navegador*. Si el acceso por red
+local está desmarcado, el vídeo compartido se conecta solo.
 Para otro dispositivo, elige una de estas opciones. **El código se introduce
 en un sitio distinto según la conexión.**
 
@@ -504,11 +506,12 @@ telemetría pueden seguir funcionando.
 El enlace normal empieza en modo de solo lectura. Da permiso únicamente
 a personas de confianza.
 
-- **[Cámara de espectador](src/lfs_telemetry/data/docs/MANUAL.es.md#compartir-el-control-de-la-cámara).** Marca
-  *Permitir control de cámara* para el control local o autoriza en Studio
-  a un invitado por Internet. Este puede elegir piloto y cámara. El modo
-  automático, los controles de repetición, los paneles de LFS y la descarga
-  de skins quedan fuera de ese permiso.
+- **[Realización](src/lfs_telemetry/data/docs/MANUAL.es.md#compartir-el-control-de-la-cámara).** En el PC del juego,
+  *Abrir en el navegador* trae la página con estos mandos listos. Un operador
+  de tu red necesita *Copiar enlace de control*. Un invitado por Internet
+  también puede elegir piloto y cámara, y puedes marcar ese permiso antes de
+  crear el enlace. El modo automático, los controles de repetición, los
+  paneles de LFS y la descarga de skins quedan fuera.
 - **[Próxima parada](src/lfs_telemetry/data/docs/MANUAL.es.md#próxima-parada-f12).** El piloto puede autorizar al
   ingeniero a configurar combustible, neumáticos, reparaciones y otras
   opciones de F12. El ingeniero revisa y confirma cada orden. El piloto

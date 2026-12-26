@@ -1004,8 +1004,8 @@ Aktiviere InSim in LFS erneut und prüfe, ob wieder Messwerte hinzukommen.
 Wähle unter **Overlay**, welche Fenster über LFS erscheinen. Du kannst
 die Bedienelemente vor der Fahrt ausprobieren.
 
-Als Zuschauer aktivierst du **Zuschauerkamera**, um die
-[LFS-Kamera zu steuern](#109-zuschauerkamera). Dieses eigene Desktopfenster
+Als Zuschauer aktivierst du **Regie**, um die
+[LFS-Kamera zu steuern](#109-regie). Dieses eigene Desktopfenster
 funktioniert ohne Aufnahme. Die folgenden Schritte betreffen die 19 Ebenen
 für die Fahrt.
 
@@ -1280,12 +1280,12 @@ erkannte Strecke und InSim-Positionen. Fehlt der Streckenumriss, kann der
 [Beobachter](#122-die-sitzung-verfolgen) die relativen Fahrzeugpositionen
 weiter auf leerem Hintergrund anzeigen.
 
-### 10.9. Zuschauerkamera
+### 10.9. Regie
 
 Tritt auf demselben PC wie Studio als Zuschauer einer laufenden LFS-Sitzung
 bei oder öffne in LFS eine Mehrspieler-Wiederholung (`.mpr`).
 [Aktiviere lokales InSim](#22-insim-in-lfs) (`127.0.0.1`), stoppe eine
-laufende Aufnahme und aktiviere unter **Overlay** die **Zuschauerkamera**.
+laufende Aufnahme und aktiviere unter **Overlay** die Option **Regie**.
 Studio verbindet sich direkt mit LFS, ohne Spieldateien zu lesen oder einen
 Browser zu öffnen. Ziehe das Fenster an der Überschrift. Es bleibt auch bei
 gesperrten Fahrebenen anklickbar.
@@ -1319,14 +1319,14 @@ gesperrten Fahrebenen anklickbar.
   letzten Zwischenzeit unter seiner persönlichen Bestzeit liegt. Im
   Qualifying wird diese Zwischenzeit auch mit dem Tempo der vorläufigen
   Pole-Runde verglichen.
-- **Auto** startet beim Öffnen der Zuschauerkamera oder beim Freigeben
-  des Zuschauervideos aus Studio. Die Zeitnahme allein ändert die Ansicht
-  nicht. Die Automatik behält deine Ansicht bei und passt die Dauer jeder
+- **Auto** startet beim Öffnen dieses Fensters oder beim Freigeben des
+  Zuschauervideos aus Studio. Die Zeitnahme allein ändert die Ansicht nicht.
+  Die Automatik behält deine Ansicht bei und passt die Dauer jeder
   Einstellung dem Geschehen an. Sie bevorzugt Start und Zieleinlauf, enge
   Gruppen und Fahrer, die aufholen. Nach einem Überholmanöver kann die
   Kamera noch kurz beim selben Fahrer bleiben. Im Training folgt sie Fahrern
-  auf Kurs zur persönlichen Bestzeit. Im Qualifying bevorzugt sie Runden
-  mit Aussicht auf die Pole, vor allem im letzten Sektor. Schwere Kollisionen
+  auf Kurs zur persönlichen Bestzeit. Im Qualifying bevorzugt sie Runden mit
+  Aussicht auf die Pole, vor allem im letzten Sektor. Schwere Kollisionen
   haben Vorrang. Klicke bei leichten Kontakten auf **Ansehen**. In ruhigen
   Phasen kann die Kamera zwischen Fahrern auf der Strecke wechseln. Ein
   manueller Wechsel von Fahrer oder Ansicht schaltet **Auto** aus.
@@ -1351,7 +1351,7 @@ schließe Dialoge im Spiel, setze die Sitzung fort und warte, bis InSim
 die Fahrer bestätigt.
 
 Auf der [Beobachterseite](#121-die-seite-öffnen) arbeiten die Fahrerkarten
-und **Auf Karte folgen** unabhängig von **LFS-Kamera**. Wähle denselben oder
+und **Auf Karte folgen** unabhängig von **Regie**. Wähle denselben oder
 verschiedene Fahrer. Um die Steuerung der LFS-Kamera zu teilen, verwende den
 [LAN-Steuerlink](#kamerasteuerung-freigeben) oder erteile in Studio
 [einem Gast die Kameraberechtigung](#freigabe-über-das-internet).
@@ -1427,7 +1427,7 @@ Alle Zuschauer des Videos sehen dieselbe LFS-Kamera.
 | Telemetrie des lokalen Fahrers sehen | [Renningenieur](#renningenieur) | Starte die Aufnahme auf dem PC des Fahrers. Er muss in einer Live-Sitzung selbst fahren. Der reine Overlay-Modus genügt. |
 | Sitzung auf dem Handy im selben Netz verfolgen | [Die Seite teilen](#die-seite-teilen) · [Live-Video teilen](#live-video-teilen) | Öffne die lokale Netzwerkadresse auf dem Handy. Gib für das Video den in Studio angezeigten Code im Player auf dem Handy ein. Er gilt fünf Minuten. |
 | Einen Gast aus einem anderen Netz einladen | [Freigabe über das Internet](#freigabe-über-das-internet) | Der Gast fordert im Browser Zugriff an. Der Gastgeber hat zwei Minuten Zeit, den Code des Gastes in Studio einzugeben. Jeder Browser braucht eine eigene Freigabe. |
-| Das Bild für alle Zuschauer wählen | [Kamerasteuerung freigeben](#kamerasteuerung-freigeben) | Die Kamerasteuerung im Zuschauermodus erfordert eine Freigabe. Die Wahl des Fahrzeugs auf der Karte ändert nur deine Karte. |
+| Das Bild für alle Zuschauer wählen | [Kamerasteuerung freigeben](#kamerasteuerung-freigeben) | Dieser PC ist berechtigt, wenn du im Modus **Zuschauer** auf **Im Browser öffnen** klickst. Andere Geräte brauchen deine Freigabe. Die Wahl des Fahrzeugs auf der Karte ändert nur deine Karte. |
 | Einen Stopp vorbereiten | [Nächster Stopp (F12)](#nächster-stopp-f12) | Der Fahrer erteilt dafür eine eigene Freigabe. Prüfe den Auftrag vor dem Senden. Der Fahrer entscheidet, wann er an die Box kommt. |
 
 Der normale LAN-Link bietet nur Lesezugriff. Auch Internetgäste erhalten
@@ -1435,11 +1435,13 @@ zunächst nur Lesezugriff. Video ist in beiden Modi optional.
 
 ### 12.1. Die Seite öffnen
 
-In Studio siehst du unter **Beobachtungsmodus**, was zum Aktivieren des Modus
-**Renningenieur** fehlt. Unter **Browserzugriff** → **Lokale Berechtigungen**
-kannst du im Modus **Zuschauer** die Kamerasteuerung und im Modus
-**Renningenieur** die Boxenanweisungen freigeben. Für Gäste über das Internet
-vergibst du die Berechtigungen für jedes Gerät einzeln.
+In Studio siehst du unter **Beobachtungsmodus**, was zum Aktivieren des
+Modus **Renningenieur** fehlt. Unter **Browserzugriff** →
+**Lokale Berechtigungen** kannst du im Modus **Zuschauer** die
+Kamerasteuerung und im Modus **Renningenieur** die Boxenanweisungen
+freigeben. Für Gäste über das Internet vergibst du die Berechtigungen für
+jedes Gerät einzeln. Die Berechtigung für den ersten Gast kannst du schon
+vor dem Erstellen des Links festlegen.
 
 #### LFS unter Windows als Zuschauer starten
 
@@ -1489,8 +1491,10 @@ Startschaltfläche.
    nur mit öffentlichen Daten, wenn du selbst fährst. Eine Zuschauereinladung
    teilt nur die öffentlichen Zeitnahmedaten.
 3. Sobald **Verfügbar** erscheint, klicke auf **Im Browser öffnen**. Dort
-   siehst du Klassement, Karte, Zwischenzeiten und **Aktionen**. Mit einem
-   Rechtsklick auf einen Fahrer kannst du
+   siehst du Klassement, Karte, Zwischenzeiten und **Aktionen**. Bei
+   gestoppter Aufnahme steht dir auf der Seite sofort die **Regie** bereit,
+   sodass du auch die Kamera wählen kannst. Mit einem Rechtsklick auf einen
+   Fahrer kannst du
    [ihn auf einer Fahrerkarte verfolgen](#125-fahrerverfolgung).
 
 Wenn eine laufende InSim-Aufnahme öffentliche Daten liefert, nutzt Studio
@@ -1530,20 +1534,24 @@ die Live-Aufnahme, InSim, Studio und LFS auf demselben PC laufen. Das Video
 ist optional.
 
 1. Warte unter **Beobachter → Renningenieur**, bis Studio den lokalen Fahrer
-   auf der Strecke erkannt hat. Der normale Zeitnahmelink bleibt schreibgeschützt.
-   Aktiviere auf diesem PC oder in einem vertrauenswürdigen LAN
-   **Anweisungen für den nächsten Boxenstopp erlauben (F12)**. Wähle
-   **Boxensteuerung öffnen** oder **Link zur Boxensteuerung kopieren**.
+   auf der Strecke erkannt hat. Der normale Zeitnahmelink bleibt
+   schreibgeschützt. Aktiviere auf diesem PC
+   **Anweisungen für den nächsten Boxenstopp erlauben (F12)** und klicke
+   dann auf **Im Browser öffnen**. Für ein anderes Gerät in einem
+   vertrauenswürdigen LAN wähle **Link zur Boxensteuerung kopieren**.
    Behandle den Link vertraulich. Wer ihn hat, kann die Anweisungen für
-   diesen Stopp ändern. Verwende für jeden Stopp einen neuen Steuerungslink.
+   diesen Stopp ändern. Setze für jeden Stopp das Häkchen erneut und
+   verwende einen neuen Link.
 2. Aktiviere bei Internetzugriff in der Zeile des verbundenen Geräts
-   **Dieser Ingenieur darf meine Boxenstopps planen (F12)**. Wählst du
-   ein anderes Gerät, geht die Steuerung darauf über. Im Rennen ruht die
+   **Dieser Ingenieur darf meine Boxenstopps planen (F12)**. Wählst du ein
+   anderes Gerät, geht die Steuerung darauf über. Im Rennen ruht die
    Berechtigung bei der Boxeneinfahrt oder einem Fahrerwechsel. Sie gilt
-   ohne neuen Code wieder, wenn du im selben Rennen dasselbe Auto wieder
-   auf der Strecke fährst und das Gerät weiterhin zugelassen ist.
-   Entferne das Häkchen, um die Berechtigung auch während der Pause
-   zu entziehen. Außerhalb eines Rennens ist jeder Stopp einzeln freizugeben.
+   ohne neuen Code wieder, wenn du im selben Rennen dasselbe Auto wieder auf
+   der Strecke fährst und das Gerät weiterhin zugelassen ist. Entferne das
+   Häkchen, um die Berechtigung auch während der Pause zu entziehen.
+   Außerhalb eines Rennens ist jeder Stopp einzeln freizugeben. Das Häkchen
+   kannst du auch [vor dem Erstellen des Links](#freigabe-über-das-internet)
+   setzen.
 3. Öffne im Browser den Tab **Ingenieur** und wähle neben **Beobachteter Fahrer**
    die Option **Nächster Stopp**. Sie erscheint bei vorhandener Berechtigung,
    sobald das Auto Anweisungen empfangen kann. Das Öffnen sendet noch keinen
@@ -1659,13 +1667,17 @@ einem Fahrzeug auf der Karte folgen.
    nicht, öffnet **cloudflared herunterladen** die Downloadseite. Speichere
    die Datei auf einem lokalen Laufwerk. Klicke auf **cloudflared.exe wählen**
    und wähle `cloudflared.exe` oder `cloudflared-windows-amd64.exe`.
-4. Zum Koppeln vor dem Verlassen der Garage aktiviere **Ingenieur vor
-   Fahrtbeginn einladen**. Die Option erscheint bei laufender Aufnahme
-   und InSim-Verbindung, solange LFS dich noch nicht als lokalen Fahrer
-   erkannt hat. Dein Ingenieur kann warten, auch wenn bereits andere
-   Fahrzeuge auf der Strecke sind. Aktiviere bei Bedarf **Live-Video aus
-   dem Spiel teilen** und für den Spielton zusätzlich **LFS-Ton**.
-   Der Gast sieht das ganze Spielfenster einschließlich Menüs und Chat.
+4. Zum Koppeln vor dem Verlassen der Garage aktiviere
+   **Ingenieur vor Fahrtbeginn einladen**. Die Option erscheint bei
+   laufender Aufnahme und InSim-Verbindung, solange LFS dich noch nicht als
+   lokalen Fahrer erkannt hat. Dein Ingenieur kann warten, auch wenn bereits
+   andere Fahrzeuge auf der Strecke sind. Aktiviere bei Bedarf
+   **Live-Video aus dem Spiel teilen** und für den Spielton zusätzlich
+   **LFS-Ton**. Der Gast sieht das ganze Spielfenster einschließlich Menüs
+   und Chat. Um schon jetzt festzulegen, was dein Gast darf, aktiviere
+   **Gast darf Fahrer und Kamera in LFS wählen** oder für einen Ingenieur
+   **Dieser Ingenieur darf meine Boxenstopps planen (F12)**. Das erste
+   Gerät, das du zulässt, erhält diese Berechtigung, sobald LFS es erlaubt.
 5. Klicke auf **Privaten Link erstellen**. *Schritt 1* zeigt die verstrichene
    Zeit. Studio wartet bis zu zwei Minuten auf die Verbindung und bis zu
    fünfzehn Minuten auf die Veröffentlichung der Adresse im DNS durch
@@ -1709,24 +1721,27 @@ Live-Wiedergabe versucht der Beobachter bei gültiger Berechtigung,
 die Verbindung stummgeschaltet wiederherzustellen. Drücke bei Bedarf
 erneut **Live ansehen**.
 
-*Bildausschnitt in Studio wählen.* Aktiviere unter **Beobachter → Zuschauer**
-die Seite und beende die Aufnahme. Sobald InSim bestätigt, dass du zuschaust
-oder eine Mehrspieler-Wiederholung ansiehst, wähle in Studio unter **LFS-Kamera**
-einen Fahrer und **TV**, **Cockpit**, **Verfolger** oder **Luftbild**. Beim
-Öffnen des Beobachters bleibt die aktuelle Ansicht erhalten. Diese Auswahl
-funktioniert auch bei Internetfreigabe ohne schwebendes Overlay und ohne
-Kameraberechtigung für die Browser. Das Spiel und beide Videostreams zeigen
-dasselbe Bild. Die Fahrerkarten und **Auf Karte folgen** bleiben unabhängig.
-Im Modus **Renningenieur** ist die Kamerasteuerung gesperrt.
+*Bildausschnitt in Studio wählen.* Aktiviere unter
+**Beobachter → Zuschauer** die Seite und beende die Aufnahme. Sobald InSim
+bestätigt, dass du zuschaust oder eine Mehrspieler-Wiederholung ansiehst,
+wähle in Studio unter **Regie** einen Fahrer und **TV**, **Cockpit**,
+**Verfolger** oder **Luftbild**. Beim Öffnen des Beobachters bleibt die
+aktuelle Ansicht erhalten. Diese Auswahl funktioniert auch bei
+Internetfreigabe ohne schwebendes Overlay und ohne Kameraberechtigung für
+die Browser. Das Spiel und beide Videostreams zeigen dasselbe Bild. Die
+Fahrerkarten und **Auf Karte folgen** bleiben unabhängig. Im Modus
+**Renningenieur** ist die Kamerasteuerung gesperrt.
 
 *Einen Gast die Ansicht wählen lassen.* Diese freiwillige Berechtigung gilt
 nur für die aktuelle Einladung im Modus **Zuschauer**.
 
-1. Sobald InSim Kamerawechsel erlaubt, aktiviere in Studio in der Zeile
-   des zugelassenen Geräts **Gast darf Fahrer und Kamera in LFS wählen**.
-   Ein eigener Steuerungslink erübrigt sich.
-2. Der Gast öffnet im Browser **LFS-Kamera** und wählt Fahrer und Ansicht.
-   Die Änderung sehen alle, die das geteilte Video verfolgen.
+1. Sobald InSim Kamerawechsel erlaubt, aktiviere in Studio in der Zeile des
+   zugelassenen Geräts **Gast darf Fahrer und Kamera in LFS wählen**. Hast
+   du das schon vor dem Erstellen des Links getan, besitzt das erste Gerät
+   die Berechtigung bereits. Ein eigener Steuerungslink erübrigt sich.
+2. Auf der Seite des Gastes verschwindet das Schloss von der Schaltfläche
+   **Regie**. Der Gast öffnet das Feld und wählt Fahrer und Ansicht. Die
+   Änderung sehen alle, die das geteilte Video verfolgen.
 3. Nur ein Gast gleichzeitig darf die Kamera steuern. Das Häkchen beim
    anderen Gerät überträgt die Steuerung. Entfernst du das Häkchen oder
    entfällt die InSim-Berechtigung, verschwinden die Bedienelemente sofort.
@@ -1777,34 +1792,42 @@ geteilte Telemetrie verfügbar.
 Diese Schritte gelten für die Bedienung auf diesem PC oder im lokalen
 Netz. Für einen Internetgast nutze die [eigene Berechtigung in Studio](#freigabe-über-das-internet).
 
-1. Beende die Aufnahme und aktiviere die Seite im Modus **Zuschauer**.
-   Das schwebende [Kamerafenster für Zuschauer](#109-zuschauerkamera)
-   ist optional. Aktiviere für andere Geräte zuerst den lokalen Netzwerkzugriff.
-2. Aktiviere im **Beobachter** die standardmäßig ausgeschaltete Option
-   **Kamerasteuerung erlauben**. Wähle auf diesem PC **Lokale Steuerung
-   öffnen**. Für eine Bedienung im LAN wähle **Steuerungslink kopieren**
-   und behandle den Link vertraulich.
+1. Beende die Aufnahme und aktiviere die Seite im Modus **Zuschauer**. Das
+   schwebende [Regiefenster](#109-regie) ist optional. Aktiviere für andere
+   Geräte zuerst den lokalen Netzwerkzugriff.
+2. Klicke auf diesem PC auf **Im Browser öffnen**. Die Seite öffnet sich mit
+   einsatzbereiter Steuerung und Studio aktiviert
+   **Kamerasteuerung erlauben**. Für eine Bedienung im LAN aktiviere diese
+   Option selbst, wähle **Steuerungslink kopieren** und behandle den Link
+   vertraulich.
 
-Die Schaltfläche **LFS-Kamera** befindet sich oben auf der Seite. Sie
-öffnet die Bedienelemente als Feld über der aktuellen Seite. Ziehe das Feld
-an seinem Titel. Es öffnet sich später wieder an derselben Stelle. Auf dem
-Smartphone erscheint es am unteren Rand. **Monitor** dockt dasselbe Feld mit
-seiner eigenen Schaltfläche an.
+Die Schaltfläche **Regie** befindet sich oben auf der Seite. Sie öffnet die
+Bedienelemente als Feld über der aktuellen Seite, unterhalb des Bildes,
+damit du jeden Schnitt siehst. Ziehe das Feld an seinem Titel. Es öffnet
+sich später wieder an derselben Stelle. Öffnet Studio die Seite, ist das
+Feld bereits offen, außer du hast es zuletzt geschlossen. Auf dem Smartphone
+erscheint es am unteren Rand. **Monitor** dockt dasselbe Feld mit seiner
+eigenen Schaltfläche an. Ein Schloss auf der Schaltfläche bedeutet, dass
+diesem Browser die Berechtigung fehlt. Klicke darauf, um zu erfahren, wie du
+sie erhältst.
 
-Wer den Link hat, kann im Browser **LFS-Kamera** öffnen und die
-[Kamerasteuerung für Zuschauer](#109-zuschauerkamera) nutzen, einschließlich
-der vier Ansichten, ↑ und ↓ im Klassement, **Ansehen**, **Auto** und
-**LFS-Anzeige**. Bei einer MPR lässt sich die Wiedergabe in LFS auch
-anhalten oder spulen. Skins können nur am Desktop angefordert werden.
-Die Seite verwendet unverschlüsseltes HTTP. Nutze ein vertrauenswürdiges
-Netz und halte den Link geheim. Um ihn zu widerrufen, deaktiviere
+Wer den Link hat, kann im Browser **Regie** öffnen und die
+[zugehörige Steuerung](#109-regie) nutzen, einschließlich der vier
+Ansichten, ↑ und ↓ im Klassement, **Ansehen**, **Auto** und **LFS-Anzeige**.
+Um direkt auf einen Fahrer zu schneiden, öffne das
+[Menü](#einem-auto-auf-der-karte-folgen) dieses Fahrers und wähle
+**In LFS zeigen**. Bei einer MPR lässt sich die Wiedergabe in LFS auch
+anhalten oder spulen. Skins können nur am Desktop angefordert werden. Die
+Seite verwendet unverschlüsseltes HTTP. Nutze ein vertrauenswürdiges Netz
+und halte den Link geheim. Um ihn zu widerrufen, deaktiviere
 **Kamerasteuerung erlauben** oder die Seite, schließe das schwebende
-Fenster, falls geöffnet, oder beende Studio. Frühere Links verfallen
-auch beim Start einer Aufnahme sowie beim Start oder Ende der
-Internetfreigabe. Während der Freigabe kannst du auf diesem PC erneut
-Zugriff gewähren, sobald LFS Kamerawechsel erlaubt. Erhält ein Internetgast
-die Steuerung, verfällt der Browserlink. Entziehe dem Gast die Berechtigung
-und öffne die lokale Steuerung erneut, um sie selbst zu übernehmen.
+Fenster, falls geöffnet, oder beende Studio. Frühere Links verfallen auch
+beim Start einer Aufnahme sowie beim Start oder Ende der Internetfreigabe.
+Klicke während der Freigabe auf **Im Browser öffnen**, um auf diesem PC
+Regie zu führen, sobald LFS Kamerawechsel erlaubt. Erhält ein Internetgast
+die Steuerung, verfällt der Browserlink. Um die Steuerung selbst zu
+übernehmen, entziehe dem Gast die Berechtigung und klicke erneut auf
+**Im Browser öffnen**.
 
 #### Übertragung auf dem LFS-PC
 
@@ -1835,12 +1858,13 @@ Interneteinladung siehe [Freigabe über das Internet](#freigabe-über-das-intern
    **LFS-Video teilen**. Nur an diesem PC lässt sich die Freigabe starten.
    Studio zeigt einen sechsstelligen Einmalcode.
 3. Wähle einen Browser mit WebRTC-Unterstützung. Am selben PC nutzt
-   **Im Browser öffnen** die Adresse `127.0.0.1`. Öffne auf einem anderen
-   Gerät die in Studio angezeigte normale Netzwerkadresse.
-4. Unter **Übersicht** findest du den Player. Gib den Code ein und tippe auf
-   **Verbinden**. Die Frist von fünf Minuten gilt nur für den
-   Verbindungsaufbau. Der Player startet stumm. Tippe auf **Ton ein**, um
-   das Spiel zu hören.
+   **Im Browser öffnen** die Adresse `127.0.0.1`. Ist der lokale
+   Netzwerkzugriff ausgeschaltet, verbindet sich das Video von selbst. Öffne
+   auf einem anderen Gerät die in Studio angezeigte normale Netzwerkadresse.
+4. Unter **Übersicht** findest du den Player. Ist er noch nicht verbunden,
+   gib den Code ein und tippe auf **Verbinden**. Die Frist von fünf Minuten
+   gilt nur für den Verbindungsaufbau. Der Player startet stumm. Tippe auf
+   **Ton ein**, um das Spiel zu hören.
 
 Wird derselbe Zuschauertab innerhalb von 15 Sekunden neu geladen, versucht der
 Beobachter nach einer kurzen Pause, die Verbindung zu Studio wiederherzustellen.
@@ -1959,14 +1983,14 @@ Kopplungscode, ein manuell im Browser gewähltes Fenster und der Modus
 **Renningenieur** lassen die Anzeigen unverändert. LFS zeigt seine eigenen
 Namen, Zeiten und Positionen.
 
-Nutze **LFS-Anzeige** in der [Zuschauerkamera](#109-zuschauerkamera),
-in Studio oder im Browser mit lokaler oder LAN-Kameraberechtigung.
-Internetgäste sehen das Ergebnis. Wenn du die Anzeige im Spiel selbst
-umschaltest, überlässt dir Studio die Steuerung. Klicke unter
-**LFS-Anzeige** auf eine Schaltfläche, damit Studio sie wieder übernimmt.
-Am Ende des Streams versucht Studio, die vorherige Anzeige wiederherzustellen,
-wenn LFS den Wechsel in derselben Sitzung bestätigt. War die ursprüngliche
-Anzeige unbekannt, schließt Studio die von ihm geöffnete.
+Nutze **LFS-Anzeige** in der [Regie](#109-regie), in Studio oder im Browser
+mit lokaler oder LAN-Kameraberechtigung. Internetgäste sehen das Ergebnis.
+Wenn du die Anzeige im Spiel selbst umschaltest, überlässt dir Studio die
+Steuerung. Klicke unter **LFS-Anzeige** auf eine Schaltfläche, damit Studio
+sie wieder übernimmt. Am Ende des Streams versucht Studio, die vorherige
+Anzeige wiederherzustellen, wenn LFS den Wechsel in derselben Sitzung
+bestätigt. War die ursprüngliche Anzeige unbekannt, schließt Studio die von
+ihm geöffnete.
 
 Unter **Monitor** steht das [Klassement](#122-die-sitzung-verfolgen)
 neben oder unter dem Video. Wähle bei geöffneter Kamerasteuerung
@@ -1998,10 +2022,10 @@ kannst du weiterhin live zuschauen.
 LFS zu beeinflussen. Mit
 [lokaler Steuerungsberechtigung](#kamerasteuerung-freigeben) steuern
 Zeitleiste, Pausentaste und **Zeitlupe** die in LFS laufende Wiederholung.
-Das gilt auch für das Feld **LFS-Kamera** bei Bedienung im LAN. Alle
-Zuschauer sehen diese Geschwindigkeit und die Taste zeigt die von LFS
-gemeldete. Entziehst du diese Berechtigung oder schließt du Studio, läuft
-die Wiederholung wieder normal. Für Wiederholungen gibt es keinen getrennten
+Das gilt auch für das Feld **Regie** bei Bedienung im LAN. Alle Zuschauer
+sehen diese Geschwindigkeit und die Taste zeigt die von LFS gemeldete.
+Entziehst du diese Berechtigung oder schließt du Studio, läuft die
+Wiederholung wieder normal. Für Wiederholungen gibt es keinen getrennten
 Drei-Minuten-Puffer.
 
 Klicke im Tab **Monitor** unter **Aktionen** auf die Zeitangabe (↶).
@@ -2140,9 +2164,9 @@ für Strecke und **Aktionen** und kehre für das Klassement zur **Übersicht** z
 
 - Achte im Rennen im **Klassement** auf kleine Abstände. Die Farbe unter
   **Intervall** zeigt, ob der Verfolger aufholt oder Zeit verliert. Im Modus
-  **Zuschauer** führt auch das [Kamerafenster](#109-zuschauerkamera) die
-  Duelle auf. Als Duell zählt, wenn zwei direkt aufeinanderfolgende Fahrer
-  mindestens zwei Sekunden lang höchstens eine Sekunde auseinanderliegen.
+  **Zuschauer** führt auch das [Regiefenster](#109-regie) die Duelle auf.
+  Als Duell zählt, wenn zwei direkt aufeinanderfolgende Fahrer mindestens
+  zwei Sekunden lang höchstens eine Sekunde auseinanderliegen.
 - Im Training und Qualifying vergleicht **Auf Bestzeitkurs** die Zeit bis
   zur letzten Zwischenzeit mit der besten abgeschlossenen Runde desselben
   Fahrers. Im Qualifying haben Fahrer Vorrang, die an diesem Messpunkt
@@ -2206,6 +2230,9 @@ darauf gedrückt.
   sind dann gesperrt.
 - **Auf Karte folgen** mit Fadenkreuz zentriert die Karte auf dieses Auto.
   Folgst du ihm bereits, bietet das Menü **Gesamte Karte** an.
+- **In LFS zeigen** bringt diesen Fahrer ins Bild und behält die Ansicht
+  bei. Der Eintrag erscheint nur in einem Browser
+  [mit Regieberechtigung](#kamerasteuerung-freigeben).
 
 Die Karte zeigt anfangs den gesamten Kurs. Das kalibrierte Luftbild
 erscheint, sofern vorhanden, mit 35 % Deckkraft. Beim Verfolgen eines
@@ -2216,10 +2243,10 @@ mitgeliefertes Bild. KY8 und KY8R sind teilweise abgedeckt. Du kannst den
 Fahrzeugen auch ohne Bild folgen. Der Beobachter liefert nur das mit Studio
 gelieferte Bild der aktuellen Umgebung. Eigene Bilder bleiben auf deinem PC.
 
-Wähle im Kartenkopf unter **Auf Karte folgen** einen Fahrer nach Position und
-Namen. Die Karte zentriert das Auto mit Norden oben. Zwischenzeitmarken
+Wähle im Kartenkopf unter **Auf Karte folgen** einen Fahrer nach Position
+und Namen. Die Karte zentriert das Auto mit Norden oben. Zwischenzeitmarken
 bleiben sichtbar. Das Fadenkreuz steht auch neben dem Fahrernamen im
-Klassement. Diese Auswahl lässt die **LFS-Kamera** unverändert.
+Klassement. Diese Auswahl lässt die LFS-Kamera unverändert.
 
 Zoome mit + und − oder dem Mausrad. Ziehe die Karte zum Verschieben. Auf dem
 Touchscreen kannst du mit zwei Fingern zoomen und die Karte verschieben. Mit
@@ -2774,7 +2801,7 @@ Netzwerkadressen.
 | Durchschnittstempo und Änderungen der Reifentemperatur sind verschwunden | Boxenbesuch, Fahrerwechsel oder Datenlücke haben die Folge unterbrochen | Prüfe die [Fahreranzeige](#123-bereich-des-beobachteten-fahrers). Für die Temperaturänderung brauchst du zwei aufeinanderfolgende Messungen an der Ziellinie, für den Durchschnitt drei aufeinanderfolgende gezeitete Runden. |
 | Die Zeitnahme funktioniert, aber das Video fehlt | Das Video hat eine eigene Verbindung | Gib im LAN den [Videocode](#live-video-teilen) von Studio im Player ein. Wähle bei einer [Interneteinladung](#freigabe-über-das-internet) mit Video **Live ansehen**. Halte das LFS-Fenster geöffnet und sichtbar. |
 | Der Code wird abgelehnt | Er ist abgelaufen oder gehört zur anderen Verbindungsart | Der lokale Videocode wird im Player eingegeben. Bei Internetzugriff gibt der Gastgeber den Code des Gastes in Studio ein. Fordere nach Ablauf der Frist einen neuen Code an. |
-| Die Karte folgt einem anderen Auto als das Video | Karte und LFS-Kamera sind unabhängig | Mit **Auf Karte folgen** änderst du nur deine Karte. Ein Wechsel der **LFS-Kamera** betrifft alle Zuschauer des Videos. |
+| Die Karte folgt einem anderen Auto als das Video | Karte und LFS-Kamera sind unabhängig | Mit **Auf Karte folgen** änderst du nur deine Karte. Wählst du in **Regie** einen anderen Fahrer, sehen das alle Zuschauer des Videos. |
 | **Nächster Stopp** fehlt | Die Freigabe fehlt oder das Auto kann gerade keine Anweisungen annehmen | Prüfe in Studio [Boxenfreigabe und aktiven Fahrer](#nächster-stopp-f12). Warte nach einem Fahrerwechsel, bis der lokale Fahrer mit demselben Auto wieder auf der Strecke ist. |
 
 [Zurück zum Inhalt](#inhalt)

@@ -20,7 +20,7 @@ from PySide6.QtWidgets import QLineEdit
 
 from lfs_telemetry.app import observer_pit_access, observer_remote
 from lfs_telemetry.studio.app import create_app
-from lfs_telemetry.studio.i18n import tr
+from lfs_telemetry.studio.i18n import AVAILABLE_LANGS, tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets import observer_tab, remote_invitation
 from lfs_telemetry.telemetry.live_publisher import build_snapshot
@@ -383,7 +383,8 @@ def test_cancel_before_creating_a_link_clears_the_media_choice(rig, cancel):
     panel._toggle.click()
     panel._video.click()
     panel._audio.click()
-    assert panel._video.isChecked() and panel._audio.isChecked()
+    panel._permit.click()
+    assert panel._video.isChecked() and panel._audio.isChecked() and panel._permit.isChecked()
     if cancel == "collapse":
         panel._toggle.click()
     elif cancel == "page":
@@ -395,6 +396,7 @@ def test_cancel_before_creating_a_link_clears_the_media_choice(rig, cancel):
     share = _start(rig)
     assert not share._video_enabled and not share._audio_enabled
     assert not panel._video.isChecked() and not panel._audio.isChecked()
+    assert not panel._permit.isChecked() and panel._promise is None
     assert not panel._audio.isEnabled()
 
 
@@ -527,14 +529,13 @@ def test_internet_spectator_revokes_existing_local_camera_control_and_never_gran
     assert not tab._control_key and not tab._control_url()
     assert not tab._control.isChecked() and not tab._control.isEnabled()
     assert not tab._control.isHidden() and not tab._control_hint.isHidden()
-    assert tab._control_copy.isHidden() and tab._control_open.isHidden()
+    assert tab._control_copy.isHidden()
     assert tab._server.remote_document(share._session, "/camera.json") is None
     tab._sync_permission()
     tab._control.click()
     assert not tab._control_key and not tab._control_url()
     assert not tab._control.isHidden() and not tab._control.isEnabled()
-    assert not tab._control.isChecked()
-    assert tab._control_copy.isHidden() and tab._control_open.isHidden()
+    assert not tab._control.isChecked() and tab._control_copy.isHidden()
     rig.invitation._stop.click()
     assert tab._control.isEnabled() and not tab._control.isChecked() and not tab._control_key
 
@@ -821,16 +822,19 @@ def test_host_changes_driver_and_view_without_overlay_or_guest_permission(
 
 @pytest.mark.parametrize("sharing", [False, True])
 def test_host_browser_can_direct_without_overlay_and_loses_access_on_handover(
-    rig, host_camera, sharing
+    rig, host_camera, sharing, monkeypatch
 ):
     tab = rig.tab
+    opened = []
+    monkeypatch.setattr(observer_tab, "QDesktopServices", Mock(openUrl=opened.append))
     feed, snap = host_camera
     share = _pair_spectator(rig) if sharing else None
     tab._publish(snap)
     assert tab._panel is None and tab._control.isEnabled() and not tab._control_key
-    tab._control.click()
-    key = tab._control_key
-    assert key and tab._control_url(local=True).startswith("http://127.0.0.1:")
+    tab._open.click()
+    key, page = tab._control_key, tab.addresses()[0]
+    assert key and page.startswith("http://127.0.0.1:")
+    assert opened[-1].toString() == f"{page}#camera={key}"
     assert tab._hide_floating.isHidden()
     tab._publish(snap)
     request = {"token": 12, "plid": 7, "view": 2}
@@ -843,6 +847,9 @@ def test_host_browser_can_direct_without_overlay_and_loses_access_on_handover(
         assert not share.camera_allowed
         rig.invitation._camera.click()
         assert share.camera_allowed and not tab._control.isEnabled()
+        # The guest directs now. This PC only watches until they give it back.
+        tab._open.click()
+        assert opened[-1].toString() == page
     else:
         _engineer(tab, _driver())
         assert tab._engineer.isChecked() and tab._direct is None
@@ -964,6 +971,34 @@ def test_pairing_and_device_permissions_fit_narrow_and_wide_panels(qapp, rig, en
             assert ui._disconnects[number].isVisible()
 
 
+def test_the_permission_ticked_before_inviting_fits_narrow_and_wide_panels(qapp, rig):
+    from PySide6.QtWidgets import QScrollArea
+
+    tab, ui = rig.tab, rig.invitation
+    tab.show()
+    tab._serve.click()
+    ui._toggle.click()
+    scroll, box = tab.findChild(QScrollArea), ui._permit
+    # One box for both roles, with the permission of the guest that is invited.
+    for before, permission in (
+        (False, "Let my guest choose the LFS driver and camera"),
+        (True, "Let this engineer manage my pit stops (F12)"),
+    ):
+        ui._before_start.setChecked(before)
+        assert box.text() == tr(permission)
+        for language in AVAILABLE_LANGS:
+            box.setText(tr(permission, language=language))
+            for width in (1000, 450, 1000):
+                tab.resize(width, 640)
+                qapp.processEvents()
+                qapp.processEvents()
+                assert box.isVisible() and not scroll.horizontalScrollBar().maximum()
+                assert box.width() >= box.minimumSizeHint().width()
+                assert box.height() >= box.heightForWidth(box.width())
+                assert box.parentWidget().rect().contains(box.geometry())
+        assert box.accessibleDescription() == box.toolTip()
+
+
 def test_add_device_uses_same_link_but_separate_approval_and_camera(rig, host_camera):
     tab, ui = rig.tab, rig.invitation
     _, snap = host_camera
@@ -973,7 +1008,7 @@ def test_add_device_uses_same_link_but_separate_approval_and_camera(rig, host_ca
     assert ui._address.isHidden() and not ui._add.isHidden()
     ui._camera.click()
     assert share.operator == 1
-    assert tr("Device 1") in ui._scope.text() and tr("LFS camera") in ui._scope.text()
+    assert tr("Device 1") in ui._scope.text() and tr("Director") in ui._scope.text()
     assert ui._scope.text() != tab._control_hint.text()
     ui._add.click()
     assert ui._address.text() == link and not ui._pairing.isHidden()
@@ -1034,6 +1069,141 @@ def test_revoke_a_second_approval_before_its_browser_returns(rig, host_camera):
     assert share._pair("check", ticket)[0] == 403
     assert not share.joining and not share.inviting and share.operator == 1
     assert ui._device_rows[2].isHidden() and not ui._add.isHidden() and ui.active
+
+
+def _arrive(rig, share, number=1):
+    """Approve the code of a guest and let its browser return."""
+    ui = rig.invitation
+    if number == 2:
+        ui._add.click()
+    _, data, ticket = share._pair("request", "")
+    ui._code.setText(data["code"])
+    ui._approve.click()
+    assert share._pair("check", ticket)[0] == 200
+    share._devices[number].last_request = rig.clock()
+    ui._check()
+
+
+def test_camera_promised_in_the_invitation_reaches_the_first_guest_once(rig, host_camera):
+    tab, ui = rig.tab, rig.invitation
+    _, snap = host_camera
+    alone = tr("Only you direct the camera until you allow it.")
+    ui._toggle.click()
+    assert not ui._permit.isHidden() and not ui._permit.isChecked() and alone in ui._scope.text()
+    assert ui._permit.text() == ui._camera.text()
+    assert ui._permit.accessibleDescription() == ui._permit.toolTip() != ""
+    ui._permit.click()
+    assert alone not in ui._scope.text()
+    tab._publish(dict(snap, camera_allowed=False))
+    share = _start(rig)
+    assert ui._form.isHidden() and alone not in ui._scope.text()
+    _arrive(rig, share)
+    # LFS offers no camera yet. The tick is already there and can be taken back.
+    assert ui._camera.isChecked() and ui._camera.isEnabled() and not share.camera_allowed
+    assert not tab._remote.camera_operator
+    rig.clock.return_value += 6
+    ui._check()
+    tab._publish(snap)
+    assert ui._camera.isChecked() and not share.camera_allowed  # Their browser is not here.
+    tab._publish(dict(snap, camera_allowed=False))
+    tab._publish(snap)
+    share._devices[1].last_request = rig.clock()
+    ui._check()
+    assert share.operator == 1 and ui._camera.isChecked()
+    assert tr("Device 1") in ui._scope.text() and not tab._control.isEnabled()
+    # From here it is a permission like any other. It never comes back alone.
+    ui._camera.click()
+    assert not share.camera_allowed and not ui._camera.isChecked()
+    tab._publish(snap)
+    ui._check()
+    assert not share.camera_allowed and not ui._camera.isChecked() and alone in ui._scope.text()
+
+
+@pytest.mark.parametrize("change", ["untick", "leave", "other", "stop"])
+def test_promised_camera_never_passes_to_somebody_else(rig, host_camera, change):
+    tab, ui = rig.tab, rig.invitation
+    _, snap = host_camera
+    ui._toggle.click()
+    ui._permit.click()
+    share = _start(rig)
+    tab._publish(dict(snap, camera_allowed=False))
+    _arrive(rig, share)
+    assert ui._camera.isChecked() and not share.camera_allowed
+    if change == "untick":
+        ui._camera.click()
+        expected = 0
+    elif change == "leave":
+        _arrive(rig, share, 2)
+        assert ui._camera.isChecked() and not ui._cameras[2].isChecked()
+        ui._disconnects[1].click()
+        expected = 0
+    elif change == "other":
+        _arrive(rig, share, 2)
+        rig.clock.return_value += 6
+        share._devices[2].last_request = rig.clock()
+        tab._publish(snap)
+        ui._check()
+        ui._cameras[2].click()  # The first guest is away and the host chooses the second.
+        assert not ui._camera.isChecked()
+        share._devices[1].last_request = rig.clock()
+        expected = 2
+    else:
+        ui._stop.click()
+        rig.tunnel.reset_mock()
+        rig.tunnel.return_value.status.return_value = (_ORIGIN, "")
+        share = _start(rig)
+        _arrive(rig, share)
+        expected = 0
+    tab._publish(snap)
+    ui._check()
+    assert share.operator == expected
+    assert [n for n, box in ui._cameras.items() if box.isChecked()] == [expected] * bool(expected)
+
+
+def test_an_engineer_invited_before_driving_gets_the_promised_pits_as_the_race_starts(rig):
+    tab, ui = rig.tab, rig.invitation
+    tab._runner.running = True
+    tab.set_insim_target("127.0.0.1", 29999)
+    tab._serve.click()
+    tab._source.feed(real_snapshot(insim_connected=True, standings=[]))
+    ui._toggle.click()
+    ui._permit.click()
+    camera = ui._permit.text()
+    ui._before_start.click()
+    # Allowing the camera says nothing about the pits.
+    assert not ui._permit.isChecked() and ui._permit.text() == ui._pit_boxes[1].text() != camera
+    ui._permit.click()
+    share = _start(rig)
+    _arrive(rig, share)
+    box = ui._pit_boxes[1]
+    assert box.isChecked() and box.isEnabled() and not share.pit_operator()
+    snap = _driver(session_generation=1, session_mode="race", track="SO4", view_car_id="XFG")
+    tab._source.feed(snap)
+    assert share.pit_operator() == 1 and box.isChecked() and not share.camera_allowed
+    # Another race needs another tick, also after a promise.
+    tab._source.feed({**snap, "session_generation": 2})
+    ui._check()
+    assert not share.pit_operator() and not box.isChecked()
+
+
+def test_an_engineer_loses_the_promised_pits_when_the_driver_takes_them_back(rig):
+    tab, ui = rig.tab, rig.invitation
+    tab._runner.running = True
+    tab.set_insim_target("127.0.0.1", 29999)
+    tab._serve.click()
+    tab._source.feed(real_snapshot(insim_connected=True, standings=[]))
+    ui._toggle.click()
+    ui._before_start.click()
+    ui._permit.click()
+    share = _start(rig)
+    _arrive(rig, share)
+    ui._pit_boxes[1].click()
+    assert not ui._pit_boxes[1].isChecked()
+    tab._source.feed(
+        _driver(session_generation=1, session_mode="race", track="SO4", view_car_id="XFG")
+    )
+    ui._check()
+    assert not share.pit_operator() and not ui._pit_boxes[1].isChecked()
 
 
 def test_spectator_video_starts_in_auto_once_and_keeps_a_manual_selection(rig, host_camera):

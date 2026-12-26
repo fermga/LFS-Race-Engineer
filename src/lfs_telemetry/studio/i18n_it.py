@@ -734,7 +734,7 @@ IT: dict[str, str] = {
     "{gap} s to fastest": "{gap} s dal più veloce",
     "Enable observer page": "Attiva pagina Osservatore",
     "Spectator": "Spettatore",
-    "LFS camera": "Telecamera LFS",
+    "Director": "Regia",
     "LFS panel": "Pannello LFS",
     "Tyres (F9)": "Gomme (F9)",
     "Damage (F10)": "Danni (F10)",
@@ -753,7 +753,9 @@ IT: dict[str, str] = {
     "Driver behind": "Pilota dietro",
     "On camera": "Inquadrato",
     "Waiting for LFS": "In attesa di LFS",
-    "Open local controls": "Apri comandi locali",
+    "Click {button} within five minutes and the video connects by itself. In a page that is already open, enter the code in the {view} panel on Overview.": (
+        "Fai clic su {button} entro cinque minuti e il video si collega da solo. Se la pagina è già aperta, inserisci il codice nel pannello {view} della scheda Generale."
+    ),
     "Hide floating controls": "Nascondi comandi mobili",
     "Share over the Internet": "Condividi via Internet",
     (
@@ -813,8 +815,12 @@ IT: dict[str, str] = {
     "Choose cloudflared.exe": "Scegli cloudflared.exe",
     "Cloudflare connector (cloudflared.exe cloudflared-windows-amd64.exe)": "Connettore Cloudflare (cloudflared.exe cloudflared-windows-amd64.exe)",
     "Get cloudflared": "Scarica cloudflared",
-    "Share timing, the map and driver tracking. LFS camera access is off by default.": (
-        "Condividi tempi, mappa e schede dei piloti. L’accesso alla telecamera di LFS è disattivato per impostazione predefinita."
+    "Share timing, the map and driver tracking.": "Condividi tempi, mappa e schede dei piloti.",
+    "Only you direct the camera until you allow it.": (
+        "Solo tu controlli la telecamera finché non dai il permesso."
+    ),
+    "The first device you authorize gets this permission as soon as LFS allows it. You can revoke it at any time.": (
+        "Il primo dispositivo che autorizzi riceve questo permesso appena LFS lo consente. Puoi revocarlo in qualsiasi momento."
     ),
     "Invite my engineer before driving": "Invita il mio ingegnere prima di partire",
     (
@@ -1004,9 +1010,16 @@ IT: dict[str, str] = {
     "Live": "In diretta",
     "Return to live": "Torna in diretta",
     "Replay the lead-up to this event for {driver}": "Rivedi cosa è successo a {driver} prima di questo evento",
-    "To navigate the replay, enable camera control in Studio and open local controls.": (
-        "Per spostarti nel replay, abilita il controllo della telecamera in Studio e apri i "
-        "comandi locali."
+    "Focus in LFS": "Inquadra in LFS",
+    "Permission needed": "Autorizzazione richiesta",
+    "To direct from this PC, choose Spectator in Studio with capture stopped and click {button}.": (
+        "Per curare la regia da questo PC, ferma la registrazione, scegli Spettatore in Studio e fai clic su {button}."
+    ),
+    "To direct from this device, tick {permission} in Studio, click {copy} and open that link here.": (
+        "Per curare la regia da questo dispositivo, seleziona {permission} in Studio, fai clic su {copy} e apri qui il link."
+    ),
+    "The host can let this device choose the driver and the camera from Studio.": (
+        "Chi ti ha inviato il link può consentire da Studio a questo dispositivo di scegliere il pilota e la telecamera."
     ),
     "Window sharing is unavailable. Try Chrome or Edge on the PC running LFS.": "Condivisione della finestra non disponibile. Prova Chrome o Edge sul PC di gioco.",
     "No window was shared.": "Nessuna finestra condivisa.",
@@ -1020,7 +1033,6 @@ IT: dict[str, str] = {
     "Close camera panel": "Chiudi pannello telecamera",
     "Battle for P{pos}": "Lotta per la P{pos}",
     "Pit lane": "Corsia box",
-    "Spectator camera": "Telecamera spettatore",
     "Allow camera control": "Consenti controllo telecamera",
     "Allow next pit stop instructions (F12)": "Consenti istruzioni per la prossima sosta (F12)",
     "Let this engineer manage my pit stops (F12)": "Consenti a questo ingegnere di gestire le soste (F12)",
@@ -1031,32 +1043,22 @@ IT: dict[str, str] = {
     "Driver swap. Your engineer sees public timing only until you return.": "Cambio pilota. Fino al tuo ritorno l’ingegnere vedrà solo i tempi pubblici.",
     "Driver change": "Cambio pilota",
     "Driver swap · Public timing": "Cambio pilota · Tempi pubblici",
-    (
-        "Share this link only with your engineer. Anyone with the link can send instructions to "
-        "LFS for your next stop."
-    ): (
-        "Condividi questo link solo con il tuo ingegnere. Chiunque abbia il link può inviare a "
-        "LFS istruzioni per la tua prossima sosta."
+    "Tick this before you open the page to manage your next stop on this PC. Share the link only with your engineer. Anyone with the link can send instructions to LFS for your next stop.": (
+        "Seleziona la casella prima di aprire la pagina per gestire la prossima sosta su questo PC. Condividi il link solo con il tuo ingegnere. Chiunque abbia il link può inviare a LFS istruzioni per la tua prossima sosta."
     ),
     "One device at a time. Changes go directly to LFS.": "Un dispositivo alla volta. Le modifiche vengono inviate direttamente a LFS.",
-    "Open pit controls": "Apri comandi box",
     "Copy pit control link": "Copia link comandi box",
     "Check the full tank capacity before converting percentages to litres.": "Verifica la capacità del serbatoio prima di convertire le percentuali in litri.",
     "Full tank for {car}: {litres} L": "Serbatoio pieno per {car}: {litres} L",
     "Copy control link": "Copia link di controllo",
-    (
-        "This creates a separate control link. Share it only with someone you trust. Untick "
-        "to revoke it."
-    ): (
-        "Questa opzione crea un link di controllo separato. Condividilo solo con una "
-        "persona di fiducia. Deseleziona la casella per revocarlo."
+    "Ticked when you open the page on this PC. To direct from another device, share the control link only with someone you trust. Untick to revoke both.": (
+        "Si attiva quando apri la pagina su questo PC. Per curare la regia da un altro dispositivo, condividi il link di controllo solo con una persona di fiducia. Deseleziona la casella per revocare entrambi gli accessi."
     ),
     "To control the camera, enable the Observer page with capture stopped.": (
         "Per controllare la telecamera, ferma la registrazione e attiva la pagina Osservatore."
     ),
-    "Open local controls to direct the camera on this PC. Guests need separate permission.": (
-        "Apri i comandi locali per gestire la telecamera da questo PC. Gli ospiti richiedono "
-        "un’autorizzazione distinta."
+    "Ticked when you open the page on this PC. Guests need separate permission.": (
+        "Si attiva quando apri la pagina su questo PC. Gli ospiti richiedono un’autorizzazione distinta."
     ),
     "Cars": "Auto",
     "Object": "Oggetto",

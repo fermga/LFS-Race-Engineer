@@ -324,7 +324,7 @@ overlay-only mode. Spectator timing also works directly through InSim.
 
 To direct the view, spectate a live session or open a multiplayer
 replay (`.mpr`) in LFS on this PC. Enable local InSim, stop any capture
-and tick [Spectator camera](src/lfs_telemetry/data/docs/MANUAL.en.md#109-spectator-camera)
+and tick [Director](src/lfs_telemetry/data/docs/MANUAL.en.md#109-director)
 in *Overlay*. This desktop panel works without a browser and starts
 in *TV* by default. Switch between *TV*, *Cockpit*,
 *Chase* and *Aerial* at any time. Studio keeps the view you choose
@@ -333,8 +333,8 @@ when switching drivers.
 Choose a driver, click *Leader* or use *Watch* beside an alert. Alerts follow
 the standings. *On camera* marks the driver confirmed by LFS. The ↑
 and ↓ buttons move up or down the standings while keeping your view.
-*Auto* starts when you open the spectator camera panel or share spectator
-video from Studio. In races it favours incidents and close battles.
+*Auto* starts when you open this panel or share spectator video from
+Studio. In races it favours incidents and close battles.
 Picking a driver or view manually or pausing switches it off. Click
 *Auto* to resume. Opening timing alone leaves the camera untouched.
 
@@ -423,16 +423,17 @@ settings are temporary. Clear both boxes before launching to leave
   [map target](src/lfs_telemetry/data/docs/MANUAL.en.md#following-a-car-on-the-map). [Actions](src/lfs_telemetry/data/docs/MANUAL.en.md#reading-actions)
   lists recent incidents, stops, driver changes and other updates.
 - **Change the shared picture.** In *Spectator*, stop capture. While
-  spectating in LFS or watching a multiplayer replay, use *LFS camera*
-  to choose a driver and view. Everyone sees the same shot. Changing the
-  camera leaves the map and cards alone. An engineer sees the driver's
-  LFS window and cannot move the camera.
+  spectating in LFS or watching a multiplayer replay, use *Director*
+  in Studio or in the page on this PC to choose a driver and view.
+  Everyone sees the same shot. Changing the camera leaves the map and
+  cards alone. An engineer sees the driver's LFS window and cannot move
+  the camera.
 
 #### Connect a viewer
 
-For timing on the game PC, use *Open in browser*. For another device,
-choose one of the following. **The code goes in a different place for
-each connection.**
+On the game PC, use *Open in browser*. With LAN access off, shared video
+connects by itself there. For another device, choose one of the following.
+**The code goes in a different place for each connection.**
 
 | Connection | Where the code appears | Who enters it |
 | --- | --- | --- |
@@ -468,10 +469,11 @@ video, timing and telemetry can still work.
 
 The ordinary link starts read-only. Only grant control to someone you trust.
 
-- **[Spectator camera](src/lfs_telemetry/data/docs/MANUAL.en.md#sharing-camera-control).** Use *Allow camera control*
-  for the local controls or grant it to one Internet guest in Studio.
-  Internet guests can choose the driver and camera. This permission excludes *Auto*,
-  replay controls, LFS panels and skin downloads.
+- **[Director](src/lfs_telemetry/data/docs/MANUAL.en.md#sharing-camera-control).** On the game PC, *Open in browser*
+  brings the page with these controls ready. An operator on your network
+  needs *Copy control link*. One Internet guest can also choose the driver
+  and camera, and you can tick that permission before you create the link.
+  It excludes *Auto*, replay controls, LFS panels and skin downloads.
 - **[Next stop](src/lfs_telemetry/data/docs/MANUAL.en.md#next-stop-f12).** The driver can authorise an engineer
   to set fuel, tyres, repairs and other available F12 options. Review and
   confirm each order. The driver decides when to pit. A local control

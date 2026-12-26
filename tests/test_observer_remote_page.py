@@ -114,10 +114,13 @@ createBroadcastPeer = notify => {
 };
 fitBroadcastWindow = local => {assert.equal(local,false); return ()=>{};};
 draw = renderLog = ()=>{};
+let desk = [];
+directorPanel = () => ({show(state){ if (state !== desk.at(-1)) desk.push(state); },
+  welcome(){ assert.fail("Nothing opens by itself for a guest"); }});
 last = {live:true,rows:[],flags:{yellow:[]},session:{track:"BL1",epoch:2,mode:"race",replay:true}};
 lastSeen = Date.now();
 T.bc_remote_ended = "Ended";
-assert.equal(cameraAccess(),null);
+assert.equal(cameraAccess("c".repeat(36)),null);
 assert.equal(operatorCalls,0);
 setupFollow();
 assert.equal($("follow-label").textContent,"map_follow");
@@ -218,7 +221,7 @@ assert.ok(v.active && joins===1 && !remoteCameraGrant);
 
 def test_camera_grant_comes_from_the_timing_header_and_never_promotes_an_engineer():
     _guest(r"""
-let now=5000, granted=true, denied=false, sends, renders=0, closed=0, mounts=0;
+let now=5000, granted=true, denied=false, sends, renders=0, mounts=0;
 const requests=[];
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 Date.now=()=>now;
@@ -234,13 +237,13 @@ globalThis.fetch=async (path,options)=>{
 };
 cameraControls=send=>{
   mounts++;sends=send;
-  return {render(){renders++},close(){closed++},disable(){}};
+  return {render(){renders++},disable(){}};
 };
 await json("state.json");
 assert.equal(remoteCameraGrant,false);
 assert.equal(cameraAccess(),null);
 LFS_REMOTE.engineer=false;
-const sync=cameraAccess();
+const sync=cameraAccess("c".repeat(36));
 openPage();
 const sample=async()=>{
   now+=400;lastSeen=now;
@@ -251,9 +254,11 @@ granted=false;
 await sample();
 assert.equal(requests.length,0);
 assert.equal(operatorCalls,0); // A fragment cannot enable the guest's camera.
+assert.deepEqual(desk,["locked"]);
 granted=true;
 await sample();
 assert.equal(renders,1);
+assert.equal(desk.at(-1),"open");
 assert.ok(!$("bc-cam").hidden && $("bc-transport").hidden && remoteCameraGrant);
 for(const bad of [{token:9,auto:true},{token:9,hud:"tyres"},{token:9,plid:4,view:3,hud:"off"},
   {token:9,plid:4,view:3,paused:true},
@@ -278,7 +283,7 @@ for(const {path,options} of requests){
 }
 granted=false;
 await sample();
-assert.equal(closed,1);
+assert.equal(desk.at(-1),"locked");
 assert.ok($("bc-cam").hidden && !remoteCameraGrant && !remoteEnded);
 await sends(JSON.stringify(command),()=>true);
 assert.equal(requests.length,2);
@@ -288,13 +293,13 @@ assert.equal(mounts,1);
 assert.equal(renders,2);
 denied=true;
 await sends(JSON.stringify(command),()=>true);
-assert.equal(closed,2);
 assert.ok(!remoteEnded && last.live && $("bc-cam").hidden && !remoteCameraGrant);
 denied=false;
 await sample();
 denied=true;
 await sample();
-assert.equal(closed,3);
+sync(last);
+assert.deepEqual(desk,["locked","open","locked","open","locked"]);
 assert.ok(!remoteEnded && last.live && $("bc-cam").hidden);
 """)
 
@@ -306,7 +311,7 @@ const sync=cameraAccess(), flush=()=>new Promise(resolve=>setImmediate(resolve))
 const picture={ok:true,status:200,json:async()=>({director:{token:2},rows:[]})};
 let now=10000, send, pending, renders=0, requests=0, aborted=false;
 Date.now=()=>now; lastSeen=now;
-cameraControls=post=>{send=post;return {render(){renders++},close(){},disable(){}}};
+cameraControls=post=>{send=post;return {render(){renders++},disable(){}}};
 globalThis.fetch=async(path,options)=>{
   if(++requests===1) return picture;
   options.signal.addEventListener("abort",()=>{aborted=true});
@@ -335,7 +340,7 @@ const rows=[{plid:1,name:"TV"},{plid:2,name:"Driver"}];
 const director={allowed:true,token:7,leader:2,target:1,view:2,auto:true,
   suggestions:[{id:4,plid:2,name:"Driver",kind:"battle",label:"Fight"}]};
 controls.render({director,rows},false);
-assert.ok(!$("view-lfs").hidden && $("camera-auto").hidden && $("camera-auto").disabled);
+assert.ok($("camera-auto").hidden && $("camera-auto").disabled);
 assert.ok($("camera-hud").hidden && !$("camera-hud").children.length);
 click($("camera-auto"));
 click($("camera-leader"));

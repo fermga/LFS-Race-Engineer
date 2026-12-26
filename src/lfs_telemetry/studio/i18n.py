@@ -1033,7 +1033,7 @@ _ES: dict[str, str] = {
     "{gap} s to fastest": "{gap} s a la rápida",
     "Enable observer page": "Activar página del observador",
     "Spectator": "Espectador",
-    "LFS camera": "Cámara de LFS",
+    "Director": "Realización",
     "LFS panel": "Panel LFS",
     "Tyres (F9)": "Gomas (F9)",
     "Damage (F10)": "Averías (F10)",
@@ -1052,7 +1052,9 @@ _ES: dict[str, str] = {
     "Driver behind": "Piloto de detrás",
     "On camera": "En cámara",
     "Waiting for LFS": "Esperando a LFS",
-    "Open local controls": "Abrir control local",
+    "Click {button} within five minutes and the video connects by itself. In a page that is already open, enter the code in the {view} panel on Overview.": (
+        "Pulsa «{button}» antes de cinco minutos y el vídeo se conecta solo. Si la página ya está abierta, introduce el código en el panel «{view}» de General."
+    ),
     "Hide floating controls": "Ocultar controles flotantes",
     "Share over the Internet": "Compartir por Internet",
     "Share the link privately. You can authorize two browsers, one at a time. Each has its own code and a 10-minute window to join.": "Envía el enlace en privado. Puedes autorizar dos navegadores, uno a uno. Cada uno tiene su propio código y 10 minutos para conectarse.",
@@ -1094,8 +1096,12 @@ _ES: dict[str, str] = {
     "Choose cloudflared.exe": "Elegir cloudflared.exe",
     "Cloudflare connector (cloudflared.exe cloudflared-windows-amd64.exe)": "Conector de Cloudflare (cloudflared.exe cloudflared-windows-amd64.exe)",
     "Get cloudflared": "Descargar cloudflared",
-    "Share timing, the map and driver tracking. LFS camera access is off by default.": (
-        "Comparte tiempos, mapa y seguimiento. El control de cámara de LFS empieza desactivado."
+    "Share timing, the map and driver tracking.": "Comparte tiempos, mapa y seguimiento.",
+    "Only you direct the camera until you allow it.": (
+        "Solo tú diriges la cámara hasta que des permiso."
+    ),
+    "The first device you authorize gets this permission as soon as LFS allows it. You can revoke it at any time.": (
+        "El primer dispositivo que autorices recibe este permiso en cuanto LFS lo permita. Puedes retirarlo cuando quieras."
     ),
     "Invite my engineer before driving": "Invitar a mi ingeniero antes de salir a pista",
     "Your engineer sees fuel, tyres and driver inputs while you drive. Restarting a race keeps the link active. Closing Studio ends it.": "Tu ingeniero ve el combustible, los neumáticos y los mandos mientras conduces. El enlace se mantiene al reiniciar la carrera y se cierra al salir de Studio.",
@@ -1202,7 +1208,17 @@ _ES: dict[str, str] = {
     "Live": "Directo",
     "Return to live": "Volver al directo",
     "Replay the lead-up to this event for {driver}": "Ver los instantes previos a esta acción de {driver}",
-    "To navigate the replay, enable camera control in Studio and open local controls.": "Para mover la repetición, activa el control de cámara en Studio y pulsa «Abrir control local».",
+    "Focus in LFS": "Enfocar en LFS",
+    "Permission needed": "Falta permiso",
+    "To direct from this PC, choose Spectator in Studio with capture stopped and click {button}.": (
+        "Para dirigir desde este PC, elige «Espectador» en Studio con la captura detenida y pulsa «{button}»."
+    ),
+    "To direct from this device, tick {permission} in Studio, click {copy} and open that link here.": (
+        "Para dirigir desde este dispositivo, marca «{permission}» en Studio, pulsa «{copy}» y abre aquí ese enlace."
+    ),
+    "The host can let this device choose the driver and the camera from Studio.": (
+        "El anfitrión puede permitir desde Studio que este dispositivo elija el piloto y la cámara."
+    ),
     "Window sharing is unavailable. Try Chrome or Edge on the PC running LFS.": "No se puede compartir una ventana. Prueba Chrome o Edge en el PC donde se ejecuta LFS.",
     "No window was shared.": "No se ha compartido ninguna ventana.",
     "Choose the LFS window instead of a screen or browser tab.": "Selecciona la ventana de LFS. Las pantallas y las pestañas no se admiten.",
@@ -1215,7 +1231,6 @@ _ES: dict[str, str] = {
     "Close camera panel": "Cerrar el panel de cámara",
     "Battle for P{pos}": "Lucha por P{pos}",
     "Pit lane": "Boxes",
-    "Spectator camera": "Cámara de espectador",
     "Allow camera control": "Permitir control de cámara",
     "Allow next pit stop instructions (F12)": "Permitir instrucciones para la próxima parada (F12)",
     "Let this engineer manage my pit stops (F12)": "Permitir que este ingeniero configure mis paradas (F12)",
@@ -1223,25 +1238,22 @@ _ES: dict[str, str] = {
     "Driver swap. Your engineer sees public timing only until you return.": "Relevo. Tu ingeniero solo ve los tiempos públicos hasta que vuelvas al volante.",
     "Driver change": "Cambio de piloto",
     "Driver swap · Public timing": "Relevo · Tiempos públicos",
-    "Share this link only with your engineer. Anyone with the link can send instructions to LFS for your next stop.": "Envía este enlace solo a tu ingeniero. Quien lo tenga puede enviar instrucciones a LFS para tu próxima parada.",
+    "Tick this before you open the page to manage your next stop on this PC. Share the link only with your engineer. Anyone with the link can send instructions to LFS for your next stop.": (
+        "Marca la casilla antes de abrir la página para gestionar tu próxima parada en este PC. Envía el enlace solo a tu ingeniero. Quien lo tenga puede enviar instrucciones a LFS para tu próxima parada."
+    ),
     "One device at a time. Changes go directly to LFS.": "Un dispositivo a la vez. Los cambios se envían directamente a LFS.",
-    "Open pit controls": "Abrir controles de boxes",
     "Copy pit control link": "Copiar enlace de control de boxes",
     "Check the full tank capacity before converting percentages to litres.": "Confirma la capacidad del depósito lleno antes de convertir porcentajes a litros.",
     "Full tank for {car}: {litres} L": "Depósito lleno del {car}: {litres} L",
     "Copy control link": "Copiar enlace de control",
-    (
-        "This creates a separate control link. Share it only with someone you trust. Untick "
-        "to revoke it."
-    ): (
-        "Esta opción crea un enlace de control aparte. Compártelo solo con alguien de "
-        "confianza. Desmarca la casilla para revocarlo."
+    "Ticked when you open the page on this PC. To direct from another device, share the control link only with someone you trust. Untick to revoke both.": (
+        "Se marca al abrir la página en este PC. Para dirigir desde otro dispositivo, comparte el enlace de control solo con alguien de confianza. Desmarca la casilla para revocar ambos accesos."
     ),
     "To control the camera, enable the Observer page with capture stopped.": (
         "Para controlar la cámara, activa la página del Observador con la captura detenida."
     ),
-    "Open local controls to direct the camera on this PC. Guests need separate permission.": (
-        "Pulsa Abrir control local para cambiar la cámara desde este PC. Los invitados necesitan permiso aparte."
+    "Ticked when you open the page on this PC. Guests need separate permission.": (
+        "Se marca al abrir la página en este PC. Los invitados necesitan permiso aparte."
     ),
     "Cars": "Coches",
     "Object": "Objeto",

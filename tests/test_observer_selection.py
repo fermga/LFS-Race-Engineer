@@ -553,7 +553,7 @@ const menu = $("driver-menu");
 const requestAnimationFrame = () => 1, cancelAnimationFrame = () => {};
 Object.assign(window,{innerWidth:800,innerHeight:500});
 Object.assign(menu,{style:{},offsetWidth:220,offsetHeight:160,querySelector:()=>({focus(){}})});
-for (const id of ["menu-a","menu-b","menu-c","menu-d","menu-camera"]) $(id).parentElement = {};
+for (const id of ["menu-a","menu-b","menu-c","menu-d","menu-camera","menu-lfs"]) $(id).parentElement = {};
 let restored=0;
 canvas.focus = () => restored++;
 draw = () => {resolveDriver(last);refreshMap(last);};
@@ -598,7 +598,7 @@ def test_context_menu_assigns_and_clears_four_distinct_cars_without_retargeting_
         _FOLLOW
         + r"""
 Object.assign($("driver-menu"),{style:{},querySelector:()=>({focus(){}})});
-for (const id of ["menu-a","menu-b","menu-c","menu-d","menu-camera"]) $(id).parentElement = {};
+for (const id of ["menu-a","menu-b","menu-c","menu-d","menu-camera","menu-lfs"]) $(id).parentElement = {};
 const requestAnimationFrame = () => 1, cancelAnimationFrame = () => {};
 const cars = [b,far,{...b,plid:10,name:"Third",x:39},{...b,plid:11,name:"Fourth",x:43}];
 last = {...initial,rows:[a,...cars]};
@@ -653,7 +653,7 @@ def test_context_menu_rejects_stale_entries_and_disables_camera_without_a_positi
         + r"""
 const menu = $("driver-menu");
 Object.assign(menu,{style:{},querySelector:()=>({focus(){}})});
-for (const id of ["menu-a","menu-b","menu-c","menu-d","menu-camera"]) $(id).parentElement = {};
+for (const id of ["menu-a","menu-b","menu-c","menu-d","menu-camera","menu-lfs"]) $(id).parentElement = {};
 const open = () => openDriverMenu({preventDefault(){}},driverRef(initial,b),{focus(){}});
 for (const change of [
   {session:{...session,epoch:1}}, {rows:[a,far]}, {rows:[a,{...b,name:"Replacement"},far]},
@@ -684,6 +684,51 @@ syncDriverMenu(last);
 assert.ok($("menu-camera").parentElement.disabled && !$("menu-a").parentElement.disabled);
 applyDriverAction("camera");
 assert.equal(followed,null);
+"""
+    )
+
+
+def test_context_menu_puts_a_driver_on_camera_only_when_this_browser_directs():
+    _run_page_script(
+        _FOLLOW
+        + r"""
+const menu = $("driver-menu");
+Object.assign(menu,{style:{},querySelector:()=>({focus(){}})});
+for (const id of ["menu-a","menu-b","menu-c","menu-d","menu-camera","menu-lfs"]) $(id).parentElement = {};
+draw = () => assert.fail("A cut changes nothing on the page");
+const item = $("menu-lfs").parentElement, cuts = [];
+const open = () => openDriverMenu({preventDefault(){}},driverRef(last,b),{focus(){}});
+let shot = "cut", delayed = false;
+// Without permission there is no such entry, not even greyed out.
+open();
+assert.ok(driverMenu && item.hidden && item.disabled);
+applyDriverAction("lfs");
+broadcast = {delayed:()=>delayed,pick:state=>state};
+lfsCamera = {shot(car){ assert.equal(car.plid,8); return shot; },cut(car){ cuts.push(car.plid); }};
+open();
+assert.ok(!item.hidden && !item.disabled);
+assert.equal($("menu-lfs").textContent,"cam_focus");
+applyDriverAction("lfs");
+assert.deepEqual(cuts,[8]);
+assert.ok(menu.hidden && !driverMenu);
+assert.deepEqual([followed,inspected,slots.A,slots.B],[null,null,null,null]);
+// The open menu keeps up with the camera: on air, it says so instead.
+open();
+shot = "on";
+syncDriverMenu(last);
+assert.ok(!item.hidden && item.disabled);
+assert.equal($("menu-lfs").textContent,"cam_on_air");
+shot = "";
+syncDriverMenu(last);
+assert.ok(item.hidden);
+shot = "cut";
+syncDriverMenu(last);
+assert.ok(!item.hidden && !item.disabled);
+// LFS shows the present. Nobody can be put on camera from an earlier moment.
+delayed = true;
+syncDriverMenu(last);
+assert.ok(item.hidden && item.disabled);
+assert.ok(!$("menu-a").parentElement.disabled);
 """
     )
 
@@ -901,7 +946,7 @@ def test_reuse_with_the_same_name_invalidates_an_open_menu_and_a_pending_map_pre
         + r"""
 const menu = $("driver-menu");
 Object.assign(menu,{style:{},querySelector:()=>({focus(){}})});
-for (const id of ["menu-a","menu-b","menu-c","menu-d","menu-camera"]) $(id).parentElement = {};
+for (const id of ["menu-a","menu-b","menu-c","menu-d","menu-camera","menu-lfs"]) $(id).parentElement = {};
 const current = {...b,entry_id:51};
 last = {...initial,rows:[a,current,far]};
 drawMap(last);
@@ -928,7 +973,7 @@ body.children = [];
 body.insertBefore = tr => body.children.push(tr);
 const window = {innerWidth:1000,innerHeight:500};
 Object.assign(menu,{querySelector:()=>({focus(){}})});
-for (const id of ["menu-a","menu-b","menu-c","menu-d","menu-camera"]) $(id).parentElement = {};
+for (const id of ["menu-a","menu-b","menu-c","menu-d","menu-camera","menu-lfs"]) $(id).parentElement = {};
 document.createElement = () => {
   const node = element(Symbol());
   node.cells = [];
