@@ -3,18 +3,13 @@
 from __future__ import annotations
 
 import math
-import time
 from collections.abc import Mapping
-from typing import Any
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (
     QColor,
-    QFont,
     QFontMetricsF,
-    QLinearGradient,
     QPainter,
-    QPainterPath,
     QPen,
 )
 
@@ -23,6 +18,7 @@ from ....telemetry.constants import GRAVITY
 from ....telemetry.protocol.packets import DL_PITSPEED
 from ...i18n import tr
 from ...theme import (
+    LAMP_ORANGE,
     OVERLAY_BAD,
     OVERLAY_BLUE_FLAG,
     OVERLAY_CAPTION,
@@ -41,7 +37,9 @@ from ._base import (
     NOTE_PT,
     PAD,
     _LiveModuleWindow,
+    fit_width,
 )
+from ._lamp import _FlashingWindow, paint_glow, paint_lamp
 
 _CENTRE = int(Qt.AlignmentFlag.AlignCenter)
 _LEFT = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
@@ -70,12 +68,10 @@ _LEVEL_FIRM = 1
 _LEVEL_HARD = 2
 
 
-def _fit_label(font: QFont, text: str, width: float) -> QFont:
-    """Keep translated labels on one line even with a wider fallback font."""
-    advance = QFontMetricsF(font).horizontalAdvance(text)
-    if advance > width:
-        font.setStretch(max(1, int(100 * width / advance)))
-    return font
+def _faded(colour: QColor, alpha: int) -> QColor:
+    out = QColor(colour)
+    out.setAlpha(alpha)
+    return out
 
 
 def clip_to_circle(x: float, y: float, radius: float) -> tuple[float, float]:
@@ -94,7 +90,10 @@ def clip_to_circle(x: float, y: float, radius: float) -> tuple[float, float]:
 
 
 class FlagsWindow(_LiveModuleWindow):
-    """Independent flag lights, blue on the left and yellow on the right."""
+    """Two pilot lamps, as on a control panel: blue on the left, yellow on the right.
+
+    They stay in place, dark, and light up while their flag is out.
+    """
 
     MODULE_ID = "flags"
 
@@ -111,81 +110,33 @@ class FlagsWindow(_LiveModuleWindow):
             opacity=opacity,
         )
 
-    @staticmethod
-    def raised_flags(snap: Mapping[str, Any]) -> tuple[bool, bool]:
-        """Read the same pair for window visibility and painting."""
+    def _build_view(self) -> tuple[bool, bool]:
+        """(blue, yellow). Both go out when the race data are lost."""
+        snap = self._snap
         traffic = snap.get("traffic")
-        if not isinstance(traffic, Mapping):
+        lost = snap.get("insim_connected") is False or snap.get("capture_ended")
+        if lost or not isinstance(traffic, Mapping):
             return False, False
         return bool(traffic.get("blue_flag")), bool(traffic.get("yellow_flag"))
 
-    def _build_view(self) -> tuple[bool, bool]:
-        return self.raised_flags(self._snap)
-
-    def _card_rect(self) -> QRectF:
-        rect = super()._card_rect()
-        stale, (blue, yellow) = self._shown_state or self._state_now()
-        if stale or (blue and yellow):
-            return rect
-        if blue:
-            rect.setRight(rect.center().x())
-        elif yellow:
-            rect.setLeft(rect.center().x())
-        else:
-            return QRectF()
-        return rect
-
     def _paint_content(self, p: QPainter, view: tuple[bool, bool]) -> None:
-        m = self._px(6)
-        width = self.width() / 2
-        for column, colour in enumerate((OVERLAY_BLUE_FLAG, OVERLAY_CAUTION)):
-            if not view[column]:
-                continue
-            rect = QRectF(column * width + m, m, width - 2 * m, self.height() - 2 * m)
-            p.setPen(QPen(colour, max(1.0, self._px(1.6))))
-            back = QLinearGradient(rect.topLeft(), rect.bottomLeft())
-            back.setColorAt(0, self._surface(colour.darker(420)))
-            back.setColorAt(0.55, self._surface(OVERLAY_INK))
-            back.setColorAt(1, self._surface(colour.darker(300)))
-            p.setBrush(back)
-            p.drawRoundedRect(rect, m, m)
-            self._flag(p, rect.center(), colour)
-        if self._example and self.isVisible():
-            self._paint_badge(p, tr("SAMPLE"), at_top=True)
-
-    def _flag(self, p: QPainter, centre: QPointF, colour: QColor) -> None:
-        """A forward-leaning pole and a folded cloth, in design coordinates."""
-        p.save()
-        p.translate(centre)
-        scale = self._unit() * 1.1
-        p.scale(scale, scale)
-        flag = QPainterPath(QPointF(-18, -19))
-        flag.cubicTo(1, -30, 8, -8, 28, -20)
-        flag.lineTo(22, 7)
-        flag.cubicTo(3, 19, -6, -2, -24, 8)
-        flag.closeSubpath()
-        # Keep the middle at the exact warning colour. Only shade the folds.
-        fabric = QLinearGradient(-18, -19, 26, -9)
-        fabric.setColorAt(0, colour.lighter(124))
-        fabric.setColorAt(0.18, colour)
-        fabric.setColorAt(0.53, colour)
-        fabric.setColorAt(0.76, colour.darker(135))
-        fabric.setColorAt(1, colour.lighter(115))
-        p.fillPath(flag, fabric)
-        pole = QPen(OVERLAY_TEXT, 3.6)
-        pole.setCapStyle(Qt.PenCapStyle.RoundCap)
-        p.setPen(pole)
-        p.drawLine(QPointF(-17.4, -22), QPointF(-27.6, 24))
-        p.restore()
+        middle = QRectF(self.rect()).center()
+        for side, colour, lit in zip(
+            (-1, 1), (OVERLAY_BLUE_FLAG, OVERLAY_CAUTION), view, strict=True
+        ):
+            at = middle + QPointF(side * self._px(45.0), 0.0)
+            if lit:
+                paint_glow(p, at, self._px(28.0), colour)
+            paint_lamp(p, at, self._px(28.0), colour, lit)
 
 
-class PitLimiterWindow(_LiveModuleWindow):
-    """Keep the limit visible on approach and show the delta during use.
+class PitLimiterWindow(_FlashingWindow):
+    """A pilot lamp for the limiter, with the limit and the speed against it.
 
-    The lamps flash when OutGauge confirms that the limiter is active.
-    InSim also enables the delta in the pit lane with the limiter off. The speed
-    limit defaults to 80 km/h (LFS standard) and is persisted per-user
-    via ``QSettings`` so each driver can tune it for tracks that differ.
+    The lamp is lit when OutGauge confirms that the limiter is on, and
+    flashes until the car is down to the limit. The difference is also
+    shown in the pit lane with the limiter off (InSim says where the car
+    is). The limit is 80 km/h until the user sets that of the session.
     """
 
     MODULE_ID = "pit_limiter"
@@ -208,8 +159,6 @@ class PitLimiterWindow(_LiveModuleWindow):
             self.DEFAULT_LIMIT_KMH,
         )
         self._limit_kmh = max(20.0, min(200.0, settings_float(raw, self.DEFAULT_LIMIT_KMH)))
-        # Clock of the flashing lamps (tests replace it).
-        self._clock = time.monotonic
 
     def set_limit_kmh(self, value: float) -> None:
         self._limit_kmh = max(20.0, min(200.0, float(value)))
@@ -217,96 +166,92 @@ class PitLimiterWindow(_LiveModuleWindow):
             "overlay/pit_limiter/limit_kmh",
             self._limit_kmh,
         )
+        self._keep_the_beat()
         self._invalidate()
 
-    @staticmethod
-    def limiter_on(snap: Mapping[str, Any]) -> bool:
-        """Only trust lamps matched to the observed car."""
-        lights = snap.get("view_show_lights")
-        return type(lights) is int and lights >= 0 and bool(lights & DL_PITSPEED)
-
-    def _build_view(self) -> tuple[bool, int, str, str, str, int | None]:
-        """(limiter on, blink phase, limit, speed / limit, delta, delta level).
-
-        The delta level is -1 below the limit, 0 on it and +1 above it
-        (``None`` without a speed).
+    def _limiter_on(self) -> bool:
+        """Only trust lamps matched to the observed car.
 
         The preview and older snapshots only have the standalone lamp.
         """
-        active = (
-            self.limiter_on(self._snap)
-            if "view_show_lights" in self._snap
-            else bool(self._snap.get("view_pit_limiter"))
-        )
-        limit = float(self._limit_kmh)
-        limit_txt = format_speed_kmh(limit)
+        if "view_show_lights" not in self._snap:
+            return bool(self._snap.get("view_pit_limiter"))
+        lights = self._snap["view_show_lights"]
+        return type(lights) is int and lights >= 0 and bool(lights & DL_PITSPEED)
+
+    def _over_limit(self) -> float | None:
+        """How far the car is over the limit, in km/h; ``None`` without a speed."""
+        speed = self._snap.get("view_speed_kmh")
+        if not isinstance(speed, int | float) or isinstance(speed, bool):
+            return None
+        return float(speed) - self._limit_kmh
+
+    def _flashing(self) -> bool:
+        over = self._over_limit()
+        return over is not None and over > PIT_SPEED_TOLERANCE_KMH and self._limiter_on()
+
+    def _build_view(self) -> tuple[bool, bool, str, str, str, int | None]:
+        """(limiter on, lamp lit, limit, speed / limit, delta, delta level).
+
+        The delta level is -1 below the limit, 0 on it and +1 above it
+        (``None`` without a speed).
+        """
+        active = self._limiter_on()
+        lit = self._flash_lit() if self._flashing() else active
+        limit_txt = format_speed_kmh(self._limit_kmh)
         own = snapshot_observed_row(self._snap)
         in_pit_lane = bool(own.get("in_pit")) if own is not None else False
         if not (active or in_pit_lane):
-            return (False, 0, limit_txt, "", NO_VALUE, None)
-        speed = self._snap.get("view_speed_kmh")
-        phase = self._blink_phase() if active else 0
-        speed_txt = f"{format_speed_kmh(speed)} / {limit_txt}"
-        if not isinstance(speed, int | float) or isinstance(speed, bool):
-            return (active, phase, limit_txt, speed_txt, NO_VALUE, None)
-        delta = float(speed) - limit
-        if delta > PIT_SPEED_TOLERANCE_KMH:
-            level = 1
-        elif delta > -PIT_SPEED_TOLERANCE_KMH:
-            level = 0
-        else:
-            level = -1
-        return (active, phase, limit_txt, speed_txt, format_speed_delta_kmh(delta, 1), level)
-
-    def _blink_phase(self) -> int:
-        # The phase toggles every 400 ms of wall clock (1.25 Hz). It is
-        # part of the view, so the window is repainted when it flips:
-        # the view is rebuilt with every snapshot, ten times a second.
-        return int(self._clock() * 2.5) % 2
+            return (False, False, limit_txt, "", NO_VALUE, None)
+        speed_txt = f"{format_speed_kmh(self._snap.get('view_speed_kmh'))} / {limit_txt}"
+        over = self._over_limit()
+        if over is None:
+            return (active, lit, limit_txt, speed_txt, NO_VALUE, None)
+        level = (over > PIT_SPEED_TOLERANCE_KMH) - (over <= -PIT_SPEED_TOLERANCE_KMH)
+        return (active, lit, limit_txt, speed_txt, format_speed_delta_kmh(over, 1), level)
 
     def _paint_content(
-        self, p: QPainter, view: tuple[bool, int, str, str, str, int | None]
+        self, p: QPainter, view: tuple[bool, bool, str, str, str, int | None]
     ) -> None:
-        active, phase, limit_txt, speed_txt, delta_txt, level = view
-        m = self._px(8.0)
-        radius = self._px(6.0)
-        # Flash only the side lamps. The state and its contrast stay steady.
-        lamp_w = self._px(16)
-        inset = m + lamp_w + self._px(4)
-        band = QRectF(inset, m, self.width() - 2.0 * inset, self._px(34.0))
-        warning = OVERLAY_BAD if level == 1 else OVERLAY_CAUTION
-        p.setPen(QPen(OVERLAY_INK, max(1.0, self._px(1))))
-        p.setBrush(warning if active and phase else self._inset())
-        for x in (m, self.width() - m - lamp_w):
-            p.drawRoundedRect(QRectF(x, m, lamp_w, band.height()), radius, radius)
-        p.setBrush(warning if active else self._inset())
-        p.drawRoundedRect(band, radius, radius)
-        label = tr("PIT LIMITER") if active else tr("PIT LIMITER OFF")
-        font = _fit_label(self._font(NOTE_PT + 1), label, band.width() - m)
-        if active:
-            p.setPen(QPen(OVERLAY_INK))
-            p.setFont(font)
-            p.drawText(band, _CENTRE, label)
-        else:
-            self._draw_text(p, band, _CENTRE, label, font, OVERLAY_CAPTION)
+        active, lit, limit_txt, speed_txt, delta_txt, level = view
+        at = QPointF(self._px(44.0), self.height() / 2.0)
+        if lit:
+            paint_glow(p, at, self._px(28.0), LAMP_ORANGE)
+        paint_lamp(p, at, self._px(28.0), LAMP_ORANGE, lit)
 
-        # ----- Under the band: the speed against the limit ----------------
-        pad = self._px(PAD)
-        row = QRectF(pad, band.bottom(), self.width() - 2.0 * pad, self.height() - band.bottom())
+        # ----- Beside it: its name, and the speed against the limit --------
+        left = self._px(80.0)
+        width = self.width() - left - self._px(PAD)
+
+        def row(top: float, height: float) -> QRectF:
+            middle = self.height() / 2.0
+            return QRectF(left, middle + self._px(top), width, self._px(height))
+
+        label = tr("PIT LIMITER") if active else tr("PIT LIMITER OFF")
+        name = row(-38, 20) if speed_txt else row(-25, 22)
+        self._draw_text(
+            p,
+            name,
+            _CENTRE,
+            label,
+            fit_width(self._font(NOTE_PT + 1), label, width),
+            OVERLAY_TEXT if active else OVERLAY_CAPTION,
+        )
         if not speed_txt:
+            limit = row(1, 24)
             label = tr("LIMIT {speed}").format(speed="").strip()
-            centre = row.center().x() - self._px(12)
+            centre = limit.center().x() - self._px(12)
             self._draw_text(
                 p,
-                QRectF(row.left(), row.top(), centre - row.left(), row.height()),
+                QRectF(limit.left(), limit.top(), centre - limit.left(), limit.height()),
                 _RIGHT,
                 label,
-                self._font(NOTE_PT, QFont.Weight.DemiBold),
+                self._font(NOTE_PT),
                 OVERLAY_CAPTION,
             )
             self._draw_value(
                 p,
-                QRectF(centre, row.top(), self._px(90), row.height()),
+                QRectF(centre, limit.top(), self._px(90), limit.height()),
                 limit_txt,
                 unit="km/h",
                 template="88",
@@ -315,20 +260,14 @@ class PitLimiterWindow(_LiveModuleWindow):
                 unit_pt=CAPTION_PT,
             )
             return
-        if level is None:
-            colour = QColor(OVERLAY_TEXT)
-        elif level > 0:
-            colour = QColor(OVERLAY_BAD)
-        elif level == 0:
-            colour = QColor(OVERLAY_CAUTION)
-        else:
-            colour = QColor(OVERLAY_GOOD)
-        divider = row.left() + row.width() * 0.63
-        p.setPen(QPen(OVERLAY_LINE, max(1.0, self._px(1))))
-        p.drawLine(QPointF(divider, row.top() + pad), QPointF(divider, row.bottom() - pad))
+        colour = (
+            OVERLAY_TEXT
+            if level is None
+            else (OVERLAY_CAUTION, OVERLAY_BAD, OVERLAY_GOOD)[level]  # on it, over it, under it
+        )
         self._draw_value(
             p,
-            QRectF(row.left(), row.top(), divider - row.left(), row.height()),
+            row(-18, 34),
             delta_txt,
             unit="km/h",
             template="+88.8",
@@ -336,9 +275,7 @@ class PitLimiterWindow(_LiveModuleWindow):
             base_pt=BAR_VALUE_PT - 1,
             unit_pt=NOTE_PT - 1.0,
         )
-        speeds = row.adjusted(divider - row.left() + self._px(5), 0, 0, 0)
-        font = _fit_label(self._font(NOTE_PT), "888 / 888", speeds.width())
-        self._draw_text(p, speeds, _CENTRE, speed_txt, font, OVERLAY_CAPTION)
+        self._draw_text(p, row(17, 20), _CENTRE, speed_txt, self._font(NOTE_PT), OVERLAY_CAPTION)
 
 
 class GMeterWindow(_LiveModuleWindow):
@@ -445,7 +382,7 @@ class GMeterWindow(_LiveModuleWindow):
             font = self._caption_font()
             font.setPointSizeF(max(6.0, font.pointSizeF()))
             if g == n:
-                font = _fit_label(font, label, per_g - gap)
+                font = fit_width(font, label, per_g - gap)
             metrics = QFontMetricsF(font)
             width, height = metrics.horizontalAdvance(label), metrics.height()
             # A fractional limit can be very close to the last whole ring.

@@ -5,26 +5,65 @@ import re
 from tests.test_observer_server import _DRIVER_DOM, _run_page_script
 
 
-def test_camera_access_uses_only_the_fragment_and_serialises_requests_until_revoked():
+def test_the_page_takes_the_keys_of_studio_out_of_its_address():
     _run_page_script(
         r"""
 const assert = require("node:assert/strict");
-let now = 10000, calls = [], closed = 0, send, changed, reply;
+const page = "http://localhost:8765/", key = "aB_4-".repeat(8), other = "z".repeat(43);
+let replaced;
+function read(hash, protocol = "http:") {
+  replaced = [];
+  global.location = {hash,href:page+hash,protocol};
+  global.history = {replaceState(state,title,url) { replaced.push(url); location.hash = ""; }};
+  return readHandover();
+}
+// Any other anchor is not Studio's and stays where it is.
+for (const hash of [undefined,"","#","#map","#cameras="+key]) {
+  assert.deepEqual(read(hash),{});
+  assert.deepEqual(replaced,[]);
+}
+assert.deepEqual(read("#pits="+key+"&camera="+other+"&video=012345"),
+  {camera:other,pits:key,video:"012345"});
+assert.deepEqual(replaced,[page]);
+assert.equal(location.hash,"");
+assert.deepEqual(read("#camera="+key),{camera:key,pits:"",video:""});
+// Whatever Studio could not have written goes too, but opens nothing.
+for (const hash of ["#camera=short","#camera="+key+"/","#pits=%3Cb%3E"+key,"#video=12345",
+    "#video=1234567","#video=12a456","#camera"]) {
+  assert.deepEqual(read(hash),{camera:"",pits:"",video:""},hash);
+  assert.deepEqual(replaced,[page]);
+}
+// A saved page and an Internet guest never act on a key in their address.
+const all = "#camera="+key+"&pits="+key+"&video=012345";
+assert.deepEqual(read(all,"file:"),{});
+globalThis.LFS_REMOTE = {engineer:false};
+assert.deepEqual(read(all),{});
+assert.deepEqual(replaced,[page]);
+delete globalThis.LFS_REMOTE;
+// Nor does a browser that cannot hide it from whoever looks at the screen.
+read(all);
+location.hash = all;
+history.replaceState = () => { throw Error("blocked"); };
+assert.deepEqual(readHandover(),{});
+"""
+    )
+
+
+def test_camera_access_serialises_its_requests_until_studio_revokes_the_key():
+    _run_page_script(
+        r"""
+const assert = require("node:assert/strict");
+let now = 10000, calls = [], disabled = 0, send, changed, reply, shown = [], arrivals = 0;
 Date.now = () => now;
 last = {session:{}, me:null};
 lastSeen = now;
-const page = "http://localhost:8765/", key = "aB_4-".repeat(8);
-const link = hash => {
-  global.location = {hash,href:page+hash,protocol:"http:"};
-  global.history = {replaceState(state,title,url) {
-    assert.equal(url,page);
-    location.hash = "";
-  }};
-  return cameraAccess();
-};
+const key = "aB_4-".repeat(8);
+directorPanel = () => ({
+  show(state) { if (state !== shown.at(-1)) shown.push(state); }, welcome() { arrivals++; }
+});
 cameraControls = action => {
   send = action;
-  return {render(data,warn) { changed = warn; }, close() { closed++; }};
+  return {render(data,warn) { changed = warn; }, disable() { disabled++; }};
 };
 global.fetch = (path,options) => new Promise(resolve => {
   assert.equal(options.headers.Authorization,"Bearer "+key);
@@ -38,16 +77,21 @@ global.fetch = (path,options) => new Promise(resolve => {
 });
 const flush = () => new Promise(resolve => setImmediate(resolve));
 (async () => {
-  assert.equal(link(""),null);
-  assert.equal(link("#camera=short"),null);
-  assert.equal(link("#camera="+key+"/"),null);
-  const engineer = link("#camera="+key);
+  // Without a key the panel stays locked and nothing is ever requested.
+  const visitor = cameraAccess("");
+  visitor(last); visitor(null); visitor(last);
+  assert.deepEqual(shown.splice(0),["locked"]);
+  // Whoever takes the engineer's seat loses the key for good.
+  const engineer = cameraAccess(key);
   engineer({me:{row:0}});
+  assert.deepEqual(shown.splice(0),[""]);
   engineer(last);
-  assert.equal(calls.length,0);
-  const sync = link("#camera="+key);
-  assert.equal(location.hash,"");
+  assert.deepEqual(shown.splice(0),["locked"]);
+  assert.equal(calls.length+arrivals,0);
+  const sync = cameraAccess(key);
   sync(last); sync(last);
+  assert.deepEqual(shown,["open"]);
+  assert.equal(arrivals,1);
   now += 400;
   sync(last);
   assert.equal(calls.length,1);
@@ -69,10 +113,12 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
   assert.equal(changed,true);
   now += 400;
   sync(last); reply(403); await flush();
-  assert.equal(closed,1);
+  assert.equal(disabled,1);
   now += 400;
   sync(last); await send("{}",()=>true);
   assert.equal(calls.length,5);
+  assert.deepEqual(shown,["open","locked"]);
+  assert.equal(arrivals,1);
 })().catch(error => { console.error(error); process.exitCode = 1; });
 """
     )
@@ -86,12 +132,11 @@ let now=1000, rendered=0, disabled=0, sends=0, finish, act, operator;
 Date.now=()=>now;
 last={live:true,session:{epoch:1},me:null};
 lastSeen=now;
-global.location={hash:"#camera="+"x".repeat(36),href:"http://localhost/",protocol:"http:"};
-global.history={replaceState(){}};
-const sync=cameraAccess(), flush=()=>new Promise(resolve=>setImmediate(resolve));
+directorPanel=()=>({show:state=>assert.equal(state,"open"),welcome(){}});
+const sync=cameraAccess("x".repeat(36)), flush=()=>new Promise(resolve=>setImmediate(resolve));
 cameraControls=send=>{
   act=send;
-  return {render(){rendered++},disable(){disabled++},close(){assert.fail("grant revoked")}};
+  return {render(){rendered++},disable(){disabled++}};
 };
 broadcast={access(data){operator=data},delayed:()=>false};
 const valid={director:{allowed:true,token:5},rows:[]};
@@ -140,8 +185,12 @@ for (const id of ["camera-alerts","camera-views","camera-hud"]) {
   };
 }
 for (const id of ["camera-panel","camera-driver"]) {
-  $(id).addEventListener = (name,listener) => {listeners[name] = listener};
+  $(id).addEventListener = (name,listener) => {
+    const before = listeners[name];
+    listeners[name] = event => { before?.(event); listener(event); };
+  };
 }
+$("camera-panel").querySelectorAll = () => [];
 const target = button => ({target:{closest:()=>button},detail:1});
 function click(button) {
   listeners.pointerdown(target(button));
@@ -156,91 +205,361 @@ const controls = cameraControls((body,canSend) => {
 )
 
 
-def test_camera_panel_floats_over_the_page_in_use_and_has_no_tab_of_its_own():
+_DIRECTOR_DOM = (
+    _CAMERA_DOM
+    + r"""
+const stored = {}, placed = {}, picture = {bottom:420};
+global.localStorage = {getItem:key=>stored[key] ?? null, setItem:(key,value)=>{stored[key]=value;}};
+global.innerWidth = 1280; global.innerHeight = 900;
+const tab = $("view-lfs"), panel = $("camera-panel");
+Object.assign(panel,{offsetWidth:400,scrollHeight:620,setPointerCapture(){},
+  getBoundingClientRect:()=>({left:250,top:150})});
+panel.style.setProperty = (name,value) => { placed[name] = value; };
+tab.getBoundingClientRect = () => ({bottom:96});
+$("broadcast").getBoundingClientRect = () => picture;
+workspace = $("main");
+workspace.dataset.view = "map";
+const opened = () => workspace.dataset.director;
+"""
+)
+
+
+def test_director_panel_floats_over_the_page_in_use_and_has_no_tab_of_its_own():
     from lfs_telemetry.app.observer_page import PAGE
 
     # The header has a button for the panel, next to the Monitor's. The tab bar has none.
     tabs = PAGE.split('<nav id="views"', 1)[1].split("</nav>", 1)[0]
     assert 'data-view="camera"' not in PAGE and "view-lfs" not in tabs
-    assert re.findall(r'data-view="(\w+)"', tabs) == ["overview", "cards", "map", "driver"]
+    assert re.findall(r'data-view="(\w+)"', tabs) == ["overview", "map", "driver"]
     header = PAGE.split("</nav>", 1)[1].split('id="remote-leave"', 1)[0]
     assert header.index('id="view-broadcast"') < header.index('id="view-lfs"')
     assert 'aria-controls="camera-panel" id="view-lfs" hidden disabled>' in header
     # Closed by default. Open, it floats over any timing page. The Monitor docks it instead.
     assert "main:not([data-director]) #camera-panel { display: none; }" in PAGE
-    floating = "main[data-director]:not([data-view=broadcast],[data-fullscreen]) #camera-panel"
+    floating = (
+        "main[data-director]:not([data-view=broadcast][data-director=open],[data-fullscreen])"
+        " #camera-panel"
+    )
     assert floating + ":not([hidden]) {\n    display: block; position: fixed;" in PAGE
-    assert "body:has(main[data-view=broadcast]) #view-lfs { display: none; }" in PAGE
     # On a phone it is a sheet along the lower edge.
     sheet = PAGE.split("@media (max-width: 700px) {\n    " + floating, 1)[1].split("}", 1)[0]
-    assert "bottom: 0;" in sheet and "top: auto !important;" in sheet
+    assert "bottom: 0;" in sheet and "top: auto;" in sheet and "!important" not in sheet
     assert "data-view=camera" not in PAGE
 
     _run_page_script(
-        _CAMERA_DOM
+        _DIRECTOR_DOM
         + r"""
-const stored = {};
-global.localStorage = {getItem:key=>stored[key] ?? null, setItem:(key,value)=>{stored[key]=value;}};
-global.innerWidth = 1280; global.innerHeight = 800;
-workspace = $("main");
-const tab = $("view-lfs"), panel = $("camera-panel");
-Object.assign(panel,{offsetWidth:400,getBoundingClientRect:()=>({left:250,top:150}),
-  setPointerCapture(){},querySelectorAll:()=>[]});
-const director = {allowed:true,token:7,leader:1,target:1,view:2,suggestions:[]};
-const rows = [{plid:1,name:"A"},{plid:2,name:"B"}];
-controls.render({director,rows},false);
-assert.ok(!tab.hidden && !panel.hidden && !("director" in workspace.dataset));
+const desk = directorPanel();
+desk.show("open");
+assert.ok(!tab.hidden && !tab.disabled && !panel.hidden && !opened());
+assert.equal(tab.title,"cam_title");
+assert.equal(tab.getAttribute("aria-label"),"cam_title");
 
 // The button opens the panel over the page in use and closes it again.
-workspace.dataset.view = "map";
 tab.onclick();
-assert.equal(workspace.dataset.director,"open");
+assert.equal(opened(),"open");
 assert.equal(workspace.dataset.view,"map");
 assert.equal(tab.getAttribute("aria-pressed"),"true");
-assert.equal(panel.style.left,undefined);
 tab.onclick();
-assert.ok(!("director" in workspace.dataset));
+assert.equal(opened(),undefined);
 assert.equal(tab.getAttribute("aria-pressed"),"false");
 
 // It moves by its heading, never by a control, and stays inside the window.
 tab.onclick();
+const untouched = {...placed};
+assert.deepEqual(Object.keys(untouched),["--director-y"]);
 const press = (heading,control) => ({pointerId:4,clientX:300,clientY:200,
   target:{closest:selector => selector === "button" ? control : selector === "h2" ? heading : null}});
 listeners.pointerdown(press(null,null));
 listeners.pointermove({pointerId:4,clientX:500,clientY:400});
-assert.equal(panel.style.left,undefined);
 listeners.pointerdown(press({},{}));
 listeners.pointermove({pointerId:4,clientX:500,clientY:400});
-assert.equal(panel.style.left,undefined);
 listeners.pointerdown(press({},null));
 listeners.pointermove({pointerId:9,clientX:900,clientY:700});
-assert.equal(panel.style.left,undefined);
+assert.deepEqual(placed,untouched);
+const spot = () => ["x","y","right"].map(name=>placed["--director-"+name]);
 listeners.pointermove({pointerId:4,clientX:500,clientY:400});
-assert.deepEqual([panel.style.left,panel.style.top,panel.style.right],["450px","350px","auto"]);
+assert.deepEqual(spot(),["450px","350px","auto"]);
 listeners.pointermove({pointerId:4,clientX:5000,clientY:5000});
-assert.deepEqual([panel.style.left,panel.style.top],["880px","752px"]);
+assert.deepEqual(spot(),["880px","852px","auto"]);
 listeners.pointermove({pointerId:4,clientX:0,clientY:0});
-assert.deepEqual([panel.style.left,panel.style.top],["0px","0px"]);
+assert.deepEqual(spot(),["0px","0px","auto"]);
 listeners.pointermove({pointerId:4,clientX:640,clientY:260});
 listeners.pointerup({pointerId:4});
 assert.deepEqual(JSON.parse(stored["observer-director"]),[590,210]);
 listeners.pointermove({pointerId:4,clientX:100,clientY:100});
-assert.equal(panel.style.left,"590px");
+assert.deepEqual(spot(),["590px","210px","auto"]);
+// The Monitor docks this same panel, so nothing is written on its own style.
+assert.deepEqual(Object.keys(panel.style),["setProperty"]);
 
-// Without the permission the button and the panel go, and with them the open state.
-controls.close();
-assert.ok(tab.hidden && tab.disabled && panel.hidden && !("director" in workspace.dataset));
+// An engineer has neither the button nor the panel.
+desk.show("");
+assert.ok(tab.hidden && tab.disabled && panel.hidden && !opened());
 assert.equal(tab.getAttribute("aria-pressed"),"false");
-// Back again, it opens where it was left.
-panel.style.left = panel.style.top = "";
-controls.render({director,rows},false);
+// Another page opens it where it was left. A place that cannot be read is ignored.
+function reopen() {
+  for (const name in placed) delete placed[name];
+  delete workspace.dataset.director;
+  directorPanel().show("open");
+  tab.onclick();
+}
+reopen();
+assert.deepEqual(spot(),["590px","210px","auto"]);
+for (const lost of ["[1,null]","[1]","{}","nonsense"]) {
+  stored["observer-director"] = lost;
+  reopen();
+  assert.deepEqual(placed,untouched,lost);
+}
+"""
+    )
+
+
+def test_director_panel_opens_below_the_picture_until_somebody_moves_it():
+    _run_page_script(
+        _DIRECTOR_DOM
+        + r"""
+let resized;
+globalThis.ResizeObserver = class {
+  constructor(notify) { resized = notify; }
+  observe(node) { assert.equal(node,$("broadcast")); }
+};
+const desk = directorPanel(), top = () => placed["--director-y"];
+desk.show("open");
+resized();  // Closed, it needs no place.
+assert.deepEqual(placed,{});
 tab.onclick();
-assert.deepEqual([panel.style.left,panel.style.top],["590px","210px"]);
-// A place that cannot be read is ignored.
-stored["observer-director"] = "[1,null]";
-panel.style.left = "";
-tab.onclick(); tab.onclick();
-assert.equal(panel.style.left,"");
+assert.equal(top(),"428px");
+picture.bottom = 500.6;
+resized();
+assert.equal(top(),"509px");
+// On a low screen 330 px stay in sight. The alerts scroll inside them.
+picture.bottom = 800;
+resized();
+assert.equal(top(),"554px");
+panel.scrollHeight = 200;
+resized();
+assert.equal(top(),"684px");
+// It never covers its own button.
+panel.scrollHeight = 620;
+innerHeight = 400;
+resized();
+assert.equal(top(),"104px");
+innerHeight = 900;
+picture.bottom = 420;
+// The notice of a locked panel is short and answers its button from right below.
+desk.show("locked");
+assert.equal(opened(),"locked");
+assert.equal(top(),"104px");
+desk.show("open");
+assert.equal(top(),"428px");
+listeners.pointerdown({pointerId:1,clientX:260,clientY:160,target:{closest:s=>s === "h2" ? {} : null}});
+listeners.pointermove({pointerId:1,clientX:460,clientY:360});
+resized();
+assert.equal(top(),"350px");
+"""
+    )
+
+
+def test_a_moved_director_panel_stays_inside_a_smaller_window():
+    _run_page_script(
+        _DIRECTOR_DOM
+        + r"""
+const notices = {};
+globalThis.addEventListener = (name,listener) => { notices[name] = listener; };
+const desk = directorPanel(), spot = () => ["x","y"].map(name=>placed["--director-"+name]);
+function resize(width) {
+  innerWidth = width;
+  notices.resize();
+  return spot();
+}
+desk.show("open");
+assert.deepEqual(resize(1280),[undefined,undefined]);
+assert.ok(!opened());
+tab.onclick();
+listeners.pointerdown({pointerId:4,clientX:300,clientY:200,target:{closest:s=>s === "h2" ? {} : null}});
+listeners.pointermove({pointerId:4,clientX:5000,clientY:300});
+listeners.pointerup({pointerId:4});
+assert.deepEqual(spot(),["880px","250px"]);
+assert.deepEqual(resize(900),["500px","250px"]);
+// A larger window gives it back the place where it was left.
+assert.deepEqual(resize(1280),["880px","250px"]);
+assert.equal(opened(),"open");
+// A browser that keeps nothing also holds it inside.
+global.localStorage = null;
+assert.deepEqual(resize(700),["300px","250px"]);
+"""
+    )
+
+
+def test_locked_director_panel_says_who_can_unlock_it_from_each_place():
+    from lfs_telemetry.app.observer_page import PAGE
+
+    # Locked, it shows only the notice, also over the Monitor, where nothing can be docked.
+    assert (
+        "main[data-director=locked] :is(.camera-body,#camera-auto),\n"
+        "  main:not([data-director=locked]) #camera-locked { display: none; }" in PAGE
+    )
+    assert "#view-lfs:not([data-state=locked]) .lock { display: none; }" in PAGE
+    assert (
+        "body:has(main[data-view=broadcast]) #view-lfs:not([data-state=locked]) { display: none; }"
+        in PAGE
+    )
+    _run_page_script(
+        _DIRECTOR_DOM
+        + r"""
+globalThis.fetch = () => assert.fail("A locked panel asks for nothing");
+const visit = {live:true,me:null,session:{},rows:[]};
+for (const [hostname,remote,notice] of [
+  ["localhost",null,"cam_locked_here"], ["127.0.0.1",null,"cam_locked_here"],
+  ["[::1]",null,"cam_locked_here"], ["192.0.2.7",null,"cam_locked_lan"],
+  ["guest.example",{engineer:false},"cam_locked_guest"]
+]) {
+  globalThis.location = {hostname};
+  globalThis.LFS_REMOTE = remote;
+  const sync = cameraAccess("");
+  sync(visit);
+  assert.equal($("camera-locked").textContent,notice);
+  assert.equal(tab.dataset.state,"locked");
+  assert.equal(tab.title,"cam_title · cam_locked");
+  assert.equal(tab.getAttribute("aria-label"),tab.title);
+  assert.ok(!tab.hidden && !tab.disabled && !panel.hidden && !opened());
+  tab.onclick();
+  assert.equal(opened(),"locked");
+  // Closing this notice does not decide how the panel opens another day.
+  tab.onclick();
+  assert.deepEqual([opened(),stored],[undefined,{}]);
+  // An engineer never directs. Without private data they are a visitor again.
+  for (const seat of [{me:{row:0}},{session:{driver_away:true}},{session:{waiting_driver:true}}]) {
+    tab.onclick();
+    sync({...visit,...seat});
+    assert.ok(tab.hidden && tab.disabled && panel.hidden && !opened());
+    sync(visit);
+    assert.ok(!tab.hidden && !opened());
+  }
+}
+"""
+    )
+
+
+def test_director_panel_greets_who_comes_from_studio_and_remembers_when_it_was_closed():
+    _run_page_script(
+        _DIRECTOR_DOM
+        + r"""
+cameraControls = () => ({render(){},disable(){}});
+globalThis.fetch = () => new Promise(()=>{});
+const visit = last = {live:true,me:null,session:{},rows:[]};
+function arrive(secret = "x".repeat(36)) {
+  delete workspace.dataset.director;
+  const sync = cameraAccess(secret);
+  sync(visit);
+  return sync;
+}
+let sync = arrive();
+assert.equal(opened(),"open");
+tab.onclick();
+sync(visit);
+assert.equal(opened(),undefined);
+arrive();
+assert.equal(opened(),undefined);
+tab.onclick();
+assert.equal(opened(),"open");
+arrive();
+assert.equal(opened(),"open");
+// Nothing can be remembered in a private window. It opens and closes all the same.
+global.localStorage = {getItem(){throw Error("private")},setItem(){throw Error("private")}};
+sync = arrive();
+assert.equal(opened(),"open");
+tab.onclick();
+sync(visit);
+assert.equal(opened(),undefined);
+// A guest who receives the permission while watching finds the button unlocked,
+// and nothing covers the page. Read with the notice open, it becomes the panel.
+globalThis.LFS_REMOTE = {engineer:false};
+sync = arrive("");
+assert.equal(tab.dataset.state,"locked");
+remoteCameraGrant = true;
+sync(visit);
+assert.equal(tab.dataset.state,"open");
+assert.equal(tab.title,"cam_title");
+assert.equal(opened(),undefined);
+remoteCameraGrant = false;
+sync(visit);
+tab.onclick();
+assert.equal(opened(),"locked");
+remoteCameraGrant = true;
+sync(visit);
+assert.equal(opened(),"open");
+remoteCameraGrant = false;
+sync(visit);
+assert.equal(opened(),"locked");
+"""
+    )
+
+
+def test_a_page_opened_by_studio_directs_with_the_key_in_its_address():
+    _run_page_script(
+        _DIRECTOR_DOM
+        + r"""
+assert.equal(location.hash,"");
+const requests = [];
+globalThis.fetch = async (path,options) => {
+  requests.push([path,options.headers.Authorization]);
+  return {status:200,ok:true,json:async()=>({director:{allowed:true,token:5,target:1},rows:[{plid:1,name:"A"}]})};
+};
+last = {live:true,me:null,session:{},rows:[]};
+lastSeen = Date.now();
+(async () => {
+  assert.equal(lfsCamera,null);
+  syncCamera(last);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(requests,[["/camera.json","Bearer "+"k".repeat(43)]]);
+  assert.equal(opened(),"open");
+  assert.equal(lfsCamera.shot({plid:1,name:"A"}),"on");
+})().catch(error=>{console.error(error);process.exitCode=1;});
+""",
+        setup=r"""
+globalThis.location = {hash:"#camera="+"k".repeat(43),href:"http://localhost/",protocol:"http:",hostname:"localhost"};
+globalThis.history = {replaceState(){ location.hash = ""; }};
+""",
+    )
+
+
+def test_a_driver_of_the_timing_page_can_be_put_on_camera_like_in_the_selector():
+    _run_page_script(
+        _CAMERA_DOM
+        + r"""
+const rows = [{plid:1,name:"A",entry_id:41},{plid:2,name:"B",entry_id:42}];
+const director = {allowed:true,token:7,leader:1,target:1,view:2,suggestions:[]};
+const render = cars => controls.render({director,rows:cars || rows},false);
+const shots = () => rows.map(row => controls.shot({...row,lap:9}));
+assert.deepEqual(shots(),["",""]);  // LFS has not confirmed anything yet.
+render();
+assert.deepEqual(shots(),["on","cut"]);
+const chosen = {...rows[1],lap:9};
+controls.cut(chosen);
+assert.deepEqual(commands,[{token:7,plid:2,view:255}]);
+assert.ok(guards[0]());
+// Never another driver: not a car that has gone, a number that LFS gave to
+// somebody else, nor the relief who has just taken the wheel.
+for (const other of [{plid:3,name:"C",entry_id:43},{...chosen,entry_id:50},{...chosen,handover:{count:1}}]) {
+  assert.equal(controls.shot(other),"");
+  controls.cut(other);
+}
+assert.equal(commands.length,1);
+render([rows[0],{...rows[1],name:"C",handover:{count:1,previous:"B",lap:4}}]);
+assert.ok(!guards[0]());
+render();
+assert.ok(guards[0]());
+director.allowed = false;
+render();
+assert.ok(!guards[0]());
+assert.deepEqual(shots(),["",""]);
+director.allowed = true;
+render();
+controls.disable();
+assert.deepEqual(shots(),["",""]);
+controls.cut(chosen);
+assert.equal(commands.length,1);
 """
     )
 
@@ -306,7 +625,6 @@ const suggestions = ["incident","battle","track","improving","pole","pit","battl
 const director = {allowed:true,token:7,leader:2,target:1,view:2,suggestions,auto:false,auto_pick:6};
 slots.A = {id:5}; slots.B = {id:6}; followed = {id:7};
 controls.render({director,rows},false);
-assert.equal($("view-lfs").hidden,false);
 assert.equal($("camera-driver").value,"1");
 assert.ok($("camera-driver").innerHTML.includes("&lt;B&gt;"));
 const lines = $("camera-alerts").children;

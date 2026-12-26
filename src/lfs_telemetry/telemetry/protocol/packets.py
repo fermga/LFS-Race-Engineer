@@ -346,6 +346,7 @@ VIEW_DRIVER = 3  # cockpit
 VIEW_CUSTOM = 4  # custom
 SPECTATOR_VIEWS = (VIEW_CAM, VIEW_DRIVER, VIEW_FOLLOW, VIEW_HELI)
 SPECTATOR_HUD_MODES = ("cycle", "tyres", "damage", "off")
+REPLAY_SPEEDS = (1.0, 0.5, 0.25)  # multipliers offered for slow motion
 VIEW_ANOTHER = 255  # viewing another car
 
 # IS_NPL PType bits: "bit 0: female / bit 1: AI / bit 2: remote".

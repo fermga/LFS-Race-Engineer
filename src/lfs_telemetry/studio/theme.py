@@ -71,17 +71,19 @@ LED_RECORDING_COLOR = "#e0433a"  # red LED (a capture is recording)
 # * yellow: caution, near the limit;
 # * orange: past the limit;
 # * red: far past it, losing, critical;
-# * blue: the blue flag, and nothing else;
+# * dark blue: the blue flag, and nothing else;
 # * white and grey: neutral (a value, a caption, a car that is far away).
 OVERLAY_GOOD = QColor(120, 230, 140)
 OVERLAY_FASTEST = QColor("#d3a6ff")  # session record, as in Observer
 OVERLAY_CAUTION = QColor(255, 220, 60)
 OVERLAY_PAST = QColor(255, 150, 50)
 OVERLAY_BAD = QColor(255, 80, 80)
-# Tyre event lamps identify the event, independent of grip severity.
-TYRE_LOCK = QColor(255, 48, 168)
-TYRE_SPIN = QColor(255, 255, 255)
-TYRE_SLIDE = QColor(0, 237, 218)
+# What a tyre does past its limit, in the overlay and in Observer. The whole tyre takes the
+# colour, so none may pass for one of its levels: turquoise passed for green. Chosen with
+# tools/colour_palette.py (tools/palettes/grip_layer.json).
+TYRE_LOCK = QColor("#9c0a22")
+TYRE_SPIN = QColor("#ffffff")
+TYRE_SLIDE = QColor("#33bbfd")
 OVERLAY_BLUE_FLAG = QColor(64, 120, 235)
 OVERLAY_DRIVER = QColor(130, 216, 255)  # observed car, also highlighted in Observer
 OVERLAY_TEXT = QColor(240, 240, 246)  # a value
@@ -92,6 +94,16 @@ OVERLAY_CARD = QColor(15, 15, 18)  # the background of every module
 OVERLAY_BORDER = QColor(255, 255, 255, 48)  # its hairline, so that it reads on dark tarmac
 OVERLAY_INSET = QColor(46, 47, 56)  # bar tracks, dial faces, lights that are off
 OVERLAY_LINE = QColor(104, 106, 118)  # rings, ticks and axes of a dial
+OVERLAY_METAL = QColor(214, 218, 226)  # the ring of a flag lamp or a dial, where the light falls
+OVERLAY_NEEDLE = QColor(236, 52, 62)  # the needle of a dial, red as in the cars
+# Pilot lamps, besides those of the two flags. Chosen with tools/colour_palette.py
+# (tools/palettes/lamps.json). The shift lights are in the order they light up on the wheel of a
+# single-seater. Orange are the two at their end and the pit limiter, apart from the yellow flag.
+SHIFT_LIGHTS = (QColor("#1fe07a"), QColor("#ff2f35"), QColor("#4f63ff"))
+LAMP_ORANGE = QColor("#ff9000")
+# The theoretical line of the live map. Chosen with tools/colour_palette.py: apart from
+# every arrow of that map, also for readers who confuse red and green, and clear of its road.
+OVERLAY_GUIDE = QColor("#6de0fb")
 
 MAP_ARROW_COLORS = {
     key: QColor(value) for key, value in {**MAP_ARROW_HEX, **MAP_PODIUM_HEX}.items()
@@ -342,7 +354,7 @@ def _apply_skin(skin: Skin) -> None:
         from .studio_styles import application_palette, studio_sheet
 
         app.setPalette(application_palette(skin))
-        app.setStyleSheet(studio_sheet(skin, _studio_icons(user_dirs.data_dir(), skin.light)))
+        app.setStyleSheet(studio_sheet(skin, *_studio_icons(user_dirs.data_dir(), skin.light)))
     for widget, template in list(_local_styles.items()):
         if isValid(widget):
             widget.setStyleSheet(_resolve(template))
@@ -425,22 +437,23 @@ def apply_dark_palette(app: QApplication) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Dock title-bar buttons
+# Dock title-bar buttons and the arrows of fields
 # ---------------------------------------------------------------------------
 #
 # The close and float glyphs Qt draws on a dock title bar are dark grey:
 # on this theme they cannot be seen (which is why they used to be blanked
 # out altogether, leaving two invisible buttons). A style sheet takes an
 # icon only from a file, so light glyphs are drawn once into the user's
-# cache folder and the style sheet points at them.
+# cache folder and the style sheet points at them. A number or a list whose
+# border comes from a style sheet needs its arrows from a file too.
 
 # Drawn at twice the 16 px they are shown at, for high-DPI screens.
 _DOCK_ICON_PX = 32
-DOCK_ICON_NAMES: tuple[str, ...] = ("close", "float")
+DOCK_ICON_NAMES: tuple[str, ...] = ("close", "float", "up", "down")
 
 
 def _draw_dock_icon(name: str, light: bool = False) -> QImage:
-    """The ``close`` cross or the ``float`` pair of windows, in the text colour."""
+    """The ``close`` cross, the ``float`` pair of windows or an arrow, in the text colour."""
     image = QImage(_DOCK_ICON_PX, _DOCK_ICON_PX, QImage.Format.Format_ARGB32_Premultiplied)
     image.fill(Qt.GlobalColor.transparent)
     painter = QPainter(image)
@@ -453,6 +466,9 @@ def _draw_dock_icon(name: str, light: bool = False) -> QImage:
     if name == "close":
         painter.drawLine(QPointF(9.0, 9.0), QPointF(23.0, 23.0))
         painter.drawLine(QPointF(23.0, 9.0), QPointF(9.0, 23.0))
+    elif name in ("up", "down"):
+        ends, tip = (20.0, 12.0) if name == "up" else (12.0, 20.0)
+        painter.drawPolyline([QPointF(8.0, ends), QPointF(16.0, tip), QPointF(24.0, ends)])
     else:
         # A window in front of another one: "take this panel out".
         painter.drawRect(QRectF(13.0, 7.0, 12.0, 12.0))
@@ -472,7 +488,7 @@ def _png_bytes(image: QImage) -> bytes:
 
 
 def dock_icon_files(light: bool = False) -> dict[str, Path]:
-    """Write the dock title-bar icons and return ``{name: file}``.
+    """Write the icons of :data:`DOCK_ICON_NAMES` and return ``{name: file}``.
 
     The files live in ``<cache>/theme`` and are rewritten only when their
     content changes. Needs a ``QGuiApplication``. Returns an empty dict
@@ -490,7 +506,7 @@ def dock_icon_files(light: bool = False) -> dict[str, Path]:
                 path.write_bytes(data)
             files[name] = path
     except OSError:
-        LOG.warning("the dock title-bar icons could not be written", exc_info=True)
+        LOG.warning("the icons of the theme could not be written", exc_info=True)
         return {}
     return files
 
@@ -504,9 +520,9 @@ def _qss_url(path: Path) -> str | None:
 
 
 @lru_cache(maxsize=2)
-def _studio_icons(profile: Path, light: bool) -> str:
+def _studio_icons(profile: Path, light: bool) -> tuple[str, str]:
     """Keep the two icon sets separate for each active Studio profile."""
-    return _icons_qss(light)
+    return _icons_qss(light), _arrows_qss(light)
 
 
 def _icons_qss(light: bool = False) -> str:
@@ -516,6 +532,21 @@ def _icons_qss(light: bool = False) -> str:
     if not close or not floating:
         return ""
     return _DOCK_ICON_RULES.format(close=close, floating=floating)
+
+
+def _arrows_qss(light: bool) -> str:
+    files = dock_icon_files(light)
+    up, down = (_qss_url(files[name]) if name in files else None for name in ("up", "down"))
+    if not up or not down:
+        return ""
+    return _ARROW_RULES.replace("{up}", up).replace("{down}", down)
+
+
+def dark_list_arrow() -> str:
+    """The rule that keeps the arrow of a ``QComboBox`` in sight if it is dark in every skin."""
+    down = dock_icon_files().get("down")
+    url = _qss_url(down) if down else None
+    return f"QComboBox::down-arrow {{ image: {url}; }}" if url else ""
 
 
 def style_sheet() -> str:
@@ -531,6 +562,20 @@ def style_sheet() -> str:
 # files or drops the lines.
 _DOCK_ICON_RULES = """    titlebar-close-icon: {close};
     titlebar-normal-icon: {floating};
+"""
+
+_ARROW_RULES = """
+QAbstractSpinBox::up-button, QAbstractSpinBox::down-button, QComboBox::drop-down {
+    subcontrol-origin: border; width: 18px; border: 0; background: transparent;
+}
+QAbstractSpinBox::up-button { subcontrol-position: top right; }
+QAbstractSpinBox::down-button { subcontrol-position: bottom right; }
+QComboBox::drop-down { subcontrol-position: center right; }
+QAbstractSpinBox::up-arrow, QAbstractSpinBox::down-arrow, QComboBox::down-arrow {
+    width: 10px; height: 10px;
+}
+QAbstractSpinBox::up-arrow { image: {up}; }
+QAbstractSpinBox::down-arrow, QComboBox::down-arrow { image: {down}; }
 """
 
 _QSS = (
@@ -615,6 +660,7 @@ __all__ = [
     "ELEVATION_LINE_COLOR",
     "ELEVATION_TERRAIN_COLOR",
     "GRID_COLOR",
+    "LAMP_ORANGE",
     "LED_IDLE_COLOR",
     "LED_OK_COLOR",
     "LED_RECORDING_COLOR",
@@ -646,9 +692,12 @@ __all__ = [
     "OVERLAY_CAUTION",
     "OVERLAY_FASTEST",
     "OVERLAY_GOOD",
+    "OVERLAY_GUIDE",
     "OVERLAY_INK",
     "OVERLAY_INSET",
     "OVERLAY_LINE",
+    "OVERLAY_METAL",
+    "OVERLAY_NEEDLE",
     "OVERLAY_PAST",
     "OVERLAY_TEXT",
     "PANEL_COLOR",
@@ -656,6 +705,7 @@ __all__ = [
     "PROXIMITY_RED",
     "PROXIMITY_WHITE",
     "PROXIMITY_YELLOW",
+    "SHIFT_LIGHTS",
     "SKIN_NAMES",
     "STATUS_ERROR_COLOR",
     "TEXT_COLOR",
@@ -669,6 +719,7 @@ __all__ = [
     "colour_ramp",
     "configure_pyqtgraph",
     "current_skin",
+    "dark_list_arrow",
     "dock_icon_files",
     "install_studio_skin",
     "map_trace_color",

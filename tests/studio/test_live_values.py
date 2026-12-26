@@ -605,42 +605,6 @@ def test_grip_lights_can_change_without_recolouring_a_percentage(source):
         dispose(win)
 
 
-def test_grip_paints_the_legend_colours_and_a_grey_dash_for_missing_data(source, monkeypatch):
-    from lfs_telemetry.studio import theme
-
-    scale = [
-        ("31–100 %", theme.OVERLAY_GOOD),
-        ("16–30 %", theme.OVERLAY_CAUTION),
-        ("1–15 %", theme.OVERLAY_PAST),
-        ("0 %", theme.OVERLAY_BAD),
-        (fmt.NO_VALUE, theme.OVERLAY_ABSENT),
-    ]
-    assert tyre_risk.grip_scale() == scale
-    win = show(lm.TyreRiskWindow(source))
-    drawn = {}
-    draw = win._draw_text
-
-    def observe(p, rect, flags, text, font, colour):
-        drawn[text] = colour
-        draw(p, rect, flags, text, font, colour)
-
-    monkeypatch.setattr(win, "_draw_text", observe)
-    try:
-        rows = [
-            dict(TYRE_ROWS["coasting"], corner=c, slip_frac=f, slip_frac_peak=f)
-            for c, f in (("FL", 0.69), ("FR", 0.70), ("RL", 0.85), ("RR", 1.0))
-        ]
-        source.feed(real_snapshot(tyres=rows))
-        win.render_to_image()
-        for text, (_, color) in zip(("31%", "30%", "15%", "0%"), scale[:4], strict=True):
-            assert drawn[text] == color
-        source.feed(real_snapshot(tyres=rows[:-1]))
-        win.render_to_image()
-        assert drawn[fmt.NO_VALUE] == theme.OVERLAY_ABSENT
-    finally:
-        dispose(win)
-
-
 @pytest.mark.parametrize(
     "missing",
     [None, {"touching": False}, {"load_n": 5}, {"slip_frac": None}, {"slip_frac": math.nan}],
@@ -838,11 +802,9 @@ def test_a_raced_car_beyond_the_rim_is_an_arrow_with_its_distance(source):
         dispose(win)
 
 
-@pytest.mark.parametrize("scale", [0.65, 1.0, 2.0])
-def test_grip_warning_lamps_are_independent_and_distinct(source, scale):
+def test_each_wheel_lights_its_own_signs(source):
     win = show(lm.TyreRiskWindow(source))
     try:
-        win.resize(round(280 * scale), round(180 * scale))
         rows = [
             dict(TYRE_ROWS["locked"], corner="FL"),
             dict(TYRE_ROWS["wheelspin"], corner="FR"),
@@ -850,35 +812,12 @@ def test_grip_warning_lamps_are_independent_and_distinct(source, scale):
             dict(TYRE_ROWS["understeer"], corner="RR"),
         ]
         source.feed(real_snapshot(tyres=rows, view_speed_kmh=111.0))
-        view = win._build_view()
-        assert [w[3] for w in view] == [
+        assert [w[3] for w in win._build_view()] == [
             (True, False, False),
             (False, True, False),
             (False, False, True),
             (False, True, True),
         ]
-        image = win.render_to_image()
-        colors = {color.rgb() for color in tyre_risk.LIGHT_COLORS}
-        assert len(colors) == 3
-        for index, (_, _, _, active) in enumerate(view):
-            y, x = divmod(index, 2)
-            cell = image.copy(
-                x * image.width() // 2,
-                y * image.height() // 2,
-                image.width() // 2,
-                image.height() // 2,
-            )
-            pixels = {cell.pixel(i, j) for i in range(cell.width()) for j in range(cell.height())}
-            assert pixels & colors == {
-                color.rgb() for color, on in zip(tyre_risk.LIGHT_COLORS, active, strict=True) if on
-            }
-            # Events belong on the outside, leaving both readouts in the middle.
-            inner = cell.copy((1 - x) * cell.width() // 2, 0, cell.width() // 2, cell.height())
-            assert not any(
-                inner.pixel(i, j) in colors
-                for i in range(inner.width())
-                for j in range(inner.height())
-            )
         source.feed(real_snapshot(tyres=[]))
         source.feed(real_snapshot(tyres=_tyres("coasting")))
         assert not any(any(w[3]) for w in win._build_view())

@@ -140,6 +140,7 @@ DE: dict[str, str] = {
     "Recorded lap": "Aufgezeichnete Runde",
     "Theoretical line": "Theoretische Linie",
     "Theoretical line unavailable for {track}.": "Für {track} ist keine theoretische Linie verfügbar.",
+    "Draw a geometric estimate of the line through the circuit. It does not account for the car or the driver. Zoom the map to see where it runs on the road.": "Zeichnet eine geometrische Schätzung der Linie durch die Strecke. Sie berücksichtigt weder das Fahrzeug noch den Fahrer. Vergrößere die Karte, um zu sehen, wo sie auf der Fahrbahn verläuft.",
     "Fit": "Einpassen",
     "Show the entire track": "Gesamte Strecke anzeigen",
     (
@@ -243,6 +244,57 @@ DE: dict[str, str] = {
     "Open Workspace…": "Arbeitsbereich öffnen…",
     "Open folder…": "Ordner öffnen…",
     "Lap folder": "Rundenordner",
+    "Lap folders": "Rundenordner",
+    "Lap folders…": "Rundenordner…",
+    "See the folders laps are saved in, create others and move laps between them.": (
+        "Zeigt die Ordner, in denen Runden gespeichert werden. Du kannst weitere anlegen und Runden verschieben."
+    ),
+    "Laps are saved here, in folders by circuit, car and stint. Click to see the folders, move laps or choose another place.": (
+        "Runden werden hier gespeichert, in Ordnern nach Strecke, Fahrzeug und Stint. Klicke, um die Ordner zu sehen, Runden zu verschieben oder einen anderen Ort zu wählen."
+    ),
+    "Each lap is saved here as soon as it ends, in the folder of its circuit, its car and the start of its stint, for example:": (
+        "Jede Runde wird hier gespeichert, sobald sie endet, im Ordner ihrer Strecke, ihres Fahrzeugs und des Stintbeginns. Zum Beispiel:"
+    ),
+    "Change…": "Ändern…",
+    "Folder": "Ordner",
+    "New folder": "Neuer Ordner",
+    "New folder…": "Neuer Ordner…",
+    "Rename folder": "Ordner umbenennen",
+    "Rename…": "Umbenennen…",
+    "Name of the folder:": "Name des Ordners:",
+    "A folder cannot have that name. These are not allowed:": (
+        "Ein Ordner kann nicht so heißen. Nicht erlaubt sind:"
+    ),
+    "That name is already taken there.": "Dieser Name ist dort schon vergeben.",
+    "Show its laps": "Runden anzeigen",
+    "Open in Explorer": "Im Explorer öffnen",
+    "Move to folder…": "In einen Ordner verschieben…",
+    "Show only its folder": "Nur den zugehörigen Ordner anzeigen",
+    "Open its folder": "Zugehörigen Ordner öffnen",
+    "Move the selected lap here": "Gewählte Runde hierher verschieben",
+    "Move the selected laps here": "Gewählte Runden hierher verschieben",
+    "Move the {n} selected laps here": "{n} gewählte Runden hierher verschieben",
+    "Select laps in the lap list first.": "Wähle zuerst Runden in der Rundenliste.",
+    "Files moved: {n}.": "Verschobene Dateien: {n}.",
+    "Files not moved: {n}. {why}": "Nicht verschobene Dateien: {n}. {why}",
+    "Organise captures": "Aufnahmen ordnen",
+    "Organise captures…": "Aufnahmen ordnen…",
+    "Organise": "Ordnen",
+    "Captures outside the folder of their circuit and car: {n}.": (
+        "Aufnahmen außerhalb des Ordners ihrer Strecke und ihres Fahrzeugs: {n}."
+    ),
+    "Folders without laps left by earlier versions: {n}.": (
+        "Ordner ohne Runden aus früheren Versionen: {n}."
+    ),
+    "They will be removed.": "Sie werden entfernt.",
+    "Folder now": "Jetziger Ordner",
+    "Goes to": "Ziel",
+    "The marked captures go to the folder of their circuit, their car and the start of their stint. Files keep their names and none is replaced. Folders with a name of your own start unmarked.": (
+        "Die markierten Aufnahmen kommen in den Ordner ihrer Strecke, ihres Fahrzeugs und ihres Stintbeginns. Die Dateien behalten ihren Namen und keine wird ersetzt. Ordner, die du selbst benannt hast, sind anfangs nicht markiert."
+    ),
+    "Captures that do not say their car or circuit, and stay: {n}.": (
+        "Aufnahmen ohne Angabe von Fahrzeug oder Strecke, die bleiben, wo sie sind: {n}."
+    ),
     "Find lap CSVs in this folder and its subfolders. New captures go here too.": (
         "In diesem Ordner und allen Unterordnern nach Runden-CSVs suchen. Neue Aufnahmen werden "
         "ebenfalls hier gespeichert."
@@ -291,7 +343,6 @@ DE: dict[str, str] = {
     "Dark mode": "Dunkel",
     "Light mode": "Hell",
     "Startup sound": "Startton",
-    "Button clicks": "Klickton",
     "Custom image": "Eigenes Bild",
     "No image": "Kein Bild",
     "Choose image…": "Bild auswählen…",
@@ -709,7 +760,7 @@ DE: dict[str, str] = {
     "{gap} s to fastest": "{gap} s zur Bestzeit",
     "Enable observer page": "Beobachterseite aktivieren",
     "Spectator": "Zuschauer",
-    "LFS camera": "LFS-Kamera",
+    "Director": "Regie",
     "LFS panel": "LFS-Anzeige",
     "Tyres (F9)": "Reifen (F9)",
     "Damage (F10)": "Schäden (F10)",
@@ -728,9 +779,10 @@ DE: dict[str, str] = {
     "Driver behind": "Hintermann",
     "On camera": "Im Bild",
     "Waiting for LFS": "Warte auf LFS",
-    "Open local controls": "Lokale Steuerung öffnen",
+    "Click {button} within five minutes and the video connects by itself. In a page that is already open, enter the code in the {view} panel on Overview.": (
+        "Klicke innerhalb von fünf Minuten auf „{button}“, dann verbindet sich das Video von selbst. Ist die Seite schon offen, gib den Code unter „Übersicht“ im Bereich „{view}“ ein."
+    ),
     "Hide floating controls": "Schwebende Steuerung ausblenden",
-    "Key events": "Wichtige Ereignisse",
     "Share over the Internet": "Über das Internet teilen",
     (
         "Share the link privately. You can authorize two browsers, one at a time. Each has its "
@@ -786,8 +838,12 @@ DE: dict[str, str] = {
     "Choose cloudflared.exe": "cloudflared.exe wählen",
     "Cloudflare connector (cloudflared.exe cloudflared-windows-amd64.exe)": "Cloudflare-Verbindung (cloudflared.exe cloudflared-windows-amd64.exe)",
     "Get cloudflared": "cloudflared herunterladen",
-    "Share timing, the map and comparisons. LFS camera access is off by default.": (
-        "Zeiten, Karte und Vergleiche teilen. Der Zugriff auf die LFS-Kamera ist standardmäßig aus."
+    "Share timing, the map and driver tracking.": "Zeiten, Karte und Fahrerverfolgung teilen.",
+    "Only you direct the camera until you allow it.": (
+        "Nur du steuerst die Kamera, bis du es anderen erlaubst."
+    ),
+    "The first device you authorize gets this permission as soon as LFS allows it. You can revoke it at any time.": (
+        "Das erste Gerät, das du freigibst, erhält diese Berechtigung, sobald LFS es zulässt. Du kannst sie jederzeit entziehen."
     ),
     "Invite my engineer before driving": "Ingenieur vor Fahrtbeginn einladen",
     (
@@ -904,7 +960,6 @@ DE: dict[str, str] = {
         "Die Zeitnahme für Zuschauer erfordert nur InSim. Unter Windows aktiviert „Beobachter → "
         "LFS als Zuschauer starten“ InSim automatisch."
     ),
-    "When it happens": "Bei Ereignissen",
     "Fastest lap": "Schnellste Runde",
     "Pole": "Pole",
     "Ahead of personal best at the last split": "An der letzten Zwischenzeit auf persönlichem Bestzeitkurs",
@@ -986,6 +1041,7 @@ DE: dict[str, str] = {
     "Forward 10 seconds": "10 Sekunden vor",
     "Resume playback": "Wiedergabe fortsetzen",
     "Pause playback": "Wiedergabe pausieren",
+    "Slow motion": "Zeitlupe",
     "Playback position": "Wiedergabeposition",
     "Delayed": "Zeitversetzt",
     "Playing earlier footage. Return to live to control the LFS camera.": (
@@ -994,9 +1050,16 @@ DE: dict[str, str] = {
     "Live": "Live",
     "Return to live": "Zurück zu Live",
     "Replay the lead-up to this event for {driver}": "Szene vor diesem Ereignis mit {driver} wiedergeben",
-    "To navigate the replay, enable camera control in Studio and open local controls.": (
-        "Aktiviere in Studio die Kamerasteuerung und öffne die lokale Steuerung, um in der "
-        "Wiederholung zu spulen."
+    "Focus in LFS": "In LFS zeigen",
+    "Permission needed": "Freigabe nötig",
+    "To direct from this PC, choose Spectator in Studio with capture stopped and click {button}.": (
+        "Um von diesem PC aus Regie zu führen, beende die Aufnahme, wähle in Studio „Zuschauer“ und klicke auf „{button}“."
+    ),
+    "To direct from this device, tick {permission} in Studio, click {copy} and open that link here.": (
+        "Um von diesem Gerät aus Regie zu führen, setze in Studio das Häkchen bei „{permission}“, klicke auf „{copy}“ und öffne den Link hier."
+    ),
+    "The host can let this device choose the driver and the camera from Studio.": (
+        "Der Gastgeber kann diesem Gerät in Studio erlauben, Fahrer und Kamera zu wählen."
     ),
     "Window sharing is unavailable. Try Chrome or Edge on the PC running LFS.": "Fensterfreigabe nicht verfügbar. Versuche es mit Chrome oder Edge auf dem LFS-PC.",
     "No window was shared.": "Kein Fenster freigegeben.",
@@ -1012,7 +1075,6 @@ DE: dict[str, str] = {
     "Close camera panel": "Kamerasteuerung schließen",
     "Battle for P{pos}": "Kampf um P{pos}",
     "Pit lane": "Boxengasse",
-    "Spectator camera": "Zuschauerkamera",
     "Allow camera control": "Kamerasteuerung erlauben",
     "Allow next pit stop instructions (F12)": "Anweisungen für den nächsten Boxenstopp erlauben (F12)",
     "Let this engineer manage my pit stops (F12)": "Dieser Ingenieur darf meine Boxenstopps planen (F12)",
@@ -1023,30 +1085,27 @@ DE: dict[str, str] = {
     "Driver swap. Your engineer sees public timing only until you return.": "Fahrerwechsel. Bis zu deiner Rückkehr sieht dein Ingenieur nur öffentliche Zeiten.",
     "Driver change": "Fahrerwechsel",
     "Driver swap · Public timing": "Fahrerwechsel · Öffentliche Zeiten",
-    "Share this link only with your engineer. Anyone with the link can send instructions to LFS for your next stop.": "Gib den Link nur deinem Ingenieur. Wer ihn hat, kann Anweisungen für deinen nächsten Boxenstopp an LFS senden.",
+    "Tick this before you open the page to manage your next stop on this PC. Share the link only with your engineer. Anyone with the link can send instructions to LFS for your next stop.": (
+        "Setze das Häkchen, bevor du die Seite öffnest, um deinen nächsten Boxenstopp auf diesem PC zu planen. Gib den Link nur deinem Ingenieur. Wer ihn hat, kann Anweisungen für deinen nächsten Boxenstopp an LFS senden."
+    ),
     "One device at a time. Changes go directly to LFS.": "Immer nur ein Gerät. Bestätigte Anweisungen gehen direkt an LFS.",
-    "Open pit controls": "Boxensteuerung öffnen",
     "Copy pit control link": "Link zur Boxensteuerung kopieren",
     "Check the full tank capacity before converting percentages to litres.": "Prüfe das Tankvolumen, bevor du Prozentangaben in Liter umrechnest.",
     "Full tank for {car}: {litres} L": "Tankvolumen für {car}: {litres} L",
     "Copy control link": "Steuerungslink kopieren",
-    (
-        "This creates a separate control link. Share it only with someone you trust. Untick "
-        "to revoke it."
-    ): (
-        "Diese Option erstellt einen separaten Steuerungslink. Teile ihn nur mit einer "
-        "Person, der du vertraust. Entferne das Häkchen, um den Link zu sperren."
+    "Ticked when you open the page on this PC. To direct from another device, share the control link only with someone you trust. Untick to revoke both.": (
+        "Wird gesetzt, wenn du die Seite auf diesem PC öffnest. Um von einem anderen Gerät aus Regie zu führen, teile den Steuerungslink nur mit einer Person, der du vertraust. Entferne das Häkchen, um beide Zugänge zu sperren."
     ),
     "To control the camera, enable the Observer page with capture stopped.": (
         "Um die Kamera zu steuern, beende die Aufnahme und aktiviere die Beobachterseite."
     ),
-    ("Open local controls to direct the camera on this PC. Guests need separate permission."): (
-        "Öffne die lokale Steuerung, um die Kamera auf diesem PC zu bedienen. Gäste benötigen "
-        "eine eigene Freigabe."
+    "Ticked when you open the page on this PC. Guests need separate permission.": (
+        "Wird gesetzt, wenn du die Seite auf diesem PC öffnest. Gäste benötigen eine eigene Freigabe."
     ),
     "Cars": "Fahrzeuge",
     "Object": "Objekt",
     "Yellow flag": "Gelbe Flagge",
+    "Blue flag": "Blaue Flagge",
     "Spectate in LFS with InSim enabled and capture stopped.": "Schau in LFS mit aktiviertem InSim und gestoppter Aufnahme zu.",
     (
         "Open the interactive camera panel over LFS. Join as a spectator with InSim enabled. No "
@@ -1121,17 +1180,10 @@ DE: dict[str, str] = {
     "On this computer, use {local}": "Auf diesem PC verwende {local}",
     "Live timing · LFS Race Engineer": "Live-Zeitnahme · LFS Race Engineer",
     "Classification": "Klassement",
-    "Click to locate · Right-click for options": "Klick markiert · Rechtsklick für Optionen",
+    "Click to locate · Right-click to mark": "Klick zum Finden · Rechtsklick zum Markieren",
+    "Tap to locate · Hold to mark": "Tippen zum Finden · Halten zum Markieren",
     "Mark as {side}": "Als {side} markieren",
     "Clear {side}": "{side} entfernen",
-    "On-track battles": "Zweikämpfe",
-    (
-        "Gap to the car ahead. Δ is the change between the last two shared timing points. "
-        "Negative means closing."
-    ): (
-        "Abstand zum Vordermann. Δ zeigt die Änderung zwischen den letzten beiden gemeinsamen "
-        "Messpunkten. Ein negativer Wert bedeutet, dass der Abstand schrumpft."
-    ),
     "Improving laps": "Auf Bestzeitkurs",
     ("Cumulative time at the latest split compared with the same point on the reference lap."): (
         "Gesamtzeit bis zur letzten Zwischenzeit im Vergleich zur gleichen Stelle der "
@@ -1169,19 +1221,14 @@ DE: dict[str, str] = {
     "is no longer marked by a yellow flag": "ist nicht mehr mit einer gelben Flagge markiert",
     "takes the chequered flag": "wird abgewinkt",
     "takes the chequered flag in P{pos}": "wird auf P{pos} abgewinkt",
-    "Highlight driver {side} on the map and in the standings": "Fahrer {side} auf der Karte und im Klassement hervorheben",
     "Grid P{pos}": "Startplatz P{pos}",
-    "Compare {side} with the observed driver": "{side} mit dem beobachteten Fahrer vergleichen",
-    "Head to head": "Direktvergleich",
     "Overview": "Übersicht",
     "Driver tracking": "Fahrerverfolgung",
     "Engineer": "Ingenieur",
-    "Track one driver or compare up to four.": "Verfolge einen Fahrer oder vergleiche bis zu vier.",
-    "Compact view": "Kompaktansicht",
-    "Choose up to four drivers from the lists or right-click a driver.": "Wähle bis zu vier Fahrer aus den Listen oder per Rechtsklick auf einen Fahrer.",
+    "Mark drivers on the map or in {view} to follow them here.": (
+        "Markiere Fahrer auf der Karte oder unter {view}, um sie hier zu verfolgen."
+    ),
     "Map": "Karte",
-    "Gap to P{pos}": "Abstand zu P{pos}",
-    "Gap at {point}": "Abstand bei {point}",
     "Drive-through penalty": "Durchfahrtsstrafe",
     "Stop-go penalty": "Stop-and-Go-Strafe",
     "Time penalty {time}": "Zeitstrafe {time}",
@@ -1209,7 +1256,6 @@ DE: dict[str, str] = {
     "Battery warning": "Batteriewarnung",
     "Low fuel": "Wenig Kraftstoff",
     "Full map": "Gesamte Karte",
-    "Pit stops": "Boxenstopps",
     "Observed driver": "Beobachteter Fahrer",
     "Gap": "Abstand",
     "Interval": "Intervall",
@@ -1238,23 +1284,17 @@ DE: dict[str, str] = {
     "Session best": "Sitzungsbestzeit",
     "To session best {gap}": "Zur Bestzeit {gap}",
     "Finish ≈ {margin} laps": "Ziel (Runden) ≈ {margin}",
-    "Δ s / lap": "Δ s / Runde",
     "Performance": "Leistung",
-    "3-lap avg.": "Ø 3 Runden",
+    "3-lap avg.": "Ø 3 Rd.",
     "Air now °C": "Luft jetzt °C",
     "Air °C · Δ at line": "Luft °C · Δ am Ziel",
     "Δ at line °C": "Δ am Ziel °C",
-    "Lock-ups": "Blockiervorgänge",
-    "Rivals": "Gegner",
     "Strategy": "Strategie",
     "Avg. / lap": "Ø / Runde",
     "Range": "Reichweite",
     "{change} vs ref.": "{change} ggü. Ref.",
     "Previous best": "Bisherige Bestzeit",
-    "Best laps": "Beste Runden",
-    "Gap to own best (s)": "Abstand zur eigenen Bestzeit (s)",
     "Sectors (s)": "Sektoren (s)",
-    "Δ S{n} vs best": "Δ S{n} ggü. Bestzeit",
     "S{n}": "S{n}",
     "Current lap in bright text, previous lap dimmed": "Aktuelle Runde hell, vorige Runde abgedunkelt",
     "This lap": "Diese Runde",
@@ -1981,7 +2021,53 @@ DE: dict[str, str] = {
     ),
     "Crew Chief": "Crew Chief",
     "SimHub": "SimHub",
-    "Send a copy of OutSim to port {port}, where Crew Chief listens.": "Kopie der OutSim-Daten an Port {port} senden, an dem Crew Chief lauscht.",
+    "When a capture starts, open Crew Chief with LFS chosen and send it a copy of OutSim. If it is already open, it is left alone. While LFS runs on this PC, no port or cfg.txt change is needed.": "Öffnet beim Start einer Aufnahme Crew Chief mit ausgewähltem LFS und sendet ihm eine Kopie von OutSim. Ist Crew Chief bereits geöffnet, bleibt es unverändert. Läuft LFS auf diesem PC, müssen weder Ports noch cfg.txt geändert werden.",
+    "Studio will open Crew Chief with LFS chosen when you start a capture. Save these settings and the Crew Chief tab appears: there you choose what it tells you and whether it starts talking by itself.": "Studio öffnet Crew Chief mit ausgewähltem LFS, sobald du eine Aufnahme startest. Speichere diese Einstellungen, dann erscheint der Tab Crew Chief: Dort wählst du, was es dir sagt und ob es von selbst spricht.",
+    "Start talking at once": "Sofort sprechen",
+    "Open minimized": "Minimiert öffnen",
+    "Cars alongside (spotter)": "Fahrzeuge neben dir (Spotter)",
+    "Gaps to other cars": "Abstände zu anderen Fahrzeugen",
+    "Yellow flags": "Gelbe Flaggen",
+    "Blue flags": "Blaue Flaggen",
+    "Tyre temperatures": "Reifentemperaturen",
+    "Metric units": "Metrische Einheiten",
+    "Temperatures in Fahrenheit": "Temperaturen in Fahrenheit",
+    "Messages with swear words": "Meldungen mit Schimpfwörtern",
+    "Gap to the car ahead": "Abstand zum Fahrzeug vor dir",
+    "Gap to the car behind": "Abstand zum Fahrzeug hinter dir",
+    "Lap times in the race": "Rundenzeiten im Rennen",
+    "Lap times in practice and qualifying": "Rundenzeiten in Training und Qualifying",
+    "Sector times in the race": "Sektorzeiten im Rennen",
+    "When you overtake": "Wenn du überholst",
+    "When you are overtaken": "Wenn du überholt wirst",
+    "Encouragement": "Aufmunterung",
+    "The settings most used with LFS. Volume, voices, buttons and speech recognition are in the window of Crew Chief.": "Die mit LFS am häufigsten genutzten Einstellungen. Lautstärke, Stimmen, Tasten und Spracherkennung findest du im Fenster von Crew Chief.",
+    "Open Crew Chief": "Crew Chief öffnen",
+    "Otherwise it waits until you press the start button in its window.": "Andernfalls wartet es, bis du in seinem Fenster auf Start klickst.",
+    "When it opens": "Beim Öffnen",
+    "What it tells you": "Was es dir sagt",
+    "Units and language": "Einheiten und Ausdrucksweise",
+    "Discard changes": "Änderungen verwerfen",
+    "How often it talks": "Wie oft es spricht",
+    "0 is never and 10 is as often as possible.": "0 bedeutet nie, 10 so oft wie möglich.",
+    "Saving…": "Wird gespeichert…",
+    "Crew Chief is in the notification area, next to the Windows clock.": "Crew Chief befindet sich im Infobereich neben der Windows-Uhr.",
+    "Opening Crew Chief…": "Crew Chief wird geöffnet…",
+    "Saved. Crew Chief is opening again.": "Gespeichert. Crew Chief wird wieder geöffnet.",
+    "Saved. Crew Chief will use the new settings when it opens.": "Gespeichert. Crew Chief verwendet die neuen Einstellungen beim nächsten Öffnen.",
+    "The settings were not saved. Close Crew Chief and try again.": "Die Einstellungen wurden nicht gespeichert. Schließe Crew Chief und versuche es erneut.",
+    "Crew Chief could not be opened.": "Crew Chief konnte nicht geöffnet werden.",
+    "Open Crew Chief once. It creates its settings the first time, and then they appear here.": "Öffne Crew Chief einmal. Beim ersten Mal legt es seine Einstellungen an, danach erscheinen sie hier.",
+    "The settings of Crew Chief cannot be read.": "Die Einstellungen von Crew Chief können nicht gelesen werden.",
+    "Crew Chief is closed. It opens when you start a capture.": "Crew Chief ist geschlossen. Es öffnet sich, sobald du eine Aufnahme startest.",
+    "Crew Chief is open. The capture sends it a copy of OutSim.": "Crew Chief ist geöffnet. Die Aufnahme sendet ihm eine Kopie von OutSim.",
+    "Crew Chief is open. It gets a copy of OutSim while a capture runs.": "Crew Chief ist geöffnet. Während einer Aufnahme erhält es eine Kopie von OutSim.",
+    "Show its window": "Fenster anzeigen",
+    "Save and restart Crew Chief": "Speichern und Crew Chief neu starten",
+    "Get Crew Chief": "Crew Chief herunterladen",
+    "Choose CrewChiefV4.exe": "CrewChiefV4.exe wählen",
+    "Studio does not find Crew Chief on this PC. Download it or, if you already have it, choose its CrewChiefV4.exe.": "Studio findet Crew Chief auf diesem PC nicht. Lade es herunter oder wähle seine CrewChiefV4.exe, wenn du es schon hast.",
+    "Choose the local CrewChiefV4.exe file.": "Wähle die lokale Datei CrewChiefV4.exe.",
     (
         "Send a copy of OutSim to port {outsim} and of OutGauge to port {outgauge}, where "
         "SimHub listens. Do not let SimHub configure LFS: it would make LFS send to SimHub "
@@ -2028,15 +2114,8 @@ DE: dict[str, str] = {
     "LFS {version} speaks InSim {insim}; this program needs InSim {needed}": "LFS {version} verwendet InSim {insim}. Dieses Programm benötigt InSim {needed}",
     "Looking for LFS…": "Suche LFS…",
     "{n} samples": "{n} Messwerte",
-    (
-        "These settings apply to the next capture. You can start capture before leaving the "
-        "pits. Recording begins above 3 m/s (10.8 km/h). Studio saves each lap separately, "
-        "including partial laps at the start and end. Overlay-only mode saves no CSV files."
-    ): (
-        "Diese Einstellungen gelten für die nächste Aufnahme. Du kannst sie schon in der Box "
-        "starten. Studio zeichnet ab einer Geschwindigkeit von mehr als 3 m/s (10,8 km/h) auf "
-        "und speichert jede Runde einzeln, auch unvollständige Runden zu Beginn und am Ende. Im "
-        "reinen Overlay-Modus entstehen keine CSV-Dateien."
+    "These settings apply to the next capture. You can start capture before leaving the pits. Recording begins above 3 m/s (10.8 km/h). Studio saves each lap in its own file, including partial laps at the start and end, in the folder of its circuit, its car and its stint. Overlay-only mode saves no CSV files.": (
+        "Diese Einstellungen gelten für die nächste Aufnahme. Du kannst sie schon in der Box starten. Studio zeichnet ab einer Geschwindigkeit von mehr als 3 m/s (10,8 km/h) auf und speichert jede Runde in einer eigenen Datei im Ordner ihrer Strecke, ihres Fahrzeugs und ihres Stints, auch unvollständige Runden zu Beginn und am Ende. Im reinen Overlay-Modus entstehen keine CSV-Dateien."
     ),
     (
         "TCP port for InSim. Save your changes, then open Configure LFS… to start LFS with "
@@ -2090,11 +2169,6 @@ DE: dict[str, str] = {
     ),
     "Show {layer}": "{layer} anzeigen",
     "Preview with sample data": "Vorschau mit Beispieldaten",
-    "Position on screen": "Auf dem Bildschirm platzieren",
-    "Finish positioning": "Platzierung beenden",
-    "Unlock overlays to position": "Overlays zum Platzieren entsperren",
-    "Live alert on screen": "Live-Hinweis auf dem Bildschirm",
-    "SAMPLE": "BEISPIEL",
     "Background opacity": "Hintergrunddeckkraft",
     "Show the Studio circuit image": "Streckenbild aus Studio anzeigen",
     "Hide the Studio circuit image": "Streckenbild aus Studio ausblenden",
@@ -2144,7 +2218,9 @@ DE: dict[str, str] = {
     "Partial data": "Daten unvollständig",
     "No other cars on track": "Keine weiteren Fahrzeuge auf der Strecke",
     "Speed delta": "Tempodelta",
-    "RPM bar": "Drehzahlbalken",
+    "Shift lights": "Schaltlichter",
+    "Rev counter": "Drehzahlmesser",
+    "Speedometer": "Tachometer",
     "Fuel %": "Kraftstoff %",
     "Laps of fuel": "Reichweite in Runden",
     "Grip": "Grip",
@@ -2155,25 +2231,16 @@ DE: dict[str, str] = {
     "Seconds and metres to the car ahead of you in the standings": "Sekunden und Meter zum Fahrzeug vor dir im Klassement",
     "Seconds and metres to the car behind you in the standings": "Sekunden und Meter zum Fahrzeug hinter dir im Klassement",
     "The gear, as one big digit": "Eingelegter Gang als große Ziffer",
-    "Engine speed and shift warnings relative to your redline": "Motordrehzahl und Schalthinweise bezogen auf die Drehzahlgrenze",
+    "Lamps light up one by one as the revs rise, as on the wheel of a single-seater. The two orange ones at the end flash close to your redline: time to change up.": "Die Lichter gehen mit steigender Drehzahl nacheinander an, wie am Lenkrad eines Formelwagens. Die beiden orangefarbenen am Ende blinken kurz vor der Drehzahlgrenze: Zeit zum Hochschalten.",
+    "Engine speed on a round dial with a needle, as in the car, and as a figure. Red starts where the orange shift lights begin to flash.": "Motordrehzahl auf einem Rundinstrument mit Zeiger wie im Auto und zusätzlich als Zahl. Rot beginnt dort, wo die orangefarbenen Schaltlichter zu blinken beginnen.",
     "Speed in km/h": "Geschwindigkeit in km/h",
+    "Speed in km/h on a round dial with a needle, as in the car, and as a figure": "Geschwindigkeit in km/h auf einem Rundinstrument mit Zeiger wie im Auto und zusätzlich als Zahl",
     "Fuel left in the tank": "Restkraftstoff im Tank",
-    "Laps the fuel lasts and, in a race, the margin at the flag": "Reichweite in Runden und im Rennen die Reserve im Ziel",
-    "Remaining grip at each wheel. The side lights identify the type of slip.": (
-        "Zeigt, wie viel der Aufstandsfläche jedes Reifens noch haftet. Die seitlichen "
-        "Leuchten zeigen Blockieren, Durchdrehen und seitliches Rutschen an."
-    ),
+    "Beside the pump, the laps the fuel lasts. In a race, beside the chequered flag, the laps of fuel left over at the finish.": "Neben der Zapfsäule die Runden, die der Kraftstoff reicht. Im Rennen neben der Zielflagge die Runden, für die im Ziel noch Kraftstoff übrig ist.",
+    "Each tyre empties as it loses grip. It lights up with a sign when it locks, spins or slides.": "Jeder Reifen leert sich, wenn er Grip verliert. Beim Blockieren, Durchdrehen oder Rutschen leuchtet er mit einem Symbol auf.",
     "Braking, acceleration and cornering, as a dot on a dial": "Bremsen, Beschleunigen und Kurvenfahrt als Punkt auf einer Skala",
-    "Only active flags appear. The layer hides when the last flag clears.": (
-        "Nur aktive Flaggen werden angezeigt. Mit der letzten Flagge verschwindet auch die Ebene."
-    ),
-    (
-        "Always shows the pit speed limit. In the pit lane or with the limiter on, "
-        "it also shows your speed and the difference."
-    ): (
-        "Zeigt stets das Tempolimit der Boxengasse an. In der Boxengasse oder bei "
-        "aktivem Limiter siehst du auch dein Tempo und die Differenz."
-    ),
+    "Two lamps, blue on the left and yellow on the right. Each one lights up while its flag is out.": "Zwei Kontrollleuchten, links blau und rechts gelb. Jede leuchtet, solange ihre Flagge aktiv ist.",
+    "An orange lamp is lit while the limiter is on, and flashes while you are too fast. The pit speed limit is always shown. In the pit lane or with the limiter on, so are your speed and the difference.": "Eine orangefarbene Leuchte zeigt den aktiven Limiter an und blinkt, solange du zu schnell bist. Das Tempolimit der Boxengasse ist immer zu sehen. In der Boxengasse oder bei aktivem Limiter siehst du auch dein Tempo und die Differenz.",
     (
         "360° view. A split yellow light means a car is close. A solid red bar means it is "
         "alongside."
@@ -2266,11 +2333,10 @@ DE: dict[str, str] = {
     "Width": "Breite",
     (
         "Drag the marker to position the layer. Distance runs from the eyes to the panel "
-        "centre. Only visible layers appear in the headset. Alerts appear when triggered."
+        "centre. Only visible layers appear in the headset."
     ): (
         "Ziehe die Markierung zum Platzieren der Ebene. Die Distanz gilt von den Augen bis "
-        "zur Mitte der Anzeige. Im Headset siehst du die eingeblendeten Ebenen. Warnungen "
-        "erscheinen erst beim entsprechenden Ereignis."
+        "zur Mitte der Anzeige. Im Headset siehst du die eingeblendeten Ebenen."
     ),
     "Anchor here (3 s)": "Hier fixieren (3 s)",
     "Cancel · {n} s": "Abbrechen · {n} s",
@@ -2297,13 +2363,12 @@ DE: dict[str, str] = {
     "LFS scene detected — overlays will composite over your VR view.": "LFS-Szene erkannt – Overlays werden in der VR-Ansicht eingeblendet.",
     "Scene app: ": "Szenen-App: ",
     "No VR scene focused — start LFS in VR mode to see overlays in your headset.": "Keine VR-Szene im Fokus. Starte LFS im VR-Modus, um Overlays im Headset zu sehen.",
-    "Capture running. Reading: {path}": "Aufnahme läuft. Daten aus: {path}",
-    "Capture stopped. Last file: {path}": "Aufnahme beendet. Letzte Datei: {path}",
+    "Capture running: the layers show live data.": "Aufnahme läuft: Die Ebenen zeigen Live-Daten.",
+    "Capture stopped: the layers keep the last data.": (
+        "Aufnahme beendet: Die Ebenen behalten die letzten Daten."
+    ),
     "Set up layers at any time. Press Capture above for live data.": "Ebenen jederzeit einrichten. Für Live-Daten oben „Aufnehmen“ drücken.",
     "NO DATA": "KEINE DATEN",
-    "FUEL": "KRAFTSTOFF",
-    "RANGE (LAPS)": "REICHWEITE (RD.)",
-    "AT FINISH": "IM ZIEL",
     "SPEED": "TEMPO",
     "SPEED DELTA": "TEMPODELTA",
     "AHEAD": "DAVOR",
@@ -2364,7 +2429,6 @@ DE: dict[str, str] = {
     "past the limit": "über dem Limit",
     "far past the limit": "weit über dem Limit",
     "Layers": "Ebenen",
-    "Video on other tabs": "Video in anderen Tabs",
     "Enlarge": "Vergrößern",
     "Back": "Zurück",
     "Full screen": "Vollbild",
@@ -2373,12 +2437,6 @@ DE: dict[str, str] = {
     "Show all timing columns": "Alle Zeitspalten anzeigen",
     "Fit timing columns to the panel": "Zeitspalten an Fensterbreite anpassen",
     "The browser could not switch full screen mode.": "Der Browser konnte den Vollbildmodus nicht umschalten.",
-    "Style": "Stil",
-    "Video tint": "Farbtönung",
-    "Period monitor": "Zeittypischer Monitor",
-    "Modern": "Modern",
-    "Vintage": "Vintage",
-    "1990s": "1990er",
     "LFS audio": "LFS-Ton",
     "No audio": "Kein Ton",
     "Audio interrupted": "Ton unterbrochen",

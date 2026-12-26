@@ -4,6 +4,7 @@ import json
 
 import pytest
 
+from lfs_telemetry.app.observer_page import PAGE
 from tests.test_observer_server import _DRIVER_DOM, _run_page_script
 
 
@@ -27,13 +28,13 @@ def test_dial_tracks_only_the_observed_car_and_suppresses_redundant_paints():
     _run_page_script(
         _DRIVER_DOM
         + r"""
-const offsets=[],paints=[],angles=[],lamps=[],labels=[];
+const offsets=[],paints=[],angles=[],lamps=[],labels=[],letters=new Set();
 let frames=0;
 const g=new Proxy({
   clearRect(){ frames++; }, translate(x,y){offsets.push([x,y])},
   rotate(a){ angles.push(a) }, fill(){paints.push(this.fillStyle)},
   stroke(){ if(this.lineWidth===10) lamps.push(this.strokeStyle) },
-  measureText(){return {width:25}}, fillText(t){labels.push(t)}
+  measureText(){return {width:25}}, fillText(t){labels.push(t); letters.add(this.font)}
 },{get:(obj,key)=>obj[key]??(()=>{})});
 $("radar-dial").getContext=()=>g;
 workspace={dataset:{view:"driver"}};
@@ -49,6 +50,7 @@ assert.ok(Math.abs(angles.at(-3)+Math.PI/6)<1e-8);
 assert.deepEqual(lamps,["#ffdc3c","#ff5050"]);
 assert.ok(paints.includes("#82d8ff") && paints.includes("#ffdc3c"));
 assert.deepEqual(labels,["32 m"]);
+assert.ok([...letters].every(font => font.includes('"Race Engineer Display"')));
 followed=slots.A=driverRef(state,rows[1]);
 drawDriver(JSON.parse(JSON.stringify(state)));
 assert.equal(frames,1);
@@ -65,5 +67,51 @@ for (const missing of [{...state,live:false},{...state,me:null},{...state,me:{ro
 workspace.dataset.view="overview";
 drawDriver(state);
 assert.ok($("engineer-radar").hidden);
+"""
+    )
+
+
+def test_the_traffic_block_keeps_the_observed_driver_in_the_middle():
+    """The list of the overlay: three places on each side, the nearest next to the driver."""
+    markup = PAGE.split("<script>", 1)[0]
+    assert markup.count('id="engineer-traffic"') == 1
+    assert '<ol id="traffic-rows" aria-labelledby="h-traffic"></ol>' in markup
+    _run_page_script(
+        _DRIVER_DOM
+        + r"""
+T = {me_ahead:"Ahead",me_behind:"Behind",traffic_pits:"In the pits",traffic_partial:"Partial"};
+const list = $("traffic-rows"), note = $("traffic-note");
+const rows = [..."ABCDE"].map((name,i) => ({plid:i+1,pos:i+1,name:name+"<"}));
+const traffic = {ahead:[[0,22],[3,140]],behind:[[1,-9]],note:""};
+const state = {live:true,session:{mode:"race"},rows,me:{row:2,traffic}};
+const read = () => list.innerHTML.split("</li>").slice(0,-1)
+  .map(row => row.replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim());
+drawTraffic(state);
+assert.deepEqual(read(),["","140 m D&lt; P4","22 m A&lt; P1","C&lt; P3","9 m B&lt; P2","",""]);
+assert.equal(list.innerHTML.split("</li>").findIndex(row => row.includes('class="own"')),3);
+assert.equal((list.innerHTML.match(/title="Ahead"/g)||[]).length,2);
+assert.equal((list.innerHTML.match(/title="Behind"/g)||[]).length,1);
+assert.equal(note.textContent,"");
+const writes = list.writes;
+drawTraffic(JSON.parse(JSON.stringify(state)));
+assert.equal(list.writes,writes);
+// A list that may lack somebody says so in its heading and keeps the rest.
+drawTraffic({...state,me:{row:2,traffic:{...traffic,note:"partial"}}});
+assert.equal(note.textContent,"Partial");
+assert.equal(read().length,7);
+// Places only mean something in a race.
+drawTraffic({...state,session:{mode:"practice"}});
+assert.equal(read()[2],"22 m A&lt;");
+// With nobody to show, the reason takes their place and the driver stays.
+drawTraffic({...state,me:{row:2,traffic:{ahead:[],behind:[],note:"pits"}}});
+assert.deepEqual(read(),["In the pits","C&lt; P3"]);
+assert.ok(list.innerHTML.startsWith('<li class="note">'));
+assert.equal(note.textContent,"");
+// Nothing stays from a signal that is gone, nor from a driver nobody observes any more.
+for (const gone of [{...state,live:false},{...state,me:null},undefined]) {
+  drawTraffic({...state,me:{row:2,traffic:{...traffic,note:"partial"}}});
+  drawTraffic(gone);
+  assert.equal(list.innerHTML+note.textContent,"");
+}
 """
     )

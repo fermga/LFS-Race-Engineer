@@ -82,14 +82,6 @@ class _Car:
             # One lap of clocks is enough to match a car already past the next split.
             if len(self.clocks) > 4:
                 self.clocks.pop(next(iter(self.clocks)))
-            if len(self.clocks) > 1:
-                # Each browser chooses its own pair. Send up to three prior
-                # crossings per car rather than a matrix of all possible pairs.
-                row["prior_clocks"] = [
-                    [lap - (sector == 0), sector, elapsed]
-                    for (lap, sector), elapsed in self.clocks.items()
-                    if (lap, sector) != point
-                ]
 
     def _record(self, kind: str, front: _Car, sectors: int) -> int | None:
         """Only compare two consecutive pairs of official race clocks."""
@@ -283,7 +275,7 @@ class TimingWatch:
         else:
             self._stop = None
         if session["mode"] == "race":
-            self._race(rows, state.get("battles", []), session)
+            self._race(rows, session)
             if me:
                 for side, index in (("ahead", me["row"]), ("behind", me["row"] + 1)):
                     if rival := me[side]:
@@ -318,7 +310,7 @@ class TimingWatch:
                 else:
                     self._trends[side] = *stamp, rival["trend_s"]
 
-    def _race(self, rows: list[_Row], battles: list[_Row], session: _Row) -> None:
+    def _race(self, rows: list[_Row], session: _Row) -> None:
         cars: dict[_Key, _Car] = {}
         sectors = session.get("sectors", 0)
         for row in rows:
@@ -344,7 +336,6 @@ class TimingWatch:
             car.advance(row, point)
             cars[key] = car
         self._cars = cars
-        by_rear = {b["rear"]: b for b in battles}
         known = unique_race_places(rows)
         leader = cars.get(_key(rows[0])) if rows and rows[0]["pos"] == 1 and 1 in known else None
         for i, row in enumerate(rows):
@@ -363,8 +354,3 @@ class TimingWatch:
                 cars.get(_key(ahead)) if ahead["pos"] == pos - 1 and pos - 1 in known else None
             )
             car.interval(row, "int", ahead, previous, sectors)
-            if battle := by_rear.get(row["plid"]):
-                if row["int_ms"] is not None:
-                    battle["gap_ms"] = row["int_ms"]
-                elif row["int_s"] is not None:
-                    battle["gap_ms"] = round(row["int_s"] * 1000)

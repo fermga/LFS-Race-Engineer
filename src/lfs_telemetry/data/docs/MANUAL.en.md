@@ -35,9 +35,11 @@ LFS closed. For live telemetry, use LFS 0.8B or later.
    PowerShell, run `Get-FileHash .\file.exe -Algorithm SHA256` using the
    actual file name. Compare the result with the checksum supplied for
    that build. If the values differ, stop and obtain a fresh copy.
-3. Run the installer for your account or for all users. The second
-   option requires administrator rights. You can add a desktop shortcut
-   and offer Studio as an application for opening CSV files.
+3. Run the installer for your account or for all users. The second option
+   requires administrator rights. If you install for your account alone,
+   choose the folder for your laps too. The installer shows how they are
+   arranged in it. You can add a desktop shortcut and offer Studio as an
+   application for opening CSV files.
 4. Open *LFS Race Engineer* from Start or the desktop shortcut. To look
    at existing laps, go straight to [Choosing laps](#4-choosing-laps-and-setting-a-reference). To record
    or use live data, follow [Connecting to LFS](#2-connecting-to-lfs).
@@ -153,6 +155,7 @@ the workspace you select on the bar.
 | **Analysis** | Review lap times in **Summary**, **Sectors** and **Stint**. Check grip in **Tyres** and driver inputs in **Brakes** and **Engine**. Study the car’s response in **Suspension**, **Dampers** and **Handling balance**. Returning here brings back your last topic. |
 | **Overlay** | Choose the indicators you want over the game and adjust each layer. |
 | **Observer** | Follow a driver and share the live session in a browser. |
+| **Crew Chief** | Choose what Crew Chief tells you and how often. It appears when you [share captures with it](#93-capture-settings). |
 | **Telemetry channels** | Select individual signals and arrange custom charts. The **Channels** panel on the left applies to the active chart. |
 
 **Track map** and **Elevation** share the right panel. Switch between
@@ -160,9 +163,10 @@ them at its bottom edge. Drag a panel by its title to dock it elsewhere
 or float it. Use **View** to show closed panels, including **Capture log**.
 **View → Reset Layout** returns the panels to their default positions.
 
-Check the status bar for the current folder, loading progress and the
-cursor position in metres or seconds. Click the information icon beside
-a metric to see how to read it. For channel definitions use
+The status bar shows loading progress, the cursor position in metres or
+seconds and, on the right, your workspace. Click it to see
+[its folders](#44-arranging-laps-in-folders). Click the information icon
+beside a metric to see how to read it. For channel definitions use
 **Help → Channel guide…**.
 
 ### What the application remembers
@@ -213,12 +217,13 @@ Choose **Open folder…** in **Captures** or press
 CSVs. Studio also searches its subfolders. Check the path beside the
 button. Changing folders clears the filter and the previous selection.
 
-New recordings go to this same folder, called the workspace. The default
-is `Documents\LFS Race Engineer`. Choose a writable location outside
-the game folder. You can leave the list open with **Pin**. Close the
-pinned panel with × to restore the floating list. The floating list
-closes on a second click, a click outside it or <kbd>Esc</kbd>. It also
-closes when you move away unless you are still searching.
+New recordings go to this same folder, called the workspace. Studio
+[arranges the laps in folders](#44-arranging-laps-in-folders) inside it. The
+default is `Documents\LFS Race Engineer`. Choose a writable location outside
+the game folder. You can leave the list open with **Pin**. Close the pinned
+panel with × to restore the floating list. The floating list closes on a
+second click, a click outside it or <kbd>Esc</kbd>. It also closes when you
+move away unless you are still searching.
 
 ### 4.2. Select one lap or a stint
 
@@ -231,9 +236,10 @@ closes when you move away unless you are still searching.
 | **Lap (s)** | the lap time LFS reported or, without it, the time measured in the file. Empty for a session |
 | **Dist (m)** | Distance travelled |
 | **Size (KB)** | the size of the file |
+| **Folder** | Folder inside the workspace. Empty if the file is directly in it |
 
-1. Filter by file name, car or track. Use the column headings to sort.
-   The first lap you pick stays first when you sort the list.
+1. Filter by file name, car, track or folder. Use the column headings to
+   sort. The first lap you pick stays first when you sort the list.
 2. Click a row to analyse just that file. Tick the squares beside other
    laps to add them one at a time. Untick to remove a lap. Ctrl and
    Shift are optional.
@@ -273,6 +279,36 @@ if you want it included in those pages. A session file lets you inspect
 the whole run. Use individual complete flying laps for the averages,
 trends and theoretical best. Session files, partial laps and standing
 starts do not contribute to those figures.
+
+### 4.4. Arranging laps in folders
+
+Studio saves each lap as soon as it ends, in the folder of its circuit, its
+car and the start of its stint. For example, the laps of a stint with the
+XFG at Blackwood GP go to `BL1\XFG\2026-12-26 10-15-30`. A stint begins with
+the recording, and again if the session restarts or the car or the circuit
+changes.
+
+Click the workspace in the status bar, the folder icon beside the path in
+**Captures** or **File → Lap folders…** to see the folders and how many
+captures each one holds. Choose one and use the buttons on the right.
+
+- **New folder…** and **Rename…** let you add folders of your own, for
+  example one for a league.
+- **Move the selected laps here** takes the laps ticked in the list to that
+  folder. **Undo** takes them back. You can also right-click a lap and
+  choose **Move to folder…**.
+- **Show its laps** leaves only the laps of that folder in the list. Clear
+  the filter to see them all again.
+- **Open in Explorer** opens the folder in Windows to copy or delete files.
+- **Change…** chooses another workspace. The laps you already have stay
+  where they are.
+- **Organise captures…** puts recordings from earlier versions in the folder
+  of their circuit and car. It first shows what goes where, and nothing
+  moves until you accept. Folders with a name of your own start unmarked.
+
+Studio never replaces a file when it moves laps. The selection and the fixed
+reference follow the laps you move here. If you move them in Explorer,
+select them again.
 
 [Back to contents](#contents)
 
@@ -780,12 +816,11 @@ driver. It reports the InSim connection separately from the sample count.
 4. Press **■ STOP** and let Studio finish writing. Check the new files
    in **Captures**. If an error appears, read it before starting again.
 
-The button changes to **■ STOP** as soon as the process starts.
-Recording samples begins when you exceed 3 m/s (10.8 km/h).
-An outside camera may interrupt OutSim even if OutGauge is still
-active. Studio needs both to form complete samples. Overlay-only
-mode hides the recording counters and reuses `_overlay\live.json`
-in the workspace without creating a session folder or CSVs.
+The button changes to **■ STOP** as soon as the process starts. Recording
+samples begins when you exceed 3 m/s (10.8 km/h). An outside camera may
+interrupt OutSim even if OutGauge is still active. Studio needs both to form
+complete samples. Overlay-only mode hides the recording counters and saves
+nothing in the workspace.
 
 ### 9.2. Connection light
 
@@ -823,18 +858,44 @@ the other applications. Overlay-only mode also supports forwarding.
 
 | Field | What it does |
 | --- | --- |
-| **Crew Chief** | sends a copy of OutSim to port 30000, where Crew Chief listens |
+| **Crew Chief** | opens Crew Chief with LFS chosen when a capture starts, and sends it a copy of OutSim |
 | **SimHub** | sends a copy of OutSim to port 63393 and of OutGauge to port 63392, where SimHub listens |
 | **Also send OutSim to:**, **Also send OutGauge to:** | A port (`4445`), or a host and a port for another computer (`192.168.1.20:30000`), separated by commas |
 
-Crew Chief normally uses the default OutSim port. If you enable sharing and a
-port conflicts, Studio proposes a free port, starting at 30002 for OutSim or
-30003 for OutGauge. Save the settings. With LFS closed, repeat section 2.1
-using the new values. For example, the new line may read `OutSim Port 30002`.
+Crew Chief is a separate program with its own installer. Tick its box and start
+a capture: Studio opens it with LFS chosen. If Studio does not find it on this
+PC, **Get Crew Chief** downloads the installer from
+[thecrewchief.org](https://thecrewchief.org/) and **Choose CrewChiefV4.exe**
+lets you point to a copy you already have. While LFS runs on this PC there is
+nothing to change in `cfg.txt`: the capture and Crew Chief share port 30000. An
+open Crew Chief is left as it is.
+
+If another program needs a port of the capture, or LFS runs on another PC,
+Studio proposes a free port, starting at 30002 for OutSim or 30003 for
+OutGauge. Save the settings. With LFS closed, repeat section 2.1 using the new
+values. For example, the new line may read `OutSim Port 30002`.
 
 Keep SimHub’s automatic LFS configuration off when using this arrangement.
 Check the destinations before driving. A forwarded stream includes your
 live telemetry.
+
+#### Choosing what Crew Chief tells you
+
+With its box ticked and the program installed, **Crew Chief** appears next to
+**Observer**. There you choose whether it starts talking at once, what it tells
+you, how often and in which units. Volume, voices, buttons and speech
+recognition are in its own window: **Open Crew Chief** starts the program and
+**Show its window** brings it to the front.
+
+Crew Chief reads its settings when it opens. If it is closed, **Save** leaves
+them ready for the next time. If it is open, the button reads **Save and restart
+Crew Chief**, because Studio has to close it and open it again. Avoid it in the
+middle of a race.
+
+Studio changes only what you choose, in the profile Crew Chief is using. There
+is one exception. Crew Chief keeps a list of the games it offers and a new
+installation leaves LFS out of it, so Studio adds LFS before opening the
+program.
 
 ### 9.4. Capture log
 
@@ -845,11 +906,11 @@ also writes [diagnostic logs](#16-files-and-backups).
 
 ### 9.5. Files and recovery
 
-Each recording creates a subfolder in the workspace with the filename
-stem, date and time. If the name is taken, Studio adds a number
-such as `_2` to keep both recordings. The folder holds one CSV per lap,
-so the run is on disk once. If recording is cut short, the lap in progress
-is kept as a partial lap. Recordings made with earlier versions also
+Studio saves one CSV per lap in the workspace, in the
+[folder of its circuit, car and stint](#44-arranging-laps-in-folders). The
+file appears when the lap ends. If recording is cut short, the lap in
+progress is kept as a partial lap. If Studio closed as well, that lap
+appears the next time you record. Recordings made with earlier versions also
 contain a session file with the whole run.
 
 - Individual files have the car, track and lap number in their names.
@@ -873,18 +934,16 @@ in LFS and check that the sample count resumes.
 Open **Overlay** to choose which windows appear over LFS. You can try
 the controls before you go out on track.
 
-If you are spectating, tick **Spectator camera** to
-[control the LFS camera](#109-spectator-camera). This separate
-desktop panel works without a capture. The steps below cover the
-17 driving layers.
+If you are spectating, tick **Director** to
+[control the LFS camera](#109-director). This separate desktop panel works
+without a capture. The steps below cover the 19 driving layers.
 
 1. Under **Layers**, select a name to read the description and try
    settings in the **Preview with sample data**. Selecting a name
    leaves the live window as it is.
-2. Tick the box to show a layer. If you tick **Flags**, it counts even
-   when no flag is active. **Select all** enables the 17 driving layers. **Deselect all**
-   hides the windows. Use **Restore selection** to recover your previous
-   choice, even after restarting Studio.
+2. Tick the box to show a layer. **Select all** enables the 19 driving
+   layers. **Deselect all** hides the windows. Use **Restore selection** to
+   recover your previous choice, even after restarting Studio.
 3. Press **● CAPTURE** on the top bar to receive live data. To drive
    without saving laps, first tick **Overlay only (no CSV recording)**
    in **Capture settings…**.
@@ -893,7 +952,7 @@ For a simple practice layout, try **Delta bar** and **Grip**. In a race
 you can add **Radar**, **Flags** and **Laps of fuel**. Studio remembers
 the ticked layers, their position, size and opacity.
 
-### 10.1. The 17 layers
+### 10.1. The 19 layers
 
 **Timing**
 
@@ -925,27 +984,29 @@ speeds you may see just the distance.
 | Layer | Reading |
 | --- | --- |
 | **Gear** | Forward gears in white, neutral (`N`) in light blue and reverse (`R`) in yellow. |
-| **RPM bar** | Number and bar marked every 1000 rpm. At 84 % of the configured redline, one chevron appears on a yellow background. At 95 % and above, two chevrons appear on red. |
+| **Shift lights** | Fifteen lamps in a row, as on the wheel of a single-seater, and the figure below. They light up one by one from 60 % of the configured redline: five green, five red and five blue, the blue ones from 84 %. At 95 %, two orange lamps at the end start to flash: change up. At the redline the fifteen turn blue. |
+| **Rev counter** | Round dial with a needle, numbered in thousands of rpm, and the exact figure below it. Yellow and red start at 84 % and 95 % of the configured redline, where the blue and the orange **Shift lights** come on. |
 | **Speed** | Speed in km/h. A stationary car can give a valid reading of `0`. |
-| **Fuel %** | Fuel level with quarter-tank marks. Yellow below 15 % and red below 5 %. |
-| **Laps of fuel** | Range at your recent rate of consumption. When a finish estimate is available, the warning colour reflects the margin at the flag. The margin disappears in the pit lane. |
-| **Grip** | Four percentages in the centre and three lamps on the outer side of each wheel. Section 10.5 explains the colours and symbols. |
+| **Speedometer** | Round dial with a needle, in km/h, and the exact figure below it. Past the end of the scale the needle waits there and the figure keeps rising. |
+| **Fuel %** | Fuel level beside a fuel pump, over a strip with quarter-tank marks. Yellow below 15 % and red below 5 %. |
+| **Laps of fuel** | Beside the pump, your range at your recent rate of consumption. When a finish estimate is available, the margin at the flag appears below it, beside a chequered flag, and its colour is the warning. The margin disappears in the pit lane. |
+| **Grip** | Four tyres seen from above, each in its place around the car. A tyre empties as it loses grip, and all of it lights up with a sign when it locks, spins or slides. Section 10.5 explains the colours and signs. |
 | **G-meter** | The dot combines longitudinal and lateral acceleration. Each ring marks half a g. The dot is green below 0.5 g, yellow from 0.5 g and orange from 1 g. If it reaches the rim, the number still shows the total. |
 
 **Race**
 
 | Layer | Reading |
 | --- | --- |
-| **Flags** | The observed driver's blue flag appears on the left. Yellow appears on the right when LFS flags a slow or stopped car. Both can appear together. The layer hides when the last flag clears. |
-| **Pit limiter** | Stays visible while its box is ticked. On track with the limiter off, it shows only **PIT LIMITER OFF** and the configured pit speed limit. In the pit lane or with the limiter on it also shows your speed, the difference from the limit and a warning if you are too fast. The side lamps flash with the limiter on. |
+| **Flags** | Two pilot lamps that stay in place while the box is ticked. The blue one on the left lights up for the observed driver's blue flag. The yellow one on the right lights up when LFS flags a slow or stopped car. Both can be lit together. |
+| **Pit limiter** | Stays visible while its box is ticked. An orange pilot lamp is lit while the limiter is on, and flashes until you are down to the limit. On track with the limiter off, it shows only **PIT LIMITER OFF** and the configured pit speed limit. In the pit lane or with the limiter on it also shows your speed, the difference from the limit and a warning if you are too fast. |
 | **Radar** | A 360° view of nearby cars. Your light blue car points up. The nose and windows show which way each rival faces. |
 | **Track traffic** | Your light blue row stays in the middle. Up to three cars ahead appear above you and up to three behind appear below. The closest sit next to you. The left column shows metres along the track. In a race, the right column shows position. |
 | **Track map** | Follow the whole field on a recognised circuit using InSim positions. Each arrow points where the car faces. A marker without a direction means the heading is missing. |
 
 When the difference is shown, it is green at least 1 km/h below the
 limit, red more than 1 km/h above it and yellow in between. Respect
-the actual limit even if the indicator is still yellow. When the signal
-is lost, **Flags** disappears and the other panels dim, including in VR.
+the actual limit even if the figure is still yellow. When the signal
+is lost, the **Flags** lamps go out and every panel dims, including in VR.
 
 ### 10.2. Placing the windows
 
@@ -956,25 +1017,22 @@ is lost, **Flags** disappears and the other panels dim, including in VR.
   Studio keeps the positions and sizes you have already saved.
 - Drag a window to move it. Drag its bottom right corner to resize it.
   The contents scale to fit.
-- Unlock the overlay and drag **Pit limiter** directly, like any other
-  fixed panel. Only **Flags** uses a floating sample for positioning.
-  Ticking **Flags** before capture opens the sample on the desktop.
-  You can also select the layer and click *Position on screen* without
-  ticking it. Drag or resize the sample, then click *Finish positioning*.
-  Studio saves the layout. Switching layers, leaving Studio or receiving
-  a flag also ends placement. The sample stays out of VR. Leave the box
-  ticked to receive live flags.
+- You can place any layer before starting a capture, **Flags** included.
+  Unlock the overlay and drag the window. Until data arrive, it is dimmed
+  and shows **NO DATA**.
 - At the bottom of **Overlay**, tick **Lock overlays (clicks go through
   to the game)** so that clicks reach LFS. Untick it to move or resize
   the windows. LFS retains keyboard control.
 
-If data stop arriving for about 1.5 s, the windows that remain visible
-dim and show **NO DATA**. Check that the capture is running and LFS
-is sending telemetry.
+If data stop arriving for about 1.5 s, the windows dim and show
+**NO DATA**. Check that the capture is running and LFS is sending
+telemetry.
 
-Large readouts use Oxanium, bundled with the application. Labels,
-units, times and tables use Segoe UI. If Oxanium is unavailable,
-large readouts also use Segoe UI.
+The windows use letters drawn for this application in the style of those
+LFS shows while you drive. Your three lap times in **Session info**, the
+seconds in the gap layers, the laps of fuel and the figures of the two
+dials use the digits of a stopwatch. Characters missing from these
+typefaces, such as Chinese ones, use a system font.
 
 ### 10.3. Adjusting a layer
 
@@ -986,7 +1044,8 @@ the initial size even while the layer is hidden.
 | Layer | Setting | Default and adjustment range |
 | --- | --- | --- |
 | **Delta bar** | **Full scale (±)** | 2000 ms on each side. Adjustable from 200 to 10 000 ms. |
-| **RPM bar** | **Redline** | 8000 rpm. Adjustable from 2000 to 20 000 rpm. Sets the end of the bar and the shift warnings. |
+| **Shift lights**, **Rev counter** | **Redline** | 8000 rpm. Adjustable from 2000 to 20 000 rpm. Shared by the two layers. Sets where the lamps come on and flash, where the scale of the dial ends and where its yellow and red start. |
+| **Speedometer** | **Full scale** | 300 km/h. Adjustable from 100 to 500 km/h. The last value on the dial. |
 | **G-meter** | **Full scale** | 2 g at the rim. Adjustable from 0.5 to 4 g. |
 | **Pit limiter** | **Speed limit** | 80 km/h. Adjustable from 20 to 200 km/h. Match it to the session limit. This setting only changes the display. |
 | **Radar** | **Scale** | 30 m. Adjustable from 5 to 200 m. |
@@ -1006,29 +1065,29 @@ not affect the VR headset.
 
 ### 10.5. Reading grip at each wheel
 
-The top row shows the front wheels (`FL` and `FR`) and the bottom row
-the rears (`RL` and `RR`). Left and right match the sides of the car.
-The percentage estimates how much of the tyre's contact patch still
-grips the road, based on the fraction LFS reports as sliding. The
-number is smoothed for readability. A tyre can show `0 %` and still
-produce considerable force. A dash indicates a missing reading or
-an unloaded wheel.
+The four tyres are seen from above, each in its place around the car. The
+top pair is the front (`FL` and `FR`) and the bottom pair the rear (`RL`
+and `RR`). Left and right match the sides of the car. A tyre is as full as
+the share of its contact patch that still grips the road, based on the
+fraction LFS reports as sliding. The level is smoothed for readability. An
+empty tyre can still produce considerable force.
 
-Each wheel's colour follows its displayed percentage. It is green at
-31–100%, yellow at 16–30%, orange at 1–15% and red at 0%.
-The outer lamps report wheel events independently. A brief lock-up can
-light the padlock while the number is still green.
+The colour follows the level. It is green at 31–100%, yellow at 16–30%,
+orange at 1–15% and red at 0%. A grey, empty tyre is unloaded or has no
+reading. When a tyre locks, spins or slides, all of it lights up in the
+colour of its sign.
 
-| Position | Symbol and colour | Meaning |
-| --- | --- | --- |
-| Top | Fuchsia padlock | Lock-up. The wheel is turning too slowly for the car's speed. |
-| Middle | White circular arrow | Wheelspin. The wheel is turning too fast. |
-| Bottom | Turquoise two-way arrow | Lateral slip. The wheel is moving sideways relative to its heading. |
+| Sign and colour | Meaning |
+| --- | --- |
+| Padlock on dark red | Lock-up. The wheel is turning too slowly for the car's speed. |
+| Circular arrow on white | Wheelspin. The wheel is turning too fast. |
+| Two-way arrow on light blue | Lateral slip. The wheel is moving sideways relative to its heading. |
 
-Several lamps can light at once. They stay lit for a few tenths of a
-second to make short events easier to see. Yellow alone can be normal
-in a well-driven corner. If you see **no wheel telemetry**, check the
-OutSim settings in section 2.
+If a tyre does several things at once, its signs share it. They stay lit
+for at least half a second to make short events easier to see, and the
+outline keeps the colour of the level. Yellow alone can be normal in a
+well-driven corner. If you see **no wheel telemetry**, check the OutSim
+settings in section 2.
 
 ### 10.6. Estimating fuel at the finish
 
@@ -1038,12 +1097,13 @@ finish crossings with valid readings. Laps with refuelling, sudden level
 changes or missing readings are excluded. When only range is shown,
 yellow warns below two laps and red below one.
 
-In a fixed-lap race, **AT FINISH** estimates the surplus or shortfall at
-that rate of consumption. It uses the fuel at the last finish crossing,
-so the margin can hold steady as the range falls. A margin of `+0.9`
-means nearly a lap to spare. Zero to less than half a lap appears in
-yellow and a shortfall such as `−0.4` in red. The margin disappears once
-you are a lap down, have finished or lack reliable data.
+In a fixed-lap race, the figure beside the chequered flag estimates the
+surplus or shortfall at that rate of consumption. It uses the fuel at
+the last finish crossing, so the margin can hold steady as the range
+falls. A margin of `+0.9` means nearly a lap to spare. Zero to less than
+half a lap appears in yellow and a shortfall such as `−0.4` in red. The
+margin disappears once you are a lap down, have finished or lack
+reliable data.
 
 ### 10.7. Distinguishing rivals from traffic
 
@@ -1092,6 +1152,11 @@ stay in view. After that, the wheel and stray clicks change nothing.
 Studio remembers the zoom. While the overlays are locked, the layer
 ignores the mouse.
 
+To see the theoretical line on the road, select **Track map** in the list
+of layers and tick **Theoretical line**. It is the same geometric estimate as
+on the Analysis map. It does not account for the car or the driver. A closer
+map shows where it runs inside the road.
+
 All maps use short lines across the road without text beside them.
 The finish is white, with a white arrow beside it showing the direction
 of travel. All splits are light grey. On the two live maps, split marks require
@@ -1101,8 +1166,8 @@ exact timing line. Sector times come directly from LFS.
 
 On the overlay, the circuit stays fixed as each arrow turns. A square
 means the heading is missing. All cars use the same arrow size. The
-observed car is bright green off the podium. A **P** marks cars in the pit
-lane. Setting a faster time leaves the map colours unchanged. Enable the
+observed car is always bright green. A **P** marks cars in the pit lane.
+Setting a faster time leaves the map colours unchanged. Enable the
 separate **Flags** layer for blue and yellow flag alerts.
 
 For the other cars in a race, ahead and behind refer to places in
@@ -1119,8 +1184,8 @@ The colours also differ in lightness, which keeps them apart for
 drivers who confuse red and green.
 
 In a race, the first three places are gold, silver and bronze instead,
-whatever the gap in laps. Your own car is no exception: on the podium it
-wears the colour of its place.
+whatever the gap in laps. Your own car is the exception: it stays green
+on the podium.
 
 The last row takes priority. Two cars crossing the line a second apart
 on the same lap remain less than a lap apart even while their lap
@@ -1133,14 +1198,14 @@ and InSim positions. If the track
 outline is missing, [Observer](#122-following-the-session) can still
 show the relative positions of cars on a blank background.
 
-### 10.9. Spectator camera
+### 10.9. Director
 
-On the same PC as Studio, join a live LFS session as a spectator or
-open a multiplayer replay (`.mpr`) in LFS. [Enable local InSim](#22-insim-inside-lfs)
-(`127.0.0.1`), stop any capture and tick **Spectator camera** in **Overlay**.
-Studio connects directly to LFS without reading game files or opening
-a browser. Drag the panel by its heading. It remains clickable when
-driving layers are locked.
+On the same PC as Studio, join a live LFS session as a spectator or open a
+multiplayer replay (`.mpr`) in LFS.
+[Enable local InSim](#22-insim-inside-lfs) (`127.0.0.1`), stop any capture
+and tick **Director** in **Overlay**. Studio connects directly to LFS
+without reading game files or opening a browser. Drag the panel by its
+heading. It remains clickable when driving layers are locked.
 
 - The floating panel starts in **TV** by default. Switch between
   **TV**, **Cockpit**, **Chase** and **Aerial** without changing drivers.
@@ -1169,16 +1234,15 @@ driving layers are locked.
 - In practice and qualifying, an alert shows when a driver is beating
   their personal best at the latest split. Qualifying also compares
   that split with provisional pole pace.
-- **Auto** starts when you open the spectator camera panel or share
-  spectator video from Studio. Opening timing alone leaves the camera
-  unchanged. Auto keeps your chosen view and adapts each shot to the
-  action. It favours the start, the finish, close groups and drivers
-  closing a gap. It can hold the shot briefly after a pass. In practice
-  it follows drivers on course for a personal best. In qualifying it
-  favours potential pole laps, especially in the final sector. Strong
-  impacts take priority. For light contacts, click **Watch**. In quieter
-  spells Auto may switch between drivers on track. Changing the driver
-  or view manually turns off **Auto**.
+- **Auto** starts when you open this panel or share spectator video from
+  Studio. Opening timing alone leaves the camera unchanged. Auto keeps your
+  chosen view and adapts each shot to the action. It favours the start, the
+  finish, close groups and drivers closing a gap. It can hold the shot
+  briefly after a pass. In practice it follows drivers on course for a
+  personal best. In qualifying it favours potential pole laps, especially in
+  the final sector. Strong impacts take priority. For light contacts, click
+  **Watch**. In quieter spells Auto may switch between drivers on track.
+  Changing the driver or view manually turns off **Auto**.
 
 In a multiplayer replay, Observer shows *Replay* or *Paused*.
 Pausing keeps car positions on the map and stops **Auto**. Rewinding
@@ -1196,8 +1260,8 @@ If camera controls are unavailable, check that you are spectating or
 playing a multiplayer replay. Exit free view (Shift+U), close in-game
 dialogs, resume the session and wait for InSim to confirm the drivers.
 
-On the [Observer page](#121-opening-the-page), the comparison cards and
-**Follow on map** work independently of **LFS camera**. Choose the same driver
+On the [Observer page](#121-opening-the-page), the driver cards and
+**Follow on map** work independently of **Director**. Choose the same driver
 or different drivers. To share control of the LFS camera, use the
 [LAN operator link](#sharing-camera-control) or grant
 [guest camera permission](#sharing-over-the-internet) in Studio.
@@ -1272,7 +1336,7 @@ stream sees the same LFS camera.
 | See the local driver’s telemetry | [Race engineer](#race-engineer) | Start capture on the driver’s PC. The driver must be at the wheel in a live session. Overlay-only mode works. |
 | Watch from a phone on the same network | [Sharing the page](#sharing-the-page) · [Sharing live video](#sharing-live-video) | Open the LAN address on the phone. For video, enter the code shown in Studio in the phone’s player. It lasts five minutes. |
 | Invite a guest outside your network | [Sharing over the Internet](#sharing-over-the-internet) | The guest requests access in their browser. The host enters the guest’s code in Studio within two minutes. Authorize each browser separately. |
-| Choose the shot everyone sees | [Sharing camera control](#sharing-camera-control) | Spectator camera control requires permission. Choosing a driver on the map only changes your map. |
+| Choose the shot everyone sees | [Sharing camera control](#sharing-camera-control) | This PC has permission when you click **Open in browser** in **Spectator**. Other devices need yours. Choosing a driver on the map only changes your map. |
 | Prepare a stop | [Next stop (F12)](#next-stop-f12) | The driver grants permission separately. Review the order before sending it. The driver decides when to pit. |
 
 The normal LAN link is read-only. Internet guests start with read-only
@@ -1283,7 +1347,8 @@ access. Video is optional in either mode.
 In Studio, **Viewing mode** shows what you need to enable **Race engineer**.
 Under **Browser access**, use **Local permissions** for camera control in
 **Spectator** or pit instructions in **Race engineer**. For Internet guests,
-grant permissions separately for each device.
+grant permissions separately for each device. You can tick the first guest's
+permission before you create the link.
 
 #### Spectator launch on Windows
 
@@ -1329,9 +1394,10 @@ finishes, click the launch button again.
 2. In Studio's **Observer** tab, tick **Enable observer page** or click
    **Spectator**. The page starts with public data only, even if you
    are driving. A spectator invitation only shares public timing data.
-3. When the page is **Available**, click **Open in browser**. You can
-   follow the standings, map, splits and **Actions**. Use the
-   lists to [track one driver or compare several](#125-driver-tracking).
+3. When the page is **Available**, click **Open in browser**. You can follow
+   the standings, map, splits and **Actions**. With capture stopped, the
+   page opens with **Director** ready, so you can also choose the camera.
+   Right-click a driver to [follow them on a card](#125-driver-tracking).
 
 Studio uses the public data from a live InSim capture when available.
 Otherwise it connects directly through InSim without recording CSVs.
@@ -1367,18 +1433,20 @@ chooses when to enter the pits. Use a live capture with InSim on the
 same PC as Studio and LFS. Video is optional.
 
 1. In **Observer → Race engineer**, wait for the local driver to be
-   identified on track. The ordinary timing link stays read-only.
-   On this PC or a trusted LAN, tick **Allow next pit stop instructions
-   (F12)**. Use **Open pit controls** or **Copy pit control link**.
-   Keep this link private. Anyone holding it can change instructions
-   for that stop. Use a new control link for each stop.
-2. Over the Internet, tick **Let this engineer manage my pit stops
-   (F12)** in the connected device's row. Choosing another device
-   transfers control. In a race, pit entry or a driver handover pauses
-   this permission. It resumes without a new code when you drive the
-   same car back on track in the same race, provided that device is
-   still authorised. Untick to revoke permission even while paused.
-   Outside a race, grant access again for each stop.
+   identified on track. The ordinary timing link stays read-only. On this
+   PC, tick **Allow next pit stop instructions (F12)** and then click
+   **Open in browser**. For another device on a trusted LAN, use
+   **Copy pit control link**. Keep this link private. Anyone holding it can
+   change instructions for that stop. Each stop needs a new tick and a new
+   link.
+2. Over the Internet, tick **Let this engineer manage my pit stops (F12)**
+   in the connected device's row. Choosing another device transfers control.
+   In a race, pit entry or a driver handover pauses this permission. It
+   resumes without a new code when you drive the same car back on track in
+   the same race, provided that device is still authorised. Untick to revoke
+   permission even while paused. Outside a race, grant access again for each
+   stop. You can also tick it
+   [before you create the link](#sharing-over-the-internet).
 3. Open **Engineer** in the browser and select **Next stop** beside
    **Observed driver**. This shortcut appears when you have permission
    and the car can accept instructions. Opening the panel sends no
@@ -1468,10 +1536,10 @@ any Internet invitation. To stop serving the page to everyone, untick
 
 #### Sharing over the Internet
 
-Use one private link on up to two browsers at the same time in
-**Spectator** or **Race engineer**. Each browser needs the host's approval
-and starts read-only. Each viewer can compare up to four drivers
-and follow a car on the map independently of the LFS camera.
+Use one private link on up to two browsers at the same time in **Spectator**
+or **Race engineer**. Each browser needs the host's approval and starts
+read-only. Each viewer can mark up to four drivers and follow a car on the
+map independently of the LFS camera.
 
 1. On the Windows game PC, open **Observer** and tick **Enable observer
    page**. Leave **Allow access from my local network** off. If you are
@@ -1486,13 +1554,16 @@ and follow a car on the map independently of the LFS camera.
    find it, **Get cloudflared** opens the download page. Save the file
    on a local drive. Click **Choose cloudflared.exe** and select
    `cloudflared.exe` or `cloudflared-windows-amd64.exe`.
-4. To pair before leaving the garage, tick **Invite my engineer before
-   driving**. This option appears when capture is running and InSim is
-   connected but LFS has yet to identify you as the local driver. Your
-   engineer can wait even if other cars are already on track.
-   For optional video, tick **Include live game video**. Tick **LFS
-   audio** to include the game's sound.
-   The guest sees everything in the game window, including menus and chat.
+4. To pair before leaving the garage, tick
+   **Invite my engineer before driving**. This option appears when capture
+   is running and InSim is connected but LFS has yet to identify you as the
+   local driver. Your engineer can wait even if other cars are already on
+   track. For optional video, tick **Include live game video**. Tick
+   **LFS audio** to include the game's sound. The guest sees everything in
+   the game window, including menus and chat. To decide now what your guest
+   may do, tick **Let my guest choose the LFS driver and camera** or, for an
+   engineer, **Let this engineer manage my pit stops (F12)**. The first
+   device you authorise gets that permission as soon as LFS allows it.
 5. Click **Create private link**. *Step 1* shows the elapsed time.
    Studio waits up to two minutes to connect and up to fifteen minutes
    for Cloudflare to publish the address in DNS. You can cancel the wait.
@@ -1518,11 +1589,9 @@ and follow a car on the map independently of the LFS camera.
    the second browser's own code, even when both share an IP address.
    Studio lists **Device 1** and **Device 2** in approval order.
 9. If you included video, each viewer can press **Watch live** in
-   **Overview**. If the spectator player is hidden, use the monitor
-   button in the page header. Studio starts capturing the game
-   window when the first viewer connects. The player starts muted. Click
-   **Unmute** if game audio is available. Remote video is live only,
-   without pause or rewind.
+   **Overview**. Studio starts capturing the game window when the first
+   viewer connects. The player starts muted. Click **Unmute** if game audio
+   is available. Remote video is live only, without pause or rewind.
 
 Both Internet modes target up to 1920 × 1080 at 30 fps. Studio keeps
 the window's aspect ratio and does not enlarge smaller windows.
@@ -1535,24 +1604,26 @@ the same tab while watching live video, Observer tries to reconnect
 with sound muted if the browser is still authorised. If necessary,
 press **Watch live** again.
 
-*Choose the shot from Studio.* In **Observer → Spectator**, enable
-the page and stop capture. When InSim confirms you are spectating or
-watching a multiplayer replay, use **LFS camera** in Studio to choose
-a driver and **TV**, **Cockpit**, **Chase** or **Aerial**. Opening
-Observer leaves the current view unchanged. You can use this selector
-without opening the floating overlay or giving either browser camera
-control, including while sharing over the Internet. The game and both
-video streams show the same view. The cards and **Follow on map** remain
-independent. Camera control is unavailable in **Race engineer**.
+*Choose the shot from Studio.* In **Observer → Spectator**, enable the page
+and stop capture. When InSim confirms you are spectating or watching a
+multiplayer replay, use **Director** in Studio to choose a driver and
+**TV**, **Cockpit**, **Chase** or **Aerial**. Opening Observer leaves the
+current view unchanged. You can use this selector without opening the
+floating overlay or giving either browser camera control, including while
+sharing over the Internet. The game and both video streams show the same
+view. The cards and **Follow on map** remain independent. Camera control is
+unavailable in **Race engineer**.
 
 *Let a guest choose the shot.* This optional permission applies only
 to the current **Spectator** invitation.
 
-1. Once InSim allows camera changes, tick **Let my guest choose the
-   LFS driver and camera** in the authorised device's row in Studio.
-   No separate control link is needed.
-2. The guest opens **LFS camera** in the browser and selects a driver
-   and view. Everyone watching the shared video sees the change.
+1. Once InSim allows camera changes, tick
+   **Let my guest choose the LFS driver and camera** in the authorised
+   device's row in Studio. If you ticked it before creating the link, the
+   first device already has it. No separate control link is needed.
+2. The padlock on the guest's **Director** button disappears. The guest
+   opens the panel and selects a driver and view. Everyone watching the
+   shared video sees the change.
 3. Only one guest can control the camera at a time. Ticking the other
    device's box transfers control. Unticking the box or losing InSim
    permission immediately removes the controls. Both browsers can
@@ -1585,15 +1656,15 @@ The temporary Quick Tunnel service is intended for testing and has no
 availability guarantee. Only share data you are willing to send through
 this service.
 
-Two viewers share a single Windows capture. The game PC encodes and
-sends a separate WebRTC stream to each connected viewer, so allow
-upload capacity for both. Video and optional audio go directly to each
-viewer. They bypass the tunnel. Cloudflare's STUN server helps each device discover
-its public address. The host and each viewer can see each other's public
-IP. There is no media relay. Each viewer's public IPv4
-address must match the one used to open the page. IPv6, a VPN,
-restrictive NAT or blocked UDP may prevent video. If only video fails,
-timing, the map, driver comparisons and shared telemetry continue.
+Two viewers share a single Windows capture. The game PC encodes and sends a
+separate WebRTC stream to each connected viewer, so allow upload capacity
+for both. Video and optional audio go directly to each viewer. They bypass
+the tunnel. Cloudflare's STUN server helps each device discover its public
+address. The host and each viewer can see each other's public IP. There is
+no media relay. Each viewer's public IPv4 address must match the one used to
+open the page. IPv6, a VPN, restrictive NAT or blocked UDP may prevent
+video. If only video fails, timing, the map, the driver cards and shared
+telemetry continue.
 
 #### Sharing camera control
 
@@ -1601,29 +1672,35 @@ These steps apply to an operator on this PC or your local network.
 For an Internet guest, use the [separate permission in Studio](#sharing-over-the-internet).
 
 1. Stop capture and enable the page in **Spectator** mode. The floating
-   [spectator camera panel](#109-spectator-camera) is optional.
-   For another device, enable local network access first.
-2. In **Observer**, tick **Allow camera control**. This permission is
-   off by default. Click **Open local controls** on this PC. For a
-   camera operator on your LAN, use **Copy control link** and keep the link private.
+   [Director panel](#109-director) is optional. For another device, enable
+   local network access first.
+2. On this PC, click **Open in browser**. The page opens with the controls
+   ready and Studio ticks **Allow camera control**. For a camera operator on
+   your LAN, tick that box yourself, use **Copy control link** and keep the
+   link private.
 
-The **LFS camera** button is at the top of the page. It opens the
-controls as a panel over the page in use. Drag the panel by its title
-and it returns where you left it. On a phone it opens along the lower
-edge. **Monitor** docks the same panel with its own button.
+The **Director** button is at the top of the page. It opens the controls as
+a panel over the page in use, below the picture so you can see each cut.
+Drag the panel by its title and it returns where you left it. When Studio
+opens the page, the panel is already open, unless you left it closed. On a
+phone it opens along the lower edge. **Monitor** docks the same panel with
+its own button. A padlock on the button means this browser has no
+permission. Click it to see how to get it.
 
-Anyone with the control link can open **LFS camera** in the browser
-and use the [spectator camera controls](#109-spectator-camera),
-including the four views, ↑ and ↓ in the standings, **Watch**, **Auto**
-and **LFS panel**. In an MPR this also lets the operator pause or move the replay
-in LFS. Skin requests stay on the desktop panel. The page uses
-unencrypted HTTP. Use a trusted network and keep the link private.
-Untick **Allow camera control**, disable the page, close the floating
-panel if open or quit Studio to revoke the link. Previous links also
-expire when you start capture or start or stop Internet sharing. While sharing,
-you can grant fresh control on this PC once LFS allows camera changes.
+Anyone with the control link can open **Director** in the browser and use
+[its controls](#109-director), including the four views, ↑ and ↓ in the
+standings, **Watch**, **Auto** and **LFS panel**. In an MPR this also lets
+the operator pause or move the replay in LFS. To cut straight to a driver,
+open their [menu](#following-a-car-on-the-map) and choose **Focus in LFS**.
+Skin requests stay on the desktop panel. The page uses unencrypted HTTP. Use
+a trusted network and keep the link private. Untick
+**Allow camera control**, disable the page, close the floating panel if open
+or quit Studio to revoke the link. Previous links also expire when you start
+capture or start or stop Internet sharing. While sharing, click
+**Open in browser** to direct from this PC once LFS allows camera changes.
 Giving control to an Internet guest revokes that browser link. To take
-control back, revoke the guest's permission and reopen local controls.
+control back, revoke the guest's permission and click **Open in browser**
+again.
 
 #### Broadcast on the LFS PC
 
@@ -1651,24 +1728,23 @@ follow [Sharing over the Internet](#sharing-over-the-internet).
    sound start off. Tick **LFS audio** if wanted, then click
    **Share LFS video**. Only someone at this PC can start sharing. Studio
    displays a single-use six-digit code.
-3. Choose one browser with WebRTC support. On this PC, click **Open in
-   browser** to use the `127.0.0.1` address. On another device, open
-   the regular network address shown by Studio.
-4. Find the player in **Overview**. If you hid the spectator video,
-   use the monitor button in the page header. Enter the code and tap
-   **Connect**. You have five
-   minutes to connect. This limit only applies to joining. The player
-   starts muted. Tap **Unmute** if you want to hear the game.
+3. Choose one browser with WebRTC support. On this PC, click
+   **Open in browser** to use the `127.0.0.1` address. With local network
+   access off, the video connects by itself. On another device, open the
+   regular network address shown by Studio.
+4. Find the player in **Overview**. If it is not connected yet, enter the
+   code and tap **Connect**. You have five minutes to connect. This limit
+   only applies to joining. The player starts muted. Tap **Unmute** if you
+   want to hear the game.
 
 If the same viewer tab reloads within 15 seconds, Observer tries to
 reconnect to Studio. Expect a brief pause. The player starts muted again.
 This only works for a previously connected viewer. The code remains
 single-use. **Stop video** and mode changes cancel recovery.
 
-If timing stops but video still arrives, playback continues. Timing
-graphics and alerts stay hidden until fresh data arrives. If the
-browser briefly loses contact with Studio, leave the tab open while
-it tries to reconnect.
+If timing stops but video still arrives, playback continues. If the browser
+briefly loses contact with Studio, leave the tab open while it tries to
+reconnect.
 
 Timing works without a code. You need a new code to watch in another
 tab or on another device, or if the code expires or reconnection fails.
@@ -1746,30 +1822,23 @@ The source window, computer, browser, encoder and network can limit
 the stream. A lower resolution or frame rate is possible even with
 a full HD game window.
 
-In **Race engineer**, the player is available in **Overview**,
-**Driver tracking**, **Map** and **Engineer**. Open **Engineer** for a large
-live picture alongside the [driver panel](#123-observed-driver-panel).
-You see the driver's LFS window without added layers, filters or
-camera controls. Choosing a driver for a card or the map leaves the picture
-unchanged. You can enter **Full screen** directly from each view.
+In **Race engineer**, the player is available in every view. Open
+**Engineer** for a large live picture alongside the
+[driver panel](#123-observed-driver-panel). You see the driver's LFS window,
+without camera controls. Choosing a driver for a card or the map leaves the
+picture unchanged. You can enter **Full screen** directly from each view.
 
-In **Spectator**, you can start and watch video in any timing view.
-**Video on other tabs** is on by default. Click **Enlarge** in the
-compact player to open **Monitor** with the layers and playback
-controls available to you. Click **Back** to return to your previous
-view on the same stream. The expanded player uses the same camera
-and replay permissions.
+In **Spectator**, start and watch the video in **Overview**. Click
+**Enlarge** in the compact player to open **Monitor** with the playback
+controls available to you. The drivers you marked stay below the picture.
+Click **Back** to return to your previous view on the same stream. The
+expanded player uses the same camera and replay permissions.
 
-To free space for timing, untick **Video on other tabs**. The stream
-continues. Use the monitor button in the page header to open the
-expanded player, where you can switch the compact player back on.
-
-Click **Full screen** in the player or double-click the picture.
-If the browser cannot use native full screen, the player fills the
-browser window. Tap the picture or move the pointer to reveal the
-controls. Choose **Exit full screen** or press Esc to return.
-In **Monitor**, your active spectator layers stay visible. Camera
-tools are available only in a browser with camera permission.
+Click **Full screen** in the player or double-click the picture. If the
+browser cannot use native full screen, the player fills the browser window.
+Tap the picture or move the pointer to reveal the controls. Choose
+**Exit full screen** or press Esc to return. Camera tools are available only
+in a browser with camera permission.
 
 Observer crops the window frame when it recognises the game area.
 The driver's Race Engineer overlay uses separate windows and stays
@@ -1782,66 +1851,45 @@ the game or playing a multiplayer replay. An unused pairing code, a
 window picked manually in the browser and **Engineer** mode leave the
 panels alone. LFS keeps its own names, times and positions.
 
-Use **LFS panel** in the [spectator camera](#109-spectator-camera),
-in Studio or in the browser with local or LAN camera permission.
-Internet guests see the result. Changing panels in the game takes
-over from Studio. Choose a button to resume. When streaming ends,
-Studio tries to restore the previous panel if LFS confirms the change
-in the same session. If the original panel was unknown, it closes
-the one it opened.
-
-In **Spectator**, **On camera** is on by default. Once LFS confirms the car
-in view, a strip inside the player shows the driver's name in their LFS
-colours above the picture, leaving the whole game visible. No camera
-permission is needed, even on the LAN or over the Internet. The strip stays
-visible in full screen. When you rewind, it identifies the driver in that frame.
-To hide it, expand the player, open **Layers** and untick **On camera**.
-Your choices only affect your player. **Race engineer** keeps a clean picture.
+Use **LFS panel** in [Director](#109-director), in Studio or in the browser
+with local or LAN camera permission. Internet guests see the result.
+Changing panels in the game takes over from Studio. Choose a button to
+resume. When streaming ends, Studio tries to restore the previous panel if
+LFS confirms the change in the same session. If the original panel was
+unknown, it closes the one it opened.
 
 In **Monitor**, the [standings](#122-following-the-session) appear
 beside or below the video. If the camera controls are open, select
 **Classification** to return to the table.
 
-Temporary alerts are off by default. In **Layers** → **When it happens**,
-enable each alert separately. The record alert announces a new fastest
-race lap, pole or best practice lap. **Key events** covers lead changes,
-penalties, wall hits and strong impacts with cars or objects.
-Races also offer **Pit lane** for entries,
-stops and exits, and **On-track battles** for close fights. An alert
-can refer to another car. **Auto** chooses which car to show even
-when you have turned off all alerts.
-The [Actions log](#reading-actions) stays outside the picture.
-
 If you also opened the floating camera panel, you can tick
 **Hide floating controls** in Studio after granting control. Revoking
 access restores the previous panel visibility.
 
-In **Monitor** → **Layers** → **Style**, choose **Modern** (default),
-**Vintage** or **1990s**. Both retro styles change the graphics and let
-you turn off **Video tint** and **Period monitor** independently.
-Every picture sits in a monitor. **Modern** uses a flat screen that
-disappears in full screen. With **Period monitor** on, **1990s** shows
-a studio monitor and **Vintage** a wooden television. The frame
-preserves the game's aspect ratio. The optional graphics
-stay visible in the compact view and during delayed playback. Styles
-leave the capture resolution and the picture in LFS unchanged.
+The picture sits in a flat monitor, which disappears in full screen. Its
+frame preserves the game's aspect ratio. Observer draws nothing over the LFS
+picture.
 
-*Live session in Spectator.* With the browser window picker and a
-supported browser on the LFS PC, you can review up to three
-minutes of video held in memory. Quality depends on the captured
-picture and the browser's recording capabilities.
-Pause, resume, jump −10 or +10 seconds or drag the timeline.
-The map, standings and **Actions** follow your local video. LFS and
-other viewers stay live. Press **Live** or **Back** to
-return to live timing and regain camera control. If the paused moment
-expires, the browser returns to live automatically. A new session
-starts a fresh buffer. Without buffering support you can still watch live.
+*Live session in Spectator.* With the browser window picker and a supported
+browser on the LFS PC, you can review up to three minutes of video held in
+memory. Quality depends on the captured picture and the browser's recording
+capabilities. Pause, resume, jump −10 or +10 seconds or drag the timeline.
+**Slow motion**, beside those buttons, goes from 1× to ½×, ¼× and back.
+Pressed while live, it starts from the newest moment and falls behind. It
+plays without sound until it is back at 1×. The map, standings and
+**Actions** follow your local video. LFS and other viewers stay live. Press
+**Live** or **Back** to return to live timing and regain camera control. If
+the paused moment expires, the browser returns to live automatically. A new
+session starts a fresh buffer. Without buffering support you can still watch
+live.
 
-*Multiplayer replay (MPR).* The normal link lets you watch without
-changing LFS. With [local operator access](#sharing-camera-control), the
-timeline and pause button control the replay running in LFS. This
-also applies to the LAN operator's **LFS camera** panel. There is no
-separate three-minute buffer for replays.
+*Multiplayer replay (MPR).* The normal link lets you watch without changing
+LFS. With [local operator access](#sharing-camera-control), the timeline,
+the pause button and **Slow motion** control the replay running in LFS. This
+also applies to the LAN operator's **Director** panel. Everyone watching
+sees that speed, and the button shows the one LFS reports. If you revoke
+that access or close Studio, the replay goes back to normal speed. There is
+no separate three-minute buffer for replays.
 
 In **Monitor**, click an event’s timestamp (↶) in **Actions** to watch
 from about five seconds before the event or the earliest available point.
@@ -1879,33 +1927,33 @@ driver's lap from the leader's and shows if the driver is in the pits
 or has finished. **Last lap** compares with the driver's personal best.
 **Best lap** compares with the fastest lap of the session.
 
-Choose a view to match what you are tracking. Changing views keeps
-your selection and the car you follow on the map.
+**Overview** is the same page for everybody. **Race engineer** adds one more
+view, **Engineer**. Changing views keeps your selection and the car you
+follow on the map.
 
 | View | What you can do |
 | --- | --- |
-| **Overview** | Follow the standings, choose up to four drivers and check their summaries. On desktop the map and **Actions** appear alongside. **Race engineer** adds a summary of your car. |
-| **Map** | Enlarge the circuit and [Actions](#reading-actions) panel. On desktop the compact standings remain visible. |
-| **Driver tracking** | Open [one full card](#125-driver-tracking) or compare up to four drivers. On desktop the compact standings remain visible. |
-| **Engineer** | Only in **Race engineer**. Follow [your telemetry](#123-observed-driver-panel) in detail, with the map and **Actions** alongside on desktop. |
+| **Overview** | Follow the standings, the drivers you mark, the video, the map and **Actions** on a single page. It is the same in both modes. |
+| **Engineer** | Only in **Race engineer**. Follow [your telemetry](#123-observed-driver-panel) in detail, with the cars around you and the drivers you track. On desktop the map and **Actions** are alongside. |
+| **Map** | Only on phones and other narrow screens, which show one thing at a time. It holds the circuit and the [Actions](#reading-actions) panel. |
 
 The four-corner button in the header puts the entire Observer in full
 screen. Press again to exit. This button appears when the browser
 supports full screen for a page. The player's button expands just the video.
 
-In **Overview**, each A, B, C or D selector sits above that driver's
-speed and last lap. The three-lap average appears if space allows.
-Open **Driver tracking** in the
-top navigation for details. When **Classification** is narrow, use the columns button
-to reveal all timing columns. Scroll sideways with the names in place
-and press the button again for the compact view.
+In **Overview**, the [cards](#125-driver-tracking) of the drivers you mark
+appear below the standings. On desktop, **Enlarge** in the map header gives
+the circuit most of the page and **Back** restores the previous view. When
+**Classification** is narrow, use the columns button to reveal all timing
+columns. Scroll sideways with the names in place and press the button again
+for the compact view.
 
 On a phone, focus on one task per view. Open **Map** for the circuit
 and **Actions**, then return to **Overview** for the standings.
 
 | In the browser | What it shows |
 | --- | --- |
-| Header | Track, session type, leader's lap and progress when the total is known, fastest lap and driver. The track flag shows a clear track, yellow with the cars involved, or chequered once the race is won. |
+| Header | Track, session type, leader's lap and progress when the total is known, fastest lap and driver. The yellow pilot lamp lights up when LFS flags a slow or stopped car, with the names of the drivers involved beside it. The chequered flag appears once the race is won. |
 | **Classification** | In a race, cars are listed by position with the gap to the leader, interval to the car in front, lap times and pit stops. Practice and qualifying list cars by best lap. |
 | **Observed driver** | Position, lap, gap, gear and speed. A speed difference of “−3.2 vs ref.” means the driver was 3.2 km/h slower at the last reading than at the same point on their best lap of the capture. |
 | **Track** | Unnumbered arrows show each car's heading. A **P** marks cars in the pit lane. |
@@ -1915,10 +1963,11 @@ and **Actions**, then return to **Overview** for the standings.
   a card never colours your own car. Clear a card to restore the
   driver's usual colour. Assignments leave the overlay map unchanged.
 - For the remaining drivers, the first three places of a race are gold,
-  silver and bronze in both modes, your own car included. **Spectator**
-  paints the rest white. In practice and qualifying it ranks the top three
-  among drivers with a timed lap. **Race engineer** uses the
-  [overlay's colours](#108-live-map-and-colours) for the rest.
+  silver and bronze in both modes. In **Race engineer** your own car stays
+  green on the podium. **Spectator** paints the rest white. In practice and
+  qualifying it ranks the top three among drivers with a timed lap.
+  **Race engineer** uses the [overlay's colours](#108-live-map-and-colours)
+  for the rest.
 - In races, both Observer modes use the same gap as the standings.
   A car at least one full lap behind the leader has a hollow arrow,
   or a hollow square if its heading is missing. The marker keeps its
@@ -1930,10 +1979,10 @@ and **Actions**, then return to **Overview** for the standings.
   returns. A small square means heading is unavailable.
 - A purple position marks the fastest race lap, pole or the best practice
   lap, even when the best time is hidden. In a qualifying tie, only the
-  first driver in the standings takes pole. The last lap is purple for
-  the session record, green for a personal best and red for a slower lap.
-  The standings, comparison cards and the **Session info** desktop
-  overlay share these colours.
+  first driver in the standings takes pole. The last lap is purple for the
+  session record, green for a personal best and red for a slower lap. The
+  standings, driver cards and the **Session info** desktop overlay share
+  these colours.
 - A thin line beside the position compares elapsed time up to the latest
   split with the same point on the driver's best completed lap. Green
   means ahead and red means behind. Without a comparable split or when
@@ -1946,33 +1995,30 @@ and **Actions**, then return to **Overview** for the standings.
   number beside the position shows the net change since the start.
   For instance, P5 with `+3` means the driver started eighth. This needs
   a complete starting grid captured before the cars moved.
-- **Classification**, the compact and full A–D cards and the **Engineer**
-  header show the same alerts. You will only see active penalties and
-  a grey cross for retirement. In the standings, the A–D labels and
-  map tracking indicator identify the cars you picked. **Pits** shows
-  the number of stops.
+- **Classification**, the A–D cards and the **Engineer** header show the
+  same alerts. You will only see active penalties and a grey cross for
+  retirement. In the standings, the A–D labels and map tracking indicator
+  identify the cars you picked. **Pits** shows the number of stops.
 - `DT` means a drive-through, `SG` a stop-go, and `+30 s` or `+45 s`
   a time penalty. The label disappears when LFS clears the penalty.
   Studio keeps the order reported by LFS without applying the penalty itself.
 - See [Actions](#reading-actions) for flags, pit entries and exits, repairs,
   incidents and handovers. The car diagram in **Engineer** shows your
   [dashboard lights](#123-observed-driver-panel).
-- The [sector times](#124-comparing-sectors-live) update at each InSim
-  split and at the finish line. Purple marks the session's best sector.
-  Green means a personal best or a faster sector than on the driver's
-  best lap. Red means a slower sector than on that lap. Colours are
-  provisional until the lap ends. Previous sectors stay dim until replaced.
-  Two split lines give three sectors. Without split lines the table
-  omits those columns. On narrow screens open **Driver tracking** for the cards.
+- The [sector times](#124-comparing-sectors-live) update at each InSim split
+  and at the finish line. Purple marks the session's best sector. Green
+  means a personal best or a faster sector than on the driver's best lap.
+  Red means a slower sector than on that lap. Colours are provisional until
+  the lap ends. Previous sectors stay dim until replaced. Two split lines
+  give three sectors. Without split lines the table omits those columns, as
+  it does on narrow screens. Mark a driver to see their sectors on a card.
 
 #### Finding action in the field
 
 - In races, look for small gaps in **Classification**. The colour of
   **Interval** shows whether the chasing driver is gaining or losing time.
-  For battle alerts in **Spectator** mode, open **Monitor** → **Layers**
-  and turn on **When it happens** → **On-track battles**.
-  You can also find battles in the [camera panel](#109-spectator-camera).
-  To trigger a battle alert, drivers in consecutive places must
+  In **Spectator** mode, the [Director panel](#109-director) also lists the
+  battles. Two drivers in consecutive places count as a battle once they
   stay within a second of each other for at least two seconds.
 - In practice and qualifying, **Improving laps** compares elapsed time
   through the latest split with the same point on the driver's best
@@ -2015,20 +2061,23 @@ Name colours have no effect on map markers.
 
 #### Following a car on the map
 
-To locate a driver, click or tap a standings row, a map arrow, a name
-in **Improving laps** or the letter beside an assigned driver.
-The row is highlighted and a white halo surrounds the driver's arrow.
-This leaves the cards, map tracking and the LFS camera unchanged. Press
-<kbd>Esc</kbd> to clear only the highlight.
+To locate a driver, click or tap their row in the standings, their arrow on
+the map, their card or their name in **Improving laps**. The row is
+highlighted and a white halo surrounds the arrow. If you have zoomed in and
+the car is out of the picture, a mark at the edge of the map shows which way
+it is. Click the same driver again or press <kbd>Esc</kbd> to clear the
+highlight. The cards, map tracking and the LFS camera stay as they were.
 
-Right-click a map arrow or standings row to open the driver's menu.
-On a touchscreen use the driver lists and **Follow on map**.
+Right-click a row in the standings, a map arrow or a card to open the
+driver's menu. On a touchscreen, hold your finger on it.
 
 - Choose **Mark as** and a letter from A to D to assign a
   [card](#125-driver-tracking). If the driver is already assigned,
   the menu offers **Clear** for that card and disables the other letters.
 - **Follow on map**, marked with a crosshair, centres the map on that
   car. If you already follow it, the menu offers **Full map**.
+- **Focus in LFS** puts that driver on camera and keeps the view. It appears
+  only in a browser [with permission to direct](#sharing-camera-control).
 
 The map opens on the full circuit. When available, the calibrated
 aerial picture appears at 35% opacity. Following a car raises it to 68%
@@ -2039,10 +2088,10 @@ follow the cars without a picture. Observer serves only the picture
 included with Studio for the current environment. Your own images
 stay on your PC.
 
-In the map header, use **Follow on map** to choose any driver by position and
-name. The map centres that car with north up. Split marks stay visible. The
-same crosshair appears beside the driver's name in the standings. This
-selection leaves **LFS camera** unchanged.
+In the map header, use **Follow on map** to choose any driver by position
+and name. The map centres that car with north up. Split marks stay visible.
+The same crosshair appears beside the driver's name in the standings. This
+selection leaves the LFS camera unchanged.
 
 Use + and − or the mouse wheel to zoom. Drag to pan, or use two fingers to
 zoom and move the map on a touch screen. **Reset zoom** or a double-click away
@@ -2057,22 +2106,25 @@ and the overlay.
 
 ### 12.3. Observed driver panel
 
-In **Race engineer**, the **Observed driver** summary in **Overview**
-shows your main readings. Its only alert is an active penalty. Choose
-**Engineer** for full telemetry, dashboard lights and **Last stop**.
-With permission to send pit orders, you can also
-[plan the next stop](#next-stop-f12).
+In **Race engineer**, open **Engineer** for the observed driver's telemetry,
+dashboard lights and **Last stop**. Once the driver allows pit instructions
+in Studio, **Next stop** appears beside the title of the panel so that you
+can [plan the stop](#next-stop-f12).
 
 The **Observed driver** panel keeps its readings and automatic sector
-references when you change the comparison cards. A dash means a
-reading is missing. A driver change starts a new pace and tyre history,
-even when two drivers share a car.
+references when you mark other drivers. A dash means a reading is missing. A
+driver change starts a new pace and tyre history, even when two drivers
+share a car.
 
-The speed difference uses the same point on your best lap.
+The speed difference uses the same point on your best lap. Beside the
+speed, the two pilot lamps of the overlay are always on screen. The blue one
+lights up for the observed driver's blue flag. The yellow one lights up when
+LFS flags a slow or stopped car.
 
-- **Driver inputs** sits alongside tyres and fuel.
-  **Throttle**, **Brake** and **Clutch** show live pedal percentages
-  from OutGauge. **Steering** requires extended OutSim (`OutSim Opts 1ff`).
+- **Driver inputs** sits alongside tyres and fuel. **Clutch**, **Brake**
+  and **Throttle** are upright bars in the order of the pedals, with the
+  live percentage from OutGauge above each one.
+  **Steering** requires extended OutSim (`OutSim Opts 1ff`).
   The wheel icon turns with the requested road-wheel angle. The
   readout shows the angle in degrees, left or right.
   The steering wheel in your hands can turn through a different angle.
@@ -2084,6 +2136,11 @@ The speed difference uses the same point on your best lap.
   side. A solid red bar means the cars overlap. Radar works with
   video and the overlay off. Changing cards or the map target leaves
   it centred on the observed car. It hides when that car loses its position.
+- **Track traffic** lists the cars around you on the road, like the
+  [overlay layer](#107-distinguishing-rivals-from-traffic) of the same
+  name. Your row stays in the middle, with up to three cars ahead above it
+  and up to three behind below it, each with its distance in metres.
+  Lapped cars count and cars in the pits are excluded.
 - **Performance** shows the running lap clock. The personal delta
   compares elapsed time through the latest split with the same point
   on the best lap. At the finish it compares the completed lap with
@@ -2092,18 +2149,19 @@ The speed difference uses the same point on your best lap.
   [live sector times](#124-comparing-sectors-live) appear below.
 - **Car** shows the observed car from above. The front wheels
   (FL, FR) sit above the rear wheels (RL, RR), left and right as
-  seen by the driver. The large number at each wheel is the current
-  air temperature inside that tyre. A small arrow appears beside the
+  seen by the driver. The tyres are those of the overlay's **Grip** layer.
+  Each one empties as it loses grip, and all of it lights up when it locks,
+  spins or slides, with the
+  [same colours and signs](#105-reading-grip-at-each-wheel). On this page
+  a sign stays lit for about a second after the last detection.
+  The readings of the front tyres are above the car and those of the
+  rear tyres below it. The large number is the current
+  air temperature inside the tyre. A small arrow appears beside the
   number for two seconds, warm orange ↑ for a rise or blue ↓ for a
   fall. The arrow stays steady and the background stays the same.
   Temperatures appear only in the driver panel, never on the track map.
-  **Δ at line °C** compares the last two consecutive finish line
-  readings. A dash means the reading is unavailable.
-  Each wheel uses the same symbols as the overlay. From left to right,
-  a padlock on pink signals a lock-up, a circular arrow on white signals
-  wheelspin and a horizontal double-headed arrow on turquoise signals
-  a lateral slide. Several can light up together. Each stays lit for
-  about a second after the last detection.
+  The small number, **Δ at line °C**, compares the last two consecutive
+  finish line readings. A dash means the reading is unavailable.
 
   Warning lights on the chassis mirror OutGauge `ShowLights` for the
   observed car, even in the pits. An amber engine means damage and a
@@ -2115,21 +2173,11 @@ The speed difference uses the same point on your best lap.
   LFS controls when the lights go out. They disappear if data is missing.
   A pit stop, a stopped engine or a lost signal never confirms a
   repair. Observer does not infer damage to other cars.
-- In practice and qualifying, **Best laps** shows the best times of
-  the drivers one place ahead and behind. **Gap to own best (s)**
-  subtracts each of those times from the observed driver's best.
-  A value of `+0.016` means the driver needs to find 16 milliseconds
-  to match that time.
-- In a race, **Rivals** shows the gap to each of those two drivers.
-  If a neighbouring position is missing or tied, its comparison stays
-  blank until the race order is clear.
-  Observer uses race times from the same split or finish on the same
-  lap when available. Otherwise it samples the estimate from the
-  cars' positions. **Δ s / lap** compares the gap to the same rival
-  at the same point on the previous lap. A change
-  of rival, a pit visit by either car or missing gap data restarts the
-  comparison.
-- **Strategy** shows remaining fuel,
+- **Driver tracking** shows the same [cards](#125-driver-tracking) as
+  **Overview** for the drivers you marked as A, B, C or D. To mark a driver
+  without leaving **Engineer**, right-click their arrow on the map.
+- **Strategy** uses the fuel pump and the chequered flag of the overlay.
+  It shows remaining fuel,
   [average consumption and range](#106-estimating-fuel-at-the-finish).
   In a fixed-lap race, drivers on the lead lap also get a finish
   estimate. For example, at 2% of a tank per lap, `−0.5 laps` means a
@@ -2138,12 +2186,12 @@ The speed difference uses the same point on your best lap.
 
 ### 12.4. Comparing sectors live
 
-Under **Performance**, **Sectors (s)** shows the time spent in each
-sector. The standings, driver details and observed driver panel update
-at each split. On a three-sector circuit, the first split updates S1
-while S2 and S3 still show the previous lap's times in dim text. A dash
-(—) means no time is available. Crossing the finish line confirms and
-briefly highlights the final sector as the others dim.
+Under **Performance**, **Sectors (s)** shows the time spent in each sector.
+The standings, driver cards and observed driver panel update at each split.
+On a three-sector circuit, the first split updates S1 while S2 and S3 still
+show the previous lap's times in dim text. A dash (—) means no time is
+available. Crossing the finish line confirms and briefly highlights the
+final sector as the others dim.
 
 In **Race engineer**, each difference appears as soon as both times
 are comparable. The panel subtracts the automatic reference from your
@@ -2163,44 +2211,42 @@ was 0.236 s faster over the whole lap.
 A useful radio call would be “They're gaining two tenths in sector two.
 You're quicker in the other two.”
 
-To check whether the lead is growing, look at **Rivals**. A negative
-**Δ s / lap** always means the two cars are getting closer. A change
-of `−0.3` in **Ahead** means the observed driver closed by three tenths.
-In **Behind**, it means the chasing driver closed by three tenths.
+To check whether the lead is growing, look at **Interval** in the
+standings of **Overview**. On your row, green means that you are closing
+on the car ahead and red that it is getting away. On the row below, green
+means that the chasing driver is closing on you.
 
 ### 12.5. Driver tracking
 
-Choose one name to see a single card without comparisons. To compare
-drivers, add up to three more in the lists from *Driver A* to *Driver D*
-or use the [right-click menu](#following-a-car-on-the-map). Each driver
-can occupy only one card. To clear it, choose the entry without a driver
-name. **Overview** shows summaries. Open **Driver tracking** for the
-full cards with the same selection.
+Mark up to four drivers to keep an eye on their performance. Right-click a
+row in the standings, a map arrow or a card and choose **Mark as** with a
+letter from A to D. On a touchscreen, hold your finger on it to open the
+same [menu](#following-a-car-on-the-map). Each driver can hold only one
+letter. To release it, choose **Clear** in that menu.
 
-In **Driver tracking**, press a driver's letter to bring their card into
-view and highlight them in the standings and on the map. Selecting a new
-name in a list also brings its card into view. Neither action changes the
-LFS camera or the car the map follows.
+The cards are the same in both modes. They appear below the standings in
+**Overview**, below the picture in **Monitor** and in **Engineer**. Click a
+card to locate its driver in the standings and on the map.
 
-Turn on **Compact view** for each driver's speed, last lap, three-lap
-average, personal best and sectors. Press it again to restore the
-differences and charts. In both views, the only alerts are active
-penalties and a grey cross for retirement. Any comparisons you enabled
-with the observed driver stay selected.
+Each card shows the driver's position, name and speed, their lap, the gap to
+the leader, the interval to the car ahead, the last lap, the three-lap
+average, the best lap and every sector. Times and colours match the
+standings. The only alerts are active penalties and a grey cross for
+retirement.
+
+In practice and qualifying, the gap is the difference to the best lap of the
+session. In place of the interval, `Δ S1`, `Δ S2` or `Δ S3` compares the lap
+in progress with the driver's own best lap up to that split, if the splits
+of that lap are available.
+
+Speed is in km/h, including in the pits when LFS reports it. A stationary
+car shows `0`. A dash means no recent InSim reading is available.
 
 The cards, white halo and map tracking stay with the car during
 a handover. The name and its colours update for the new driver.
 See [Actions](#reading-actions) for the outgoing and incoming drivers
 and the lap when known.
 A replacement car cannot inherit the selection.
-
-Each card shows speed in km/h, including in the pits when LFS reports
-it. A stationary car shows `0`. A dash means no recent InSim reading
-is available. The full card also shows position, current lap, pit stops,
-last lap, three-lap average and personal best. At each split, `Δ S1`,
-`Δ S2` or `Δ S3` shows the cumulative difference up to that point
-against the driver's best lap if its splits are available. At the
-finish the comparison returns to full laps.
 
 **3-lap avg.** includes laps recorded before you opened the page.
 For the observed driver it matches the [driver panel](#123-observed-driver-panel).
@@ -2209,33 +2255,9 @@ or after a break in the sequence sets the starting point. The same
 driver must then complete three consecutive timed laps without a pit
 visit. A dash (—) appears until the average is reliable.
 
-In a race each card shows the gaps to the drivers immediately ahead
-of and behind the driver on that card. Once both cars have crossed two timing points, the
-graph shows up to eight gaps to the car ahead at shared splits or
-finish crossings. A falling line means the selected driver is catching
-up. The graph starts again after a change of rival, a pit visit or a
-break in timing.
-
-#### Reading the differences
-
-Each card compares its driver with every other selected driver.
-With all four selected, A shows `Δ B`, `Δ C` and `Δ D`. Each difference
-is the card's value minus the other driver's. If A is 0.230 s faster
-than B in S2, card A shows `−0.230` under `Δ B` (A − B) and
-card B shows `+0.230` under `Δ A` (B − A). Speed differences use live
-readings even when the cars are on different parts of the circuit.
-
 In **Race engineer**, a green dot marks the observed driver in the
-standings. If your car is outside the selection, you can turn on
-`Δ Obs` on any card to compare its driver with you. It starts off.
-If you occupy a card, its letter already provides this comparison.
-
-The race gap uses the last timing point both drivers crossed on the
-same lap. Each pair keeps its latest comparable sector. If A crosses S1
-before B, the previous lap's S1 stays dimmed until B crosses. Race
-sectors require matching lap numbers. In practice and qualifying, both
-times must come from the current laps or both from the previous laps.
-A dash means there is no comparable time.
+standings. To compare them with the cars ahead and behind, use the
+[automatic references](#124-comparing-sectors-live).
 
 [Back to contents](#contents)
 
@@ -2274,7 +2296,7 @@ the necessary data.
 | **Time gained / lost** | Green indicates a local gain, red a loss and grey similar pace. Choose another lap to compare with the reference. Both need track position data. |
 | **Speed** | Dark blue means lower speed and lighter tones higher speed. Read the scale in km/h. |
 | **Throttle / brake** | Green on the throttle, red on the brake and grey when coasting. Intensity shows how much pedal you use. When both are pressed, the stronger input is shown for that stretch. |
-| **Tyre state** | Each stretch takes the worst tyre state across the four wheels. Green means grip in reserve, yellow near the limit, orange beyond it and red well beyond it. The [live grip display](#105-reading-grip-at-each-wheel) uses the displayed percentage to choose its colour, so the same stretch can look different. |
+| **Tyre state** | Each stretch takes the worst tyre state across the four wheels. Green means grip in reserve, yellow near the limit, orange beyond it and red well beyond it. The [live grip display](#105-reading-grip-at-each-wheel) takes its colour from the level of each tyre, so the same stretch can look different. |
 
 In data modes, the highlighted lap is in colour with the others in thin
 grey lines. The change in time gap is smoothed over about 40 m and shown
@@ -2361,6 +2383,8 @@ profile without the mesh.
 
 - **Open Workspace…** (<kbd>Ctrl</kbd>+<kbd>O</kbd>) changes the folder
   for reading and recording laps.
+- **Lap folders…** shows the
+  [folders laps are saved in](#44-arranging-laps-in-folders).
 - **Refresh Captures** (<kbd>F5</kbd>) scans for files again.
 - **Clear Lap Cache** removes cached calculations and reports the space
   freed. The original CSVs remain intact. Each lap may take longer to
@@ -2375,9 +2399,9 @@ To import a lap from an LFS replay, follow these steps.
    lap run from finish line to finish line.
 2. Copy the RAF file from `data\raf` to a folder outside LFS.
    Keep the original file.
-3. In **File → Import RAF…**, select your copy. You can stop the
-   conversion with **Cancel**. Studio creates a lap in a workspace
-   subfolder and marks it as **Import**.
+3. In **File → Import RAF…**, select your copy. You can stop the conversion
+   with **Cancel**. Studio saves the lap in the folder of its circuit and
+   car and marks it as **Import**.
 
 RAF laps lack signals such as fuel, temperatures, dashboard lights,
 steering torque and tyre slip. If a chart depends on these, treat a
@@ -2391,12 +2415,13 @@ Use the panel entries to show or hide individual panels.
 
 ### 14.3. Personalization
 
-Choose from twelve designs in **Personalization → Skin**. Studio starts
+Choose from thirteen designs in **Personalization → Skin**. Studio starts
 with **LFS Race Engineer**. You can also choose **Aurora**, **90s**,
 **Single-seater**, **Rally**, **Emerald**, **Neon**, **Graphite**,
-**Carbon**, **Blueprint**, **Voltage** or **CESAV**. Each skin supports
-**Dark mode** and **Light mode**. Studio applies changes immediately
-and remembers your choices.
+**Carbon**, **Blueprint**, **Voltage**, **CESAV** or **LFS**, which has the
+black, blue and gold of the game's logo and the letters of the overlay.
+Each skin supports **Dark mode** and **Light mode**. Studio applies changes
+immediately and remembers your choices.
 
 The Observer page follows Studio’s skin and light or dark mode without
 a refresh. Your custom image stays in Studio. Maps and video stay unfiltered.
@@ -2410,7 +2435,7 @@ has little contrast. Colours with a meaning, such as faster and slower times
 or warnings, keep their hue and only adjust how light they are.
 **Start again from this design** restores the colours and typefaces of the
 chosen design. Use **Save skin file…** and **Open skin file…** to share a
-skin. The file holds only colours and typeface names. The twelve built-in
+skin. The file holds only colours and typeface names. The thirteen built-in
 skins stay available. Choosing one, or **Dark mode** or **Light mode**,
 leaves your custom skin saved for later. The Observer page follows your
 custom skin too.
@@ -2423,11 +2448,6 @@ to restore the default logo.
 
 On Windows, Studio plays a short sound at startup. To turn it off,
 clear **Personalization → Startup sound**.
-
-On Windows, turn on **Personalization → Button clicks** to hear a click
-when you press a button or choose a menu item in Studio. Observer has
-its own **Button clicks** switch in the header next to **Full screen**.
-Both options are off by default. Each browser remembers its own setting.
 
 ### 14.4. Configure LFS…
 
@@ -2484,10 +2504,11 @@ estimates until you have checked the vehicle data.
 
 ## 16. Files and backups
 
-Recordings go to the folder selected in **Captures**. The default is
-`Documents\LFS Race Engineer`. Chart PNGs and CSVs go to the location
-you choose when exporting. Keep the capture CSVs to reanalyse or share
-a complete lap.
+Recordings go to the workspace, in
+[folders by circuit, car and stint](#44-arranging-laps-in-folders). The
+default workspace is `Documents\LFS Race Engineer`. Chart PNGs and CSVs go
+to the location you choose when exporting. Keep the capture CSVs to
+reanalyse or share a complete lap.
 
 In Windows, paste `%LOCALAPPDATA%\LFS Race Engineer` into the File
 Explorer address bar to find your settings.
@@ -2497,6 +2518,7 @@ Explorer address bar to find your settings.
 | window, language, appearance, capture and overlay settings | `settings.ini` |
 | thumbnail of your custom menu bar image, if selected | `studio-header.png` |
 | last OutSim and OutGauge change per installation, for undo | `telemetry-*.json` |
+| the last five versions of each Crew Chief profile changed by Studio | `crew-chief` |
 | the telemetry views you saved | `workbooks` |
 | your car data and calibrations | `cars.json` |
 | copies of car data exported by LFS | `car_info` |
@@ -2588,13 +2610,13 @@ addresses.
 | The comparison uses a different lap | A reference is fixed for this car and track | Look for the star in the list and check the [reference](#4-choosing-laps-and-setting-a-reference). |
 | The lap count differs across pages | A reference can be outside the selection and some laps cannot set best times | Check the boxes, file types and loading progress. |
 | Live data appears but no CSVs are saved | Overlay-only mode was enabled | Stop, clear **Overlay only (no CSV recording)** and start again. Earlier laps were not recorded. |
-| An enabled layer disappears while driving | Only **Flags** hides when no flag is active | Check the preview and the display conditions for that [layer](#10-the-overlay-tab). |
+| The **Flags** lamps stay dark | No flag is out or the InSim connection has dropped | Select the layer to see both lamps lit in the preview, then check the [connection light](#92-connection-light). |
 | Observer opens but the data stops updating | The page is available but has no fresh timing data | Check the InSim connection. If a capture is running, check incoming samples too. On another screen, check the displayed address and port as well. |
 | Sector differences are missing | One sector time is missing or the laps do not match | Check the [session reference](#124-comparing-sectors-live). In a race, wait for both cars to pass the same split on the same lap. |
 | The pace average and tyre temperature changes disappeared | A pit visit, driver change or data gap interrupted the sequence | Check the [driver panel](#123-observed-driver-panel). Allow two consecutive finish line readings for the temperature change and three consecutive timed laps for the average. |
 | Timing works but there is no video | Video has its own connection | On the LAN, enter Studio’s [video code](#sharing-live-video) in the player. For an [Internet invitation](#sharing-over-the-internet) with video, select **Watch live**. Keep the LFS window open and visible. |
 | The code is rejected | The code expired or belongs to the other connection method | A local video code goes in the player. For Internet access the host enters the guest’s code in Studio. Request a new code if the countdown has ended. |
-| The map follows a different car from the video | The map target and LFS camera are independent | Use **Follow on map** for your own map. Changing **LFS camera** affects everyone watching the stream. |
+| The map follows a different car from the video | The map target and LFS camera are independent | Use **Follow on map** for your own map. Choosing another driver in **Director** affects everyone watching the stream. |
 | **Next stop** is missing | Pit control is unavailable or has not been granted | Check the [driver and pit permissions](#next-stop-f12) in Studio. During a handover, wait for the local driver to return to the same car on track. |
 
 [Back to contents](#contents)

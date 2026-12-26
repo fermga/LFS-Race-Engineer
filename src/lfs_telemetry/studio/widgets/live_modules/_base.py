@@ -26,8 +26,9 @@ Every module is designed at its default size and drawn at one scale,
 and marks all go by it, so a window dragged larger or smaller is the
 same picture, with nothing clipped and nothing lost in empty space. The
 type scale is :data:`CAPTION_PT`, :data:`NOTE_PT` and one value size per
-kind of module. Segoe UI sets the layout and the small text. Oxanium
-draws the main values in the same space on the desktop and in VR.
+kind of module. The letters are drawn for this project after the ones the
+game writes on its own screen, with a second face for the lap clock. Segoe
+UI only sets what they lack, such as Chinese.
 The colours come from :mod:`...theme`, where each has one meaning.
 
 A module is written in two halves: :meth:`_LiveModuleWindow._build_view`
@@ -78,6 +79,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 
+from ....appearance import RACE_CLOCK, RACE_DISPLAY
 from ....lfs_paths import settings as app_settings
 from ....lfs_paths import settings_bool, settings_float
 from ...i18n import tr
@@ -101,7 +103,7 @@ from .._format import (
     LEVEL_LOW,
     NO_VALUE,
 )
-from .._type import FONT_FAMILY, display_family
+from .._type import FONT_FAMILY, installed_family
 from ..live_data_source import LiveDataSource
 from ._example import ExampleSource
 from ._layout import first_geometry
@@ -135,8 +137,8 @@ EDGED_TEXT_BELOW = 0.75
 #: The type scale, in points at the default size of a module: captions
 #: (always upper case) and the marks of a scale; units and second values;
 #: the value of a window that shows one value.
-CAPTION_PT = 8.5
-NOTE_PT = 10.0
+CAPTION_PT = 9.5
+NOTE_PT = 11.0
 VALUE_PT = 30.0
 #: The value of a window that shows it over a bar.
 BAR_VALUE_PT = 23.0
@@ -146,17 +148,14 @@ PAD = 10.0
 CARD_RADIUS = 10.0
 
 
-def display_font(font: QFont, text: str, width: float) -> QFont:
-    """Fit the main readout to its existing box, keeping the point size and baseline layout."""
-    family = display_family()
-    if family == FONT_FAMILY:
+def fit_width(font: QFont, text: str, width: float) -> QFont:
+    """*font*, narrowed until *text* fits. The height and the baseline stay."""
+    advance = QFontMetricsF(font).horizontalAdvance(text)
+    if not 0 < width < advance:
         return font
-    chosen = QFont(font)
-    chosen.setFamily(family)
-    advance = QFontMetricsF(chosen).horizontalAdvance(text)
-    if 0 < width < advance:
-        chosen.setStretch(max(1, int((chosen.stretch() or 100) * width / advance)))
-    return chosen
+    fitted = QFont(font)
+    fitted.setStretch(max(1, int(100 * width / advance)))
+    return fitted
 
 
 # Where the dark edge of a text is drawn: all round it.
@@ -231,7 +230,6 @@ class _LiveModuleWindow(QWidget):
         self.paint_count = 0
         self._drag_offset: QPoint | None = None
         self._resizing = False
-        self._resize_width_factor = 1.0
         self._size_at_press = (0, 0)
         self._default_size = size
         # Opacity of the card (the texts stay solid), and whether the
@@ -384,17 +382,14 @@ class _LiveModuleWindow(QWidget):
     # ----- Drag + resize ----------------------------------------------
 
     def _in_resize_zone(self, pos: QPoint) -> bool:
-        card = self._card_rect()
-        return card.contains(pos) and (
-            pos.x() >= card.right() - RESIZE_GRIP_PX and pos.y() >= card.bottom() - RESIZE_GRIP_PX
+        return (
+            pos.x() >= self.width() - RESIZE_GRIP_PX and pos.y() >= self.height() - RESIZE_GRIP_PX
         )
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
             if self._in_resize_zone(event.position().toPoint()):
                 self._resizing = True
-                # The visible card may occupy just the left half (a single flag).
-                self._resize_width_factor = self.width() / max(1.0, self._card_rect().right())
                 self._size_at_press = (self.width(), self.height())
             else:
                 self._drag_offset = (
@@ -408,7 +403,7 @@ class _LiveModuleWindow(QWidget):
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         if self._resizing and event.buttons() & Qt.MouseButton.LeftButton:
             local = event.position().toPoint()
-            new_w = max(self.minimumWidth(), round(local.x() * self._resize_width_factor))
+            new_w = max(self.minimumWidth(), local.x())
             new_h = max(self.minimumHeight(), local.y())
             self.resize(new_w, new_h)
             event.accept()
@@ -443,7 +438,7 @@ class _LiveModuleWindow(QWidget):
     def hideEvent(self, event) -> None:
         if self.isVisible() or self.geometry().isValid():
             self._save_geometry()
-        if not self._reflagging and not self._example:
+        if not self._reflagging:
             self._source.remove_viewer(self)
         super().hideEvent(event)
 
@@ -451,10 +446,7 @@ class _LiveModuleWindow(QWidget):
         super().showEvent(event)
         # On screen: the source must be read for us, and what it holds
         # now replaces whatever the window showed when it was hidden.
-        # A floating example keeps its static frame. Resuming a reader
-        # would discard the frame and start polling for a live file.
-        if not self._example:
-            self._source.add_viewer(self)
+        self._source.add_viewer(self)
         self._apply_snapshot(self._source.snapshot)
 
     # ----- Data hook ---------------------------------------------------
@@ -580,20 +572,23 @@ class _LiveModuleWindow(QWidget):
             self._paint_content(p, view)
             if stale:
                 p.setOpacity(1.0)
-                self._paint_badge(p, tr("NO DATA"))
+                self._paint_no_data(p)
         finally:
             p.end()
 
-    def _paint_badge(self, p: QPainter, text: str, *, at_top: bool = False) -> None:
-        """Mark stale data or a floating sample without changing its size."""
-        font = QFont(FONT_FAMILY)
-        font.setPointSizeF(max(6.5, min(11.0, self._scale_pt(CAPTION_PT + 0.5))))
-        font.setWeight(QFont.Weight.DemiBold)
+    def _paint_no_data(self, p: QPainter) -> None:
+        """The label of the "no data" state, over the dimmed content.
+
+        The same in every module, whatever its size: a pill in the middle
+        of the window.
+        """
+        font = self._font(CAPTION_PT + 0.5)
+        font.setPointSizeF(max(6.5, min(11.0, font.pointSizeF())))
         metrics = QFontMetricsF(font)
+        text = tr("NO DATA")
         height = metrics.height() * 1.45
         width = min(self.width() - 4.0, metrics.horizontalAdvance(text) + height)
-        y = 0.0 if at_top else (self.height() - height) / 2.0
-        pill = QRectF((self.width() - width) / 2.0, y, width, height)
+        pill = QRectF((self.width() - width) / 2.0, (self.height() - height) / 2.0, width, height)
         back = QColor(OVERLAY_CARD)
         back.setAlpha(240)
         p.setPen(QPen(OVERLAY_BORDER, 1))
@@ -626,28 +621,30 @@ class _LiveModuleWindow(QWidget):
         """Fill of a bar track, a dial face or a light that is off."""
         return self._surface(OVERLAY_INSET)
 
-    def _card_rect(self) -> QRectF:
-        """The visible backing and the lower-right corner used for resizing."""
-        return QRectF(self.rect())
-
     def _paint_card(self, p: QPainter) -> None:
-        card = self._card_rect()
-        if card.isEmpty():
-            return
         # At zero the frame goes with the background. Keep the resize grip
         # available while positioning an unlocked layer.
         if self._card_opacity() > 0:
-            radius = max(5.0, min(24.0, self._px(CARD_RADIUS)))
-            p.setPen(QPen(OVERLAY_BORDER, 1))
-            p.setBrush(self._surface(OVERLAY_CARD))
-            p.drawRoundedRect(card.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
+            self._paint_backing(p)
         if self._locked:
             return  # nothing to grab: no resize grip
+        x0, y0 = self.width() - 4, self.height() - 4
+        # Windows gives the clicks on a clear pixel to the game: where there
+        # is no card, a fill nobody can see is what the mouse takes hold of.
+        hold = QColor(OVERLAY_CARD)
+        hold.setAlpha(1)
+        size = RESIZE_GRIP_PX
+        p.fillRect(self.width() - size, self.height() - size, size, size, hold)
         p.setPen(QPen(OVERLAY_BORDER, 1))
-        x0 = round(card.right()) - 4
-        y0 = self.height() - 4
         for d in (3, 6, 9):
             p.drawLine(x0 - d, y0, x0, y0 - d)
+
+    def _paint_backing(self, p: QPainter) -> None:
+        """The card itself, as see-through as the user set it."""
+        radius = max(5.0, min(24.0, self._px(CARD_RADIUS)))
+        p.setPen(QPen(OVERLAY_BORDER, 1))
+        p.setBrush(self._surface(OVERLAY_CARD))
+        p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
 
     # ----- Scale and type -------------------------------------------------
 
@@ -668,14 +665,16 @@ class _LiveModuleWindow(QWidget):
         """A point size given at the default size, at the current one."""
         return max(1.0, base_pt * self._unit())
 
-    def _font(self, base_pt: float, weight: QFont.Weight = QFont.Weight.Bold) -> QFont:
-        font = QFont(FONT_FAMILY)
+    def _font(self, base_pt: float, *, clock: bool = False) -> QFont:
+        """The race letters, or those of the lap *clock*, at the current scale."""
+        names = (RACE_CLOCK, RACE_DISPLAY) if clock else (RACE_DISPLAY,)
+        font = QFont([*(installed_family(name) for name in names), FONT_FAMILY])
+        font.setWeight(QFont.Weight.Bold)  # their only weight
         font.setPointSizeF(self._scale_pt(base_pt))
-        font.setWeight(weight)
         return font
 
     def _caption_font(self) -> QFont:
-        return self._font(CAPTION_PT, QFont.Weight.DemiBold)
+        return self._font(CAPTION_PT)
 
     def _edged(self) -> bool:
         """Do the texts need a dark edge (a card the user made see-through)?"""
@@ -711,6 +710,7 @@ class _LiveModuleWindow(QWidget):
         colour: QColor,
         base_pt: float,
         unit_pt: float = NOTE_PT,
+        clock: bool = False,
     ) -> None:
         """A value, the biggest thing of its window, with its unit small beside it.
 
@@ -722,9 +722,9 @@ class _LiveModuleWindow(QWidget):
         absent = text == NO_VALUE
         if absent:
             unit = ""  # dashes have no unit
-        font = self._font(base_pt, QFont.Weight.Bold)
+        font = self._font(base_pt, clock=clock and not absent)
         metrics = QFontMetricsF(font)
-        unit_font = self._font(unit_pt, QFont.Weight.DemiBold)
+        unit_font = self._font(unit_pt)
         unit_metrics = QFontMetricsF(unit_font)
         # Size against the template so 99 and 100 keep the same digit width.
         template_w = metrics.horizontalAdvance(template)
@@ -736,27 +736,22 @@ class _LiveModuleWindow(QWidget):
         # The unit's ink can extend two pixels beyond its advance. Reserve
         # that space at both edges of the centred pair, even at minimum scale.
         overhang = 2.0
-        if unit:
-            room = max(1.0, area.width() - gap - unit_w - 2 * overhang - 1.0)
-            if room < box_w:
-                # The interface font is also the fallback if Oxanium is missing.
-                font.setStretch(max(1, int((font.stretch() or 100) * room / box_w)))
-                box_w = room
+        room = max(1.0, area.width() - gap - unit_w - 2 * overhang - 1.0)
+        if room < box_w:
+            font = fit_width(font, sample, room)
+            box_w = room
         left = area.center().x() - (box_w + gap + unit_w) / 2.0
         line = QRectF(left, area.top(), box_w, area.height())
-        digits = display_font(font, sample, box_w)
         self._draw_text(
             p,
             line,
             _CENTRE if absent else _RIGHT_MIDDLE,
             text,
-            digits,
+            font,
             OVERLAY_ABSENT if absent else colour,
         )
         if unit:
-            # Use the actual digit face. Its baseline differs from the interface font's.
-            actual = QFontMetricsF(digits)
-            baseline = area.center().y() + (actual.ascent() - actual.descent()) / 2.0
+            baseline = area.center().y() + (metrics.ascent() - metrics.descent()) / 2.0
             unit_rect = QRectF(
                 left + box_w + gap,
                 baseline - unit_metrics.ascent(),
@@ -777,7 +772,7 @@ class _LiveModuleWindow(QWidget):
         row = self._caption_rect()
         note_w = 0.0
         if note:
-            font = self._font(NOTE_PT, QFont.Weight.Bold)
+            font = self._font(NOTE_PT)
             note_w = QFontMetricsF(font).horizontalAdvance(note) + self._px(6.0)
             self._draw_text(p, row, _RIGHT_MIDDLE, note, font, note_colour or OVERLAY_CAPTION)
         font = self._caption_font()
@@ -856,7 +851,7 @@ class _LiveModuleWindow(QWidget):
             unit_pt=NOTE_PT - 1.0,
         )
         marks = QRectF(bar.left(), bar.top() - self._px(15.0), bar.width(), self._px(14.0))
-        font = self._font(CAPTION_PT - 1.0, QFont.Weight.DemiBold)
+        font = self._font(CAPTION_PT - 1.0)
         self._draw_text(p, marks, _LEFT_MIDDLE, low, font, OVERLAY_CAPTION)
         self._draw_text(p, marks, _RIGHT_MIDDLE, high, font, OVERLAY_CAPTION)
         p.setPen(Qt.PenStyle.NoPen)
@@ -918,6 +913,8 @@ class _LabeledValueWindow(_LiveModuleWindow):
     """A caption, one big value with its unit, and room for a second value."""
 
     LABEL: str = ""
+    #: Name of the window, for a module without a caption to take it from.
+    TITLE: str = ""
     #: Unit written small beside the value ("" when the caption says it).
     UNIT: str = ""
     #: The widest text the value takes: the digits are laid out for it.
@@ -933,7 +930,7 @@ class _LabeledValueWindow(_LiveModuleWindow):
         super().__init__(
             source,
             size=self.DEFAULT_SIZE,
-            title=f"LFS Live - {self.LABEL or self.__class__.__name__}",
+            title=self.TITLE or f"LFS Live - {self.LABEL or self.__class__.__name__}",
             opacity=opacity,
         )
 

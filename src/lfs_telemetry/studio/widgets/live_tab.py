@@ -19,11 +19,9 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
@@ -67,9 +65,11 @@ from .live_modules import (
     GMeterWindow,
     PitLimiterWindow,
     RadarWindow,
+    RpmDialWindow,
     RpmWindow,
     SessionInfoWindow,
     SpeedDeltaBarWindow,
+    SpeedDialWindow,
     SpeedWindow,
     TrackMapWindow,
     TrackTrafficWindow,
@@ -81,7 +81,6 @@ from .live_modules._layout import clear_map_slot
 from .vr_placement import VrPlacementPanel
 
 _ModuleFactory = Callable[[LiveDataSource, float], _LiveModuleWindow]
-_ALERT_LAYERS = ("flags",)
 
 
 def _factory(cls: type[_LiveModuleWindow], **kw: Any) -> _ModuleFactory:
@@ -102,8 +101,10 @@ _MODULES: list[tuple[str, str, _ModuleFactory]] = [
     ("gap_behind", tr_noop("Gap behind"), _factory(GapBehindWindow)),
     # Car
     ("gear", tr_noop("Gear"), _factory(GearWindow)),
-    ("rpm", tr_noop("RPM bar"), _factory(RpmWindow)),
+    ("rpm", tr_noop("Shift lights"), _factory(RpmWindow)),
+    ("rpm_dial", tr_noop("Rev counter"), _factory(RpmDialWindow)),
     ("speed", tr_noop("Speed"), _factory(SpeedWindow)),
+    ("speed_dial", tr_noop("Speedometer"), _factory(SpeedDialWindow)),
     ("fuel_pct", tr_noop("Fuel %"), _factory(FuelPctWindow)),
     ("fuel_laps", tr_noop("Laps of fuel"), _factory(FuelLapsRemainingWindow)),
     ("grip", tr_noop("Grip"), _factory(TyreRiskWindow)),
@@ -119,7 +120,20 @@ _MODULES: list[tuple[str, str, _ModuleFactory]] = [
 # The headings of the list, and the modules under each.
 _GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     (tr_noop("Timing"), ("delta", "speed_delta", "session_info", "gap_ahead", "gap_behind")),
-    (tr_noop("Car"), ("gear", "rpm", "speed", "fuel_pct", "fuel_laps", "grip", "gmeter")),
+    (
+        tr_noop("Car"),
+        (
+            "gear",
+            "rpm",
+            "rpm_dial",
+            "speed",
+            "speed_dial",
+            "fuel_pct",
+            "fuel_laps",
+            "grip",
+            "gmeter",
+        ),
+    ),
     (tr_noop("Race"), ("flags", "pit_limiter", "radar", "track_traffic", "track_map")),
 )
 
@@ -131,16 +145,34 @@ _DESCRIPTIONS: dict[str, str] = {
     "gap_ahead": tr_noop("Seconds and metres to the car ahead of you in the standings"),
     "gap_behind": tr_noop("Seconds and metres to the car behind you in the standings"),
     "gear": tr_noop("The gear, as one big digit"),
-    "rpm": tr_noop("Engine speed and shift warnings relative to your redline"),
+    "rpm": tr_noop(
+        "Lamps light up one by one as the revs rise, as on the wheel of a single-seater. "
+        "The two orange ones at the end flash close to your redline: time to change up."
+    ),
+    "rpm_dial": tr_noop(
+        "Engine speed on a round dial with a needle, as in the car, and as a figure. "
+        "Red starts where the orange shift lights begin to flash."
+    ),
     "speed": tr_noop("Speed in km/h"),
+    "speed_dial": tr_noop(
+        "Speed in km/h on a round dial with a needle, as in the car, and as a figure"
+    ),
     "fuel_pct": tr_noop("Fuel left in the tank"),
-    "fuel_laps": tr_noop("Laps the fuel lasts and, in a race, the margin at the flag"),
-    "grip": tr_noop("Remaining grip at each wheel. The side lights identify the type of slip."),
+    "fuel_laps": tr_noop(
+        "Beside the pump, the laps the fuel lasts. In a race, beside the chequered flag, "
+        "the laps of fuel left over at the finish."
+    ),
+    "grip": tr_noop(
+        "Each tyre empties as it loses grip. It lights up with a sign when it locks, spins or slides."
+    ),
     "gmeter": tr_noop("Braking, acceleration and cornering, as a dot on a dial"),
-    "flags": tr_noop("Only active flags appear. The layer hides when the last flag clears."),
+    "flags": tr_noop(
+        "Two lamps, blue on the left and yellow on the right. Each one lights up while its flag is out."
+    ),
     "pit_limiter": tr_noop(
-        "Always shows the pit speed limit. In the pit lane or with the limiter on, "
-        "it also shows your speed and the difference."
+        "An orange lamp is lit while the limiter is on, and flashes while you are too fast. "
+        "The pit speed limit is always shown. In the pit lane or with the limiter on, "
+        "so are your speed and the difference."
     ),
     "radar": tr_noop(
         "360° view. A split yellow light means a car is close. A solid red bar means it is alongside."
@@ -163,7 +195,8 @@ _KEY_RADAR_RED = "overlay/radar/red_m"
 _KEY_RADAR_YELLOW = "overlay/radar/yellow_m"
 _KEY_RADAR_WHITE = "overlay/radar/white_m"
 _KEY_DELTA_SCALE = "overlay/delta/full_scale_ms"
-_KEY_RPM_REDLINE = "overlay/rpm/redline"
+_KEY_RPM_REDLINE = "overlay/rpm/redline"  # of the shift lights and of the rev counter
+_KEY_SPEED_SCALE = "overlay/speed_dial/full_scale_kmh"
 _KEY_G_SCALE = "overlay/gmeter/full_scale_g"
 _KEY_PREVIOUS_SELECTION = "overlay/previous_selection"
 
@@ -205,16 +238,6 @@ class LiveTab(QWidget):
         # per capture runner). It follows the runner's live file by
         # itself and only runs while a viewer needs the data.
         self._source = source if source is not None else shared_live_source(runner)
-        # A single subscription keeps watching for pit entry and flags
-        # even while all the enabled alert windows are hidden.
-        self._alerts: set[str] = set()
-        # A sample can be dragged like the real alert, but never belongs
-        # to the live window registry (also used by the VR mirror).
-        self._placement: _LiveModuleWindow | None = None
-        self._source.snapshot_changed.connect(self._sync_alerts)
-        app = QGuiApplication.instance()
-        if isinstance(app, QGuiApplication):
-            app.applicationStateChanged.connect(self._application_state_changed)
 
         self._widgets: dict[str, _LiveModuleWindow | None] = {
             mid: None for mid, _label, _f in _MODULES
@@ -297,6 +320,18 @@ class LiveTab(QWidget):
         rpm_box = QGroupBox(tr("RPM"), self)
         rpm_box.setLayout(rpm_form)
 
+        # ----- Speedometer --------------------------------------------
+        self._speed_scale = QSpinBox(self)
+        self._speed_scale.setRange(100, 500)
+        self._speed_scale.setSingleStep(50)
+        self._speed_scale.setSuffix(" km/h")
+        self._speed_scale.setValue(round(_stored_number(_KEY_SPEED_SCALE, 300)))
+        speed_form = QFormLayout()
+        speed_form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
+        speed_form.addRow(tr("Full scale:"), self._speed_scale)
+        speed_box = QGroupBox(tr("Speedometer"), self)
+        speed_box.setLayout(speed_form)
+
         # ----- G-meter ------------------------------------------------
         self._g_full_scale = QDoubleSpinBox(self)
         self._g_full_scale.setRange(0.5, 4.0)
@@ -345,6 +380,23 @@ class LiveTab(QWidget):
         session_form.addWidget(self._session_compact)
         session_box = QGroupBox(tr("Session info"), self)
         session_box.setLayout(session_form)
+
+        # ----- Track map ----------------------------------------------
+        self._map_line = QCheckBox(tr("Theoretical line"), self)
+        self._map_line.setToolTip(
+            tr(
+                "Draw a geometric estimate of the line through the circuit. It does not "
+                "account for the car or the driver. Zoom the map to see where it runs on "
+                "the road.",
+            ),
+        )
+        self._map_line.setChecked(
+            settings_bool(settings.value("overlay/track_map/theoretical_line"), False)
+        )
+        map_form = QVBoxLayout()
+        map_form.addWidget(self._map_line)
+        map_box = QGroupBox(tr("Track map"), self)
+        map_box.setLayout(map_form)
 
         # ----- Display compatibility ----------------------------------
         self._fullscreen_compat = QCheckBox(
@@ -432,11 +484,14 @@ class LiveTab(QWidget):
             "radar": radar_box,
             "delta": delta_box,
             "rpm": rpm_box,
+            "rpm_dial": rpm_box,  # one red line for the two
+            "speed_dial": speed_box,
             "gmeter": gmeter_box,
             "session_info": session_box,
             "pit_limiter": pit_box,
+            "track_map": map_box,
         }
-        for form in (radar_form, delta_form, rpm_form, gmeter_form, pit_form):
+        for form in (radar_form, delta_form, rpm_form, speed_form, gmeter_form, pit_form):
             form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.FieldsStayAtSizeHint)
             form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
             form.setFormAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
@@ -449,9 +504,11 @@ class LiveTab(QWidget):
         self._white_m.valueChanged.connect(self._apply_radar_config)
         self._delta_scale.valueChanged.connect(self._apply_delta_config)
         self._rpm_redline.valueChanged.connect(self._apply_rpm_config)
+        self._speed_scale.valueChanged.connect(self._apply_speed_scale)
         self._g_full_scale.valueChanged.connect(self._apply_g_config)
         self._pit_limit_kmh.valueChanged.connect(self._apply_pit_limiter_config)
         self._session_compact.toggled.connect(self._apply_session_overlay_mode)
+        self._map_line.toggled.connect(self._apply_map_line)
         self._fullscreen_compat.toggled.connect(
             self._apply_fullscreen_compat_mode,
         )
@@ -464,6 +521,7 @@ class LiveTab(QWidget):
             self._white_m,
             self._delta_scale,
             self._rpm_redline,
+            self._speed_scale,
             self._g_full_scale,
             self._pit_limit_kmh,
             *self._opacity_spins.values(),
@@ -471,6 +529,7 @@ class LiveTab(QWidget):
         for control in fields:
             control.valueChanged.connect(self._refresh_example)
         self._session_compact.toggled.connect(self._refresh_example)
+        self._map_line.toggled.connect(self._refresh_example)
         self._lock.toggled.connect(self._refresh_example)
 
         # Capture lifecycle, for the status line. Only while this page is
@@ -554,7 +613,6 @@ class LiveTab(QWidget):
                 color: @hit; font-weight: 600; }
             QPushButton:focus { border-color: @accent; }
             QCheckBox::indicator { width: 16px; height: 16px; }
-            QCheckBox::indicator:unchecked { border: 1px solid @line; border-radius: 4px; background: @panel; }
             QCheckBox::indicator:unchecked:hover { border-color: @accent; }
         """,
         )
@@ -581,7 +639,7 @@ class LiveTab(QWidget):
                 self._choices.addButton(button)
                 self._buttons[mid] = button
                 button.clicked.connect(lambda _on, m=mid: self._select_layer(m))
-                cb.clicked.connect(lambda on, m=mid: self._layer_clicked(m, on))
+                cb.clicked.connect(lambda _on, m=mid: self._select_layer(m))
                 grid.addWidget(cb, row, 0)
                 grid.addWidget(button, row, 1)
                 row += 1
@@ -625,9 +683,6 @@ class LiveTab(QWidget):
         self._vr_position_btn.clicked.connect(self._show_vr_position)
         example_header.addWidget(self._vr_position_btn)
         right.addLayout(example_header)
-        self._position_btn = QPushButton()
-        self._position_btn.clicked.connect(self._toggle_placement)
-        right.addWidget(self._position_btn, 0, Qt.AlignmentFlag.AlignLeft)
         self._preview = LayerPreview()
         right.addWidget(self._preview)
         self._legend = grip_legend()
@@ -636,7 +691,7 @@ class LiveTab(QWidget):
         right.addWidget(self._map_legend)
         for controls in self._common.values():
             right.addWidget(controls)
-        for box in self._specific.values():
+        for box in dict.fromkeys(self._specific.values()):
             right.addWidget(box)
         self._arrange = QLabel(
             tr(
@@ -663,7 +718,7 @@ class LiveTab(QWidget):
         intro = QHBoxLayout()
         intro.addWidget(self._instructions, 1)
         # A clickable desktop controller, separate from the click-through driving layers.
-        self.spectator_camera = QCheckBox(tr("Spectator camera"))
+        self.spectator_camera = QCheckBox(tr("Director"))
         self.spectator_camera.setToolTip(
             tr(
                 "Open the interactive camera panel over LFS. Join as a spectator with InSim enabled. No capture or browser is needed."
@@ -742,26 +797,10 @@ class LiveTab(QWidget):
         self._restore_selection_btn.setEnabled(
             self._previous_selection is not None and self._previous_selection != checked
         )
-        self._deselect_all_btn.setEnabled(
-            bool(n) or self._placement is not None or self.spectator_camera.isChecked()
-        )
-
-    def _layer_clicked(self, mid: str, enabled: bool) -> None:
-        """Offer immediate placement on an offline click, never on startup."""
-        self._select_layer(mid)
-        if (
-            enabled
-            and mid in _ALERT_LAYERS
-            and self._position_btn.isEnabled()
-            and self._source.is_stale
-            and not self._runner.status().get("running")
-        ):
-            self._toggle_placement()
+        self._deselect_all_btn.setEnabled(bool(n) or self.spectator_camera.isChecked())
 
     def _select_layer(self, mid: str) -> None:
         """Selecting a name must never toggle, move or start a live window."""
-        if mid != self._selected:
-            self._finish_placement()
         self._selected = mid
         button = self._buttons[mid] if mid else self._display_btn
         button.setChecked(True)
@@ -772,12 +811,10 @@ class LiveTab(QWidget):
         self._legend.setVisible(mid == "grip")
         self._map_legend.setVisible(mid == "track_map")
         self._vr_position_btn.setVisible(bool(mid))
-        self._position_btn.setVisible(mid in _ALERT_LAYERS)
-        self._update_position_button()
         for key, controls in self._common.items():
             controls.setVisible(key == mid)
-        for key, box in self._specific.items():
-            box.setVisible(key == mid)
+        for box in dict.fromkeys(self._specific.values()):
+            box.setVisible(box is self._specific.get(mid))
         for box in self._display_boxes:
             box.setVisible(not mid)
         self._details_scroll.verticalScrollBar().setValue(0)
@@ -799,65 +836,12 @@ class LiveTab(QWidget):
         finally:
             example.deleteLater()
 
-    def _update_position_button(self) -> None:
-        if self._selected not in _ALERT_LAYERS:
-            return
-        live = self._widgets[self._selected]
-        active = live is not None and live.isVisible()
-        locked = self._lock.isChecked()
-        self._position_btn.setEnabled(not locked and not active)
-        if locked:
-            text = tr("Unlock overlays to position")
-        elif active:
-            text = tr("Live alert on screen")
-        elif self._placement is not None:
-            text = tr("Finish positioning")
-        else:
-            text = tr("Position on screen")
-        self._position_btn.setText(text)
-
-    def _toggle_placement(self) -> None:
-        """Place one alert without changing its enabled state or waiting for LFS."""
-        if self._placement is not None:
-            self._finish_placement()
-            return
-        mid = self._selected
-        if mid not in _ALERT_LAYERS or not self._position_btn.isVisible():
-            return
-        live = self._ensure_module(mid)
-        if live is None or live.isVisible() or self._lock.isChecked():
-            return
-        factory = next(f for key, _label, f in _MODULES if key == mid)
-        self._placement = factory(ExampleSource(mid), self._opacity_spins[mid].value() / 100)
-        self._placement.setGeometry(live.geometry())
-        self._placement.show()
-        self._update_position_button()
-        self._update_count()
-
-    def _finish_placement(self) -> None:
-        sample = self._placement
-        if sample is None:
-            return
-        self._placement = None
-        live = self._widgets[sample.MODULE_ID]
-        if live is not None:
-            live.setGeometry(sample.geometry())
-        sample.close()
-        sample.deleteLater()
-        self._update_position_button()
-        self._update_count()
-
-    def _application_state_changed(self, state: Qt.ApplicationState) -> None:
-        if state != Qt.ApplicationState.ApplicationActive:
-            self._finish_placement()
-
     # ------------------------------------------------------------------
     # Toggle dispatch
     # ------------------------------------------------------------------
 
     def _set_all_modules(self, enabled: bool) -> None:
         """Keep the driver's choice when alternating between all and none."""
-        self._finish_placement()
         checked = self._checked_layers()
         if self._previous_selection is None or 0 < len(checked) < len(self._checkboxes):
             self._previous_selection = checked
@@ -872,7 +856,6 @@ class LiveTab(QWidget):
         previous = self._previous_selection
         if previous is None:
             return
-        self._finish_placement()
         self._previous_selection = None
         app_settings().remove(_KEY_PREVIOUS_SELECTION)
         for mid, cb in self._checkboxes.items():
@@ -1016,8 +999,6 @@ class LiveTab(QWidget):
         return "\n".join(lines)
 
     def _toggle_module(self, mid: str, on: bool) -> None:
-        if self._placement is not None and mid == self._placement.MODULE_ID:
-            self._finish_placement()
         self._update_count()
         # Ticked or not is remembered here, where the user decides it;
         # closing the application does not untick anything.
@@ -1027,39 +1008,7 @@ class LiveTab(QWidget):
         w = self._ensure_module(mid)
         if w is None:
             return
-        if mid in _ALERT_LAYERS:
-            if on:
-                self._alerts.add(mid)
-                self._source.add_viewer(self)
-                self._sync_alerts(self._source.snapshot)
-            else:
-                self._alerts.discard(mid)
-                w.hide()
-                if not self._alerts:
-                    self._source.remove_viewer(self)
-                self._update_position_button()
-        elif on:
-            w.show()
-        else:
-            w.hide()
-
-    def _sync_alerts(self, snap: dict[str, Any]) -> None:
-        """Only show active race alerts on the desktop and in the VR mirror."""
-        if not self._alerts:
-            return
-        if snap.get("insim_connected") is False or snap.get("capture_ended"):
-            snap = {}
-        for mid in self._alerts:
-            window = self._widgets.get(mid)
-            if window is None:
-                continue
-            show = any(FlagsWindow.raised_flags(snap))
-            if show != window.isVisible():
-                if show and self._placement is not None and mid == self._placement.MODULE_ID:
-                    self._finish_placement()
-                window.setVisible(show)
-                if mid == self._selected:
-                    self._update_position_button()
+        w.setVisible(on)
 
     def _ensure_module(self, mid: str) -> _LiveModuleWindow | None:
         """The window of module *mid*, created (hidden) on first use."""
@@ -1095,13 +1044,16 @@ class LiveTab(QWidget):
             w.set_thresholds(red_m=red, yellow_m=yellow, white_m=white)
         elif mid == "delta" and isinstance(w, DeltaBarWindow):
             w.set_full_scale_ms(self._delta_scale.value())
-        elif mid == "rpm" and isinstance(w, RpmWindow):
+        elif isinstance(w, RpmWindow | RpmDialWindow):
             w.set_rpm_redline(self._rpm_redline.value())
+        elif isinstance(w, SpeedDialWindow):
+            w.set_full_scale_kmh(self._speed_scale.value())
         elif mid == "gmeter" and isinstance(w, GMeterWindow):
             w.set_full_scale_g(self._g_full_scale.value())
         elif mid == "pit_limiter" and isinstance(w, PitLimiterWindow):
             w.set_limit_kmh(self._pit_limit_kmh.value())
         elif mid == "track_map" and isinstance(w, TrackMapWindow):
+            w.set_theoretical_line(self._map_line.isChecked())
             if not app_settings().contains("overlay/track_map/geometry"):
                 occupied = [
                     panel.geometry()
@@ -1123,8 +1075,6 @@ class LiveTab(QWidget):
         w = self._ensure_module(mid)
         if w is not None:
             w.reset_size()
-            if self._placement is not None and mid == self._placement.MODULE_ID:
-                self._placement.reset_size()
 
     def _on_session_compact_changed(self, compact: bool) -> None:
         self._session_compact.blockSignals(True)
@@ -1138,13 +1088,10 @@ class LiveTab(QWidget):
     # ------------------------------------------------------------------
 
     def _apply_lock(self, locked: bool) -> None:
-        if locked:
-            self._finish_placement()
         app_settings().setValue(KEY_LOCKED, bool(locked))
         for w in self._widgets.values():
             if w is not None:
                 w.set_locked(bool(locked))
-        self._update_position_button()
 
     def radar_config(self) -> tuple[float, float, float, float]:
         """Current range and proximity bands, even with no floating window."""
@@ -1176,9 +1123,16 @@ class LiveTab(QWidget):
 
     def _apply_rpm_config(self) -> None:
         app_settings().setValue(_KEY_RPM_REDLINE, int(self._rpm_redline.value()))
-        w = self._widgets.get("rpm")
-        if isinstance(w, RpmWindow):
-            w.set_rpm_redline(self._rpm_redline.value())
+        for mid in ("rpm", "rpm_dial"):
+            w = self._widgets.get(mid)
+            if isinstance(w, RpmWindow | RpmDialWindow):
+                w.set_rpm_redline(self._rpm_redline.value())
+
+    def _apply_speed_scale(self) -> None:
+        app_settings().setValue(_KEY_SPEED_SCALE, int(self._speed_scale.value()))
+        w = self._widgets.get("speed_dial")
+        if isinstance(w, SpeedDialWindow):
+            w.set_full_scale_kmh(self._speed_scale.value())
 
     def _apply_g_config(self) -> None:
         app_settings().setValue(_KEY_G_SCALE, float(self._g_full_scale.value()))
@@ -1198,6 +1152,12 @@ class LiveTab(QWidget):
                 float(self._pit_limit_kmh.value()),
             )
 
+    def _apply_map_line(self, on: bool) -> None:
+        app_settings().setValue("overlay/track_map/theoretical_line", bool(on))
+        w = self._widgets.get("track_map")
+        if isinstance(w, TrackMapWindow):
+            w.set_theoretical_line(bool(on))
+
     def _apply_session_overlay_mode(self, on: bool) -> None:
         app_settings().setValue("overlay/session_info/compact", bool(on))
         w = self._widgets.get("session_info")
@@ -1205,8 +1165,6 @@ class LiveTab(QWidget):
             w.set_compact_mode(bool(on))
 
     def _apply_module_opacity(self, mid: str, pct: int) -> None:
-        if self._placement is not None and mid == self._placement.MODULE_ID:
-            self._placement.set_opacity_pct(pct)
         w = self._widgets.get(mid)
         if w is not None:
             w.set_opacity_pct(pct)
@@ -1219,7 +1177,6 @@ class LiveTab(QWidget):
             )
 
     def _apply_fullscreen_compat_mode(self, on: bool) -> None:
-        self._finish_placement()
         app_settings().setValue("overlay/fullscreen_compat", bool(on))
         # Recreate instantiated modules so new window flags take effect.
         for mid, w in list(self._widgets.items()):
@@ -1245,7 +1202,6 @@ class LiveTab(QWidget):
         self._timer.start()
 
     def hideEvent(self, event) -> None:
-        self._finish_placement()
         self._timer.stop()
         super().hideEvent(event)
 
@@ -1255,13 +1211,10 @@ class LiveTab(QWidget):
             self._status.setText(tr("Spectate in LFS with InSim enabled and capture stopped."))
             return
         st = self._runner.status()
-        path_str = st.get("live_file") or ""
-        path = Path(path_str) if path_str else None
-        running = bool(st.get("running"))
-        if running and path is not None:
-            self._status.setText(tr("Capture running. Reading: {path}").format(path=path))
-        elif path is not None:
-            self._status.setText(tr("Capture stopped. Last file: {path}").format(path=path))
+        if st.get("running"):
+            self._status.setText(tr("Capture running: the layers show live data."))
+        elif st.get("live_file"):
+            self._status.setText(tr("Capture stopped: the layers keep the last data."))
         else:
             self._status.setText(
                 tr("Set up layers at any time. Press Capture above for live data.")
@@ -1278,14 +1231,10 @@ class LiveTab(QWidget):
         widget and never receives a close event of its own. Safe to call
         more than once.
         """
-        self._finish_placement()
         self.spectator_camera.setChecked(False)
         self._timer.stop()
         self._vr_status_timer.stop()
         self._vr_placement.set_mirroring(False)
-        if self._alerts:
-            self._alerts.clear()
-            self._source.remove_viewer(self)
         if self._vr_mirror is not None:
             self._vr_mirror.shutdown()
             self._vr_mirror = None

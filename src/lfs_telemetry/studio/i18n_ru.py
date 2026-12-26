@@ -134,6 +134,7 @@ RU: dict[str, str] = {
     "Recorded lap": "Записанный круг",
     "Theoretical line": "Теоретическая траектория",
     "Theoretical line unavailable for {track}.": "Для {track} нет теоретической траектории.",
+    "Draw a geometric estimate of the line through the circuit. It does not account for the car or the driver. Zoom the map to see where it runs on the road.": "Показывает геометрическую оценку траектории по трассе. Она не учитывает машину и пилота. Приблизьте карту, чтобы увидеть, где она проходит по полотну.",
     "Fit": "Вписать",
     "Show the entire track": "Показать всю трассу",
     (
@@ -234,6 +235,57 @@ RU: dict[str, str] = {
     "Open Workspace…": "Открыть рабочую папку…",
     "Open folder…": "Открыть папку…",
     "Lap folder": "Папка кругов",
+    "Lap folders": "Папки кругов",
+    "Lap folders…": "Папки кругов…",
+    "See the folders laps are saved in, create others and move laps between them.": (
+        "Показывает папки, в которых сохраняются круги. Можно создавать новые и перемещать между ними круги."
+    ),
+    "Laps are saved here, in folders by circuit, car and stint. Click to see the folders, move laps or choose another place.": (
+        "Круги сохраняются здесь, в папках по трассе, машине и стинту. Нажмите, чтобы увидеть папки, переместить круги или выбрать другое место."
+    ),
+    "Each lap is saved here as soon as it ends, in the folder of its circuit, its car and the start of its stint, for example:": (
+        "Каждый круг сохраняется здесь сразу после завершения, в папке своей трассы, машины и начала стинта. Например:"
+    ),
+    "Change…": "Изменить…",
+    "Folder": "Папка",
+    "New folder": "Новая папка",
+    "New folder…": "Новая папка…",
+    "Rename folder": "Переименовать папку",
+    "Rename…": "Переименовать…",
+    "Name of the folder:": "Имя папки:",
+    "A folder cannot have that name. These are not allowed:": (
+        "Папку нельзя так назвать. Недопустимые знаки:"
+    ),
+    "That name is already taken there.": "Это имя там уже занято.",
+    "Show its laps": "Показать её круги",
+    "Open in Explorer": "Открыть в Проводнике",
+    "Move to folder…": "Переместить в папку…",
+    "Show only its folder": "Показать только его папку",
+    "Open its folder": "Открыть его папку",
+    "Move the selected lap here": "Переместить сюда выбранный круг",
+    "Move the selected laps here": "Переместить сюда выбранные круги",
+    "Move the {n} selected laps here": "Переместить сюда выбранные круги: {n}",
+    "Select laps in the lap list first.": "Сначала выберите круги в списке.",
+    "Files moved: {n}.": "Перемещено файлов: {n}.",
+    "Files not moved: {n}. {why}": "Не перемещено файлов: {n}. {why}",
+    "Organise captures": "Упорядочить записи",
+    "Organise captures…": "Упорядочить записи…",
+    "Organise": "Упорядочить",
+    "Captures outside the folder of their circuit and car: {n}.": (
+        "Записи вне папки своей трассы и машины: {n}."
+    ),
+    "Folders without laps left by earlier versions: {n}.": (
+        "Папки без кругов, оставшиеся от прежних версий: {n}."
+    ),
+    "They will be removed.": "Они будут удалены.",
+    "Folder now": "Текущая папка",
+    "Goes to": "Куда",
+    "The marked captures go to the folder of their circuit, their car and the start of their stint. Files keep their names and none is replaced. Folders with a name of your own start unmarked.": (
+        "Отмеченные записи попадут в папку своей трассы, машины и начала стинта. Имена файлов сохраняются, ни один файл не заменяется. Папки, которые вы назвали сами, изначально не отмечены."
+    ),
+    "Captures that do not say their car or circuit, and stay: {n}.": (
+        "Записи без указания машины или трассы, которые останутся на месте: {n}."
+    ),
     "Find lap CSVs in this folder and its subfolders. New captures go here too.": (
         "Искать CSV-файлы кругов в этой папке и её подпапках. Новые записи сохраняются здесь же."
     ),
@@ -279,7 +331,6 @@ RU: dict[str, str] = {
     "Dark mode": "Тёмный режим",
     "Light mode": "Светлый режим",
     "Startup sound": "Звук при запуске",
-    "Button clicks": "Звук нажатия кнопок",
     "Custom image": "Своё изображение",
     "No image": "Без изображения",
     "Choose image…": "Выбрать изображение…",
@@ -676,7 +727,7 @@ RU: dict[str, str] = {
     "{gap} s to fastest": "{gap} с к лучшему",
     "Enable observer page": "Включить страницу наблюдателя",
     "Spectator": "Зритель",
-    "LFS camera": "Камера LFS",
+    "Director": "Режиссура",
     "LFS panel": "Панель LFS",
     "Tyres (F9)": "Шины (F9)",
     "Damage (F10)": "Повреждения (F10)",
@@ -695,9 +746,10 @@ RU: dict[str, str] = {
     "Driver behind": "Пилот сзади",
     "On camera": "В кадре",
     "Waiting for LFS": "Ожидание LFS",
-    "Open local controls": "Открыть управление на этом ПК",
+    "Click {button} within five minutes and the video connects by itself. In a page that is already open, enter the code in the {view} panel on Overview.": (
+        "Нажмите «{button}» в течение пяти минут, и видео подключится само. Если страница уже открыта, введите код на панели «{view}» во вкладке «Обзор»."
+    ),
     "Hide floating controls": "Скрыть плавающую панель",
-    "Key events": "Главные события",
     "Share over the Internet": "Поделиться через интернет",
     (
         "Share the link privately. You can authorize two browsers, one at a time. Each has "
@@ -752,9 +804,14 @@ RU: dict[str, str] = {
     "Choose cloudflared.exe": "Выберите cloudflared.exe",
     "Cloudflare connector (cloudflared.exe cloudflared-windows-amd64.exe)": "Коннектор Cloudflare (cloudflared.exe cloudflared-windows-amd64.exe)",
     "Get cloudflared": "Скачать cloudflared",
-    "Share timing, the map and comparisons. LFS camera access is off by default.": (
-        "Поделиться хронометражем, картой и сравнением пилотов. Доступ к камере LFS по "
-        "умолчанию отключён."
+    "Share timing, the map and driver tracking.": (
+        "Поделиться хронометражем, картой и карточками пилотов."
+    ),
+    "Only you direct the camera until you allow it.": (
+        "Камерой управляете только вы, пока не дадите разрешение."
+    ),
+    "The first device you authorize gets this permission as soon as LFS allows it. You can revoke it at any time.": (
+        "Первое устройство, которому вы откроете доступ, получит это право, как только позволит LFS. Его можно отозвать в любой момент."
     ),
     "Invite my engineer before driving": "Пригласить инженера до выезда",
     (
@@ -858,7 +915,6 @@ RU: dict[str, str] = {
         "Зрителю для хронометража достаточно InSim. В Windows команда «Наблюдатель → "
         "Запустить LFS для просмотра» включает его автоматически."
     ),
-    "When it happens": "При событии",
     "Fastest lap": "Быстрейший круг",
     "Pole": "Поул",
     "Ahead of personal best at the last split": "Опережает личный рекорд на последней отсечке",
@@ -941,6 +997,7 @@ RU: dict[str, str] = {
     "Forward 10 seconds": "Вперёд на 10 секунд",
     "Resume playback": "Продолжить воспроизведение",
     "Pause playback": "Приостановить воспроизведение",
+    "Slow motion": "Замедление",
     "Playback position": "Позиция воспроизведения",
     "Delayed": "С задержкой",
     "Playing earlier footage. Return to live to control the LFS camera.": (
@@ -949,9 +1006,16 @@ RU: dict[str, str] = {
     "Live": "В эфире",
     "Return to live": "Вернуться в эфир",
     "Replay the lead-up to this event for {driver}": "Посмотреть, что предшествовало этому событию у пилота {driver}",
-    "To navigate the replay, enable camera control in Studio and open local controls.": (
-        "Для перемотки повтора разрешите управление камерой в Studio и откройте управление "
-        "на этом ПК."
+    "Focus in LFS": "Показать в LFS",
+    "Permission needed": "Нужно разрешение",
+    "To direct from this PC, choose Spectator in Studio with capture stopped and click {button}.": (
+        "Чтобы вести режиссуру с этого ПК, остановите запись, выберите в Studio режим «Зритель» и нажмите «{button}»."
+    ),
+    "To direct from this device, tick {permission} in Studio, click {copy} and open that link here.": (
+        "Чтобы вести режиссуру с этого устройства, установите в Studio флажок «{permission}», нажмите «{copy}» и откройте ссылку здесь."
+    ),
+    "The host can let this device choose the driver and the camera from Studio.": (
+        "Ведущий может разрешить в Studio, чтобы пилота и камеру выбирали на этом устройстве."
     ),
     "Window sharing is unavailable. Try Chrome or Edge on the PC running LFS.": "Передача окна недоступна. Попробуйте Chrome или Edge на ПК с LFS.",
     "No window was shared.": "Передача окна не включена.",
@@ -965,7 +1029,6 @@ RU: dict[str, str] = {
     "Close camera panel": "Закрыть панель камеры",
     "Battle for P{pos}": "Борьба за P{pos}",
     "Pit lane": "Пит-лейн",
-    "Spectator camera": "Камера зрителя",
     "Allow camera control": "Разрешить управление камерой",
     "Allow next pit stop instructions (F12)": "Разрешить указания на следующий пит-стоп (F12)",
     "Let this engineer manage my pit stops (F12)": "Разрешить инженеру управлять моими пит-стопами (F12)",
@@ -978,36 +1041,27 @@ RU: dict[str, str] = {
     ),
     "Driver change": "Смена пилота",
     "Driver swap · Public timing": "Смена пилота · Общий хронометраж",
-    (
-        "Share this link only with your engineer. Anyone with the link can send "
-        "instructions to LFS for your next stop."
-    ): (
-        "Отправляйте эту ссылку только своему инженеру. Любой, у кого она есть, может "
-        "передавать в LFS указания на следующий пит-стоп."
+    "Tick this before you open the page to manage your next stop on this PC. Share the link only with your engineer. Anyone with the link can send instructions to LFS for your next stop.": (
+        "Установите флажок до открытия страницы, чтобы управлять следующим пит-стопом на этом ПК. Отправляйте ссылку только своему инженеру. Любой, у кого она есть, может передавать в LFS указания на следующий пит-стоп."
     ),
     "One device at a time. Changes go directly to LFS.": "Только одно устройство одновременно. Изменения передаются прямо в LFS.",
-    "Open pit controls": "Открыть управление пит-стопами",
     "Copy pit control link": "Скопировать ссылку управления пит-стопами",
     "Check the full tank capacity before converting percentages to litres.": "Перед пересчётом процентов в литры проверьте ёмкость полного бака.",
     "Full tank for {car}: {litres} L": "Полный бак {car}: {litres} л",
     "Copy control link": "Скопировать ссылку управления",
-    (
-        "This creates a separate control link. Share it only with someone you trust. Untick "
-        "to revoke it."
-    ): (
-        "Эта настройка создаёт отдельную ссылку для управления. Отправляйте её только тому, "
-        "кому доверяете. Снимите флажок, чтобы отозвать ссылку."
+    "Ticked when you open the page on this PC. To direct from another device, share the control link only with someone you trust. Untick to revoke both.": (
+        "Флажок ставится при открытии страницы на этом ПК. Чтобы вести режиссуру с другого устройства, отправьте ссылку управления только тому, кому доверяете. Снимите флажок, чтобы отозвать оба доступа."
     ),
     "To control the camera, enable the Observer page with capture stopped.": (
         "Чтобы управлять камерой, остановите запись и включите страницу наблюдателя."
     ),
-    ("Open local controls to direct the camera on this PC. Guests need separate permission."): (
-        "Откройте управление на этом ПК, чтобы переключать камеру. Гостям нужно отдельное "
-        "разрешение."
+    "Ticked when you open the page on this PC. Guests need separate permission.": (
+        "Флажок ставится при открытии страницы на этом ПК. Гостям нужно отдельное разрешение."
     ),
     "Cars": "Машины",
     "Object": "Объект",
     "Yellow flag": "Жёлтый флаг",
+    "Blue flag": "Синий флаг",
     "Spectate in LFS with InSim enabled and capture stopped.": "Перейдите в режим зрителя в LFS, включите InSim и остановите запись.",
     (
         "Open the interactive camera panel over LFS. Join as a spectator with InSim "
@@ -1080,17 +1134,10 @@ RU: dict[str, str] = {
     "On this computer, use {local}": "На этом компьютере откройте {local}",
     "Live timing · LFS Race Engineer": "Хронометраж · LFS Race Engineer",
     "Classification": "Результаты",
-    "Click to locate · Right-click for options": "Нажмите для поиска · Правая кнопка — меню",
-    "Mark as {side}": "Назначить {side}",
+    "Click to locate · Right-click to mark": "Нажмите, чтобы найти · Правая кнопка — отметить",
+    "Tap to locate · Hold to mark": "Коснитесь, чтобы найти · Удерживайте, чтобы отметить",
+    "Mark as {side}": "Отметить как {side}",
     "Clear {side}": "Снять {side}",
-    "On-track battles": "Борьба на трассе",
-    (
-        "Gap to the car ahead. Δ is the change between the last two shared timing points. "
-        "Negative means closing."
-    ): (
-        "Отставание от машины впереди. Δ — изменение между двумя последними общими "
-        "отсечками. Отрицательное значение означает сокращение разрыва."
-    ),
     "Improving laps": "С улучшением",
     ("Cumulative time at the latest split compared with the same point on the reference lap."): (
         "Время с начала круга до последней отсечки в сравнении с той же точкой эталонного круга."
@@ -1127,19 +1174,14 @@ RU: dict[str, str] = {
     "is no longer marked by a yellow flag": "больше не отмечен жёлтым флагом",
     "takes the chequered flag": "финиширует",
     "takes the chequered flag in P{pos}": "финиширует на P{pos}",
-    "Highlight driver {side} on the map and in the standings": "Выделить пилота {side} на карте и в таблице результатов",
     "Grid P{pos}": "На старте P{pos}",
-    "Compare {side} with the observed driver": "Сравнить {side} с наблюдаемым пилотом",
-    "Head to head": "Сравнение",
     "Overview": "Обзор",
     "Driver tracking": "Пилоты",
     "Engineer": "Инженер",
-    "Track one driver or compare up to four.": "Следите за одним пилотом или сравнивайте до четырёх.",
-    "Compact view": "Компактный вид",
-    "Choose up to four drivers from the lists or right-click a driver.": "Выберите до четырёх пилотов из списков или нажмите правой кнопкой на пилота.",
+    "Mark drivers on the map or in {view} to follow them here.": (
+        "Отметьте пилотов на карте или в разделе «{view}», чтобы следить за ними здесь."
+    ),
     "Map": "Карта",
-    "Gap to P{pos}": "Разрыв с P{pos}",
-    "Gap at {point}": "Разрыв на {point}",
     "Drive-through penalty": "Проезд по пит-лейну",
     "Stop-go penalty": "Стоп-энд-гоу",
     "Time penalty {time}": "Штраф ко времени {time}",
@@ -1167,7 +1209,6 @@ RU: dict[str, str] = {
     "Battery warning": "Индикатор аккумулятора",
     "Low fuel": "Мало топлива",
     "Full map": "Вся карта",
-    "Pit stops": "Пит-стопы",
     "Observed driver": "Наблюдаемый пилот",
     "Gap": "Отст.",
     "Interval": "Интервал",
@@ -1196,23 +1237,17 @@ RU: dict[str, str] = {
     "Session best": "Лучшее в сессии",
     "To session best {gap}": "К лучшему в сессии {gap}",
     "Finish ≈ {margin} laps": "На финише ≈ {margin} кр.",
-    "Δ s / lap": "Δ с/круг",
     "Performance": "Темп",
     "3-lap avg.": "Ср. 3 кр.",
     "Air now °C": "Воздух сейчас, °C",
     "Air °C · Δ at line": "Воздух, °C · Δ на линии",
     "Δ at line °C": "Δ на линии, °C",
-    "Lock-ups": "Блокировки",
-    "Rivals": "Соперники",
     "Strategy": "Стратегия",
     "Avg. / lap": "Ср. за круг",
     "Range": "Запас хода",
     "{change} vs ref.": "{change} к эталону",
     "Previous best": "Предыдущий рекорд",
-    "Best laps": "Лучшие круги",
-    "Gap to own best (s)": "К личному рекорду (с)",
     "Sectors (s)": "Секторы (с)",
-    "Δ S{n} vs best": "Δ S{n} к лучшему",
     "S{n}": "S{n}",
     "Current lap in bright text, previous lap dimmed": "Текущий круг выделен ярко, предыдущий приглушён",
     "This lap": "Этот круг",
@@ -1936,7 +1971,53 @@ RU: dict[str, str] = {
     ),
     "Crew Chief": "Crew Chief",
     "SimHub": "SimHub",
-    "Send a copy of OutSim to port {port}, where Crew Chief listens.": "Пересылать копию OutSim на порт {port}, который использует Crew Chief.",
+    "When a capture starts, open Crew Chief with LFS chosen and send it a copy of OutSim. If it is already open, it is left alone. While LFS runs on this PC, no port or cfg.txt change is needed.": "При запуске записи открывает Crew Chief с выбранной игрой LFS и отправляет ему копию OutSim. Если он уже открыт, ничего не меняется. Когда LFS работает на этом ПК, менять порты и cfg.txt не нужно.",
+    "Studio will open Crew Chief with LFS chosen when you start a capture. Save these settings and the Crew Chief tab appears: there you choose what it tells you and whether it starts talking by itself.": "Studio откроет Crew Chief с выбранной игрой LFS, когда вы запустите запись. Сохраните эти настройки, и появится вкладка Crew Chief: там вы выберете, о чём он сообщает и начинает ли говорить сам.",
+    "Start talking at once": "Говорить сразу после запуска",
+    "Open minimized": "Открывать свёрнутым",
+    "Cars alongside (spotter)": "Машины рядом (споттер)",
+    "Gaps to other cars": "Разрывы с другими машинами",
+    "Yellow flags": "Жёлтые флаги",
+    "Blue flags": "Синие флаги",
+    "Tyre temperatures": "Температура шин",
+    "Metric units": "Метрические единицы",
+    "Temperatures in Fahrenheit": "Температура по Фаренгейту",
+    "Messages with swear words": "Сообщения с бранными словами",
+    "Gap to the car ahead": "Разрыв с машиной впереди",
+    "Gap to the car behind": "Разрыв с машиной позади",
+    "Lap times in the race": "Время круга в гонке",
+    "Lap times in practice and qualifying": "Время круга на тренировке и в квалификации",
+    "Sector times in the race": "Время секторов в гонке",
+    "When you overtake": "Когда вы обгоняете",
+    "When you are overtaken": "Когда обгоняют вас",
+    "Encouragement": "Слова поддержки",
+    "The settings most used with LFS. Volume, voices, buttons and speech recognition are in the window of Crew Chief.": "Настройки, которые чаще всего нужны с LFS. Громкость, голоса, кнопки и распознавание речи — в окне Crew Chief.",
+    "Open Crew Chief": "Открыть Crew Chief",
+    "Otherwise it waits until you press the start button in its window.": "Иначе он ждёт, пока вы не нажмёте кнопку запуска в его окне.",
+    "When it opens": "При открытии",
+    "What it tells you": "О чём он сообщает",
+    "Units and language": "Единицы и лексика",
+    "Discard changes": "Отменить изменения",
+    "How often it talks": "Как часто он говорит",
+    "0 is never and 10 is as often as possible.": "0 — никогда, 10 — как можно чаще.",
+    "Saving…": "Сохранение…",
+    "Crew Chief is in the notification area, next to the Windows clock.": "Crew Chief находится в области уведомлений, рядом с часами Windows.",
+    "Opening Crew Chief…": "Crew Chief открывается…",
+    "Saved. Crew Chief is opening again.": "Сохранено. Crew Chief снова открывается.",
+    "Saved. Crew Chief will use the new settings when it opens.": "Сохранено. Crew Chief применит новые настройки при следующем открытии.",
+    "The settings were not saved. Close Crew Chief and try again.": "Настройки не сохранены. Закройте Crew Chief и попробуйте ещё раз.",
+    "Crew Chief could not be opened.": "Не удалось открыть Crew Chief.",
+    "Open Crew Chief once. It creates its settings the first time, and then they appear here.": "Откройте Crew Chief один раз. При первом запуске он создаёт свои настройки, и они появятся здесь.",
+    "The settings of Crew Chief cannot be read.": "Не удаётся прочитать настройки Crew Chief.",
+    "Crew Chief is closed. It opens when you start a capture.": "Crew Chief закрыт. Он откроется, когда вы запустите запись.",
+    "Crew Chief is open. The capture sends it a copy of OutSim.": "Crew Chief открыт. Он получает копию OutSim из текущей записи.",
+    "Crew Chief is open. It gets a copy of OutSim while a capture runs.": "Crew Chief открыт. Во время записи он получает копию OutSim.",
+    "Show its window": "Показать его окно",
+    "Save and restart Crew Chief": "Сохранить и перезапустить Crew Chief",
+    "Get Crew Chief": "Скачать Crew Chief",
+    "Choose CrewChiefV4.exe": "Выбрать CrewChiefV4.exe",
+    "Studio does not find Crew Chief on this PC. Download it or, if you already have it, choose its CrewChiefV4.exe.": "Studio не находит Crew Chief на этом ПК. Скачайте его или, если он уже есть, выберите его файл CrewChiefV4.exe.",
+    "Choose the local CrewChiefV4.exe file.": "Выберите локальный файл CrewChiefV4.exe.",
     (
         "Send a copy of OutSim to port {outsim} and of OutGauge to port {outgauge}, where "
         "SimHub listens. Do not let SimHub configure LFS: it would make LFS send to SimHub "
@@ -1984,16 +2065,8 @@ RU: dict[str, str] = {
     "LFS {version} speaks InSim {insim}; this program needs InSim {needed}": "LFS {version} использует InSim {insim}, приложению нужен InSim {needed}",
     "Looking for LFS…": "Поиск LFS…",
     "{n} samples": "Замеров: {n}",
-    (
-        "These settings apply to the next capture. You can start capture before leaving the"
-        " pits. Recording begins above 3 m/s (10.8 km/h). Studio saves each lap separately,"
-        " including partial laps at the start and end. Overlay-only mode saves no CSV "
-        "files."
-    ): (
-        "Настройки применятся при следующей записи. Её можно запустить до выезда из боксов."
-        " Запись данных начинается при скорости выше 3 м/с (10,8 км/ч). Studio сохраняет "
-        "круги отдельно, включая неполные круги в начале и конце. В режиме «Только оверлей»"
-        " CSV-файлы не создаются."
+    "These settings apply to the next capture. You can start capture before leaving the pits. Recording begins above 3 m/s (10.8 km/h). Studio saves each lap in its own file, including partial laps at the start and end, in the folder of its circuit, its car and its stint. Overlay-only mode saves no CSV files.": (
+        "Настройки применятся при следующей записи. Её можно запустить до выезда из боксов. Запись данных начинается при скорости выше 3 м/с (10,8 км/ч). Studio сохраняет каждый круг в отдельном файле, включая неполные круги в начале и конце, в папке его трассы, машины и стинта. В режиме «Только оверлей» CSV-файлы не создаются."
     ),
     (
         "TCP port for InSim. Save your changes, then open Configure LFS… to start LFS with "
@@ -2047,11 +2120,6 @@ RU: dict[str, str] = {
     ),
     "Show {layer}": "Показать {layer}",
     "Preview with sample data": "Предпросмотр на примере",
-    "Position on screen": "Расположить на экране",
-    "Finish positioning": "Завершить размещение",
-    "Unlock overlays to position": "Разблокировать оверлеи для перемещения",
-    "Live alert on screen": "Текущее оповещение на экране",
-    "SAMPLE": "ПРИМЕР",
     "Background opacity": "Непрозрачность фона",
     "Show the Studio circuit image": "Показать изображение трассы из Studio",
     "Hide the Studio circuit image": "Скрыть изображение трассы из Studio",
@@ -2100,7 +2168,9 @@ RU: dict[str, str] = {
     "Partial data": "Неполные данные",
     "No other cars on track": "Других машин на трассе нет",
     "Speed delta": "Разница скоростей",
-    "RPM bar": "Шкала оборотов",
+    "Shift lights": "Индикатор переключения",
+    "Rev counter": "Тахометр",
+    "Speedometer": "Спидометр",
     "Fuel %": "Топливо %",
     "Laps of fuel": "Запас топлива в кругах",
     "Grip": "Зацеп",
@@ -2111,20 +2181,16 @@ RU: dict[str, str] = {
     "Seconds and metres to the car ahead of you in the standings": "Секунды и метры до машины на позицию выше",
     "Seconds and metres to the car behind you in the standings": "Секунды и метры до машины на позицию ниже",
     "The gear, as one big digit": "Передача одной крупной цифрой",
-    "Engine speed and shift warnings relative to your redline": "Обороты двигателя и подсказки для переключения относительно красной зоны",
+    "Lamps light up one by one as the revs rise, as on the wheel of a single-seater. The two orange ones at the end flash close to your redline: time to change up.": "Лампы загораются одна за другой с ростом оборотов, как на руле формульной машины. Две оранжевые в конце мигают вблизи красной зоны: пора переключаться вверх.",
+    "Engine speed on a round dial with a needle, as in the car, and as a figure. Red starts where the orange shift lights begin to flash.": "Обороты двигателя на круглой шкале со стрелкой, как в машине, и цифрами. Красная зона начинается там, где начинают мигать оранжевые лампы индикатора переключения.",
     "Speed in km/h": "Скорость в км/ч",
+    "Speed in km/h on a round dial with a needle, as in the car, and as a figure": "Скорость в км/ч на круглой шкале со стрелкой, как в машине, и цифрами",
     "Fuel left in the tank": "Остаток топлива в баке",
-    "Laps the fuel lasts and, in a race, the margin at the flag": "На сколько кругов хватит топлива и каков запас на финише гонки",
-    "Remaining grip at each wheel. The side lights identify the type of slip.": "Запас сцепления на каждом колесе. Боковые индикаторы показывают тип скольжения.",
+    "Beside the pump, the laps the fuel lasts. In a race, beside the chequered flag, the laps of fuel left over at the finish.": "Рядом с колонкой — на сколько кругов хватит топлива. В гонке рядом с клетчатым флагом — сколько кругов топлива останется на финише.",
+    "Each tyre empties as it loses grip. It lights up with a sign when it locks, spins or slides.": "Каждая шина пустеет по мере потери сцепления. При блокировке, пробуксовке или скольжении она загорается со своим значком.",
     "Braking, acceleration and cornering, as a dot on a dial": "Торможение, разгон и прохождение поворотов в виде точки на шкале",
-    "Only active flags appear. The layer hides when the last flag clears.": "Видны только активные флаги. При снятии последнего флага слой скрывается.",
-    (
-        "Always shows the pit speed limit. In the pit lane or with the limiter on, "
-        "it also shows your speed and the difference."
-    ): (
-        "Всегда показывает ограничение скорости на пит-лейне. На пит-лейне или при "
-        "включённом ограничителе также показывает вашу скорость и разницу."
-    ),
+    "Two lamps, blue on the left and yellow on the right. Each one lights up while its flag is out.": "Две контрольные лампы: синяя слева, жёлтая справа. Каждая горит, пока действует её флаг.",
+    "An orange lamp is lit while the limiter is on, and flashes while you are too fast. The pit speed limit is always shown. In the pit lane or with the limiter on, so are your speed and the difference.": "Оранжевая лампа горит при включённом ограничителе и мигает, пока вы едете слишком быстро. Ограничение скорости на пит-лейне показано всегда, а на пит-лейне или при включённом ограничителе — ещё ваша скорость и разница.",
     (
         "360° view. A split yellow light means a car is close. A solid red bar means it is "
         "alongside."
@@ -2206,11 +2272,10 @@ RU: dict[str, str] = {
     "Width": "Ширина",
     (
         "Drag the marker to position the layer. Distance runs from the eyes to the panel "
-        "centre. Only visible layers appear in the headset. Alerts appear when triggered."
+        "centre. Only visible layers appear in the headset."
     ): (
         "Перетаскивайте метку, чтобы расположить слой. Расстояние измеряется от глаз до "
-        "центра панели. В шлеме появляются только видимые слои. Оповещения видны при "
-        "срабатывании."
+        "центра панели. В шлеме появляются только видимые слои."
     ),
     "Anchor here (3 s)": "Закрепить здесь (3 с)",
     "Cancel · {n} s": "Отменить · {n} с",
@@ -2239,13 +2304,12 @@ RU: dict[str, str] = {
     "LFS scene detected — overlays will composite over your VR view.": "Обнаружена сцена LFS. Оверлеи появятся поверх изображения в VR.",
     "Scene app: ": "Приложение сцены: ",
     "No VR scene focused — start LFS in VR mode to see overlays in your headset.": "Нет активной сцены VR. Чтобы увидеть оверлеи в шлеме, запустите LFS в режиме VR.",
-    "Capture running. Reading: {path}": "Идёт запись. Чтение: {path}",
-    "Capture stopped. Last file: {path}": "Запись остановлена. Последний файл: {path}",
+    "Capture running: the layers show live data.": "Идёт запись: слои показывают текущие данные.",
+    "Capture stopped: the layers keep the last data.": (
+        "Запись остановлена: слои сохраняют последние данные."
+    ),
     "Set up layers at any time. Press Capture above for live data.": "Слои можно настроить в любой момент. Для получения данных нажмите «Запись» вверху.",
     "NO DATA": "НЕТ ДАННЫХ",
-    "FUEL": "ТОПЛИВО",
-    "RANGE (LAPS)": "ЗАПАС (КР.)",
-    "AT FINISH": "НА ФИНИШЕ",
     "SPEED": "СКОРОСТЬ",
     "SPEED DELTA": "Δ СКОРОСТИ",
     "AHEAD": "ВПЕРЕДИ",
@@ -2306,7 +2370,6 @@ RU: dict[str, str] = {
     "past the limit": "за пределом",
     "far past the limit": "далеко за пределом",
     "Layers": "Слои",
-    "Video on other tabs": "Видео на других вкладках",
     "Enlarge": "Увеличить",
     "Back": "Назад",
     "Full screen": "На весь экран",
@@ -2315,12 +2378,6 @@ RU: dict[str, str] = {
     "Show all timing columns": "Показать все столбцы хронометража",
     "Fit timing columns to the panel": "Уместить столбцы хронометража на панели",
     "The browser could not switch full screen mode.": "Браузер не смог переключить полноэкранный режим.",
-    "Style": "Стиль",
-    "Video tint": "Тонировка видео",
-    "Period monitor": "Монитор эпохи",
-    "Modern": "Современный",
-    "Vintage": "Винтаж",
-    "1990s": "1990-е",
     "LFS audio": "Звук LFS",
     "No audio": "Без звука",
     "Audio interrupted": "Звук прерван",
@@ -2457,7 +2514,7 @@ RU: dict[str, str] = {
     "Session leaderboard": "Результаты сессии",
     "Pos": "Поз.",
     "Driver": "Пилот",
-    "Last": "Последний",
+    "Last": "Посл.",
     "Best": "Лучший",
     "practice": "тренировка",
     "weather {value}": "погода {value}",

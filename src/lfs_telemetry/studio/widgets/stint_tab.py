@@ -76,7 +76,7 @@ from ._format import (
 from ._info_button import InfoButton
 from ._session_help import session_help
 from ._tiles import TileRow
-from ._type import display_family, tabular_font
+from ._type import tabular_font
 
 LOG = logging.getLogger(__name__)
 
@@ -514,7 +514,7 @@ class _Chart(QWidget):
         self._reading = QLabel(self)
         theme.set_style(
             self._reading,
-            f"color:@ink; font-size:10pt; font-weight:600; font-family:'{display_family()}';",
+            "color:@ink; font-size:10pt; font-weight:600; font-family:'@digits';",
         )
         self._reading.setTextFormat(Qt.TextFormat.RichText)
         self._reading.setWordWrap(True)
@@ -816,7 +816,8 @@ class StintTab(QWidget):
             text = _fmt_gap(delta / 1000) if delta else "0.000"
             return (
                 f"{html.escape(label)}&nbsp; "
-                f'<span style="font-family:{display_family()}; font-weight:600; color:{colour}">'
+                f"<span style=\"font-family:'{theme.current_skin().digits}'; "
+                f'font-weight:600; color:{colour}">'
                 f"{text}&nbsp;s</span>"
             )
 

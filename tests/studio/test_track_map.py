@@ -8,6 +8,7 @@ import sys
 from copy import deepcopy
 from dataclasses import replace
 
+import numpy as np
 import pytest
 
 pytest.importorskip("PySide6")
@@ -42,6 +43,7 @@ from lfs_telemetry.studio.widgets.live_modules.track_map import (
     _gate,
     _pit_badges,
     _projection,
+    _theoretical_line,
 )
 from lfs_telemetry.telemetry.map_markers import map_podium, map_splits
 from lfs_telemetry.telemetry.map_pits import map_pit_paths
@@ -89,7 +91,7 @@ def test_observer_and_overlay_agree_for_the_same_capture(panel, mode):
         for r in web:
             marker = by_pos[r["pos"]]
             # The page draws the podium from the place. Its relative colour stays in the data.
-            assert marker.arrow == (map_podium(r["pos"]) or r["arrow"])
+            assert marker.arrow == ((not r["me"] and map_podium(r["pos"])) or r["arrow"])
             assert marker.own == r["me"]
         assert [by_pos[pos].arrow for pos in (1, 2, 3)] == ["gold", "silver", "bronze"]
     else:
@@ -576,8 +578,8 @@ def test_open_road_has_no_shortcut_and_legacy_outline_still_draws(panel, monkeyp
         _circuit.cache_clear()
 
 
-@pytest.mark.parametrize(("place", "role"), [(1, "gold"), (2, "silver"), (3, "bronze")])
-def test_the_podium_of_a_race_replaces_even_the_colour_of_the_observed_car(panel, place, role):
+@pytest.mark.parametrize("place", [1, 2, 3])
+def test_the_observed_car_stays_green_on_the_podium_of_a_race(panel, place):
     win, source, example = panel
     for row in example["standings"]:
         row["view"] = row["pos"] == place
@@ -585,21 +587,22 @@ def test_the_podium_of_a_race_replaces_even_the_colour_of_the_observed_car(panel
     source.feed(deepcopy(example))
     view = win._build_view()
     cars = {car.position: car for car in view.cars}
-    assert [cars[pos].arrow for pos in (1, 2, 3)] == ["gold", "silver", "bronze"]
-    # The colour says the place. The car is still the observed one: drawn on top, and followed.
+    # The other two keep the colour of their place, never the one the driver leaves free.
+    podium = {1: "gold", 2: "silver", 3: "bronze", place: "own"}
+    assert {pos: cars[pos].arrow for pos in (1, 2, 3)} == podium
     mine = cars[place]
-    assert mine.own and mine.arrow == role and mine.priority == 3
+    assert mine.own and mine.priority == 3
     assert [car.own for car in view.cars].count(True) == 1 and view.cars[0] is mine
     image = win.render_to_image()
     dpr = image.devicePixelRatio()
-    assert image.pixelColor(round(mine.x * dpr), round(mine.y * dpr)) == MAP_ARROW_COLORS[role]
+    assert image.pixelColor(round(mine.x * dpr), round(mine.y * dpr)) == MAP_ARROW_COLORS["own"]
     # Everyone off the podium is behind the driver here.
     assert {cars[pos].arrow for pos in range(4, 13)} == {"behind"}
     win.zoom(8)
     close = win._build_view()
     row = next(r for r in example["standings"] if r["view"])
     assert close.frame[1:] == pytest.approx((row["x"], row["y"]))
-    assert _own(close).arrow == role
+    assert _own(close).arrow == "own"
 
     # Outside a race the order is a ranking of best laps: no podium on the driver's map.
     win.fit_circuit()
@@ -930,3 +933,80 @@ def test_each_zoom_button_says_what_it_does(panel):
     finally:
         QToolTip.showText = original
     assert shown == [tr("Change the map zoom"), tr("Zoom out"), tr("Zoom in"), tr("Full map")]
+
+
+def _guide_pixels(win) -> int:
+    """How much of the map, under its caption, wears the colour of the theoretical line."""
+    image = win.render_to_image().convertToFormat(QImage.Format.Format_RGB32)
+    rows = np.frombuffer(image.constBits(), dtype=np.uint8).reshape(image.height(), -1, 4)
+    top = int(win._area().top() * image.devicePixelRatio())
+    blue, green, red = (rows[top:, : image.width(), i].astype(int) for i in range(3))
+    # A light cyan that no arrow, timing line or road surface comes near.
+    return int(((red < 170) & (green > 180) & (blue > 200)).sum())
+
+
+def test_the_theoretical_line_is_on_the_road_only_when_asked_for(panel):
+    win, source, example = panel
+    win.resize(488, 456)
+    source.feed(example)
+    plain = win.render_to_image()
+    road = win._road.cacheKey()
+    assert not win._guide and _guide_pixels(win) == 0
+
+    previous = win.content_revision
+    win.set_theoretical_line(True)
+    assert win.content_revision != previous
+    whole = win.render_to_image()
+    # Drawn once with the road, under the timing lines and the arrows.
+    assert whole != plain and win._road.cacheKey() != road
+    road = win._road.cacheKey()
+    win.set_theoretical_line(True)
+    assert win.render_to_image() == whole and win._road.cacheKey() == road
+
+    # Up close the line shows where it runs inside the road.
+    win.set_adjusting(True)
+    _wheel(win, 9)
+    assert win._build_view().frame is not None
+    close = _guide_pixels(win)
+    assert close > 300
+    win.set_theoretical_line(False)
+    assert _guide_pixels(win) == 0
+    win.fit_circuit()
+    assert win.render_to_image() == plain
+
+
+@pytest.mark.parametrize("track", ["BL1", "BL1R", "AS5", "KY3", "RO1"])
+def test_the_theoretical_line_stays_inside_the_road_it_is_drawn_on(track):
+    circuit, line = _circuit(track), _theoretical_line(track)
+    assert circuit is not None and line is not None
+    points = [line.elementAt(i) for i in range(line.elementCount())]
+    assert len(points) > 300
+    assert all(circuit.path.contains(QPointF(point.x, point.y)) for point in points)
+    # A closed circuit: the line ends where it began.
+    assert (points[0].x, points[0].y) == (points[-1].x, points[-1].y)
+
+
+@pytest.mark.parametrize("track", ["AU1", "LA1", "ZZ9"])
+def test_an_open_area_or_an_unknown_track_has_no_theoretical_line(panel, track):
+    """Autocross, a car park and a track without a table: there is no line to follow."""
+    win, source, example = panel
+    assert _theoretical_line(track) is None
+    win.set_theoretical_line(True)
+    source.feed({**example, "track": track})
+    assert _guide_pixels(win) == 0
+
+
+def test_the_choice_of_the_line_comes_back_and_the_samples_do_not_read_it(panel):
+    win, source, _example = panel
+    assert not win._guide
+    win._settings().setValue(win._settings_key("theoretical_line"), True)
+    again = TrackMapWindow(source)
+    sample = TrackMapWindow(ExampleSource("track_map"))
+    try:
+        assert again._guide
+        # The sample of the layer picker shows what its check box says, not the saved value.
+        assert not sample._guide
+        sample.set_theoretical_line(True)
+        assert sample._guide
+    finally:
+        dispose(again, sample)

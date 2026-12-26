@@ -39,7 +39,9 @@ LFS analysieren.
    dieses Builds. Stimmen die Werte nicht überein, brich ab und
    lade die Datei erneut herunter.
 3. Installiere für dein Benutzerkonto oder für alle Benutzer. Für die zweite
-   Option brauchst du Administratorrechte. Du kannst eine Desktopverknüpfung
+   Option brauchst du Administratorrechte. Installierst du nur für dein
+   Konto, wähle auch den Ordner für deine Runden. Das Installationsprogramm
+   zeigt, wie sie darin geordnet werden. Du kannst eine Desktopverknüpfung
    anlegen und Studio als Anwendung zum Öffnen von CSV-Dateien anbieten.
 4. Öffne *LFS Race Engineer* über das Startmenü oder die Desktopverknüpfung.
    Für bestehende Runden gehe direkt zu [Runden auswählen](#4-runden-auswählen-und-eine-referenz-festlegen).
@@ -164,6 +166,7 @@ den in der Leiste gewählten Arbeitsbereich.
 | **Analyse** | Prüfe Rundenzeiten in **Übersicht**, **Sektoren** und **Stint**. Vergleiche den Grip unter **Reifen** und die Fahrereingaben unter **Bremsen** und **Motor**. Untersuche die Reaktion des Fahrzeugs unter **Federung**, **Dämpfer** und **Fahrbalance**. Bei der Rückkehr öffnet sich das zuletzt verwendete Thema. |
 | **Overlay** | Wähle die Anzeigen über dem Spiel und passe jede Ebene an. |
 | **Beobachter** | Verfolge einen Fahrer und teile die Live-Sitzung im Browser. |
+| **Crew Chief** | Wähle, was Crew Chief dir sagt und wie oft. Der Tab erscheint, wenn du [Aufnahmen mit ihm teilst](#93-aufnahmeeinstellungen). |
 | **Telemetriekanäle** | Wähle einzelne Signale und erstelle eigene Diagramme. Der linke Bereich **Kanäle** bezieht sich auf das aktive Diagramm. |
 
 **Streckenkarte** und **Höhenprofil** teilen sich den rechten Bereich. Am
@@ -172,10 +175,11 @@ um es anderswo anzudocken oder frei zu platzieren. Unter **Ansicht** öffnest
 du geschlossene Fenster wie das **Aufnahmeprotokoll** erneut.
 **Ansicht → Anordnung zurücksetzen** stellt die Standardpositionen wieder her.
 
-Die Statusleiste zeigt den aktuellen Ordner, den Ladefortschritt und die
-Cursorposition in Metern oder Sekunden. Das Infosymbol neben einer
-Kennzahl erklärt ihre Bedeutung. Die Kanaldefinitionen findest du unter
-**Hilfe → Kanalübersicht…**.
+Die Statusleiste zeigt den Ladefortschritt, die Cursorposition in Metern
+oder Sekunden und rechts deinen Arbeitsbereich. Klicke darauf, um
+[seine Ordner](#44-runden-in-ordnern-ablegen) zu sehen. Das Infosymbol neben
+einer Kennzahl erklärt ihre Bedeutung. Die Kanaldefinitionen findest du
+unter **Hilfe → Kanalübersicht…**.
 
 ### Was die Anwendung speichert
 
@@ -228,12 +232,13 @@ Wähle unter **Aufnahmen** die Schaltfläche **Ordner öffnen…** oder drücke
 durchsucht auch die Unterordner. Prüfe den Pfad neben der Schaltfläche.
 Beim Ordnerwechsel werden Filter und bisherige Auswahl gelöscht.
 
-Neue Aufnahmen kommen in denselben Ordner, den *Arbeitsbereich*. Die
+Neue Aufnahmen kommen in denselben Ordner, den *Arbeitsbereich*. Studio
+[legt die Runden darin in Ordnern ab](#44-runden-in-ordnern-ablegen). Die
 Vorgabe ist `Documents\LFS Race Engineer`. Wähle einen beschreibbaren
 Speicherort außerhalb des Spielordners. Mit **Anheften** bleibt die Liste
 geöffnet. Schließe das angeheftete Fenster mit ×, um wieder die schwebende
-Liste zu verwenden. Diese schließt sich mit einem zweiten Klick, einem
-Klick außerhalb oder <kbd>Esc</kbd>. Sie schließt sich auch, wenn du den
+Liste zu verwenden. Diese schließt sich mit einem zweiten Klick, einem Klick
+außerhalb oder <kbd>Esc</kbd>. Sie schließt sich auch, wenn du den
 Mauszeiger wegbewegst, sofern du nicht gerade suchst.
 
 ### 4.2. Eine Runde oder einen Stint auswählen
@@ -247,9 +252,11 @@ Mauszeiger wegbewegst, sofern du nicht gerade suchst.
 | **Runde (s)** | Von LFS gemeldete Rundenzeit oder ersatzweise die in der Datei gemessene Zeit. Bei Sitzungen leer |
 | **Distanz (m)** | Zurückgelegte Strecke |
 | **Größe (KB)** | Dateigröße |
+| **Ordner** | Ordner im Arbeitsbereich. Leer, wenn die Datei direkt darin liegt |
 
-1. Filtere nach Dateiname, Fahrzeug oder Strecke. Klicke zum Sortieren auf
-   die Spaltenüberschriften. Die Auswahlreihenfolge bleibt dabei erhalten.
+1. Filtere nach Dateiname, Fahrzeug, Strecke oder Ordner. Klicke zum
+   Sortieren auf die Spaltenüberschriften. Die Auswahlreihenfolge bleibt
+   dabei erhalten.
 2. Klicke auf eine Zeile, um nur diese Datei zu analysieren. Setze Häkchen
    neben weiteren Runden, um sie einzeln hinzuzufügen. Entferne das Häkchen
    zum Abwählen. Strg und Umschalt sind optional.
@@ -292,6 +299,40 @@ der Referenz ein Häkchen, wenn sie auf diesen Seiten erscheinen soll.
 Mit einer Sitzungsdatei untersuchst du die ganze Ausfahrt. Verwende für
 Mittelwerte, Trends und theoretische Bestzeit einzelne vollständige fliegende
 Runden. Sitzungsdateien, Teilrunden und stehende Starts zählen dafür nicht.
+
+### 4.4. Runden in Ordnern ablegen
+
+Studio speichert jede Runde, sobald sie endet, im Ordner ihrer Strecke,
+ihres Fahrzeugs und des Stintbeginns. Die Runden eines Stints mit dem XFG
+auf Blackwood GP kommen zum Beispiel nach `BL1\XFG\2026-12-26 10-15-30`. Ein
+Stint beginnt mit der Aufnahme und erneut, wenn die Sitzung neu startet oder
+Fahrzeug oder Strecke wechseln.
+
+Klicke auf den Arbeitsbereich in der Statusleiste, auf das Ordnersymbol
+neben dem Pfad in **Aufnahmen** oder auf **Datei → Rundenordner…**, um die
+Ordner und die Zahl ihrer Aufnahmen zu sehen. Wähle einen aus und verwende
+die Schaltflächen rechts.
+
+- Mit **Neuer Ordner…** und **Umbenennen…** legst du eigene Ordner an, zum
+  Beispiel einen für eine Liga.
+- **Gewählte Runden hierher verschieben** bringt die in der Liste angehakten
+  Runden in diesen Ordner. **Rückgängig** bringt sie zurück. Du kannst auch
+  mit der rechten Maustaste auf eine Runde klicken und
+  **In einen Ordner verschieben…** wählen.
+- **Runden anzeigen** lässt in der Liste nur die Runden dieses Ordners.
+  Lösche den Filter, um wieder alle zu sehen.
+- **Im Explorer öffnen** öffnet den Ordner in Windows, um Dateien zu
+  kopieren oder zu löschen.
+- **Ändern…** wählt einen anderen Arbeitsbereich. Vorhandene Runden bleiben,
+  wo sie sind.
+- **Aufnahmen ordnen…** bringt Aufnahmen früherer Versionen in den Ordner
+  ihrer Strecke und ihres Fahrzeugs. Du siehst zuerst, was wohin kommt, und
+  vor deiner Bestätigung wird nichts verschoben. Ordner, die du selbst
+  benannt hast, sind anfangs nicht markiert.
+
+Beim Verschieben ersetzt Studio nie eine Datei. Auswahl und feste Referenz
+folgen den hier verschobenen Runden. Verschiebst du sie im Explorer, wähle
+sie neu aus.
 
 [Zurück zum Inhalt](#inhalt)
 
@@ -837,12 +878,12 @@ der Anzahl der Messwerte an.
    hat. Prüfe die neuen Dateien unter **Aufnahmen**. Lies eine eventuelle
    Fehlermeldung vor dem nächsten Start.
 
-Die Schaltfläche wechselt zu **■ STOPP**, sobald der Prozess läuft.
-Die Aufzeichnung der Messwerte beginnt oberhalb von 3 m/s (10,8 km/h).
-Eine Außenkamera kann OutSim unterbrechen, obwohl OutGauge weiterläuft.
-Für vollständige Messwerte benötigt Studio beide. Im reinen Overlay-Modus
-bleiben die Aufnahmezähler verborgen. Studio verwendet im Arbeitsbereich
-`_overlay\live.json` wieder und erstellt weder Sitzungsordner noch CSV-Dateien.
+Die Schaltfläche wechselt zu **■ STOPP**, sobald der Prozess läuft. Die
+Aufzeichnung der Messwerte beginnt oberhalb von 3 m/s (10,8 km/h). Eine
+Außenkamera kann OutSim unterbrechen, obwohl OutGauge weiterläuft. Für
+vollständige Messwerte benötigt Studio beide. Im reinen Overlay-Modus
+bleiben die Aufnahmezähler verborgen und im Arbeitsbereich wird nichts
+gespeichert.
 
 ### 9.2. Verbindungsanzeige
 
@@ -883,19 +924,46 @@ unterstützt die Weiterleitung.
 
 | Feld | Funktion |
 | --- | --- |
-| **Crew Chief** | sendet eine Kopie von OutSim an Port 30000, auf dem Crew Chief lauscht |
+| **Crew Chief** | öffnet beim Start einer Aufnahme Crew Chief mit ausgewähltem LFS und sendet ihm eine Kopie von OutSim |
 | **SimHub** | sendet eine Kopie von OutSim an Port 63393 und eine von OutGauge an Port 63392, auf denen SimHub lauscht |
 | **OutSim auch senden an:**, **OutGauge auch senden an:** | ein Port (`4445`) oder für einen anderen Rechner ein Host mit Port (`192.168.1.20:30000`), mehrere Ziele durch Kommas getrennt |
 
-Crew Chief verwendet normalerweise den Standardport von OutSim. Bei einem
-Portkonflikt durch die Freigabe schlägt Studio einen freien Port vor,
-beginnend bei 30002 für OutSim oder 30003 für OutGauge. Speichere die
-Einstellungen. Wiederhole bei geschlossenem LFS Abschnitt 2.1 mit den neuen
-Werten. Eine neue Zeile könnte etwa `OutSim Port 30002` lauten.
+Crew Chief ist ein eigenständiges Programm mit eigenem Installationsprogramm.
+Aktiviere sein Kästchen und starte eine Aufnahme: Studio öffnet es mit
+ausgewähltem LFS. Findet Studio es auf diesem PC nicht, lädt **Crew Chief
+herunterladen** das Installationsprogramm von
+[thecrewchief.org](https://thecrewchief.org/), und mit **CrewChiefV4.exe
+wählen** gibst du eine schon vorhandene Kopie an. Läuft LFS auf diesem PC,
+bleibt `cfg.txt` unverändert, denn Aufnahme und Crew Chief teilen sich den
+Port 30000. Ein bereits geöffnetes Crew Chief lässt Studio, wie es ist.
+
+Braucht ein anderes Programm einen Port der Aufnahme oder läuft LFS auf einem
+anderen PC, schlägt Studio einen freien Port vor, beginnend bei 30002 für
+OutSim oder 30003 für OutGauge. Speichere die Einstellungen. Wiederhole bei
+geschlossenem LFS Abschnitt 2.1 mit den neuen Werten. Eine neue Zeile könnte
+etwa `OutSim Port 30002` lauten.
 
 Lass die automatische LFS-Konfiguration von SimHub bei dieser Einrichtung
 ausgeschaltet. Prüfe vor der Fahrt die Ziele. Weitergeleitete Datenströme
 enthalten deine Live-Telemetrie.
+
+#### Auswählen, was Crew Chief dir sagt
+
+Ist das Kästchen aktiviert und das Programm installiert, erscheint **Crew
+Chief** neben **Beobachter**. Dort wählst du, ob es sofort spricht, was es dir
+sagt, wie oft und in welchen Einheiten. Lautstärke, Stimmen, Tasten und
+Spracherkennung findest du in seinem eigenen Fenster: **Crew Chief öffnen**
+startet das Programm und **Fenster anzeigen** holt es nach vorn.
+
+Crew Chief liest seine Einstellungen beim Öffnen. Ist es geschlossen, legt
+**Speichern** sie für das nächste Mal bereit. Ist es geöffnet, heißt die
+Schaltfläche **Speichern und Crew Chief neu starten**, denn Studio muss es
+schließen und wieder öffnen. Vermeide das mitten im Rennen.
+
+Studio ändert nur, was du auswählst, und zwar in dem Profil, das Crew Chief
+verwendet. Eine Ausnahme gibt es: Crew Chief führt eine Liste der angebotenen
+Spiele, und bei einer Neuinstallation fehlt LFS darin. Studio trägt es deshalb
+ein, bevor es das Programm öffnet.
 
 ### 9.4. Aufnahmeprotokoll
 
@@ -906,13 +974,12 @@ schreibt auch [Diagnoseprotokolle](#16-dateien-und-sicherungen).
 
 ### 9.5. Dateien und Wiederherstellung
 
-Jede Aufnahme erstellt im Arbeitsbereich einen Unterordner mit Basisdateiname,
-Datum und Uhrzeit. Ist der Name vergeben, hängt Studio eine Nummer wie
-`_2` an, damit beide Aufnahmen erhalten bleiben. Der Ordner enthält eine
-CSV-Datei pro Runde. Die Fahrt liegt damit nur einmal auf der Festplatte.
-Bricht die Aufnahme ab, bleibt die laufende Runde als Teilrunde erhalten.
-Aufnahmen früherer Versionen enthalten zusätzlich eine Sitzungsdatei mit der
-gesamten Fahrt.
+Studio speichert eine CSV-Datei pro Runde im Arbeitsbereich, im
+[Ordner ihrer Strecke, ihres Fahrzeugs und ihres Stints](#44-runden-in-ordnern-ablegen).
+Die Datei erscheint am Ende der Runde. Bricht die Aufnahme ab, bleibt die
+laufende Runde als Teilrunde erhalten. Wurde auch Studio geschlossen,
+erscheint diese Runde bei der nächsten Aufnahme. Aufnahmen früherer
+Versionen enthalten zusätzlich eine Sitzungsdatei mit der gesamten Fahrt.
 
 - Einzeldateien enthalten Fahrzeug, Strecke und Rundennummer im Namen.
   Runde 00 reicht vom Aufnahmestart bis zur ersten Überquerung der Ziellinie.
@@ -937,19 +1004,18 @@ Aktiviere InSim in LFS erneut und prüfe, ob wieder Messwerte hinzukommen.
 Wähle unter **Overlay**, welche Fenster über LFS erscheinen. Du kannst
 die Bedienelemente vor der Fahrt ausprobieren.
 
-Als Zuschauer aktivierst du **Zuschauerkamera**, um die
-[LFS-Kamera zu steuern](#109-zuschauerkamera). Dieses eigene Desktopfenster
-funktioniert ohne Aufnahme. Die folgenden Schritte betreffen die 17 Ebenen
+Als Zuschauer aktivierst du **Regie**, um die
+[LFS-Kamera zu steuern](#109-regie). Dieses eigene Desktopfenster
+funktioniert ohne Aufnahme. Die folgenden Schritte betreffen die 19 Ebenen
 für die Fahrt.
 
 1. Wähle unter **Ebenen** einen Namen, um die Beschreibung zu lesen und
    Einstellungen in der **Vorschau mit Beispieldaten** auszuprobieren.
    Die Namensauswahl lässt das Live-Fenster unverändert.
-2. Setze das Häkchen, um eine Ebene anzuzeigen. Bei gesetztem Häkchen
-   zählt **Flaggen** auch ohne aktive Flagge. **Alle auswählen** aktiviert alle
-   17 Ebenen für die Fahrt. **Alle abwählen** blendet die Fenster aus. Mit
-   **Auswahl wiederherstellen** bekommst du deine bisherige Auswahl auch
-   nach einem Neustart von Studio zurück.
+2. Setze das Häkchen, um eine Ebene anzuzeigen. **Alle auswählen**
+   aktiviert alle 19 Ebenen für die Fahrt. **Alle abwählen** blendet die
+   Fenster aus. Mit **Auswahl wiederherstellen** bekommst du deine bisherige
+   Auswahl auch nach einem Neustart von Studio zurück.
 3. Drücke oben **● AUFNEHMEN** für Live-Daten. Um ohne gespeicherte Runden
    zu fahren, aktiviere zuvor **Nur Overlay (keine CSV-Aufnahme)**
    unter **Aufnahmeeinstellungen…**.
@@ -958,7 +1024,7 @@ Probiere im Training zunächst **Deltabalken** und **Grip** aus. Im Rennen
 kannst du **Radar**, **Flaggen** und **Reichweite in Runden** ergänzen.
 Studio merkt sich aktivierte Ebenen, Position, Größe und Deckkraft.
 
-### 10.1. Die 17 Ebenen
+### 10.1. Die 19 Ebenen
 
 **Zeitnahme**
 
@@ -991,28 +1057,30 @@ unter Umständen nur die Entfernung.
 | Ebene | Anzeige |
 | --- | --- |
 | **Gang** | Vorwärtsgänge weiß, Leerlauf (`N`) hellblau und Rückwärtsgang (`R`) gelb. |
-| **Drehzahlbalken** | Drehzahl und Balken mit Markierungen alle 1000 U/min. Ab 84 % der eingestellten Drehzahlgrenze erscheint ein Pfeil auf gelbem Grund, ab 95 % erscheinen zwei Pfeile auf rotem Grund. |
+| **Schaltlichter** | Fünfzehn Lichter in einer Reihe wie am Lenkrad eines Formelwagens, darunter die Drehzahl. Sie gehen ab 60 % der eingestellten Drehzahlgrenze nacheinander an: fünf grüne, fünf rote und fünf blaue, die blauen ab 84 %. Ab 95 % blinken am Ende zwei orangefarbene: Zeit zum Hochschalten. An der Drehzahlgrenze werden alle fünfzehn blau. |
+| **Drehzahlmesser** | Rundinstrument mit Zeiger, beziffert in Tausend U/min, darunter der genaue Wert. Gelb und Rot beginnen bei 84 % und 95 % der eingestellten Drehzahlgrenze, dort, wo die blauen und die orangefarbenen **Schaltlichter** angehen. |
 | **Geschwindigkeit** | Geschwindigkeit in km/h. Für ein stehendes Fahrzeug kann `0` ein gültiger Messwert sein. |
-| **Kraftstoff %** | Tankstand mit Viertelmarkierungen. Gelb unter 15 % und rot unter 5 %. |
-| **Reichweite in Runden** | Reichweite beim jüngsten Verbrauch. Bei verfügbarer Zielprognose richtet sich die Warnfarbe nach der Reserve im Ziel. In der Boxengasse verschwindet die Reserve. |
-| **Grip** | Vier Prozentwerte in der Mitte und drei Leuchten außen an jedem Rad. Abschnitt 10.5 erklärt Farben und Symbole. |
+| **Tachometer** | Rundinstrument mit Zeiger in km/h, darunter der genaue Wert. Jenseits des Skalenendes bleibt der Zeiger dort stehen und die Zahl steigt weiter. |
+| **Kraftstoff %** | Tankstand neben einer Zapfsäule, darunter ein Streifen mit Viertelmarkierungen. Gelb unter 15 % und rot unter 5 %. |
+| **Reichweite in Runden** | Neben der Zapfsäule die Reichweite beim jüngsten Verbrauch. Bei verfügbarer Zielprognose steht darunter neben einer Zielflagge die Reserve im Ziel. Ihre Farbe ist die Warnung. In der Boxengasse verschwindet die Reserve. |
+| **Grip** | Die vier Reifen von oben, jeder an seinem Platz am Auto. Ein Reifen leert sich, wenn er Grip verliert, und leuchtet ganz mit einem Symbol auf, wenn er blockiert, durchdreht oder rutscht. Abschnitt 10.5 erklärt Farben und Symbole. |
 | **G-Messer** | Der Punkt kombiniert Längs- und Querbeschleunigung. Jeder Ring markiert ein halbes g. Unter 0,5 g ist der Punkt grün, ab 0,5 g gelb und ab 1 g orange. Am Rand zeigt die Zahl weiterhin den Gesamtwert. |
 
 **Rennen**
 
 | Ebene | Anzeige |
 | --- | --- |
-| **Flaggen** | Die blaue Flagge des beobachteten Fahrers erscheint links. Rechts erscheint Gelb, wenn LFS ein langsames oder stehendes Fahrzeug meldet. Beide können gleichzeitig erscheinen. Nach der letzten Flagge verschwindet die Ebene. |
-| **Boxenlimiter** | Bleibt sichtbar, solange das Häkchen gesetzt ist. Auf der Strecke siehst du bei ausgeschaltetem Limiter nur **BOXENLIMITER AUS** und das eingestellte Tempolimit der Boxengasse. In der Boxengasse oder bei aktivem Limiter zeigt das Fenster auch dein Tempo und die Differenz zum Limit an und warnt bei zu hohem Tempo. Die Seitenleuchten blinken bei aktivem Limiter. |
+| **Flaggen** | Zwei Kontrollleuchten, die an ihrem Platz bleiben, solange das Häkchen gesetzt ist. Links leuchtet Blau bei blauer Flagge für den beobachteten Fahrer. Rechts leuchtet Gelb, wenn LFS ein langsames oder stehendes Fahrzeug meldet. Beide können gleichzeitig leuchten. |
+| **Boxenlimiter** | Bleibt sichtbar, solange das Häkchen gesetzt ist. Eine orangefarbene Kontrollleuchte leuchtet bei aktivem Limiter und blinkt, bis du auf das Limit abgebremst hast. Auf der Strecke siehst du bei ausgeschaltetem Limiter nur **BOXENLIMITER AUS** und das eingestellte Tempolimit der Boxengasse. In der Boxengasse oder bei aktivem Limiter zeigt das Fenster auch dein Tempo und die Differenz zum Limit an und warnt bei zu hohem Tempo. |
 | **Radar** | 360°-Ansicht naher Fahrzeuge. Dein hellblaues Fahrzeug zeigt nach oben. Front und Fenster zeigen die Ausrichtung der Gegner. |
 | **Verkehr** | Deine hellblaue Zeile bleibt in der Mitte. Darüber erscheinen bis zu drei Fahrzeuge vor dir, darunter bis zu drei hinter dir. Die nächsten stehen direkt über und unter deiner Zeile. Links stehen Meter entlang der Strecke, im Rennen rechts die Position. |
 | **Streckenkarte** | Verfolge auf einer erkannten Strecke das gesamte Feld anhand der InSim-Positionen. Jeder Pfeil zeigt in die Richtung der Fahrzeugfront. Bei einer richtungslosen Markierung fehlt die Ausrichtung. |
 
-Wenn die Differenz angezeigt wird, ist die Anzeige bei mindestens
+Wenn die Differenz angezeigt wird, ist die Zahl bei mindestens
 1 km/h unter dem Limit grün und bei mehr als 1 km/h darüber rot.
 Dazwischen ist sie gelb. Halte das tatsächliche Limit auch bei gelber
-Anzeige ein. Bei Signalverlust verschwinden die **Flaggen** und die
-übrigen Fenster werden abgedunkelt, auch in VR.
+Zahl ein. Bei Signalverlust erlöschen die Leuchten der Ebene **Flaggen**
+und alle Fenster werden abgedunkelt, auch in VR.
 
 ### 10.2. Fenster platzieren
 
@@ -1023,25 +1091,22 @@ Anzeige ein. Bei Signalverlust verschwinden die **Flaggen** und die
   bereits gespeicherte Positionen und Größen.
 - Ziehe ein Fenster zum Verschieben oder seine untere rechte Ecke zum
   Ändern der Größe. Die Inhalte passen sich an.
-- Entsperre das Overlay und verschiebe **Boxenlimiter** direkt wie die
-  anderen festen Fenster. Nur **Flaggen** verwendet ein Beispiel zum
-  Platzieren. Setze das Häkchen vor der Aufnahme, um das Beispiel auf dem
-  Desktop zu öffnen. Alternativ wählst du die Ebene ohne Häkchen und klickst
-  auf *Auf dem Bildschirm platzieren*. Verschiebe das Beispiel oder ändere
-  seine Größe. Klicke dann auf *Platzierung beenden*. Studio speichert die
-  Anordnung. Ein Ebenenwechsel, das Verlassen von Studio oder der Eingang
-  einer Flagge beendet die Platzierung ebenfalls. In VR erscheint kein
-  Beispiel. Lass das Häkchen für Live-Warnungen gesetzt.
+- Du kannst jede Ebene schon vor der Aufnahme platzieren, auch **Flaggen**.
+  Entsperre das Overlay und ziehe das Fenster an seinen Platz. Bis Daten
+  eintreffen, ist es abgedunkelt und zeigt **KEINE DATEN**.
 - Aktiviere unten in **Overlay** die Option **Overlays sperren (Klicks erreichen das Spiel)**,
   damit Klicks LFS erreichen. Entferne das Häkchen, um die Fenster zu
   verschieben oder ihre Größe zu ändern. Die Tastatur steuert weiter LFS.
 
-Bleiben Daten für etwa 1,5 s aus, dunkeln weiter sichtbare Fenster ab und
-zeigen **KEINE DATEN**. Prüfe, ob die Aufnahme läuft und LFS Telemetrie sendet.
+Bleiben Daten für etwa 1,5 s aus, dunkeln die Fenster ab und zeigen
+**KEINE DATEN**. Prüfe, ob die Aufnahme läuft und LFS Telemetrie sendet.
 
-Große Anzeigen verwenden die mitgelieferte Schrift Oxanium. Beschriftungen,
-Einheiten, Zeiten und Tabellen verwenden Segoe UI. Fehlt Oxanium, nutzen
-auch große Anzeigen Segoe UI.
+Die Fenster verwenden Buchstaben, die für diese Anwendung im Stil der
+LFS-Anzeigen während der Fahrt gezeichnet wurden. Deine drei Rundenzeiten
+in **Sitzungsinfo**, die Sekunden der Abstandsebenen, die Reichweite in
+Runden und die Werte der beiden Rundinstrumente erscheinen in den Ziffern
+einer Stoppuhr. Zeichen, die in diesen Schriften fehlen, etwa chinesische,
+erscheinen in einer Systemschrift.
 
 ### 10.3. Eine Ebene anpassen
 
@@ -1054,7 +1119,8 @@ die ursprüngliche Größe wieder her.
 | Ebene | Einstellung | Vorgabe und Einstellbereich |
 | --- | --- | --- |
 | **Deltabalken** | **Skalenendwert (±)** | 2000 ms je Seite. Einstellbar von 200 bis 10 000 ms. |
-| **Drehzahlbalken** | **Drehzahlgrenze** | 8000 U/min. Einstellbar von 2000 bis 20 000 U/min. Bestimmt Balkenende und Schalthinweise. |
+| **Schaltlichter**, **Drehzahlmesser** | **Drehzahlgrenze** | 8000 U/min. Einstellbar von 2000 bis 20 000 U/min. Gilt für beide Ebenen. Bestimmt, wo die Lichter angehen und blinken, wo die Skala des Rundinstruments endet und wo Gelb und Rot beginnen. |
+| **Tachometer** | **Skalenendwert** | 300 km/h. Einstellbar von 100 bis 500 km/h. Der letzte Wert auf dem Rundinstrument. |
 | **G-Messer** | **Skalenendwert** | 2 g am Rand. Einstellbar von 0,5 bis 4 g. |
 | **Boxenlimiter** | **Tempolimit** | 80 km/h. Einstellbar von 20 bis 200 km/h. Stelle das Limit der Sitzung ein. Die Einstellung ändert nur die Anzeige. |
 | **Radar** | **Skalierung** | 30 m. Einstellbar von 5 bis 200 m. |
@@ -1074,28 +1140,29 @@ betrifft das VR-Headset nicht.
 
 ### 10.5. Grip an jedem Rad ablesen
 
-Oben stehen die Vorderräder (`FL` und `FR`), unten die Hinterräder (`RL`
-und `RR`). Links und rechts entsprechen den Fahrzeugseiten. Der Prozentwert
-schätzt, wie viel der Reifenaufstandsfläche noch auf der Straße haftet.
-Grundlage ist der von LFS als rutschend gemeldete Anteil. Die Zahl ist
-zur besseren Lesbarkeit geglättet. Ein Reifen kann `0 %` anzeigen und
-weiter beträchtliche Kraft übertragen. Ein Strich deutet auf einen fehlenden
-Messwert oder ein entlastetes Rad hin.
+Die vier Reifen sind von oben zu sehen, jeder an seinem Platz am Auto. Oben
+stehen die Vorderräder (`FL` und `FR`), unten die Hinterräder (`RL` und
+`RR`). Links und rechts entsprechen den Fahrzeugseiten. Ein Reifen ist so
+voll wie der Anteil seiner Aufstandsfläche, der noch auf der Straße haftet.
+Grundlage ist der von LFS als rutschend gemeldete Anteil. Der Füllstand ist
+zur besseren Lesbarkeit geglättet. Auch ein leerer Reifen kann noch
+beträchtliche Kraft übertragen.
 
-Die Farbe jedes Rads folgt dem angezeigten Prozentwert. Bei 31–100 %
-ist sie grün, bei 16–30 % gelb, bei 1–15 % orange und bei 0 % rot.
-Die äußeren Leuchten melden Radereignisse unabhängig davon. Bei kurzem
-Blockieren kann das Schloss leuchten, während die Zahl noch grün ist.
+Die Farbe folgt dem Füllstand. Bei 31–100 % ist sie grün, bei 16–30 % gelb,
+bei 1–15 % orange und bei 0 % rot. Ein grauer, leerer Reifen ist entlastet
+oder hat keinen Messwert. Wenn ein Reifen blockiert, durchdreht oder
+rutscht, leuchtet er ganz in der Farbe seines Symbols.
 
-| Position | Symbol und Farbe | Bedeutung |
-| --- | --- | --- |
-| Oben | Pinkes Vorhängeschloss | Blockieren. Das Rad dreht sich für die Fahrzeuggeschwindigkeit zu langsam. |
-| Mitte | Weißer Kreispfeil | Durchdrehen. Das Rad dreht sich zu schnell. |
-| Unten | Türkiser Doppelpfeil | Seitliches Rutschen. Das Rad bewegt sich quer zu seiner Ausrichtung. |
+| Symbol und Farbe | Bedeutung |
+| --- | --- |
+| Vorhängeschloss auf Dunkelrot | Blockieren. Das Rad dreht sich für die Fahrzeuggeschwindigkeit zu langsam. |
+| Kreispfeil auf Weiß | Durchdrehen. Das Rad dreht sich zu schnell. |
+| Doppelpfeil auf Hellblau | Seitliches Rutschen. Das Rad bewegt sich quer zu seiner Ausrichtung. |
 
-Mehrere Leuchten können gleichzeitig aufleuchten. Sie bleiben einige
-Zehntelsekunden an, damit kurze Ereignisse besser erkennbar sind. Gelb
-allein kann in einer gut gefahrenen Kurve normal sein. Siehst du den Hinweis
+Treffen mehrere Ereignisse zusammen, teilen sich die Symbole den Reifen. Sie
+leuchten mindestens eine halbe Sekunde, damit kurze Ereignisse besser
+erkennbar sind, und der Rand behält die Farbe des Füllstands. Gelb allein
+kann in einer gut gefahrenen Kurve normal sein. Siehst du den Hinweis
 **keine Radtelemetrie**, prüfe die OutSim-Einstellungen in Abschnitt 2.
 
 ### 10.6. Kraftstoffreserve im Ziel schätzen
@@ -1107,13 +1174,13 @@ Messwerten. Runden mit Nachtanken, sprunghaften Tankstandsänderungen oder
 fehlenden Werten entfallen. Bei alleiniger Reichweitenanzeige warnt Gelb
 unter zwei Runden, Rot unter einer Runde.
 
-In Rennen mit fester Rundenzahl schätzt **IM ZIEL** den Überschuss oder
-Fehlbetrag bei diesem Verbrauch. Grundlage ist der Tankstand bei der
-letzten Zieldurchfahrt. Die Reserve kann also trotz sinkender Reichweite
-gleich bleiben. `+0.9` bedeutet fast eine Runde Reserve. Null bis knapp
-eine halbe Runde erscheint gelb, ein Fehlbetrag wie `−0.4` rot. Die Reserve
-verschwindet, sobald du eine Runde zurückliegst, im Ziel bist oder
-zuverlässige Daten fehlen.
+In Rennen mit fester Rundenzahl schätzt die Zahl neben der Zielflagge den
+Überschuss oder Fehlbetrag bei diesem Verbrauch. Grundlage ist der
+Tankstand bei der letzten Zieldurchfahrt. Die Reserve kann also trotz
+sinkender Reichweite gleich bleiben. `+0.9` bedeutet fast eine Runde
+Reserve. Null bis knapp eine halbe Runde erscheint gelb, ein Fehlbetrag
+wie `−0.4` rot. Die Reserve verschwindet, sobald du eine Runde
+zurückliegst, im Ziel bist oder zuverlässige Daten fehlen.
 
 ### 10.7. Direkte Gegner und Verkehr unterscheiden
 
@@ -1162,6 +1229,12 @@ Bis dahin bleiben die Schaltflächen sichtbar. Danach ändern weder das
 Mausrad noch ein versehentlicher Klick etwas. Studio merkt sich den Zoom.
 Solange die Overlays gesperrt sind, reagiert die Ebene nicht auf die Maus.
 
+Um die theoretische Linie auf der Fahrbahn zu sehen, wähle **Streckenkarte**
+in der Liste der Ebenen und aktiviere **Theoretische Linie**. Es ist dieselbe
+geometrische Schätzung wie auf der Karte der Analyse. Sie berücksichtigt weder
+das Fahrzeug noch den Fahrer. Die vergrößerte Karte zeigt, wo sie auf der
+Fahrbahn verläuft.
+
 Alle Karten verwenden kurze Querstriche über die Fahrbahn ohne Text
 daneben. Die Ziellinie ist weiß. Ein weißer Pfeil daneben zeigt die
 Fahrtrichtung. Alle Zwischenzeiten sind hellgrau markiert. Auf den beiden
@@ -1172,8 +1245,8 @@ abweichen. Die Sektorzeiten kommen direkt von LFS.
 
 Im Overlay bleibt die Strecke fest stehen, während sich die Pfeile drehen.
 Bei fehlender Ausrichtung erscheint ein Quadrat. Die Pfeile sind für alle
-Fahrzeuge gleich groß. Außerhalb des Podiums ist das beobachtete Fahrzeug
-leuchtend grün. Ein **P** markiert Fahrzeuge in der Boxengasse. Eine schnellere Zeit
+Fahrzeuge gleich groß. Das beobachtete Fahrzeug ist immer leuchtend grün.
+Ein **P** markiert Fahrzeuge in der Boxengasse. Eine schnellere Zeit
 ändert die Kartenfarben nicht. Aktiviere die separate Ebene **Flaggen**
 für blaue und gelbe Flaggen.
 
@@ -1192,8 +1265,8 @@ vollen Runde Abstand. Die Farben unterscheiden sich auch in der Helligkeit
 und bleiben so bei Rot-Grün-Schwäche unterscheidbar.
 
 Im Rennen sind die ersten drei Plätze stattdessen gold, silber und bronze,
-unabhängig vom Rundenabstand. Das gilt auch für dein eigenes Auto: Auf dem
-Podium trägt es die Farbe seines Platzes.
+unabhängig vom Rundenabstand. Dein eigenes Auto ist die Ausnahme: Es bleibt
+auch auf dem Podium grün.
 
 Die letzte Zeile hat Vorrang. Fahren zwei Fahrzeuge in derselben Runde
 eine Sekunde nacheinander über die Linie, beträgt ihr Abstand auch dann
@@ -1207,12 +1280,12 @@ erkannte Strecke und InSim-Positionen. Fehlt der Streckenumriss, kann der
 [Beobachter](#122-die-sitzung-verfolgen) die relativen Fahrzeugpositionen
 weiter auf leerem Hintergrund anzeigen.
 
-### 10.9. Zuschauerkamera
+### 10.9. Regie
 
 Tritt auf demselben PC wie Studio als Zuschauer einer laufenden LFS-Sitzung
 bei oder öffne in LFS eine Mehrspieler-Wiederholung (`.mpr`).
 [Aktiviere lokales InSim](#22-insim-in-lfs) (`127.0.0.1`), stoppe eine
-laufende Aufnahme und aktiviere unter **Overlay** die **Zuschauerkamera**.
+laufende Aufnahme und aktiviere unter **Overlay** die Option **Regie**.
 Studio verbindet sich direkt mit LFS, ohne Spieldateien zu lesen oder einen
 Browser zu öffnen. Ziehe das Fenster an der Überschrift. Es bleibt auch bei
 gesperrten Fahrebenen anklickbar.
@@ -1246,14 +1319,14 @@ gesperrten Fahrebenen anklickbar.
   letzten Zwischenzeit unter seiner persönlichen Bestzeit liegt. Im
   Qualifying wird diese Zwischenzeit auch mit dem Tempo der vorläufigen
   Pole-Runde verglichen.
-- **Auto** startet beim Öffnen der Zuschauerkamera oder beim Freigeben
-  des Zuschauervideos aus Studio. Die Zeitnahme allein ändert die Ansicht
-  nicht. Die Automatik behält deine Ansicht bei und passt die Dauer jeder
+- **Auto** startet beim Öffnen dieses Fensters oder beim Freigeben des
+  Zuschauervideos aus Studio. Die Zeitnahme allein ändert die Ansicht nicht.
+  Die Automatik behält deine Ansicht bei und passt die Dauer jeder
   Einstellung dem Geschehen an. Sie bevorzugt Start und Zieleinlauf, enge
   Gruppen und Fahrer, die aufholen. Nach einem Überholmanöver kann die
   Kamera noch kurz beim selben Fahrer bleiben. Im Training folgt sie Fahrern
-  auf Kurs zur persönlichen Bestzeit. Im Qualifying bevorzugt sie Runden
-  mit Aussicht auf die Pole, vor allem im letzten Sektor. Schwere Kollisionen
+  auf Kurs zur persönlichen Bestzeit. Im Qualifying bevorzugt sie Runden mit
+  Aussicht auf die Pole, vor allem im letzten Sektor. Schwere Kollisionen
   haben Vorrang. Klicke bei leichten Kontakten auf **Ansehen**. In ruhigen
   Phasen kann die Kamera zwischen Fahrern auf der Strecke wechseln. Ein
   manueller Wechsel von Fahrer oder Ansicht schaltet **Auto** aus.
@@ -1277,10 +1350,10 @@ Mehrspieler-Wiederholung abspielst. Verlasse die freie Ansicht (Shift+U),
 schließe Dialoge im Spiel, setze die Sitzung fort und warte, bis InSim
 die Fahrer bestätigt.
 
-Auf der [Beobachterseite](#121-die-seite-öffnen) arbeiten die Vergleichskarten
-und **Auf Karte folgen** unabhängig von **LFS-Kamera**. Wähle denselben oder
-verschiedene Fahrer. Um die Steuerung der LFS-Kamera zu teilen, verwende
-den [LAN-Steuerlink](#kamerasteuerung-freigeben) oder erteile in Studio
+Auf der [Beobachterseite](#121-die-seite-öffnen) arbeiten die Fahrerkarten
+und **Auf Karte folgen** unabhängig von **Regie**. Wähle denselben oder
+verschiedene Fahrer. Um die Steuerung der LFS-Kamera zu teilen, verwende den
+[LAN-Steuerlink](#kamerasteuerung-freigeben) oder erteile in Studio
 [einem Gast die Kameraberechtigung](#freigabe-über-das-internet).
 
 [Zurück zum Inhalt](#inhalt)
@@ -1354,7 +1427,7 @@ Alle Zuschauer des Videos sehen dieselbe LFS-Kamera.
 | Telemetrie des lokalen Fahrers sehen | [Renningenieur](#renningenieur) | Starte die Aufnahme auf dem PC des Fahrers. Er muss in einer Live-Sitzung selbst fahren. Der reine Overlay-Modus genügt. |
 | Sitzung auf dem Handy im selben Netz verfolgen | [Die Seite teilen](#die-seite-teilen) · [Live-Video teilen](#live-video-teilen) | Öffne die lokale Netzwerkadresse auf dem Handy. Gib für das Video den in Studio angezeigten Code im Player auf dem Handy ein. Er gilt fünf Minuten. |
 | Einen Gast aus einem anderen Netz einladen | [Freigabe über das Internet](#freigabe-über-das-internet) | Der Gast fordert im Browser Zugriff an. Der Gastgeber hat zwei Minuten Zeit, den Code des Gastes in Studio einzugeben. Jeder Browser braucht eine eigene Freigabe. |
-| Das Bild für alle Zuschauer wählen | [Kamerasteuerung freigeben](#kamerasteuerung-freigeben) | Die Kamerasteuerung im Zuschauermodus erfordert eine Freigabe. Die Wahl des Fahrzeugs auf der Karte ändert nur deine Karte. |
+| Das Bild für alle Zuschauer wählen | [Kamerasteuerung freigeben](#kamerasteuerung-freigeben) | Dieser PC ist berechtigt, wenn du im Modus **Zuschauer** auf **Im Browser öffnen** klickst. Andere Geräte brauchen deine Freigabe. Die Wahl des Fahrzeugs auf der Karte ändert nur deine Karte. |
 | Einen Stopp vorbereiten | [Nächster Stopp (F12)](#nächster-stopp-f12) | Der Fahrer erteilt dafür eine eigene Freigabe. Prüfe den Auftrag vor dem Senden. Der Fahrer entscheidet, wann er an die Box kommt. |
 
 Der normale LAN-Link bietet nur Lesezugriff. Auch Internetgäste erhalten
@@ -1362,11 +1435,13 @@ zunächst nur Lesezugriff. Video ist in beiden Modi optional.
 
 ### 12.1. Die Seite öffnen
 
-In Studio siehst du unter **Beobachtungsmodus**, was zum Aktivieren des Modus
-**Renningenieur** fehlt. Unter **Browserzugriff** → **Lokale Berechtigungen**
-kannst du im Modus **Zuschauer** die Kamerasteuerung und im Modus
-**Renningenieur** die Boxenanweisungen freigeben. Für Gäste über das Internet
-vergibst du die Berechtigungen für jedes Gerät einzeln.
+In Studio siehst du unter **Beobachtungsmodus**, was zum Aktivieren des
+Modus **Renningenieur** fehlt. Unter **Browserzugriff** →
+**Lokale Berechtigungen** kannst du im Modus **Zuschauer** die
+Kamerasteuerung und im Modus **Renningenieur** die Boxenanweisungen
+freigeben. Für Gäste über das Internet vergibst du die Berechtigungen für
+jedes Gerät einzeln. Die Berechtigung für den ersten Gast kannst du schon
+vor dem Erstellen des Links festlegen.
 
 #### LFS unter Windows als Zuschauer starten
 
@@ -1416,8 +1491,11 @@ Startschaltfläche.
    nur mit öffentlichen Daten, wenn du selbst fährst. Eine Zuschauereinladung
    teilt nur die öffentlichen Zeitnahmedaten.
 3. Sobald **Verfügbar** erscheint, klicke auf **Im Browser öffnen**. Dort
-   siehst du Klassement, Karte, Zwischenzeiten und **Aktionen**. Über die
-   Listen kannst du [einen Fahrer verfolgen oder mehrere vergleichen](#125-fahrerverfolgung).
+   siehst du Klassement, Karte, Zwischenzeiten und **Aktionen**. Bei
+   gestoppter Aufnahme steht dir auf der Seite sofort die **Regie** bereit,
+   sodass du auch die Kamera wählen kannst. Mit einem Rechtsklick auf einen
+   Fahrer kannst du
+   [ihn auf einer Fahrerkarte verfolgen](#125-fahrerverfolgung).
 
 Wenn eine laufende InSim-Aufnahme öffentliche Daten liefert, nutzt Studio
 sie. Andernfalls verbindet es sich direkt über InSim, ohne CSV-Dateien
@@ -1456,20 +1534,24 @@ die Live-Aufnahme, InSim, Studio und LFS auf demselben PC laufen. Das Video
 ist optional.
 
 1. Warte unter **Beobachter → Renningenieur**, bis Studio den lokalen Fahrer
-   auf der Strecke erkannt hat. Der normale Zeitnahmelink bleibt schreibgeschützt.
-   Aktiviere auf diesem PC oder in einem vertrauenswürdigen LAN
-   **Anweisungen für den nächsten Boxenstopp erlauben (F12)**. Wähle
-   **Boxensteuerung öffnen** oder **Link zur Boxensteuerung kopieren**.
+   auf der Strecke erkannt hat. Der normale Zeitnahmelink bleibt
+   schreibgeschützt. Aktiviere auf diesem PC
+   **Anweisungen für den nächsten Boxenstopp erlauben (F12)** und klicke
+   dann auf **Im Browser öffnen**. Für ein anderes Gerät in einem
+   vertrauenswürdigen LAN wähle **Link zur Boxensteuerung kopieren**.
    Behandle den Link vertraulich. Wer ihn hat, kann die Anweisungen für
-   diesen Stopp ändern. Verwende für jeden Stopp einen neuen Steuerungslink.
+   diesen Stopp ändern. Setze für jeden Stopp das Häkchen erneut und
+   verwende einen neuen Link.
 2. Aktiviere bei Internetzugriff in der Zeile des verbundenen Geräts
-   **Dieser Ingenieur darf meine Boxenstopps planen (F12)**. Wählst du
-   ein anderes Gerät, geht die Steuerung darauf über. Im Rennen ruht die
+   **Dieser Ingenieur darf meine Boxenstopps planen (F12)**. Wählst du ein
+   anderes Gerät, geht die Steuerung darauf über. Im Rennen ruht die
    Berechtigung bei der Boxeneinfahrt oder einem Fahrerwechsel. Sie gilt
-   ohne neuen Code wieder, wenn du im selben Rennen dasselbe Auto wieder
-   auf der Strecke fährst und das Gerät weiterhin zugelassen ist.
-   Entferne das Häkchen, um die Berechtigung auch während der Pause
-   zu entziehen. Außerhalb eines Rennens ist jeder Stopp einzeln freizugeben.
+   ohne neuen Code wieder, wenn du im selben Rennen dasselbe Auto wieder auf
+   der Strecke fährst und das Gerät weiterhin zugelassen ist. Entferne das
+   Häkchen, um die Berechtigung auch während der Pause zu entziehen.
+   Außerhalb eines Rennens ist jeder Stopp einzeln freizugeben. Das Häkchen
+   kannst du auch [vor dem Erstellen des Links](#freigabe-über-das-internet)
+   setzen.
 3. Öffne im Browser den Tab **Ingenieur** und wähle neben **Beobachteter Fahrer**
    die Option **Nächster Stopp**. Sie erscheint bei vorhandener Berechtigung,
    sobald das Auto Anweisungen empfangen kann. Das Öffnen sendet noch keinen
@@ -1568,7 +1650,7 @@ deaktiviere **Beobachterseite aktivieren**.
 Im Modus **Zuschauer** oder **Renningenieur** kannst du denselben privaten
 Link in bis zu zwei Browsern gleichzeitig verwenden. Jeder Browser braucht
 die Zustimmung des Gastgebers und erhält zunächst nur Lesezugriff. Jeder
-Gast kann bis zu vier Fahrer vergleichen und unabhängig von der LFS-Kamera
+Gast kann bis zu vier Fahrer markieren und unabhängig von der LFS-Kamera
 einem Fahrzeug auf der Karte folgen.
 
 1. Öffne auf dem Windows-Spiel-PC **Beobachter** und wähle
@@ -1585,13 +1667,17 @@ einem Fahrzeug auf der Karte folgen.
    nicht, öffnet **cloudflared herunterladen** die Downloadseite. Speichere
    die Datei auf einem lokalen Laufwerk. Klicke auf **cloudflared.exe wählen**
    und wähle `cloudflared.exe` oder `cloudflared-windows-amd64.exe`.
-4. Zum Koppeln vor dem Verlassen der Garage aktiviere **Ingenieur vor
-   Fahrtbeginn einladen**. Die Option erscheint bei laufender Aufnahme
-   und InSim-Verbindung, solange LFS dich noch nicht als lokalen Fahrer
-   erkannt hat. Dein Ingenieur kann warten, auch wenn bereits andere
-   Fahrzeuge auf der Strecke sind. Aktiviere bei Bedarf **Live-Video aus
-   dem Spiel teilen** und für den Spielton zusätzlich **LFS-Ton**.
-   Der Gast sieht das ganze Spielfenster einschließlich Menüs und Chat.
+4. Zum Koppeln vor dem Verlassen der Garage aktiviere
+   **Ingenieur vor Fahrtbeginn einladen**. Die Option erscheint bei
+   laufender Aufnahme und InSim-Verbindung, solange LFS dich noch nicht als
+   lokalen Fahrer erkannt hat. Dein Ingenieur kann warten, auch wenn bereits
+   andere Fahrzeuge auf der Strecke sind. Aktiviere bei Bedarf
+   **Live-Video aus dem Spiel teilen** und für den Spielton zusätzlich
+   **LFS-Ton**. Der Gast sieht das ganze Spielfenster einschließlich Menüs
+   und Chat. Um schon jetzt festzulegen, was dein Gast darf, aktiviere
+   **Gast darf Fahrer und Kamera in LFS wählen** oder für einen Ingenieur
+   **Dieser Ingenieur darf meine Boxenstopps planen (F12)**. Das erste
+   Gerät, das du zulässt, erhält diese Berechtigung, sobald LFS es erlaubt.
 5. Klicke auf **Privaten Link erstellen**. *Schritt 1* zeigt die verstrichene
    Zeit. Studio wartet bis zu zwei Minuten auf die Verbindung und bis zu
    fünfzehn Minuten auf die Veröffentlichung der Adresse im DNS durch
@@ -1617,9 +1703,8 @@ einem Fahrzeug auf der Karte folgen.
    Schritt 6 und 7 mit dem eigenen Code des zweiten Browsers, auch bei
    gleicher IP-Adresse. Studio zeigt **Gerät 1** und **Gerät 2** in der
    Reihenfolge der Freigabe an.
-9. Bei Videofreigabe kann jeder Gast unter **Übersicht** auf **Live ansehen**
-   drücken. Ist der Player im Zuschauermodus verborgen, verwende das
-   Monitorsymbol in der Kopfzeile. Studio beginnt mit der Erfassung des
+9. Bei Videofreigabe kann jeder Gast unter **Übersicht** auf
+   **Live ansehen** drücken. Studio beginnt mit der Erfassung des
    Spielfensters, sobald sich der erste Zuschauer verbindet. Der Player
    startet stumm. Wähle bei verfügbarem Spielton **Ton ein**. Das
    Internetvideo läuft ausschließlich live, ohne Pause oder Zurückspulen.
@@ -1636,24 +1721,27 @@ Live-Wiedergabe versucht der Beobachter bei gültiger Berechtigung,
 die Verbindung stummgeschaltet wiederherzustellen. Drücke bei Bedarf
 erneut **Live ansehen**.
 
-*Bildausschnitt in Studio wählen.* Aktiviere unter **Beobachter → Zuschauer**
-die Seite und beende die Aufnahme. Sobald InSim bestätigt, dass du zuschaust
-oder eine Mehrspieler-Wiederholung ansiehst, wähle in Studio unter **LFS-Kamera**
-einen Fahrer und **TV**, **Cockpit**, **Verfolger** oder **Luftbild**. Beim
-Öffnen des Beobachters bleibt die aktuelle Ansicht erhalten. Diese Auswahl
-funktioniert auch bei Internetfreigabe ohne schwebendes Overlay und ohne
-Kameraberechtigung für die Browser. Das Spiel und beide Videostreams zeigen
-dasselbe Bild. Die Fahrerkarten und **Auf Karte folgen** bleiben unabhängig.
-Im Modus **Renningenieur** ist die Kamerasteuerung gesperrt.
+*Bildausschnitt in Studio wählen.* Aktiviere unter
+**Beobachter → Zuschauer** die Seite und beende die Aufnahme. Sobald InSim
+bestätigt, dass du zuschaust oder eine Mehrspieler-Wiederholung ansiehst,
+wähle in Studio unter **Regie** einen Fahrer und **TV**, **Cockpit**,
+**Verfolger** oder **Luftbild**. Beim Öffnen des Beobachters bleibt die
+aktuelle Ansicht erhalten. Diese Auswahl funktioniert auch bei
+Internetfreigabe ohne schwebendes Overlay und ohne Kameraberechtigung für
+die Browser. Das Spiel und beide Videostreams zeigen dasselbe Bild. Die
+Fahrerkarten und **Auf Karte folgen** bleiben unabhängig. Im Modus
+**Renningenieur** ist die Kamerasteuerung gesperrt.
 
 *Einen Gast die Ansicht wählen lassen.* Diese freiwillige Berechtigung gilt
 nur für die aktuelle Einladung im Modus **Zuschauer**.
 
-1. Sobald InSim Kamerawechsel erlaubt, aktiviere in Studio in der Zeile
-   des zugelassenen Geräts **Gast darf Fahrer und Kamera in LFS wählen**.
-   Ein eigener Steuerungslink erübrigt sich.
-2. Der Gast öffnet im Browser **LFS-Kamera** und wählt Fahrer und Ansicht.
-   Die Änderung sehen alle, die das geteilte Video verfolgen.
+1. Sobald InSim Kamerawechsel erlaubt, aktiviere in Studio in der Zeile des
+   zugelassenen Geräts **Gast darf Fahrer und Kamera in LFS wählen**. Hast
+   du das schon vor dem Erstellen des Links getan, besitzt das erste Gerät
+   die Berechtigung bereits. Ein eigener Steuerungslink erübrigt sich.
+2. Auf der Seite des Gastes verschwindet das Schloss von der Schaltfläche
+   **Regie**. Der Gast öffnet das Feld und wählt Fahrer und Ansicht. Die
+   Änderung sehen alle, die das geteilte Video verfolgen.
 3. Nur ein Gast gleichzeitig darf die Kamera steuern. Das Häkchen beim
    anderen Gerät überträgt die Steuerung. Entfernst du das Häkchen oder
    entfällt die InSim-Berechtigung, verschwinden die Bedienelemente sofort.
@@ -1688,50 +1776,58 @@ und hat keine Verfügbarkeitsgarantie. Teile nur Daten, die du über diesen
 Dienst übertragen möchtest.
 
 Zwei Zuschauer nutzen dieselbe Windows-Bilderfassung. Der Spiel-PC kodiert
-und sendet an jeden verbundenen Zuschauer einen eigenen WebRTC-Stream.
-Plane genug Upload-Bandbreite für beide ein. Bild und optionaler Ton gehen
-am Tunnel vorbei direkt an den jeweiligen Zuschauer. Der STUN-Server von
+und sendet an jeden verbundenen Zuschauer einen eigenen WebRTC-Stream. Plane
+genug Upload-Bandbreite für beide ein. Bild und optionaler Ton gehen am
+Tunnel vorbei direkt an den jeweiligen Zuschauer. Der STUN-Server von
 Cloudflare hilft jedem Gerät, seine öffentliche Adresse zu ermitteln.
 Gastgeber und jeweiliger Zuschauer können die öffentliche IP des anderen
-sehen. Es gibt keinen Medien-Relayserver. Die öffentliche IPv4-Adresse
-jedes Zuschauers muss der beim Seitenaufruf verwendeten entsprechen.
-IPv6, VPN, restriktives NAT oder gesperrtes UDP können die Videoverbindung
-verhindern. Fällt nur das Video aus, bleiben Zeitnahme, Karte, Vergleiche
-und geteilte Telemetrie verfügbar.
+sehen. Es gibt keinen Medien-Relayserver. Die öffentliche IPv4-Adresse jedes
+Zuschauers muss der beim Seitenaufruf verwendeten entsprechen. IPv6, VPN,
+restriktives NAT oder gesperrtes UDP können die Videoverbindung verhindern.
+Fällt nur das Video aus, bleiben Zeitnahme, Streckenkarte, Fahrerkarten und
+geteilte Telemetrie verfügbar.
 
 #### Kamerasteuerung freigeben
 
 Diese Schritte gelten für die Bedienung auf diesem PC oder im lokalen
 Netz. Für einen Internetgast nutze die [eigene Berechtigung in Studio](#freigabe-über-das-internet).
 
-1. Beende die Aufnahme und aktiviere die Seite im Modus **Zuschauer**.
-   Das schwebende [Kamerafenster für Zuschauer](#109-zuschauerkamera)
-   ist optional. Aktiviere für andere Geräte zuerst den lokalen Netzwerkzugriff.
-2. Aktiviere im **Beobachter** die standardmäßig ausgeschaltete Option
-   **Kamerasteuerung erlauben**. Wähle auf diesem PC **Lokale Steuerung
-   öffnen**. Für eine Bedienung im LAN wähle **Steuerungslink kopieren**
-   und behandle den Link vertraulich.
+1. Beende die Aufnahme und aktiviere die Seite im Modus **Zuschauer**. Das
+   schwebende [Regiefenster](#109-regie) ist optional. Aktiviere für andere
+   Geräte zuerst den lokalen Netzwerkzugriff.
+2. Klicke auf diesem PC auf **Im Browser öffnen**. Die Seite öffnet sich mit
+   einsatzbereiter Steuerung und Studio aktiviert
+   **Kamerasteuerung erlauben**. Für eine Bedienung im LAN aktiviere diese
+   Option selbst, wähle **Steuerungslink kopieren** und behandle den Link
+   vertraulich.
 
-Die Schaltfläche **LFS-Kamera** befindet sich oben auf der Seite. Sie
-öffnet die Bedienelemente als Feld über der aktuellen Seite. Ziehe das Feld
-an seinem Titel. Es öffnet sich später wieder an derselben Stelle. Auf dem
-Smartphone erscheint es am unteren Rand. **Monitor** dockt dasselbe Feld mit
-seiner eigenen Schaltfläche an.
+Die Schaltfläche **Regie** befindet sich oben auf der Seite. Sie öffnet die
+Bedienelemente als Feld über der aktuellen Seite, unterhalb des Bildes,
+damit du jeden Schnitt siehst. Ziehe das Feld an seinem Titel. Es öffnet
+sich später wieder an derselben Stelle. Öffnet Studio die Seite, ist das
+Feld bereits offen, außer du hast es zuletzt geschlossen. Auf dem Smartphone
+erscheint es am unteren Rand. **Monitor** dockt dasselbe Feld mit seiner
+eigenen Schaltfläche an. Ein Schloss auf der Schaltfläche bedeutet, dass
+diesem Browser die Berechtigung fehlt. Klicke darauf, um zu erfahren, wie du
+sie erhältst.
 
-Wer den Link hat, kann im Browser **LFS-Kamera** öffnen und die
-[Kamerasteuerung für Zuschauer](#109-zuschauerkamera) nutzen, einschließlich
-der vier Ansichten, ↑ und ↓ im Klassement, **Ansehen**, **Auto** und
-**LFS-Anzeige**. Bei einer MPR lässt sich die Wiedergabe in LFS auch
-anhalten oder spulen. Skins können nur am Desktop angefordert werden.
-Die Seite verwendet unverschlüsseltes HTTP. Nutze ein vertrauenswürdiges
-Netz und halte den Link geheim. Um ihn zu widerrufen, deaktiviere
+Wer den Link hat, kann im Browser **Regie** öffnen und die
+[zugehörige Steuerung](#109-regie) nutzen, einschließlich der vier
+Ansichten, ↑ und ↓ im Klassement, **Ansehen**, **Auto** und **LFS-Anzeige**.
+Bei einer MPR lässt sich die Wiedergabe in LFS auch anhalten oder spulen. Um
+direkt auf einen Fahrer zu schneiden, öffne das
+[Menü](#einem-auto-auf-der-karte-folgen) dieses Fahrers und wähle
+**In LFS zeigen**. Skins können nur am Desktop angefordert werden. Die Seite
+verwendet unverschlüsseltes HTTP. Nutze ein vertrauenswürdiges Netz und
+halte den Link geheim. Um ihn zu widerrufen, deaktiviere
 **Kamerasteuerung erlauben** oder die Seite, schließe das schwebende
-Fenster, falls geöffnet, oder beende Studio. Frühere Links verfallen
-auch beim Start einer Aufnahme sowie beim Start oder Ende der
-Internetfreigabe. Während der Freigabe kannst du auf diesem PC erneut
-Zugriff gewähren, sobald LFS Kamerawechsel erlaubt. Erhält ein Internetgast
-die Steuerung, verfällt der Browserlink. Entziehe dem Gast die Berechtigung
-und öffne die lokale Steuerung erneut, um sie selbst zu übernehmen.
+Fenster, falls geöffnet, oder beende Studio. Frühere Links verfallen auch
+beim Start einer Aufnahme sowie beim Start oder Ende der Internetfreigabe.
+Klicke während der Freigabe auf **Im Browser öffnen**, um auf diesem PC
+Regie zu führen, sobald LFS Kamerawechsel erlaubt. Erhält ein Internetgast
+die Steuerung, verfällt der Browserlink. Um die Steuerung selbst zu
+übernehmen, entziehe dem Gast die Berechtigung und klicke erneut auf
+**Im Browser öffnen**.
 
 #### Übertragung auf dem LFS-PC
 
@@ -1762,12 +1858,12 @@ Interneteinladung siehe [Freigabe über das Internet](#freigabe-über-das-intern
    **LFS-Video teilen**. Nur an diesem PC lässt sich die Freigabe starten.
    Studio zeigt einen sechsstelligen Einmalcode.
 3. Wähle einen Browser mit WebRTC-Unterstützung. Am selben PC nutzt
-   **Im Browser öffnen** die Adresse `127.0.0.1`. Öffne auf einem anderen
-   Gerät die in Studio angezeigte normale Netzwerkadresse.
-4. Unter **Übersicht** findest du den Player. Bei ausgeblendetem
-   Zuschauervideo nutze das Monitorsymbol in der Kopfzeile. Gib den Code
-   ein und tippe auf **Verbinden**. Die Frist von fünf Minuten gilt nur
-   für den Verbindungsaufbau. Der Player startet stumm. Tippe auf
+   **Im Browser öffnen** die Adresse `127.0.0.1`. Ist der lokale
+   Netzwerkzugriff ausgeschaltet, verbindet sich das Video von selbst. Öffne
+   auf einem anderen Gerät die in Studio angezeigte normale Netzwerkadresse.
+4. Unter **Übersicht** findest du den Player. Ist er noch nicht verbunden,
+   gib den Code ein und tippe auf **Verbinden**. Die Frist von fünf Minuten
+   gilt nur für den Verbindungsaufbau. Der Player startet stumm. Tippe auf
    **Ton ein**, um das Spiel zu hören.
 
 Wird derselbe Zuschauertab innerhalb von 15 Sekunden neu geladen, versucht der
@@ -1776,9 +1872,9 @@ Der Player startet wieder stumm. Das funktioniert nur bei einem zuvor
 verbundenen Zuschauer. Der Code bleibt einmalig verwendbar. **Video beenden**
 und Moduswechsel brechen die Wiederherstellung ab.
 
-Bleibt die Zeitnahme aus und das Video läuft weiter, werden Zeitgrafiken
-und Hinweise bis zum Eingang neuer Daten ausgeblendet. Verliert der Browser
-kurz den Kontakt zu Studio, lass den Tab beim Wiederverbinden offen.
+Bleibt die Zeitnahme aus und das Video kommt weiter an, läuft die Wiedergabe
+weiter. Verliert der Browser kurz den Kontakt zu Studio, lass den Tab beim
+Wiederverbinden offen.
 
 Die Zeitnahme funktioniert ohne Code. Für einen anderen Tab, ein anderes
 Gerät, nach Ablauf des Codes oder nach gescheiterter Wiederverbindung
@@ -1857,31 +1953,24 @@ Quellfenster, Rechner, Browser, Encoder und Netz können die Übertragung
 begrenzen. Selbst bei einem Full-HD-Spielfenster sind niedrigere
 Auflösungen und Bildraten möglich.
 
-Im Modus **Renningenieur** findest du den Player in **Übersicht**,
-**Fahrerverfolgung**, **Karte** und **Ingenieur**. Öffne **Ingenieur**
-für ein großes Livebild neben dem [Fahrerbereich](#123-bereich-des-beobachteten-fahrers).
-Du siehst das LFS-Fenster des Fahrers ohne zusätzliche Ebenen, Filter oder
-Kamerasteuerung. Die Fahrerauswahl für eine Karteikarte oder die Streckenkarte
-lässt das Bild unverändert. **Vollbild** ist direkt in jeder Ansicht verfügbar.
+Im Modus **Renningenieur** findest du den Player in jeder Ansicht. Öffne
+**Ingenieur** für ein großes Livebild neben dem
+[Fahrerbereich](#123-bereich-des-beobachteten-fahrers). Du siehst das
+LFS-Fenster des Fahrers ohne Kamerasteuerung. Die Fahrerauswahl für eine
+Karteikarte oder die Streckenkarte lässt das Bild unverändert. **Vollbild**
+ist direkt in jeder Ansicht verfügbar.
 
-Als **Zuschauer** kannst du das Video in jeder Zeitnahmeansicht starten
-und verfolgen. **Video in anderen Tabs** ist standardmäßig aktiv.
+Als **Zuschauer** startest und verfolgst du das Video in der **Übersicht**.
 **Vergrößern** im kompakten Player öffnet **Monitor** mit den für dich
-verfügbaren Ebenen und Wiedergabefunktionen. **Zurück** führt mit demselben
-Stream zur vorherigen Ansicht. Im großen Player gelten dieselben Kamera-
-und Wiedergaberechte.
+verfügbaren Wiedergabefunktionen. Die markierten Fahrer bleiben unter dem
+Bild sichtbar. **Zurück** führt mit demselben Stream zur vorherigen Ansicht.
+Im großen Player gelten dieselben Kamera- und Wiedergaberechte.
 
-Deaktiviere **Video in anderen Tabs**, um Platz für die Zeitnahme zu
-schaffen. Der Stream läuft weiter. Über das Monitorsymbol in der Kopfzeile
-öffnest du den großen Player und kannst dort die kompakte Ansicht wieder
-einschalten.
-
-Klicke im Player auf **Vollbild** oder doppelt auf das Bild. Unterstützt
-der Browser kein natives Vollbild, füllt der Player das Browserfenster.
-Tippe auf das Bild oder bewege den Mauszeiger, um die Steuerung einzublenden.
-Mit **Vollbild beenden** oder Esc kehrst du zurück. Unter **Monitor**
-bleiben aktive Zuschauerebenen sichtbar. Nur Browser mit Kameraberechtigung
-sehen die Kamerawerkzeuge.
+Klicke im Player auf **Vollbild** oder doppelt auf das Bild. Unterstützt der
+Browser kein natives Vollbild, füllt der Player das Browserfenster. Tippe
+auf das Bild oder bewege den Mauszeiger, um die Steuerung einzublenden. Mit
+**Vollbild beenden** oder Esc kehrst du zurück. Nur Browser mit
+Kameraberechtigung sehen die Kamerawerkzeuge.
 
 Erkennt der Beobachter den Spielbereich, schneidet er den Fensterrahmen
 ab. Das Race-Engineer-Overlay des Fahrers bleibt in eigenen Fenstern privat.
@@ -1894,70 +1983,50 @@ Kopplungscode, ein manuell im Browser gewähltes Fenster und der Modus
 **Renningenieur** lassen die Anzeigen unverändert. LFS zeigt seine eigenen
 Namen, Zeiten und Positionen.
 
-Nutze **LFS-Anzeige** in der [Zuschauerkamera](#109-zuschauerkamera),
-in Studio oder im Browser mit lokaler oder LAN-Kameraberechtigung.
-Internetgäste sehen das Ergebnis. Wenn du die Anzeige im Spiel selbst
-umschaltest, überlässt dir Studio die Steuerung. Klicke unter
-**LFS-Anzeige** auf eine Schaltfläche, damit Studio sie wieder übernimmt.
-Am Ende des Streams versucht Studio, die vorherige Anzeige wiederherzustellen,
-wenn LFS den Wechsel in derselben Sitzung bestätigt. War die ursprüngliche
-Anzeige unbekannt, schließt Studio die von ihm geöffnete.
-
-Als **Zuschauer** ist **Im Bild** standardmäßig aktiv. Bestätigt LFS das
-Fahrzeug im Bild, erscheint im Player oberhalb des Bildes ein Streifen mit
-dem Fahrernamen in seinen LFS-Farben. Das ganze Spiel bleibt sichtbar.
-Auch im LAN oder Internet ist keine Kameraberechtigung nötig. Im Vollbild
-bleibt der Streifen sichtbar. Beim Zurückspulen nennt er den Fahrer des
-jeweiligen Bildes. Öffne zum Ausblenden im großen Player **Ebenen** und
-deaktiviere **Im Bild**. Deine Auswahl gilt nur für deinen Player. Im Modus
-**Renningenieur** bleibt das Bild frei.
+Nutze **LFS-Anzeige** in der [Regie](#109-regie), in Studio oder im Browser
+mit lokaler oder LAN-Kameraberechtigung. Internetgäste sehen das Ergebnis.
+Wenn du die Anzeige im Spiel selbst umschaltest, überlässt dir Studio die
+Steuerung. Klicke unter **LFS-Anzeige** auf eine Schaltfläche, damit Studio
+sie wieder übernimmt. Am Ende des Streams versucht Studio, die vorherige
+Anzeige wiederherzustellen, wenn LFS den Wechsel in derselben Sitzung
+bestätigt. War die ursprüngliche Anzeige unbekannt, schließt Studio die von
+ihm geöffnete.
 
 Unter **Monitor** steht das [Klassement](#122-die-sitzung-verfolgen)
 neben oder unter dem Video. Wähle bei geöffneter Kamerasteuerung
 **Klassement**, um zur Tabelle zurückzukehren.
 
-Temporäre Hinweise sind anfangs ausgeschaltet. Aktiviere sie einzeln unter
-**Ebenen → Bei Ereignissen**. Der Rekordhinweis meldet eine neue schnellste
-Rennrunde, die Poleposition oder die beste Trainingsrunde. **Wichtige
-Ereignisse** umfasst Führungswechsel, Strafen, Mauerkontakte und starke
-Kollisionen mit Autos oder Objekten. Im Rennen gibt es außerdem
-**Boxengasse** für Einfahrten, Stopps und Ausfahrten sowie **Zweikämpfe**
-für enge Duelle. Ein Hinweis kann ein anderes Auto betreffen. **Auto**
-wählt das Fahrzeug auch bei ausgeschalteten Hinweisen. Das
-[Aktionsprotokoll](#aktionen-lesen) bleibt außerhalb des Bildes.
-
 Hast du das schwebende Kamerafenster geöffnet, kannst du nach der
 Steuerungsfreigabe in Studio **Schwebende Steuerung ausblenden** aktivieren.
 Ein Widerruf stellt die vorherige Sichtbarkeit wieder her.
 
-Wähle unter **Monitor → Ebenen → Stil** zwischen **Modern** (Standard),
-**Vintage** und **1990er**. Beide Retrostile ändern die Grafik. **Farbtönung**
-und **Zeittypischer Monitor** lassen sich einzeln abschalten. Das Bild
-erscheint immer in einem Monitor. **Modern** zeigt einen Flachbildschirm,
-der im Vollbild verschwindet. Mit **Zeittypischer Monitor** zeigt
-**1990er** einen Studiomonitor und **Vintage** einen Fernseher im
-Holzgehäuse. Der Rahmen
-bewahrt das Seitenverhältnis. Die optionalen Grafiken bleiben in der
-kompakten Ansicht und bei zeitversetzter Wiedergabe sichtbar. Die Stile
-lassen Aufnahmeauflösung und LFS-Bild unverändert.
+Das Bild erscheint in einem flachen Monitor, der im Vollbild verschwindet.
+Der Rahmen bewahrt das Seitenverhältnis des Spiels. Der Beobachter zeichnet
+nichts über das Bild von LFS.
 
 *Live-Sitzung als Zuschauer.* Mit der Fensterauswahl eines unterstützten
 Browsers am LFS-PC kannst du bis zu drei Minuten Video im Arbeitsspeicher
 erneut ansehen. Die Qualität hängt vom erfassten Bild und den
 Aufnahmemöglichkeiten des Browsers ab. Pausiere, setze die Wiedergabe fort,
-springe −10 oder +10 Sekunden oder ziehe an der Zeitleiste. Karte,
-Klassement und **Aktionen** folgen dem lokalen Video. LFS und andere
-Zuschauer bleiben live. Mit **Live** oder **Zurück** kehrst du zur
-Live-Zeitnahme zurück und erhältst wieder Kamerazugriff. Fällt die
+springe −10 oder +10 Sekunden oder ziehe an der Zeitleiste. **Zeitlupe**
+neben diesen Tasten wechselt von 1× zu ½×, ¼× und zurück. Live beginnt sie
+beim neuesten Moment und fällt dann zurück. Bis zur Rückkehr zu 1× bleibt
+der Ton aus. Karte, Klassement und **Aktionen** folgen dem lokalen Video.
+LFS und andere Zuschauer bleiben live. Mit **Live** oder **Zurück** kehrst
+du zur Live-Zeitnahme zurück und erhältst wieder Kamerazugriff. Fällt die
 angehaltene Szene aus dem Puffer, wechselt der Browser automatisch zu Live.
 Eine neue Sitzung beginnt mit einem leeren Puffer. Ohne Pufferunterstützung
 kannst du weiterhin live zuschauen.
 
-*Mehrspieler-Wiederholung (MPR).* Über den normalen Link schaust du zu,
-ohne LFS zu beeinflussen. Mit [lokaler Steuerungsberechtigung](#kamerasteuerung-freigeben)
-steuern Zeitleiste und Pausentaste die in LFS laufende Wiederholung.
-Das gilt auch für das Feld **LFS-Kamera** bei Bedienung im LAN. Für
-Wiederholungen gibt es keinen getrennten Drei-Minuten-Puffer.
+*Mehrspieler-Wiederholung (MPR).* Über den normalen Link schaust du zu, ohne
+LFS zu beeinflussen. Mit
+[lokaler Steuerungsberechtigung](#kamerasteuerung-freigeben) steuern
+Zeitleiste, Pausentaste und **Zeitlupe** die in LFS laufende Wiederholung.
+Das gilt auch für das Feld **Regie** bei Bedienung im LAN. Alle Zuschauer
+sehen diese Geschwindigkeit und die Taste zeigt die von LFS gemeldete.
+Entziehst du diese Berechtigung oder schließt du Studio, läuft die
+Wiederholung wieder normal. Für Wiederholungen gibt es keinen getrennten
+Drei-Minuten-Puffer.
 
 Klicke im Tab **Monitor** unter **Aktionen** auf die Zeitangabe (↶).
 Die Wiedergabe beginnt etwa fünf Sekunden vor dem Ereignis oder am
@@ -1998,34 +2067,34 @@ von der des Führenden und zeigt Boxenaufenthalt oder Zielankunft.
 **Letzte Runde** vergleicht mit der persönlichen Bestzeit, **Beste Runde**
 mit der schnellsten Runde der Sitzung.
 
-Wähle die passende Ansicht. Beim Wechsel bleiben deine Auswahl und das
-auf der Karte verfolgte Auto erhalten.
+Die **Übersicht** ist für alle dieselbe Seite. **Renningenieur** ergänzt
+eine weitere Ansicht, **Ingenieur**. Beim Wechsel bleiben deine Auswahl und
+das auf der Karte verfolgte Auto erhalten.
 
 | Ansicht | Funktionen |
 | --- | --- |
-| **Übersicht** | Verfolge das Klassement und wähle bis zu vier Fahrer für eine Kurzansicht. Am Desktop siehst du daneben Karte und **Aktionen**. **Renningenieur** ergänzt einen Überblick zu deinem Auto. |
-| **Karte** | Vergrößere Strecke und [Aktionen](#aktionen-lesen). Am Desktop bleibt das kompakte Klassement sichtbar. |
-| **Fahrerverfolgung** | Öffne [eine vollständige Fahrerkarte](#125-fahrerverfolgung) oder vergleiche bis zu vier Fahrer. Am Desktop bleibt das kompakte Klassement sichtbar. |
-| **Ingenieur** | Nur im Modus **Renningenieur**. Verfolge [deine Telemetrie](#123-bereich-des-beobachteten-fahrers) im Detail. Am Desktop stehen daneben Karte und **Aktionen**. |
+| **Übersicht** | Verfolge auf einer einzigen Seite das Klassement, die markierten Fahrer, das Video, die Karte und **Aktionen**. Sie ist in beiden Modi gleich. |
+| **Ingenieur** | Nur im Modus **Renningenieur**. Verfolge [deine Telemetrie](#123-bereich-des-beobachteten-fahrers) im Detail, dazu die Autos um dich herum und die verfolgten Fahrer. Am Desktop stehen daneben Karte und **Aktionen**. |
+| **Karte** | Nur auf dem Handy und auf anderen schmalen Bildschirmen, die immer nur eines zeigen. Sie enthält die Strecke und [Aktionen](#aktionen-lesen). |
 
 Das Symbol mit den vier Ecken in der Kopfzeile schaltet den ganzen
 Beobachter ins Vollbild und zurück. Es erscheint bei Browsern mit
 Vollbildunterstützung für die Seite. Die Taste im Player vergrößert
 nur das Video.
 
-In der **Übersicht** siehst du unter jeder Fahrerauswahl A bis D die
-Geschwindigkeit und die letzte Rundenzeit. Bei ausreichend Platz erscheint
-auch der Mittelwert der letzten drei Runden. Details findest du oben unter
-**Fahrerverfolgung**. Ist das **Klassement** schmal, blende über die
-Spaltentaste alle Zeiten ein. Beim seitlichen Scrollen bleiben die Namen
-stehen. Erneutes Drücken öffnet die Kompaktansicht.
+In der **Übersicht** stehen die [Fahrerkarten](#125-fahrerverfolgung) der
+markierten Fahrer unter dem Klassement. Am Desktop gibt **Vergrößern** in
+der Kopfzeile der Karte der Strecke den größten Teil der Seite. **Zurück**
+stellt die vorherige Ansicht wieder her. Ist das **Klassement** schmal,
+blende über die Spaltentaste alle Zeiten ein. Beim seitlichen Scrollen
+bleiben die Namen stehen. Erneutes Drücken öffnet die Kompaktansicht.
 
 Auf dem Handy ist jede Ansicht auf eine Aufgabe ausgelegt. Öffne **Karte**
 für Strecke und **Aktionen** und kehre für das Klassement zur **Übersicht** zurück.
 
 | Im Browser | Anzeige |
 | --- | --- |
-| Kopfzeile | Strecke, Sitzungsart, Runde des Führenden, Fortschritt bei bekanntem Gesamtumfang, schnellste Runde und Fahrer. Die Flagge zeigt freie Strecke, Gelb mit beteiligten Autos oder nach dem Sieg die Zielflagge. |
+| Kopfzeile | Strecke, Sitzungsart, Runde des Führenden, Fortschritt bei bekanntem Gesamtumfang, schnellste Runde und Fahrer. Die gelbe Kontrollleuchte leuchtet, wenn LFS ein langsames oder stehendes Fahrzeug meldet. Daneben stehen die Namen der beteiligten Fahrer. Nach dem Sieg erscheint die Zielflagge. |
 | **Klassement** | Im Rennen stehen die Autos nach Position mit Rückstand zur Spitze, Abstand zum Vordermann, Rundenzeiten und Boxenstopps. In Training und Qualifying zählt die Bestzeit. |
 | **Beobachteter Fahrer** | Position, Runde, Abstand, Gang und Geschwindigkeit. „−3,2 ggü. Ref.“ bedeutet bei der letzten Messung 3,2 km/h weniger als an derselben Stelle der besten Runde dieser Aufnahme. |
 | **Strecke** | Pfeile ohne Zahlen zeigen die Ausrichtung der Autos. Ein **P** kennzeichnet Fahrzeuge in der Boxengasse. |
@@ -2036,7 +2105,8 @@ für Strecke und **Aktionen** und kehre für das Klassement zur **Übersicht** z
   Entfernst du eine Zuordnung, erhält das Auto seine normale Farbe zurück.
   Die Overlay-Karte bleibt von den Zuordnungen unberührt.
 - Für die übrigen Fahrzeuge sind die ersten drei Plätze eines Rennens in
-  beiden Modi gold, silber und bronze, auch wenn dein eigenes Auto dazugehört.
+  beiden Modi gold, silber und bronze. Im Modus **Renningenieur** bleibt dein
+  eigenes Auto auch auf dem Podium grün.
   Der Modus **Zuschauer** zeigt den Rest in Weiß. In Training und Qualifying
   zählen für die ersten drei Plätze nur Fahrer mit gezeiteter Runde. Im Modus
   **Renningenieur** gelten für die übrigen Fahrer die
@@ -2053,9 +2123,9 @@ für Strecke und **Aktionen** und kehre für das Klassement zur **Übersicht** z
   steht für fehlende Richtungsdaten.
 - Eine violette Position kennzeichnet die schnellste Rennrunde, die Pole
   oder die Trainingsbestzeit, auch bei ausgeblendeter Bestzeit. Bei
-  Zeitgleichheit im Qualifying hat nur der Erste im Klassement die Pole.
-  Die letzte Runde ist bei Sitzungsrekord violett, bei persönlicher Bestzeit
-  grün und bei langsamerer Runde rot. Klassement, Vergleichskarten und
+  Zeitgleichheit im Qualifying hat nur der Erste im Klassement die Pole. Die
+  letzte Runde ist bei Sitzungsrekord violett, bei persönlicher Bestzeit
+  grün und bei langsamerer Runde rot. Klassement, Fahrerkarten und
   Desktop-Overlay **Sitzungsinfo** verwenden dieselben Farben.
 - Ein dünner Strich neben der Position vergleicht die Zeit bis zur letzten
   Zwischenzeit mit der besten abgeschlossenen Runde desselben Fahrers.
@@ -2070,11 +2140,10 @@ für Strecke und **Aktionen** und kehre für das Klassement zur **Übersicht** z
   neben der Position die Nettoänderung seit dem Start. P5 mit `+3` bedeutet
   zum Beispiel, dass der Fahrer auf Platz acht gestartet ist. Dazu muss
   die Startaufstellung vor dem Losfahren vollständig erfasst worden sein.
-- **Klassement**, kompakte und vollständige Fahrerkarten A–D sowie die
-  Kopfzeile unter **Ingenieur** zeigen dieselben Hinweise. Sichtbar sind
-  nur aktive Strafen und ein graues Kreuz bei Ausfall. Im Klassement
-  kennzeichnen A–D und die Kartenverfolgung deine Auswahl. **Box** zeigt
-  die Anzahl der Stopps.
+- **Klassement**, die Fahrerkarten A–D und die Kopfzeile unter **Ingenieur**
+  zeigen dieselben Hinweise. Sichtbar sind nur aktive Strafen und ein graues
+  Kreuz bei Ausfall. Im Klassement kennzeichnen A–D und die Kartenverfolgung
+  deine Auswahl. **Box** zeigt die Anzahl der Stopps.
 - `DT` steht für eine Durchfahrt, `SG` für Stop-and-Go, `+30 s` oder `+45 s`
   für eine Zeitstrafe. Die Markierung verschwindet, sobald LFS die Strafe
   aufhebt. Studio übernimmt die Reihenfolge von LFS ohne eigene Verrechnung.
@@ -2087,19 +2156,17 @@ für Strecke und **Aktionen** und kehre für das Klassement zur **Übersicht** z
   schnelleren Sektor als auf der besten Runde des Fahrers. Rot steht für
   einen langsameren Sektor. Die Farben gelten bis Rundenende vorläufig.
   Vorige Sektoren bleiben bis zur Aktualisierung abgedunkelt. Zwei
-  Zwischenzeitlinien ergeben drei Sektoren. Ohne Zwischenzeiten entfallen
-  die Spalten. Öffne auf schmalen Bildschirmen **Fahrerverfolgung** für
-  die Fahrerkarten.
+  Zwischenzeitlinien ergeben drei Sektoren. Ohne Zwischenzeiten und auf
+  schmalen Bildschirmen entfallen die Spalten. Markiere einen Fahrer, um
+  seine Sektoren auf einer Fahrerkarte zu sehen.
 
 #### Spannende Szenen im Feld finden
 
 - Achte im Rennen im **Klassement** auf kleine Abstände. Die Farbe unter
-  **Intervall** zeigt, ob der Verfolger aufholt oder Zeit verliert.
-  Aktiviere im Modus **Zuschauer** für entsprechende Hinweise unter
-  **Monitor → Ebenen → Bei Ereignissen → Zweikämpfe**. Du findest die
-  Duelle auch im [Kamerafenster](#109-zuschauerkamera). Für einen Hinweis
-  müssen zwei direkt aufeinanderfolgende Fahrer mindestens zwei Sekunden
-  lang höchstens eine Sekunde auseinanderliegen.
+  **Intervall** zeigt, ob der Verfolger aufholt oder Zeit verliert. Im Modus
+  **Zuschauer** führt auch das [Regiefenster](#109-regie) die Duelle auf.
+  Als Duell zählt, wenn zwei direkt aufeinanderfolgende Fahrer mindestens
+  zwei Sekunden lang höchstens eine Sekunde auseinanderliegen.
 - Im Training und Qualifying vergleicht **Auf Bestzeitkurs** die Zeit bis
   zur letzten Zwischenzeit mit der besten abgeschlossenen Runde desselben
   Fahrers. Im Qualifying haben Fahrer Vorrang, die an diesem Messpunkt
@@ -2145,13 +2212,17 @@ trennt. Namensfarben beeinflussen die Kartenmarkierungen nicht.
 #### Einem Auto auf der Karte folgen
 
 Klicke oder tippe zum Lokalisieren eines Fahrers auf seine Zeile im
-Klassement, den Kartenpfeil, seinen Namen unter **Auf Bestzeitkurs** oder
-den zugewiesenen Buchstaben. Die Zeile wird hervorgehoben und der Pfeil
-weiß umrandet. Fahrerkarten, Kartenverfolgung und LFS-Kamera bleiben
-unverändert. <kbd>Esc</kbd> entfernt nur die Hervorhebung.
+Klassement, seinen Kartenpfeil, seine Fahrerkarte oder seinen Namen unter
+**Auf Bestzeitkurs**. Die Zeile wird hervorgehoben und der Pfeil weiß
+umrandet. Hast du die Karte vergrößert und liegt das Auto außerhalb des
+Ausschnitts, zeigt eine Markierung am Kartenrand die Richtung. Klicke erneut
+auf denselben Fahrer oder drücke <kbd>Esc</kbd>, um die Hervorhebung zu
+entfernen. Fahrerkarten, Kartenverfolgung und LFS-Kamera bleiben
+unverändert.
 
-Rechtsklick auf einen Kartenpfeil oder eine Zeile im Klassement öffnet
-das Fahrermenü. Auf Touchscreens verwende die Fahrerlisten und **Auf Karte folgen**.
+Ein Rechtsklick auf eine Zeile im Klassement, einen Kartenpfeil oder eine
+Fahrerkarte öffnet das Fahrermenü. Auf einem Touchscreen halte den Finger
+darauf gedrückt.
 
 - Wähle *Als A markieren* oder den entsprechenden Eintrag für B, C oder D,
   um eine [Fahrerkarte](#125-fahrerverfolgung) zuzuweisen. Bei bestehender
@@ -2159,6 +2230,9 @@ das Fahrermenü. Auf Touchscreens verwende die Fahrerlisten und **Auf Karte folg
   sind dann gesperrt.
 - **Auf Karte folgen** mit Fadenkreuz zentriert die Karte auf dieses Auto.
   Folgst du ihm bereits, bietet das Menü **Gesamte Karte** an.
+- **In LFS zeigen** bringt diesen Fahrer ins Bild und behält die Ansicht
+  bei. Der Eintrag erscheint nur in einem Browser
+  [mit Regieberechtigung](#kamerasteuerung-freigeben).
 
 Die Karte zeigt anfangs den gesamten Kurs. Das kalibrierte Luftbild
 erscheint, sofern vorhanden, mit 35 % Deckkraft. Beim Verfolgen eines
@@ -2169,10 +2243,10 @@ mitgeliefertes Bild. KY8 und KY8R sind teilweise abgedeckt. Du kannst den
 Fahrzeugen auch ohne Bild folgen. Der Beobachter liefert nur das mit Studio
 gelieferte Bild der aktuellen Umgebung. Eigene Bilder bleiben auf deinem PC.
 
-Wähle im Kartenkopf unter **Auf Karte folgen** einen Fahrer nach Position und
-Namen. Die Karte zentriert das Auto mit Norden oben. Zwischenzeitmarken
+Wähle im Kartenkopf unter **Auf Karte folgen** einen Fahrer nach Position
+und Namen. Die Karte zentriert das Auto mit Norden oben. Zwischenzeitmarken
 bleiben sichtbar. Das Fadenkreuz steht auch neben dem Fahrernamen im
-Klassement. Diese Auswahl lässt die **LFS-Kamera** unverändert.
+Klassement. Diese Auswahl lässt die LFS-Kamera unverändert.
 
 Zoome mit + und − oder dem Mausrad. Ziehe die Karte zum Verschieben. Auf dem
 Touchscreen kannst du mit zwei Fingern zoomen und die Karte verschieben. Mit
@@ -2187,21 +2261,25 @@ unabhängig von Telemetrie und Overlay.
 
 ### 12.3. Bereich des beobachteten Fahrers
 
-Im Modus **Renningenieur** zeigt **Beobachteter Fahrer** in der **Übersicht**
-die wichtigsten Messwerte. Als Hinweis erscheint dort nur eine aktive
-Strafe. Öffne **Ingenieur** für vollständige Telemetrie, Kontrollleuchten
-und **Letzter Stopp**. Mit der Berechtigung für Boxenanweisungen kannst
-du auch [den nächsten Stopp planen](#nächster-stopp-f12).
+Öffne im Modus **Renningenieur** die Ansicht **Ingenieur** für die
+Telemetrie des beobachteten Fahrers, die Kontrollleuchten und
+**Letzter Stopp**. Sobald der Fahrer in Studio Boxenanweisungen erlaubt,
+erscheint neben dem Titel des Bereichs **Nächster Stopp**. Damit kannst du
+[den Stopp planen](#nächster-stopp-f12).
 
 Der Bereich **Beobachteter Fahrer** behält seine Messwerte und automatischen
-Sektorreferenzen beim Wechsel der Vergleichskarten. Ein Strich steht für einen
-fehlenden Messwert. Bei einem Fahrerwechsel beginnt ein neuer Verlauf für
-Pace und Reifen, auch wenn sich zwei Fahrer ein Auto teilen.
+Sektorreferenzen, wenn du andere Fahrer markierst. Ein Strich steht für
+einen fehlenden Messwert. Bei einem Fahrerwechsel beginnt ein neuer Verlauf
+für Pace und Reifen, auch wenn sich zwei Fahrer ein Auto teilen.
 
-Die Geschwindigkeitsdifferenz bezieht sich auf dieselbe Stelle deiner besten Runde.
+Die Geschwindigkeitsdifferenz bezieht sich auf dieselbe Stelle deiner
+besten Runde. Neben der Geschwindigkeit sind die beiden Kontrollleuchten des
+Overlays immer sichtbar. Blau leuchtet bei blauer Flagge für den beobachteten
+Fahrer. Gelb leuchtet, wenn LFS ein langsames oder stehendes Fahrzeug meldet.
 
-- **Fahrereingaben** steht neben Reifen und Kraftstoff. **Gas**, **Bremse**
-  und **Kupplung** zeigen live die Pedalstellung in Prozent aus OutGauge.
+- **Fahrereingaben** steht neben Reifen und Kraftstoff. **Kupplung**,
+  **Bremse** und **Gas** sind senkrechte Balken in der Reihenfolge der
+  Pedale. Darüber steht jeweils live die Pedalstellung in Prozent aus OutGauge.
   **Lenkung** erfordert erweitertes OutSim (`OutSim Opts 1ff`). Das
   Lenkradsymbol dreht sich entsprechend dem angeforderten Lenkwinkel der
   Räder. Der Wert zeigt den Winkel in Grad nach links oder rechts.
@@ -2216,25 +2294,33 @@ Die Geschwindigkeitsdifferenz bezieht sich auf dieselbe Stelle deiner besten Run
   funktioniert bei ausgeschaltetem Video und Overlay. Auch bei Wechsel
   der Fahrerkarten oder des Kartenziels bleibt es auf das beobachtete
   Fahrzeug zentriert. Fehlt dessen Position, verschwindet es.
+- **Verkehr** zeigt die Fahrzeuge um dich herum auf der Strecke, wie die
+  gleichnamige
+  [Ebene des Overlays](#107-direkte-gegner-und-verkehr-unterscheiden). Deine
+  Zeile bleibt in der Mitte. Darüber stehen bis zu drei Fahrzeuge vor dir,
+  darunter bis zu drei hinter dir, jeweils mit der Entfernung in Metern.
+  Überrundete zählen mit, Fahrzeuge in der Boxengasse bleiben außen vor.
 - **Leistung** zeigt die laufende Rundenzeit. Das persönliche Delta vergleicht
   die bis zur letzten Zwischenzeit verstrichene Zeit mit derselben Stelle
   der besten Runde. Am Ziel vergleicht es die gerade abgeschlossene Runde
-  mit der bisherigen Bestzeit. **Ø 3 Runden** benötigt drei aufeinanderfolgende
+  mit der bisherigen Bestzeit. **Ø 3 Rd.** benötigt drei aufeinanderfolgende
   vollständige gezeitete Runden ohne Boxenbesuch. Darunter stehen die
   [Live-Sektorzeiten](#124-sektoren-live-vergleichen).
 - **Fahrzeug** zeigt das beobachtete Auto von oben. Vorderräder (FL, FR)
   stehen über den Hinterrädern (RL, RR), links und rechts aus Fahrersicht.
-  Die große Zahl an jedem Rad ist die aktuelle Lufttemperatur im Reifen.
+  Die Reifen sind die der Overlay-Ebene **Grip**. Jeder leert sich, wenn er
+  Grip verliert, und leuchtet ganz auf, wenn er blockiert, durchdreht oder
+  rutscht. [Farben und Symbole](#105-grip-an-jedem-rad-ablesen) sind dieselben.
+  Auf dieser Seite bleibt ein Symbol nach dem letzten Erkennen noch etwa eine
+  Sekunde sichtbar. Die Werte der Vorderreifen stehen über dem Auto, die der
+  Hinterreifen darunter. Die große Zahl ist die aktuelle Lufttemperatur im
+  Reifen.
   Neben der Zahl erscheint zwei Sekunden lang ein kleiner Pfeil. Orange ↑
   zeigt Erwärmung, Blau ↓ Abkühlung. Der Pfeil bleibt ruhig, der Hintergrund
   unverändert. Temperaturen erscheinen nur im Fahrerbereich und nie auf
-  der Streckenkarte. **Δ am Ziel °C** vergleicht die letzten beiden
-  aufeinanderfolgenden Zieldurchfahrten. Ein Strich steht für fehlende Daten.
-  An jedem Rad erscheinen dieselben Symbole wie im Overlay. Von links nach
-  rechts stehen ein Schloss auf Rosa für Blockieren, ein Kreispfeil auf
-  Weiß für Durchdrehen und ein waagerechter Doppelpfeil auf Türkis für
-  seitliches Rutschen. Mehrere können zugleich aufleuchten. Jedes Symbol
-  bleibt nach dem letzten Erkennen noch etwa eine Sekunde sichtbar.
+  der Streckenkarte. Die kleine Zahl, **Δ am Ziel °C**, vergleicht die
+  letzten beiden aufeinanderfolgenden Zieldurchfahrten. Ein Strich steht für
+  fehlende Daten.
 
   Die Kontrollleuchten am Chassis entsprechen OutGauge `ShowLights` für
   das beobachtete Auto, auch in der Box. Ein gelboranges Motorsymbol meldet
@@ -2246,19 +2332,13 @@ Die Geschwindigkeitsdifferenz bezieht sich auf dieselbe Stelle deiner besten Run
   LFS bestimmt, wann die Leuchten erlöschen. Bei fehlenden Daten verschwinden
   sie. Weder Boxenstopp noch Motorstillstand oder Signalverlust bestätigen
   eine Reparatur. Der Beobachter leitet keine Schäden anderer Autos ab.
-- In Training und Qualifying zeigt **Beste Runden** die Bestzeiten der
-  Fahrer direkt vor und hinter dir. **Abstand zur eigenen Bestzeit (s)**
-  zieht jede davon von der Bestzeit des beobachteten Fahrers ab.
-  `+0.016` bedeutet, dass ihm 16 Millisekunden auf diese Zeit fehlen.
-- Im Rennen zeigt **Gegner** den Abstand zu diesen beiden Fahrern. Fehlt
-  ein Nachbarplatz oder herrscht Gleichstand, bleibt der Vergleich bis
-  zu einer eindeutigen Reihenfolge leer. Wenn möglich verwendet der
-  Beobachter Rennzeiten an derselben Zwischenzeit oder Zieldurchfahrt
-  derselben Runde. Sonst schätzt er den Abstand aus den Fahrzeugpositionen.
-  **Δ s / Runde** vergleicht den Abstand zum gleichen Gegner an derselben
-  Stelle der Vorrunde. Ein Gegnerwechsel, ein Boxenbesuch eines der beiden
-  Autos oder fehlende Abstandsdaten starten den Vergleich neu.
-- **Strategie** zeigt Restkraftstoff, [Durchschnittsverbrauch und
+- **Fahrerverfolgung** zeigt für die Fahrer, die du als A, B, C oder D
+  markiert hast, dieselben [Fahrerkarten](#125-fahrerverfolgung) wie die
+  **Übersicht**. Um einen Fahrer zu markieren, ohne **Ingenieur** zu
+  verlassen, klicke mit der rechten Maustaste auf seinen Pfeil auf der
+  Streckenkarte.
+- **Strategie** verwendet die Zapfsäule und die Zielflagge des Overlays.
+  Du siehst Restkraftstoff, [Durchschnittsverbrauch und
   Reichweite](#106-kraftstoffreserve-im-ziel-schätzen). Bei fester Rundenzahl
   sehen Fahrer in der Führungsrunde auch eine Zielprognose. Bei 2 %
   Tankinhalt pro Runde bedeutet `Ziel (Runden) ≈ −0,5` beispielsweise ein Defizit
@@ -2268,11 +2348,11 @@ Die Geschwindigkeitsdifferenz bezieht sich auf dieselbe Stelle deiner besten Run
 ### 12.4. Sektoren live vergleichen
 
 Unter **Leistung** zeigt **Sektoren (s)** die Zeit je Sektor. Klassement,
-Fahrerdetails und der Bereich des beobachteten Fahrers werden an jeder
+Fahrerkarten und der Bereich des beobachteten Fahrers werden an jeder
 Zwischenzeit aktualisiert. Bei drei Sektoren erneuert die erste Zwischenzeit
-S1. S2 und S3 zeigen noch abgedunkelt die Vorrunde. Ein Strich (—) steht
-für fehlende Zeiten. Die Zieldurchfahrt bestätigt den letzten Sektor und
-hebt ihn kurz hervor, während die übrigen abgedunkelt werden.
+S1. S2 und S3 zeigen noch abgedunkelt die Vorrunde. Ein Strich (—) steht für
+fehlende Zeiten. Die Zieldurchfahrt bestätigt den letzten Sektor und hebt
+ihn kurz hervor, während die übrigen abgedunkelt werden.
 
 Im Modus **Renningenieur** erscheint jede Differenz, sobald die Zeiten
 vergleichbar sind. Von deiner Sektorzeit wird die automatische Referenz
@@ -2292,45 +2372,47 @@ beobachtete Fahrer 0,236 s schneller. Ein sinnvoller Funkspruch wäre
 „Er holt im zweiten Sektor zwei Zehntel auf. In den beiden anderen bist
 du schneller.“
 
-Ob der Vorsprung wächst, siehst du unter **Gegner**. Ein negatives
-**Δ s / Runde** bedeutet immer, dass sich die Autos näherkommen.
-`−0.3` unter **Davor** bedeutet, dass der beobachtete Fahrer drei Zehntel
-aufgeholt hat. Unter **Dahinter** hat der Verfolger drei Zehntel aufgeholt.
+Ob der Vorsprung wächst, siehst du im Klassement der **Übersicht** unter
+**Intervall**. Grün in deiner Zeile bedeutet, dass du auf das Auto vor dir
+aufholst, Rot, dass es sich absetzt. Grün in der Zeile darunter bedeutet,
+dass der Verfolger auf dich aufholt.
 
 ### 12.5. Fahrerverfolgung
 
-Wähle einen Namen für eine einzelne Fahrerkarte ohne Vergleiche. Zum
-Vergleichen wähle bis zu drei weitere in den Listen von *Fahrer A* bis
-*Fahrer D* oder über das [Rechtsklickmenü](#einem-auto-auf-der-karte-folgen).
-Jeder Fahrer kann nur eine Karte belegen. Lösche die Zuordnung mit dem
-Eintrag ohne Fahrernamen. **Übersicht** zeigt Kurzfassungen.
-**Fahrerverfolgung** öffnet die vollständigen Karten derselben Auswahl.
+Markiere bis zu vier Fahrer, um ihre Leistung im Blick zu behalten. Klicke
+mit der rechten Maustaste auf eine Zeile im Klassement, einen Kartenpfeil
+oder eine Fahrerkarte und wähle *Als A markieren* oder den entsprechenden
+Eintrag für B, C oder D. Auf einem Touchscreen öffnest du dasselbe
+[Menü](#einem-auto-auf-der-karte-folgen), indem du den Finger darauf
+gedrückt hältst. Jeder Fahrer kann nur einen Buchstaben haben. Um ihn
+freizugeben, wähle im selben Menü etwa *A entfernen*.
 
-Drücke unter **Fahrerverfolgung** auf den Fahrerbuchstaben, um seine
-Karte einzublenden und ihn im Klassement und auf der Karte hervorzuheben.
-Auch ein neu gewählter Name bringt seine Fahrerkarte ins Blickfeld.
-LFS-Kamera und das auf der Karte verfolgte Auto bleiben in beiden Fällen gleich.
+Die Fahrerkarten sind in beiden Modi gleich. Sie stehen in der **Übersicht**
+unter dem Klassement, in **Monitor** unter dem Bild und außerdem unter
+**Ingenieur**. Ein Klick auf eine Fahrerkarte zeigt dir den Fahrer im
+Klassement und auf der Streckenkarte.
 
-Aktiviere **Kompaktansicht** für Geschwindigkeit, letzte Runde,
-Drei-Runden-Mittel, persönliche Bestzeit und Sektoren jedes Fahrers.
-Erneutes Drücken zeigt wieder Differenzen und Diagramme. Beide Ansichten
-melden nur aktive Strafen und ein graues Kreuz bei Ausfall. Aktivierte
-Vergleiche mit dem beobachteten Fahrer bleiben ausgewählt.
+Jede Fahrerkarte zeigt Position, Name und Geschwindigkeit des Fahrers, seine
+Runde, den Abstand zum Führenden, das Intervall zum Vordermann, die letzte
+Runde, das Drei-Runden-Mittel, die beste Runde und alle Sektoren. Zeiten und
+Farben entsprechen dem Klassement. Als Hinweise erscheinen nur aktive
+Strafen und ein graues Kreuz bei Ausfall.
+
+In Training und Qualifying ist der Abstand die Differenz zur besten Runde
+der Sitzung. Anstelle des Intervalls vergleicht `Δ S1`, `Δ S2` oder `Δ S3`
+die laufende Runde bis zu dieser Zwischenzeit mit der besten Runde des
+Fahrers, sofern deren Zwischenzeiten vorliegen.
+
+Die Geschwindigkeit steht in km/h, bei entsprechender LFS-Meldung auch in
+der Box. Ein stehendes Auto zeigt `0`. Ein Strich steht für einen fehlenden
+aktuellen InSim-Wert.
 
 Beim Fahrerwechsel bleiben Fahrerkarten, weißer Ring und Kartenverfolgung
 am Auto. Name und Farben wechseln zum neuen Fahrer. [Aktionen](#aktionen-lesen)
 zeigt beide Fahrer und, falls bekannt, die Runde. Ein Ersatzfahrzeug kann
 die Auswahl nicht übernehmen.
 
-Jede Karte zeigt die Geschwindigkeit in km/h, bei entsprechender LFS-Meldung
-auch in der Box. Ein stehendes Auto zeigt `0`. Ein Strich steht für einen
-fehlenden aktuellen InSim-Wert. Die vollständige Karte zeigt auch Position,
-aktuelle Runde, Boxenstopps, letzte Runde, Drei-Runden-Mittel und persönliche
-Bestzeit. An jeder Zwischenzeit zeigt `Δ S1`, `Δ S2` oder `Δ S3` die bis
-dahin aufgelaufene Differenz zur besten Runde des Fahrers, sofern deren
-Zwischenzeiten vorliegen. Am Ziel werden wieder ganze Runden verglichen.
-
-**Ø 3 Runden** umfasst auch Runden vor Öffnen der Seite. Für den beobachteten
+**Ø 3 Rd.** umfasst auch Runden vor Öffnen der Seite. Für den beobachteten
 Fahrer stimmt der Wert mit dem [Fahrerbereich](#123-bereich-des-beobachteten-fahrers)
 überein. Für andere Fahrer beginnt die Messung mit der ersten Zieldurchfahrt
 nach dem Verbinden von InSim oder nach einer Unterbrechung der Folge.
@@ -2338,35 +2420,9 @@ Derselbe Fahrer muss dann drei aufeinanderfolgende gezeitete Runden ohne
 Boxenbesuch abschließen. Bis zu einem verlässlichen Mittelwert erscheint
 ein Strich (—).
 
-Im Rennen siehst du auch die Abstände zum Vordermann und zum Verfolger
-des ausgewählten Fahrers. Sobald der Fahrer und sein Vordermann zwei
-gemeinsame Messpunkte passiert haben, zeigt das Diagramm bis zu acht
-Abstände an Zwischenzeiten oder Zieldurchfahrten. Eine fallende Linie
-bedeutet, dass der gewählte Fahrer aufholt. Bei Gegnerwechsel, Boxenbesuch
-oder unterbrochener Zeitnahme beginnt das Diagramm neu.
-
-#### Differenzen lesen
-
-Jede Karte vergleicht ihren Fahrer mit allen anderen ausgewählten Fahrern.
-Bei voller Auswahl zeigt A die Werte `Δ B`, `Δ C` und `Δ D`. Jede Differenz
-ist der Wert der aktuellen Karte abzüglich des Werts des anderen Fahrers.
-Ist A in S2 um 0,230 s schneller als B, zeigt Karte A unter `Δ B` den Wert
-`−0.230` (A − B) und Karte B unter `Δ A` den Wert `+0.230` (B − A).
-Geschwindigkeitsdifferenzen verwenden Livewerte, auch wenn sich die Autos
-an verschiedenen Stellen der Strecke befinden.
-
-Im Modus **Renningenieur** markiert ein grüner Punkt den beobachteten
-Fahrer im Klassement. Ist dein eigenes Auto nicht ausgewählt, kannst du
-auf jeder Fahrerkarte `Δ Obs` aktivieren, um den Fahrer mit dir zu vergleichen.
-Die Funktion ist anfangs ausgeschaltet. Belegst du eine Karte, liefert
-ihr Buchstabe bereits diesen Vergleich.
-
-Der Rennabstand verwendet den letzten Messpunkt, den beide Fahrer in derselben
-Runde passiert haben. Jedes Paar behält den letzten vergleichbaren Sektor.
-Passiert A die erste Zwischenzeit vor B, bleibt S1 der Vorrunde abgedunkelt,
-bis B folgt. Im Rennen müssen die Rundennummern übereinstimmen. In Training
-und Qualifying müssen beide Zeiten aus den aktuellen Runden oder beide aus
-den Vorrunden stammen. Ein Strich bedeutet, dass keine vergleichbare Zeit vorliegt.
+Im Modus **Renningenieur** markiert ein grüner Punkt den beobachteten Fahrer
+im Klassement. Um ihn mit den Autos davor und dahinter zu vergleichen, nutze
+die [automatischen Referenzen](#124-sektoren-live-vergleichen).
 
 [Zurück zum Inhalt](#inhalt)
 
@@ -2407,7 +2463,7 @@ den Dateien die benötigten Daten fehlen.
 | **Zeitgewinn / -verlust** | Grün zeigt einen lokalen Gewinn, Rot einen Verlust und Grau ähnliches Tempo. Wähle eine andere Runde zum Vergleich mit der Referenz. Beide brauchen Streckenpositionen. |
 | **Geschwindigkeit** | Dunkelblau bedeutet geringeres Tempo, hellere Töne höheres Tempo. Die Skala gilt in km/h. |
 | **Gas / Bremse** | Grün beim Gasgeben, Rot beim Bremsen und Grau beim Rollenlassen. Die Intensität zeigt den Pedalweg. Bei gleichzeitiger Betätigung erscheint für diesen Abschnitt die stärkere Eingabe. |
-| **Reifenzustand** | Für jeden Abschnitt zählt der kritischste Reifen mit Bodenkontakt. Grün bedeutet Gripreserve, Gelb Nähe zur Haftgrenze, Orange eine Überschreitung und Rot eine starke Überschreitung. Die [Live-Anzeige für Grip](#105-grip-an-jedem-rad-ablesen) verwendet für die Farbe den angezeigten Prozentwert. Daher können sich die Farben unterscheiden. |
+| **Reifenzustand** | Für jeden Abschnitt zählt der kritischste Reifen mit Bodenkontakt. Grün bedeutet Gripreserve, Gelb Nähe zur Haftgrenze, Orange eine Überschreitung und Rot eine starke Überschreitung. Die [Live-Anzeige für Grip](#105-grip-an-jedem-rad-ablesen) verwendet für die Farbe den Füllstand jedes Reifens. Daher können sich die Farben unterscheiden. |
 
 In den Datenmodi ist die hervorgehobene Runde farbig, die übrigen
 erscheinen als dünne graue Linien. Die Änderung des Zeitabstands wird
@@ -2497,6 +2553,8 @@ funktioniert auch ohne Netz.
 
 - **Arbeitsbereich öffnen…** (<kbd>Ctrl</kbd>+<kbd>O</kbd>) wechselt den
   Ordner zum Lesen und Aufnehmen von Runden.
+- **Rundenordner…** zeigt die
+  [Ordner, in denen Runden gespeichert werden](#44-runden-in-ordnern-ablegen).
 - **Aufnahmen aktualisieren** (<kbd>F5</kbd>) sucht erneut nach Dateien.
 - **Rundencache leeren** entfernt zwischengespeicherte Berechnungen und
   meldet den freigegebenen Speicherplatz. Die ursprünglichen CSV-Dateien
@@ -2513,8 +2571,8 @@ So importierst du eine Runde aus einer LFS-Wiederholung.
 2. Kopiere die RAF-Datei aus `data\raf` in einen Ordner außerhalb von LFS.
    Bewahre die Originaldatei auf.
 3. Wähle unter **Datei → RAF importieren…** deine Kopie. Mit **Abbrechen**
-   stoppst du die Konvertierung. Studio erstellt eine Runde in einem
-   Unterordner des Arbeitsbereichs und kennzeichnet sie als **Import**.
+   stoppst du die Konvertierung. Studio speichert die Runde im Ordner ihrer
+   Strecke und ihres Fahrzeugs und kennzeichnet sie als **Import**.
 
 Bei RAF-Runden fehlen unter anderem Angaben zu Kraftstoff, Temperaturen,
 Kontrollleuchten, Lenkmoment und Reifenschlupf. Eine Lücke im Diagramm
@@ -2528,12 +2586,14 @@ wieder her. **Sprache** wechselt die Sprache beim Neustart.
 
 ### 14.3. Personalisierung
 
-Unter **Personalisierung → Design** stehen zwölf Designs zur Auswahl.
+Unter **Personalisierung → Design** stehen dreizehn Designs zur Auswahl.
 Voreingestellt ist **LFS Race Engineer**. Du kannst auch **Polarlicht**,
 **90er-Jahre**, **Formelwagen**, **Rallye**, **Smaragd**, **Neon**,
-**Graphit**, **Carbon**, **Blaupause**, **Hochspannung** oder **CESAV**
-wählen. Bei jedem Design kannst du zwischen **Dunkel** und **Hell**
-wechseln. Studio übernimmt deine Auswahl sofort und speichert sie.
+**Graphit**, **Carbon**, **Blaupause**, **Hochspannung**, **CESAV** oder
+**LFS** wählen. **LFS** trägt das Schwarz, Blau und Gold des Spiellogos und
+die Buchstaben des Overlays. Bei jedem Design kannst du zwischen **Dunkel**
+und **Hell** wechseln. Studio übernimmt deine Auswahl sofort und speichert
+sie.
 
 Die Beobachterseite übernimmt das Design und den hellen oder dunklen Modus
 von Studio, ohne dass du die Seite neu laden musst. Dein eigenes Bild bleibt
@@ -2550,7 +2610,7 @@ langsamere Zeiten oder Warnungen, behalten ihren Farbton und passen nur ihre
 Helligkeit an. **Von diesem Design neu beginnen** stellt die Farben und
 Schriftarten des gewählten Designs wieder her. Mit
 **Design-Datei speichern…** und **Design-Datei öffnen…** kannst du ein
-Design weitergeben. Die Datei enthält nur Farben und Schriftnamen. Die zwölf
+Design weitergeben. Die Datei enthält nur Farben und Schriftnamen. Die dreizehn
 mitgelieferten Designs bleiben verfügbar. Wenn du eines davon wählst oder
 zwischen **Dunkel** und **Hell** wechselst, bleibt dein eigenes Design für
 später gespeichert. Die Beobachterseite übernimmt auch dein eigenes Design.
@@ -2564,12 +2624,6 @@ das ursprüngliche Logo wieder her.
 
 Unter Windows spielt Studio beim Start einen kurzen Ton ab.
 Du kannst ihn unter **Personalisierung → Startton** ausschalten.
-
-Unter Windows kannst du mit **Personalisierung → Klickton** einen Ton beim
-Anklicken von Schaltflächen und Menüeinträgen in Studio einschalten. Der
-Beobachter hat einen eigenen Schalter **Klickton** in der Kopfzeile neben
-**Vollbild**. Beide Optionen sind zunächst aus. Jeder Browser speichert
-seine Einstellung separat.
 
 ### 14.4. LFS konfigurieren…
 
@@ -2628,11 +2682,12 @@ Reibwertausnutzung als Schätzungen, bis du die Fahrzeugdaten geprüft hast.
 
 ## 16. Dateien und Sicherungen
 
-Studio legt die Aufnahmen im Ordner ab, den du unter **Aufnahmen** gewählt
-hast. Die Vorgabe ist `Documents\LFS Race Engineer`. Für Diagramme im PNG-
-oder CSV-Format wählst du den Speicherort beim Export. Bewahre die
-ursprünglichen Aufnahme-CSVs auf, um eine vollständige Runde erneut
-auszuwerten oder weiterzugeben.
+Studio legt die Aufnahmen im Arbeitsbereich ab, in
+[Ordnern nach Strecke, Fahrzeug und Stint](#44-runden-in-ordnern-ablegen).
+Die Vorgabe ist `Documents\LFS Race Engineer`. Für Diagramme im PNG- oder
+CSV-Format wählst du den Speicherort beim Export. Bewahre die ursprünglichen
+Aufnahme-CSVs auf, um eine vollständige Runde erneut auszuwerten oder
+weiterzugeben.
 
 Füge unter Windows `%LOCALAPPDATA%\LFS Race Engineer` in die Adressleiste
 des Datei-Explorers ein, um deine Einstellungen zu finden.
@@ -2642,6 +2697,7 @@ des Datei-Explorers ein, um deine Einstellungen zu finden.
 | Einstellungen für Fenster, Sprache, Design, Aufnahme und Overlay | `settings.ini` |
 | verkleinerte Kopie des eigenen Bildes für die Menüleiste, falls vorhanden | `studio-header.png` |
 | letzte Änderung an OutSim und OutGauge je Installation zum Rückgängigmachen | `telemetry-*.json` |
+| Die letzten fünf Fassungen jedes von Studio geänderten Profils von Crew Chief | `crew-chief` |
 | Gespeicherte Telemetrieansichten | `workbooks` |
 | Eigene Fahrzeugdaten und Kalibrierungen | `cars.json` |
 | Kopien der von LFS exportierten Fahrzeugdaten | `car_info` |
@@ -2739,13 +2795,13 @@ Netzwerkadressen.
 | Der Vergleich verwendet eine andere Runde | Für Fahrzeug und Strecke ist eine Referenz festgelegt | Suche nach dem Stern in der Liste und prüfe die [Referenz](#4-runden-auswählen-und-eine-referenz-festlegen). |
 | Die Rundenzahl unterscheidet sich je nach Seite | Eine Referenz kann außerhalb der Auswahl liegen und manche Runden zählen nicht für Bestzeiten | Prüfe Häkchen, Dateitypen und Ladefortschritt. |
 | Live-Daten erscheinen, aber CSV-Dateien fehlen | Der reine Overlay-Modus war aktiv | Stoppe die Aufnahme, deaktiviere **Nur Overlay (keine CSV-Aufnahme)** und starte neu. Frühere Runden wurden nicht aufgezeichnet. |
-| Eine aktive Ebene verschwindet während der Fahrt | Nur **Flaggen** wird ausgeblendet, wenn keine Flagge aktiv ist | Prüfe Vorschau und Anzeigebedingungen dieser [Ebene](#10-der-tab-overlay). |
+| Die Leuchten der Ebene **Flaggen** bleiben dunkel | Es wird keine Flagge gemeldet oder die InSim-Verbindung ist abgebrochen | Wähle die Ebene, um beide Leuchten in der Vorschau eingeschaltet zu sehen, und prüfe die [Verbindungsanzeige](#92-verbindungsanzeige). |
 | Der Beobachter öffnet sich, aber die Daten bleiben stehen | Die Seite ist erreichbar, erhält jedoch keine neuen Zeitdaten | Prüfe die InSim-Verbindung. Prüfe bei laufender Aufnahme auch eingehende Messwerte. Kontrolliere auf einem anderen Bildschirm zusätzlich die angezeigte Adresse und den Port. |
 | Sektordifferenzen fehlen | Eine Sektorzeit fehlt oder die Runden passen nicht zusammen | Prüfe die [Sitzungsreferenz](#124-sektoren-live-vergleichen). Warte im Rennen, bis beide Fahrzeuge auf derselben Runde dieselbe Zwischenzeit passiert haben. |
 | Durchschnittstempo und Änderungen der Reifentemperatur sind verschwunden | Boxenbesuch, Fahrerwechsel oder Datenlücke haben die Folge unterbrochen | Prüfe die [Fahreranzeige](#123-bereich-des-beobachteten-fahrers). Für die Temperaturänderung brauchst du zwei aufeinanderfolgende Messungen an der Ziellinie, für den Durchschnitt drei aufeinanderfolgende gezeitete Runden. |
 | Die Zeitnahme funktioniert, aber das Video fehlt | Das Video hat eine eigene Verbindung | Gib im LAN den [Videocode](#live-video-teilen) von Studio im Player ein. Wähle bei einer [Interneteinladung](#freigabe-über-das-internet) mit Video **Live ansehen**. Halte das LFS-Fenster geöffnet und sichtbar. |
 | Der Code wird abgelehnt | Er ist abgelaufen oder gehört zur anderen Verbindungsart | Der lokale Videocode wird im Player eingegeben. Bei Internetzugriff gibt der Gastgeber den Code des Gastes in Studio ein. Fordere nach Ablauf der Frist einen neuen Code an. |
-| Die Karte folgt einem anderen Auto als das Video | Karte und LFS-Kamera sind unabhängig | Mit **Auf Karte folgen** änderst du nur deine Karte. Ein Wechsel der **LFS-Kamera** betrifft alle Zuschauer des Videos. |
+| Die Karte folgt einem anderen Auto als das Video | Karte und LFS-Kamera sind unabhängig | Mit **Auf Karte folgen** änderst du nur deine Karte. Wählst du in **Regie** einen anderen Fahrer, sehen das alle Zuschauer des Videos. |
 | **Nächster Stopp** fehlt | Die Freigabe fehlt oder das Auto kann gerade keine Anweisungen annehmen | Prüfe in Studio [Boxenfreigabe und aktiven Fahrer](#nächster-stopp-f12). Warte nach einem Fahrerwechsel, bis der lokale Fahrer mit demselben Auto wieder auf der Strecke ist. |
 
 [Zurück zum Inhalt](#inhalt)

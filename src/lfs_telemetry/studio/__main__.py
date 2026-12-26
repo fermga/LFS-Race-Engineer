@@ -38,28 +38,51 @@ def resolve_workspace(arg: str | None, last_used: str | None = None) -> tuple[Pa
     """Decide which folder to open, and which capture file to select in it.
 
     * a folder argument is the workspace;
-    * a file argument (double-click on an associated ``.csv``) opens its
-      folder and selects the file;
+    * a file argument (double-click on an associated ``.csv``) is selected.
+      The workspace stays the one used last time if the file is in it, else
+      it is the one the file's folders say (:func:`.lap_folders.workspace_of`);
     * with no argument: the workspace used last time if it still exists,
       else a ``captures`` folder left by an older version next to the
       program (so existing recordings stay visible), else
       ``Documents\\LFS Race Engineer``.
     """
     from lfs_telemetry import user_dirs
+    from lfs_telemetry.telemetry.lap_folders import workspace_of
 
+    last = Path(last_used) if last_used else None
     if arg:
         path = Path(arg).expanduser().resolve()
         if path.is_file():
-            return path.parent, path
+            if last is not None and last.resolve() in path.parents:
+                return last.resolve(), path
+            return workspace_of(path), path
         return path, None
-    if last_used:
-        last = Path(last_used)
-        if last.is_dir():
-            return last, None
+    if last is not None and last.is_dir():
+        return last, None
     for legacy in _legacy_default_workspaces():
         if legacy.is_dir() and any(legacy.rglob("*.csv")):
             return legacy, None
     return user_dirs.default_captures_dir(), None
+
+
+def _installer_workspace() -> str | None:
+    """The folder for laps chosen in the installer, the first time Studio starts after it.
+
+    The installer writes it down (``SaveLapsFolder`` in
+    ``installer/lfs-race-engineer.iss``) and it is read once: from then on
+    the folder is the one in the settings, as if it had been opened in Studio.
+    """
+    from lfs_telemetry import lfs_paths, user_dirs
+
+    note = user_dirs.data_dir() / INSTALLER_NOTE
+    try:
+        chosen = note.read_text(encoding="utf-8-sig").strip()
+        note.unlink()
+    except (OSError, UnicodeDecodeError):
+        return None
+    if chosen:
+        lfs_paths.settings().setValue(lfs_paths.KEY_LAST_WORKSPACE, chosen)
+    return chosen or None
 
 
 def _startup_workspace(arg: str | None, last_used: str | None) -> tuple[Path, Path | None] | None:
@@ -98,6 +121,10 @@ def _startup_workspace(arg: str | None, last_used: str | None) -> tuple[Path, Pa
             if not arg:
                 return None
 
+
+#: The file, in the user data folder, where the installer leaves the folder
+#: chosen for laps. Keep the name identical in ``installer/lfs-race-engineer.iss``.
+INSTALLER_NOTE = "workspace.txt"
 
 #: Named mutex held while Studio runs. The installer (``AppMutex`` in
 #: ``installer/lfs-race-engineer.iss``) checks it so it never replaces
@@ -532,6 +559,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         _hold_app_mutex()
         return launch(raw[1:])
 
+    if raw and raw[0] == "--open-crew-chief":
+        from lfs_telemetry.app.crew_chief import main as open_crew_chief
+
+        _hold_app_mutex()
+        return open_crew_chief(raw[1:])
+
     # Hidden switch used by the in-app capture runner: when running as a
     # PyInstaller-frozen launcher there is no ``python -m lfs_telemetry``
     # available, so the launcher re-exec's itself with ``--cli <subcmd>
@@ -572,32 +605,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     app = create_app(sys.argv)
     install_qt_message_handler()
     last_used = lfs_paths.settings().value(lfs_paths.KEY_LAST_WORKSPACE, "", type=str)
-    selected = _startup_workspace(args.path, str(last_used) or None)
+    selected = _startup_workspace(args.path or _installer_workspace(), str(last_used) or None)
     if selected is None:
         return 1
     workspace, capture_file = selected
     log.info("workspace: %s (log file: %s)", workspace, log_path)
-    from lfs_telemetry.studio.startup_splash import StartupSplash
+    from lfs_telemetry.studio import startup_sound
+    from lfs_telemetry.studio.main_window import MainWindow
 
-    splash = StartupSplash()
-    splash.show()
-    app.processEvents()
-    try:
-        from lfs_telemetry.studio import button_sound
-        from lfs_telemetry.studio.main_window import MainWindow
-
-        window = MainWindow(workspace)
-        button_sound.install(window)
-        window.show()
-    except Exception:
-        splash.close()
-        raise
+    window = MainWindow(workspace)
+    window.show()
     # Only here: a window built by a test or by the self-test never looks
     # for LFS (see ``MainWindow.start_lfs_link``).
     window.start_lfs_link()
     if capture_file is not None:
         window.open_capture(capture_file)
-    splash.reveal(window)
+    startup_sound.play()
     return app.exec()
 
 

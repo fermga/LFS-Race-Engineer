@@ -10,9 +10,11 @@ import gzip
 import http.client
 import json
 import re
+import select
 import shutil
 import socket
 import subprocess
+import time
 from collections.abc import Iterator
 from contextlib import closing
 
@@ -25,6 +27,8 @@ from lfs_telemetry.app.observer_server import ObserverServer, lan_addresses
 from lfs_telemetry.app_paths import data_dir
 from lfs_telemetry.telemetry.map_markers import MAP_ARROW_HEX
 from lfs_telemetry.telemetry.observer_feed import observer_state
+
+_TYPEFACES = ("Oxanium.ttf", "RaceEngineerDisplay.ttf", "RaceEngineerClock.ttf")
 
 
 @pytest.fixture
@@ -68,11 +72,22 @@ def test_the_page(server, path):
     assert body.decode("utf-8") == PAGE
 
 
-def test_only_the_bundled_display_font_is_available(server):
-    status, headers, body = ask(server, "/Oxanium.ttf")
-    assert status == 200 and headers["content-type"] == "font/ttf"
-    assert body == (data_dir() / "fonts" / "Oxanium.ttf").read_bytes()
-    assert ask(server, "/fonts/Oxanium.ttf")[0] == 404
+def test_only_the_bundled_typefaces_are_available(server):
+    served = [f"/{name}" for name in _TYPEFACES]
+    assert sorted(served) == sorted(f"/{p.name}" for p in (data_dir() / "fonts").glob("*.ttf"))
+    for path in served:
+        status, headers, body = ask(server, path)
+        assert status == 200 and headers["content-type"] == "font/ttf"
+        assert body == (data_dir() / "fonts" / path[1:]).read_bytes()
+        assert ask(server, f"/fonts{path}")[0] == 404
+    for path in ("/OFL.txt", "/RaceEngineer.ttf", "/raceengineerclock.ttf", "/..%2fOxanium.ttf"):
+        assert ask(server, path)[0] == 404
+
+
+@pytest.mark.parametrize("path", ["/OFL.txt", "/../docs/MANUAL.en.md", "/", ""])
+def test_no_other_file_is_read_as_a_typeface(path):
+    """The remote server passes on whatever path it is asked for."""
+    assert observer_server.typeface(path) is None
 
 
 def test_before_the_first_snapshot_it_serves_an_empty_track(server):
@@ -185,6 +200,7 @@ def test_a_custom_skin_reaches_viewers_as_plain_colours_and_typeface_names(serve
     assert opening.startswith('<html data-skin="custom" data-mode="light" style="--bg:')
     assert "--title-font:'Bahnschrift',var(--font);" in opening and "--font:" not in opening
     assert opening.count('"') == 8 and "<" not in opening[1:]
+    assert "--clock-font" not in opening
     # Nothing but a colour or a typeface name can leave Studio this way.
     for damaged in (
         replace(skin, bg="#fff"),
@@ -227,13 +243,19 @@ assert.equal(set["--title-font"],"'Georgia',var(--font)");
 assert.equal(set["--figure-font"],"'Consolas',Oxanium,var(--font)");
 assert.equal(set["--font"],"'Verdana','Segoe UI',system-ui,sans-serif");
 assert.equal(set["color-scheme"],"light");
-assert.deepEqual(Object.keys(set).sort(),[...customProperties,"color-scheme"].sort());
+const plain = customProperties.filter(name => name !== "--clock-font");
+assert.deepEqual(Object.keys(set).sort(),[...plain,"color-scheme"].sort());
 const applied = calls.length;
 syncAppearance(JSON.parse(JSON.stringify(own)));
 assert.equal(calls.length,applied);  // unchanged: no restyling on every poll
 // Studio's own typeface for text leaves the page's.
 syncAppearance({...own, fonts:{...own.fonts, text:""}});
 assert.ok(!("--font" in set));
+// The race letters bring their stopwatch along for lap times.
+syncAppearance({...own, fonts:{...own.fonts, figures:"Race Engineer Display"}});
+assert.equal(set["--clock-font"],"'Race Engineer Clock',var(--figure-font)");
+syncAppearance(own);
+assert.ok(!("--clock-font" in set));
 const before = JSON.stringify([set,root.skin,root.mode]);
 for (const bad of [
   {...own, colours:{...colours, "--bg":"red"}},
@@ -317,6 +339,47 @@ def test_nothing_else_is_there(server, path):
 @pytest.mark.parametrize("method", ["POST", "PUT", "DELETE", "PATCH", "OPTIONS"])
 def test_it_only_answers_reads(server, method):
     assert ask(server, "/state.json", method)[0] == 501
+
+
+def answer_to_a_late_body(port: int, head: str, body: bytes) -> bytes:
+    """All a client reads when its body arrives after the server has answered the head.
+
+    A slow network does that. Reading to the end also sees a connection that was reset.
+    """
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as client:
+        client.sendall(head.encode("ascii"))
+        assert select.select([client], [], [], 5)[0], "no answer to the head"
+        time.sleep(0.05)  # enough for a server that does not wait to be gone
+        client.sendall(body)
+        time.sleep(0.05)
+        answer = b""
+        while chunk := client.recv(65536):
+            answer += chunk
+    return answer
+
+
+@pytest.mark.parametrize("size", [20, 4_000, 60_000])
+def test_a_refusal_reaches_a_client_whose_body_arrives_late(server, size):
+    """Closing on an unread body reset the connection, and Windows then drops the answer."""
+    head = (
+        "POST /camera HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
+        f"Content-Length: {size}\r\n\r\n"
+    )
+    answer = answer_to_a_late_body(server.port(), head, b"x" * size)
+    assert answer.startswith(b"HTTP/1.1 501 ")
+
+
+def test_a_client_that_never_sends_its_body_is_not_waited_for_long(server, monkeypatch):
+    monkeypatch.setattr(observer_server, "_LINGER_S", 0.2)
+    head = "POST /camera HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 9\r\n\r\n"
+    with socket.create_connection(("127.0.0.1", server.port()), timeout=5) as client:
+        client.sendall(head.encode("ascii"))
+        assert client.recv(65536).startswith(b"HTTP/1.1 501 ")
+        deadline = time.monotonic() + 3
+        while server._server._clients and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert not server._server._clients  # released with the client still there
+    assert ask(server, "/")[0] == 200
 
 
 def test_a_browser_that_says_nothing_is_dropped(monkeypatch):
@@ -434,7 +497,10 @@ def test_the_page_loads_nothing_from_outside():
     assert not re.search(r"""(?:src|href)\s*=\s*["']?\s*(?:https?:)?//""", PAGE, re.IGNORECASE)
     assert "@import" not in PAGE.lower()
     # Match CSS url(), not JavaScript's local createObjectURL / revokeObjectURL.
-    assert re.findall(r"""\burl\(\s*['"]?([^'")\s]+)""", PAGE, re.IGNORECASE) == ["/Oxanium.ttf"]
+    linked = re.findall(r"""\burl\(\s*['"]?([^'")\s]+)""", PAGE, re.IGNORECASE)
+    # A drawing names its own clips and gradients with url(#id).
+    linked = [target for target in linked if not target.startswith("#")]
+    assert linked == [f"/{name}" for name in _TYPEFACES]
     assert "<link" not in PAGE.lower() and "<iframe" not in PAGE.lower()
     # It asks its own server only, by relative paths.
     # Include cancellable requests which pass an AbortController after the path.
@@ -460,8 +526,8 @@ def test_every_text_from_the_game_is_escaped_before_it_becomes_html():
     for piece in (
         "${esc(label)}",
         '${esc(value || "—")}',
-        "${esc(labels[kind])}",
-        "esc(car.name)",
+        "paintedName(car) || esc(car.name)",
+        'const label = esc(say("me_" + kind));',
     ):
         assert piece in PAGE
     assert "name: esc(r.name)" in PAGE  # the cell of the board
@@ -483,7 +549,7 @@ def test_the_page_has_a_text_for_everything_it_says():
     from lfs_telemetry.studio.widgets.observer_tab import page_strings
 
     strings = set(page_strings())
-    said = set(re.findall(r'(?:say|rival)\("(\w+)"', PAGE))
+    said = set(re.findall(r'say\("(\w+)"', PAGE))
     said |= set(re.findall(r'\["\w*", "(\w+)"', PAGE))  # columns, tags and legend
     said |= {"mode_race", "mode_qualifying", "mode_practice", "lang"}  # say("mode_" + ...)
     said |= {"lap_down", "laps_down"}  # one of the two, by the number
@@ -491,6 +557,8 @@ def test_the_page_has_a_text_for_everything_it_says():
         "impact_": "light medium strong",
         "zone_": "front rear fl fr rl rr body_minor body_major",
         "warn_": "engine engine_severe oil_warn battery fuel_warn",
+        "me_": "lock spin slide blue yellow",
+        "traffic_": "pits no_track no_position alone partial",
     }.items():
         assert prefix in said
         said.remove(prefix)
@@ -500,12 +568,12 @@ def test_the_page_has_a_text_for_everything_it_says():
     assert strings - said == set(), "a text is given that the page never says"
 
 
-def _run_page_script(checks: str) -> None:
+def _run_page_script(checks: str, setup: str = "") -> None:
     node = shutil.which("node")
     if not node:
         pytest.skip("Node.js is optional for testing the embedded page")
     script = PAGE.split("<script>", 1)[1].split("start();", 1)[0]
-    subprocess.run([node, "-"], input=(script + checks).encode(), timeout=10, check=True)
+    subprocess.run([node, "-"], input=(setup + script + checks).encode(), timeout=10, check=True)
 
 
 def test_map_palette_matches_overlay_even_with_flags_pits_and_fastest_lap():
@@ -612,16 +680,16 @@ assert.match(legend.innerHTML,new RegExp(slotColours.C+".*h_driver C.*"+slotColo
 chooseSide(race,"C",null);
 chooseSide(race,"D",null);
 assert.ok(mapHits.marks.find(m=>m.c.plid===2).selected);
-// A race podium is drawn for the engineer as well, also on the driver's own car.
+// A race podium is drawn for the engineer as well, but the driver's own car stays green.
 // A card still wins for the others, and never colours the driver's car.
 drawMap({...race,me:{row:2},rows:[d,b,{...a,me:true},c]});
-assert.deepEqual(colours(),[gold,silver,bronze,MAP_COLORS.B]);
+assert.deepEqual(colours(),[MAP_COLORS.own,silver,bronze,MAP_COLORS.B]);
 assert.ok(!legend.innerHTML.includes("h_driver A") && legend.innerHTML.includes("h_driver B"));
 assert.match(legend.innerHTML,/h_me.*lg_first.*lg_second.*lg_third.*h_pit/);
 const engineer = {...race,me:{row:1},
     rows:[{...d,arrow:"behind"},{...b,me:true},{...a,arrow:"ahead"},{...c,arrow:"lap_ahead"}]};
 drawMap(engineer);
-assert.deepEqual(colours(),[MAP_COLORS.A,silver,bronze,MAP_COLORS.B]);
+assert.deepEqual(colours(),[MAP_COLORS.A,MAP_COLORS.own,bronze,MAP_COLORS.B]);
 assert.match(legend.innerHTML,/h_driver A.*h_driver B/);
 assert.ok(mapHits.marks.find(m=>m.c.plid===2).selected);
 for (const color of [MAP_COLORS.own,gold,silver,bronze]) assert.ok(legend.innerHTML.includes(color));
@@ -638,7 +706,7 @@ drawMap(next);
 assert.deepEqual(colours(),[silver,gold,MAP_COLORS.A,unknown]);
 chooseSide(next,"A",null);
 drawMap(engineer);
-assert.deepEqual(colours(),[gold,silver,bronze,MAP_COLORS.behind]);
+assert.deepEqual(colours(),[gold,MAP_COLORS.own,bronze,MAP_COLORS.behind]);
 assert.ok(!legend.innerHTML.includes("h_driver"));
 // Behind the podium the driver stays green and the others keep their relative colours.
 const chase = (pos,id,more) => ({...row(pos),heading_rad:id,...more});
@@ -663,7 +731,7 @@ for (const mode of ["practice","qualifying"]) {
   chooseSide(timed,"B",null);
 }
 drawMap({...race,me:{row:0},rows:[{...a,me:true},b,c,d]});
-assert.deepEqual(colours(),[gold,silver,bronze,unknown]);
+assert.deepEqual(colours(),[MAP_COLORS.own,silver,bronze,unknown]);
 assert.ok(legend.innerHTML.includes(gold));
 assert.deepEqual(text,[]);
 """.replace("__PAIR_COLOURS__", json.dumps(PAIR_COLOURS))
@@ -719,11 +787,11 @@ assert.ok(strokes.includes(MAP_COLORS.own) && !fills.includes(MAP_COLORS.own));
 assert.ok(legend.innerHTML.includes("lg_lapped"));
 drawMap({...race,me:{row:0},rows:[{...car,pos:5,me:true,laps_down:0}]});
 assert.ok(fills.includes(MAP_COLORS.own) && !mapHits.marks[0].lapped);
-// Second in the race, the driver's own car is silver, hollow or not.
+// Second in the race, the driver's own car is still green, hollow or not.
 drawMap({...race,me:{row:0},rows:[{...car,me:true,laps_down:0}]});
-assert.ok(fills.includes(MAP_COLORS.silver) && !fills.includes(MAP_COLORS.own));
+assert.ok(fills.includes(MAP_COLORS.own) && !fills.includes(MAP_COLORS.silver));
 drawMap({...race,me:{row:0},rows:[{...car,me:true,laps_down:2}]});
-assert.ok(strokes.includes(MAP_COLORS.silver) && !strokes.includes(MAP_COLORS.own));
+assert.ok(strokes.includes(MAP_COLORS.own) && !strokes.includes(MAP_COLORS.silver));
 """
     )
 
@@ -756,12 +824,8 @@ for (const mode of ["race", "practice", "qualifying"]) {
     assert.ok(tips.every(r => r === tips[0])); // A close pair and an isolated car have the same size.
     // Fastest lap and flags change no colour. The observed driver is drawn last, on top.
     const {gold, silver, bronze, own, unknown} = MAP_COLORS;
-    if (mode === "race") {
-      assert.deepEqual([...fills].sort(), [gold, silver, bronze].sort());
-      assert.equal(fills.at(-1), first ? gold : silver);
-    } else {
-      assert.deepEqual(fills, [unknown, unknown, own]);
-    }
+    const others = mode !== "race" ? [unknown, unknown] : [bronze, first ? silver : gold];
+    assert.deepEqual(fills, [...others, own]);
   }
 }
 """
@@ -848,22 +912,20 @@ def test_live_sectors_replace_old_cells_and_compare_only_matching_splits():
     _run_page_script(
         r"""
 const assert = require("node:assert/strict");
-T = {h_sector:"S{n}",me_sector_times:"Sectors (s)",driver_split_delta:"Δ S{n} vs best"};
+T = {h_sector:"S{n}",me_sector_times:"Sectors (s)"};
 const s = ms => ({ms,mark:0});
 const a = {plid:1,pos:1,lap:4,sectors:[s(21000),s(32000),s(17000)],current_sectors:[s(20500)]};
 const b = {plid:2,pos:2,lap:4,sectors:[s(21200),s(31500),s(17400)],
   current_sectors:[s(20400),s(30900)],best_lap_sectors_ms:[20700,31000,17000]};
 const state = {live:true,session:{mode:"race",sectors:3,track:"BL1"},rows:[a,b],me:{row:1}};
 assert.deepEqual(sectorComparisons(state,b)[0].delta,[-0.1,null,0.4]);
-assert.deepEqual(comparisonSectors(state,a).map(p=>p.delta),[0.1,0.5,-0.4]);
-assert.deepEqual(comparisonSectors(state,b,a).map(p=>p.delta),[-0.1,-0.5,0.4]);
+assert.deepEqual(driverDeltas(state,a,b),[0.1,0.5,-0.4]);
 const html=sectorTable(state,b);
 assert.match(html,/class="v">20.400/);
 assert.match(html,/class="v">30.900/);
 assert.match(html,/class="v previous-sector">17.400/);
 assert.match(html,/class="good">−0.100<\/td><td>—<\/td><td class="bad previous-sector">\+0.400/);
 assert.doesNotMatch(html,/21.200|31.500|NaN|undefined/);
-assert.match(driverDetails(state,b),/Δ S2 vs best.*−0.400 s/);
 const first={...b,lap:1,sectors:null,current_sectors:[s(19900)]};
 assert.deepEqual(driverDeltas(state,first,{...a,lap:1,sectors:null}),[-0.6,null,null]);
 assert.deepEqual(driverDeltas(state,b,{...a,lap:5}),[-0.6,-1.1,null]);
@@ -949,7 +1011,7 @@ def test_timed_modes_compare_real_reference_laps_without_race_intervals():
     _run_page_script(
         """
 const assert = require("node:assert/strict");
-T = {me_previous_best:"Previous best", me_best_laps:"Best laps",me_lap_gap:"Gap (s)"};
+T = {me_previous_best:"Previous best"};
 const first = {pos:1,lap:11,name:"A<1",best_ms:60100,sectors:[{ms:32000},{ms:32000}]};
 const driver = {pos:2,lap:4,best_ms:60200,sectors:[{ms:30200},{ms:30000}]};
 const third = {pos:3,lap:9,name:"Next",best_ms:60540};
@@ -957,11 +1019,6 @@ const me = {row:1,previous_best_sectors_ms:[30400,29980],qualifying_ref_sectors_
 const state = {live:true,session:{mode:"practice",sectors:2},me,rows:[first,driver,third]};
 const own = {label:"Previous best",delta:[-0.2,0.02]};
 assert.deepEqual(sectorComparisons(state,driver),[own]);
-const times = rivalPanel(state,driver,me);
-for (const part of ["Best laps","A&lt;1","1:00.100","+0.100","Next","1:00.540","−0.340"]) {
-  assert.ok(times.includes(part), part);
-}
-assert.ok(!times.includes("trend"));
 state.session.mode="qualifying";
 assert.deepEqual(sectorComparisons(state,driver),[own,{label:"P1 · 1:00.100",delta:[0.2,-0.1]}]);
 state.me={row:0,previous_best_sectors_ms:null,qualifying_ref_sectors_ms:[30200,30000]};
@@ -981,6 +1038,7 @@ const assert = require("node:assert/strict");
 let now = 10000, name = "BL1", attempts = 0;
 Date.now = () => now;
 draw = drawMap = () => {};
+directorPanel = () => ({show(){}});
 json = async path => {
   if (path === "state.json") return {session:{track:name},rows:[],flags:{yellow:[]}};
   attempts++;
@@ -1024,6 +1082,7 @@ def test_a_slow_map_does_not_block_timing_or_replace_the_next_track():
 const assert = require("node:assert/strict");
 let name = "BL1", finish, states = 0, requests = 0;
 draw = drawMap = () => {};
+directorPanel = () => ({show(){}});
 json = async path => {
   if (path === "state.json") { states++; return {session:{track:name},rows:[],flags:{yellow:[]}}; }
   requests++;
@@ -1104,16 +1163,17 @@ def test_the_page_covers_timing_fields_and_reports_blue_flags_in_actions():
     """Blue flag changes arrive through the action log, away from driver cards."""
     state = _picture()
     me = state["me"]
-    assert me["ahead"] is not None and me["behind"] is not None
-    for key in me:
-        assert re.search(rf"\bme\.{key}\b", PAGE), f"me.{key}"
-    for key in me["ahead"]:
-        assert re.search(rf"\bcar\.{key}\b", PAGE), f"the car next to the driver: {key}"
+    # The page has the gaps to the cars next in the race in its table.
+    # ``ahead`` and ``behind`` are for other readers of the state.
+    for key in me.keys() - {"ahead", "behind"}:
+        assert re.search(rf"\bme\??\.{key}\b", PAGE), f"me.{key}"
+    assert f"const {{{','.join(me['traffic'])}}} = traffic" in PAGE
     assert "blue" in state["rows"][0]
     for kind in ("blue", "blue_clear"):
         assert f'case "{kind}": text = say("log_{kind}")' in PAGE
-    for key in state["rows"][0].keys() - {"blue"}:
-        assert re.search(rf"\b(?:r|c|row)\.{key}\b", PAGE), f"a row: {key}"
+    # The server itself reads the race clock to work out gaps, battles and laps.
+    for key in state["rows"][0].keys() - {"blue", "checkpoint"}:
+        assert re.search(rf"\b(?:r|c|car|row)\.{key}\b", PAGE), f"a row: {key}"
     for key in state["rows"][0]["sectors"][0]:
         assert re.search(rf"\bsector\.{key}\b", PAGE), f"a sector: {key}"
     assert "state.session.sectors" in PAGE
@@ -1164,71 +1224,11 @@ function element(id) {
   return nodes.get(id);
 }
 const document = {getElementById:element, querySelector:element};
-const lit = id => $(id).classList.contains("active");
-"""
-
-
-def test_observer_button_clicks_are_local_opt_in_and_only_follow_real_activations():
-    _run_page_script(
-        _DRIVER_DOM
-        + r"""
-const toggle = $("observer-clicks"), control = $("some-button");
-let click, preference, contexts = 0, decoded = 0, played = 0, closed = 0;
-const localStorage = {getItem: () => preference, setItem: (k,v) => { preference = v; }};
-globalThis.window = {AudioContext: class {
-  constructor() { contexts++; this.state = "suspended"; this.destination = {}; }
-  async decodeAudioData(bytes) {
-    decoded++;
-    assert.equal(Buffer.from(bytes).subarray(0,4).toString(),"RIFF");
-    return {};
-  }
-  async resume() { this.state = "running"; }
-  async close() { closed++; }
-  createBufferSource() {
-    const destination = this.destination;
-    return {connect(to) { assert.equal(to,destination); }, start() { played++; }};
-  }
-}};
-document.addEventListener = (name, fn, capture) => {
-  assert.equal(name,"click"); assert.equal(capture,true); click = fn;
+const lit = id => {
+  const [kind,corner] = id.split("-");
+  return $("lights-"+corner).innerHTML.includes(`<stop class="${kind}"`);
 };
-const activate = (button, isTrusted=true) =>
-    click({isTrusted,button:0,target:{closest: selector => selector==="button:enabled" ? button : null}});
-(async () => {
-  T = {observer_clicks:"Button clicks"};
-  setupButtonClicks();
-  assert.equal(toggle.title,T.observer_clicks);
-  assert.equal(toggle.getAttribute("aria-pressed"),"false");
-  await activate(control);
-  await activate(toggle,false);
-  assert.equal(contexts,0);
-  await activate(toggle);
-  assert.equal(preference,"1");
-  await activate(null);
-  await activate(control,false);
-  control.setAttribute("aria-disabled","true");
-  await activate(control);
-  control.setAttribute("aria-disabled","false");
-  await activate(control);
-  assert.deepEqual([contexts, decoded, played],[1,1,2]);
-  setupButtonClicks();  // Simulate a fresh page on the same origin.
-  assert.equal(toggle.getAttribute("aria-pressed"),"true");
-  assert.equal(contexts,1);
-  await activate(control);
-  assert.deepEqual([contexts, decoded, played],[2,2,3]);
-  await activate(toggle);
-  await activate(control);
-  assert.deepEqual([preference, played, closed],["0",3,1]);
-  // Storage and autoplay can both be restricted in a private browser.
-  localStorage.getItem = localStorage.setItem = () => { throw Error("blocked"); };
-  window.AudioContext.prototype.resume = async () => { throw Error("blocked"); };
-  setupButtonClicks();
-  await activate(toggle);
-  assert.equal(toggle.getAttribute("aria-pressed"),"true");
-  assert.equal(played,3);
-})();
 """
-    )
 
 
 def test_observer_full_screen_keeps_the_workspace_and_respects_browser_exit():
@@ -1244,14 +1244,14 @@ document.documentElement.requestFullscreen = function() { document.fullscreenEle
 document.exitFullscreen = () => { document.fullscreenElement=null; };
 document.addEventListener = (name,fn) => {events[name]=fn;};
 screen.addEventListener = (name,fn) => {events[name]=fn;};
-workspace = {dataset:{view:"cards"}};
+workspace = {dataset:{view:"map"}};
 setupObserverScreen();
 (async () => {
   assert.equal(screen.hidden,false);
   await events.click();
   assert.equal(document.fullscreenElement,document.documentElement);
   assert.equal(screen.getAttribute("aria-pressed"),"true");
-  assert.deepEqual(workspace.dataset,{view:"cards"});
+  assert.deepEqual(workspace.dataset,{view:"map"});
   document.exitFullscreen();
   events.fullscreenchange();
   assert.equal(screen.getAttribute("aria-pressed"),"false");
@@ -1283,39 +1283,31 @@ assert.equal($("rows").writes,0);
     )
 
 
-def test_live_card_speed_changes_without_refreshing_selectors_or_times():
+def test_live_card_speed_changes_without_refreshing_the_name_or_the_times():
     _run_page_script(
         _DRIVER_DOM
         + r"""
 const car = {plid:7,name:"A",speed_kmh:162.8,pos:1};
 const other = {plid:8,name:"A",speed_kmh:245.2,pos:2};
-const speed = $("speed-a"), select = $("pair-a"), body = $("body-a");
+const speed = $("speed-a"), name = $("name-a"), body = $("body-a");
 for (const mode of ["practice","qualifying","race"]) {
   const state = {live:true,session:{mode},rows:[car,other],me:{row:1,speed_kmh:253}};
   followed = driverRef(state,other);
   chooseSide(state,"A",car);
-  versusObserved.A = false;
-  syncComparison(state,car);
-  assert.doesNotMatch(speed.innerHTML,/Δ Obs/);
-  versusObserved.A = true;
-  syncComparison(state,car);
-  assert.match(speed.innerHTML,/163 <small>km\/h.*−82/);
-  const previous = [select.writes,speed.writes,body.writes];
+  drawTracking(state);
+  assert.equal(speed.innerHTML,"163 <small>km/h</small>");
+  const previous = [name.writes,speed.writes,body.writes];
   car.speed_kmh=163.1;
-  syncComparison(state,car);
-  assert.deepEqual([select.writes,speed.writes,body.writes],previous);
+  drawTracking(state);
+  assert.deepEqual([name.writes,speed.writes,body.writes],previous);
   car.speed_kmh=0;
-  syncComparison(state,car);
-  assert.match(speed.innerHTML,/>0 <small>km\/h/);
-  assert.deepEqual([select.writes,body.writes],[previous[0],previous[2]]);
-  drawSpeed({...state,me:null},"A",other,[]);
-  assert.match(speed.innerHTML,/>245 /);
-  drawSpeed({...state,live:false},"A",other,[]);
-  assert.match(speed.innerHTML,/>— /);
-  for (const speed_kmh of [null,undefined,NaN,-1]) {
-    drawSpeed(state,"A",{...car,speed_kmh},[]);
-    assert.match(speed.innerHTML,/>— /);
-  }
+  drawTracking(state);
+  assert.equal(speed.innerHTML,"0 <small>km/h</small>");
+  assert.deepEqual([name.writes,body.writes],[previous[0],previous[2]]);
+  assert.match(speedReading({...state,me:null},other),/^245 /);
+  assert.match(speedReading({...state,live:false},other),/^— /);
+  for (const speed_kmh of [null,undefined,NaN,-1])
+    assert.match(speedReading(state,{...car,speed_kmh}),/^— /);
   car.speed_kmh=162.8;
 }
 """
@@ -1331,7 +1323,7 @@ const own = {name:"A", pos:1, penalty:"DT"};
 const penalised = {plid:5, name:"B", pos:2, penalty:"+45 s"};
 const state = {live:true, session:{mode:"race"}, rows:[own, penalised], me:{row:0}};
 chooseSide(state,"B",penalised);
-const badge=()=>{syncComparison(state,penalised);return $("status-b").innerHTML;};
+const badge=()=>{drawTracking(state);return $("status-b").innerHTML;};
 drawDriver(state);
 assert.match($("driver-times").innerHTML, /aria-label="Drive-through"[^>]*>DT</);
 assert.match(badge(), /aria-label="Time penalty [+]45 s"[^>]*>[+]45 s</);
@@ -1375,7 +1367,7 @@ assert.ok($("input-steer").classList.contains("missing"));
 assert.equal($("val-steer").textContent,"—");
 for (const id of ["brake","throttle","clutch"]) {
   assert.equal($("val-"+id).textContent,"—");
-  assert.equal($("bar-"+id).style.transform,"scaleX(0)");
+  assert.equal($("bar-"+id).style.transform,"scaleY(0)");
 }
 drawDriver({...state,me:null});
 assert.equal($("driver-inputs").hidden,true);
@@ -1406,26 +1398,26 @@ assert.ok(strategy(me, true).includes("12,5 %<"));
     )
 
 
-def test_the_driver_panel_prioritises_pace_wheels_rivals_and_strategy():
-    for key in ("me_performance", "me_car", "me_rivals", "me_strategy", "me_gear", "me_speed"):
+def test_the_driver_panel_prioritises_pace_wheels_traffic_and_strategy():
+    for key in ("me_performance", "me_car", "traffic", "me_strategy", "me_gear", "me_speed"):
         assert f'say("{key}")' in PAGE
     assert "me.rpm" not in PAGE
     assert PAGE.count("font-variant-numeric: tabular-nums") >= 6
     _run_page_script(
         _DRIVER_DOM
         + """
-const panel = () => $("driver-times").innerHTML + $("driver-extras").innerHTML;
+const panel = () => ["driver-times","driver-extras","traffic-rows"].map(id => $(id).innerHTML).join("");
 T = {lang: "es", me_fuel_margin: "Meta ≈ {margin} v", me_gap_leader: "Al líder {gap}"};
-const car = {pos: 2, name: "R<1", lap: 5, gap_s: 2.4, trend_s: -0.5};
 const me = {row: 0, speed_kmh: 173.2, gear: "4", delta_ms: -182, pace_3_ms: 71123,
-            ahead: car, behind: {...car, pos: 4}, fuel_pct: 12.5, fuel_laps: 5.0,
+            traffic: {ahead: [[1, 22]], behind: [], note: ""}, fuel_pct: 12.5, fuel_laps: 5.0,
             fuel_burn_pct_per_lap: 2.5, fuel_margin_laps: -0.2,
             tyres: [{corner: "FL", temp_c: 93, delta_c: -2, active: ["slide"]},
                     {corner: "<fake>", temp_c: 100, active: ["<fake>"]}]};
-const state = {live: true, session: {mode: "race"}, rows: [{name:"<Me>", pos: 3}], me};
+const state = {live: true, session: {mode: "race"},
+               rows: [{name:"<Me>", pos: 3}, {name: "R<1", pos: 2, lap: 5}], me};
 drawDriver(state);
 for (const text of ["&lt;Me&gt;", "R&lt;1", "173 ", ">4</div>", "1:11.123", "−0.182 s",
-                    'class="trend good">−0.5', 'class="trend bad">−0.5',
+                    "<b>22</b><small>m</small>", ">P2</span>",
                     "2,50 %", "Meta ≈ −0,2 v · −0,50 %"]) {
   assert.ok(panel().includes(text), text);
 }
@@ -1483,13 +1475,13 @@ $("board").querySelector = selector => {
 };
 const window = {addEventListener:name => events.push(name)};
 const matchMedia = () => ({matches:false});
-for (const id of ["rows","map-follow","full-map","picks","log-key","driver-menu","open-driver","views","timing-columns","cards-compact",
-                  "map-zoom-in","map-zoom-out","map-zoom-reset",
-                  ...[..."abcd"].flatMap(k=>["activate-"+k,"obs-"+k,"pair-"+k]),
-                  "history","bc-start","bc-help","bc-range","bc-stage","broadcast"])
+for (const id of ["rows","map-follow","picks","log-key","driver-menu","views","timing-columns","tracked-cards",
+                  "map-zoom-in","map-zoom-out","map-zoom-reset","map-expand","history","bc-start","bc-help","bc-range","bc-stage","broadcast"])
   $(id).addEventListener = name => events.push(name);
 const canvasEvents = [];
 $("track-map").addEventListener = name => canvasEvents.push(name);
+$("detail").append = () => {};
+$("views").querySelectorAll = () => [];
 let requests = 0, polls = 0, intervals = 0;
 const labels = {lang:"es",title:"Tiempos",h_board:"Posiciones",driver_hint:"Elige un piloto"};
 json = async path => {
@@ -1510,11 +1502,14 @@ tick = async () => { polls++; };
   assert.equal(document.documentElement.lang,"es");
   assert.equal($("h-board").textContent,labels.h_board);
   assert.equal($("board-hint").textContent,labels.driver_hint);
-  assert.deepEqual(events.sort(),["blur",...Array(7).fill("change"),...Array(22).fill("click"),
-    "contextmenu","dblclick","focusin","fullscreenchange","input","keydown","keydown","keydown","pagehide",
-    "pointercancel","pointerdown","pointerdown","pointermove","resize","resize","webkitfullscreenchange"]);
-  assert.deepEqual(canvasEvents.sort(),["click","contextmenu","lostpointercapture","pointercancel","pointerdown",
-    "pointerleave","pointermove","pointerup","touchcancel","touchend","touchmove","touchstart","wheel"]);
+  const count = names => Object.fromEntries([...new Set(names)].sort()
+    .map(name => [name,names.filter(other => other === name).length]));
+  assert.deepEqual(count(events),{blur:1,change:3,click:13,contextmenu:4,dblclick:1,focusin:1,
+    fullscreenchange:1,input:1,keydown:3,pagehide:1,pointercancel:3,pointerdown:4,pointermove:3,
+    pointerup:2,resize:2,touchend:2,webkitfullscreenchange:1});
+  assert.deepEqual(count(canvasEvents),{click:1,contextmenu:2,lostpointercapture:1,pointercancel:2,
+    pointerdown:2,pointerleave:1,pointermove:2,pointerup:2,touchcancel:1,touchend:2,touchmove:1,
+    touchstart:1,wheel:1});
   assert.equal(polls,1);
   assert.equal(intervals,1);
 })().catch(error => { console.error(error); process.exitCode = 1; });
@@ -1578,7 +1573,8 @@ def test_empty_first_poll_and_lost_connection_cannot_leave_live_alerts():
         _DRIVER_DOM
         + _WHEEL_CLOCK
         + r"""
-drawBoard = drawMap = () => {};
+drawBoard = drawMap = syncTabs = () => {};
+directorPanel = () => ({show(){}});
 state.session.track = null;
 state.flags.yellow = ["Alex"];
 driver.blue = true;
@@ -1631,7 +1627,7 @@ def test_observer_uses_the_grip_overlays_event_order_and_colours():
     pytest.importorskip("pyqtgraph")
     from lfs_telemetry.studio.widgets.live_modules.tyre_risk import LIGHT_COLORS, LIGHTS
 
-    lights = re.findall(r"\.event\.(\w+)\.active\s*\{\s*background:\s*(#[\da-f]+)", PAGE)
+    lights = re.findall(r"\.lamp \.(\w+)\s*\{\s*stop-color:\s*(#[\da-f]+)", PAGE)
     assert lights == [
         (kind, colour.name()) for kind, colour in zip(LIGHTS, LIGHT_COLORS, strict=True)
     ]
@@ -1707,8 +1703,8 @@ for (const mode of ["race","practice","qualifying"]) {
   const state = {live:true,session:{mode},rows:[car],me:{row:0,warnings:["engine_severe"]}};
   chooseSide(state,"D",car);
   const check = () => {
-    workspace={dataset:{view:"cards"}};
-    syncComparison(state,null);
+    workspace={dataset:{view:"overview"}};
+    drawTracking(state);
     const signals = standingsSignals(state,car);
     assert.equal($("status-d").innerHTML,signals);
     assert.doesNotMatch($("body-d").innerHTML,/row-signals|chip|notice|handover-line|pit-signal|signal-text/);
@@ -1747,14 +1743,9 @@ def test_wheel_diagram_updates_only_changed_readings_and_expires_each_arrow_inde
 drawTyres();
 const html = $("wheels").innerHTML;
 assert.equal((html.match(/class="corner"/g) || []).length, 4);
-assert.equal((html.match(/role="img"/g) || []).length, 12);
+assert.equal((html.match(/<g class="tyre" id="tyre-[FR][LR]" role="img"/g) || []).length, 4);
 assert.deepEqual(TYRE_EVENTS, ["lock", "spin", "slide"]);
-assert.equal((html.match(/viewBox="-12 -9 24 18"/g) || []).length, 12);
-assert.doesNotMatch(html, /wheel-key|wheel-label|me_tyre_live|me_events/);
-for (const kind of TYRE_EVENTS) {
-  assert.equal(html.split(TYRE_ICONS[kind]).length - 1, 4);
-  assert.ok(html.includes('title="me_' + kind + '" aria-label="me_' + kind + '"'));
-}
+assert.doesNotMatch(html, /<stop|sign-/);  // nothing is lit yet
 assert.equal(reading("air-FL"), "86°");
 assert.equal(reading("heat-RR"), "0°");
 assert.equal(timers.size, 0);
@@ -1773,12 +1764,11 @@ assert.equal(timers.size, 2);
 for (const corner of ["FL","FR","RL","RR"]) {
   for (const kind of ["lock","spin","slide"]) {
     const id = kind + "-" + corner;
-    assert.ok(html.includes('id="' + id + '"'));
     assert.equal(lit(id), ["lock-FL","spin-RR","slide-RR"].includes(id));
-    assert.equal(reading(id), "", "no count in " + id);
-    if (lit(id)) assert.equal($(id).getAttribute("aria-hidden"), "false");
   }
 }
+assert.equal(reading("grip-FL"), "FL · me_lock");
+assert.equal(reading("grip-RR"), "RR · me_spin · me_slide");
 const writes = () => Array.from(nodes, ([id, node]) => [id, node.writes]);
 const steady = writes();
 advance(250);
@@ -1791,7 +1781,7 @@ drawTyres();
 assert.equal(reading("air-FL"), "85°");
 assert.equal(reading("thermal-FL"), "↓");
 assert.ok(!lit("lock-FL") && lit("spin-RR") && !lit("slide-RR"));
-assert.equal($("lock-FL").getAttribute("aria-hidden"), "true");
+assert.equal($("lights-FL").innerHTML, "");
 assert.equal(timers.size, 2, "a reversal replaces the earlier timer");
 driver.lap++; fl.delta_c = 1;
 drawTyres();

@@ -23,6 +23,7 @@ from .diagnostics import (
     GMeterWindow,
     PitLimiterWindow,
 )
+from .dials import RpmDialWindow, SpeedDialWindow
 from .gaps import GapAheadWindow, GapBehindWindow, _GapWindow
 from .inputs import (
     GearWindow,
@@ -53,9 +54,11 @@ __all__ = [
     "GearWindow",
     "PitLimiterWindow",
     "RadarWindow",
+    "RpmDialWindow",
     "RpmWindow",
     "SessionInfoWindow",
     "SpeedDeltaBarWindow",
+    "SpeedDialWindow",
     "SpeedWindow",
     "TrackMapWindow",
     "TrackTrafficWindow",

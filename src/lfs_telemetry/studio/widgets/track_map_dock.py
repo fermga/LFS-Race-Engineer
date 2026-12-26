@@ -541,7 +541,7 @@ class TrackMapDock(QWidget):
         layers_menu.addAction(self._calibrate_action)
         self._layers_button.setMenu(layers_menu)
 
-        from ._type import FONT_FAMILY, display_family
+        from ._type import FONT_FAMILY
 
         def _tb(symbol: QIcon | str, tip: str) -> QToolButton:
             btn = QToolButton(self)
@@ -712,15 +712,11 @@ class TrackMapDock(QWidget):
         self._scrub_was_playing: bool = False
 
         self._time_label = QLabel("00:00.000", self)
-        theme.set_style(self._time_label, f"color:@ink; font:600 11pt '{display_family()}';")
+        theme.set_style(self._time_label, "color:@ink; font:600 11pt '@clock';")
         self._duration_label = QLabel("00:00.000", self)
         theme.set_style(self._duration_label, f"color:@soft; font:600 9pt '{FONT_FAMILY}';")
-        for label in (self._time_label, self._duration_label):
-            # The thumb must stay under the pointer while the clock changes.
-            label.ensurePolished()
-            metrics = label.fontMetrics()
-            widest = max("0123456789", key=lambda digit: metrics.horizontalAdvance(digit))
-            label.setMinimumWidth(metrics.horizontalAdvance("00:00.000".replace("0", widest)))
+        self._fit_times()
+        theme.on_skin_change(self._fit_times)
 
         self._btn_skip_back.clicked.connect(self._on_skip_back)
         self._btn_slow.clicked.connect(self._on_slower)
@@ -782,6 +778,14 @@ class TrackMapDock(QWidget):
     # ------------------------------------------------------------------
     # Public hooks
     # ------------------------------------------------------------------
+
+    def _fit_times(self) -> None:
+        """The thumb must stay under the pointer while the clock changes."""
+        for label in (self._time_label, self._duration_label):
+            label.ensurePolished()
+            metrics = label.fontMetrics()
+            widest = max("0123456789", key=lambda digit: metrics.horizontalAdvance(digit))
+            label.setMinimumWidth(metrics.horizontalAdvance("00:00.000".replace("0", widest)))
 
     def _apply_transport_skin(self) -> None:
         """Refresh only the controls. Track graphics keep the original map palette."""

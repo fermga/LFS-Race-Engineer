@@ -92,7 +92,8 @@ class ExampleSource(LiveDataSource):
                 "view_lap": 5,
                 "view_speed_kmh": 78.4 if layer == "pit_limiter" else 148.0,
                 "view_gear": 4,
-                "view_rpm": 7460,
+                # Every shift light on: the picture is there to show them all.
+                "view_rpm": 7640 if layer == "rpm" else 7460,
                 "view_fuel_pct": 32,
                 "view_pit_limiter": True,
                 "view_accel_lat_ms2": 8.6,
@@ -115,7 +116,7 @@ class ExampleSource(LiveDataSource):
                     "behind_gap_m": 5.4 if layer == "radar" else 49,
                     "behind_plid": 3,
                     "blue_flag": layer == "flags",
-                    # Show both halves, including the resize corner on the right.
+                    # Both lit: the picture is there to show the two colours.
                     "yellow_flag": layer == "flags",
                 },
                 "standings": [

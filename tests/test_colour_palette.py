@@ -126,7 +126,7 @@ def test_card_letters_stay_readable_on_their_badge_and_on_dark_panels(tool):
     found = re.search(r"--pair-ink: (#[0-9a-f]{6});", HIGHLIGHT_STYLE)
     assert found
     panels = {key: skin.panel for (key, light), skin in SKINS.items() if not light}
-    assert len(panels) == 12
+    assert len(panels) == 13
     for side, colour in PAIR_COLOURS.items():
         assert tool.contrast(colour, found.group(1)) >= 4.5, side
         # The letters are also written on the panels of the dark skins. Darker
@@ -134,6 +134,19 @@ def test_card_letters_stay_readable_on_their_badge_and_on_dark_panels(tool):
         for key, panel in panels.items():
             now, before = tool.contrast(colour, panel), tool.contrast(BEFORE[side], panel)
             assert now >= 4.5 or now >= 0.9 * before, (side, key)
+
+
+def test_the_theoretical_line_of_the_overlay_map_reads_apart_from_every_arrow(tool):
+    """A line among arrows: no arrow may be taken for a piece of it, by anyone."""
+    from lfs_telemetry.studio.theme import OVERLAY_GUIDE, OVERLAY_LINE
+
+    line, road = OVERLAY_GUIDE.name(), OVERLAY_LINE.name()
+    arrows = {**MAP_ARROW_HEX, **MAP_PODIUM_HEX}
+    assert min(tool.distance(line, colour) for colour in arrows.values()) >= tool.NORMAL_FLOOR
+    assert min(tool.weak(line, colour) for colour in arrows.values()) >= tool.WEAK_TARGET
+    assert tool.contrast(line, road) >= 3.5
+    # White, the line of the Analysis map, is the arrow of a car of unknown gap here.
+    assert tool.distance("#ffffff", MAP_ARROW_HEX["unknown"]) < 5
 
 
 def test_the_page_takes_the_podium_from_the_shared_table():
@@ -252,3 +265,62 @@ def test_a_palette_file_that_cannot_be_used_is_reported(tool, tmp_path, capsys, 
 def test_a_missing_palette_file_is_reported(tool, tmp_path, capsys):
     assert tool.main([str(tmp_path / "nowhere.json")]) == 1
     assert "error: cannot use" in capsys.readouterr().err
+
+
+def test_a_lit_tyre_is_not_taken_for_a_full_or_an_empty_one(tool):
+    """The whole tyre takes the colour of its sign, beside three others that show a level."""
+    from lfs_telemetry.studio import theme
+    from lfs_telemetry.studio.widgets.live_modules import tyre_risk
+
+    recipe = tool.parse(json.loads((RECIPE.parent / "grip_layer.json").read_text(encoding="utf-8")))
+    levels = {"good": "GOOD", "near": "CAUTION", "past": "PAST", "far": "BAD", "absent": "ABSENT"}
+    in_use = {name: getattr(theme, f"OVERLAY_{key}").name() for name, key in levels.items()}
+    in_use |= {
+        name: colour.name()
+        for name, colour in zip(tyre_risk.LIGHTS, tyre_risk.LIGHT_COLORS, strict=True)
+    }
+    assert recipe.colours == in_use
+    assert recipe.surface == theme.OVERLAY_INK.name()
+    for name, box in recipe.ranges.items():
+        assert tool.inside(recipe.colours[name], box), name
+    signs = [in_use[name] for name in tyre_risk.LIGHTS]
+    assert min(tool.contrast(sign, recipe.surface) for sign in signs) >= recipe.floor
+    totals = tool.score(recipe, in_use)
+    assert round(totals["views"], 1) >= tool.NORMAL_FLOOR
+    assert totals["views_weak"] >= tool.WEAK_FLOOR
+    # Turquoise, the slide when it was a small lamp, passed for a tyre full of grip.
+    assert tool.distance("#00edda", in_use["good"]) < 10
+    # The red of a lock-up is a dark one. An empty tyre has its outline in the bright red.
+    assert tool.distance(in_use["lock"], in_use["far"]) > 20
+
+
+def test_no_two_pilot_lamps_are_taken_for_each_other(tool):
+    """The orange of the pit limiter beside the yellow flag, and of the last shift lights."""
+    from lfs_telemetry.studio import theme
+
+    recipe = tool.parse(json.loads((RECIPE.parent / "lamps.json").read_text(encoding="utf-8")))
+    in_use = dict(zip(("green", "red", "blue"), theme.SHIFT_LIGHTS, strict=True))
+    in_use |= {
+        "orange": theme.LAMP_ORANGE,
+        "blue_flag": theme.OVERLAY_BLUE_FLAG,
+        "yellow_flag": theme.OVERLAY_CAUTION,
+    }
+    assert recipe.colours == {name: colour.name() for name, colour in in_use.items()}
+    assert recipe.surface == theme.OVERLAY_INK.name()
+    assert set(recipe.views["signals"]) == {"blue_flag", "yellow_flag", "orange"}
+    assert set(recipe.views["shift_lights"]) == {"green", "red", "blue", "orange"}
+    for name, box in recipe.ranges.items():
+        assert tool.inside(recipe.colours[name], box), name
+    assert min(tool.contrast(lamp, recipe.surface) for lamp in recipe.colours.values()) >= (
+        recipe.floor
+    )
+    totals = tool.score(recipe, recipe.colours)
+    assert round(totals["views"], 1) >= tool.NORMAL_FLOOR
+    assert round(totals["views_weak"], 1) >= tool.WEAK_TARGET
+
+
+def test_observer_lights_the_same_colours_as_the_overlay():
+    from lfs_telemetry.studio.widgets.live_modules import tyre_risk
+
+    for sign, colour in zip(tyre_risk.LIGHTS, tyre_risk.LIGHT_COLORS, strict=True):
+        assert f".lamp .{sign} {{ stop-color: {colour.name()}; }}" in PAGE

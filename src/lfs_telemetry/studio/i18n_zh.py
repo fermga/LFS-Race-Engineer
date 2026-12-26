@@ -112,6 +112,7 @@ ZH: dict[str, str] = {
     "Recorded lap": "实测圈",
     "Theoretical line": "理论走线",
     "Theoretical line unavailable for {track}.": "{track} 暂无理论走线。",
+    "Draw a geometric estimate of the line through the circuit. It does not account for the car or the driver. Zoom the map to see where it runs on the road.": "绘制赛道走线的几何估算，不考虑车辆和车手。放大地图可看清它在路面上的位置。",
     "Fit": "适应窗口",
     "Show the entire track": "显示完整赛道",
     (
@@ -190,6 +191,49 @@ ZH: dict[str, str] = {
     "Open Workspace…": "打开工作区…",
     "Open folder…": "打开文件夹…",
     "Lap folder": "圈次文件夹",
+    "Lap folders": "圈次文件夹",
+    "Lap folders…": "圈次文件夹…",
+    "See the folders laps are saved in, create others and move laps between them.": (
+        "查看保存圈次的文件夹，新建文件夹，并在文件夹之间移动圈次。"
+    ),
+    "Laps are saved here, in folders by circuit, car and stint. Click to see the folders, move laps or choose another place.": (
+        "圈次保存在这里，按赛道、车辆和连续圈分文件夹存放。点击可查看文件夹、移动圈次或选择其他位置。"
+    ),
+    "Each lap is saved here as soon as it ends, in the folder of its circuit, its car and the start of its stint, for example:": (
+        "每圈结束后立即保存在这里，放入其赛道、车辆和连续圈开始时间对应的文件夹。例如:"
+    ),
+    "Change…": "更改…",
+    "Folder": "文件夹",
+    "New folder": "新建文件夹",
+    "New folder…": "新建文件夹…",
+    "Rename folder": "重命名文件夹",
+    "Rename…": "重命名…",
+    "Name of the folder:": "文件夹名称:",
+    "A folder cannot have that name. These are not allowed:": "文件夹不能使用该名称。不允许使用以下字符:",
+    "That name is already taken there.": "该位置已有同名项目。",
+    "Show its laps": "显示其中的圈次",
+    "Open in Explorer": "在资源管理器中打开",
+    "Move to folder…": "移到文件夹…",
+    "Show only its folder": "只显示其所在文件夹",
+    "Open its folder": "打开其所在文件夹",
+    "Move the selected lap here": "将所选圈次移到这里",
+    "Move the selected laps here": "将所选圈次移到这里",
+    "Move the {n} selected laps here": "将所选的 {n} 圈移到这里",
+    "Select laps in the lap list first.": "请先在圈次列表中选择圈次。",
+    "Files moved: {n}.": "已移动文件：{n}。",
+    "Files not moved: {n}. {why}": "未移动文件：{n}。{why}",
+    "Organise captures": "整理采集记录",
+    "Organise captures…": "整理采集记录…",
+    "Organise": "整理",
+    "Captures outside the folder of their circuit and car: {n}.": "不在其赛道和车辆文件夹中的采集记录：{n}。",
+    "Folders without laps left by earlier versions: {n}.": "早期版本留下的无圈次文件夹：{n}。",
+    "They will be removed.": "它们将被删除。",
+    "Folder now": "当前文件夹",
+    "Goes to": "移动到",
+    "The marked captures go to the folder of their circuit, their car and the start of their stint. Files keep their names and none is replaced. Folders with a name of your own start unmarked.": (
+        "勾选的采集记录将移到其赛道、车辆和连续圈开始时间对应的文件夹。文件名保持不变，不会替换任何文件。由您命名的文件夹默认不勾选。"
+    ),
+    "Captures that do not say their car or circuit, and stay: {n}.": "未注明车辆或赛道、将保留在原处的采集记录：{n}。",
     "Find lap CSVs in this folder and its subfolders. New captures go here too.": "在此文件夹及其子文件夹中查找单圈 CSV 文件。新采集的记录也会保存在这里。",
     "No laps match the filter.": "没有符合筛选条件的圈次。",
     "No laps found. Open a folder with lap CSVs or start a capture.": "未找到圈次。请打开含有单圈 CSV 文件的文件夹或开始采集。",
@@ -230,7 +274,6 @@ ZH: dict[str, str] = {
     "Dark mode": "深色模式",
     "Light mode": "浅色模式",
     "Startup sound": "启动音效",
-    "Button clicks": "按钮音效",
     "Custom image": "自定义图片",
     "No image": "不显示图片",
     "Choose image…": "选择图片…",
@@ -571,7 +614,7 @@ ZH: dict[str, str] = {
     "{gap} s to fastest": "距最快圈 {gap} s",
     "Enable observer page": "启用观察台页面",
     "Spectator": "观众",
-    "LFS camera": "LFS 镜头",
+    "Director": "导播",
     "LFS panel": "LFS 面板",
     "Tyres (F9)": "轮胎 (F9)",
     "Damage (F10)": "损伤 (F10)",
@@ -590,9 +633,10 @@ ZH: dict[str, str] = {
     "Driver behind": "后一名车手",
     "On camera": "当前镜头车手",
     "Waiting for LFS": "等待 LFS",
-    "Open local controls": "打开本机控制页",
+    "Click {button} within five minutes and the video connects by itself. In a page that is already open, enter the code in the {view} panel on Overview.": (
+        "请在五分钟内点击“{button}”，视频会自动连接。如果页面已经打开，请在“概览”的“{view}”面板中输入验证码。"
+    ),
     "Hide floating controls": "隐藏浮动控件",
-    "Key events": "关键事件",
     "Share over the Internet": "通过互联网共享",
     (
         "Share the link privately. You can authorize two browsers, one at a time. Each "
@@ -640,7 +684,11 @@ ZH: dict[str, str] = {
     "Choose cloudflared.exe": "选择 cloudflared.exe",
     "Cloudflare connector (cloudflared.exe cloudflared-windows-amd64.exe)": "Cloudflare 连接器 (cloudflared.exe cloudflared-windows-amd64.exe)",
     "Get cloudflared": "获取 cloudflared",
-    "Share timing, the map and comparisons. LFS camera access is off by default.": "共享计时、地图和对比数据。默认不开放 LFS 镜头控制权。",
+    "Share timing, the map and driver tracking.": "共享计时、地图和车手追踪。",
+    "Only you direct the camera until you allow it.": "在你授权之前，只有你能控制镜头。",
+    "The first device you authorize gets this permission as soon as LFS allows it. You can revoke it at any time.": (
+        "你授权的第一台设备会在 LFS 允许时获得此权限。你可以随时撤销。"
+    ),
     "Invite my engineer before driving": "上赛道前邀请我的工程师",
     (
         "Your engineer sees fuel, tyres and driver inputs while you drive. Restarting a "
@@ -719,7 +767,6 @@ ZH: dict[str, str] = {
         "Spectator timing only needs InSim. On Windows, Observer → Launch LFS for "
         "spectating enables it automatically."
     ): "观赛计时只需 InSim。在 Windows 上，点击“观察台 → 启动 LFS 观赛”即可自动启用。",
-    "When it happens": "事件发生时",
     "Fastest lap": "最快圈",
     "Pole": "杆位",
     "Ahead of personal best at the last split": "上个计时点领先个人最佳",
@@ -777,15 +824,24 @@ ZH: dict[str, str] = {
     "Forward 10 seconds": "前进 10 秒",
     "Resume playback": "继续播放",
     "Pause playback": "暂停播放",
+    "Slow motion": "慢动作",
     "Playback position": "播放位置",
     "Delayed": "延时",
     "Playing earlier footage. Return to live to control the LFS camera.": "正在播放之前的画面。请返回实时画面再控制 LFS 镜头。",
     "Live": "实时",
     "Return to live": "返回实时画面",
     "Replay the lead-up to this event for {driver}": "回看 {driver} 在此事件发生前的画面",
-    (
-        "To navigate the replay, enable camera control in Studio and open local controls."
-    ): "要控制回放进度，请在 Studio 中启用镜头控制并打开本机控制页。",
+    "Focus in LFS": "在 LFS 中显示",
+    "Permission needed": "需要授权",
+    "To direct from this PC, choose Spectator in Studio with capture stopped and click {button}.": (
+        "要在这台电脑上导播，请停止采集，在 Studio 中选择“观众”，然后点击“{button}”。"
+    ),
+    "To direct from this device, tick {permission} in Studio, click {copy} and open that link here.": (
+        "要在此设备上导播，请在 Studio 中勾选“{permission}”，点击“{copy}”，然后在此打开该链接。"
+    ),
+    "The host can let this device choose the driver and the camera from Studio.": (
+        "主机可以在 Studio 中允许此设备选择车手和镜头。"
+    ),
     "Window sharing is unavailable. Try Chrome or Edge on the PC running LFS.": "无法共享窗口。请在运行 LFS 的电脑上尝试使用 Chrome 或 Edge。",
     "No window was shared.": "未共享任何窗口。",
     "Choose the LFS window instead of a screen or browser tab.": "请选择 LFS 窗口，不能选择整个屏幕或浏览器标签页。",
@@ -798,7 +854,6 @@ ZH: dict[str, str] = {
     "Close camera panel": "关闭镜头面板",
     "Battle for P{pos}": "争夺第 {pos} 名",
     "Pit lane": "维修区通道",
-    "Spectator camera": "观众镜头",
     "Allow camera control": "允许控制镜头",
     "Allow next pit stop instructions (F12)": "允许发送下次进站指令 (F12)",
     "Let this engineer manage my pit stops (F12)": "允许此工程师管理我的进站 (F12)",
@@ -808,29 +863,27 @@ ZH: dict[str, str] = {
     "Driver swap. Your engineer sees public timing only until you return.": "已换手。你接手前，工程师只能看到公开计时。",
     "Driver change": "更换车手",
     "Driver swap · Public timing": "更换车手 · 公开计时",
-    (
-        "Share this link only with your engineer. Anyone with the link can send "
-        "instructions to LFS for your next stop."
-    ): "此链接仅可分享给你的工程师。任何持有链接的人均可向 LFS 发送你的下次进站指令。",
+    "Tick this before you open the page to manage your next stop on this PC. Share the link only with your engineer. Anyone with the link can send instructions to LFS for your next stop.": (
+        "如需在这台电脑上管理下次进站，请先勾选此项再打开页面。链接仅可分享给你的工程师。任何持有链接的人均可向 LFS 发送你的下次进站指令。"
+    ),
     "One device at a time. Changes go directly to LFS.": "仅限一台设备。更改会直接发送到 LFS。",
-    "Open pit controls": "打开进站控制页",
     "Copy pit control link": "复制进站控制链接",
     "Check the full tank capacity before converting percentages to litres.": "将百分比换算为升之前，请确认满油容量。",
     "Full tank for {car}: {litres} L": "{car} 满油容量：{litres} L",
     "Copy control link": "复制控制链接",
-    (
-        "This creates a separate control link. Share it only with someone you trust. Untick "
-        "to revoke it."
-    ): "此选项会创建单独的控制链接。请只将链接分享给你信任的人。取消勾选即可撤销链接。",
+    "Ticked when you open the page on this PC. To direct from another device, share the control link only with someone you trust. Untick to revoke both.": (
+        "在这台电脑上打开页面时会自动勾选。要从其他设备导播，请只将控制链接分享给你信任的人。取消勾选会同时撤销这两种权限。"
+    ),
     "To control the camera, enable the Observer page with capture stopped.": (
         "如需控制镜头，请在停止采集后启用观察台页面。"
     ),
-    (
-        "Open local controls to direct the camera on this PC. Guests need separate permission."
-    ): "打开本机控制页即可在这台电脑上切换镜头。访客需要单独授权。",
+    "Ticked when you open the page on this PC. Guests need separate permission.": (
+        "在这台电脑上打开页面时会自动勾选。访客需要单独授权。"
+    ),
     "Cars": "车辆",
     "Object": "物体",
     "Yellow flag": "黄旗",
+    "Blue flag": "蓝旗",
     "Spectate in LFS with InSim enabled and capture stopped.": "请在 LFS 中以观众身份加入，启用 InSim 并停止采集。",
     (
         "Open the interactive camera panel over LFS. Join as a spectator with InSim "
@@ -882,14 +935,10 @@ ZH: dict[str, str] = {
     "On this computer, use {local}": "本机请使用 {local}",
     "Live timing · LFS Race Engineer": "实时计时 · LFS Race Engineer",
     "Classification": "排名",
-    "Click to locate · Right-click for options": "点击定位 · 右键查看选项",
+    "Click to locate · Right-click to mark": "点击定位 · 右键标记",
+    "Tap to locate · Hold to mark": "点按定位 · 长按标记",
     "Mark as {side}": "标记为 {side}",
     "Clear {side}": "清除 {side}",
-    "On-track battles": "赛道缠斗",
-    (
-        "Gap to the car ahead. Δ is the change between the last two shared timing points. "
-        "Negative means closing."
-    ): "与前车的差距。Δ 表示两车最近共同通过的两个计时点之间的差距变化。负值表示正在追近。",
     "Improving laps": "圈速提升中",
     (
         "Cumulative time at the latest split compared with the same point on the reference lap."
@@ -926,19 +975,12 @@ ZH: dict[str, str] = {
     "is no longer marked by a yellow flag": "黄旗标记解除",
     "takes the chequered flag": "冲过终点",
     "takes the chequered flag in P{pos}": "以第 {pos} 名冲过终点",
-    "Highlight driver {side} on the map and in the standings": "在地图和排名表中高亮车手 {side}",
     "Grid P{pos}": "发车位 P{pos}",
-    "Compare {side} with the observed driver": "将 {side} 与被观察车手对比",
-    "Head to head": "直接对比",
     "Overview": "概览",
     "Driver tracking": "车手追踪",
     "Engineer": "工程师",
-    "Track one driver or compare up to four.": "追踪一名车手，或对比最多四名车手。",
-    "Compact view": "紧凑视图",
-    "Choose up to four drivers from the lists or right-click a driver.": "从列表选择，或右键点击车手，最多可选四人。",
+    "Mark drivers on the map or in {view} to follow them here.": "在地图上或“{view}”中标记车手，即可在此追踪。",
     "Map": "地图",
-    "Gap to P{pos}": "与 P{pos} 的差距",
-    "Gap at {point}": "{point} 处差距",
     "Drive-through penalty": "罚通过维修区",
     "Stop-go penalty": "罚进站停车",
     "Time penalty {time}": "加罚时间 {time}",
@@ -966,7 +1008,6 @@ ZH: dict[str, str] = {
     "Battery warning": "蓄电池警告",
     "Low fuel": "燃油不足",
     "Full map": "完整地图",
-    "Pit stops": "进站次数",
     "Observed driver": "被观察车手",
     "Gap": "差距",
     "Interval": "间隔",
@@ -995,23 +1036,17 @@ ZH: dict[str, str] = {
     "Session best": "本场最佳",
     "To session best {gap}": "距本场最佳 {gap}",
     "Finish ≈ {margin} laps": "冲线余量 ≈ {margin} 圈",
-    "Δ s / lap": "Δ 秒/圈",
     "Performance": "表现",
-    "3-lap avg.": "近 3 圈均值",
+    "3-lap avg.": "3 圈均值",
     "Air now °C": "当前胎内气温 °C",
     "Air °C · Δ at line": "胎内气温 °C · 过线温差",
     "Δ at line °C": "过线温差 °C",
-    "Lock-ups": "抱死",
-    "Rivals": "对手",
     "Strategy": "策略",
     "Avg. / lap": "平均每圈",
     "Range": "续航",
     "{change} vs ref.": "相对参考圈 {change}",
     "Previous best": "此前最佳",
-    "Best laps": "最佳圈速",
-    "Gap to own best (s)": "与个人最佳差值 (s)",
     "Sectors (s)": "分段时间 (s)",
-    "Δ S{n} vs best": "Δ S{n} 对比最佳",
     "S{n}": "S{n}",
     "Current lap in bright text, previous lap dimmed": "本圈高亮，上一圈淡显",
     "This lap": "本圈",
@@ -1526,7 +1561,53 @@ ZH: dict[str, str] = {
     ): "LFS 的每路遥测数据只能发往一个端口。要同时使用其他程序，采集期间可转发收到的数据。请让 LFS 发往上方两个端口，不要直接发往其他程序的端口。",
     "Crew Chief": "Crew Chief",
     "SimHub": "SimHub",
-    "Send a copy of OutSim to port {port}, where Crew Chief listens.": "将 OutSim 数据副本发送至 Crew Chief 监听的端口 {port}。",
+    "When a capture starts, open Crew Chief with LFS chosen and send it a copy of OutSim. If it is already open, it is left alone. While LFS runs on this PC, no port or cfg.txt change is needed.": "开始采集时打开 Crew Chief 并选定 LFS，同时向它发送一份 OutSim 数据。如果它已经打开，则保持不变。LFS 在本机运行时，无需更改端口或 cfg.txt。",
+    "Studio will open Crew Chief with LFS chosen when you start a capture. Save these settings and the Crew Chief tab appears: there you choose what it tells you and whether it starts talking by itself.": "开始采集时，Studio 会打开 Crew Chief 并选定 LFS。保存这些设置后会出现 Crew Chief 标签页，可在其中选择播报内容以及是否自动开始播报。",
+    "Start talking at once": "打开后立即播报",
+    "Open minimized": "以最小化方式打开",
+    "Cars alongside (spotter)": "旁边的车辆（Spotter）",
+    "Gaps to other cars": "与其他车辆的差距",
+    "Yellow flags": "黄旗",
+    "Blue flags": "蓝旗",
+    "Tyre temperatures": "轮胎温度",
+    "Metric units": "公制单位",
+    "Temperatures in Fahrenheit": "温度使用华氏度",
+    "Messages with swear words": "含粗口的播报",
+    "Gap to the car ahead": "与前车的差距",
+    "Gap to the car behind": "与后车的差距",
+    "Lap times in the race": "正赛圈速",
+    "Lap times in practice and qualifying": "练习赛和排位赛圈速",
+    "Sector times in the race": "正赛分段时间",
+    "When you overtake": "超越对手时",
+    "When you are overtaken": "被对手超越时",
+    "Encouragement": "鼓励",
+    "The settings most used with LFS. Volume, voices, buttons and speech recognition are in the window of Crew Chief.": "LFS 最常用的设置。音量、语音、按键和语音识别请在 Crew Chief 窗口中设置。",
+    "Open Crew Chief": "打开 Crew Chief",
+    "Otherwise it waits until you press the start button in its window.": "否则，需要在其窗口中按下启动按钮后才会播报。",
+    "When it opens": "打开时",
+    "What it tells you": "播报内容",
+    "Units and language": "单位与用语",
+    "Discard changes": "放弃更改",
+    "How often it talks": "播报频率",
+    "0 is never and 10 is as often as possible.": "0 表示从不，10 表示尽可能频繁。",
+    "Saving…": "正在保存…",
+    "Crew Chief is in the notification area, next to the Windows clock.": "Crew Chief 位于通知区域，在 Windows 时钟旁边。",
+    "Opening Crew Chief…": "正在打开 Crew Chief…",
+    "Saved. Crew Chief is opening again.": "已保存。正在重新打开 Crew Chief。",
+    "Saved. Crew Chief will use the new settings when it opens.": "已保存。Crew Chief 下次打开时将使用新设置。",
+    "The settings were not saved. Close Crew Chief and try again.": "设置未保存。请关闭 Crew Chief 后重试。",
+    "Crew Chief could not be opened.": "无法打开 Crew Chief。",
+    "Open Crew Chief once. It creates its settings the first time, and then they appear here.": "请先打开一次 Crew Chief。它会在首次运行时创建设置，随后这些设置会显示在这里。",
+    "The settings of Crew Chief cannot be read.": "无法读取 Crew Chief 的设置。",
+    "Crew Chief is closed. It opens when you start a capture.": "Crew Chief 已关闭。开始采集时会打开。",
+    "Crew Chief is open. The capture sends it a copy of OutSim.": "Crew Chief 已打开。采集正在向它发送一份 OutSim 数据。",
+    "Crew Chief is open. It gets a copy of OutSim while a capture runs.": "Crew Chief 已打开。采集期间它会收到一份 OutSim 数据。",
+    "Show its window": "显示其窗口",
+    "Save and restart Crew Chief": "保存并重启 Crew Chief",
+    "Get Crew Chief": "获取 Crew Chief",
+    "Choose CrewChiefV4.exe": "选择 CrewChiefV4.exe",
+    "Studio does not find Crew Chief on this PC. Download it or, if you already have it, choose its CrewChiefV4.exe.": "Studio 在本机找不到 Crew Chief。请获取它；如果已有，请选择其 CrewChiefV4.exe。",
+    "Choose the local CrewChiefV4.exe file.": "请选择本机的 CrewChiefV4.exe 文件。",
     (
         "Send a copy of OutSim to port {outsim} and of OutGauge to port {outgauge}, where "
         "SimHub listens. Do not let SimHub configure LFS: it would make LFS send to "
@@ -1566,14 +1647,8 @@ ZH: dict[str, str] = {
     "LFS {version} speaks InSim {insim}; this program needs InSim {needed}": "LFS {version} 使用 InSim {insim}，本程序需要 InSim {needed}",
     "Looking for LFS…": "正在查找 LFS…",
     "{n} samples": "{n} 个采样点",
-    (
-        "These settings apply to the next capture. You can start capture before leaving "
-        "the pits. Recording begins above 3 m/s (10.8 km/h). Studio saves each lap "
-        "separately, including partial laps at the start and end. Overlay-only mode saves "
-        "no CSV files."
-    ): (
-        "这些设置将用于下次采集。可在出站前启动采集，车速超过 3 m/s（10.8 km/h）后开始记录。Studio "
-        "单独保存每一圈，包括起止处的不完整圈。仅叠加层模式不保存 CSV 文件。"
+    "These settings apply to the next capture. You can start capture before leaving the pits. Recording begins above 3 m/s (10.8 km/h). Studio saves each lap in its own file, including partial laps at the start and end, in the folder of its circuit, its car and its stint. Overlay-only mode saves no CSV files.": (
+        "这些设置将用于下次采集。可在出站前启动采集，车速超过 3 m/s（10.8 km/h）后开始记录。Studio 将每一圈（包括起止处的不完整圈）保存为单独的文件，放入其赛道、车辆和连续圈对应的文件夹。仅叠加层模式不保存 CSV 文件。"
     ),
     (
         "TCP port for InSim. Save your changes, then open Configure LFS… to start LFS with "
@@ -1620,11 +1695,6 @@ ZH: dict[str, str] = {
     ): "点击名称预览和调整图层。勾选复选框即可显示在游戏上方。",
     "Show {layer}": "显示{layer}",
     "Preview with sample data": "使用示例数据预览",
-    "Position on screen": "屏幕定位",
-    "Finish positioning": "完成定位",
-    "Unlock overlays to position": "解锁叠加层以调整位置",
-    "Live alert on screen": "屏幕上正显示实时提醒",
-    "SAMPLE": "示例",
     "Background opacity": "背景不透明度",
     "Show the Studio circuit image": "显示 Studio 赛道底图",
     "Hide the Studio circuit image": "隐藏 Studio 赛道底图",
@@ -1667,7 +1737,9 @@ ZH: dict[str, str] = {
     "Partial data": "部分数据",
     "No other cars on track": "赛道上没有其他车辆",
     "Speed delta": "速度差",
-    "RPM bar": "转速条",
+    "Shift lights": "换挡灯",
+    "Rev counter": "转速表",
+    "Speedometer": "车速表",
     "Fuel %": "油量 %",
     "Laps of fuel": "燃油续航圈数",
     "Grip": "抓地力",
@@ -1678,17 +1750,16 @@ ZH: dict[str, str] = {
     "Seconds and metres to the car ahead of you in the standings": "与排名前一位车手的时间差和距离（秒、米）",
     "Seconds and metres to the car behind you in the standings": "与排名后一位车手的时间差和距离（秒、米）",
     "The gear, as one big digit": "以大号数字显示挡位",
-    "Engine speed and shift warnings relative to your redline": "发动机转速及相对红线转速的换挡提醒",
+    "Lamps light up one by one as the revs rise, as on the wheel of a single-seater. The two orange ones at the end flash close to your redline: time to change up.": "随着转速升高，指示灯逐个点亮，如同单座赛车的方向盘。末端两个橙灯在接近红线转速时闪烁，提示升挡。",
+    "Engine speed on a round dial with a needle, as in the car, and as a figure. Red starts where the orange shift lights begin to flash.": "用带指针的圆形表盘显示发动机转速，如同车内仪表，并附数字。红色的起点就是橙色换挡灯开始闪烁的位置。",
     "Speed in km/h": "车速，单位为 km/h",
+    "Speed in km/h on a round dial with a needle, as in the car, and as a figure": "用带指针的圆形表盘显示车速（km/h），如同车内仪表，并附数字",
     "Fuel left in the tank": "油箱中的剩余燃油",
-    "Laps the fuel lasts and, in a race, the margin at the flag": "剩余燃油可跑的圈数，正赛时还显示冲线余量",
-    "Remaining grip at each wheel. The side lights identify the type of slip.": "各轮剩余抓地力。侧灯表示滑移类型。",
+    "Beside the pump, the laps the fuel lasts. In a race, beside the chequered flag, the laps of fuel left over at the finish.": "油泵图标旁是剩余燃油可跑的圈数。正赛时，方格旗旁是冲线时剩余燃油可跑的圈数。",
+    "Each tyre empties as it loses grip. It lights up with a sign when it locks, spins or slides.": "每条轮胎随抓地力下降而变空；抱死、空转或侧滑时会亮起并显示相应图标。",
     "Braking, acceleration and cornering, as a dot on a dial": "用表盘上的圆点表示制动、加速和转弯",
-    "Only active flags appear. The layer hides when the last flag clears.": "仅显示当前有效的旗号。最后一个旗号解除后，图层自动隐藏。",
-    (
-        "Always shows the pit speed limit. In the pit lane or with the limiter on, "
-        "it also shows your speed and the difference."
-    ): "始终显示维修区限速。在维修区通道内或开启限速器时，还会显示当前车速和速度差。",
+    "Two lamps, blue on the left and yellow on the right. Each one lights up while its flag is out.": "两个指示灯，左侧为蓝色，右侧为黄色。对应旗号有效期间保持点亮。",
+    "An orange lamp is lit while the limiter is on, and flashes while you are too fast. The pit speed limit is always shown. In the pit lane or with the limiter on, so are your speed and the difference.": "限速器开启时橙灯点亮，车速过快时闪烁。始终显示维修区限速。在维修区通道内或开启限速器时，还会显示当前车速和速度差。",
     (
         "360° view. A split yellow light means a car is close. A solid red bar means it "
         "is alongside."
@@ -1751,8 +1822,8 @@ ZH: dict[str, str] = {
     "Width": "宽度",
     (
         "Drag the marker to position the layer. Distance runs from the eyes to the panel "
-        "centre. Only visible layers appear in the headset. Alerts appear when triggered."
-    ): "拖动标记调整图层位置。距离指眼睛到面板中心的距离。头显仅显示已启用的图层，提醒在触发时显示。",
+        "centre. Only visible layers appear in the headset."
+    ): "拖动标记调整图层位置。距离指眼睛到面板中心的距离。头显仅显示已启用的图层。",
     "Anchor here (3 s)": "固定在此处（3 秒）",
     "Cancel · {n} s": "取消 · {n} 秒",
     "Enable mirroring to set the seat position.": "启用镜像后可设置座椅位置。",
@@ -1777,14 +1848,11 @@ ZH: dict[str, str] = {
     "LFS scene detected — overlays will composite over your VR view.": "已检测到 LFS 场景，叠加层将显示在 VR 视野中。",
     "Scene app: ": "场景应用： ",
     "No VR scene focused — start LFS in VR mode to see overlays in your headset.": "当前未聚焦 VR 场景。请以 VR 模式启动 LFS 以在头显中查看叠加层。",
-    "Capture running. Reading: {path}": "正在采集。正在读取：{path}",
-    "Capture stopped. Last file: {path}": "采集已停止。最后一个文件：{path}",
+    "Capture running: the layers show live data.": "正在采集：图层显示实时数据。",
+    "Capture stopped: the layers keep the last data.": "采集已停止：图层保留最后的数据。",
     "Set up layers at any time. Press Capture above for live data.": "可随时设置图层。点击上方的“采集”获取实时数据。",
     # --- Overlay modules (short texts: they are drawn in small windows) ----
     "NO DATA": "无数据",
-    "FUEL": "燃油",
-    "RANGE (LAPS)": "续航（圈）",
-    "AT FINISH": "冲线余量",
     "SPEED": "速度",
     "SPEED DELTA": "速度差",
     "AHEAD": "前方",
@@ -1839,7 +1907,6 @@ ZH: dict[str, str] = {
     "past the limit": "超出极限",
     "far past the limit": "大幅超出极限",
     "Layers": "图层",
-    "Video on other tabs": "在其他标签页显示视频",
     "Enlarge": "放大",
     "Back": "返回",
     "Full screen": "全屏",
@@ -1848,12 +1915,6 @@ ZH: dict[str, str] = {
     "Show all timing columns": "显示全部计时列",
     "Fit timing columns to the panel": "按面板宽度调整计时列",
     "The browser could not switch full screen mode.": "浏览器无法切换全屏模式。",
-    "Style": "风格",
-    "Video tint": "视频色调",
-    "Period monitor": "年代显示器",
-    "Modern": "现代",
-    "Vintage": "复古",
-    "1990s": "20 世纪 90 年代",
     "LFS audio": "LFS 音频",
     "No audio": "无音频",
     "Audio interrupted": "音频中断",

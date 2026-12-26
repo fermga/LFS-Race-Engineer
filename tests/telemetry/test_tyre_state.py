@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 from lfs_telemetry.telemetry import tyre_state
-from lfs_telemetry.telemetry.tyre_state import classify, state_of
+from lfs_telemetry.telemetry.tyre_state import classify, grip_in_hand, state_of
 
 KMH = 1.0 / 3.6
 
@@ -147,6 +147,25 @@ def test_a_row_reports_what_happened_since_the_snapshot_before():
     state = state_of(row, 30.0)
     assert state.spin and not state.lock and not state.slide
     assert state.reserve == 0.0, "the worst of the interval, not the instant of the snapshot"
+
+
+def test_the_grip_that_is_shown_is_that_of_a_loaded_tyre_with_a_reading():
+    assert grip_in_hand(_row()) == pytest.approx(0.8)
+    assert grip_in_hand(_row(slip_frac_peak=0.9)) == pytest.approx(0.1)
+    assert grip_in_hand(_row(slip_frac=1.0)) == 0.0
+    for change in (
+        {"touching": False},
+        {"load_n": 0.0},
+        {"slip_frac": None},
+        {"slip_frac": True},
+        {"slip_frac": "0.2"},
+        {"slip_frac": math.nan},
+        {"slip_frac": -0.1},
+        {"slip_frac": 1.1},
+    ):
+        assert grip_in_hand(_row(**change)) is None, change
+    # The nominal reserve of a wheel in the air is for the physics alone.
+    assert state_of(_row(touching=False), 30.0).reserve == 1.0
 
 
 def test_a_row_with_values_that_cannot_be_read_is_a_tyre_with_grip():

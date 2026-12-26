@@ -9,7 +9,8 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from lfs_telemetry.app import replay_launch
+from lfs_telemetry.app import crew_chief, replay_launch
+from lfs_telemetry.app.crew_chief import launch as open_crew_chief
 from lfs_telemetry.lfs_paths import settings
 from lfs_telemetry.studio import __main__ as studio
 from lfs_telemetry.studio.app import create_app
@@ -143,6 +144,21 @@ def test_startup_with_pending_mode_only_recovers_never_relaunches(local):
         worker.assert_called_once_with(exe, "--recover")
     finally:
         dispose(later)
+
+
+def test_frozen_studio_opens_crew_chief_before_loading_qt(monkeypatch):
+    process, main, hold = Mock(), Mock(return_value=crew_chief.Result.ALREADY_OPEN), Mock()
+    monkeypatch.setattr(ui.subprocess, "Popen", process)
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    open_crew_chief()
+    argv = process.call_args.args[0]
+    assert argv == [sys.executable, "--open-crew-chief"]
+    assert process.call_args.kwargs["env"]["PYINSTALLER_RESET_ENVIRONMENT"] == "1"
+    monkeypatch.setattr(crew_chief, "main", main)
+    monkeypatch.setattr(studio, "_hold_app_mutex", hold)
+    assert studio.main(argv[1:]) == crew_chief.Result.ALREADY_OPEN
+    main.assert_called_once_with([])
+    hold.assert_called_once()
 
 
 @pytest.mark.parametrize("args", [["--recover"], ["--insim", "31123"]])

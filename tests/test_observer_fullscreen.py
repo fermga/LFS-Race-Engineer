@@ -18,12 +18,12 @@ async function watch(){
 """
 
 
-def test_spectator_fullscreen_keeps_the_hud_and_drops_only_the_revoked_camera_controls():
+def test_spectator_fullscreen_drops_only_the_revoked_camera_controls():
     _guest(
         _SCREEN
         + r"""
 LFS_REMOTE.engineer=false;
-last.rows=[{plid:7,name:"On air"}];
+last.rows=[{plid:7,name:"On camera",speed_kmh:141.7}];
 last.session.on_air=7;
 workspace.requestFullscreen=async()=>{document.fullscreenElement=workspace;};
 await watch();
@@ -34,23 +34,21 @@ button.onclick();
 assert.equal(document.fullscreenElement,workspace);
 assert.ok(workspace.dataset.fullscreen && mapHidden());
 assert.equal(button.title,"bc_exit_fullscreen");
-assert.ok(!$("bc-graphics").hidden && !$("bc-on-air").hidden);
-assert.equal($("bc-on-air-name").innerHTML,"On air");
 assert.ok($("bc-cam").hidden);
 idle();
 assert.ok(classes.has("bc-idle"));
 $("broadcast").handlers.pointerdown();
 assert.ok(!classes.has("bc-idle"));
 remoteCameraGrant=true;
-const grant={director:{allowed:true,token:5},rows:[]};
+const grant={director:{allowed:true,token:5,target:7},rows:[]};
 broadcast.access(grant,()=>assert.fail("Changing layout cannot send a camera cut"));
-assert.ok(!$("bc-cam").hidden && !classes.has("bc-controls"));
+assert.ok(!$("bc-cam").hidden && !classes.has("bc-controls") && !$("camera-kmh").textContent);
 $("bc-cam").onclick();
 assert.ok(classes.has("bc-controls") && !idle);
+assert.equal($("camera-kmh").textContent,"142");
 remoteCameraGrant=false;
 broadcast.access(null,null);
 assert.ok($("bc-cam").hidden && !classes.has("bc-controls"));
-assert.equal($("bc-on-air-name").innerHTML,"On air");
 assert.ok(workspace.dataset.fullscreen && v.active);
 document.fullscreenElement=null;
 events.fullscreenchange();
@@ -66,14 +64,14 @@ assert.equal(joins,1);
     )
 
 
-def test_engineer_viewport_fallback_preserves_sound_and_never_enables_spectator_layers():
+def test_engineer_viewport_fallback_preserves_sound_and_never_offers_the_camera():
     _guest(
         _SCREEN
         + r"""
 workspace.dataset.view="overview";
 last.me={row:0}; last.rows=[{plid:3,name:"Driver"}];
 await watch();
-for(const view of ["overview","map","cards","driver"]){
+for(const view of ["overview","map","driver"]){
   setView(view);
   workspace.requestFullscreen=view==="map" ? async()=>{throw Error("Fullscreen denied");} : undefined;
   assert.ok(!button.hidden && $("bc-enlarge").hidden && $("view-broadcast").hidden);
@@ -81,7 +79,7 @@ for(const view of ["overview","map","cards","driver"]){
   await Promise.resolve();
   assert.ok(workspace.dataset.fullscreen && mapHidden());
   assert.equal(workspace.dataset.view,view);
-  assert.ok($("bc-graphics").hidden && $("bc-cam").hidden && $("bc-layers").hidden);
+  assert.ok($("bc-cam").hidden);
   const muted=v.muted;
   $("bc-sound").onclick();
   assert.equal(v.muted,!muted);

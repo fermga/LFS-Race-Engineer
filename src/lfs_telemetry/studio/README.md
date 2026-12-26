@@ -38,8 +38,9 @@ import Qt; the capture itself runs in another process.
    `lfs_paths.migrate_legacy_settings`: move what versions up to 0.5
    kept in the registry and in other folders.
 4. `__main__.resolve_workspace`: the folder to open (the argument, the
-   last one used, or the default captures folder) and, when the argument
-   was a file, the capture to select.
+   one just chosen in the installer, the last one used, or the default
+   captures folder) and, when the argument was a file, the capture to
+   select.
 5. `app.create_app` configures the `QApplication`, the initial Qt palette
    and pyqtgraph defaults, the translator (`i18n.install_translator`) and
    the `app.GuiThreadCollector` (see [Threads](#6-threads)). Calling it
@@ -48,6 +49,8 @@ import Qt; the capture itself runs in another process.
    `MainWindow.start_lfs_link` (only here does the window start looking
    for LFS: one built by a test or by `--self-test` opens no connection)
    and `MainWindow.open_capture` if a file was given.
+7. `startup_sound.play`: a short sound, on Windows only and unless
+   **Personalization → Startup sound** is off.
 
 ## 2. The main window
 
@@ -57,11 +60,17 @@ tab widget.
 
 Studio loads the saved appearance with `theme.install_studio_skin`.
 The **Personalization** menu in `widgets/personalization.py` lets the user
-choose any of the twelve designs in `skins.py` and independently switch
+choose any of the thirteen designs in `skins.py` and independently switch
 between light and dark modes. `theme.set_skin` updates the running window.
 Open Observer pages follow the selected skin and mode automatically.
 The custom menu bar image stays in Studio. Maps, video and the in-game
 overlay keep their original appearance.
+
+`widgets/_type.py` registers the typefaces of `data/fonts` once, when
+`app.create_app` prepares the application. Oxanium serves most skins.
+`tools/race_fonts.py` draws the other two, which imitate the letters and the
+stopwatch LFS shows on track. The overlay always uses them, whatever the
+skin, and so does the LFS skin. Characters they lack fall back to Segoe UI.
 
 The capture bar is `widgets/capture_bar.py` (`CaptureBar`) inside a
 `QToolBar` that cannot be moved, floated or hidden: the button that
@@ -84,7 +93,8 @@ of the main window.
 The centre is `widgets.center_tabs.CenterTabs`. A single `QTabWidget`
 keeps all pages alive in the order below. Only its first nine tabs appear
 under Analysis. The capture bar shows Analysis, Overlay, Observer and
-Telemetry channels in that order. The internal indices stay unchanged.
+Telemetry channels in that order. Crew Chief joins them after Observer
+while captures are shared with it. The internal indices stay unchanged.
 Returning to Analysis restores the last topic. Captures and File share a
 single folder chooser and Ctrl+O action.
 
@@ -110,6 +120,7 @@ is shared by the headline figures and the overlay.
 | Telemetry channels | `widgets/workbook_tab.py` (`WorkbookTab`) |
 | Overlay | `widgets/live_tab.py` (`LiveTab`) |
 | Observer | `widgets/observer_tab.py` (`ObserverTab`) |
+| Crew Chief | `widgets/crew_chief_tab.py` (`CrewChiefTab`) |
 
 The analysis bar groups timing, tyres and controls, then chassis and
 balance. Each `PageSpec` in `widgets/question_pages.py` creates one
@@ -156,15 +167,44 @@ pedal and chase mirror display settings and recover pending changes.
 Other dialogs include `widgets/capture_settings_dialog.py` (*Capture
 settings…*), `widgets/help_dialog.py` (*Channel guide…*, built from
 the channel registry), `widgets/manual_dialog.py` (*User manual…*, the
-Markdown files in `lfs_telemetry/data/docs`) and
+Markdown files in `lfs_telemetry/data/docs`),
 `widgets/raf_import_dialog.py` (importing a copy of a replay lap on a
-worker thread behind a progress dialog).
+worker thread behind a progress dialog) and
+`widgets/lap_folders_dialog.py` (*Lap folders…*: the folders of the
+workspace, moving laps between them, and `TidyDialog`, which shows where
+the captures of earlier versions would go before they do). Where a lap
+belongs is decided in `lfs_telemetry.telemetry.lap_folders`. After moving
+files `widgets.captures_dock.CapturesDock.relocate` keeps the selection and
+the fixed references on the same laps, and the index of the catalog follows
+them.
+
+With the *Crew Chief* box of *Capture settings…* ticked, each capture
+started from the bar runs `app.crew_chief` in a helper process. It uses the
+copy chosen in that dialog or finds the installation through the registry,
+leaves an open Crew Chief alone and otherwise starts it with `-game LFS`.
+The capture log says how it went. Crew Chief is not shipped with Studio:
+the dialog opens the address its own updater downloads the installer from.
+The copy of OutSim goes to `127.0.0.2:30000`: Crew Chief listens on every
+address of that port and the capture on `127.0.0.1` alone, and Windows lets
+both have it. With LFS on another PC the capture needs every address, so it
+moves to a free port.
+
+The Crew Chief tab shows the settings of the profile Crew Chief opens with.
+`app.crew_chief_profile` reads and writes them, and its `OPTIONS` are the
+only ones Studio may change. Crew Chief can write its profile while it is
+open, so saving runs in the helper process: it asks an open Crew Chief to
+close, changes the lines that differ, reads the result back before replacing
+the file and opens Crew Chief again. The file as it was goes to `crew-chief`
+in the data folder, five copies per profile. Starting Crew Chief also adds
+LFS to its `limit_available_games`, which leaves LFS out in a new
+installation. Volume, voices and buttons are in another file and stay in the
+window of Crew Chief.
 
 `MainWindow.closeEvent` is the one place that shuts things down, in
 order: ask about unsaved view changes, save the layout, stop a
 running capture and the link to LFS, then `shutdown()` on the captures
-dock, the lap loader, the two track docks, the Overlay tab and the
-observer, and close every overlay window. A widget that starts a timer
+dock, the lap loader, the two track docks and the Overlay, Observer and
+Crew Chief tabs, and close every overlay window. A widget that starts a timer
 or a thread needs a `shutdown()` called from there: widgets inside the
 window get no close event of their own.
 
@@ -302,7 +342,7 @@ starts `lfs-telemetry capture` as a child process and follows it:
 
 ```text
 capture bar ── CaptureRunner.start() ──► child process: lfs-telemetry capture
-                                           --per-lap --include-out-lap
+                                           --per-lap --lap-folders --include-out-lap
                                            --stop-file … --live-file … --status-events
    stdout: one JSON event per line ──► CaptureProgress (InSim state, armed,
                                        lap files written, errors)
@@ -317,6 +357,8 @@ capture bar ── CaptureRunner.start() ──► child process: lfs-telemetry 
   process if it has not ended after a grace period.
 - Each lap file written emits `capture_lap_streamed`, which refreshes
   the captures dock.
+- The stop file and `live.json` are in a temporary folder of the runner.
+  The workspace holds laps and nothing else.
 
 The light of the bar also works with no capture running. `lfs_link.py`
 (`LfsLink`) keeps an InSim connection of Studio's own open, apart from
@@ -344,35 +386,41 @@ all share), `_layout.py` (where a module appears the first time it is
 shown), `radar.py`, `track_traffic.py`, `track_map.py`,
 `diagnostics.py` (flags, pit limiter, G-meter),
 `delta_bar.py`, `session.py`, `tyre_risk.py`, `gaps.py`, `inputs.py`
-(gear, revs) and `simple.py` (speed, fuel). A module is written in two
+(gear, shift lights), `dials.py` (rev counter, speedometer) and `simple.py`
+(speed, fuel, with the signs of `_symbols.py`). The outlines of the signs,
+the car and the tyres are SVG paths in `lfs_telemetry.signs`, which has no Qt
+because the Observer page draws them too. Every pilot lamp, and the
+beat of those that flash, is in `_lamp.py`. A module is written in two
 halves: one turns the snapshot into the values it shows, the other
 paints them, so what a module shows is tested as data. A module is
 designed at its default size and painted at one scale, with the fonts
 and helpers of the base window and the `OVERLAY_*` colours of
-`theme.py`, each of which has one meaning in every module.
+`theme.py`, each of which has one meaning in every module. The needle of a
+dial glides to each reading, so the parts of a dial that do not move are
+drawn once and kept as images until the window changes size or look.
 `widgets/live_tab.py` lists them (`_MODULES`), and keeps what is ticked
 and every setting in the application settings under `overlay/…`.
 The layer picker separates visibility from selection. Selecting a name
 renders an isolated frame from `widgets/live_modules/_example.py` with the same
 painters as the desktop. `widgets/_overlay_preview.py` displays the result
 and the grip or map legend. The example never joins the shared reader or the VR
-mirror. Only the visibility checkbox enables a live layer. Flags is the
-only layer with a floating sample for positioning. Moving or resizing
-the sample updates the hidden window. This placement mode is never
-restored on startup. The flags window appears for blue or yellow flags
-and disappears when both clear or the data go stale.
+mirror. Only the visibility checkbox enables a live layer. Every ticked
+window stays on screen and can be placed before a capture starts. The two
+lamps of the flags window light up during blue and yellow flags and go out
+when the data go stale.
 
-The pit limiter stays visible while ticked. Move or resize it directly
-like the other fixed panels. On track with the limiter off it shows
+On track with the limiter off the pit limiter shows
 only `PIT LIMITER OFF` and the configured pit speed limit. When InSim
 places the observed car in the pit lane or OutGauge confirms its
 limiter is on, the panel adds the car's speed and the difference
-from the limit, and warns of excess speed.
-On signal loss the panel dims like other fixed layers on the desktop
+from the limit, and warns of excess speed. Its orange lamp is lit while
+the limiter is on and flashes until the car is down to the limit.
+On signal loss the panel dims like the other layers on the desktop
 and in the VR mirror.
 
 Track traffic uses `standings[].node` and world coordinates to estimate
-distances along the bundled track path. A lagging car or one outside
+distances along the bundled track path. `telemetry.track_traffic` chooses the
+cars for this layer and for **Engineer** in Observer. A lagging car or one outside
 the path has a null node. Older snapshots omit the field. Missing
 reference data produces an unavailable or partial data message.
 The highlighted driver row stays in the centre. Up to three cars ahead
@@ -389,7 +437,7 @@ Arrows follow each car's heading. A square indicates missing heading data.
 Every map uses `telemetry.map_markers.map_arrow` for the podium of a race
 and, on the overlay and in **Race engineer**, for relative colours. The overlay converts `telemetry.map_markers.MAP_ARROW_HEX`
 values to `QColor` in `theme.py` and Observer embeds them in the page.
-The palette is independent of the player's in-game preferences. A comparison card
+The palette is independent of the player's in-game preferences. A card
 never colours the observed car. Both Observer
 modes give other drivers on cards priority over their usual colours.
 A is electric blue, B fuchsia, C cyan and D lilac. Clearing a card
@@ -398,8 +446,9 @@ The overlay ignores card assignments. For unassigned cars in races,
 **Race engineer** and the overlay give full-lap differences priority
 over relative position. AI drivers use the same colours as everyone else.
 In a race, every map uses gold for P1, silver for P2 and bronze for P3,
-the observed car included. **Spectator** paints the rest white. In practice
-and qualifying it ranks the top three among drivers with a timed lap.
+except on the observed car, which stays green. **Spectator** paints the rest
+white. In practice and qualifying it ranks the top three among drivers with
+a timed lap.
 The white halo from a click is independent of these colours.
 All arrows share one size and omit numbers. A **P**
 marks pit lane traffic. The standard position, size and background
@@ -442,9 +491,9 @@ standing space and keeps the translation and yaw until the mirror shuts
 down. Never read a fresh head pose each frame or save a room transform
 across sessions. LFS camera coordinates are independent of this origin.
 
-### Spectator camera panel
+### Director panel
 
-**Overlay → Spectator camera** opens `widgets/camera_panel.py`, an
+**Overlay → Director** opens `widgets/camera_panel.py`, an
 interactive desktop window. It works with the browser server off and
 stays clickable when driving layers are locked. `widgets/observer_tab.py`
 shares one direct `SpectatorFeed` with the public timing page. An active
@@ -476,7 +525,7 @@ independently of the short list for broadcast alerts. Practice and
 qualifying use cumulative splits from completed personal best laps,
 with the provisional pole lap as an additional qualifying reference.
 
-The floating desktop panel, Studio's inline **LFS camera** selector
+The floating desktop panel, Studio's inline **Director** selector
 and the optional browser controls share the same director. The floating
 panel starts in **TV** by default. Opening Observer or granting a
 remote guest control leaves the current shot unchanged.
@@ -487,7 +536,7 @@ Ambiguous positions disable the corresponding action. **On camera**
 tracks the confirmed car. The panel reports pending manual changes
 and missing confirmations.
 
-**Auto** starts once when the spectator camera panel opens or Studio
+**Auto** starts once when the floating panel opens or Studio
 starts sharing spectator video. Timing alone never enables it. The
 director keeps the chosen view and adapts shot length to the action.
 It favours starts, finishes, groups of battling cars and drivers
@@ -500,20 +549,29 @@ track. Pausing, a manual selection, an unexpected camera change in LFS
 or lost confirmation cancels automatic switching.
 
 With capture stopped and the page running in **Spectator** mode,
-**Allow camera control** creates a temporary operator link. The
-floating panel is optional. Studio
-opens it on loopback with **Open local controls**. **Copy control link**
+**Allow camera control** creates a temporary operator key. The
+floating panel is optional. **Open in browser** ticks that box when LFS
+allows it and opens the page on loopback with the key. It also hands over
+the pit key of a permitted stop and, with LAN access off, the one-use
+video code. They travel in the fragment of the address, which browsers
+never send, and the page removes them at once. **Copy control link**
 lets a trusted operator use the same controls over the LAN when sharing
 is enabled. In multiplayer replays the operator can also pause or seek
-the actual replay through **LFS camera**. Studio does not save the
+the actual replay through **Director**. Studio does not save the
 permission. Disabling it, closing an open panel, starting capture,
-changing mode or stopping the server revokes the link and cancels pending
+changing mode or stopping the server revokes the key and cancels pending
 commands. Starting or stopping Internet sharing also revokes previous
-links. During sharing, the host can
-reopen local controls when InSim confirms camera access. Giving control
-to a remote guest invalidates the local link. The ordinary page remains
-read-only. Cards and **Follow on map** are independent of LFS, even in
-the operator's browser.
+keys. During sharing, **Open in browser** gives the host a new one when
+InSim confirms camera access. Giving control to a remote guest revokes it.
+The ordinary page remains read-only. Cards and **Follow on map** are
+independent of LFS, even in the operator's browser.
+
+On the page, the **Director** button of the header opens the controls as
+a panel over the view in use. It starts below the picture and each browser
+remembers where it was dragged and whether it was closed. **Monitor** docks
+the same panel. A padlock marks a browser without a key, and the panel then
+says who can give it one. **Focus in LFS**, in the menu of a driver, sends
+the same request as the driver list of the panel.
 
 ### The Observer page
 
@@ -558,13 +616,11 @@ The Observer tab connects the following components that run without Qt.
   stationary starting grid supplies `grid_pos` for the net place change.
   The latest race `checkpoint` carries the lap, split number (zero for
   the finish) and elapsed time in milliseconds. Both fields are nullable.
-- `telemetry.observer_battles.BattleWatch` ranks up to three sustained
-  battles and attaches up to eight intervals to each trailing car.
-  The optional broadcast alert can show a battle. The trailing
-  driver's full card shows the interval graph and change in gap.
-  Only matching race clocks at consecutive shared timing points feed
-  the graph and its delta. A change of rival, pit visit or lost timing
-  breaks the sequence.
+- `telemetry.observer_battles.BattleWatch` ranks the sustained battles for
+  the camera panel and Auto. It keeps the last two intervals of each pair to
+  tell whether the gap is closing. Only matching race clocks at consecutive
+  shared timing points count. A change of rival, pit visit or lost timing
+  starts again.
 - `telemetry.observer_events.EventWatch` keeps the latest 40 confirmed
   public events received by Observer in memory, newest first. The
   [event fields](../telemetry/README.md#observer-session-log) come from
@@ -578,7 +634,7 @@ The Observer tab connects the following components that run without Qt.
   battle detection keep their original cadence.
 - `lfs_telemetry.app.observer_server` (`ObserverServer`) is a
   standard-library HTTP server in a thread of its own. It serves the page,
-  the bundled Oxanium font, the current circuit picture when available
+  the bundled typefaces, the current circuit picture when available
   and four JSON documents (`set_state`,
   `set_track`, `set_strings`, `set_events`). Timing uses `GET`
   and `HEAD` on fixed paths. An authorised operator can fetch
@@ -600,35 +656,41 @@ The Observer tab connects the following components that run without Qt.
   Positions, speed, gear, driver inputs, the running lap clock, tyres
   and alerts update with each response. It escapes driver names before
   displaying them in HTML. Standings rows follow InSim player IDs.
-  **Overview** shows the standings, four selectors and compact driver
-  summaries. Desktop layouts include the map with the scrollable log
-  underneath, one event per line. **Map** enlarges the circuit and log.
-  **Driver tracking** shows full cards. Both views keep compact
-  standings on desktop. Only **Race engineer** adds the observed car's
-  summary to **Overview** and exposes **Engineer** for full telemetry
-  with the map and log alongside on desktop. The private panel shows
+  **Overview** is the same page in both modes. It holds the standings, the
+  cards of the tracked drivers, the optional picture and, on desktop, the
+  map with the scrollable log underneath, one event per line. **Race
+  engineer** only adds **Engineer**, the full telemetry of the observed car
+  with the map and log alongside. `tabOffered` decides which tabs a viewer
+  gets. **Map** is a tab only on screens up to 1000 pixels wide, which show
+  one task per view. On wider ones **Enlarge** in the map header gives the
+  circuit most of the page and **Back** restores the previous view.
+  The private panel shows
   inputs only for the verified local driver. OutGauge supplies throttle,
   brake and clutch percentages. The requested
   road-wheel angle in degrees, left or right, needs extended OutSim.
   Missing inputs show a dash. These readings work independently of
-  video. Phones show one task per view.
+  video.
   Switching views preserves the browser's cards and map target.
 - `app.observer_radar` draws the shared `telemetry.radar` model on a
   canvas in **Engineer**. The centre follows the verified local driver
-  independently of map tracking.
+  independently of map tracking. It also lists the cars that
+  `telemetry.track_traffic` finds around that driver on the road.
+- `app.observer_wheels` draws the car of **Engineer** with the tyres, signs
+  and flag lamps of the overlay. Both take their outlines and the grip bands
+  from `lfs_telemetry.signs`.
 - `app.observer_broadcast` supplies the optional player. Video and
-  sound start off. In **Race engineer** the player appears within
-  **Overview**, **Driver tracking**, **Map** and **Engineer**. The last view
-  shows a larger picture alongside the telemetry. A single stream
+  sound start off. In **Race engineer** the player appears in every view.
+  **Engineer** shows a larger picture alongside the telemetry. A single stream
   continues across tabs. Engineers can go directly to **Full screen**
-  from any player. They cannot control the LFS camera or add video layers.
+  from any player. They cannot control the LFS camera.
   Neither mode adds a dedicated video tab.
-- Spectators can start video in any timing view. **Enlarge** opens
-  the expanded **Broadcast** player. **Back** restores the previous
+- Spectators start video in the compact player of **Overview**. **Enlarge**
+  opens the expanded **Monitor**, with the tracked drivers under the picture.
+  **Back** restores the previous
   view on the same connection. The expanded player keeps the user's
-  existing camera and replay permissions. **Video on other tabs** is
-  on by default. When disabled, the monitor button in the header opens
-  the expanded player. **Mute** and **Unmute**
+  existing camera and replay permissions. A browser that can neither
+  receive nor capture video has a button in the page header instead of the
+  compact player. **Mute** and **Unmute**
   affect only that player. Changing modes
   ends video. **Stop video** on the host releases the window and ends
   any video stream without interrupting telemetry.
@@ -657,7 +719,7 @@ The Observer tab connects the following components that run without Qt.
   LFS view.
 - With the Observer page enabled in **Spectator**, capture stopped and
   InSim confirming spectator or replay access, `StudioCamera` in
-  `widgets/camera_panel.py` provides the host's **LFS camera** selector.
+  `widgets/camera_panel.py` provides the host's **Director** selector.
   The host can choose the driver and **TV**, **Cockpit**, **Chase** or
   **Aerial** even during Internet sharing with the floating panel closed
   and neither guest authorised to control the camera. All viewers see
@@ -675,6 +737,12 @@ The Observer tab connects the following components that run without Qt.
   **LFS panel**, control replay playback or request skins. Unticking the
   box or losing camera permission invalidates controls and pending commands
   without ending the invitation or video.
+- The form of the invitation has the same box, or **Let this engineer manage
+  my pit stops (F12)** in **Race engineer**, to tick before the link exists.
+  `widgets/remote_invitation.py` keeps that promise for the first authorised
+  device alone. It grants the permission once, when that browser is connected
+  and LFS allows it. Changing any permission by hand, losing that device or
+  ending the invitation cancels it.
 - The HTTPS tunnel carries the page, the four timing documents, the
   font, the circuit picture, permitted camera choices and optional video signalling.
   Cloudflare can process those data. `app.observer_remote_video`
@@ -745,7 +813,7 @@ The Observer tab connects the following components that run without Qt.
   keyframe margin. Without codec or buffer support, the preview stays
   live. Pause, ±10 seconds and the timeline move local video and matching
   timing snapshots together. **↶** cues up to five seconds before a
-  timestamped action. Leaving **Broadcast**, pressing **Live** or reaching
+  timestamped action. Leaving **Monitor**, pressing **Live** or reaching
   the retention limit returns the viewer to live timing. A session
   change resets the buffer without another window prompt.
 - On loopback, `window.json` returns the LFS window dimensions and insets
@@ -758,42 +826,35 @@ The Observer tab connects the following components that run without Qt.
   receiver connected, the direct InSim feed defaults to **Cycle**
   (F9 for 12 seconds, F10 for six). A browser window selection alone
   cannot trigger this. Local changes in LFS take precedence.
-- Only **Spectator** offers **Layers**, local to each player.
-  **On camera** starts on. It matches `session["on_air"]` to a single
-  driver in the same live or delayed picture and displays the name
-  above the video without requiring camera control. The standings panel
-  stays outside the picture. Temporary alerts start off.
-  **When it happens** offers separate alerts for session
-  records, battles, pit activity and key incidents. **Actions** stays
-  outside the video. Graphics follow playback. Full screen keeps
-  active layers and shows camera tools only to an authorised operator.
+- Nothing is drawn over the picture of LFS, in any view. The standings and
+  **Actions** stay around it. Full screen shows camera tools only to an
+  authorised operator. The speed in the web camera panel belongs to the car
+  that `session["on_air"]` confirms, never to one still being requested.
 - An MPR uses the replay clock instead of a local buffer. With operator
-  access, the same transport appears in **Broadcast** and **LFS camera**.
+  access, the same transport appears in **Monitor** and **Director**.
   Playback commands go through `POST /camera` and affect LFS itself, even
   from a LAN operator. Internet guests have no replay controls.
 - `app.observer_highlights` supplies inline styles and scripts for the
-  log, race battles, improving laps, interval graphs and driver cards.
-  The four selectors from **Driver A** to **Driver D** share their
-  state across **Overview** and **Driver tracking**. The empty entry
-  in each clears its card. Each driver can occupy only one card.
-  Right-click a row or map arrow to assign a letter or **Follow on map**.
+  log, improving laps, driver cards and views.
+  Right-click a row, map arrow or card to assign a letter from A to D or
+  **Follow on map**. Holding a finger on it opens the same menu.
+  Each driver can occupy only one card.
   For an assigned driver the menu offers **Clear** for that card and
-  disables the other letters. The lists work on touch devices.
+  disables the other letters.
   For the tracked car, the menu shows **Full map** in place of
   **Follow on map**.
-  Clicking or tapping a standings row, map arrow, name in **Improving
-  laps** or the letter of an occupied selector highlights the row and
-  adds a white halo to the arrow. This leaves cards, map tracking and
-  the LFS camera unchanged. Esc clears only the highlight.
-  The cards use the observed car's three-lap average for that driver
-  and the standings row's average for others. A dash means unavailable.
-  A single card opens without comparisons. Each added card compares
-  with every other selected driver. For example, `Δ D` in A shows
-  `A − D`. If the observed car is outside the selection, `Δ Obs` is
-  optional and off by default on each card. A handover keeps the card
-  with the car and refreshes the driver's name and colours.
-  **Compact view** keeps lap and sector readings together and preserves
-  the per-card reference choices for the full view.
+  Clicking or tapping a standings row, map arrow, card or name in
+  **Improving laps** highlights the row and adds a white halo to the arrow.
+  When a close-up leaves the driver out, a mark at the edge of the map
+  gives the direction. This leaves cards, map tracking and
+  the LFS camera unchanged. A second click or Esc clears only the highlight.
+  One set of cards moves between **Overview**, **Monitor** and **Engineer**.
+  They repeat the readings and colours of the standings, whatever columns
+  the table has room for, and add the three-lap average. In practice and
+  qualifying the split time against the driver's own best lap takes the
+  place of the interval. A dash means unavailable.
+  A handover keeps the card with the car and refreshes the
+  driver's name and colours.
 
 `widgets/observer_tab.py` owns the server and subscribes to the shared
 live reader while serving, even when another tab is open. It supplies
@@ -854,7 +915,9 @@ standings' full-lap gap to the leader to draw lapped cars as hollow
 arrows or hollow squares for missing headings. Colour, pit badge and
 halo are independent of fill. The overlay keeps filled markers.
 The dedicated Flags layer and the Observer
-header and Actions handle flag alerts.
+header and Actions handle flag alerts. The header has the yellow pilot lamp
+of that layer. It stays in place and lights up beside the names of the
+drivers involved.
 
 The standings, driver cards and observed driver panel show
 individual sector times as InSim reports each split. Pending cells keep
@@ -864,11 +927,10 @@ earlier sectors dim. Purple indicates a session best. Green indicates
 a personal best or a gain against the same sector on the driver's best
 lap. Red indicates a loss. Colours are provisional during the lap.
 
-Each pair uses its latest common timing point for the race gap. Sector
-deltas use the latest comparable times for each pair and sector. Race
-lap numbers must match. In practice and qualifying compare two current
-or two previous sectors. Keep older results dim until both cars cross
-again and show a dash if no comparable times are available.
+In a race, the deltas of **Engineer** with the cars ahead and behind use
+the latest comparable times for each sector. Race
+lap numbers must match. Older results stay dim until both cars cross
+again. A dash means that no comparable times are available.
 Observer and the Session info overlay compare cumulative splits against
 the driver's best completed lap. A thin green or red line marks a gain
 or loss independently of the purple position for the session record.
@@ -876,7 +938,7 @@ Only the first tied qualifier gets pole. Map markers and lap CSVs are
 unchanged.
 
 The observed driver's panel shows gear, speed and the speed difference
-from the best lap at the same point. Four sections use the fields described
+from the best lap at the same point. Its sections use the fields described
 in the [live snapshot reference](../telemetry/README.md#live-snapshot-fields).
 
 - **Performance** shows lap times and sector differences in seconds.
@@ -886,20 +948,19 @@ in the [live snapshot reference](../telemetry/README.md#live-snapshot-fields).
   each sector uses the driver's best lap at the start of the lap
   it belongs to. Dimmed sectors keep the earlier reference.
   Qualifying also uses P1's best lap, or P2's when the driver leads.
-- **Car** shows each wheel's live air temperature, its change at the
-  line and live indicators for lock-up, wheelspin and lateral sliding.
+- **Car** shows each tyre as full as its grip, its live air temperature,
+  its change at the line and live indicators for lock-up, wheelspin and
+  lateral sliding.
   Chassis warnings mirror the observed car's OutGauge `ShowLights` even
   in the pits. Engine damage is amber, severe damage is red with `!`,
   oil pressure and battery are red, and low fuel is amber. Active
   warnings appear together with tooltips and accessible names. Missing
   data hides them. No pit stop, engine stop or signal loss implies a
   repair. Observer never estimates damage to other cars.
-- **Rivals** compares gaps to the same cars at the same point on
-  successive laps. Race gaps use matching race clocks at a shared
-  split or finish when available, otherwise a sampled estimate.
-  A negative change means the gap narrowed.
-  A pit visit or invalid interval breaks the affected comparison.
-  In timed sessions **Best laps** compares personal bests instead.
+- **Track traffic** lists up to three cars on each side of the driver. The
+  feed sends each one as its row in the standings and its distance in metres,
+  with a note when there is nothing to list.
+- **Driver tracking** holds the cards of drivers A to D while this view is open.
 - **Strategy** converts `fuel_margin_laps` to a percentage of the tank
   using `fuel_burn_pct_per_lap`. A finish estimate requires live data
   and a driver on track, still racing on the lead lap of a fixed-lap race.

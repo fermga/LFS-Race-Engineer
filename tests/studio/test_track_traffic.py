@@ -116,6 +116,55 @@ def test_gaps_prioritise_classification_while_traffic_keeps_track_order(
     assert not getattr(view, ranked)
 
 
+def _sent(snap):
+    """The list of the engineer's page, as the overlay writes it."""
+    state = observer_state(snap)
+    traffic = state["me"]["traffic"]
+    return [
+        [(f"P{state['rows'][i]['pos']}", metres) for i, metres in traffic[side]]
+        for side in ("ahead", "behind")
+    ] + [traffic["note"]]
+
+
+def test_the_engineer_page_is_sent_the_cars_of_the_overlay():
+    snap = _snapshot(
+        (5, -2, 0), (1, 3, 0), (16, 1, 0), (8, 4, 0), (3, 2, 0), (7, -1, 0), (6, -4, 0)
+    )
+    snap["standings"].insert(0, None)  # the state leaves out what is not a row
+    snap["standings"][1]["in_pit"] = True
+    view = build_traffic_view(snap)
+    ahead, behind, note = _sent(snap)
+    assert ahead == [(row.place, row.metres) for row in view.ahead] and len(ahead) == 3
+    assert behind == [(row.place, row.metres) for row in view.behind] and len(behind) == 3
+    assert note == ""
+
+
+@pytest.mark.parametrize(
+    ("own", "other", "facts", "note"),
+    [
+        ({"in_pit": True}, {}, {}, "pits"),
+        ({}, {}, {"track": "XX1"}, "no_track"),
+        ({"node": None}, {}, {}, "no_position"),
+        ({}, {"in_pit": True}, {}, "alone"),
+        ({}, {"node": None}, {}, "no_position"),
+    ],
+)
+def test_the_engineer_page_is_told_why_there_are_no_cars(own, other, facts, note):
+    snap = {**_snapshot((5, 1, 0)), **facts}
+    for row in snap["standings"]:
+        row.update(own if row["view"] else other)
+    assert _sent(snap) == [[], [], note]
+
+
+def test_a_car_without_a_position_leaves_the_list_of_the_engineer_partial():
+    snap = _snapshot((1, 1, CCI_LAG), (2, 2, 0))
+    (ahead, behind, note) = _sent(snap)
+    assert [place for place, _ in ahead] == ["P2"] and not behind and note == "partial"
+    # Metres are live: they go with the signal, and spectators never have them.
+    assert observer_state({**snap, "capture_ended": True})["me"]["traffic"] is None
+    assert observer_state(snap, public_only=True)["me"] is None
+
+
 def test_exactly_alongside_keeps_all_three_neighbours_on_the_busy_side():
     snap = _snapshot((3, 1, 0), (1, 2, 0), (6, 3, 0), (8, 0, 0))
     view = build_traffic_view(snap)
@@ -184,6 +233,9 @@ def test_traffic_uses_driver_colours_without_reordering_the_rows(qapp):
     win = TrackTrafficWindow(source)
     try:
         source.feed(snap)
+        # Off-screen there are no system fonts, and the first text drawn in a
+        # process is what loads the bundled one. Alone, this test began with boxes.
+        win.render_to_image()
         plain = win.render_to_image()
         rows = [dict(row, name_runs=[[row["pos"], row["name"]]]) for row in snap["standings"]]
         source.feed(dict(snap, standings=rows))

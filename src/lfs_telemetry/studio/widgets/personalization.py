@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
 from ... import app_paths, user_dirs
 from ...appearance import CUSTOM_SKIN, DEFAULT_SKIN, SKINS, custom_skin, custom_values
 from ...lfs_paths import settings
-from .. import button_sound, startup_sound, theme
+from .. import startup_sound, theme
 from ..i18n import tr
 from ..lfs_link import LFS_WINDOW_TITLE
 from .custom_skin_dialog import CustomSkinDialog
@@ -155,7 +155,8 @@ class PersonalizationMenu(QMenu):
         self._skins = QActionGroup(self)
         skins = self.addMenu(tr("Skin"))
         for key, name in theme.SKIN_NAMES.items():
-            action = skins.addAction(name if name in {user_dirs.APP_NAME, "CESAV"} else tr(name))
+            own = name in {user_dirs.APP_NAME, "CESAV", "LFS"}
+            action = skins.addAction(name if own else tr(name))
             action.setData(key)
             action.setCheckable(True)
             self._skins.addAction(action)
@@ -198,10 +199,6 @@ class PersonalizationMenu(QMenu):
             sound.setCheckable(True)
             sound.setChecked(startup_sound.enabled())
             sound.toggled.connect(startup_sound.set_enabled)
-            clicks = self.addAction(tr("Button clicks"))
-            clicks.setCheckable(True)
-            clicks.setChecked(button_sound.enabled())
-            clicks.toggled.connect(lambda checked: button_sound.set_enabled(bar.window(), checked))
 
         self._header = _Header(bar, badge).image
         self._show_image(str(settings().value(_IMAGE_KEY, "lfs")))

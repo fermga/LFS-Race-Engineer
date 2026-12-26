@@ -41,7 +41,6 @@ from tests._wire import TINY, read_cstruct
 from tests.studio._live_fixtures import VIEW_PLID, dispose, real_snapshot
 from tests.test_insim_client import IS_ISI
 from tests.test_observer_camera_access import _request
-from tests.test_observer_server import _run_page_script
 
 
 @pytest.fixture(scope="module")
@@ -105,6 +104,13 @@ def test_studio_video_is_opt_in_and_stopping_it_keeps_timing_active(tab, monkeyp
     active, code = tab._server.game_video_status()
     assert active and len(code) == 6 and code in tab._video_code.text()
     assert not tab._video_code.isHidden() and tr("Monitor") in tab._video_hint.text()
+    # Without the network, the page that Studio opens connects its video alone.
+    assert tr("Open in browser") in tab._video_hint.text()
+    with monkeypatch.context() as lan:
+        lan.setattr(tab._server, "on_lan", lambda: True)
+        tab._refresh_video()
+        assert tr("Open in browser") not in tab._video_hint.text()
+        assert tr("Monitor") in tab._video_hint.text()
     assert fetch(tab, "/strings.json")["bc_tab"] == tr("Monitor")
     assert not tab._video_audio.isEnabled()
     assert tab._video.text() == tr("Stop video")
@@ -222,8 +228,8 @@ def test_pit_link_and_tank_confirmation_belong_to_one_verified_session(tab, monk
     assert "fuel_capacity_l" not in fetch(tab, "/state.json")["me"]
     tab._tank_confirm.click()
     tab._pit_control.click()
-    url = tab._pit_url(local=True)
-    assert "#pits=" in url and tab._pit_url() == url
+    url = tab._pit_url()
+    assert "#pits=" in url and not tab._pit_copy.isHidden()
     tab._source.feed(deepcopy(snap))
     assert fetch(tab, "/state.json")["me"]["fuel_capacity_l"] == 45.0
     assert tab._pit_url() == url
@@ -459,6 +465,7 @@ def replay_tab(tab, monkeypatch):
         "position_ms": 64_500,
         "paused": True,
         "busy": False,
+        "speed": 1.0,
     }
     snap = real_snapshot(
         track="BL1",
@@ -485,21 +492,21 @@ def test_camera_grant_requires_a_deliberate_choice_and_survives_layout_changes(r
     qapp.processEvents()
     box = tab._control
     assert box.isVisible() and box.isEnabled() and not box.isChecked()
-    assert not tab._control_url() and not tab._control_open.isVisible()
+    assert not tab._control_url() and not tab._control_copy.isVisible()
     # The entire labelled row is a target, including the space after the text.
     QTest.mouseClick(
         box, Qt.MouseButton.LeftButton, pos=QPoint(box.width() - 12, box.height() // 2)
     )
     link = tab._control_url()
-    assert link and box.isChecked() and tab._control_open.isVisible()
-    assert tab._control_copy.isVisible() and not tab._lan.isChecked()
+    assert link and box.isChecked() and tab._control_copy.isVisible()
+    assert not tab._lan.isChecked()
     tab.resize(450, 730)
     qapp.processEvents()
     QTest.mouseClick(tab._spectator_card, Qt.MouseButton.LeftButton)
     assert tab._control_url() == link and box.isChecked()
     QTest.keyClick(box, Qt.Key.Key_Space)
     assert not box.isChecked() and not tab._control_url()
-    assert tab._control_open.isHidden() and tab._control_copy.isHidden()
+    assert tab._control_copy.isHidden()
 
 
 def test_changing_insim_target_clears_the_old_live_session_before_a_new_frame(
@@ -642,46 +649,6 @@ def test_requested_camera_cut_waits_for_insim_confirmation(replay_tab):
     assert fetch(tab, "/state.json")["session"]["on_air"] == 7
 
 
-def test_spectator_camera_caption_stays_independent_of_driver_and_map_choices():
-    _run_page_script(r"""
-const assert = require("node:assert/strict");
-globalThis.isSecureContext=true;
-globalThis.location={hostname:"127.0.0.1"};
-const elements={};
-global.document={getElementById:id=>elements[id] ||= {
-  id,dataset:{},style:{},classList:{toggle(){},remove(){}},
-  addEventListener(){},setAttribute(){},getAttribute(){},insertBefore(child){child.parentElement=this}
-}};
-global.window={addEventListener(){}};
-workspace=$("workspace"); workspace.dataset.view="broadcast";
-createBroadcastVideo=()=>({state:()=>({active:true})});
-fitBroadcastWindow=()=>()=>{};
-const rows=[2,7,4,10].map((plid,i)=>({plid,pos:i+1,name:"Car "+plid}));
-last={live:true,me:null,session:{track:"BL1",mode:"race"},rows}; lastSeen=Date.now();
-broadcast=setupBroadcast();
-broadcast.sample(last);
-$("bc-on-air-toggle").checked=true;
-last.session.on_air=7;
-slots.A={id:2}; slots.B={id:7}; followed={id:4};
-for (const plid of [10,7,4,2,10]) {
-  followed={id:plid};
-  broadcast.refresh();
-  assert.equal(elements["bc-pedals"],undefined);
-  assert.equal($("bc-on-air-name").innerHTML,"Car 7");
-  assert.deepEqual([slots.A.id,slots.B.id,followed.id],[2,7,plid]);
-  followed=null;
-  broadcast.refresh();
-  assert.equal($("bc-on-air-name").innerHTML,"Car 7");
-}
-last.session.on_air=10;
-broadcast.refresh();
-assert.equal($("bc-on-air-name").innerHTML,"Car 10");
-$("bc-on-air-toggle").checked=false;
-broadcast.refresh();
-assert.ok($("bc-on-air").hidden && !$("bc-on-air-name").innerHTML);
-""")
-
-
 def test_spectator_shares_replay_time_but_only_the_private_link_controls_it(replay_tab):
     tab, feed, snap = replay_tab
     state = fetch(tab, "/state.json")
@@ -711,6 +678,29 @@ def test_spectator_shares_replay_time_but_only_the_private_link_controls_it(repl
     assert _request(tab._server, tab._control_key, play)[0] == 200
     tab._publish(dict(snap, camera_replay=None))
     feed.request_replay.assert_called_once()
+
+
+def test_slow_motion_needs_the_private_link_and_ends_with_the_permission(replay_tab):
+    tab, feed, snap = replay_tab
+    slow = {"token": 88, "speed": 0.5}
+    assert _request(tab._server, command=slow)[0] == 501
+    tab._control.click()
+    tab._publish(snap)
+    secret = tab._control_key
+    assert json.loads(_request(tab._server, secret)[1])["replay"]["speed"] == 1.0
+    assert _request(tab._server, command=slow)[0] == 403
+    assert _request(tab._server, secret, slow)[0] == 200
+    tab._publish(snap)
+    feed.request_speed.assert_called_once_with(88, 0.5)
+    feed.request_replay.assert_not_called()
+    snap["camera_replay"]["speed"] = 0.5
+    tab._publish(snap)
+    assert json.loads(_request(tab._server, secret)[1])["replay"]["speed"] == 0.5
+    assert "camera_replay" not in fetch(tab, "/state.json")
+    feed.release_speed.assert_not_called()
+    tab._control.click()
+    feed.release_speed.assert_called_once_with()
+    assert _request(tab._server, secret, slow)[0] == 403
 
 
 def test_seeking_drops_old_positions_history_and_pending_controls_until_the_new_epoch(replay_tab):
@@ -783,8 +773,15 @@ def test_replay_action_waits_for_confirmed_seek_and_fresh_camera(replay_tab):
         tab._publish(dict(snap, track=track, camera_allowed=False, standings=anonymous))
         assert not fetch(tab, "/state.json")["rows"]
     feed.request_camera.assert_not_called()
+    # Slow motion asked for before that car is back does not cancel the cut to it.
+    others = [row for row in snap["standings"] if row["plid"] != 2]
+    tab._publish(dict(snap, standings=others))
+    slow = {"token": 88, "speed": 0.25}
+    assert _request(tab._server, tab._control_key, slow)[0] == 200
+    feed.request_camera.assert_not_called()
     snap["standings"].reverse()  # PLID, not row or position, identifies the car.
     tab._publish(snap)
+    feed.request_speed.assert_called_once_with(88, 0.25)
     feed.request_camera.assert_called_once_with(90, 2, 255)
     assert "on_air" not in fetch(tab, "/state.json")["session"]
     tab._publish(dict(snap, camera_target=2))
@@ -831,7 +828,9 @@ def test_cancelled_seek_restores_timing_without_waiting_for_a_selectable_camera(
     assert not tab._seeking and state["rows"] and state["session"]["epoch"] == 5
 
 
-def test_local_control_opens_on_loopback_even_when_copying_a_lan_link(replay_tab, monkeypatch):
+def test_opening_the_page_here_lets_this_pc_direct_with_the_key_of_the_lan_link(
+    replay_tab, monkeypatch
+):
     tab, _, snap = replay_tab
     opened = []
     monkeypatch.setattr(observer_tab, "QDesktopServices", Mock(openUrl=opened.append))
@@ -839,18 +838,61 @@ def test_local_control_opens_on_loopback_even_when_copying_a_lan_link(replay_tab
     monkeypatch.setattr(tab._server, "on_lan", lambda: True)
     monkeypatch.setattr(observer_tab, "lan_addresses", lambda: ["192.0.2.7"])
     tab._show_status()
-    assert tab._control_open.isHidden()
-    tab._control.click()
-    tab._publish(snap)
-    assert not tab._control_open.isHidden()
-    tab._control_open.click()
+    assert not tab._control_key and tab._control_copy.isHidden()
     tab._open.click()
-    assert opened[0].toString() == tab.addresses()[0] + "#camera=" + tab._control_key
-    assert opened[1].toString() == tab.addresses()[0]
-    assert tab._control_url() == tab.addresses()[1] + "#camera=" + tab._control_key
-    tab._control.click()
-    tab._open_control()
-    assert len(opened) == 2 and tab._control_open.isHidden()
+    key = tab._control_key
+    assert key and tab._control.isChecked() and not tab._control_copy.isHidden()
+    assert _request(tab._server, key)[0] == 200
+    local, lan = tab.addresses()
+    assert local.startswith("http://127.0.0.1:")
+    assert tab._control_url() == f"{lan}#camera={key}"
+    # Opening it once more keeps the permission that another browser may be using.
+    tab._publish(snap)
+    tab._open.click()
+    assert tab._control_key == key
+    assert [url.toString() for url in opened] == [f"{local}#camera={key}"] * 2
+    # Capture takes the camera away, even between two frames. The page still opens.
+    tab._runner.running = True
+    tab._open.click()
+    assert opened[-1].toString() == local
+    assert not tab._control_key and not tab._control.isChecked()
+    assert _request(tab._server, key)[0] == 403
+
+
+def test_opening_the_page_here_brings_the_pit_key_and_the_one_use_video_code(tab, monkeypatch):
+    opened = []
+    monkeypatch.setattr(observer_tab, "QDesktopServices", Mock(openUrl=opened.append))
+    monkeypatch.setattr(tab, "_game_video", True)
+    monkeypatch.setattr("lfs_telemetry.app.observer_server.lan_addresses", list)
+
+    def handed():
+        tab._open.click()
+        address, _, keys = opened[-1].toString().partition("#")
+        assert address == tab.addresses()[0]
+        return dict(part.split("=") for part in keys.split("&")) if keys else {}
+
+    tab._open_page()
+    assert not opened  # Nothing is served yet.
+    tab._runner.running = True
+    tab.set_insim_target("127.0.0.1", 29999)
+    tab._serve.click()
+    assert handed() == {}
+    _engineer(tab, _driver(session_generation=1, session_mode="race", track="SO4"))
+    # The pits need their own tick: opening the page is no order to LFS.
+    assert handed() == {} and not tab._pit_control.isChecked()
+    tab._pit_control.click()
+    pits = tab._pit_url().partition("#pits=")[2]
+    assert pits and handed() == {"pits": pits}
+    tab._video.click()
+    code = tab._server.game_video_status()[1]
+    assert code and handed() == {"pits": pits, "video": code}
+    # On the network, the code may be meant for another device.
+    with monkeypatch.context() as lan:
+        lan.setattr(tab._server, "on_lan", lambda: True)
+        assert handed() == {"pits": pits}
+    tab._pit_control.click()
+    tab._video.click()
+    assert handed() == {}
 
 
 def test_hiding_floating_controls_keeps_the_same_browser_grant_and_feed(replay_tab):
@@ -917,7 +959,7 @@ def test_browser_grant_does_not_restore_a_panel_hidden_for_another_reason(replay
     assert tab._panel.isHidden()
 
 
-def test_log_and_race_highlights_survive_browser_refresh_but_reset_with_the_session(
+def test_log_survives_browser_refresh_but_resets_with_the_session_like_the_battles(
     tab, monkeypatch
 ):
     from types import SimpleNamespace
@@ -936,8 +978,8 @@ def test_log_and_race_highlights_survive_browser_refresh_but_reset_with_the_sess
     b.update(checkpoint=[3, 2, 231_710], penalty=1)
     tab._on_snapshot(snap)
     state = fetch(tab, "/state.json")
-    assert state["battles"][0]["change_ms"] == -100
-    assert state["rows"][1]["trace"] == [[3, 1, 810], [3, 2, 710]]
+    assert tab._battles.camera_battles(None)[0]["change_ms"] == -100
+    assert "battles" not in state  # they are for the camera, no page shows them
     log = fetch(tab, "/events.json")
     assert log["events"][0]["kind"] == "penalty"
     assert len(log["events"]) == 1
@@ -946,13 +988,12 @@ def test_log_and_race_highlights_survive_browser_refresh_but_reset_with_the_sess
     tab._on_snapshot(snap)
     assert fetch(tab, "/events.json") == log
     tab._on_stale(True)
-    paused = fetch(tab, "/state.json")
-    assert not paused["battles"] and "trace" not in paused["rows"][1]
+    assert not fetch(tab, "/state.json")["live"]
     assert fetch(tab, "/events.json") == log
     snap["session_generation"] += 1
     tab._on_snapshot(snap)
     assert fetch(tab, "/events.json")["events"] == []
-    assert fetch(tab, "/state.json")["battles"] == []
+    assert tab._battles.camera_battles(None) == []
 
 
 def test_the_page_follows_the_live_snapshot(tab):
@@ -1114,7 +1155,13 @@ def test_wheel_events_reach_the_next_page_poll_and_clear_on_signal_loss(tab):
     quiet = _driver(ts=10.25, tyres=[{"corner": "FL", "temp_c": 76}])
     source.feed(quiet)
     wheel = fetch(tab, "/state.json")["me"]["tyres"][0]
-    assert wheel == {"corner": "FL", "temp_c": 76, "delta_c": None, "active": ["lock"]}
+    assert wheel == {
+        "corner": "FL",
+        "temp_c": 76,
+        "grip_pct": None,
+        "delta_c": None,
+        "active": ["lock"],
+    }
     source._lose_data()
     assert fetch(tab, "/state.json")["me"] is None
     _engineer(tab, {**quiet, "ts": 10.5})

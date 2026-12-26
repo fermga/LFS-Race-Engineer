@@ -71,7 +71,7 @@ def test_self_test_builds_the_window_and_writes_a_report(tmp_path, monkeypatch):
     assert report["layout_upgrade"] is True
     assert os.environ["LFS_RACE_ENGINEER_HOME"] == str(profile)
     assert not profile.exists()
-    assert len(report["tabs"]) == 12
+    assert len(report["tabs"]) == 13
     # pyqtgraph warns at exit for every registered ViewBox still alive.
     assert not [v for v in pg.ViewBox.AllViews if v not in previous_views and isValid(v)]
 

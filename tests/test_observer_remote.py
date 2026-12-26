@@ -26,12 +26,14 @@ from tests.test_observer_camera_access import (
     _frame,
     _request,
 )
+from tests.test_observer_server import answer_to_a_late_body
 
 _HOST = "observer-test.trycloudflare.com"
 _ORIGIN = f"https://{_HOST}"
 # These addresses occur only in simulated tunnel headers and SDP. All sockets are local.
 _PEER = "8.8.8.8"
 _OTHER = "1.1.1.1"
+_TYPEFACES = ("Oxanium.ttf", "RaceEngineerDisplay.ttf", "RaceEngineerClock.ttf")
 _REQUEST = {"action": "request"}
 _CHECK = {"action": "check"}
 _STATE = {"live": True, "me": None, "rows": [{"name": "Test Driver", "plid": 3}]}
@@ -231,7 +233,7 @@ def test_previews_and_two_guests_only_the_one_approved_in_studio_gets_timing(inv
     for cmd in (_REQUEST, _CHECK):
         status, _, reply = room.call("pair", cmd, cookie=first)
         assert status == 200 and json.loads(reply) == {"code": a, "expires": 120}
-    for path in ("state.json", "events.json", "track.json", "strings.json", "Oxanium.ttf"):
+    for path in ("state.json", "events.json", "track.json", "strings.json", *_TYPEFACES):
         assert room.call(path, cookie=second)[0] == 403
     for action in ("request", "check", "approve"):
         assert room.call("pair", {"action": action, "code": b}, cookie=second)[0] == 403
@@ -243,7 +245,7 @@ def test_previews_and_two_guests_only_the_one_approved_in_studio_gets_timing(inv
         assert room.call(cookie=stale)[0] == 403
         assert room.call("state.json", cookie=stale)[0] == 403
     page = room.page(cookie)
-    assert "'./Oxanium.ttf'" in page and "Solicitar acceso" not in page
+    assert all(f"'./{name}'" in page for name in _TYPEFACES) and "Solicitar acceso" not in page
     flags = json.loads(re.search(r"globalThis.LFS_REMOTE = (.*?);", page)[1])
     assert flags["engineer"] and not flags["audio"] and not flags["video"]
     assert room.call("pair", _REQUEST, cookie=cookie)[0] == 403
@@ -287,6 +289,17 @@ def test_tunnel_headers_origin_prefix_and_pair_document_are_checked(invite):
     assert room.call("state.json", cookie=cookie, headers={"Origin": "null"})[0] == 403
 
 
+def test_a_refused_guest_reads_the_answer_when_the_body_arrives_late(invite):
+    """The tunnel can deliver the head and the body of a request apart."""
+    room = invite()
+    head = (
+        f"POST {room.path}pair HTTP/1.1\r\nHost: {_HOST}.invalid\r\nOrigin: {_ORIGIN}\r\n"
+        "Content-Type: application/json\r\nContent-Length: 20\r\n\r\n"
+    )
+    answer = answer_to_a_late_body(room.port, head, b'{"action":"request"}')
+    assert answer.startswith(b"HTTP/1.1 403 ") and answer.endswith(b"{}")
+
+
 def test_remote_access_defaults_to_read_only_even_with_a_valid_local_camera_grant(invite):
     room = invite()
     source = room.source
@@ -305,8 +318,9 @@ def test_remote_access_defaults_to_read_only_even_with_a_valid_local_camera_gran
     }.items():
         status, _, body = room.call(path, cookie=cookie)
         assert status == 200 and json.loads(body) == expected
-    status, headers, body = room.call("Oxanium.ttf", cookie=cookie)
-    assert status == 200 and headers["content-type"] == "font/ttf" and body
+    for name in _TYPEFACES:
+        status, headers, body = room.call(name, cookie=cookie)
+        assert status == 200 and headers["content-type"] == "font/ttf" and body
     auth = {"Authorization": "Bearer " + secret}
     for path in (
         "camera",
@@ -317,6 +331,9 @@ def test_remote_access_defaults_to_read_only_even_with_a_valid_local_camera_gran
         "pair",
         "state.json?x",
         "index.html",
+        # Next to the typefaces and above them: no other file of the program.
+        "OFL.txt",
+        "../docs/MANUAL.en.md",
     ):
         assert room.call(path, cookie=cookie, headers=auth)[0] == 403
     for path in ("camera", "state.json", "window.json", "pair", "video"):

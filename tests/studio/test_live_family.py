@@ -6,8 +6,8 @@ sizes of type, its own greys, its own reds. The driver reads them at
 means has to be the same in all of them. What is pinned here:
 
 * every colour comes from ``theme.py``, where each has one meaning;
-* two shared fonts and one scale: a module is the same picture at any
-  size, and none can be dragged so small that it cannot be read;
+* one typeface, with a stopwatch for times and a few counts, and one scale: a module
+  is the same picture at any size, and none can be dragged so small that it cannot be read;
 * the opacity the user sets fades the card and not the numbers;
 * a module that has never been on screen gets a place of its own;
 * the bars say with their fill what their number says.
@@ -30,6 +30,7 @@ pytest.importorskip("pyqtgraph")
 from PySide6.QtCore import QRect
 from PySide6.QtGui import QColor, QFontInfo, QFontMetricsF, QImage
 
+from lfs_telemetry.appearance import RACE_CLOCK, RACE_DISPLAY
 from lfs_telemetry.lfs_paths import settings
 from lfs_telemetry.studio import theme
 from lfs_telemetry.studio.app import create_app
@@ -138,61 +139,82 @@ def test_modules_use_the_shared_fonts():
     assert not found, "fonts named in individual modules:\n" + "\n".join(found)
 
 
-def test_bundled_font_has_equal_width_digits(qapp, source):
+@pytest.mark.parametrize("clock", [False, True])
+def test_the_letters_are_ours_and_their_digits_share_one_width(qapp, source, clock):
     win = _make("speed", source)
     try:
-        original = win._font(_base.VALUE_PT)
-        width = QFontMetricsF(original).horizontalAdvance("888")
-        value = _base.display_font(original, "888", width)
-        assert QFontInfo(value).family() == "Oxanium"
-        assert original.family() == "Segoe UI"
-        assert value.pointSizeF() == original.pointSizeF()
-        metrics = QFontMetricsF(value)
+        font = win._font(_base.VALUE_PT, clock=clock)
+        assert QFontInfo(font).family() == (RACE_CLOCK if clock else RACE_DISPLAY)
+        metrics = QFontMetricsF(font)
         assert len({metrics.horizontalAdvance(digit) for digit in "0123456789"}) == 1
     finally:
         win.deleteLater()
 
 
-def test_missing_display_font_keeps_the_original_font(qapp, source, tmp_path, monkeypatch):
+def test_a_long_text_is_narrowed_and_keeps_its_height(qapp, source):
+    win = _make("speed", source)
+    try:
+        font = win._font(_base.VALUE_PT)
+        metrics = QFontMetricsF(font)
+        wide = metrics.horizontalAdvance("88:88")
+        assert _base.fit_width(font, "88:88", wide) == font
+        fitted = _base.fit_width(font, "88:88", wide * 0.7)
+        assert fitted.pointSizeF() == font.pointSizeF()
+        assert QFontMetricsF(fitted).horizontalAdvance("88:88") <= wide * 0.72
+        assert QFontMetricsF(fitted).capHeight() == metrics.capHeight()
+    finally:
+        win.deleteLater()
+
+
+def test_without_its_files_the_overlay_writes_with_the_font_of_studio(
+    qapp, source, tmp_path, monkeypatch
+):
     from lfs_telemetry.studio.widgets import _type
 
     win = _make("speed", source)
     monkeypatch.setattr(_type, "data_dir", lambda: tmp_path)
-    _type.display_family.cache_clear()
+    _type.installed_family.cache_clear()
     try:
-        font = win._font(_base.VALUE_PT)
-        assert _base.display_font(font, "888", 60.0) == font
+        families = win._font(_base.VALUE_PT, clock=True).families()
+        assert set(families) == {_type.FONT_FAMILY}
     finally:
-        _type.display_family.cache_clear()
+        _type.installed_family.cache_clear()
         win.deleteLater()
 
 
 @pytest.mark.parametrize("scale", [0.6, 1.0, 2.0])
-def test_large_readouts_keep_their_font_at_every_scale(qapp, source, monkeypatch, scale):
-    drawn = {}
+def test_every_text_is_in_the_race_letters_or_in_the_clock(qapp, source, monkeypatch, scale):
+    # Metres, percentages and the rest of the figures are in the race letters.
+    stopwatch = {
+        "session_info": {"0:23.298", "1:46.582"},
+        "gap_ahead": {"6.5"},
+        "fuel_laps": {"38.3", "+0.9"},
+        "rpm_dial": {"4100"},
+        "speed_dial": {"148"},
+    }
+    drawn = set()
     draw = _base._LiveModuleWindow._draw_text
 
     def observe(self, p, rect, flags, text, font, colour):
-        drawn[self.MODULE_ID, text] = font.family()
+        drawn.add((text, font.family()))
         draw(self, p, rect, flags, text, font, colour)
 
     monkeypatch.setattr(_base._LiveModuleWindow, "_draw_text", observe)
-    source.feed(real_snapshot(view_speed_kmh=148.0, view_speed_ms=148 / 3.6, view_gear=5))
-    for module_id in ("speed", "gear", "session_info"):
+    source.feed(
+        real_snapshot(
+            view_speed_kmh=148.0, view_speed_ms=148 / 3.6, view_gear=5, fuel_margin_laps=0.9
+        )
+    )
+    for module_id in MODULE_IDS:
         win = _make(module_id, source)
         try:
             win.resize(round(win.width() * scale), round(win.height() * scale))
             for render in (_on_screen, lambda widget: widget.render_to_image()):
                 drawn.clear()
                 assert not render(win).isNull()
-                if module_id == "speed":
-                    assert drawn[module_id, "148"] == "Oxanium"
-                    assert drawn[module_id, "km/h"] == "Segoe UI"
-                elif module_id == "gear":
-                    assert drawn[module_id, "4"] == "Oxanium"
-                else:
-                    assert drawn[module_id, "P11/11"] == "Oxanium"
-                    assert drawn[module_id, "1:46.582"] == "Segoe UI"
+                clocks = {text for text, family in drawn if family == RACE_CLOCK}
+                assert clocks == stopwatch.get(module_id, set()), module_id
+                assert {family for _text, family in drawn} <= {RACE_DISPLAY, RACE_CLOCK}
         finally:
             win.deleteLater()
 
@@ -256,36 +278,53 @@ def test_value_windows_share_one_height():
 
 
 def test_opacity_fades_the_card_and_not_what_is_drawn_on_it(qapp, source):
-    """At 20 % the whole window was at 20 %, the flag (or the number) with it."""
+    """At 20 % the whole window was at 20 %, the lamp (or the number) with it."""
     win = show(lm.FlagsWindow(source))
     try:
         snap = real_snapshot()
         snap["traffic"]["blue_flag"] = True
         source.feed(snap)
-        card = (win.width() // 4, 3)  # the backing above the raised flag
-        flag = (win.width() // 4, win.height() // 4)  # solid blue, clear of the folds
+        card = (win.width() // 2, 3)  # the backing between the two lamps
+        lamp = (win.width() // 4, win.height() * 2 // 3)  # solid blue, under the shine
 
         win.set_opacity_pct(100)
         solid = _on_screen(win)
         assert solid.pixelColor(*card).alpha() > 240
-        assert solid.pixelColor(*flag).rgb() == theme.OVERLAY_BLUE_FLAG.rgb()
+        assert solid.pixelColor(*lamp).rgb() == theme.OVERLAY_BLUE_FLAG.rgb()
 
         win.set_opacity_pct(20)
         faded = _on_screen(win)
         assert win.windowOpacity() == 1.0, "the window itself is never faded"
         assert win.current_opacity_pct() == 20
         assert 30 < faded.pixelColor(*card).alpha() < 70
-        assert faded.pixelColor(*flag).alpha() == 255, "the flag is as solid as before"
-        assert faded.pixelColor(*flag).rgb() == theme.OVERLAY_BLUE_FLAG.rgb()
+        assert faded.pixelColor(*lamp).alpha() == 255, "the lamp is as solid as before"
+        assert faded.pixelColor(*lamp).rgb() == theme.OVERLAY_BLUE_FLAG.rgb()
         assert win._edged(), "and the texts get a dark edge"
         win.set_opacity_pct(0)
         clear = _on_screen(win)
         assert clear.pixelColor(*card).alpha() == 0
         assert clear.pixelColor(card[0], 0).alpha() == 0, "no frame around a transparent card"
-        assert clear.pixelColor(*flag) == solid.pixelColor(*flag)
+        assert clear.pixelColor(*lamp) == solid.pixelColor(*lamp)
         assert win._edged()
         win.set_opacity_pct(85)
         assert not win._edged()
+    finally:
+        dispose(win)
+
+
+@pytest.mark.parametrize(("module_id", "pct"), [("gear", 0), ("speed_dial", 85)])
+def test_the_resize_corner_can_be_grabbed_where_there_is_no_card(source, module_id, pct):
+    """Windows gives the clicks on a clear pixel to the game."""
+    win = show(_make(module_id, source))
+    try:
+        source.feed(real_snapshot())
+        win.set_opacity_pct(pct)
+        size = _base.RESIZE_GRIP_PX
+        inner = (win.width() - size, win.height() - size)  # clear of the three strokes
+        assert _on_screen(win).pixelColor(*inner).alpha() > 0
+        assert _on_screen(win).pixelColor(inner[0] - 1, inner[1] - 1).alpha() == 0
+        win.set_locked(True)
+        assert _on_screen(win).pixelColor(*inner).alpha() == 0
     finally:
         dispose(win)
 
@@ -501,69 +540,20 @@ def test_speed_delta_is_in_whole_km_h(source):
         dispose(win)
 
 
-def test_rpm_bar_is_coloured_by_place_not_by_how_full_it_is(source):
-    """At idle the short bar ended in red: one gradient was stretched over the fill."""
-    win = show(lm.RpmWindow(source))
-    try:
-        source.feed(real_snapshot(view_rpm=900.0))
-        assert win._build_view() == ("900", 900 / 8000, "8000")
-        bar = win._bar_rect()
-        img = _on_screen(win)
-        y = round(bar.center().y())
-        tip = img.pixelColor(round(bar.left() + bar.width() * 900 / 8000) - 3, y)
-        assert (tip.red(), tip.green(), tip.blue()) == (
-            theme.OVERLAY_GOOD.red(),
-            theme.OVERLAY_GOOD.green(),
-            theme.OVERLAY_GOOD.blue(),
-        ), "the tip of a bar at idle is green"
-
-        source.feed(real_snapshot(view_rpm=7950.0))
-        img = _on_screen(win)
-        near_the_end = img.pixelColor(round(bar.right()) - 5, y)
-        assert near_the_end.red() > 200 and near_the_end.green() < 120, "red at the red line"
-        low = img.pixelColor(round(bar.left()) + 10, y)
-        assert low.green() > low.red(), "and still green where it starts"
-    finally:
-        dispose(win)
-
-
-@pytest.mark.parametrize("scale", [0.6, 1, 2])
-def test_shift_light_uses_the_same_thresholds_as_the_bar(source, scale):
-    win = show(lm.RpmWindow(source))
-    try:
-        win.resize(round(260 * scale), round(84 * scale))
-        for rpm, colour in (
-            (6719, None),
-            (6720, theme.OVERLAY_CAUTION),
-            (7599, theme.OVERLAY_CAUTION),
-            (7600, theme.OVERLAY_BAD),
-        ):
-            source.feed(real_snapshot(view_rpm=rpm))
-            pixel = _on_screen(win).pixelColor(round(220 * scale), round(19 * scale))
-            if colour is not None:
-                assert pixel == colour
-            else:
-                assert pixel not in (theme.OVERLAY_CAUTION, theme.OVERLAY_BAD)
-    finally:
-        dispose(win)
-
-
 def test_pit_limiter_says_nothing_of_the_speed_out_on_the_track(source):
     """It showed "+102.6" in red down every straight."""
     win = show(lm.PitLimiterWindow(source))
     try:
         source.feed(real_snapshot(view_speed_kmh=182.6))
-        assert win._build_view() == (False, 0, "80", "", fmt.NO_VALUE, None)
+        assert win._build_view() == (False, False, "80", "", fmt.NO_VALUE, None)
 
         # In the pit lane, limiter off: the speed against the limit, and its warning.
         source.feed(_in_pit_lane(view_speed_kmh=86.3))
-        active, _phase, limit, speed, delta, level = win._build_view()
-        assert (active, limit, speed, delta, level) == (False, "80", "86 / 80", "+6.3", 1)
+        assert win._build_view() == (False, False, "80", "86 / 80", "+6.3", 1)
 
-        # Limiter on (wherever the game says the car is): the same, and the band.
+        # Limiter on (wherever the game says the car is): the same, and the lamp.
         source.feed(real_snapshot(view_speed_kmh=79.6, view_pit_limiter=True))
-        active, _phase, limit, speed, delta, level = win._build_view()
-        assert (active, speed, delta, level) == (True, "80 / 80", "\u22120.4", 0)
+        assert win._build_view() == (True, True, "80", "80 / 80", "\u22120.4", 0)
         source.feed(real_snapshot(view_speed_kmh=60.0, view_pit_limiter=True))
         assert win._build_view()[4:] == ("\u221220.0", -1)
     finally:

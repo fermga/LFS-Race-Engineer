@@ -47,7 +47,26 @@ def has_pending() -> bool:
     return journal().exists() or journal(legacy=True).exists()
 
 
-def _running() -> bool:
+def hidden_studio(*args: str) -> subprocess.Popen[bytes]:
+    """Run one of Studio's internal switches in a hidden process of its own."""
+    env = os.environ.copy()
+    command = [sys.executable]
+    if getattr(sys, "frozen", False):
+        env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    else:
+        command.extend(["-m", "lfs_telemetry.studio"])
+    # No pipes or Qt ownership: closing Studio cannot cancel what it does.
+    return subprocess.Popen(
+        [*command, *args],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        env=env,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+
+
+def _running(image: str = "LFS.exe") -> bool:
     # A failed process check cannot authorize a launch or recovery.
     if sys.platform != "win32" or not os.environ.get("SYSTEMROOT"):
         raise OSError("Windows required")
@@ -60,7 +79,7 @@ def _running() -> bool:
     names = re.findall(rb'^"([^"]+)","[0-9]+",', listing, re.MULTILINE)
     if not names:
         raise OSError("No process list")
-    return any(name.lower() == b"lfs.exe" for name in names)
+    return any(name.lower() == image.lower().encode("ascii") for name in names)
 
 
 def _validate_exe(exe: Path) -> None:
@@ -253,10 +272,13 @@ def _restore(exe: Path, *, legacy: bool = False) -> Result:
         return Result.RESTORE
 
 
-def _start(exe: Path, port: int, windowed: bool | None = None) -> subprocess.Popen[bytes]:
+def _child_environment() -> dict[str, str]:
+    """For a program that must load its own DLLs, not Studio's bundled ones.
+
+    Only for a helper process: it changes where this one looks for DLLs.
+    """
     env = os.environ.copy()
     if getattr(sys, "frozen", False) and sys.platform == "win32":
-        # The child game must load its own DLLs, not Studio's bundled ones.
         import ctypes
 
         if not ctypes.windll.kernel32.SetDllDirectoryW(None):
@@ -267,6 +289,11 @@ def _start(exe: Path, port: int, windowed: bool | None = None) -> subprocess.Pop
             for part in env.get("PATH", "").split(os.pathsep)
             if not Path(part).is_relative_to(bundle)
         )
+    return env
+
+
+def _start(exe: Path, port: int, windowed: bool | None = None) -> subprocess.Popen[bytes]:
+    env = _child_environment()
     command = [str(exe), f"/insim={port}"]
     if windowed is not None:
         command.append("/windowed=yes" if windowed else "/windowed=no")

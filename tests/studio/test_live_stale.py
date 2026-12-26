@@ -1,10 +1,10 @@
 """Live data that stop arriving are not left on show (ERR-53, reader side).
 
 The overlay kept the last speed, gear, radar cars and standings for ever
-when the capture stopped or the game paused, and in overlay-only mode
-(one fixed ``_overlay/live.json``) it showed the last frame of the
-previous session until the car first moved. The reader now calls live
-only what it has seen arrive, and drops it 1.5 s after the last change.
+when the capture stopped or the game paused, and as every capture writes
+the same ``live.json`` it showed the last frame of the previous session
+until the car first moved. The reader now calls live only what it has seen
+arrive, and drops it 1.5 s after the last change.
 """
 
 from __future__ import annotations
@@ -232,7 +232,7 @@ def test_restarting_the_reader_does_not_bring_old_data_back(source, clock, live_
 
 
 def test_same_path_reused_by_a_new_session(source, clock, live_file):
-    """Overlay-only: Start deletes ``_overlay/live.json`` and writes it again."""
+    """Start deletes the ``live.json`` of the capture before and writes it again."""
     _publish(live_file, 1)
     source._tick()
     _publish(live_file, 2)
@@ -331,7 +331,7 @@ def test_every_module_has_a_visible_no_data_state(qapp, clock, module_id):
     source = LiveDataSource(clock=clock)
     win = show(factory(source, 0.85))
     if hasattr(win, "_clock"):
-        win._clock = clock  # the flashing band of the pit limiter
+        win._clock = clock  # the needles, and the lamps that flash
     try:
         assert win.is_stale, "no data before the first snapshot"
         no_data_yet = _on_screen(win)
@@ -341,10 +341,7 @@ def test_every_module_has_a_visible_no_data_state(qapp, clock, module_id):
         source.feed(real_snapshot())
         assert not win.is_stale
         assert _on_screen(win) != no_data_yet, "live data do not look like no data"
-        if module_id == "flags":
-            assert _alpha_of_card(win) == 0  # no active flags on this lap
-        else:
-            assert _alpha_of_card(win) == card
+        assert _alpha_of_card(win) == card
 
         go_stale(source, clock)
         assert win.is_stale
@@ -405,7 +402,7 @@ def test_modules_show_dashes_once_the_data_are_stale(qapp, clock):
         assert windows["speed"]._value_text() == fmt.NO_VALUE
         assert windows["gear"]._build_view() == fmt.NO_VALUE
         assert windows["fuel"]._value_text() == fmt.NO_VALUE
-        assert windows["rpm"]._build_view() == (fmt.NO_VALUE, 0.0, "8000")
+        assert windows["rpm"]._build_view() == (fmt.NO_VALUE, 0, False)
         assert windows["gap"]._build_view() == (tr("AHEAD"), fmt.NO_VALUE, "", False)
         assert windows["session"]._build_view() == build_session_view({})
         assert windows["session"]._build_view().rows == ()

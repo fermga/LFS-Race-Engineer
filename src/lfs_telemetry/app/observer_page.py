@@ -2,7 +2,7 @@
 
 Kept as a string in a module, not as a data file, so that it is in every
 install and in the Windows build without a packaging rule of its own. It
-uses the local Oxanium font served alongside the page. Every text
+uses the local typefaces served alongside the page. Every text
 that comes from the game (the names of the drivers) is escaped before it
 is put into the document. It asks the server that sent it for four
 timing documents. It reads ``strings.json`` when it opens, ``state.json``
@@ -14,22 +14,22 @@ its texts come from ``strings.json``, in the language of the application.
 What it shows: the flag of the track (clear, yellow, chequered), the
 classification with who has just gained or lost a place, active penalties
 and live sector times, the observed driver (gear, speed, pace, sectors,
-tyre events, gaps to rivals and fuel strategy) and the map with
-each car's position, heading and pit-lane status. The observed car
+tyre grip, pedals, the cars around on the track and fuel strategy) and the
+map with each car's position, heading and pit-lane status. The observed car
 stays green throughout the session.
 
-Overview combines the standings, the circuit and compact driver readings.
-Driver tracking shows up to four public cards. Map expands the circuit and session
-log. Engineer needs local driver telemetry. Compact screens show one
-view at a time and keep the same driver choices.
+Overview is one page for spectators and engineers alike: the standings, up to
+four marked drivers with a card each, the LFS picture and the circuit. The picture
+and the circuit can be enlarged and brought back. Engineer needs local driver
+telemetry and is the only other tab. It keeps the marked drivers beside the
+observed car. Compact screens show one thing at a time, so there the circuit has
+a tab of its own.
 """
 
 from __future__ import annotations
 
-import base64
 import json
 
-from ..app_paths import data_dir
 from ..appearance import SKINS
 from ..telemetry.map_markers import MAP_ARROW_HEX, MAP_PODIUM_HEX
 from ..telemetry.map_style import MAP_STYLE
@@ -40,40 +40,24 @@ from .observer_peer import PEER_JS
 from .observer_pits import PITS_JS, PITS_PANEL, PITS_STYLE
 from .observer_radar import RADAR_JS, RADAR_PANEL, RADAR_STYLE
 from .observer_video import VIDEO_JS
-
-
-def _click_sample() -> str:
-    """Keep local and remote controls self-contained, including the optional sound."""
-    try:
-        sample = (data_dir() / "branding" / "click.wav").read_bytes()
-    except OSError:
-        return ""
-    return base64.b64encode(sample).decode("ascii")
+from .observer_wheels import WHEELS_JS, WHEELS_STYLE
 
 
 def _per_slot(template: str) -> str:
-    """Generate the picker, card and context menu from a single set of driver slots."""
+    """Generate the card and the menu entry of every driver slot."""
     return "\n".join(template.format(side=side, key=side.lower()) for side in PAIR_COLOURS)
 
 
-_CHOICES = _per_slot(
-    """        <div class="choice side-{key}">
-          <button type="button" id="activate-{key}" aria-pressed="false" disabled>{side}</button>
-          <span class="driver-select"><select id="pair-{key}" aria-controls="card-{key}"></select><span class="driver-caption" aria-hidden="true"></span></span>
-        </div>"""
-)
 _CARDS = _per_slot(
-    """        <article class="side-{key}" id="card-{key}" aria-labelledby="pair-{key}" hidden>
+    """        <article class="side-{key}" id="card-{key}" data-side="{side}" hidden>
           <div class="card-top">
-            <b class="card-side">{side}</b>
-            <span class="tracked-name" id="name-{key}"></span>
+            <button type="button" class="card-driver" id="driver-{key}" aria-controls="rows track-map">
+              <b class="card-side" aria-hidden="true">{side}</b><span class="tracked-name" id="name-{key}"></span>
+            </button>
             <span id="status-{key}"></span>
-            <span class="detail-live" id="speed-{key}"></span>
-            <button type="button" id="obs-{key}" aria-pressed="false" hidden>Δ Obs</button>
+            <span class="card-speed" id="speed-{key}"></span>
           </div>
-          <div id="brief-{key}" class="brief"></div>
-          <div id="body-{key}" class="card-data"></div>
-          <div id="trace-{key}" class="trace"></div>
+          <div class="card-data" id="body-{key}"></div>
         </article>"""
 )
 _ACTIONS = _per_slot(
@@ -92,6 +76,14 @@ PAGE = (
     font-family: Oxanium; src: url('/Oxanium.ttf') format('truetype');
     font-weight: 200 800; font-display: swap;
   }
+  @font-face {
+    font-family: "Race Engineer Display"; font-weight: 400 800; font-display: swap;
+    src: url('/RaceEngineerDisplay.ttf') format('truetype');
+  }
+  @font-face {
+    font-family: "Race Engineer Clock"; font-weight: 400 800; font-display: swap;
+    src: url('/RaceEngineerClock.ttf') format('truetype');
+  }
   :root {
     color-scheme: dark;
     --bg: #0b1119; --panel: #121c28; --tile: #1b2939; --line: #2b3c50;
@@ -104,6 +96,7 @@ PAGE = (
     --impact:#ff77d5; --wall:#ff9aaf; --object:#ffc9ee; --repair:#c09aff;
     --font: "Segoe UI", system-ui, sans-serif;
     --title-font:var(--font); --figure-font:Oxanium,var(--font); --figures:var(--figure-font);
+    --clock-font:var(--figure-font);
     --rule:#243346; --ink-on-accent:#101418; --warn:#ffdc3c;
   }
   * { box-sizing: border-box; }
@@ -129,7 +122,8 @@ PAGE = (
     background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
   svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8;
     stroke-linejoin: round; stroke-linecap: round; flex-shrink: 0; }
-  /* Stable navigation above the timing strip. Sector or flag updates never move the tabs. */
+  /* The session sits beside the tabs where both fit, and below them elsewhere.
+     Sector or flag updates never move the tabs or the page. */
   header { flex: none; position: relative; z-index: 4; display: flex; align-items: center;
     flex-wrap: wrap; gap: 0 10px; padding: 0 var(--pad); background: var(--panel); }
   .brand { display: grid; grid-template-columns: auto auto; column-gap: 10px; align-items: center;
@@ -149,12 +143,11 @@ PAGE = (
   #views button[aria-pressed=true] { color: var(--accent); background: #6dceff0d;
     box-shadow: inset 0 -3px var(--accent); }
   #views svg { width: 19px; height: 19px; }
-  #observer-screen, #observer-clicks { cursor: pointer; width: var(--control); height: var(--control);
+  #observer-screen { cursor: pointer; width: var(--control); height: var(--control);
     display: grid; place-items: center; color: var(--text); background: transparent;
     border-radius: 7px; border: 1px solid var(--outline); }
-  :is(#observer-screen,#observer-clicks):is(:hover,[aria-pressed=true]) {
+  #observer-screen:is(:hover,[aria-pressed=true]) {
     color: var(--accent); border-color: var(--accent); background: var(--active); }
-  #observer-clicks[aria-pressed=false] .waves, #observer-clicks[aria-pressed=true] .muted { display:none; }
   #observer-screen[aria-pressed=true] .expand, #observer-screen[aria-pressed=false] .shrink { display:none; }
   #screen-error { position: absolute; top: 100%; right: 8px; max-width: calc(100% - 16px);
     padding: 10px 14px; color: var(--text); background: var(--raised); border-radius: 7px;
@@ -180,66 +173,76 @@ PAGE = (
   .state.paused { color: var(--yellow); }
   .state.lost { color: var(--bad); }
   .state.away { color: #b5cbff; letter-spacing: .025em; }
-  /* A pole and a waving flag distinguish flags from car markers and lap records. */
-  .flag { display: inline-flex; align-items: center; gap: 7px; font-size: 12px;
-    padding: 5px 10px; border-radius: 4px; font-weight: 700; letter-spacing: .03em;
-    background: var(--raised); overflow-wrap: anywhere; }
-  .flag.green { color: var(--good); background: #19382d; }
-  .flag.yellow { color: var(--bg); background: var(--yellow); }
-  .flag.yellow { flex-wrap: wrap; row-gap: 3px; }
-  .flag.yellow .flag-label { white-space: nowrap; }
-  .flag.yellow .yellow-drivers { flex: 1 1 8em; }
-  @media (min-width: 1001px) {
-    .session:has(.flag.yellow) { flex-shrink: 1; max-width: 54%; }
-  }
-  .flag.finish { color: var(--text); background: #303b48; }
-  .flag::before {
-    content: ""; display: inline-block; flex: none; width: 15px; height: 15px; background: currentColor;
-    clip-path: polygon(0 0, 40% 0, 75% 13%, 100% 5%, 100% 65%, 75% 73%, 40% 60%, 13% 60%, 13% 100%, 0 100%);
-  }
-  .flag.finish::before {
-    background: conic-gradient(#101418 25%, #f2f4f6 0 50%, #101418 0 75%, #f2f4f6 0) 0 0 / 6px 6px;
+  /* The yellow lamp of the overlay, with its text beside it. A long list of
+     drivers is cut short: it must not push the page down. */
+  .flag { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px;
+    font-weight: 700; letter-spacing: .03em; white-space: nowrap; }
+  .flag.green { color: var(--good); }
+  .flag.yellow { color: var(--yellow); }
+  .flag .flag-lamp { width: 20px; height: 20px; margin-inline: 3px; }
+  .flag .sign { width: 17px; height: 17px; }
+  .session:has(.flag.yellow) { flex-shrink: 1; }
+  .yellow-drivers { min-width: 0; overflow: hidden; color: var(--text); letter-spacing: normal;
+    text-overflow: ellipsis; }
+  @media (min-width: 1280px) {
+    header { min-height: clamp(48px,6.2vh,62px); }
+    .brand { order: -3; }
+    #views { order: -2; }
+    .session-strip { order: -1; flex: 1 1 0; min-width: 0; margin: 0; padding: 0 4px;
+      border: 0; background: none; }
+    /* The names of a yellow flag matter more than the record: it gives way first. */
+    .record { flex-shrink: 999; }
+    .record .fast { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   }
   #progress { flex: none; height: 3px; background: var(--line); }
   #progress-fill { height: 100%; width: 0; background: var(--accent); transition: width .5s linear; }
   @media (prefers-reduced-motion: reduce) { #progress-fill { transition: none; } }
-  /* Overview keeps the standings and circuit still when a card is selected.
-     Focused views reuse these elements, including the native select controls. */
+  /* Overview holds everything: the standings over the drivers marked in them,
+     beside the picture and the circuit. The other views enlarge one of its
+     pieces, or add the observed car, with these same elements. */
   main { flex: 1; min-height: 0; overflow: auto; display: grid;
     --gap: clamp(10px,1vw,18px); gap: var(--gap); padding: var(--gap);
     grid-template-columns: minmax(0,55fr) minmax(0,45fr);
-    grid-template-rows: minmax(0,1fr) auto; }
+    grid-template-rows: minmax(0,1fr); }
   section, #detail { min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column;
     background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
   section h2 { display: flex; align-items: center; gap: 9px; flex: none; margin: 0; padding: 12px var(--pad);
     color: var(--text); background: var(--tile); border-bottom: 1px solid var(--line); }
   section h2 svg { color: var(--me); }
-  #timing { display: contents; }
-  #board { container: board / inline-size; grid-area: 1 / 1; }
+  #timing { grid-area: 1 / 1; display: flex; flex-direction: column; gap: var(--gap);
+    min-width: 0; min-height: 0; }
+  #board { container: board / inline-size; flex: 1; }
+  #detail { flex: none; }
   #map { grid-area: 1 / 2; container: map / size; }
-  #detail { grid-area: 2 / 1; container: board / inline-size; padding: 12px; }
-  #driver { grid-area: 2 / 2; }
   /* LFS camera controls float over the page in use, opened from the header.
-     The Monitor docks the same panel. The map keeps its own target. */
+     The Monitor docks the same panel. The map keeps its own target.
+     Without permission it only explains how to get it, in the Monitor too. */
   main:not([data-director]) #camera-panel { display: none; }
+  main[data-director=locked] :is(.camera-body,#camera-auto),
+  main:not([data-director=locked]) #camera-locked { display: none; }
+  #camera-locked { margin: 0; padding: var(--pad); line-height: 1.5; }
   #camera-panel { align-self: start; max-height: 100%;
     container: camera / inline-size; overflow-y: auto; }
-  main[data-director]:not([data-view=broadcast],[data-fullscreen]) #camera-panel:not([hidden]) {
-    display: block; position: fixed; z-index: 11; right: 14px; top: 112px;
-    width: min(430px,calc(100vw - 28px)); max-height: calc(100dvh - 126px);
+  main[data-director]:not([data-view=broadcast][data-director=open],[data-fullscreen]) #camera-panel:not([hidden]) {
+    display: block; position: fixed; z-index: 11; top: var(--director-y,112px);
+    left: var(--director-x,auto); right: var(--director-right,14px);
+    width: min(430px,calc(100vw - 28px));
+    max-height: calc(100dvh - var(--director-y,112px) - 14px);
     box-shadow: 0 12px 36px #000c; }
-  main[data-director]:not([data-view=broadcast],[data-fullscreen]) #camera-panel h2 {
+  main[data-director]:not([data-view=broadcast][data-director=open],[data-fullscreen]) #camera-panel h2 {
     cursor: grab; touch-action: none; user-select: none; }
   /* On a phone it is a sheet along the lower edge, wherever it was left. */
   @media (max-width: 700px) {
-    main[data-director]:not([data-view=broadcast],[data-fullscreen]) #camera-panel:not([hidden]) {
-      left: 0 !important; right: 0 !important; top: auto !important; bottom: 0;
+    main[data-director]:not([data-view=broadcast][data-director=open],[data-fullscreen]) #camera-panel:not([hidden]) {
+      left: 0; right: 0; top: auto; bottom: 0;
       width: auto; max-height: 64dvh; border-radius: 14px 14px 0 0; }
   }
   #view-lfs { color: var(--me); }
+  #view-lfs[data-state=locked] { color: var(--dim); }
+  #view-lfs:not([data-state=locked]) .lock { display: none; }
   #view-lfs[aria-pressed=true] { border-color: var(--accent); background: var(--active); color: var(--accent); }
-  /* The Monitor has its own button for the same panel. */
-  body:has(main[data-view=broadcast]) #view-lfs { display: none; }
+  /* The Monitor has its own button for the same controls. */
+  body:has(main[data-view=broadcast]) #view-lfs:not([data-state=locked]) { display: none; }
   #camera-panel h2 { padding-block: 9px; }
   #camera-panel button, #camera-driver { border: 1px solid var(--outline); border-radius: 6px;
     background: var(--tile); color: var(--text); font: 600 14px var(--font); padding: 6px 9px;
@@ -295,47 +298,18 @@ PAGE = (
     border-top: 1px solid var(--line); margin: 10px 0 0; padding-top: 9px; }
   #camera-status { color: var(--text); }
   #camera-status:empty, #camera-status:not(:empty) + #camera-hint { display: none; }
-  main.no-driver #map { grid-row: 1 / -1; }
-  main[data-view=overview] #board:has(+ #detail[hidden]) { grid-row: 1 / -1; }
-  main:not([data-view=overview]) { grid-template-rows: minmax(0,1fr); }
-  main:is([data-view=cards],[data-view=map]) { grid-template-columns: clamp(305px,26vw,465px) minmax(0,1fr); }
-  main:not([data-view=overview]) #map { grid-row: 1; }
-  main:is([data-view=map],[data-view=cards]) #driver,
-  main:is([data-view=map],[data-view=driver]) #detail,
-  main[data-view=cards] #map, main[data-view=driver] #board { display: none; }
-  main[data-view=cards] #detail { grid-area: 1 / 2; overflow-y: auto; }
+  main[data-view=map] { grid-template-columns: clamp(305px,26vw,465px) minmax(0,1fr); }
   main[data-view=driver] { grid-template-columns: minmax(0,54fr) minmax(0,46fr); }
   main[data-view=driver] #driver { grid-area: 1 / 1; overflow-y: auto; }
-  main[data-view=driver] #driver-brief, main[data-view=driver] #open-driver,
-  main[data-view=overview] #me { display: none; }
-  #driver-brief { padding: 10px var(--pad); container-type: inline-size; }
-  #driver-brief .me-pos { font-size: 26px; }
-  #driver-brief .me-name { font-size: 16px; }
-  #driver-brief .speed { font-size: 18px; }
-  #driver-brief .me-who { gap: 3px 8px; }
-  #driver-brief .me-context { gap: 4px 7px; color: var(--text); align-items: center; }
-  #driver-brief .me-context svg { width: 15px; height: 15px; color: var(--dim); }
-  @container (max-width: 425px) {
-    #driver-brief .me-top { grid-template-columns: auto minmax(0,1fr) auto; gap: 5px 9px; }
-    #driver-brief .me-pos { grid-row: span 2; }
-    #driver-brief .me-who { grid-column: 2/-1; }
-    #driver-brief .speed { text-align: left; }
-    #driver-brief .me-context { grid-column: 3; justify-self: end; }
-  }
-  @container (max-width: 297px) {
-    #driver-brief .me-top { column-gap: 6px; }
-    #driver-brief .me-pos { font-size: 22px; }
-    #driver-brief .me-context svg { display: none; }
-  }
+  main[data-view=map] #detail, main[data-view=driver] #timing,
+  main:not([data-view=driver]) #driver { display: none; }
   .open-panel { display: inline-flex; gap: 5px; align-items: center; margin-left: auto;
     border: 1px solid var(--outline); background: var(--active); color: var(--accent); padding: 4px 8px;
     font: 600 13px var(--font); cursor: pointer; border-radius: 5px; }
   .open-panel::after { content: ""; height: 6px; width: 6px; margin-right: 2px;
     border: solid currentColor; border-width: 1px 1px 0 0; transform: rotate(45deg); }
   .open-panel:hover, .open-panel:focus-visible { background: var(--raised); border-color: var(--me); }
-  #open-driver, #open-next-stop { margin-block: -6px; }
-  main:not([data-view=driver]) #open-next-stop { display: none; }
-  #open-next-stop { min-height: 32px; border-color: #40799a; background: var(--active); }
+  #open-next-stop { margin-block: -6px; min-height: 32px; border-color: #40799a; background: var(--active); }
   #open-next-stop:is(:hover,:focus-visible) { border-color: var(--accent); }
   #open-next-stop::after { transform: translateY(-2px) rotate(135deg); margin-left: 2px; }
   #open-next-stop svg { width: 15px; height: 15px; }
@@ -360,8 +334,8 @@ PAGE = (
     @container board (width < 355px) {
       main:not([data-view=overview]) #board .scroll .gap { display: none; }
     }
-    main:is([data-view=map],[data-view=cards]) #board .scroll .best { display: table-cell; }
-    main:is([data-view=map],[data-view=cards]) #board:has(.int) .scroll .best { display: none; }
+    main[data-view=map] #board .scroll .best { display: table-cell; }
+    main[data-view=map] #board:has(.int) .scroll .best { display: none; }
     main[data-view=map] #history { min-height: min(25cqh,230px); }
     main[data-view=map] #session-log { max-height: min(25cqh - 30px,200px); }
   }
@@ -397,6 +371,11 @@ PAGE = (
   #board-hint { color: var(--dim); text-transform: none; font-size: 12px;
     font-weight: 400; letter-spacing: normal; margin-left: 6px; }
   #rows tr[data-driver] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  /* A finger held on a driver opens its options, never the ones for a text. */
+  @media (pointer: coarse) {
+    #rows tr[data-driver], #tracked-cards article, #track-map {
+      -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  }
   @media (hover: hover) {
     #rows tr[data-driver]:hover .identity > span:first-child { text-decoration: underline; text-underline-offset: 3px; }
   }
@@ -405,8 +384,6 @@ PAGE = (
   button.identity:focus-visible { outline: 2px solid transparent; }
   #rows .identity:focus-visible > span:first-child {
     text-decoration: underline 2px; text-underline-offset: 3px; }
-  .detail-head { display: grid; gap: 8px; align-items: center; flex: none;
-    grid-template-columns: repeat(4,minmax(0,1fr)) auto; }
   .map-action { flex: none; display: inline-flex; gap: 6px; align-items: center; margin-left: auto;
     padding: 0 9px; min-height: 28px; border: 1px solid var(--outline); border-radius: 5px;
     background: var(--active); color: var(--accent); font: 600 13px var(--font); cursor: pointer; }
@@ -414,20 +391,6 @@ PAGE = (
   .map-action:hover:enabled { border-color: var(--me); }
   .map-action:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
   .map-action:disabled { opacity: .55; cursor: default; }
-  .detail-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px;
-    color: var(--dim); font-size: 13px; overflow-wrap: anywhere; margin: 3px 0 7px; }
-  #detail .times { margin: 0; }
-  #detail .k { color: var(--dim); font-size: 11px; text-transform: uppercase; }
-  #detail .fact .v { font-size: 17px; }
-  #detail .good { color: var(--good); }
-  #detail .bad { color: var(--bad); }
-  @container board (max-width: 535px) {
-    #detail .times { grid-template-columns: 1fr 1fr; gap: 5px 0; }
-    #detail .fact:nth-child(odd) { border: 0; padding: 0; }
-    #detail .sectors th:first-child { width: 64px; white-space: normal; overflow-wrap: anywhere; }
-    #detail .sectors .v { display: block; margin: 0; font-size: clamp(12px,4cqw,13px); }
-    #detail .sectors :is(th,td) { padding-inline: 1px; font-size: 11px; }
-  }
   table { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums;
     font-size: var(--type); }
   th, td { padding: 8px clamp(4px, .54vw, 11px); text-align: right; white-space: nowrap; }
@@ -468,7 +431,7 @@ PAGE = (
   /* The place is present even when narrow layouts hide every lap time.
      Its underline belongs to this attempt, independent of the record. */
   .timing-place { position: relative; display: inline-block; min-width: 1.15em; }
-  .timing-place.fastest, .rival.timed .fastest { color: var(--purple); }
+  .timing-place.fastest { color: var(--purple); }
   .timing-place.gaining { box-shadow: inset 0 -2px var(--good); }
   .timing-place.losing { box-shadow: inset 0 -2px var(--bad); }
   .offline .timing-place { box-shadow: none; }
@@ -529,32 +492,37 @@ PAGE = (
   #me { padding: var(--pad); container-type: inline-size; }
   #car-details { display: grid; gap: clamp(8px,1.3cqw,14px);
     grid-template-columns: repeat(2,minmax(0,1fr));
-    grid-template-areas: "driver driver" "wheels inputs" "wheels fuel"; }
+    grid-template-areas: "driver driver" "wheels traffic" "inputs fuel" "times times" "tracked tracked"; }
   #driver-times, #driver-extras { display: contents; }
-  #driver-times .me-top { grid-area: driver; padding: 1px 3px 4px; }
+  #driver-times .me-top { grid-area: driver; padding: 1px 3px 4px;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto; }
   #wheels { grid-area: wheels; }
   #me .strategy { grid-area: fuel; container-type: inline-size; }
-  #me .rivals { grid-column: 1/-1; }
-  #me .performance { grid-column: 1/-1; order: 1; }
+  #me .performance { grid-area: times; }
   #me :is(.block,#driver-inputs) { min-width: 0; background: var(--tile);
     padding: clamp(8px,1.35cqw,15px); border-radius: calc(var(--radius) - 3px); }
-  #driver-inputs { grid-area: inputs; display:grid; align-items:center;
-    grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px clamp(8px,1.65cqw,18px); }
+  /* As in LFS: clutch, brake and throttle upright, in the order of the pedals.
+     The columns between them give way before a long name does. */
+  #driver-inputs { grid-area: inputs; display:grid; row-gap:7px;
+    grid-template:auto 1fr / auto minmax(3px,3.2cqw) auto minmax(3px,3.2cqw) auto minmax(3px,1fr) auto; }
   #driver-inputs h3 { grid-column:1/-1; }
-  .control-level { display:grid; grid-template-columns:1fr auto; align-items:baseline;
-    gap:4px; font:600 clamp(12px,1.6cqw,14px)/1.2 var(--font); color:var(--dim); }
+  .control-level { display:grid; grid-template-rows:auto minmax(58px,1fr) auto; justify-items:center;
+    gap:5px; font:600 clamp(11px,1.6cqw,14px)/1.2 var(--font); color:var(--dim); }
+  /* A figure with one digit more must not push the pedals beside it. */
   .control-level b { font:650 clamp(14px,1.95cqw,18px)/1.2 var(--figures); color:var(--text); white-space:nowrap;
-    font-variant-numeric:tabular-nums; }
-  .control-level i { grid-column:1/-1; height:7px; border-radius:4px;
+    font-variant-numeric:tabular-nums; min-width:2.7em; text-align:center; }
+  .control-level i { width:clamp(16px,2.6cqw,22px); max-height:120px; border-radius:4px;
     overflow:hidden; background:#41556b; }
-  .control-level em { display:block; height:100%; transform-origin:left; background:var(--meter); }
+  .control-level em { display:block; height:100%; transform-origin:bottom; background:var(--meter); }
   #input-throttle { --meter:var(--good); }
   #input-brake { --meter:var(--bad); }
   #input-clutch { --meter:var(--purple); }
-  #input-steer { grid-template-columns:auto minmax(0,1fr); gap:1px 9px; align-items:center; }
-  #input-steer span { align-self:end; }
-  #val-steer { align-self:start; }
-  #steer-wheel { grid-row:1/3; width:clamp(34px,5cqw,49px); height:auto;
+  #input-clutch { grid-column:1; }
+  #input-brake { grid-column:3; }
+  #input-throttle { grid-column:5; }
+  #input-steer { grid-column:7; }
+  #input-steer b { min-width:4.2em; }
+  #steer-wheel { align-self:center; width:clamp(48px,7.4cqw,68px); height:auto;
     color:var(--me); transform-origin:center; }
   @media (prefers-reduced-motion:no-preference) {
     #input-steer:not(.missing) #steer-wheel { transition:transform 90ms linear; }
@@ -562,24 +530,26 @@ PAGE = (
   #input-steer.missing #steer-wheel { opacity:.32; color:var(--dim); }
   .control-level.missing i { opacity:.38; }
   @container (min-width: 660px) {
-    #me .rivals { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px; }
-    #me .rivals h3 { grid-column:1/-1; }
-    #me .rival + .rival { border-left:1px solid var(--line); padding-left:12px; }
+    #car-details { grid-template-columns:repeat(3,minmax(0,1fr));
+      grid-template-areas:"driver driver driver" "wheels inputs traffic" "wheels fuel traffic"
+        "times times times" "tracked tracked tracked"; }
   }
   @container (max-width: 499px) {
     #car-details { grid-template-columns:minmax(0,1fr);
-      grid-template-areas:"driver" "inputs" "wheels" "fuel"; }
-    #driver-inputs { gap:8px 14px; }
+      grid-template-areas:"driver" "inputs" "wheels" "traffic" "fuel" "times" "tracked"; }
     #driver-times .me-top { padding: 1px 0; }
     .me-top .me-pos { font-size: 24px; }
     .me-top .me-name { font-size: 16px; }
     .me-top .gear { min-width: 32px; padding: 6px; }
     .speed-delta { font-size: 11px; }
+    .flag-lamps { flex-direction: column; gap: 5px; }
+    .flag-lamp { width: 20px; height: 20px; }
   }
   @container (max-width: 325px) {
-    #driver-times .me-top { grid-template-columns:auto minmax(0,1fr) auto; gap:5px 8px; }
+    #driver-times .me-top { grid-template-columns:auto minmax(0,1fr) auto auto; gap:5px 8px; }
     #driver-times .me-who { grid-column:2/-1; }
-    #driver-times .speed { grid-column:1/3; display:flex; align-items:baseline; gap:6px; }
+    #driver-times .speed { grid-area:2/1/3/3; display:flex; align-items:baseline; gap:6px; }
+    #driver-times .flag-lamps { grid-area:2/3; flex-direction:row; }
   }
   #me .k { font-size: 11px; white-space: nowrap; }
   .me-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; }
@@ -603,7 +573,7 @@ PAGE = (
   .block { min-width: 0; background: var(--tile); border-radius: 5px; padding: 8px 10px; }
   .times { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 6px; }
   .fact + .fact { border-left: 1px solid var(--rule); padding-left: 10px; }
-  .fact .v { font: 650 20px/1.2 var(--figures); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .fact .v { font: 650 20px/1.2 var(--clock-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .sectors { table-layout: fixed; border-top: 1px solid var(--rule); margin-top: 6px; }
   .sectors :is(th,td) { position: static; background: none; border: 0; padding: 1px 5px;
     color: var(--dim); font-size: 13px; font-weight: 600; }
@@ -621,70 +591,13 @@ PAGE = (
   #me .fact + .fact { border-color: var(--line); }
   .previous-sector { opacity: .92; }
   .offline :is(.sec, .sectors .v) { opacity: .63; }
-  .wheels { container: wheels / inline-size;
-    display: flex; flex-direction: column; gap: 8px; }
-  .wheel-plan { flex: 1; display: grid; align-items: stretch; gap: 7px 5px;
-    grid-template-columns: minmax(0, 1fr) clamp(40px, 22cqw, 90px) minmax(0, 1fr);
-    grid-template-rows: 1fr 1fr; }
-  .wheel-plan svg.chassis { grid-area: 1 / 2 / 3 / 3; width: 100%; height: 100%;
-    align-self: center; max-height: 235px; fill: none; stroke: none; }
-  #dash-warnings { grid-area: 1 / 2 / 3 / 3; z-index: 1; display: grid;
-    align-self: center; justify-items: center; gap: 2px; }
-  .dash-lamp { display: grid; place-items: center; width: clamp(23px, 11cqw, 29px);
-    height: 22px; background: #382917; color: #ffc062; border: 1px solid #aa7339;
-    border-radius: 5px; box-shadow: 0 0 0 1px #121a22; }
-  .dash-lamp svg { width: 100%; height: 18px; stroke-width: 2; }
-  .dash-lamp:is(.engine_severe,.oil_warn,.battery) {
-    background: #431e27; color: #ff9292; border-color: #b35460; }
-  .dash-lamp.engine_severe { background: #b7283a; color: #fff; border-color: #ff9292; }
-  .corner { padding: clamp(5px,2.1cqw,9px); border-radius: 7px; background: var(--panel);
-    display: grid; align-content: space-evenly; gap: 4px; }
-  .wheel-readings { display: grid; grid-template-columns: auto auto; align-items: baseline;
-    justify-content: space-between; row-gap: 2px;
-    color: var(--dim); font: 600 clamp(12px,4.7cqw,15px)/1.2 var(--figures); }
-  .wheel-id { font: 650 12px var(--font); color: var(--dim); }
-  .temperature { grid-area: 2 / 1 / auto / -1; white-space: nowrap; justify-self: center; }
-  .air { font: 700 clamp(19px,8cqw,27px)/1.1 var(--figures); color: var(--text);
-    white-space: nowrap; letter-spacing: -.03em; }
-  /* Reserve the same narrow slot even when empty. No animation or tile recolouring. */
-  .thermal { display: inline-block; width: 10px; margin-right: -10px; text-align: center;
-    font: 600 13px/1 var(--font); vertical-align: 2px; }
-  .wheels .up { color: #e8ad77; }
-  .wheels .down { color: #8ebfe3; }
-  .wheel-lights { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: clamp(2px, 1.3cqw, 5px); }
-  .event { height: clamp(16px, 7.5cqw, 22px); border-radius: 4px;
-    background: var(--bg); color: #8497ac; }
-  .event svg { display: block; width: 100%; height: 100%; stroke-width: 2; }
-  .event.active { color: #121216; }
-  .event.lock.active { background: #ff30a8; }
-  .event.spin.active { background: #ffffff; }
-  .event.slide.active { background: #00edda; }
-  #driver.offline #driver-brief { visibility: hidden; }
-  #driver.offline .wheel-plan { opacity: .6; }
-  @container wheels (max-width: 264px) {
-    .corner { padding: 5px 4px; }
-    .wheel-plan { column-gap: 3px; grid-template-columns: minmax(0, 1fr) 21cqw minmax(0, 1fr); }
-    .thermal { width: 9px; margin-right: -9px; font-size: 12px; vertical-align: 1px; }
-  }
-  @container wheels (max-width: 210px) {
-    .wheel-id, .wheel-readings { font-size: 11px; }
-    .air { font-size: 18px; }
-    .corner { padding-inline: 2px; }
-    .wheel-plan { column-gap: 2px; grid-template-columns: minmax(0, 1fr) 18cqw minmax(0, 1fr); }
-    .thermal { width: 8px; margin-right: -8px; }
-  }
-  .rival { display: grid; grid-template-columns: 51px minmax(0, 1fr) auto 44px; align-items: baseline;
-    gap: 5px; margin-top: 5px; font-size: 13px; white-space: nowrap; }
-  .rival b { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
-  .rival > span, .fuel span { color: var(--dim); font-size: 12px; }
-  .rival strong { text-align: right; font: 650 14px/1.3 var(--figures); }
-  .rival.timed { grid-template-columns: 48px minmax(0, 1fr) auto 50px; }
-  .rival.timed strong { font-size: 13px; }
+__WHEELS_STYLE__
+  .fuel span { color: var(--dim); font-size: 12px; }
   .fuel { display: flex; justify-content: space-between; gap: 4px; margin-top: 4px; }
   .fuel strong { display: block; font: 650 16px/1.3 var(--figures); font-variant-numeric: tabular-nums; }
   .fuel-margin { font-size: 14px; font-weight: 600; margin-top: 5px; }
   .fuel-margin.low { color: var(--yellow); }
+  .strategy .sign { width: 14px; height: 16px; vertical-align: -3px; margin-right: 5px; color: var(--text); }
   #me .strategy .fuel { display:grid; grid-template-columns:auto auto auto; align-items:end;
     gap:4px 8px; justify-content:space-between; margin-top:7px; }
   #me .strategy .fuel strong { white-space:nowrap; }
@@ -698,16 +611,12 @@ PAGE = (
     #me .strategy .fuel-margin { font-size:13px; }
   }
   .offline :is(.penalty,.notice), #board.offline .arrow,
-  #driver.offline :is(.arrow, .speed, .gear, .fuel-margin, .comparison, .live-delta, .trend),
-  #detail.offline :is(.detail-live, .detail-meta, .comparison) { visibility: hidden; }
+  #driver.offline :is(.arrow, .speed, .gear, .fuel-margin, .comparison, .live-delta) { visibility: hidden; }
   @container (max-width: 596px) {
     .block { padding: 7px 8px; }
     .fact .v { font-size: 18px; }
-    .rival { grid-template-columns: 45px minmax(0, 1fr) auto 37px; gap: 3px; }
-    .rival strong, .fuel-margin { font-size: 13px; }
+    .fuel-margin { font-size: 13px; }
     .fuel strong { font-size: 15px; }
-    .rival.timed { grid-template-columns: 42px minmax(0, 1fr) auto 44px; }
-    .rival.timed strong { font-size: 12px; }
     .sectors :is(th,td) { padding-inline: 2px; }
     .sectors th:first-child { width: 110px; }
   }
@@ -715,11 +624,9 @@ PAGE = (
     #me .sectors td { font-size: 15px; }
   }
   @container (min-width: 830px) {
-    #me .rival { font-size: 15px; }
-    #me .rival strong, #me .sectors .v { font-size: 16px; }
-    #me .rival > span, #me .sectors th, #me .rivals h3 span { font-size: 13px; }
+    #me .sectors .v { font-size: 16px; }
+    #me .sectors th { font-size: 13px; }
     #me .fact .v { font-size: 23px; }
-    #me .rival { padding-block: 4px; }
   }
   @container (max-width: 440px) {
     .me-top { gap: 7px; }
@@ -730,7 +637,6 @@ PAGE = (
     .sectors th:first-child { width: 99px; white-space: normal; }
     .sectors .v { display: block; margin: 0; font-size: 13px; }
     .sectors :is(th,td) { font-size: 12px; }
-    .rival { grid-template-columns: 50px minmax(0, 1fr) auto 55px; }
     .fuel { justify-content: start; gap: 6%; }
   }
   @container (max-width: 330px) {
@@ -763,9 +669,6 @@ PAGE = (
   }
   @container map-tools (width < 450px) {
     #map h2 > svg { display:none; }
-    #map #full-map { width:var(--control); height:var(--control); overflow:hidden; padding:0;
-      font-size:0; justify-content:center; margin-block:-2px; gap:0; }
-    #full-map::before { content:"↩︎"; font-size:20px; }
     #map-follow { text-overflow:ellipsis; }
   }
   .circuit { position: relative; flex: 1; min-height: 130px; background-color: __MAP_BG__; }
@@ -832,19 +735,18 @@ PAGE = (
     .record { order: 3; }
     #views { order: 4; flex: 1 0 100%; min-height: 40px; border-top: 1px solid var(--line); }
     #views button { flex: 1; padding-inline: 3px; }
-    .flag { font-size: 11px; padding: 4px 6px; }
+    .flag { font-size: 11px; }
     .laps { font-size: 15px; }
     main { --gap: 8px; display: flex; flex-direction: column; }
     #camera-panel { width: 100%; }
     #camera-panel button, #camera-driver { min-height: 42px; }
-    #board { min-height: 215px; flex: 1; }
-    #driver, #detail { flex: none; }
-    #detail { padding: 9px; }
+    main:not([data-view=driver]) #timing { display: contents; }
+    #board { min-height: 215px; }
+    #driver { flex: none; }
     #map { flex: 1; min-height: 340px; }
     main:not([data-view=map]) #map, main:not([data-view=overview]) #board { display:none; }
-    main[data-view=cards] #detail, main[data-view=driver] #driver { flex: 1; }
-    main[data-view=overview] #driver h2 { padding-block: 9px; }
-    #driver-brief { padding: 8px 10px; }
+    main[data-view=driver] #driver { flex: 1; }
+    #map-expand { display: none; }
     section h2 { padding: 10px; }
     .legend { padding: 7px 10px; gap: 4px 8px; }
     #waiting { height: 30vh; }
@@ -860,9 +762,7 @@ PAGE = (
     #me { padding: 8px; }
   }
   @media (max-width: 540px) {
-    .session { flex-wrap: wrap; row-gap: 3px; }
-    .flag.yellow { flex: 1 1 145px; }
-    .flag.yellow .yellow-drivers { flex-basis: 100%; }
+    .flag.yellow .flag-label { display: none; }
   }
   /* On landscape phones keep the map, key and event list in view together. */
   @media (min-width:600px) and (max-width:1000px) and (max-height:480px) {
@@ -921,10 +821,7 @@ PAGE = (
     .camera-body { padding: 6px; }
   }
   @media (min-width: 520px) and (max-width: 1000px) and (max-height: 480px) {
-    .session:has(.flag.yellow) { flex: 1 1 0; gap: 6px; min-width: min-content; }
-    .flag.yellow { row-gap: 2px; }
-    .flag.yellow .yellow-drivers { flex: 1 1 100%; }
-    header:has(.flag.yellow) .record { flex-basis: 100%; }
+    .flag.yellow .flag-label { display: none; }
   }
   @media (max-width: 519px) and (max-height: 510px) {
     #camera-panel { overflow-y: auto; }
@@ -955,22 +852,15 @@ __PITS_STYLE__
 __HIGHLIGHT_STYLE__
   /* The font shorthand resets numeric variants. Anchor the decimal points
      even in skins whose default digits have different widths. */
-  #rows td:not(.name), .laps, .pick-data b, .pick-top small,
-  #detail :is(.matchup td,.sectors td,.sectors .v,.own-best b,.trace .edge,.detail-live b),
-  main[data-view=overview] #detail :is(.detail-live b,.brief .v),
-  #me :is(.live-delta strong,.rival strong,.sectors .v,.sectors td,.speed-delta) {
+  #rows td:not(.name), .laps, .pick-data b, .pick-top small, #tracked-cards :is(.v,.card-speed),
+  #me :is(.live-delta strong,.sectors .v,.sectors td,.speed-delta) {
     font-variant-numeric: tabular-nums lining-nums; font-kerning: none;
   }
   /* Use weight as well as contrast for older splits. Preserve the mark
      colour so gains and losses stay readable on both surfaces. */
-  #rows td.sec.previous-sector, .matchup tbody tr td.previous-sector,
+  #rows td.sec.previous-sector, #tracked-cards .v.previous-sector,
   #me .sectors td.previous-sector, .sectors .v.previous-sector {
     font-weight: 500;
-  }
-  /* Keep longer translated headings within their timing columns. */
-  .matchup thead th { white-space: normal; vertical-align: bottom; text-wrap: balance; }
-  @container board (width < 300px) {
-    #cards-title { font-size: 16px; }
   }
   /* LFS driver colours. Keep a light edge on dark glyphs against the timing board. */
   .lfs-ink.c0 { color: #101318; }
@@ -986,12 +876,10 @@ __HIGHLIGHT_STYLE__
   .lfs-ink.c4 { --edge: #d3e2ff80; }
   .lfs-ink, .identity > span:first-child, .me-name, #menu-driver, .driver-caption,
   .driver-select option, .camera-alert > div > span, #session-log b, .pick button,
-  .rival b, #fast, .yellow-drivers, .trace > span:first-child {
+  #traffic-rows .tracked-name, .card-driver .tracked-name, #fast, .yellow-drivers {
     font-family: "Segoe UI", "Segoe UI Symbol", system-ui, "Noto Sans Symbols 2", sans-serif;
     font-variant-emoji: text; }
   .identity > span:first-child, .pick button { white-space: pre; }
-  .yellow-drivers { border-radius: 3px; padding: 1px 5px; background: var(--tile);
-    color: var(--text); overflow-wrap: anywhere; min-width: 0; }
   /* The select stays native for keyboard, touch and assistive technology.
      Customisable pickers render the same validated colours in the open list. */
   .driver-select { min-width: 0; flex: 1; position: relative; display: flex; }
@@ -1007,7 +895,7 @@ __HIGHLIGHT_STYLE__
     .driver-select:has(.driver-caption:not(:empty))::after { content: ""; pointer-events: none;
       position: absolute; right: 9px; top: 50%; width: 5px; height: 5px;
       transform: translateY(-75%) rotate(45deg); border: solid var(--dim); border-width: 0 2px 2px 0; }
-    #camera-panel .driver-caption, main[data-view=cards] .driver-caption { font-size: 14px; }
+    #camera-panel .driver-caption { font-size: 14px; }
     @supports (appearance: base-select) and selector(::picker(select)) {
       .driver-select { --driver-picker: base-select; }
       .driver-select select, .driver-select select::picker(select) { appearance: base-select; }
@@ -1036,14 +924,17 @@ __BROADCAST_STYLE__
   #remote-leave:disabled { opacity:.6; cursor:wait; }
   #remote-error { font-size:13px; color:#ffc7c8; }
   @media (max-width:580px) { #remote-leave { font-size:12px; padding-inline:6px; } }
-  @media (max-width:480px) {
+  /* The icon alone where the header is short of room for the fastest lap. */
+  @media (max-width:480px), (min-width:1280px) and (max-width:1439px) {
     #remote-leave { width:var(--control); justify-content:center; }
     #remote-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
   }
+  @media (max-width:480px) {
+    #camera-tab { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  }
   /* The selected tab and the live player survive a new grid or a timing outage. */
   main.remote-hold { display:flex; flex-direction:column; }
-  main.remote-hold > :not(#remote-wait,#broadcast), main.remote-hold #history,
-  main.remote-hold #bc-graphics { display:none !important; }
+  main.remote-hold > :not(#remote-wait,#broadcast), main.remote-hold #history { display:none !important; }
   main.remote-hold #broadcast { order:1; min-height:220px; }
   main.remote-hold[data-view=broadcast] #broadcast { flex:1; }
   #remote-wait { margin:auto; padding:24px; font-size:16px; text-align:center; color:var(--me); }
@@ -1054,20 +945,16 @@ __OBSERVER_STYLE__
 <body>
 <header>
   <div class="brand"><b>LFS <i>Race Engineer</i></b><small id="brand-label"></small></div>
-  <nav id="views" aria-label="Observer">
+  <nav id="views" aria-label="Observer" hidden>
     <button type="button" data-view="overview" aria-pressed="true">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16m0-8h9"/></svg>
       <span id="overview-text"></span>
-    </button>
-    <button type="button" data-view="cards" aria-pressed="false">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18M12 4v16"/></svg>
-      <span id="view-cards"></span>
     </button>
     <button type="button" data-view="map" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zm6-3v15m6-12v15"/></svg>
       <span id="view-map"></span>
     </button>
-    <button type="button" data-view="driver" aria-pressed="false" id="view-car" disabled>
+    <button type="button" data-view="driver" aria-pressed="false" id="view-car" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="m3 10 7 2 2 9 2-9 7-2"/></svg>
       <span id="view-driver"></span>
     </button>
@@ -1077,19 +964,13 @@ __BROADCAST_LAUNCHER__
   <button type="button" aria-pressed="false" aria-controls="camera-panel" id="view-lfs" hidden disabled>
     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="13" height="14" rx="2"/><path d="M15 10l7-4v12l-7-4z"/></svg>
     <span id="camera-tab"></span>
+    <svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
   </button>
   <button type="button" id="remote-leave" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg>
     <span id="remote-label"></span>
   </button>
   <span id="remote-error" role="alert" hidden></span>
-  <button type="button" id="observer-clicks" aria-pressed="false" hidden>
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M3 4l5 16 3-6 6-3zM11 14l6 6"/>
-      <path class="waves" d="M13 6a5 5 0 0 1 5 5M13 2a9 9 0 0 1 9 9"/>
-      <path class="muted" d="M16 3l5 5m0-5-5 5"/>
-    </svg>
-  </button>
   <button type="button" id="observer-screen" aria-pressed="false" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path class="expand" d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/>
@@ -1107,7 +988,7 @@ __BROADCAST_LAUNCHER__
   </div>
 </header>
 <div id="progress" hidden><div id="progress-fill"></div></div>
-<main class="no-driver" data-view="overview">
+<main data-view="overview">
   <div id="remote-wait" role="status" hidden></div>
   <div id="timing">
   <section id="board" aria-labelledby="h-board">
@@ -1136,21 +1017,8 @@ __BROADCAST_LAUNCHER__
     </div>
   </section>
     <aside id="detail" hidden>
-      <div id="card-heading">
-        <h2 id="cards-title"></h2><span id="cards-tip"></span>
-        <button type="button" id="cards-compact" aria-controls="detail-body" aria-pressed="false" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 12h18M12 3v18"/></svg>
-          <span id="cards-compact-label"></span>
-        </button>
-      </div>
-      <div class="tracking-grid">
-        <div class="detail-head" id="slot-selectors">
-__SLOT_CHOICES__
-        </div>
-        <div id="cards-intro" class="waiting" hidden></div>
-        <div id="detail-body">
+      <div id="tracked-cards">
 __SLOT_CARDS__
-        </div>
       </div>
     </aside>
   </div>
@@ -1158,13 +1026,11 @@ __SLOT_CARDS__
     <h2>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="m3 10 7 2 2 9 2-9 7-2"/></svg>
       <span id="h-me"></span>
-      <button id="open-driver" type="button" class="open-panel"></button>
       <button id="open-next-stop" type="button" class="open-panel" aria-controls="engineer-pits" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18m0-16c5-6 10 5 15-1v10c-5 5-10-6-15 0"/></svg>
         <span id="open-next-stop-label"></span>
       </button>
     </h2>
-    <div id="driver-brief"></div>
     <div id="me">
       <div id="car-details">
         <div id="driver-times"></div>
@@ -1172,10 +1038,10 @@ __SLOT_CARDS__
 __RADAR_PANEL__
         <div id="driver-inputs" hidden>
           <h3 id="h-inputs"></h3>
-          <div class="control-level" id="input-throttle"><span id="label-throttle"></span><b id="val-throttle"></b><i><em id="bar-throttle"></em></i></div>
-          <div class="control-level" id="input-brake"><span id="label-brake"></span><b id="val-brake"></b><i><em id="bar-brake"></em></i></div>
-          <div class="control-level" id="input-clutch"><span id="label-clutch"></span><b id="val-clutch"></b><i><em id="bar-clutch"></em></i></div>
-          <div class="control-level" id="input-steer">
+          <div class="control-level" id="input-clutch"><b id="val-clutch"></b><i><em id="bar-clutch"></em></i><span id="label-clutch"></span></div>
+          <div class="control-level" id="input-brake"><b id="val-brake"></b><i><em id="bar-brake"></em></i><span id="label-brake"></span></div>
+          <div class="control-level" id="input-throttle"><b id="val-throttle"></b><i><em id="bar-throttle"></em></i><span id="label-throttle"></span></div>
+          <div class="control-level" id="input-steer"><b id="val-steer"></b>
             <svg id="steer-wheel" viewBox="0 0 56 56" aria-hidden="true">
               <circle cx="28" cy="28" r="23" fill="#10171e" stroke="#adbfcd" stroke-width="5"/>
               <path fill="#94abbc" d="M5 23 23 24Q28 22 33 24L51 23V29L36 33 31 50H25L20 33 5 29Z"/>
@@ -1185,10 +1051,14 @@ __RADAR_PANEL__
               <circle cx="28" cy="29" r="2" fill="currentColor"/>
               <path fill="currentColor" d="M24 2H32L31 11 28 15 25 11Z"/>
             </svg>
-            <span id="label-steer"></span><b id="val-steer"></b>
+            <span id="label-steer"></span>
           </div>
         </div>
         <div id="driver-extras"></div>
+        <div id="engineer-tracking" class="tracking block">
+          <h3 id="h-tracking"></h3>
+          <p id="tracking-hint"></p>
+        </div>
 __PITS_PANEL__
       </div>
     </div>
@@ -1198,6 +1068,7 @@ __BROADCAST_PANEL__
     <h2>
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="13" height="14" rx="2"/><path d="M15 10l7-4v12l-7-4z"/></svg>
       <span id="camera-title"></span><button type="button" id="camera-auto" aria-pressed="false" disabled></button></h2>
+    <p id="camera-locked"></p>
     <div class="camera-body">
       <div class="camera-pick">
         <span class="driver-select"><select id="camera-driver" disabled></select><span class="driver-caption" aria-hidden="true"></span></span>
@@ -1240,7 +1111,10 @@ __BROADCAST_PANEL__
         <span id="follow-label"></span>
         <span class="driver-select"><select id="map-follow" aria-controls="track-map" disabled></select><span class="driver-caption" aria-hidden="true"></span></span>
       </label>
-      <button id="full-map" type="button" class="map-action" aria-controls="map" hidden></button>
+      <button type="button" id="map-expand" aria-controls="map" aria-expanded="false">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path class="bc-expand" d="M2 6V2h4m4 0h4v4m0 4v4h-4m-4 0H2v-4"/><path class="bc-shrink" d="M7 3 2 8l5 5M2 8h12"/></svg>
+        <span id="map-expand-label"></span>
+      </button>
     </h2>
     <div class="map-body" id="map-body">
       <div class="circuit">
@@ -1266,10 +1140,11 @@ __BROADCAST_PANEL__
   <strong id="menu-driver"></strong>
 __SLOT_ACTIONS__
   <button type="button" data-action="camera"><svg id="menu-icon" aria-hidden="true" viewBox="0 0 24 24"></svg><span id="menu-camera"></span></button>
+  <button type="button" data-action="lfs" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="13" height="14" rx="2"/><path d="M15 10l7-4v12l-7-4z"/></svg><span id="menu-lfs"></span></button>
 </div>
 <script>
 "use strict";
-// The comparison colours are local to Observer. Only spectators see podium colours.
+// The comparison colours are local to Observer.
 const slotColours = __PAIR_COLOURS__;
 const comparisonSides = Object.keys(slotColours);
 const MAP_COLORS = {...__MAP_ARROW_HEX__, ...slotColours, ...__MAP_PODIUM_HEX__};
@@ -1369,7 +1244,7 @@ function notice(kind, label) {
     + `<svg aria-hidden="true" viewBox="0 0 24 24">${NOTICE_ICONS[kind]}</svg></span>`;
 }
 
-// Share the same active warnings across the timing boards and full driver cards.
+// Share the same active warnings across the standings and the driver cards.
 function standingsSignals(state, r) {
   if (state.live === false) return "";
   const signals = penaltyBadge(r) + (r.events?.retired ? notice("retired",say("event_retired")) : "");
@@ -1416,7 +1291,11 @@ function sectorAge(r, i) {
   if (i === r.sectors.length - 1 && r.finishUntil) return "";
   return " previous-sector";
 }
-const sectorTime = (sector) => lapTime(sector ? sector.ms : null);
+// The same reading in the standings, on the cards and in the engineer's table.
+function sectorReading(r, i) {
+  const sector = sectorOf(r,i);
+  return [lapTime(sector?.ms), (markClass(sector,r,i) + sectorAge(r,i)).trim()];
+}
 
 // Each browser chooses independently. Neither the LFS camera nor the car
 // that supplies the detailed telemetry changes when a row is inspected.
@@ -1603,6 +1482,8 @@ function inspectDriver(id) {
   drawBoard(state);
   refreshMap(state);
 }
+// Another click on the located driver lets go.
+const toggleDriver = id => inspectDriver(inspected?.id === id ? null : id);
 
 // The menu stays with the same driver through overtakes and map movement.
 let driverMenu = null;
@@ -1626,8 +1507,10 @@ function syncDriverMenu(state) {
   }
   const side = sideOf(driverKey(driver));
   const camera = followable(state,driver) && (followed?.id === driverKey(driver) ? "full" : "zoom");
-  if (driverMenu.side === side && driverMenu.camera === camera) return;
-  Object.assign(driverMenu,{side,camera});
+  // LFS shows the live session. An earlier moment cannot choose its shot.
+  const shot = broadcast?.delayed() ? "" : lfsCamera?.shot(driver) || "";
+  if (driverMenu.side === side && driverMenu.camera === camera && driverMenu.shot === shot) return;
+  Object.assign(driverMenu,{side,camera,shot});
   for (const key of comparisonSides) {
     const label = cardNode("menu",key);
     label.parentElement.disabled = !!side && side !== key;
@@ -1635,6 +1518,10 @@ function syncDriverMenu(state) {
   }
   $("menu-camera").parentElement.disabled = !camera;
   $("menu-camera").textContent = camera === "full" ? say("map_full") : say("map_follow");
+  const focus = $("menu-lfs");
+  focus.parentElement.hidden = !shot;
+  focus.parentElement.disabled = shot !== "cut";
+  focus.textContent = shot === "on" ? say("cam_on_air") : say("cam_focus");
 }
 function openDriverMenu(event,ref,origin) {
   if (!last || !ref) return;
@@ -1655,7 +1542,8 @@ function applyDriverAction(action) {
   const state = currentState(), car = matchDriverRef(state,driverMenu.ref,true);
   closeDriverMenu(true);
   if (!state.live || !car) return;
-  if (action === "camera") {
+  if (action === "lfs") lfsCamera?.cut(car);
+  else if (action === "camera") {
     if (!followable(state,car)) return;
     replaySelection?.picks.delete("followed");
     followed = followed?.id === driverKey(car) ? null : driverRef(state,car);
@@ -1663,7 +1551,6 @@ function applyDriverAction(action) {
   } else {
     chooseSide(state,action,sideOf(driverKey(car)) === action ? null : car);
     draw();
-    revealTracked(action);
   }
 }
 
@@ -1746,29 +1633,30 @@ function setupTouchScroll() {
 }
 
 function setupInspection() {
-  $("board-hint").textContent = say("driver_hint");
+  const rows = $("rows"), touch = !!globalThis.matchMedia?.("(pointer: coarse)").matches;
+  $("board-hint").textContent = touch ? say("driver_hint_touch") : say("driver_hint");
   setupMapSelection($("track-map"));
-  $("rows").addEventListener("click", event => {
+  rows.addEventListener("click", event => {
     const row = event.target.closest("tr[data-driver]");
-    if (row && last) inspectDriver(Number(row.dataset.driver));
+    if (row && last) toggleDriver(Number(row.dataset.driver));
   });
-  $("rows").addEventListener("contextmenu", event => {
+  const options = event => {
     const row = event.target.closest("tr[data-driver]");
     if (!row || !last) return;
     const state = currentState();
     const car = state.rows.find(r => driverKey(r) === Number(row.dataset.driver));
     if (car) openDriverMenu(event,driverRef(state,car),row.querySelector("button.identity"));
-  });
+  };
+  rows.addEventListener("contextmenu",options);
+  onHold(rows,options);
   const menu = $("driver-menu");
   $("menu-icon").innerHTML = NOTICE_ICONS["map-focus"];
   menu.addEventListener("click", event => {
     const button = event.target.closest("button:enabled");
     if (button) applyDriverAction(button.dataset.action);
   });
-  const layers = $("bc-layers");
   const dismissOutside = e => {
     if (driverMenu && !menu.contains(e.target)) closeDriverMenu();
-    if (layers.open && !layers.contains(e.target)) layers.open = false;
   };
   document.addEventListener("pointerdown",dismissOutside);
   document.addEventListener("focusin",dismissOutside);
@@ -1776,11 +1664,6 @@ function setupInspection() {
   window.addEventListener("resize",() => closeDriverMenu());
   document.addEventListener("keydown", event => {
     if (event.key !== "Escape" || event.target?.tagName === "SELECT") return;
-    if (layers.open) {
-      layers.open = false;
-      $("bc-layer-label").focus();
-      return;
-    }
     if (driverMenu) return closeDriverMenu(true);
     if (!inspected) return;
     const button = $("rows").querySelector("tr.selected button");
@@ -1825,65 +1708,17 @@ function driverDeltas(state, r, other) {
     matchedSector(state,r,other,i,current)?.ms);
 }
 
-function comparisonSectors(state, r, base = state.me ? state.rows[state.me.row] : null) {
-  const count = state.session.sectors;
-  const eligible = car => car && car.pos && !car.pit && !car.events?.retired && !car.finished;
-  if (!state.live || !count || base === r || !eligible(base) || !eligible(r)) return null;
-  // Match each pair independently. When only one driver has crossed, the
-  // last shared split may be on the previous lap for either or both cars.
-  const pairs = Array.from({length:count}, (_, i) => {
-    for (const current of [true,false]) {
-      const value = current ? r.current_sectors?.[i] : r.sectors?.length === count ? r.sectors[i] : null;
-      if (!(value?.ms > 0)) continue;
-      const ref = matchedSector(state,r,base,i,current);
-      if (ref?.ms > 0) return {ref,value,delta:(value.ms-ref.ms)/1000};
-    }
-    return null;
-  });
-  return pairs.some(Boolean) ? pairs : null;
-}
-
-function driverDetails(state, r, side = null, refs = [], compact = false) {
-  const race = state.session.mode === "race";
-  const lap = r.lap > 0 ? lapLabel(r.lap) : "";
-  const lead = driverReference(state, r);
-  if (compact) {
-    const facts = [lap,lead].filter(Boolean).map(s => "<span>"+esc(s)+"</span>").join("");
-    return '<div class="detail-meta">' + facts + standingsSignals(state,r) + "</div>"
-      + comparedReadings(state,side,r,[]);
-  }
-  const timed = state.live && !r.finished && !r.pit ? r.current_sectors?.length : 0;
-  let delta = r.last_ms > 0 && r.best_ms > 0 ? (r.last_ms - r.best_ms) / 1000 : null;
-  if (timed) {
-    delta = r.best_lap_sectors_ms ? r.current_sectors.reduce(
-      (ms, s, i) => ms + s.ms - r.best_lap_sectors_ms[i], 0) / 1000 : null;
-  }
-  const label = timed ? say("driver_split_delta", {n:timed}) : say("driver_delta");
-  const items = [lap,lead,
-    race && r.grid_pos > 0 && r.pos > 0 ? gridLabel(r) : ""];
-  if (race && state.live && !r.finished && !r.pit && !r.events?.retired && r.pos > 0) {
-    for (const offset of [-1, 1]) {
-      const other = state.rows.find(row => row.pos === r.pos + offset);
-      if (!other || other.pit || other.finished || other.events?.retired) continue;
-      const trailing = offset < 0 ? r : other;
-      const interval = gap(trailing.int_s, trailing.int_ms, 0);
-      if (interval) items.push((offset < 0 ? say("me_ahead") : say("me_behind"))
-          + " · P" + other.pos + " " + interval.slice(1) + " s");
-    }
-  }
-  if (r.stops != null) items.push(say("driver_stops") + " " + r.stops);
-  const meta = '<div class="detail-meta">' + items.filter(Boolean).map(s => `<span>${esc(s)}</span>`).join("")
-    + "</div>";
-  if (refs.length) {
-    const best = delta == null ? "" : `<span>${esc(label)} <b class="${tone(delta,true,3)}">${signed(delta,3)} s</b></span>`;
-    return meta + comparedReadings(state,side,r,refs) + (best ? `<div class="own-best">${best}</div>` : "");
-  }
-  return meta + '<div class="times">' + timingFact(say("h_last"), lapTime(r.last_ms), lapClass(r))
-    + timingFact(say("me_pace"), lapTime(r.pace_3_ms))
-    + timingFact(say("h_best"), lapTime(r.best_ms), bestClass(r))
-    + timingFact(label, delta == null ? "" : signed(delta, 3) + " s",
-        delta != null ? tone(delta, true, 3) : "") + "</div>"
-    + sectorTable(state, r, []);
+// One reading of a driver for the standings and for the cards: the text, still
+// to be escaped, and its mark.
+function timingReadings(state, r) {
+  const down = state.session.mode === "race" ? r.laps_down : 0, first = r.pos === 1;
+  return {
+    lap: [r.lap ?? "", ""],
+    gap: [first ? "" : gap(r.gap_s, r.gap_ms, down), gapClass(state,r,true)],
+    int: [first ? "" : gap(r.int_s, r.int_ms, 0), gapClass(state,r,false)],
+    last: [lapTime(r.last_ms), lapClass(r)],
+    best: [lapTime(r.best_ms), bestClass(r)],
+  };
 }
 
 const boardCars = new Map();
@@ -1896,9 +1731,9 @@ function drawBoard(state) {
   // Resolve identities above even while hidden. Repaint only the panels
   // visible in this layout, keeping a pending map selection for the table.
   const view = workspace?.dataset.view;
-  if (view === "driver" || workspace?.dataset.fullscreen) return;
-  if (view === "broadcast" && workspace.classList.contains("bc-controls")) return;
-  if (!workspace || view === "overview" || view === "cards") syncComparison(state, picked);
+  if (workspace?.dataset.fullscreen) return;
+  if (view !== "map") drawTracking(state);
+  if (view === "driver" || (view === "broadcast" && workspace.classList.contains("bc-controls"))) return;
   if (workspace && compactScreen() && view !== "overview" && view !== "broadcast") return;
   drawHighlights(state);
   const race = state.session.mode === "race", count = state.session.sectors || 0;
@@ -1936,15 +1771,11 @@ function drawBoard(state) {
     if (body.children[index] !== tr) body.insertBefore(tr, body.children[index] || null);
     tr.classList.toggle("me", !!r.me);
     tr.classList.toggle("selected", r === picked);
+    const read = timingReadings(state,r);
     const cell = {
       pos: timingPlace(state,r) + arrow(r) + (race ? gridDelta(r) : ""),
-      name: esc(r.name), lap: esc(r.lap ?? ""),
-      gap: esc(r.pos === 1 ? "" : gap(r.gap_s, r.gap_ms, race ? r.laps_down : 0)),
-      int: esc(r.pos === 1 ? "" : gap(r.int_s, r.int_ms, 0)),
-      last: esc(lapTime(r.last_ms)), best: esc(lapTime(r.best_ms)),
-      pit: esc(r.stops || ""),
+      name: esc(r.name), pit: esc(r.stops || ""),
     };
-    const extra = {best:bestClass(r), last:lapClass(r), gap:gapClass(state,r,true), int:gapClass(state,r,false)};
     if (tr.cells.length !== cols.length) {
       tr.replaceChildren();
       for (const [c, _k, narrow] of cols) {
@@ -1961,11 +1792,10 @@ function drawBoard(state) {
     }
     cols.forEach(([c, _k, narrow, i], column) => {
       const td = tr.cells[column];
-      const sector = c === "sec" ? sectorOf(r, i) : null;
-      const mark = c === "sec" ? markClass(sector,r,i) + sectorAge(r, i) : (extra[c] ? " " + extra[c] : "");
-      const cls = c + mark + (narrow ? " hide-narrow" : "");
+      const [text,tag] = c === "sec" ? sectorReading(r,i) : read[c] ?? ["",""];
+      const cls = [c,tag,narrow ? "hide-narrow" : ""].filter(Boolean).join(" ");
       if (td.className !== cls) td.className = cls;
-      let shown = c === "sec" ? esc(sectorTime(sector)) : cell[c];
+      let shown = cell[c] ?? esc(text);
       if (c === "name") {
         shown = '<span title="' + esc(r.name) + '">' + (paintedName(r) || shown) + "</span>"
           + comparisonBadge(id) + standingsSignals(state,r);
@@ -2019,27 +1849,29 @@ function drawHeader(state, lost) {
   $("board").classList.toggle("offline", offline);
   $("driver").classList.toggle("offline", offline);
   $("detail").classList.toggle("offline", offline);
-  if (offline) { resetWheels(); drawInputs(); drawRadar(); }
-  // The flag of the track: chequered once the race is won, yellow while a
-  // car is slow or stopped where it is a danger, clear otherwise.
-  const flag = $("flag"), yellow = state.flags.yellow;
+  if (offline) { resetWheels(); drawInputs(); drawRadar(); drawTraffic(); }
+  // The lamp is lit while a car is slow or stopped where it is a danger. The
+  // text names it, unless the race has been won: then the chequered flag is out.
+  const flag = $("flag"), yellow = state.flags.yellow, finish = !!state.flags.finish;
   updateHidden(flag,offline || !state.rows.length);
-  const flagClass = state.flags.finish ? "flag finish" : yellow.length ? "flag yellow" : "flag green";
+  const flagClass = "flag " + (finish ? "finish" : yellow.length ? "yellow" : "green");
   if (flag.className !== flagClass) flag.className = flagClass;
-  if (state.flags.finish) updateMarkup(flag,esc(say("flag_finish")));
+  let shown = esc(say("flag_green"));
+  if (finish) shown = signIcon("chequered") + esc(say("flag_finish"));
   else if (yellow.length) {
     const drivers = state.rows.filter(row => row.yellow);
     const names = yellow.slice(0, 3).map((text,index) => {
       const driver = drivers[index];
       return driver?.name === text ? paintedName(driver) || esc(text) : esc(text);
     });
-    updateMarkup(flag,'<span class="flag-label">' + esc(say("flag_yellow")) + '</span> <span class="yellow-drivers">'
-      + names.join(", ") + (yellow.length > 3 ? "…" : "") + "</span>");
-  } else updateMarkup(flag,esc(say("flag_green")));
+    shown = '<span class="flag-label">' + esc(say("flag_yellow")) + '</span><span class="yellow-drivers"'
+      + ' title="' + esc(yellow.join(", ")) + '">' + names.join(", ") + (yellow.length > 3 ? "…" : "") + "</span>";
+  }
+  updateMarkup(flag,flagLamp("yellow",yellow.length > 0) + shown);
   // How much of the race is done, by laps.
   const bar = $("progress");
   updateHidden(bar,!(race && s.laps_total && state.rows.length));
-  const done = state.flags.finish ? 1 : Math.max(0, Math.min(1, (s.leader_lap - 1) / (s.laps_total || 1)));
+  const done = finish ? 1 : Math.max(0, Math.min(1, (s.leader_lap - 1) / (s.laps_total || 1)));
   $("progress-fill").style.width = (100 * done).toFixed(1) + "%";
 }
 
@@ -2097,10 +1929,9 @@ function sectorTable(state, r, rows = sectorComparisons(state, r)) {
   const count = state.session.sectors;
   if (!count) return "";
   const headers = Array.from({length: count}, (_, i) => {
-    const sector = sectorOf(r, i);
-    const time = sector ? (sector.ms / 1000).toFixed(3) : "—";
+    const [time, tag] = sectorReading(r, i);
     return `<th scope="col"><span class="k">${esc(say("h_sector", {n: i + 1}))}</span>`
-      + `<span class="v${markClass(sector,r,i)}${sectorAge(r, i)}">${esc(time)}</span></th>`;
+      + `<span class="${("v " + tag).trim()}">${esc(time)}</span></th>`;
   }).join("");
   const comparisons = rows.map(({label, delta}) => {
     const cells = Array.from({length: count}, (_, i) => {
@@ -2114,192 +1945,13 @@ function sectorTable(state, r, rows = sectorComparisons(state, r)) {
     + `<tbody>${comparisons}</tbody></table>`;
 }
 
-function rivalPanel(state, r, me) {
-  if (state.session.mode === "race") {
-    return `<div class="rivals block"><h3>${esc(say("me_rivals"))}<span>${esc(say("me_trend"))}</span></h3>`
-      + rival("me_ahead", me.ahead, true) + rival("me_behind", me.behind, false) + "</div>";
-  }
-  // The field is ordered by best lap here. A gap on the road would be misleading.
-  const neighbour = (side, car) => {
-    const name = car ? esc(car.pos) + " · " + (paintedName(car) || esc(car.name)) : "—";
-    const diff = car?.best_ms > 0 && r.best_ms > 0 ? (r.best_ms - car.best_ms) / 1000 : null;
-    const style = diff == null ? "" : tone(diff, true, 3);
-    return `<div class="rival timed"><span>${esc(side)}</span><b>${name}</b>`
-      + `<strong${bestClass(car) ? ' class="fastest"' : ""}>${esc(lapTime(car?.best_ms))}</strong>`
-      + `<strong class="${style}">${diff == null ? "—" : esc(signed(diff, 3))}</strong></div>`;
-  };
-  return `<div class="rivals block"><h3>${esc(say("me_best_laps"))}<span>${esc(say("me_lap_gap"))}</span></h3>`
-    + neighbour(say("me_ahead"), state.rows[me.row - 1])
-    + neighbour(say("me_behind"), state.rows[me.row + 1]) + "</div>";
-}
-
 // Only times and gaps use green and red. A warmer tyre is not necessarily better.
 function tone(value, lessIsGood, digits = 1) {
   const shown = Number(value.toFixed(digits));
   return shown === 0 ? "" : ((shown < 0) === lessIsGood ? "good" : "bad");
 }
 
-// The diagram is fixed. Keep the four readouts and the three lamps per corner
-// across frames so a change of speed or position never rebuilds the chassis.
-const WHEEL_CORNERS = "FL FR RL RR".split(" ");
-// Same 24 x 18 drawing space and stroke as tyre_risk.paint_lamp.
-const TYRE_ICONS = {
-  lock: '<path d="M3.5 -2A3.5 4.5 0 0 0 -3.5 -2M0 1.5V3"/>'
-    + '<rect x="-5.5" y="-1.5" width="11" height="7.5" rx="1.5"/>',
-  spin: '<path d="M5.6 -1.5A5.8 5.8 0 1 0 3.33 4.75M1 -2.5L6 -1 7 -6"/>',
-  slide: '<path d="M-8 0H8M-4 -4L-8 0 -4 4M4 -4L8 0 4 4"/>'
-};
-const TYRE_EVENTS = Object.keys(TYRE_ICONS);
-const THERMAL_MS = 2000;
-let wheelViews = null, tyreOwner = null;
-
-function chassis() {
-  const axle = y => `<g transform="translate(0 ${y})" stroke="#86a4b9" stroke-width="1.7">
-    <path d="M12 0H68M12 -3 32 -9 14 6 32 13M68 -3 48 -9 66 6 48 13"/>
-    <path stroke="#b2c7d7" stroke-width="3" d="M10 0H28M52 0H70"/>
-    <rect x="34" y="-4" width="12" height="8" rx="2" fill="#54768e"/>
-    ${[2,64].map(x => `<g transform="translate(${x} 0)">
-      <rect y="-16" rx="4" width="14" height="32" fill="#0b1219" stroke="#afc7d6"/>
-      <path stroke="#4e677a" d="M4 -13V13M10 -13V13"/></g>`).join("")}</g>`;
-  return `<svg aria-hidden="true" class="chassis" viewBox="0 0 80 150">
-    <path fill="#94d6f7" d="M40 1 32 10 40 7 48 10Z"/>
-    <g fill="#203545" stroke="#7191a9" stroke-width="1.6" stroke-linejoin="round">
-      <path d="M31 24 40 18 49 24 55 60 55 96 49 123 31 123 25 96 25 60Z"/>
-      <path d="M31 24 49 24 49 38 31 38Z M30 110 50 110 50 124 30 124Z" fill="#435e74"/>
-      <path d="M31 37 25 59 25 96 31 110 49 110 55 96 55 59 49 37Z" fill="#162632"/>
-      <path d="M31 37 49 53M49 37 31 53M31 94 49 110M49 94 31 110" fill="none" stroke="#54718a"/>
-    </g>
-    ${axle(31)}${axle(117)}
-    <rect x="36" y="42" width="8" height="63" rx="3" fill="#334d60"/>
-    <path fill="#3c596c" stroke="#7e9cad" stroke-width="1.7" d="M30 59H50V92H30Z M35 67H45M35 74H45M35 81H45"/>
-  </svg>`;
-}
-
-const ENGINE_ICON = '<path d="M1 7V15M1 11H4M4 5H8L10 3H16L18 6H20V9L23 7V17L20 15V18H9L6 15H4Z"/>';
-const WARNING_ICONS = {
-  engine: ENGINE_ICON,
-  engine_severe: ENGINE_ICON + '<path d="M13 7V11M13 14v.2" stroke-width="2.6"/>',
-  oil_warn: '<path d="M2 5 7 8H12L20 5 14 15H6L2 10ZM9 8V4M6 4H12"/>'
-    + '<path d="M21 11Q16 18 21 18Q26 18 21 11" fill="currentColor" stroke="none"/>',
-  battery: '<path d="M2 5H22V17H2ZM6 3H9M15 3H18M5 11H9M15 11H19M17 9V13"/>',
-  fuel_warn: '<path d="M3 18H15M5 18V2H13V18M5 9H13M13 11H16V15Q16 18 20 16V7L17 4M18 5V9H20"/>'
-};
-let warningKey = "";
-function drawWarnings(warnings) {
-  // These are current dashboard lights, including during a stop. Never
-  // time them out or latch them like the short-lived tyre events.
-  const key = Array.isArray(warnings) ? warnings.join(" ") : "";
-  if (key === warningKey) return;
-  warningKey = key;
-  $("dash-warnings").innerHTML = !key ? "" : warnings.map(kind => {
-    if (!Object.hasOwn(WARNING_ICONS, kind)) return "";
-    const label = esc(say("warn_" + kind));
-    return `<span class="dash-lamp ${kind}" role="img" title="${label}" aria-label="${label}">`
-      + `<svg aria-hidden="true" viewBox="0 0 24 20">${WARNING_ICONS[kind]}</svg></span>`;
-  }).join("");
-}
-
-function mountWheels() {
-  const labels = {lock: say("me_lock"), spin: say("me_spin"), slide: say("me_slide")};
-  const cell = corner => `<div class="corner" role="group" aria-label="${corner}">
-    <div class="wheel-readings"><span class="wheel-id">${corner}</span>
-      <span class="temperature" title="${esc(say("me_air"))}"><b class="air" id="air-${corner}">—</b><span
-        class="thermal" id="thermal-${corner}"></span></span>
-      <span id="heat-${corner}" title="${esc(say("me_heat"))}">—</span>
-    </div>
-    <div class="wheel-lights">${TYRE_EVENTS.map(kind =>
-      `<span id="${kind}-${corner}" class="event ${kind}" role="img"
-        title="${esc(labels[kind])}" aria-label="${esc(labels[kind])}" aria-hidden="true">
-        <svg aria-hidden="true" viewBox="-12 -9 24 18">${TYRE_ICONS[kind]}</svg></span>`
-    ).join("")}</div></div>`;
-  $("wheels").innerHTML =
-    `<h3>${esc(say("me_car"))} <span>${esc(say("me_tyre_units"))}</span></h3>`
-    + `<div class="wheel-plan">${chassis()}<div id="dash-warnings" aria-live="polite"></div>`
-    + WHEEL_CORNERS.map(cell).join("") + "</div>";
-  return WHEEL_CORNERS.map(corner => ({
-    corner, air: $("air-" + corner), arrow: $("thermal-" + corner), delta: $("heat-" + corner),
-    lamps: TYRE_EVENTS.map(kind => ({kind, node: $(kind + "-" + corner), lit: false})),
-    timer: null, reading: null, atLine: null
-  }));
-}
-
-function clearArrow(view) {
-  if (view.timer !== null) {
-    clearTimeout(view.timer);
-    view.timer = null;
-    view.arrow.textContent = "";
-  }
-}
-
-function updateLamps(view, active) {
-  for (const lamp of view.lamps) {
-    const lit = !!active && active.includes(lamp.kind);
-    if (lamp.lit !== lit) {
-      lamp.lit = lit;
-      lamp.node.classList.toggle("active", lit);
-      lamp.node.setAttribute("aria-hidden", String(!lit));
-    }
-  }
-}
-
-function resetWheels() {
-  tyreOwner = null;
-  drawWarnings(null);
-  if (!wheelViews) return;
-  for (const view of wheelViews) {
-    clearArrow(view);
-    updateLamps(view, null);
-  }
-}
-
-function drawWheels(state, me, r) {
-  if (!wheelViews) wheelViews = mountWheels();
-  const now = performance.now();
-  const owner = {id:r.plid, stint:stintKey(r), track:state.session.track, mode:state.session.mode,
-                 epoch:state.session.epoch, lap:r.lap, stops:r.stops, pit:r.pit, seen:now};
-  const old = tyreOwner;
-  const continuous = state.live && old && old.id === owner.id && old.stint === owner.stint
-    && old.track === owner.track && old.mode === owner.mode && old.epoch === owner.epoch
-    && old.stops === owner.stops && old.pit === owner.pit && !(owner.lap < old.lap)
-    && now - old.seen < LOST_MS;
-  if (!continuous) resetWheels();
-  tyreOwner = state.live ? owner : null;
-  drawWarnings(state.live ? me.warnings : null);
-  for (const view of wheelViews) {
-    const wheel = me.tyres?.find(w => w.corner === view.corner);
-    const value = Number.isFinite(wheel?.temp_c) ? Math.round(wheel.temp_c) : null;
-    if (value !== view.reading) {
-      clearArrow(view);
-      // The number updates immediately. Only the small arrow times out.
-      view.air.textContent = value == null ? "—" : value + "°";
-      if (continuous && value != null && view.reading != null) {
-        const rise = value > view.reading;
-        view.arrow.className = "thermal " + (rise ? "up" : "down");
-        view.arrow.textContent = rise ? "↑" : "↓";
-        view.timer = setTimeout(() => clearArrow(view), THERMAL_MS);
-      }
-      view.reading = value;
-    }
-    const change = Number.isFinite(wheel?.delta_c) ? wheel.delta_c : null;
-    if (change !== view.atLine) {
-      view.delta.className = change > 0 ? "up" : change < 0 ? "down" : "";
-      view.delta.textContent = change == null ? "—" : signed(change, 0) + "°";
-      view.atLine = change;
-    }
-    updateLamps(view, state.live && Array.isArray(wheel?.active) ? wheel.active : null);
-  }
-}
-
-
-function rival(key, car, closingIsGood) {
-  const change = car ? car.trend_s : null;
-  const name = car ? esc(car.pos) + " · " + (paintedName(car) || esc(car.name)) : "—";
-  const interval = car ? gap(car.gap_s, car.gap_ms, 0) : "";
-  const style = change == null ? "" : tone(change, closingIsGood);
-  return `<div class="rival"><span>${esc(say(key))}</span><b>${name}</b>`
-    + `<strong>${esc(interval ? interval + " s" : "—")}</strong>`
-    + `<strong class="trend ${style}">${change == null ? "" : esc(signed(change))}</strong></div>`;
-}
+__WHEELS_JS__
 
 const decimal = value => ["es","fr","de","it","pt","ru","tr"].includes(T.lang) ? value.replace(".", ",") : value;
 // Turkish writes the percent mark before the figure and after its sign: −%0,50.
@@ -2325,19 +1977,19 @@ function fuelLaps(n, digits = 1) {
   const shown = n.toFixed(digits);
   return decimal(shown) + " " + lapUnit(Number(shown));
 }
-function fuelMetric(label, value) {
-  return `<div><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`;
+function fuelMetric(label, value, icon = "") {
+  return `<div><span>${esc(label)}</span><strong>${icon}${esc(value)}</strong></div>`;
 }
 function fuelFinish(margin, burn) {
   if (!Number.isFinite(margin)) return "";
   const cls = margin < 0 ? "bad" : margin < 0.5 ? "low" : "good";
   const pct = burn > 0 ? " · " + percentage(decimal(signed(margin * burn, 2))) : "";
-  return `<div class="fuel-margin ${cls}">${esc(fuelNote(margin) + pct)}</div>`;
+  return `<div class="fuel-margin ${cls}">${signIcon("chequered")}${esc(fuelNote(margin) + pct)}</div>`;
 }
 function strategy(me, live) {
   const burn = me.fuel_burn_pct_per_lap, range = me.fuel_laps, margin = me.fuel_margin_laps;
   return `<div class="strategy block"><h3>${esc(say("me_strategy"))}</h3>`
-    + '<div class="fuel">' + fuelMetric(say("me_fuel"), percent(me.fuel_pct, 1))
+    + '<div class="fuel">' + fuelMetric(say("me_fuel"), percent(me.fuel_pct, 1), signIcon("pump"))
     + fuelMetric(say("me_burn"), percent(burn, 2)) + fuelMetric(say("me_range"), fuelLaps(range))
     + "</div>" + (live ? fuelFinish(margin, burn) : "") + "</div>";
 }
@@ -2347,7 +1999,7 @@ function level(id, text, amount) {
   if (value.textContent === text) return;
   value.textContent = text;
   $("input-"+id).classList.toggle("missing",text === "—");
-  $("bar-"+id).style.transform = "scaleX("+amount+")";
+  $("bar-"+id).style.transform = "scaleY("+amount+")";
 }
 function pedal(id, pct) {
   const n = Number.isFinite(pct) && pct >= 0 && pct <= 100 ? Math.round(pct) : null;
@@ -2373,31 +2025,16 @@ function drawDriver(state) {
   const me = state.me, r = me ? state.rows[me.row] : null;
   drawRadar(r && state.live && workspace?.dataset.view === "driver" ? me.radar : null);
   updateHidden($("driver"),!r);
-  updateHidden($("view-car"),!r);
-  updateDisabled($("view-car"),!r);
-  document.querySelector("main").classList.toggle("no-driver", !r);
   if (!r) {
     updateHidden($("driver-inputs"),true);
     drawInputs();
-    updateMarkup($("driver-brief"), "");
     updateMarkup($("driver-times"), "");
     updateMarkup($("driver-extras"), "");
     resetWheels();
     return;
   }
-  const speed = me.speed_kmh == null ? "—" : Math.round(me.speed_kmh);
-  if (workspace?.dataset.view === "overview") {
-    const brief = `<div class="me-top"><div class="me-pos">P${esc(r.pos ?? "—")}</div>`
-      + '<div class="me-who">' + driverHeading(r)
-      + penaltyBadge(r) + "</div>"
-      + `<div class="speed">${esc(speed)} <small>km/h</small></div>`
-      + `<div class="me-context" title="${esc(say("me_fuel"))}">`
-      + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h12m-10 0V5q0-2 2-2h5q2 0 2 2v16M5 10h9m0 3h2q2 0 2 2v2a1.5 1.5 0 0 0 3 0V8l-4-4m2 2v3h2"/></svg>'
-      + `<span>${esc(say("me_fuel"))} ${esc(percent(me.fuel_pct,1))}</span></div></div>`;
-    updateMarkup($("driver-brief"),brief);
-    return;
-  }
   if (workspace && workspace.dataset.view !== "driver") return;
+  const speed = me.speed_kmh == null ? "—" : Math.round(me.speed_kmh);
   updateHidden($("driver-inputs"),false);
   drawInputs(state.live ? me : undefined);
   const lap = r.lap > 0 ? lapLabel(r.lap) : "";
@@ -2419,7 +2056,7 @@ function drawDriver(state) {
     + '<div class="me-who">' + driverHeading(r)
     + standingsSignals(state,r)
     + (context ? '<div class="me-context">' + context + '</div>' : "") + "</div>"
-    + readout + `<div class="gear" title="${esc(say("me_gear"))}">${esc(me.gear ?? "—")}</div></div>`;
+    + flagLamps(state, r) + readout + `<div class="gear" title="${esc(say("me_gear"))}">${esc(me.gear ?? "—")}</div></div>`;
   updateMarkup($("driver-times"), title
     + `<div class="performance block"><h3>${esc(say("me_performance"))}`
     + (delta == null ? "" : `<span class="live-delta">${esc(say("me_delta_sub"))}${atLine} `
@@ -2430,7 +2067,8 @@ function drawDriver(state) {
     + timingFact(say("h_best"), lapTime(r.best_ms), bestClass(r)) + "</div>"
     + sectorTable(state, r) + "</div>");
   const receipt = state.live ? lastStop(me.last_stop) : "";
-  updateMarkup($("driver-extras"), fuel + receipt + rivalPanel(state, r, me));
+  updateMarkup($("driver-extras"), fuel + receipt);
+  drawTraffic(state);
 }
 
 function drawLegend(state) {
@@ -2469,16 +2107,23 @@ function markerExtent({r, selected}) {
 
 function podiumPlace(state,c) {
   // Use the full classification even if a car is off the map or outside the zoom.
-  if (!Number.isInteger(c.pos) || c.pos < 1 || c.pos > 3) return 0;
-  // A race podium shows on every map, also on the driver's own car.
+  // The driver's own car stays green on the podium.
+  if (c.me || !Number.isInteger(c.pos) || c.pos < 1 || c.pos > 3) return 0;
+  // A race podium shows on every map.
   if (state.session.mode === "race") return c.pos;
   // Outside a race the order is a ranking of best laps, for spectators only.
   return !state.me && c.best_ms > 0 ? c.pos : 0;
 }
 
+function markColour({c, side, podium}) {
+  const role = side || (podium ? PODIUM[podium] : c.me ? "own" : c.arrow);
+  return MAP_COLORS[role] ?? MAP_COLORS.unknown;
+}
+
 // InSim gives the direction of the nose, anticlockwise from north.
 // Only the car rotates. Its pit marker stays upright.
-function drawCar(g, {c, x, y, r, selected, side, podium, lapped}) {
+function drawCar(g, mark) {
+  const {c, x, y, r, selected, lapped} = mark;
   g.save();
   g.translate(x, y);
   if (selected) {
@@ -2500,8 +2145,7 @@ function drawCar(g, {c, x, y, r, selected, side, podium, lapped}) {
     // Older snapshots and delayed cars have no reliable heading.
     g.rect(-4, -4, 8, 8);
   }
-  const role = side || (podium ? PODIUM[podium] : c.me ? "own" : c.arrow);
-  const colour = MAP_COLORS[role] ?? MAP_COLORS.unknown;
+  const colour = markColour(mark);
   g.strokeStyle = "#0b1118"; g.lineWidth = lapped ? 4 : 3; g.stroke();
   // Keep the arrow colour on the rim, with a dark centre even in traffic.
   g.fillStyle = lapped ? "#0b1118" : colour;
@@ -2509,6 +2153,29 @@ function drawCar(g, {c, x, y, r, selected, side, podium, lapped}) {
   if (lapped) {
     g.strokeStyle = colour; g.lineWidth = 1.7; g.stroke();
   }
+  g.restore();
+}
+
+// A close-up can leave the located driver out of the picture. The ring then waits
+// at the edge, on the line from the centre to the car, with a tip towards it.
+function drawAway(g, mark, box) {
+  const w = box.width/2, h = box.height/2, inset = 18, r = 9;
+  const dx = mark.x - w, dy = mark.y - h;
+  const reach = Math.min((w-inset)/Math.abs(dx),(h-inset)/Math.abs(dy));
+  g.save();
+  g.translate(w + dx*reach,h + dy*reach);
+  g.rotate(Math.atan2(dx,-dy));
+  g.lineJoin = "round";
+  g.beginPath();
+  g.arc(0,0,r,-Math.PI/4,5*Math.PI/4);
+  g.lineTo(0,-r*Math.SQRT2);
+  g.closePath();
+  g.strokeStyle = "#0b1118"; g.lineWidth = 5; g.stroke();
+  g.fillStyle = "#0b1118"; g.fill();
+  g.strokeStyle = "#fff"; g.lineWidth = 2; g.stroke();
+  g.beginPath();
+  g.arc(0,0,4.5,0,2*Math.PI);
+  g.fillStyle = markColour(mark); g.fill();
   g.restore();
 }
 
@@ -2760,12 +2427,14 @@ function setupMapSelection(canvas) {
   canvas.addEventListener("pointerup",endDrag);
   canvas.addEventListener("lostpointercapture",endDrag);
   canvas.addEventListener("pointercancel", () => { press = null; endDrag(); });
-  canvas.addEventListener("contextmenu", e => {
+  const options = e => {
     const target = press;
     press = null;
     if (target?.ref && Math.hypot(e.clientX - target.x, e.clientY - target.y) <= 10)
       openDriverMenu(e,target.ref,canvas);
-  });
+  };
+  canvas.addEventListener("contextmenu",options);
+  onHold(canvas,options);
   canvas.addEventListener("click", e => {
     const target = press, previousBlank = blankClick;
     blankClick = false;
@@ -2779,7 +2448,7 @@ function setupMapSelection(canvas) {
       return;
     }
     const car = matchDriverRef(currentState(), target.ref);
-    if (car && hasPosition(car)) inspectDriver(target.ref.id);
+    if (car && hasPosition(car)) toggleDriver(target.ref.id);
   });
 }
 
@@ -2800,13 +2469,6 @@ function setupFollow() {
     else if (followable(state,car)) followed = driverRef(state,car);
     refreshMap(state);
   });
-  $("full-map").textContent = say("map_full");
-  $("full-map").title = say("map_full");
-  $("full-map").addEventListener("click", () => {
-    replaySelection?.picks.delete("followed");
-    followed = null;
-    refreshMap(currentState());
-  });
 }
 
 function syncFollow(state) {
@@ -2814,9 +2476,8 @@ function syncFollow(state) {
   if (!followable(state, matchDriverRef(state, followed))) followed = null;
   if (!mapHidden()) {
     const available = state.rows.filter(r => followable(state,r));
-    syncSelector(state,mapSelect,followed,null,say("map_full"),available);
+    syncSelector(state,mapSelect,followed,say("map_full"),available);
     updateDisabled(mapSelect,!available.length);
-    updateHidden($("full-map"),!followed);
   }
   // Only one map target per browser. Move its badge immediately, including
   // when another driver's details are open or the table was reordered.
@@ -2922,9 +2583,11 @@ function refreshMap(state) {
   }
   // Bridge one late or duplicated snapshot, using only confirmed positions.
   // Longer gaps start from the new reading, as do jumps and session changes.
-  const previous = state.live && mapSample && now - mapSample.time < 3 * POLL_MS
+  // In slow motion each recorded sample lasts longer.
+  const pace = broadcast?.pace?.() || 1;
+  const previous = state.live && mapSample && now - mapSample.time < 3 * POLL_MS / pace
     ? mapAt(now) : null;
-  const motion = mapTransition(previous, state, MAP_BLEND_MS, mapSample?.motion);
+  const motion = mapTransition(previous, state, MAP_BLEND_MS / pace, mapSample?.motion);
   if (!motion) {
     stopMapMotion();
     drawMap(state);
@@ -3220,12 +2883,13 @@ function drawMap(state) {
   const radius = Math.max(6, Math.min(8, Math.max(w, h) * fit / 42));
   // Use the standings' distance to the leader, independent of the map camera.
   const race = state.session.mode === "race";
-  const marks = cars.map(c => ({c, x:X(c.x), y:Y(c.y), r:radius,
+  const all = cars.map(c => ({c, x:X(c.x), y:Y(c.y), r:radius,
     side:c.me ? null : sideOf(driverKey(c)),
     lapped:race && c.pos !== 1 && c.laps_down >= 1,
-    podium:podiumPlace(state,c), selected:driverKey(c) === inspected?.id}))
-    .filter(({x,y}) => (!centre && v.zoom === 1) || (x >= 0 && x <= box.width && y >= 0 && y <= box.height))
-    .sort((a, d) => priority(d) - priority(a));
+    podium:podiumPlace(state,c), selected:driverKey(c) === inspected?.id}));
+  const shown = ({x,y}) => (!centre && v.zoom === 1) || (x >= 0 && x <= box.width && y >= 0 && y <= box.height);
+  const marks = all.filter(shown).sort((a, d) => priority(d) - priority(a));
+  const away = all.find(mark => mark.selected && !shown(mark));
   const labels = mapLabels(marks, box.width, box.height, direction);
   if (profile || (track && state.session.split_lines?.length)) {
     drawSplits(g, state.session.split_lines ?? [], X, Y, Math.max(8, track.width * k), box, profile, k);
@@ -3238,43 +2902,44 @@ function drawMap(state) {
   }
   for (let i = marks.length - 1; i >= 0; i--) drawCar(g, marks[i]);
   for (const label of labels) drawLabel(g, label);
+  if (away) drawAway(g,away,box);
   mapHits = {marks, session:state.session, width:box.width, height:box.height};
   if (mapHover) updateMapCursor(canvas, box);
 }
 
-// Remove a local operator link before issuing requests. Internet invitations
-// rely solely on Studio's approval of this browser, never a URL credential.
-function operatorKey(prefix) {
-  const here = globalThis.location;
-  if (!here?.hash?.startsWith(prefix)) return null;
-  const secret = here.hash.slice(prefix.length);
+// Studio can open this page with the key of the camera or of the pits and with
+// a code for its video. Take them out of the address before issuing requests.
+// Internet invitations rely solely on Studio's approval of this browser, never
+// a URL credential.
+function readHandover() {
+  const here = globalThis.location, given = new URLSearchParams(here?.hash?.slice(1) || "");
+  if (!["camera","pits","video"].some(name => given.has(name))) return {};
   try { history.replaceState(null, "", here.href.split("#")[0]); }
-  catch { return null; }
-  return !globalThis.LFS_REMOTE && /^https?:$/.test(here.protocol)
-    && /^[A-Za-z0-9_-]{32,}$/.test(secret) ? secret : null;
+  catch { return {}; }
+  if (globalThis.LFS_REMOTE || !/^https?:$/.test(here.protocol)) return {};
+  const valid = (name,shape) => shape.test(given.get(name) || "") ? given.get(name) : "";
+  const key = /^[A-Za-z0-9_-]{32,}$/;
+  return {camera:valid("camera",key), pits:valid("pits",key), video:valid("video",/^[0-9]{6}$/)};
 }
+const handover = readHandover();
+const onThisPC = () => ["127.0.0.1","localhost","[::1]"].includes(globalThis.location?.hostname);
 let pitGrant = "";
-const pitTimingAccess = (() => {
-  const secret = operatorKey("#pits=");
-  return (path,request)=>{
-    if (!secret || globalThis.LFS_REMOTE || path !== "state.json") return false;
-    request.headers = {Authorization:"Bearer "+secret};
-    return true;
-  };
-})();
+function pitTimingAccess(path, request) {
+  if (!handover.pits || globalThis.LFS_REMOTE || path !== "state.json") return false;
+  request.headers = {Authorization:"Bearer " + handover.pits};
+  return true;
+}
 function disablePits() {
   pitGrant = "";
   syncPits(null);
 }
 let remoteCameraGrant = false;
-function cameraAccess() {
+let lfsCamera = null;  // The controls, once this browser has been allowed to use them.
+function cameraAccess(secret) {
   const remote = globalThis.LFS_REMOTE;
   if (remote && remote.engineer !== false) return null;
-  let secret = null, controller = null, enabled = !remote, generation = 0;
-  if (!remote) {
-    secret = operatorKey("#camera=");
-    if (!secret) return null;
-  }
+  let controller = null, enabled = !remote && !!secret, generation = 0;
+  let desk = null, arriving = enabled;
   async function request(body) {
     const stop = controller = new AbortController(), ticket = generation;
     const timer = setTimeout(() => stop.abort(),remote ? 4000 : 1800);
@@ -3304,17 +2969,17 @@ function cameraAccess() {
     broadcast?.access(null,null);
     controller?.abort();
     // Keep one set of listeners when Studio re-enables camera access.
-    controls?.close();
+    lfsCamera?.disable();
   }
   function suspend() {
     // Keep the permission, but invalidate any click queued behind a poll
     // that no longer confirms the camera or the replay timeline.
     generation++;
     controller?.abort();
-    controls?.disable();
+    lfsCamera?.disable();
     broadcast?.access(null,null);
   }
-  let controls = null, nextPoll = 0, changedUntil = 0, posting = false, reading = null;
+  let nextPoll = 0, changedUntil = 0, posting = false, reading = null;
   function available() {
     return enabled && last && !last.me && !last.session?.driver_away && !last.session?.waiting_driver
       && (!remote || remoteCameraGrant) && Date.now()-lastSeen < LOST_MS;
@@ -3346,28 +3011,116 @@ function cameraAccess() {
       const data = await request();
       if (ticket !== generation) return;
       if (!available() || !data?.director || !Array.isArray(data.rows)) return suspend();
-      controls ??= cameraControls(send);
-      controls.render(data, Date.now() < changedUntil);
+      lfsCamera.render(data, Date.now() < changedUntil);
       broadcast?.access(data,send);
     } catch { if (ticket === generation) suspend(); }
     finally { reading = null; }
   }
   return function syncCamera(state) {
-    if (state?.me || state?.session?.driver_away || state?.session?.waiting_driver) return revoke();
-    if (remote) {
-      if (!remoteCameraGrant || !state) return revoke();
-      enabled = true;
-    } else if (!secret) return;
-    if (!state) return suspend();
+    // An engineer never directs. A grant from before taking that seat ends here.
+    const engineer = !!(state?.me || state?.session?.driver_away || state?.session?.waiting_driver);
+    if (engineer || (remote && (!remoteCameraGrant || !state))) revoke();
+    else if (remote) enabled = true;
+    if (!state) return enabled ? suspend() : undefined;
+    desk ??= directorPanel();
+    if (!enabled) return desk.show(engineer ? "" : "locked");
+    lfsCamera ??= cameraControls(send);
+    desk.show("open");
+    if (arriving) desk.welcome();
+    arriving = false;
     if (reading || posting || Date.now() < nextPoll) return;
     nextPoll = Date.now()+300;
     reading = readCamera();
   };
 }
-const syncCamera = cameraAccess();
+const syncCamera = cameraAccess(handover.camera);
+
+// The button of the header and the panel it floats over the page in use. A
+// browser without permission gets the same button, which says how to get it.
+function directorPanel() {
+  const tab = $("view-lfs"), panel = $("camera-panel"), shut = "observer-director-shut";
+  let state = "", grip = null;
+  $("camera-tab").textContent = $("camera-title").textContent = say("cam_title");
+  $("camera-locked").textContent = globalThis.LFS_REMOTE ? say("cam_locked_guest")
+    : onThisPC() ? say("cam_locked_here") : say("cam_locked_lan");
+  const recall = name => {
+    try { return JSON.parse(localStorage.getItem(name)); } catch { return null; /* private mode */ }
+  };
+  function remember(name, value) {
+    try { localStorage.setItem(name,JSON.stringify(value)); } catch { /* private mode */ }
+  }
+  // It moves by its heading and comes back where it was left. Only the
+  // floating panel reads this place, never the one docked in the Monitor.
+  let place = null;
+  function move(x, y) {
+    place = [Math.max(0,Math.min(innerWidth - (panel.offsetWidth || 0),x)),
+      Math.max(0,Math.min(innerHeight - 48,y))];
+    panel.style.setProperty("--director-x",place[0] + "px");
+    panel.style.setProperty("--director-y",place[1] + "px");
+    panel.style.setProperty("--director-right","auto");
+  }
+  // Until somebody moves it, it opens below the picture, which shows every cut.
+  // On a low screen the alerts scroll before the panel covers that picture.
+  function settle() {
+    if (place || !workspace?.dataset.director) return;
+    const top = tab.getBoundingClientRect().bottom + 8, picture = $("broadcast").getBoundingClientRect();
+    const low = innerHeight - Math.min(panel.scrollHeight,330) - 16;
+    const free = state === "open" ? Math.min(picture.bottom + 8,low) : 0;
+    panel.style.setProperty("--director-y",Math.round(Math.max(top,free)) + "px");
+  }
+  if (globalThis.ResizeObserver) new ResizeObserver(settle).observe($("broadcast"));
+  function float(open) {
+    if (!workspace) return;
+    if (open) {
+      workspace.dataset.director = state;
+      const spot = recall("observer-director") ?? place;
+      if (Array.isArray(spot) && spot.length === 2 && spot.every(Number.isFinite)) move(...spot);
+      settle();
+    } else delete workspace.dataset.director;
+    pressed(tab,!!open);
+  }
+  // A window made smaller would leave it outside. A larger one gives it back its place.
+  globalThis.addEventListener?.("resize",() => { if (workspace?.dataset.director) float(true); });
+  tab.onclick = () => {
+    const open = !workspace?.dataset.director;
+    float(open);
+    if (state === "open") remember(shut,!open);
+  };
+  panel.addEventListener("pointerdown",e => {
+    if (!workspace?.dataset.director || e.target.closest("button") || !e.target.closest("h2")) return;
+    const box = panel.getBoundingClientRect();
+    grip = {id:e.pointerId,x:e.clientX - box.left,y:e.clientY - box.top};
+    panel.setPointerCapture?.(e.pointerId);
+  });
+  panel.addEventListener("pointermove",e => {
+    if (grip?.id === e.pointerId) move(e.clientX - grip.x,e.clientY - grip.y);
+  });
+  panel.addEventListener("pointerup",e => {
+    if (grip?.id !== e.pointerId) return;
+    grip = null;
+    if (place) remember("observer-director",place);
+  });
+  panel.addEventListener("pointercancel",() => { grip = null; });
+  // The states are "" for an engineer, who never directs, "locked" and "open".
+  function show(next) {
+    if (state === next) return;
+    state = next;
+    tab.hidden = tab.disabled = panel.hidden = !next;
+    tab.dataset.state = next;
+    tab.title = say("cam_title") + (next === "locked" ? " · " + say("cam_locked") : "");
+    tab.setAttribute("aria-label",tab.title);
+    if (!next) float(false);
+    else if (workspace?.dataset.director) float(true);
+  }
+  // Studio opened this page to direct. Respect a panel that was left closed.
+  function welcome() {
+    if (recall(shut) !== true) float(true);
+  }
+  return {show,welcome};
+}
 
 function cameraControls(send) {
-  const tab = $("view-lfs"), panel = $("camera-panel"), select = $("camera-driver");
+  const panel = $("camera-panel"), select = $("camera-driver");
   const auto = $("camera-auto"), status = $("camera-status");
   const jumps = [
     {button:$("camera-leader"), label:say("me_leader"), field:"leader"},
@@ -3376,7 +3129,6 @@ function cameraControls(send) {
   ];
   const actions = new WeakMap();
   let roster = null, held = null;
-  $("camera-tab").textContent = $("camera-title").textContent = say("cam_title");
   $("camera-hint").textContent = say("cam_hint");
   auto.hidden = !!globalThis.LFS_REMOTE;
   auto.textContent = say("cam_auto");
@@ -3460,45 +3212,13 @@ function cameraControls(send) {
     updateDisabled(button,!action);
     actions.set(button, action ? JSON.stringify(action) : null);
   }
-  // The floating panel moves by its heading and comes back where it was left.
-  let grip = null;
-  function place(x, y) {
-    const style = panel.style;
-    style.left = Math.max(0,Math.min(innerWidth - (panel.offsetWidth || 0),x)) + "px";
-    style.top = Math.max(0,Math.min(innerHeight - 48,y)) + "px";
-    style.right = "auto";
-  }
-  function float(open) {
-    if (!workspace) return;
-    if (open) {
-      workspace.dataset.director = "open";
-      let spot = null;
-      try { spot = JSON.parse(localStorage.getItem("observer-director")); } catch { /* private mode */ }
-      if (Array.isArray(spot) && spot.every(Number.isFinite)) place(...spot);
-    } else delete workspace.dataset.director;
-    pressed(tab,!!open);
-  }
-  tab.onclick = () => float(!workspace?.dataset.director);
   // Standings and Auto can change between pressing a control and releasing it.
   function remember(e) {
     const button = e.target.closest("button");
     held = {button,body:actions.get(button)};
-    if (button || !workspace?.dataset.director || !e.target.closest("h2")) return;
-    const box = panel.getBoundingClientRect();
-    grip = {id:e.pointerId,x:e.clientX - box.left,y:e.clientY - box.top};
-    panel.setPointerCapture?.(e.pointerId);
   }
   panel.addEventListener("pointerdown",remember);
-  panel.addEventListener("pointermove",e => {
-    if (grip?.id === e.pointerId) place(e.clientX - grip.x,e.clientY - grip.y);
-  });
-  panel.addEventListener("pointerup",e => {
-    if (grip?.id !== e.pointerId) return;
-    grip = null;
-    const spot = [parseFloat(panel.style.left),parseFloat(panel.style.top)];
-    try { localStorage.setItem("observer-director",JSON.stringify(spot)); } catch { /* private mode */ }
-  });
-  panel.addEventListener("pointercancel",() => { held = grip = null; });
+  panel.addEventListener("pointercancel",() => { held = null; });
   panel.addEventListener("keydown",e => {
     if ((e.key !== " " && e.key !== "Enter") || !e.target.closest("button")) return;
     if (e.repeat) e.preventDefault();
@@ -3511,13 +3231,24 @@ function cameraControls(send) {
     if (!body || (e.detail && !start) || (start && (start.button !== button || start.body !== body))) return;
     void send(body, () => actions.get(button) === body);
   });
-  select.addEventListener("change", () => {
-    if (!roster || select.disabled) return;
-    const chosen = selectedCar(roster,select);
+  // The menu of a driver in the standings, a card or the map cuts to that
+  // driver just like the selector. Its row comes from another request.
+  const seat = car => roster && !select.disabled ? roster.rows.find(row =>
+    driverKey(row) === driverKey(car) && stintKey(row) === stintKey(car)) : undefined;
+  function cut(car) {
+    const chosen = seat(car);
     if (!chosen) return;
     const token = roster.session.epoch, plid = chosen.plid, ref = driverRef(roster,chosen);
     void send(JSON.stringify({token,plid,view:255}),
       () => !!roster && !select.disabled && !!matchDriverRef(roster,ref,true));
+  }
+  function shot(car) {
+    const row = seat(car);
+    return !row ? "" : row.plid === roster.target ? "on" : "cut";
+  }
+  select.addEventListener("change", () => {
+    const chosen = roster && selectedCar(roster,select);
+    if (chosen) cut(chosen);
   });
   function disable() {
     roster = held = null;
@@ -3528,17 +3259,11 @@ function cameraControls(send) {
     $("camera-kmh").textContent = "—";
     status.textContent = say("cam_unavailable");
   }
-  function close() {
-    disable();
-    tab.hidden = tab.disabled = panel.hidden = true;
-    float(false);
-  }
   function render({director:d,rows}, changed) {
-    tab.hidden = tab.disabled = panel.hidden = false;
     const token = d.token, active = d.allowed && Number.isInteger(token);
     const target = rows.find(row => row.plid === d.target);
-    roster = {session:{epoch:token}, rows};
-    syncSelector(roster,select,target && {id:d.target},null,say("cam_driver"));
+    roster = {session:{epoch:token}, rows, target:d.target};
+    syncSelector(roster,select,target && {id:d.target},say("cam_driver"));
     select.disabled = !active;
     $("camera-kmh").textContent = d.pending ? "…" :
       Number.isFinite(target?.speed_kmh) ? Math.round(target.speed_kmh) : "—";
@@ -3573,7 +3298,8 @@ function cameraControls(send) {
     else if (!message && !items.length) message = say("cam_empty");
     if (status.textContent !== message) status.textContent = message;
   }
-  return {render,disable,close};
+  disable();  // Until LFS confirms what can be changed.
+  return {render,disable,shot,cut};
 }
 
 let remoteEnded = false, leaving = false, remoteHold = "", retryTimingAt = 0, pollTimer = 0;
@@ -3630,7 +3356,7 @@ function pauseRemote(waiting) {
   drawRadar();
   $("wheels").innerHTML = "";
   drawInputs();
-  for (const id of ["driver-brief","driver-times","driver-extras","fast","session-log"])
+  for (const id of ["driver-times","driver-extras","fast","session-log"])
     updateMarkup($(id),"");
   broadcast?.sample(last);
   broadcast?.refresh();
@@ -3750,6 +3476,8 @@ function customStyle(value) {
   style["--radius"] = value.radius + "px";
   style["--title-font"] = "'" + fonts.title + "',var(--font)";
   style["--figure-font"] = "'" + fonts.figures + "',Oxanium,var(--font)";
+  if (fonts.figures === "Race Engineer Display")
+    style["--clock-font"] = "'Race Engineer Clock',var(--figure-font)";
   if (fonts.text) style["--font"] = "'" + fonts.text + "','Segoe UI',system-ui,sans-serif";
   return style;
 }
@@ -3828,11 +3556,9 @@ function draw() {
   const lost = Date.now() - lastSeen > LOST_MS;
   const state = currentState(lost);
   drawHeader(state, lost);
-  if (workspace?.dataset.view === "driver" && !(state.me && state.rows[state.me.row])) {
-    workspace.dataset.view = "overview";
-    for (const tab of $("views").querySelectorAll("button"))
-      pressed(tab,tab.dataset.view === "overview");
-  }
+  const observed = !!(state.me && state.rows[state.me.row]);
+  syncTabs(observed);
+  if (!observed && workspace?.dataset.view === "driver") showView("overview");
   drawBoard(state); drawDriver(state); refreshMap(state);
 }
 // Keep the same rows, selection and scroll position when revealing hidden sectors.
@@ -3848,50 +3574,6 @@ function setupTimingColumns() {
   }
   button.addEventListener("click", () => { all = !all; sync(); });
   sync();
-}
-// Local feedback only. Decode once on a user gesture and play directly to
-// this browser's speakers, independently of the broadcast media tracks.
-function setupButtonClicks() {
-  const Context = window.AudioContext || window.webkitAudioContext;
-  const toggle = $("observer-clicks"), sample = "__CLICK_SAMPLE__";
-  if (!Context || !sample || !toggle) return;
-  const key = "lfs-re.observer.clicks";
-  let enabled = false, audio, clip, sequence = 0;
-  try { enabled = localStorage.getItem(key) === "1"; } catch {}
-  toggle.title = say("observer_clicks");
-  toggle.setAttribute("aria-label", toggle.title);
-  pressed(toggle,enabled);
-  toggle.hidden = false;
-  // Capture before the action can disable or remove its own button. A
-  // single trusted click covers mouse, touch and keyboard activation.
-  document.addEventListener("click", async event => {
-    if (!event.isTrusted || event.button !== 0) return;
-    const button = event.target.closest?.("button:enabled");
-    if (!button || button.getAttribute("aria-disabled") === "true") return;
-    const request = ++sequence;
-    if (button === toggle) {
-      enabled = !enabled;
-      pressed(toggle,enabled);
-      try { localStorage.setItem(key, enabled ? "1" : "0"); } catch {}
-      if (!enabled && audio) {
-        const previous = audio;
-        audio = null;
-        try { await previous.close(); } catch {}
-        return;
-      }
-    }
-    if (!enabled) return;
-    try {
-      audio ??= new Context();
-      clip ??= audio.decodeAudioData(Uint8Array.from(atob(sample), c => c.charCodeAt(0)).buffer);
-      const [buffer] = await Promise.all([clip, audio.state === "running" || audio.resume()]);
-      if (request !== sequence || audio.state !== "running") return;
-      const source = audio.createBufferSource();
-      source.buffer = buffer;
-      source.connect(audio.destination);
-      source.start(0);
-    } catch { /* A blocked sound must never block the control. */ }
-  }, true);
 }
 // Full screen for the entire timing workspace is independent of the video player.
 // Keep a single document and live connection across tab changes and browser Esc.
@@ -3952,6 +3634,7 @@ async function start() {
   $("open-next-stop-label").textContent = say("f12_title");
   $("h-inputs").textContent = say("me_inputs");
   $("h-radar").textContent = say("me_radar");
+  $("h-traffic").textContent = say("traffic");
   $("label-throttle").textContent = say("me_throttle");
   $("label-brake").textContent = say("me_brake");
   $("label-clutch").textContent = say("me_clutch");
@@ -3965,7 +3648,6 @@ async function start() {
   setupHighlights();
   setupWorkspace();
   setupRemoteLeave();
-  setupButtonClicks();
   setupObserverScreen();
   setupTimingColumns();
   broadcast = setupBroadcast();
@@ -3978,8 +3660,6 @@ start();
 </html>
 """.replace("__MAP_ARROW_HEX__", json.dumps(MAP_ARROW_HEX))
     .replace("__MAP_PODIUM_HEX__", json.dumps(MAP_PODIUM_HEX))
-    .replace("__SLOT_CHOICES__", _CHOICES)
-    .replace("__CLICK_SAMPLE__", _click_sample())
     .replace("__SLOT_CARDS__", _CARDS)
     .replace("__SLOT_ACTIONS__", _ACTIONS)
     .replace("__MAP_STYLE__", json.dumps(MAP_STYLE))
@@ -3994,6 +3674,8 @@ start();
     )
     .replace("__MAP_BG__", str(MAP_STYLE["background"]))
     .replace("__PAIR_COLOURS__", json.dumps(PAIR_COLOURS))
+    .replace("__WHEELS_STYLE__", WHEELS_STYLE)
+    .replace("__WHEELS_JS__", WHEELS_JS)
     .replace("__RADAR_STYLE__", RADAR_STYLE)
     .replace("__RADAR_PANEL__", RADAR_PANEL)
     .replace("__RADAR_JS__", RADAR_JS)

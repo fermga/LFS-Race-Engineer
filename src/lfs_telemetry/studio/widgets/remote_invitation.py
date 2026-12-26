@@ -52,6 +52,9 @@ class RemoteInvitation(QFrame):
         self._can_plan = False
         self._pit_scope: tuple[object, ...] | None = None
         self._pit_choice: tuple[int, object] | None = None
+        # Ticked before inviting: the first device that gets its permission, or
+        # 0 until one is authorized.
+        self._promise: int | None = None
         self._driver_away = False
         self._executable: Path | None = None
         self._timer = QTimer(self)
@@ -138,6 +141,17 @@ class RemoteInvitation(QFrame):
         self._row.addWidget(self._video)
         self._row.addWidget(self._audio)
         form.addLayout(self._row)
+        # The permission that each device has later, ticked before anyone arrives.
+        self._permit = ObserverCheckBox()
+        self._permit.setToolTip(
+            tr(
+                "The first device you authorize gets this permission as soon as LFS allows it. "
+                "You can revoke it at any time."
+            )
+        )
+        self._permit.setAccessibleDescription(self._permit.toolTip())
+        self._permit.toggled.connect(self._scope_text)
+        form.addWidget(self._permit)
         self._privacy = self._caption("")
         theme.set_style(
             self._privacy, "color:@soft; background:@strip; padding:7px 10px; border-radius:5px;"
@@ -280,6 +294,7 @@ class RemoteInvitation(QFrame):
             button.setMinimumHeight(max(button.minimumHeight(), 34))
             button.setCursor(Qt.CursorShape.PointingHandCursor)
         theme.on_skin_change(self._fit_height)
+        self._scope_text()
         self._display()
         self.hide()
 
@@ -402,6 +417,7 @@ class RemoteInvitation(QFrame):
             self._display()
 
     def _set_pits(self, checked: bool, number: int) -> None:
+        self._promise = None
         share = self._share
         if share:
             identity = share.pit_device(number)
@@ -421,10 +437,25 @@ class RemoteInvitation(QFrame):
         self._display()
 
     def _clear_cameras(self) -> None:
-        for box in self._cameras.values():
-            box.setChecked(False)
+        for number, box in self._cameras.items():
+            if number != self._promise:
+                box.setChecked(False)
+
+    def _keep_promise(self, devices: dict[int, bool], joining: int) -> None:
+        """Give the first guest what the host ticked before inviting, once it is possible."""
+        if self._promise is None:
+            return
+        number = self._promise or min(devices, default=joining)
+        if number and number != joining and number not in devices:
+            self._promise = None  # That guest has gone. The next one asks again.
+            self._scope_text()
+        elif devices.get(number) and (self._can_plan if self._engineer else self._can_direct):
+            (self._set_pits if self._engineer else self._set_camera)(True, number)
+        else:
+            self._promise = number
 
     def _set_camera(self, checked: bool, number: int) -> None:
+        self._promise = None
         share = self._share
         if checked and not (
             self._can_direct and not self._engineer and share and number in share.devices
@@ -441,6 +472,16 @@ class RemoteInvitation(QFrame):
         self._scope_text()
 
     def _scope_text(self) -> None:
+        permission = (
+            tr("Let this engineer manage my pit stops (F12)")
+            if self._engineer or self._before_start.isChecked()
+            else tr("Let my guest choose the LFS driver and camera")
+        )
+        if self._permit.text() != permission:
+            # A tick for one permission never becomes a tick for the other.
+            with QSignalBlocker(self._permit):
+                self._permit.setChecked(False)
+            self._permit.setText(permission)
         if self._source.on_lan():
             text = tr("Disable local network access before inviting a remote guest.")
         elif self._engineer and self._driver_away:
@@ -452,9 +493,11 @@ class RemoteInvitation(QFrame):
             )
         elif self._share and (operator := self._share.operator):
             device = tr("Device 1") if operator == 1 else tr("Device 2")
-            text = f"{tr('LFS camera')}  ·  {device}"
+            text = f"{tr('Director')}  ·  {device}"
         else:
-            text = tr("Share timing, the map and comparisons. LFS camera access is off by default.")
+            text = tr("Share timing, the map and driver tracking.")
+            if self._promise is None and not self._permit.isChecked():
+                text += " " + tr("Only you direct the camera until you allow it.")
         if self._scope.text() != text:
             self._scope.setText(text)
             self._toggle.setAccessibleDescription(text)
@@ -475,6 +518,7 @@ class RemoteInvitation(QFrame):
         self._code_title.setVisible(pending)
         devices = self._share.devices if self._share else {}
         joining = self._share.joining if self._share else 0
+        self._keep_promise(devices, joining)
         operator = self._share.operator if self._share else 0
         engineer = self._share.pit_operator() if self._share and self._engineer else 0
         if self._share and self._pit_choice:
@@ -485,12 +529,19 @@ class RemoteInvitation(QFrame):
                 engineer = selected  # Suspended permission remains revocable.
             elif engineer != selected:
                 self._pit_choice = None
+        if self._promise and self._engineer:
+            engineer = self._promise  # Already ticked, and revocable while it waits.
+        elif self._promise:
+            operator = self._promise
         for number, row in self._device_rows.items():
             known = number in devices or joining == number
             row.setVisible(known)
             box = self._cameras[number]
             box.setVisible(known and not self._engineer)
-            box.setEnabled(number in devices and self._can_direct and not self._engineer)
+            box.setEnabled(
+                not self._engineer
+                and (self._promise == number or (number in devices and self._can_direct))
+            )
             pits = self._pit_boxes[number]
             pits.setVisible(known and self._engineer)
             pits.setEnabled(
@@ -501,11 +552,12 @@ class RemoteInvitation(QFrame):
             )
             with QSignalBlocker(pits):
                 pits.setChecked(engineer == number)
-            if box.isChecked() and operator != number:
+            if box.isChecked() != (operator == number):
                 with QSignalBlocker(box):
-                    box.setChecked(False)
-                self.camera_changed.emit(False)
-                self._scope_text()
+                    box.setChecked(operator == number)
+                if operator != number:
+                    self.camera_changed.emit(False)
+                    self._scope_text()
             if known:
                 name = tr("Device 1") if number == 1 else tr("Device 2")
                 state = tr("Connected") if devices.get(number) else tr("Waiting for browser")
@@ -626,6 +678,7 @@ class RemoteInvitation(QFrame):
     def _expand(self, enabled: bool) -> None:
         if not enabled:
             self._before_start.setChecked(False)
+            self._permit.setChecked(False)
             self._video.setChecked(False)
         if enabled:
             previous = str(settings().value(_TOOL_KEY, "") or "")
@@ -709,6 +762,8 @@ class RemoteInvitation(QFrame):
         if prepare:
             self._engineer = True
             self._before_start.setChecked(False)
+        self._promise = 0 if self._permit.isChecked() else None
+        self._permit.setChecked(False)
         self._code_changed("")
         self._started = time.monotonic()
         self._message(tr("Creating a temporary link…"))
@@ -787,9 +842,11 @@ class RemoteInvitation(QFrame):
         if not self._share:
             # Closing the page or changing mode also cancels an unsubmitted invite.
             self._before_start.setChecked(False)
+            self._permit.setChecked(False)
             self._video.setChecked(False)
             return
         self._timer.stop()
+        self._promise = None
         self._clear_cameras()
         share, self._share = self._share, None
         self._url = ""
@@ -797,6 +854,7 @@ class RemoteInvitation(QFrame):
         self._copy.setText(tr("Copy private link"))
         self._video.setChecked(False)
         self._code.clear()
+        self._scope_text()
         self._message(tr("Link closed. Create a new invitation to share again."))
         self.active_changed.emit(False)
 

@@ -5,7 +5,15 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from ..appearance import CUSTOM_SKIN, SKINS, Skin, is_colour, is_typeface
+from ..appearance import (
+    CUSTOM_SKIN,
+    RACE_CLOCK,
+    RACE_DISPLAY,
+    SKINS,
+    Skin,
+    is_colour,
+    is_typeface,
+)
 
 # The custom properties a skin colours, and where each comes from.
 CUSTOM_COLOURS = {
@@ -29,7 +37,14 @@ CUSTOM_COLOURS = {
     "--warn": "warn",
 }
 # Every property a page sets for a custom skin and clears for a built-in one.
-CUSTOM_PROPERTIES = (*CUSTOM_COLOURS, "--radius", "--title-font", "--figure-font", "--font")
+CUSTOM_PROPERTIES = (
+    *CUSTOM_COLOURS,
+    "--radius",
+    "--title-font",
+    "--figure-font",
+    "--clock-font",
+    "--font",
+)
 
 
 def custom_appearance(s: Skin) -> dict[str, Any]:
@@ -67,6 +82,8 @@ def custom_style(appearance: Mapping[str, Any]) -> str:
     parts.append(f"--radius:{appearance['radius']}px")
     parts.append(f"--title-font:'{fonts['title']}',var(--font)")
     parts.append(f"--figure-font:'{fonts['figures']}',Oxanium,var(--font)")
+    if fonts["figures"] == RACE_DISPLAY:
+        parts.append(f"--clock-font:'{RACE_CLOCK}',var(--figure-font)")
     if fonts["text"]:
         parts.append(f"--font:'{fonts['text']}','Segoe UI',system-ui,sans-serif")
     parts.append(f"color-scheme:{'light' if appearance['light'] else 'dark'}")
@@ -75,6 +92,7 @@ def custom_style(appearance: Mapping[str, Any]) -> str:
 
 def _palette(s: Skin) -> str:
     mode = "light" if s.light else "dark"
+    clock = f' --clock-font:"{s.clock}",var(--figure-font);' if s.race else ""
     # Keep tinted surfaces and solid buttons independent for text contrast.
     return f"""
     :root[data-skin="{s.key}"][data-mode="{mode}"] {{
@@ -84,7 +102,7 @@ def _palette(s: Skin) -> str:
       --solid:{s.active}; --ink-on-accent:{s.hit}; --raised:{s.strip}; --active:{s.strip};
       --good:{s.good}; --bad:{s.bad}; --warn:{s.warn}; --radius:{s.radius}px;
       --title-font:"{s.title}",var(--font); --figure-font:"{s.figures}",Oxanium,var(--font);
-      --figures:var(--figure-font);
+      --figures:var(--figure-font);{clock}
     }}"""
 
 
@@ -115,6 +133,10 @@ OBSERVER_STYLE = (
   :root[data-skin="cesav"] header {
     border-image:linear-gradient(90deg,#ad0c18,#f42133 65%,#ffb719 65% 79%,#f42133 79%,#ad0c18) 1; }
   :root[data-skin="cesav"] section h2 { box-shadow:inset 3px 0 var(--trim); }
+  :root[data-skin="lfs"] header {
+    border-image:linear-gradient(90deg,#26b8eb 40%,#f3c51b 40%) 1; }
+  :root[data-skin="lfs"] :is(section h2,#log-label) { color:var(--accent); }
+  :root[data-skin="lfs"] #board-hint { font-family:var(--font); }
   :root:is([data-skin="nineties"],[data-skin="single"],[data-skin="voltage"]) #views button,
   :root:is([data-skin="nineties"],[data-skin="single"]) section h2 { font-style:italic; }
   :root:is([data-skin="single"],[data-skin="nineties"],[data-skin="rally"]) section h2 {
@@ -131,9 +153,6 @@ OBSERVER_STYLE = (
     background:linear-gradient(var(--tile),var(--panel));
   }
   :root[data-mode="light"] .state.away { color:#234f91; }
-  :root[data-mode="light"] .flag.green { background:#daf3e7; color:#08643e; }
-  :root[data-mode="light"] .flag.yellow { background:#ffdc3c; color:#181818; }
-  :root[data-mode="light"] .flag.finish { background:#dee5ee; }
   :root[data-mode="light"] .penalty { background:#fff0d6; }
   :root[data-mode="light"] .notice:not(.compare) { background:var(--field); }
   :root[data-mode="light"] .camera-alert[data-kind=incident] { --tone:var(--wall); }
@@ -148,11 +167,9 @@ OBSERVER_STYLE = (
   }
   :root[data-mode="light"] .wheels .up { color:#944200; }
   :root[data-mode="light"] .wheels .down { color:#1b5b95; }
-  :root[data-mode="light"] .event:not(.active) { color:var(--dim); }
   :root[data-mode="light"] #driver-menu b { background:#15202e; border-radius:4px; }
   :root[data-mode="light"] .legend { background:#121c28; color:#d5e0ed; }
-  /* The same LFS hues on light surfaces, without badges behind driver names.
-     The on-air label is always over video and keeps the original LFS palette. */
+  /* The same LFS hues on light surfaces, without badges behind driver names. */
   .lfs-ink.c0 { --day-ink:#111318; }
   .lfs-ink.c1 { --day-ink:#a31b2c; }
   .lfs-ink.c2 { --day-ink:#006135; }
@@ -161,7 +178,7 @@ OBSERVER_STYLE = (
   .lfs-ink.c5 { --day-ink:#901c8e; }
   .lfs-ink.c6 { --day-ink:#005e6f; }
   .lfs-ink.c7 { --day-ink:#4e5867; }
-  :root[data-mode="light"] .lfs-ink:not(#bc-on-air *,#bc-graphics *) {
+  :root[data-mode="light"] .lfs-ink {
     color:var(--day-ink); text-shadow:none;
   }
 """

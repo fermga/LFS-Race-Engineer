@@ -84,7 +84,7 @@ def test_pit_layer_stays_visible_until_unchecked_even_as_the_only_layer(make_tab
     track = real_snapshot(view_speed_kmh=182.6, view_pit_limiter=False)
     track["standings"][0]["in_pit"] = True  # a rival in the pits
     source.feed(track)
-    assert win.isVisible() and win._build_view() == (False, 0, "80", "", NO_VALUE, None)
+    assert win.isVisible() and win._build_view() == (False, False, "80", "", NO_VALUE, None)
     source.feed(_pit_entry())
     assert win.isVisible() and win._build_view()[4] == "+4.2"
     win.move(80, 120)
@@ -125,7 +125,7 @@ def test_pit_layer_warns_before_entry_only_for_the_observed_cars_confirmed_limit
     for lights in (DL_ABS, None, -1, "8"):
         source.feed(dict(active, view_show_lights=lights))
         assert win.isVisible()
-        assert win._build_view() == (False, 0, "80", "", NO_VALUE, None)
+        assert win._build_view() == (False, False, "80", "", NO_VALUE, None)
 
     source.feed(dict(_pit_entry(), view_show_lights=0))
     assert win.isVisible() and not win._build_view()[0]
@@ -147,7 +147,7 @@ def test_pit_layer_survives_window_flag_changes_and_restart_and_stops_on_shutdow
     assert not win.isVisible()
     again = make_tab()
     assert again._checkboxes["pit_limiter"].isChecked()
-    assert again._widgets["pit_limiter"].isVisible() and again._placement is None
+    assert again._widgets["pit_limiter"].isVisible()
     again._source.feed(_pit_entry())
     assert again._widgets["pit_limiter"].isVisible()
 
@@ -282,45 +282,49 @@ def _flags(*, blue: bool = False, yellow: bool = False) -> dict:
     return real_snapshot(insim_connected=True, traffic={"blue_flag": blue, "yellow_flag": yellow})
 
 
-def test_flags_wait_for_a_live_warning_and_stop_when_unchecked(make_tab):
+def test_the_lamps_stay_on_screen_until_unchecked(make_tab):
+    """They came and went with each flag, and could only be placed on a sample."""
     tab = make_tab()
     box = tab._checkboxes["flags"]
     box.setChecked(True)
     win, source = tab._widgets["flags"], tab._source
-    assert not win.isVisible() and source.has_viewers
+    assert win.isVisible() and win.is_stale and source.has_viewers
     both = _flags(blue=True, yellow=True)
-    source.feed(both)
-    assert win.isVisible() and win._build_view() == (True, True)
-    for clear in (_flags(), dict(both, insim_connected=False), dict(both, capture_ended=True)):
-        source.feed(clear)
-        assert not win.isVisible() and box.isChecked() and source.has_viewers
-        source.feed(both)
-        assert win.isVisible()
+    for snap, lit in (
+        (_flags(), (False, False)),
+        (_flags(blue=True), (True, False)),
+        (both, (True, True)),
+        (dict(both, insim_connected=False), (False, False)),
+        (_flags(yellow=True), (False, True)),
+        (dict(both, capture_ended=True), (False, False)),
+    ):
+        source.feed(snap)
+        assert win.isVisible() and win._build_view() == lit
     box.setChecked(False)
     assert not win.isVisible() and not source.has_viewers
     source.feed(both)
     assert not win.isVisible()
 
 
-@pytest.mark.parametrize("disabled", ["flags", "pit_limiter"])
-def test_flag_and_pit_layers_keep_listening_independently(make_tab, disabled):
+def test_offline_lamps_are_placed_directly_and_restored(make_tab, qapp):
     tab = make_tab()
-    layers = ("flags", "pit_limiter")
-    for mid in layers:
-        tab._checkboxes[mid].setChecked(True)
-    both = _pit_entry()
-    both["traffic"]["yellow_flag"] = True
-    tab._source.feed(both)
-    assert all(tab._widgets[mid].isVisible() for mid in layers)
-    tab._source.feed(_flags())
-    assert not tab._widgets["flags"].isVisible() and tab._widgets["pit_limiter"].isVisible()
-    tab._checkboxes[disabled].setChecked(False)
-    assert tab._source.has_viewers
-    tab._source.feed(both)
-    assert all(tab._widgets[mid].isVisible() == (mid != disabled) for mid in layers)
+    tab.show()
+    qapp.processEvents()
+    tab._checkboxes["flags"].click()
+    qapp.processEvents()
+    win = tab._widgets["flags"]
+    assert win.isVisible() and (win.width(), win.height()) == (180, 84)
+    win.move(80, 100)
+    _drag_corner(win, QPoint(300, 124))
+    expected = win.geometry()
+    assert (expected.width(), expected.height()) == (300, 124)
+    tab.shutdown()
+
+    restored = make_tab()._widgets["flags"]
+    assert restored.isVisible() and restored.geometry() == expected
 
 
-def test_vr_mirror_shows_flags_only_while_active_and_enabled(make_tab, monkeypatch):
+def test_vr_mirror_keeps_the_lamps_in_view_and_sends_each_change(make_tab, monkeypatch):
     overlay = _fake_openvr.install(monkeypatch).overlay
     tab = make_tab()
     box = tab._checkboxes["flags"]
@@ -328,33 +332,16 @@ def test_vr_mirror_shows_flags_only_while_active_and_enabled(make_tab, monkeypat
     tab._vr_enable.setChecked(True)
     mirror = tab._vr_mirror
     mirror._tick()
-    assert not overlay.uploads
-    tab._source.feed(_flags(blue=True))
-    mirror._tick()
     handle, _width, _height = overlay.uploads[-1]
-    tab._source.feed(_flags())
-    mirror._tick()
-    assert overlay.hidden == [handle]
-    tab._source.feed(_flags(yellow=True))
-    mirror._tick()
-    assert overlay.shown[-1] == handle and len(overlay.uploads) == 2
+    for snap in (_flags(), _flags(blue=True), _flags(), _flags(yellow=True)):
+        sent = len(overlay.uploads)
+        tab._source.feed(snap)
+        mirror._tick()
+        assert len(overlay.uploads) == sent + 1 and overlay.uploads[-1][0] == handle
+    assert overlay.shown == [handle] and not overlay.hidden
     box.setChecked(False)
     mirror._tick()
-    assert overlay.hidden == [handle, handle]
-
-
-def test_blue_flag_resizes_from_the_visible_left_corner(make_tab):
-    tab = make_tab()
-    tab._checkboxes["flags"].setChecked(True)
-    tab._source.feed(_flags(blue=True))
-    win = tab._widgets["flags"]
-    assert win.isVisible() and (win.width(), win.height()) == (180, 84)
-    corner = QPoint(win.width() // 2 - 4, win.height() - 4)
-    to = QPoint(120, 110)
-    win.mousePressEvent(_mouse(QEvent.Type.MouseButtonPress, win, corner))
-    win.mouseMoveEvent(_mouse(QEvent.Type.MouseMove, win, to))
-    win.mouseReleaseEvent(_mouse(QEvent.Type.MouseButtonRelease, win, to))
-    assert (win.width(), win.height()) == (240, 110)
+    assert overlay.hidden == [handle]
 
 
 def _mouse(
@@ -382,14 +369,13 @@ def _drag_corner(win, to: QPoint) -> None:
     win.mouseReleaseEvent(_mouse(QEvent.Type.MouseButtonRelease, win, to))
 
 
-def test_offline_pit_layer_moves_directly_and_restores_without_a_sample(make_tab, qapp):
+def test_offline_pit_layer_moves_directly_and_restores(make_tab, qapp):
     tab = make_tab()
     tab.show()
     qapp.processEvents()
     tab._checkboxes["pit_limiter"].click()
     qapp.processEvents()
     win = tab._widgets["pit_limiter"]
-    assert tab._placement is None and not tab._position_btn.isVisible()
     assert win.isVisible() and win.is_stale and not win.is_locked
     tab._pit_limit_kmh.setValue(60)
     tab._opacity_spins["pit_limiter"].setValue(55)
@@ -409,117 +395,9 @@ def test_offline_pit_layer_moves_directly_and_restores_without_a_sample(make_tab
     again = make_tab()
     restored = again._widgets["pit_limiter"]
     assert restored.isVisible() and restored.geometry() == expected
-    assert restored.current_opacity_pct() == 55 and again._placement is None
+    assert restored.current_opacity_pct() == 55
     again._source.feed(real_snapshot(view_speed_kmh=92.0))
     assert restored._build_view()[2:] == ("60", "", NO_VALUE, None)
-
-
-def test_offline_click_places_flags_and_restores_only_the_real_window(make_tab, qapp):
-    mid = "flags"
-    tab = make_tab()
-    tab.show()
-    qapp.processEvents()
-    tab._checkboxes[mid].click()
-    qapp.processEvents()
-    sample, live = tab._placement, tab._widgets[mid]
-    assert sample.isVisible() and not live.isVisible()
-    assert sample.geometry() == live.geometry()
-    assert not sample.is_stale and not sample._source.is_running
-    assert tab._source.is_stale and tab._source.snapshot == {}
-    assert sample._build_view() == (True, True)
-    tab._opacity_spins[mid].setValue(55)
-    assert sample.current_opacity_pct() == live.current_opacity_pct() == 55
-    sample.move(80, 100)
-    _drag_corner(sample, QPoint(300, 124))
-    expected = sample.geometry()
-    assert (expected.width(), expected.height()) == (300, 124)
-    tab._position_btn.click()
-    assert tab._placement is None and not sample.isVisible()
-    assert not live.isVisible() and live.geometry() == expected
-    tab.shutdown()
-
-    again = make_tab()
-    again.show()
-    assert again._checkboxes[mid].isChecked() and again._placement is None
-    restored = again._widgets[mid]
-    assert not restored.isVisible()
-    again._source.feed(_flags(yellow=True))
-    assert restored.isVisible() and restored.geometry() == expected
-    assert restored.current_opacity_pct() == 55
-
-
-def test_positioning_flags_is_independent_of_enabling_and_never_sent_to_vr(make_tab, monkeypatch):
-    mid = "flags"
-    overlay = _fake_openvr.install(monkeypatch).overlay
-    tab = make_tab()
-    tab.show()
-    tab._buttons[mid].click()
-    assert tab._position_btn.isVisible() and tab._placement is None
-    tab._position_btn.click()
-    sample = tab._placement
-    assert sample.isVisible() and not tab._checkboxes[mid].isChecked()
-    assert not tab._source.has_viewers and not tab._source.is_running
-    assert not sample._source.has_viewers
-    tab._vr_enable.setChecked(True)
-    tab._vr_mirror._tick()
-    assert not overlay.uploads
-    original = sample.size()
-    _drag_corner(sample, QPoint(330, 165))
-    tab._reset_buttons[mid].click()
-    assert sample.size() == original
-    tab._deselect_all_btn.click()
-    assert tab._placement is None and not sample.isVisible()
-    assert not tab._checkboxes[mid].isChecked()
-
-
-def test_live_flag_replaces_sample_and_clears_without_bringing_it_back(make_tab):
-    mid = "flags"
-    tab = make_tab()
-    tab.show()
-    tab._checkboxes["gear"].setChecked(True)
-    tab._source.feed(_flags())
-    tab._checkboxes[mid].click()
-    assert tab._placement is None  # no automatic sample on a live feed
-    tab._position_btn.click()
-    sample = tab._placement
-    sample.move(50, 72)
-    tab._source.feed(_flags())
-    assert sample.isVisible()
-    tab._source.feed(_flags(blue=True))
-    live = tab._widgets[mid]
-    assert not tab._position_btn.isEnabled() and not sample.isVisible()
-    assert live.isVisible() and live.geometry() == sample.geometry()
-    assert live._build_view() == (True, False)
-    tab._source.feed(_flags())
-    assert not live.isVisible() and tab._placement is None
-    assert tab._position_btn.isEnabled() and tab._checkboxes[mid].isChecked()
-
-
-def test_placement_ends_on_lock_tab_or_focus_change_and_shutdown(make_tab):
-    tab = make_tab()
-    tab.show()
-    tab._lock.setChecked(True)
-    tab._checkboxes["flags"].click()
-    assert tab._placement is None and not tab._position_btn.isEnabled()
-    tab._lock.setChecked(False)
-    for stop in (
-        lambda: tab._lock.setChecked(True),
-        lambda: tab._buttons["radar"].click(),
-        lambda: tab._application_state_changed(Qt.ApplicationState.ApplicationInactive),
-        tab.hide,
-        tab._fullscreen_compat.toggle,
-        tab._checkboxes["flags"].click,
-        tab.shutdown,
-    ):
-        tab.show()
-        tab._lock.setChecked(False)
-        tab._buttons["flags"].click()
-        tab._position_btn.click()
-        sample = tab._placement
-        assert sample.isVisible()
-        stop()
-        assert tab._placement is None and not sample.isVisible()
-    assert not tab._source.has_viewers
 
 
 def _grid(n: int) -> dict:
@@ -664,7 +542,8 @@ def test_size_given_by_the_user_is_remembered(qapp):
 def test_ticked_modules_and_their_settings_come_back(make_tab):
     tab = make_tab()
     assert not any(cb.isChecked() for cb in tab._checkboxes.values()), "nothing on a first start"
-    for mid in ("radar", "gear", "rpm", "delta", "gmeter"):
+    chosen = {"radar", "gear", "rpm", "rpm_dial", "speed_dial", "delta", "gmeter"}
+    for mid in chosen:
         tab._checkboxes[mid].setChecked(True)
     tab._radar_scale.setValue(45.0)
     tab._red_m.setValue(3.0)
@@ -672,13 +551,14 @@ def test_ticked_modules_and_their_settings_come_back(make_tab):
     tab._white_m.setValue(20.0)
     tab._delta_scale.setValue(1500)
     tab._rpm_redline.setValue(9500)
+    tab._speed_scale.setValue(250)
     tab._g_full_scale.setValue(1.5)
     tab._opacity_spins["gear"].setValue(60)
     tab.shutdown()  # Studio closes: the modules close, nothing is unticked
 
     again = make_tab()
     ticked = {mid for mid, cb in again._checkboxes.items() if cb.isChecked()}
-    assert ticked == {"radar", "gear", "rpm", "delta", "gmeter"}
+    assert ticked == chosen
     for mid in ticked:
         assert again._widgets[mid].isVisible()
     assert again._widgets["speed"] is None
@@ -691,6 +571,7 @@ def test_ticked_modules_and_their_settings_come_back(make_tab):
     )
     assert again._delta_scale.value() == 1500
     assert again._rpm_redline.value() == 9500
+    assert again._speed_scale.value() == 250
     assert again._g_full_scale.value() == 1.5
     assert again._opacity_spins["gear"].value() == 60
 
@@ -699,9 +580,16 @@ def test_ticked_modules_and_their_settings_come_back(make_tab):
     assert radar._radar_scale_m == 45.0
     assert (radar._red_m, radar._yellow_m, radar._white_m) == (3.0, 8.0, 20.0)
     assert again._widgets["delta"]._full_scale == 1500
-    assert again._widgets["rpm"]._redline == 9500
+    assert again._widgets["rpm"]._redline == again._widgets["rpm_dial"]._redline == 9500
+    assert again._widgets["speed_dial"]._full_scale_kmh == 250
     assert again._widgets["gmeter"]._full_scale_g == 1.5
     assert again._widgets["gear"].current_opacity_pct() == 60
+
+    # The two layers with a red line share it, and take a new one while on screen.
+    again._rpm_redline.setValue(7000)
+    assert again._widgets["rpm"]._redline == again._widgets["rpm_dial"]._redline == 7000
+    again._speed_scale.setValue(350)
+    assert again._widgets["speed_dial"]._full_scale_kmh == 350
 
 
 @pytest.mark.parametrize("select_all", [True, False])
@@ -721,9 +609,9 @@ def test_bulk_layer_change_preserves_one_selection_across_restarts(make_tab, sel
     assert not first.isEnabled() and second.isEnabled()
     assert tab._checked_layers() == (set(tab._checkboxes) if select_all else set())
     assert not tab.spectator_camera.isChecked() and not tab._vr_enable.isChecked()
-    assert tab._selected == "radar" and tab._placement is None
-    assert not tab._widgets["flags"].isVisible()
-    assert tab._widgets["pit_limiter"].isVisible() == select_all
+    assert tab._selected == "radar"
+    for mid in original:
+        assert tab._widgets[mid].isVisible() == select_all
     second.click()
     assert not second.isEnabled() and first.isEnabled()
     tab.shutdown()
@@ -737,7 +625,7 @@ def test_bulk_layer_change_preserves_one_selection_across_restarts(make_tab, sel
     assert gear.isVisible() and (gear.x(), gear.y()) == (410, 340)
     assert gear.current_opacity_pct() == 0
     assert again._widgets["pit_limiter"].isVisible()
-    assert not again._widgets["flags"].isVisible()
+    assert again._widgets["flags"].isVisible()
 
 
 def test_restore_empty_selection_and_replace_it_after_manual_changes(make_tab):
@@ -1012,8 +900,8 @@ def test_preview_is_separate_from_visibility_and_capture(make_tab, qapp):
         assert tab._checkboxes[mid].accessibleName() == tr("Show {layer}").format(layer=tr(label))
         assert not tab._preview._image.isNull()
         assert tab._legend.isVisible() == (mid == "grip")
-        for key, box in tab._specific.items():
-            assert box.isVisible() == (mid == key)
+        for box in tab._specific.values():
+            assert box.isVisible() == (box is tab._specific.get(mid))
         for key, reset in tab._reset_buttons.items():
             assert reset.isVisible() == (mid == key)
     tab._display_btn.click()
@@ -1045,6 +933,36 @@ def test_preview_tracks_settings_without_turning_on_a_layer(make_tab, qapp):
     assert tab._widgets["radar"] is None
     tab._deselect_all_btn.click()
     assert tab._selected == "radar" and not tab._source.has_viewers
+
+
+def test_the_theoretical_line_of_the_map_is_a_choice_of_its_layer(make_tab, qapp):
+    tab = make_tab()
+    tab.show()
+    tab._buttons["track_map"].click()
+    qapp.processEvents()
+    box = tab._specific["track_map"]
+    assert box.isVisible() and box.title() == tr("Track map")
+    assert tab._map_line.text() == tr("Theoretical line") and not tab._map_line.isChecked()
+    assert tab._map_line.toolTip()
+    before = tab._preview._image
+    tab._map_line.click()
+    # The sample shows it at once, with no layer on the screen.
+    assert tab._preview._image != before and not any(tab._widgets.values())
+    assert settings().value("overlay/track_map/theoretical_line") in (True, "true")
+
+    tab._checkboxes["track_map"].click()
+    live = tab._widgets["track_map"]
+    assert live._guide
+    # The layer on the screen follows the box, and so does its sample.
+    with_line = tab._preview._image
+    tab._map_line.click()
+    assert not live._guide and tab._preview._image != with_line
+    tab._map_line.click()
+    assert live._guide and tab._preview._image == with_line
+    again = make_tab()
+    assert again._map_line.isChecked()
+    tab._buttons["radar"].click()
+    assert not box.isVisible()
 
 
 @pytest.mark.parametrize("enabled", [False, True])

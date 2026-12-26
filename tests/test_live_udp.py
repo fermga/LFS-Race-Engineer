@@ -834,6 +834,51 @@ async def test_every_datagram_is_forwarded_byte_for_byte_and_the_capture_goes_on
         dashboard.close()
 
 
+@pytest.mark.parametrize("first", ["the capture", "the other program"])
+async def test_a_program_on_the_same_port_hears_a_copy_on_another_loopback_address(first):
+    """LFS sends to 127.0.0.1 and Crew Chief gets its copy on 127.0.0.2: no port changes.
+
+    On Windows it listens on every address, as Crew Chief does, next to a
+    capture that keeps 127.0.0.1 for itself. It can be opened before or after.
+    """
+    port = _closed_port()
+
+    def listen() -> socket.socket:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.bind(("0.0.0.0" if sys.platform == "win32" else "127.0.0.2", port))
+        sock.setblocking(False)
+        return sock
+
+    crew_chief = None if first == "the capture" else listen()
+    try:
+        async with LiveTelemetry(
+            outsim_port=port, outgauge_port=0, forward_outsim=[("127.0.0.2", port)]
+        ) as live:
+            crew_chief = crew_chief or listen()
+            outsim = [outsim_pack2(1000), outsim_pack2(1010)]
+            send_udp(port, *outsim)
+            send_udp(live.outgauge_port, outgauge_pack(1000), outgauge_pack(1010))
+            assert await _received(crew_chief, 2) == outsim
+            samples = live.samples()
+            got = [(await asyncio.wait_for(anext(samples), 5.0)).time_ms for _ in range(2)]
+            assert got == [1000, 1010]
+            # Each one went out once: the copies do not come back to the capture.
+            assert live.forwarded_datagrams["OutSim"] == 2
+    finally:
+        if crew_chief is not None:
+            crew_chief.close()
+
+
+async def test_a_capture_on_every_address_hears_the_whole_loopback():
+    """With LFS on another PC, a copy to any loopback address would come back."""
+    own = _closed_port()
+    live = LiveTelemetry(
+        bind_host="0.0.0.0", outsim_port=own, outgauge_port=0, forward_outsim=[("127.0.0.2", own)]
+    )
+    with pytest.raises(ValueError, match=rf"cannot forward OutSim to 127\.0\.0\.2:{own}"):
+        await live.start()
+
+
 async def test_forwarding_does_not_wait_for_insim_and_what_came_before_is_not_recorded():
     """The other program must not go without telemetry while this one shakes hands."""
     other = _listening()

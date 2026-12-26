@@ -71,7 +71,7 @@ class LapDrawer(QFrame):
         header = QHBoxLayout()
         header.setContentsMargins(6, 2, 6, 0)
         title = QLabel(tr("Captures"), self)
-        theme.set_style(title, "font-weight: 600; color: @hit; font-size: 10pt;")
+        theme.set_style(title, "font-weight: 600; color: @ink; font-size: 10pt;")
         header.addWidget(title, 1)
         self._pin = QPushButton(tr("Pin"), self)
         self._pin.setToolTip(tr("Keep the list on the left"))

@@ -158,7 +158,11 @@ def create_app(argv: Sequence[str] | None = None) -> QApplication:
     # seconds per call in a process that had built many windows (a test
     # run), for no change.
     if not app.property(_THEMED):
+        # Imported here: the package of the widgets imports half of Studio.
+        from .widgets._type import register_typefaces
+
         app.setStyle("Fusion")
+        register_typefaces()
         apply_dark_palette(app)
         configure_pyqtgraph()
         app.setProperty(_THEMED, True)

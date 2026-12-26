@@ -18,6 +18,7 @@ from __future__ import annotations
 import sys
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -26,6 +27,7 @@ pytest.importorskip("PySide6")
 
 from PySide6.QtWidgets import QDialog, QLabel
 
+from lfs_telemetry.app import crew_chief
 from lfs_telemetry.app.capture_runner import CaptureProgress
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
@@ -66,6 +68,10 @@ def qapp():
     return create_app([sys.argv[0]])
 
 
+#: Where the laps of the capture of the tests go, in the workspace.
+STINT = str(Path("BL1", "XFG", "2026-12-26 10-15-30"))
+
+
 class FakeRunner:
     """What the bar needs of a CaptureRunner, driven by the test."""
 
@@ -92,8 +98,8 @@ class FakeRunner:
         self.log, self.log_total = [], 0  # the log of a capture starts empty
         self.is_running = True
         self.exit_code = None
-        self.output = str(Path(options["workspace"]) / "stint_1" / "stint_1.csv")
-        return "Started: stint_1.csv"
+        self.output = str(Path(options["workspace"]) / STINT)
+        return "Started: stint_1"
 
     def stop(self) -> str:
         self.stops += 1
@@ -110,6 +116,9 @@ class FakeRunner:
             "output": self.output,
             "live_file": "",
         }
+
+    def note(self, line: str) -> None:
+        self.say(line)
 
     # -- what the capture process would do --------------------------------
 
@@ -240,7 +249,7 @@ def test_the_led_does_not_depend_on_what_is_left_of_the_log(bar):
 
     assert _led(bar) == "red"
     assert bar._status.text() == tr("\u25cf Recording \u2192 {file}{state}").format(
-        file="stint_1.csv", state=""
+        file=STINT, state=""
     )
     assert bar.log.toPlainText().splitlines()[-1] == "[capture] 199800 samples"
 
@@ -387,7 +396,7 @@ def test_stopping_shows_until_the_capture_has_ended(bar):
     bar.fake.end(0)
     bar._poll()
     assert bar._status.text() == tr("\u25a0 Finished (code={code}) \u2192 {file}").format(
-        code=0, file="stint_1.csv"
+        code=0, file=STINT
     )
     assert bar._button.isEnabled() and bar._button.text() == tr("\u25cf CAPTURE")
 
@@ -401,18 +410,33 @@ def test_the_states_of_a_capture_that_goes_well(bar):
     bar.fake.event("insim_connected")
     bar._poll()
     assert bar._status.text() == recording.format(
-        file="stint_1.csv", state=tr(" \u2014 waiting for car to move")
+        file=STINT, state=tr(" \u2014 waiting for car to move")
     )
 
     bar.fake.event("armed", speed_ms=4.2)
     bar._poll()
-    assert bar._status.text() == recording.format(file="stint_1.csv", state="")
+    assert bar._status.text() == recording.format(file=STINT, state="")
 
     bar.fake.event("insim_lost")
     bar._poll()
     assert bar._status.text() == recording.format(
-        file="stint_1.csv", state=tr(" \u2014 connection to LFS lost, reconnecting")
+        file=STINT, state=tr(" \u2014 connection to LFS lost, reconnecting")
     )
+
+
+def test_the_status_names_the_folder_of_the_laps_from_the_workspace_on(bar, tmp_path):
+    recording = tr("\u25cf Recording \u2192 {file}{state}")
+    _start(bar, "insim_connected", "armed")
+    bar.fake.output = str(tmp_path)  # no lap has ended yet
+    bar._poll()
+    assert bar._status.text() == recording.format(file=tmp_path.name, state="")
+    bar.fake.output = str(tmp_path / STINT)
+    bar._poll()
+    assert bar._status.text() == recording.format(file=STINT, state="")
+    # Another workspace is opened while the capture goes on in the first one.
+    bar.signals.workspace_changed.emit(tmp_path / "another")
+    bar._poll()
+    assert bar._status.text() == recording.format(file=Path(STINT).name, state="")
 
 
 def test_overlay_only_does_not_claim_to_record(bar):
@@ -677,6 +701,79 @@ def test_a_capture_starts_with_the_stored_settings(bar, tmp_path):
     # Everything driven is kept, and only Stop ends the capture.
     assert options["per_lap"] is True and options["include_out_lap"] is True
     assert (options["seconds"], options["laps"], options["warmup_laps"]) == (0.0, 0, 0)
+
+
+@pytest.fixture
+def helpers(monkeypatch):
+    """The helper processes that were asked to open Crew Chief."""
+    made: list[SimpleNamespace] = []
+
+    def launch(*, preferred: str) -> SimpleNamespace:
+        made.append(SimpleNamespace(code=None, preferred=preferred, poll=lambda: made[-1].code))
+        return made[-1]
+
+    monkeypatch.setattr(crew_chief, "launch", launch)
+    return made
+
+
+@pytest.mark.parametrize(
+    ("code", "said"),
+    [
+        (crew_chief.Result.OPENED, "opened with LFS chosen"),
+        (crew_chief.Result.ALREADY_OPEN, "already open"),
+        (crew_chief.Result.MISSING, "not found on this PC"),
+        (crew_chief.Result.FAILED, "could not be opened"),
+        (1, "could not be opened (code=1)"),
+    ],
+)
+def test_a_capture_shared_with_crew_chief_opens_it_and_says_how_it_went(bar, helpers, code, said):
+    bar.apply_settings(replace(bar.settings, share_crew_chief=True, crew_chief_exe="chosen"))
+    assert not helpers, "ticking the box opens nothing"
+    _start(bar)
+    assert len(helpers) == 1 and bar.fake.running and helpers[0].preferred == "chosen"
+    assert bar.fake.started[-1]["forward_outsim"] == ["127.0.0.2:30000"]
+    bar._poll()
+    assert not bar.fake.log, "nothing to say yet"
+
+    helpers[0].code = int(code)
+    bar._poll()
+    bar._poll()
+    assert len(bar.fake.log) == 1 and said in bar.fake.log[0]
+
+
+def test_crew_chief_is_opened_once_and_never_without_a_capture_or_the_box(bar, helpers):
+    _start(bar)
+    assert not helpers, "the box is not ticked"
+    bar.fake.end()
+    bar._poll()
+
+    bar.apply_settings(replace(bar.settings, share_crew_chief=True))
+    bar.fake.start_error = OSError("no Python")
+    _press(bar)
+    assert not helpers, "there is no capture to share"
+    bar.fake.start_error = None
+
+    _start(bar)
+    _press(bar)  # Stop
+    bar.fake.end()
+    bar._poll()
+    _start(bar)
+    assert len(helpers) == 1, "the first helper is still looking"
+    helpers[0].code = 0
+    bar.fake.end()
+    bar._poll()
+    _start(bar)
+    assert len(helpers) == 2, "a new capture looks again"
+
+
+def test_a_helper_that_cannot_start_leaves_the_capture_running(bar, monkeypatch):
+    def broken(**_asked):
+        raise OSError("blocked")
+
+    monkeypatch.setattr(crew_chief, "launch", broken)
+    bar.apply_settings(replace(bar.settings, share_crew_chief=True))
+    _start(bar)
+    assert bar.fake.running and "could not be opened: blocked" in bar.fake.log[0]
 
 
 def test_a_new_bar_reads_what_the_last_one_stored(qapp, bar, tmp_path):

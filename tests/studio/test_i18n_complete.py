@@ -60,7 +60,7 @@ _DYNAMIC_TR = {
     ("widgets/live_tab.py", "tr(_DESCRIPTIONS[mid])"): "_DESCRIPTIONS, tr_noop",
     ("widgets/live_modules/_base.py", "tr(self.LABEL)"): "LABEL of each module, tr_noop",
     ("widgets/live_modules/gaps.py", "tr(self.LABEL)"): "LABEL of each module, tr_noop",
-    ("widgets/live_modules/simple.py", "tr(self.LABEL)"): "Fuel range label marked with tr_noop",
+    ("widgets/live_modules/track_traffic.py", "tr(_NOTES[found.note])"): "_NOTES, tr_noop",
     ("widgets/live_modules/session.py", "tr(_MODE_LABELS.get(mode, 'PRACTICE'))"): (
         "_MODE_LABELS, tr_noop"
     ),
@@ -79,6 +79,8 @@ _DYNAMIC_TR = {
     ),
     ("widgets/question_page.py", "tr(section.how)"): "Section.how in question_pages.py, tr_noop",
     ("widgets/corner_table.py", "tr(text)"): "_HEADERS of corner_table.py, tr_noop",
+    ("widgets/crew_chief_tab.py", "tr(label)"): "_START, _TELLS and _UNITS, tr_noop",
+    ("widgets/crew_chief_tab.py", "tr(text)"): "_OFTEN, tr_noop",
     ("widgets/personalization.py", "tr(name)"): "Skin names in skins.SKIN_NAMES, tr_noop",
 }
 
@@ -211,6 +213,7 @@ _NOT_TRANSLATED = {
     "Description": "keyword of a PNG text chunk (studio/export.py), read by programs",
     "Software": "keyword of a PNG text chunk (studio/export.py), read by programs",
     "CESAV": "community name used as a Studio skin label in all languages",
+    "Crew Chief (CrewChiefV4.exe)": "filter of a file dialog: the names of a program and its file",
     "Oxanium": "font family",
     "Segoe UI": "font family",
     "openvr package not installed": (
@@ -831,7 +834,6 @@ _SAME_IN_SPANISH = {
     "SimHub",
     "Horizontal",
     "Vertical",
-    "Vintage",  # broadcast style
     "pp",  # percentage points
     "total",
 }

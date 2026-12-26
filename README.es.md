@@ -33,7 +33,7 @@ manual en el idioma activo. **F1** abre la guía de canales con las unidades
 y las indicaciones para interpretar cada señal.
 
 En [Personalización](src/lfs_telemetry/data/docs/MANUAL.es.md#143-personalización)
-puedes elegir entre doce skins para Studio, alternar entre el modo claro
+puedes elegir entre trece skins para Studio, alternar entre el modo claro
 y el oscuro o sustituir el logotipo de Live for Speed de la barra de
 menús por tu propia imagen.
 El Observador refleja los cambios de skin y modo sin recargar la página.
@@ -75,7 +75,7 @@ segundo.
 | Área | Uso |
 | --- | --- |
 | **Análisis** | Abre cualquiera de las nueve pestañas de la tabla siguiente. Al volver desde otra área se recupera la última que utilizaste. |
-| **Overlay** | Elige entre 17 ventanas independientes de tiempos, coche y carrera. Previsualiza cada módulo, colócalo sobre LFS o duplícalo en SteamVR. |
+| **Overlay** | Elige entre 19 ventanas independientes de tiempos, coche y carrera. Previsualiza cada módulo, colócalo sobre LFS o duplícalo en SteamVR. |
 | **Observador** | Sigue los tiempos como espectador o comparte tu telemetría con un ingeniero de carrera. Usa un enlace privado por Internet para dos navegadores como máximo o una red local de confianza. Cada navegador empieza en modo de solo lectura. |
 | **Canales de telemetría** | Examina señales concretas. Hay dos vistas integradas. *Vista inicial* agrupa Pedales, Contacto, Cargas, Dirección, Fuerzas y Transmisión. *Vista en blanco* empieza con una gráfica vacía. |
 
@@ -186,7 +186,8 @@ python -m lfs_telemetry capture --help
 
 `lfs-race-engineer` acepta la ruta de una carpeta de trabajo o de un
 archivo de captura. Sin argumentos, Studio abre la última carpeta que
-usaste. Al principio utiliza `Documents\LFS Race Engineer`.
+usaste. Al principio utiliza la que elegiste en el instalador o, si no,
+`Documents\LFS Race Engineer`.
 
 ## Configurar LFS
 
@@ -273,13 +274,16 @@ y pulsa **DETENER**. Si solo quieres ver datos en directo, marca
 - **Cambio de puertos.** Si cambias un puerto UDP, cierra LFS y repite la
   configuración con los puertos nuevos. Si cambias el de InSim, usa el
   nuevo comando del chat o inicia LFS con InSim desde Studio.
-- **Otros programas.** Asigna puertos UDP propios a la captura. Usa
-  *Ajustes de captura… → Compartir con otros programas* para Crew Chief,
-  SimHub u otros destinos. Por ejemplo, si LFS envía OutSim al puerto
-  30002, puedes reenviarlo al 30000 con `--outsim-port 30002
-  --forward-outsim 30000`. Repite la opción de reenvío si necesitas varios
-  destinos. `--forward-outgauge` funciona igual. El reenvío solo
-  funciona durante una captura.
+- **Otros programas.** *Ajustes de captura… → Compartir con otros
+  programas* reenvía la telemetría a Crew Chief, SimHub u otros
+  destinos. Studio también abre Crew Chief con LFS elegido al empezar
+  una captura, y en la pestaña *Crew Chief* eliges qué te dice. Con LFS
+  en el mismo PC no hace falta cambiar puertos. Si un programa necesita
+  el puerto de la captura, asigna otro a la captura. Por ejemplo, si LFS
+  envía OutSim al puerto 30002, puedes reenviarlo al 30000 con
+  `--outsim-port 30002 --forward-outsim 30000`. Repite la opción de
+  reenvío si necesitas varios destinos. `--forward-outgauge` funciona
+  igual. El reenvío solo funciona durante una captura.
 - **Dos ordenadores.** Los valores iniciales usan `127.0.0.1`. En el
   `cfg.txt` del equipo con LFS, cambia `OutSim IP` y `OutGauge IP` a la
   dirección del equipo que va a capturar. En Studio indica la dirección
@@ -345,7 +349,7 @@ los tiempos directamente por InSim.
 Para dirigir la cámara, entra como espectador en una sesión en directo
 o abre una repetición multijugador (`.mpr`) en LFS en este equipo.
 Activa InSim local, detén la captura si la hay y marca
-[Cámara de espectador](src/lfs_telemetry/data/docs/MANUAL.es.md#109-cámara-de-espectador)
+[Realización](src/lfs_telemetry/data/docs/MANUAL.es.md#109-realización)
 en *Overlay*. Este panel de escritorio funciona sin navegador y empieza
 en *TV* por defecto. Puedes elegir
 entre *TV*, *Cabina*, *Persecución* y *Aérea* en cualquier momento.
@@ -354,8 +358,8 @@ Studio conserva la vista que elijas al cambiar de piloto.
 Elige un piloto, pulsa *Líder* o usa *Ver* junto a un aviso. Los avisos siguen
 el orden de la clasificación. *En cámara* marca al piloto confirmado
 por LFS. Con ↑ y ↓ pasas al piloto de delante o de detrás en la
-clasificación sin cambiar de vista. *Auto* se activa al abrir el panel
-de cámara de espectador o compartir su vídeo desde Studio. En carrera
+clasificación sin cambiar de vista. *Auto* se activa al abrir este panel
+o compartir el vídeo de espectador desde Studio. En carrera
 da preferencia a los incidentes y las luchas. Si eliges piloto o vista
 a mano o pausas la repetición, pulsa *Auto* para reanudarlo. Abrir
 solo los tiempos deja la cámara como estaba.
@@ -377,17 +381,16 @@ para volver a las capas anteriores, incluso si reinicias Studio. Con la
 *Opacidad del fondo* al 0 % verás las cifras y los símbolos sin el fondo
 del panel.
 
-Desbloquea el overlay y arrastra *Limitador de boxes* directamente, como
-los demás paneles fijos. Solo *Banderas* usa una muestra para colocar la
-ventana. Selecciona *Banderas* y pulsa *Colocar en pantalla*. Arrastra la
-muestra y pulsa *Terminar de colocar*. Deja marcada la casilla de la capa
-para recibir los avisos en pista.
+Puedes colocar cualquier ventana antes de iniciar la captura. Hasta que
+lleguen datos se ve atenuada y muestra *SIN DATOS*. Las ventanas usan letras
+dibujadas para esta aplicación al estilo de las que muestra LFS mientras
+conduces.
 
 | Grupo | Guía para el piloto |
 | --- | --- |
 | Tiempos | *Barra de delta* y *Delta de velocidad* comparan tu paso por ese punto con tu mejor vuelta de la sesión en directo. *Información de sesión* alterna entre un resumen compacto y la clasificación. *Diferencia delante* y *Diferencia detrás* se refieren a los coches contiguos en la clasificación. |
-| Coche | Consulta marcha, RPM, velocidad, porcentaje y vueltas estimadas de combustible, agarre y aceleración. *Agarre* indica qué parte de la zona de contacto de cada neumático conserva adherencia. Los pilotos laterales indican bloqueo, patinaje y deslizamiento lateral. Pueden encenderse varios a la vez. |
-| Carrera | *Radar* cubre los 360° alrededor del coche. *Tráfico en pista* y *Mapa del circuito* ayudan a buscar un hueco. *Banderas* aparece si hay una bandera azul o amarilla activa. *Limitador de boxes* se mantiene visible mientras esté marcada la casilla. En pista, con el limitador apagado, solo muestra *LIMITADOR APAGADO* y el límite de velocidad de boxes. En la calle de boxes o con el limitador activo añade tu velocidad, la diferencia y un aviso si vas demasiado rápido. |
+| Coche | Consulta marcha, RPM, velocidad, porcentaje y vueltas estimadas de combustible, agarre y aceleración. *Luces de cambio* es una fila de luces que se encienden con las revoluciones, y las dos del final parpadean cuando toca subir de marcha. Puedes ver las RPM y la velocidad en cifras, en las esferas *Cuentarrevoluciones* y *Velocímetro*, o de las dos formas. *Agarre* muestra los cuatro neumáticos desde arriba. Cada uno se vacía según se adhiere menos parte de su huella y se enciende entero con una señal cuando se bloquea, patina o desliza. |
+| Carrera | *Radar* cubre los 360° alrededor del coche. *Tráfico en pista* y *Mapa del circuito* ayudan a buscar un hueco. *Banderas* tiene dos luces piloto que se encienden con las banderas azules y amarillas. *Limitador de boxes* se mantiene visible mientras esté marcada la casilla. Su piloto naranja se enciende con el limitador activo. En pista, con el limitador apagado, solo muestra *LIMITADOR APAGADO* y el límite de velocidad de boxes. En la calle de boxes o con el limitador activo añade tu velocidad, la diferencia y un aviso si vas demasiado rápido. |
 
 ### Mapa y tráfico en pista
 
@@ -429,17 +432,19 @@ el juego si quieres dejar `cfg.txt` intacto.
 | Modo | Para qué sirve | Qué necesitas |
 | --- | --- | --- |
 | [Espectador](src/lfs_telemetry/data/docs/MANUAL.es.md#espectador) | Tiempos públicos, clasificación y mapa en directo o en repeticiones multijugador. También puedes usarlo mientras pilotas. | Basta con InSim. Para controlar la cámara como espectador, deja la captura parada. |
-| [Ingeniero de carrera](src/lfs_telemetry/data/docs/MANUAL.es.md#ingeniero-de-carrera) | Telemetría de tu coche en directo, neumáticos, mandos, radar, combustible y estrategia. | Inicia la captura en el PC del piloto. También sirve el modo de solo overlay. Elige este modo cuando Studio identifique al piloto local en pista. |
+| [Ingeniero de carrera](src/lfs_telemetry/data/docs/MANUAL.es.md#ingeniero-de-carrera) | Telemetría de tu coche en directo, con agarre, mandos, radar, tráfico en pista, los pilotos que sigues, combustible y estrategia. | Inicia la captura en el PC del piloto. También sirve el modo de solo overlay. Elige este modo cuando Studio identifique al piloto local en pista. |
 
 #### Elegir a quién seguir
 
 - **Localizar un coche.** Pulsa una fila o una flecha para destacar al
-  piloto en la clasificación y en el mapa. Esc quita la marca.
-- **Comparar pilotos.** Asigna hasta cuatro pilotos, de A a D, en
-  [Seguimiento](src/lfs_telemetry/data/docs/MANUAL.es.md#125-seguimiento). En la ficha A, `Δ B` significa A menos B.
-  Una diferencia positiva en un sector indica que A tardó más. Los tiempos
+  piloto en la clasificación y en el mapa. Otro clic o Esc quita la marca.
+- **Seguir a cuatro pilotos.** Haz clic derecho sobre un piloto, o mantén
+  el dedo sobre él en una pantalla táctil, y elige una letra de la A a la D.
+  Su [ficha](src/lfs_telemetry/data/docs/MANUAL.es.md#125-seguimiento), debajo de la clasificación, muestra
+  diferencias, vueltas y sectores. Los tiempos
   atenuados corresponden a la vuelta anterior. Consulta las
   [referencias de cada sesión](src/lfs_telemetry/data/docs/MANUAL.es.md#124-comparar-sectores-en-directo).
+  En *Ingeniero de carrera* esas fichas aparecen también junto a la telemetría.
 - **Seguir un coche en el mapa.** Elige *Seguir en el mapa* para verlo
   de cerca o *Mapa global* para ver todo el circuito. Ajusta el zoom con
   + y −, con la rueda o con dos dedos. Restablecer el zoom conserva
@@ -449,13 +454,15 @@ el juego si quieres dejar `cfg.txt` intacto.
   y otros sucesos recientes.
 - **Cambiar la imagen compartida.** En *Espectador*, detén la captura.
   Si estás como espectador en LFS o ves una repetición multijugador,
-  usa *Cámara de LFS* para elegir piloto y vista. Todos ven la misma
-  imagen. El mapa y las fichas mantienen sus selecciones. El ingeniero
-  ve la ventana del piloto y no puede mover la cámara.
+  usa *Realización* en Studio o en la página de este PC para elegir piloto
+  y vista. Todos ven la misma imagen. El mapa y las fichas mantienen sus
+  selecciones. El ingeniero ve la ventana del piloto y no puede mover la
+  cámara.
 
 #### Conectar otro dispositivo
 
-Para ver los tiempos en el PC del juego basta con *Abrir en el navegador*.
+En el PC del juego basta con *Abrir en el navegador*. Si el acceso por red
+local está desmarcado, el vídeo compartido se conecta solo.
 Para otro dispositivo, elige una de estas opciones. **El código se introduce
 en un sitio distinto según la conexión.**
 
@@ -499,11 +506,12 @@ telemetría pueden seguir funcionando.
 El enlace normal empieza en modo de solo lectura. Da permiso únicamente
 a personas de confianza.
 
-- **[Cámara de espectador](src/lfs_telemetry/data/docs/MANUAL.es.md#compartir-el-control-de-la-cámara).** Marca
-  *Permitir control de cámara* para el control local o autoriza en Studio
-  a un invitado por Internet. Este puede elegir piloto y cámara. El modo
-  automático, los controles de repetición, los paneles de LFS y la descarga
-  de skins quedan fuera de ese permiso.
+- **[Realización](src/lfs_telemetry/data/docs/MANUAL.es.md#compartir-el-control-de-la-cámara).** En el PC del juego,
+  *Abrir en el navegador* trae la página con estos mandos listos. Un operador
+  de tu red necesita *Copiar enlace de control*. Un invitado por Internet
+  también puede elegir piloto y cámara, y puedes marcar ese permiso antes de
+  crear el enlace. El modo automático, los controles de repetición, los
+  paneles de LFS y la descarga de skins quedan fuera.
 - **[Próxima parada](src/lfs_telemetry/data/docs/MANUAL.es.md#próxima-parada-f12).** El piloto puede autorizar al
   ingeniero a configurar combustible, neumáticos, reparaciones y otras
   opciones de F12. El ingeniero revisa y confirma cada orden. El piloto
@@ -543,7 +551,7 @@ puedes elegir el rótulo del piloto y los avisos temporales.
 | Indicador verde sin muestras | El verde confirma InSim. Revisa la cámara, los dos puertos UDP y `OutSim Opts 1ff`, y circula a más de 3 m/s. Cierra otros programas que usen el mismo puerto o configura el reenvío. |
 | Faltan datos de ruedas o la comparación por distancia | Revisa `OutSim Opts 1ff` en LFS y el formato de paquete que espera la captura. El paquete básico de 64 bytes carece de datos por rueda, mandos del piloto, par de dirección y distancia de vuelta. Usa el eje de tiempo con archivos sin distancia. |
 | Faltan vueltas | Comprueba la carpeta de trabajo y el filtro de búsqueda. Actualiza con **F5**. Confirma que el modo de solo overlay estaba desactivado al grabar. Una gráfica exportada es un informe independiente de la captura. |
-| La vista en directo está vacía | Inicia la captura, comprueba que el coche esté en movimiento y consulta el registro de captura. Prueba el overlay con *Marcha* y *Velocidad*. *Banderas* solo aparece si LFS muestra una bandera azul o amarilla. |
+| La vista en directo está vacía | Inicia la captura, comprueba que el coche esté en movimiento y consulta el registro de captura. Prueba el overlay con *Marcha* y *Velocidad*. Las luces de *Banderas* solo se encienden si LFS muestra una bandera azul o amarilla. |
 | Faltan tiempos o diferencias en el Observador | Comprueba qué [referencia usa la sesión](src/lfs_telemetry/data/docs/MANUAL.es.md#124-comparar-sectores-en-directo). Tras un relevo o un paso por boxes, la media de ritmo requiere tres vueltas cronometradas consecutivas. |
 | Cambia la posición de los paneles al actualizar | En el primer arranque con la distribución anterior, que dividía la columna del mapa, Studio conserva el tamaño y la posición de la ventana y la visibilidad del registro de captura. Abre el mapa a la derecha. *Ver → Restablecer disposición* recupera la distribución inicial de esta versión. |
 | Studio se cierra de forma inesperada | Consulta *Ayuda → Acerca de* si puedes abrir la ventana. Revisa `logs\studio.log` y, si ha fallado una biblioteca nativa, `logs\studio-crash.log` en la [carpeta de datos](#dónde-se-guardan-los-datos). Anota la compilación y la última acción. Oculta los datos privados antes de compartir un extracto. |
@@ -589,7 +597,7 @@ de LFS.
 
 | Objetivo de la captura | Opciones que puedes combinar |
 | --- | --- |
-| Generar los mismos archivos de vuelta que Studio | Usa `--per-lap --include-out-lap` para conservar las dos vueltas parciales, incluido el tramo hasta el primer cruce de meta. Esto también hace que se espere a que el coche se mueva. Studio añade además `--no-aggregate` para no escribir el archivo de sesión. |
+| Generar los mismos archivos de vuelta que Studio | Usa `--per-lap --include-out-lap` para conservar las dos vueltas parciales, incluido el tramo hasta el primer cruce de meta. Esto también hace que se espere a que el coche se mueva. Studio añade además `--no-aggregate` para no escribir el archivo de sesión y `--lap-folders` para que cada vuelta vaya a la [carpeta de su circuito, su coche y su tanda](#dónde-se-guardan-los-datos). |
 | Empezar en meta | Usa `--trim-out-lap` o descarta además las N primeras vueltas completas con `--warmup-laps N`. Ambas opciones requieren `--per-lap` o `--laps` y son incompatibles con `--include-out-lap`. |
 | Esperar al piloto | `--wait-on-track` espera a que el coche supere 3 m/s. Si usas `--seconds`, el límite de tiempo empieza a contar en ese momento. `--laps` cuenta vueltas completas entre dos cruces de meta. |
 | Alimentar una pantalla en directo | `--live-file PATH` actualiza un archivo JSON. Añade `--no-csv` para desactivar la grabación y omite las opciones anteriores relacionadas con los archivos. Sigue siendo obligatorio indicar la ruta de salida como argumento posicional. |
@@ -614,6 +622,7 @@ de LFS.
 | `--trim-out-lap` | desactivado | Empieza a grabar al cruzar la meta por primera vez y omite el tramo anterior. Requiere `--laps` o `--per-lap`. |
 | `--per-lap` | desactivado | Guarda también un CSV por vuelta junto al de la sesión. El nombre incluye fecha, hora, coche y circuito, por ejemplo `stint_20260514-153012_FBM_BL1_lap01.csv`. La distancia de OutSim marca los cruces de meta. Con `--insim-host` se añade el tiempo comunicado por LFS. |
 | `--lap-stem NAME` | — | Con `--per-lap`, usa este prefijo en los archivos de vuelta en lugar del nombre base de la sesión. |
+| `--lap-folders` | desactivado | Con `--per-lap`, guarda cada vuelta en la carpeta de su circuito, su coche y el inicio de su tanda, por ejemplo `BL1/XFG/2026-12-26 10-15-30`, dentro de la carpeta del CSV de sesión. Es lo que hace Studio en su espacio de trabajo. |
 | `--no-aggregate` | desactivado | Omite el CSV de sesión cuando se usa `--per-lap`. |
 | `--include-out-lap` | desactivado | Con `--per-lap`, guarda también el tramo hasta el primer cruce de meta (`_lap00.csv`) y la vuelta interrumpida al finalizar la captura. Activa `--wait-on-track`. Es incompatible con `--warmup-laps` y `--trim-out-lap`. |
 | `--wait-on-track` | desactivado | Reintenta la conexión TCP con InSim hasta que LFS esté disponible. Descarta las muestras hasta superar los 3 m/s para sincronizar la grabación con la salida de carrera o de boxes. Se activa al usar `--include-out-lap`. |
@@ -621,7 +630,7 @@ de LFS.
 | `--stop-file PATH` | — | Vigila la ruta indicada desde el inicio. Cuando aparece el archivo, finaliza la captura de forma ordenada. La barra de captura de Studio usa este mecanismo. |
 | `--status-events` | desactivado | Escribe en la salida estándar una línea JSON por evento, por ejemplo al conectar, preparar la captura, guardar una vuelta o detenerse. Los mensajes de texto se mantienen en la salida de error estándar. |
 | `--live-file PATH` | — | Ruta del archivo JSON que se actualiza diez veces por segundo mientras se ejecuta el comando. Contiene posición, tiempos, delta respecto a la mejor vuelta, combustible, tráfico y radar. Lo leen Overlay y Observador en Studio. |
-| `--no-csv` | desactivado | Modo de solo overlay. Actualiza los datos en directo mediante `--live-file` y omite los CSV. Es incompatible con `--per-lap`, `--no-aggregate`, `--include-out-lap`, `--trim-out-lap` y `--warmup-laps`. |
+| `--no-csv` | desactivado | Modo de solo overlay. Actualiza los datos en directo mediante `--live-file` y omite los CSV. Es incompatible con `--per-lap`, `--lap-folders`, `--no-aggregate`, `--include-out-lap`, `--trim-out-lap` y `--warmup-laps`. |
 <!-- END options:capture -->
 
 El comando comprueba las opciones incompatibles antes de empezar y
@@ -716,12 +725,23 @@ de error estándar.
 **Capturas.** Al principio Studio usa `Documents\LFS Race Engineer`.
 Elige *Abrir carpeta…* en Capturas o *Archivo → Abrir espacio de
 trabajo…* (**Ctrl+O**) para cambiar tanto la carpeta de búsqueda como
-el destino de las nuevas grabaciones. Cada sesión grabada tiene su
-propia subcarpeta `<stem>_<date>-<time>` con sus
-vueltas y `live.json`. Si el nombre ya existe, Studio añade `_2`, `_3`
-y así sucesivamente al nombre de la carpeta y a la base del nombre
-de los archivos. El modo de solo overlay reutiliza
-`_overlay\live.json` sin escribir archivos CSV.
+el destino de las nuevas grabaciones. Cada vuelta se guarda en cuanto
+termina en la carpeta de su circuito, su coche y el inicio de su tanda:
+
+```text
+Documents\LFS Race Engineer\
+  BL1\
+    XFG\
+      2026-12-26 10-15-30\
+        stint_20261226-101530_XFG_BL1_lap00.csv
+        stint_20261226-101530_XFG_BL1_lap01.csv
+```
+
+*Archivo → Carpetas de vueltas…*, o un clic en el espacio de trabajo de
+la barra de estado, muestra esas carpetas, crea otras y mueve vueltas
+entre ellas. *Organizar capturas…* lleva allí las grabaciones de versiones
+anteriores, que se quedan donde están hasta que lo pidas. El modo de solo
+overlay no guarda nada en el espacio de trabajo.
 
 **Ajustes y datos locales.** Escribe `%LOCALAPPDATA%\LFS Race Engineer`
 en el Explorador de Windows para abrir tu perfil. Algunas carpetas solo
@@ -797,8 +817,8 @@ el contexto de carrera.
 Los archivos de vuelta siguen el patrón
 `<stem>_<date>-<time>_<CAR>_<TRACK>_lapNN.csv`. Studio usa la hora de inicio
 de la tanda y el coche y circuito registrados en cada vuelta. Si cambias
-de coche o circuito durante la grabación, se conservan la carpeta de la
-sesión y la numeración consecutiva de las vueltas. `_lap00` contiene el
+de coche o circuito durante la grabación, empieza otra tanda, con su propia
+carpeta, y continúa la numeración de las vueltas. `_lap00` contiene el
 tramo hasta el primer cruce de meta. Para guardar ese archivo y la vuelta
 incompleta del final desde la línea de comandos, usa `--include-out-lap`.
 Studio los solicita al grabar. Para comparar ritmos en condiciones
@@ -882,7 +902,7 @@ LFS guarda la siguiente vuelta de meta a meta en `data\raf\<name>.raf`.
 Copia el archivo fuera de la carpeta del juego antes de importarlo.
 
 Elige esa copia en *Archivo → Importar RAF…*. Studio la convierte en un
-CSV de vuelta en `<workspace>\<name>_raf_laps\` y muestra una ventana
+CSV de vuelta en `<workspace>\<TRACK>\<CAR>\<name>\` y muestra una ventana
 de progreso con la opción de cancelar. `lfs-telemetry raf-import` escribe
 junto a la copia salvo que especifiques `--out-dir`. En ambos casos la
 frecuencia predeterminada es de 100 muestras por segundo.
@@ -949,6 +969,7 @@ src/lfs_telemetry/
   lfs_paths.py
   user_dirs.py
   app_paths.py
+  signs.py
 tests/
 scripts/
 tools/
@@ -963,9 +984,10 @@ requirements/
 | `telemetry` | Formato de paquetes y cliente InSim en `protocol`, geometría de los circuitos en `track`, análisis de vueltas y tandas, comparaciones, sectores y canales. |
 | `studio` | Interfaz en PySide6. Los componentes incluyen páginas de análisis, diálogos y módulos del overlay. Las gráficas usan pyqtgraph. Los modelos gestionan el índice, la selección y la carga. La duplicación en RV usa SteamVR. |
 | `app` | Proceso de captura compartido, vueltas cargadas, servidor y página web del observador. |
-| `data` | Tablas de circuitos y manifiesto, imágenes, ejemplos de configuración, manuales en los nueve idiomas y la fuente Oxanium. |
+| `data` | Tablas de circuitos y manifiesto, imágenes, ejemplos de configuración, manuales en los nueve idiomas y las tipografías. |
 | `lfs_config.py`, `lfs_paths.py` | Instrucciones de conexión manual y ajustes de la aplicación. |
 | `user_dirs.py`, `app_paths.py` | Perfil de usuario y recursos del paquete, respectivamente. |
+| `signs.py` | Trazos de los signos, el coche y los neumáticos que dibujan tanto el overlay como el Observador. |
 | `tests`, `assets` | Pruebas automáticas, dos vueltas sintéticas y el icono. |
 | `scripts`, `tools` | Compilación, diagnóstico, informes y generación de muestras. |
 | `installer`, `requirements` | Script de Inno Setup, dependencias fijadas para compilar y versiones mínimas admitidas. |
@@ -1006,9 +1028,10 @@ desde la raíz del repositorio.
 | `scripts/third_party_notices.py` | Licencias de las bibliotecas del entorno de compilación | Escribe `THIRD_PARTY_NOTICES.txt` en la ruta indicada. |
 | `scripts/track_view.py` | Copias de archivos `.pth` de los circuitos | Genera en `tracks/` un PNG general por circuito y un CSV con una fila por nodo. |
 | `scripts/wheel_view.py` | CSV de una vuelta | Muestra tres figuras por rueda con datos de neumáticos, uso de la adherencia y balance. Con `--output` las guarda como PNG. |
-| `tools/colour_palette.py` | Un archivo de paleta, como `tools/palettes/map_arrows.json` | Muestra qué pares de colores se parecen más, también para personas daltónicas. Con `--tune` busca los tonos que mejor los separan. |
+| `tools/colour_palette.py` | Un archivo de paleta de `tools/palettes`, como `map_arrows.json`, `grip_layer.json` o `lamps.json` | Muestra qué pares de colores se parecen más, también para personas daltónicas. Con `--tune` busca los tonos que mejor los separan. |
 | `tools/full_lap_plots.py` | CSV de una vuelta | Guarda nueve gráficas PNG en la carpeta indicada. |
 | `tools/full_lap_report.py` | CSV de una vuelta | Genera un informe Markdown y un archivo JSON con el intervalo de valores de cada canal. |
+| `tools/race_fonts.py` | Nada: las letras se dibujan en el propio script, que necesita fonttools y skia-pathops | Genera en la carpeta indicada las dos tipografías del overlay y de la skin LFS. |
 | `tools/synth_stint_v2.py` | Una tabla de circuito y un código de coche | Genera vueltas sintéticas en formato de captura, como las dos de `assets/`. |
 | `tools/vulture_allowlist.py` | Vulture lo lee junto al código fuente | Documenta los nombres que Vulture señalaría como no utilizados y explica en cada caso qué uso queda fuera de su análisis. |
 <!-- END scripts -->

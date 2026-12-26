@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import subprocess
 import sys
 from collections.abc import Callable
@@ -19,7 +18,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...app.replay_launch import Result, has_pending
+from ...app.replay_launch import Result, has_pending, hidden_studio
 from ...lfs_paths import settings, settings_bool
 from .. import theme
 from ..i18n import tr
@@ -32,21 +31,8 @@ _MIRROR = "observer/spectator_hide_chase_mirror"
 
 
 def _supervisor(exe: str, *args: str) -> subprocess.Popen[bytes]:
-    env = os.environ.copy()
-    command = [sys.executable]
-    if getattr(sys, "frozen", False):
-        env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
-    else:
-        command.extend(["-m", "lfs_telemetry.studio"])
-    # No pipes or Qt ownership. Closing Studio cannot cancel restoration.
-    return subprocess.Popen(
-        [*command, "--replay-launch", exe, *args],
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        env=env,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-    )
+    # Closing Studio cannot cancel restoration.
+    return hidden_studio("--replay-launch", exe, *args)
 
 
 class SpectatorLauncher(QWidget):

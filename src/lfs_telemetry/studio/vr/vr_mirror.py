@@ -91,6 +91,9 @@ _DEFAULT_POSES: dict[str, OverlayPose] = {
     "pit_limiter": OverlayPose(x=0.00, y=0.10, z=-1.5, width_m=0.20),
     "gmeter": OverlayPose(x=-0.40, y=-0.40, z=-1.5, width_m=0.25),
     "radar": OverlayPose(x=0.40, y=-0.40, z=-1.5, width_m=0.25),
+    # Side by side under the gear.
+    "speed_dial": OverlayPose(x=-0.13, y=-0.43, z=-1.5, width_m=0.23),
+    "rpm_dial": OverlayPose(x=0.13, y=-0.43, z=-1.5, width_m=0.23),
     "track_traffic": OverlayPose(x=-0.55, y=0.31, z=-1.5, width_m=0.30),
     # Leave the full height of the right-hand standings column for a large grid.
     "track_map": OverlayPose(x=0.87, y=0.31, z=-1.5, width_m=0.30),
@@ -348,7 +351,7 @@ class VrMirror(QObject):
         for mid in retire:
             del self._uploaded[mid]
             if not sink.set_visible(mid, False):
-                # Retire a stuck alert, or disconnect if it cannot be removed.
+                # Retire a stuck layer, or disconnect if it cannot be removed.
                 if not sink.destroy_overlay(mid):
                     self._stop(REASON_FAILURES, sink.last_error)
                     return

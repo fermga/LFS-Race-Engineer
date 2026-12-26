@@ -31,7 +31,7 @@ and restart to switch. **Shift+F1** opens the user manual in the active
 language. **F1** opens the channel guide with units and reading tips.
 
 Open [Personalization](src/lfs_telemetry/data/docs/MANUAL.en.md#143-personalization)
-to choose one of twelve Studio skins, switch between light and dark modes
+to choose one of thirteen Studio skins, switch between light and dark modes
 or replace the Live for Speed logo on the menu bar with your own image.
 Observer picks up skin and mode changes without a refresh. Your image
 stays in Studio.
@@ -70,7 +70,7 @@ snapshot updated ten times a second.
 | Area | How to use it |
 | --- | --- |
 | **Analysis** | Open any of the nine topics below. Returning from another area brings back the last topic. |
-| **Overlay** | Choose from 17 independent windows for timing, car data and race information. Preview a module, place it over LFS or mirror it in SteamVR. |
+| **Overlay** | Choose from 19 independent windows for timing, car data and race information. Preview a module, place it over LFS or mirror it in SteamVR. |
 | **Observer** | Follow public timing as a spectator or share your telemetry with a race engineer. Share one private Internet link with up to two browsers or use a trusted local network. Each browser starts read-only. |
 | **Telemetry channels** | Inspect specific signals. Two built-in views provide starting points. *Standard view* groups Pedals, Contact, Loads, Steering, Forces and Drivetrain. *Blank view* starts with one empty chart. |
 
@@ -176,7 +176,7 @@ python -m lfs_telemetry capture --help
 
 `lfs-race-engineer` accepts a workspace folder or a single capture file.
 With no argument Studio opens the last workspace. First use defaults to
-`Documents\LFS Race Engineer`.
+the folder chosen in the installer, or to `Documents\LFS Race Engineer`.
 
 ## Set up LFS
 
@@ -257,13 +257,16 @@ starting.
 - **Changed ports.** For a UDP change, close LFS and repeat the setup
   with the new ports. For an InSim change, use the new chat command
   or start LFS with InSim from Studio.
-- **Other programs.** Give the capture its own UDP ports. Use *Capture
-  settings… → Share with other programs* for Crew Chief, SimHub or other
-  destinations. For instance, if LFS sends OutSim to port 30002, the
-  capture can pass a copy to port 30000 using `--outsim-port 30002
-  --forward-outsim 30000`. Repeat the forwarding option for multiple
-  destinations. `--forward-outgauge` works the same way. Forwarding runs
-  only while capture is active.
+- **Other programs.** *Capture settings… → Share with other programs*
+  passes the telemetry on to Crew Chief, SimHub or other destinations.
+  Studio also opens Crew Chief with LFS chosen when a capture starts,
+  and the *Crew Chief* tab sets what it tells you. With LFS on the same
+  PC, that needs no other ports. For a program that wants the capture's
+  own port, give the capture another one. For instance, if LFS sends
+  OutSim to port 30002, the capture can pass a copy to port 30000 using
+  `--outsim-port 30002 --forward-outsim 30000`. Repeat the forwarding
+  option for multiple destinations. `--forward-outgauge` works the same
+  way. Forwarding runs only while capture is active.
 - **Two computers.** The defaults use `127.0.0.1`. In `cfg.txt` on the LFS
   computer, set `OutSim IP` and `OutGauge IP` to the capture computer's
   address. Set *InSim host* in Studio to the LFS computer's address. The
@@ -321,7 +324,7 @@ overlay-only mode. Spectator timing also works directly through InSim.
 
 To direct the view, spectate a live session or open a multiplayer
 replay (`.mpr`) in LFS on this PC. Enable local InSim, stop any capture
-and tick [Spectator camera](src/lfs_telemetry/data/docs/MANUAL.en.md#109-spectator-camera)
+and tick [Director](src/lfs_telemetry/data/docs/MANUAL.en.md#109-director)
 in *Overlay*. This desktop panel works without a browser and starts
 in *TV* by default. Switch between *TV*, *Cockpit*,
 *Chase* and *Aerial* at any time. Studio keeps the view you choose
@@ -330,8 +333,8 @@ when switching drivers.
 Choose a driver, click *Leader* or use *Watch* beside an alert. Alerts follow
 the standings. *On camera* marks the driver confirmed by LFS. The ↑
 and ↓ buttons move up or down the standings while keeping your view.
-*Auto* starts when you open the spectator camera panel or share spectator
-video from Studio. In races it favours incidents and close battles.
+*Auto* starts when you open this panel or share spectator video from
+Studio. In races it favours incidents and close battles.
 Picking a driver or view manually or pausing switches it off. Click
 *Auto* to resume. Opening timing alone leaves the camera untouched.
 
@@ -351,16 +354,15 @@ Use *Select all* or *Deselect all*, then *Restore selection* to return to
 your previous layers, even after restarting Studio. Set *Background opacity*
 to 0% to see the figures and symbols without the panel background.
 
-Unlock the overlay and drag *Pit limiter* directly, like any other
-fixed panel. Only *Flags* uses a floating sample for positioning.
-Select *Flags* and choose *Position on screen*. Drag the sample, then
-choose *Finish positioning*. Tick the layer to receive live flags.
+You can place any window before starting a capture. Until data arrive, it
+is dimmed and shows *NO DATA*. The windows use letters drawn for this
+application in the style of those LFS shows while you drive.
 
 | Group | Driver's guide |
 | --- | --- |
 | Timing | *Delta bar* and *Speed delta* compare your current position with your best lap in the live session. *Session info* switches between a compact view and standings. *Gap ahead* and *Gap behind* refer to the cars next to you in the standings. |
-| Car | Read gear, RPM, speed, fuel percentage, estimated laps of fuel, grip and acceleration. *Grip* shows how much of each tyre's contact patch still grips. Separate lamps signal lock-up, wheelspin and sideways sliding. Several can light together. |
-| Race | *Radar* covers 360° around the car. *Track traffic* and *Track map* help you find clear track. *Flags* appears during blue or yellow flags. *Pit limiter* stays visible while ticked. On track with the limiter off, it shows only *PIT LIMITER OFF* and the pit speed limit. In the pit lane or with the limiter on it adds your speed, the difference and a warning if you are too fast. |
+| Car | Read gear, RPM, speed, fuel percentage, estimated laps of fuel, grip and acceleration. *Shift lights* are a row of lamps that light up with the revs, and the two at the end flash when it is time to change up. Show RPM and speed as figures, on the round dials *Rev counter* and *Speedometer*, or both. *Grip* shows the four tyres from above. Each one empties as less of its contact patch grips, and all of it lights up with a sign when it locks, spins or slides. |
+| Race | *Radar* covers 360° around the car. *Track traffic* and *Track map* help you find clear track. *Flags* has two pilot lamps that light up during blue and yellow flags. *Pit limiter* stays visible while ticked. Its orange lamp is lit while the limiter is on. On track with the limiter off, it shows only *PIT LIMITER OFF* and the pit speed limit. In the pit lane or with the limiter on it adds your speed, the difference and a warning if you are too fast. |
 
 ### Track map and traffic
 
@@ -402,16 +404,18 @@ settings are temporary. Clear both boxes before launching to leave
 | Mode | When to use it | What you need |
 | --- | --- | --- |
 | [Spectator](src/lfs_telemetry/data/docs/MANUAL.en.md#spectator) | Public timing, standings and map for live sessions and multiplayer replays. You can also use this mode while driving. | InSim only. Leave capture off to use the spectator camera controls. |
-| [Race engineer](src/lfs_telemetry/data/docs/MANUAL.en.md#race-engineer) | Your own live telemetry, tyre and pedal readings, radar, fuel and strategy. | Start capture on the driver's PC. Overlay-only mode works. Select this mode once Studio identifies the local human driver on track. |
+| [Race engineer](src/lfs_telemetry/data/docs/MANUAL.en.md#race-engineer) | Your own live telemetry, with grip, pedals, radar, track traffic, the drivers you track, fuel and strategy. | Start capture on the driver's PC. Overlay-only mode works. Select this mode once Studio identifies the local human driver on track. |
 
 #### Choose what to follow
 
 - **Locate a car.** Click a row or arrow to highlight the driver in the
-  standings and on the map. Press Esc to clear the highlight.
-- **Compare drivers.** Assign up to four drivers, A–D, in
-  [Driver tracking](src/lfs_telemetry/data/docs/MANUAL.en.md#125-driver-tracking). On card A, `Δ B` means A minus B.
-  A positive sector difference means A took longer. Dimmed times belong
+  standings and on the map. Click again or press Esc to clear the highlight.
+- **Track up to four drivers.** Right-click a driver, or hold a finger on a
+  touchscreen, and choose a letter from A to D. A
+  [card](src/lfs_telemetry/data/docs/MANUAL.en.md#125-driver-tracking) under the standings shows
+  their gap, interval, laps and sectors. Dimmed times belong
   to the previous lap. See [sector references](src/lfs_telemetry/data/docs/MANUAL.en.md#124-comparing-sectors-live).
+  In *Race engineer* the same cards also appear beside the telemetry.
 - **Follow a car on the map.** Choose *Follow on map* for a close view
   or *Full map* for the circuit. Zoom with + and −, the wheel or a
   two-finger pinch. Resetting the zoom keeps the same driver in view.
@@ -419,16 +423,17 @@ settings are temporary. Clear both boxes before launching to leave
   [map target](src/lfs_telemetry/data/docs/MANUAL.en.md#following-a-car-on-the-map). [Actions](src/lfs_telemetry/data/docs/MANUAL.en.md#reading-actions)
   lists recent incidents, stops, driver changes and other updates.
 - **Change the shared picture.** In *Spectator*, stop capture. While
-  spectating in LFS or watching a multiplayer replay, use *LFS camera*
-  to choose a driver and view. Everyone sees the same shot. Changing the
-  camera leaves the map and cards alone. An engineer sees the driver's
-  LFS window and cannot move the camera.
+  spectating in LFS or watching a multiplayer replay, use *Director*
+  in Studio or in the page on this PC to choose a driver and view.
+  Everyone sees the same shot. Changing the camera leaves the map and
+  cards alone. An engineer sees the driver's LFS window and cannot move
+  the camera.
 
 #### Connect a viewer
 
-For timing on the game PC, use *Open in browser*. For another device,
-choose one of the following. **The code goes in a different place for
-each connection.**
+On the game PC, use *Open in browser*. With LAN access off, shared video
+connects by itself there. For another device, choose one of the following.
+**The code goes in a different place for each connection.**
 
 | Connection | Where the code appears | Who enters it |
 | --- | --- | --- |
@@ -464,10 +469,11 @@ video, timing and telemetry can still work.
 
 The ordinary link starts read-only. Only grant control to someone you trust.
 
-- **[Spectator camera](src/lfs_telemetry/data/docs/MANUAL.en.md#sharing-camera-control).** Use *Allow camera control*
-  for the local controls or grant it to one Internet guest in Studio.
-  Internet guests can choose the driver and camera. This permission excludes *Auto*,
-  replay controls, LFS panels and skin downloads.
+- **[Director](src/lfs_telemetry/data/docs/MANUAL.en.md#sharing-camera-control).** On the game PC, *Open in browser*
+  brings the page with these controls ready. An operator on your network
+  needs *Copy control link*. One Internet guest can also choose the driver
+  and camera, and you can tick that permission before you create the link.
+  It excludes *Auto*, replay controls, LFS panels and skin downloads.
 - **[Next stop](src/lfs_telemetry/data/docs/MANUAL.en.md#next-stop-f12).** The driver can authorise an engineer
   to set fuel, tyres, repairs and other available F12 options. Review and
   confirm each order. The driver decides when to pit. A local control
@@ -482,7 +488,7 @@ Video is optional. On Windows, keep LFS visible in a window or borderless
 full screen. Choose the cockpit when driving. A guest sees everything
 inside the game window, including menus and chat. The driver's separate
 overlay stays private. In *Spectator*, Studio starts *Auto* when sharing
-video. Use *Monitor → Layers* for the driver name and optional alerts.
+video. Observer draws nothing over the picture.
 
 - The [player](src/lfs_telemetry/data/docs/MANUAL.en.md#using-the-player) starts muted. Click *Unmute* to hear
   game audio if shared. This leaves the driver's audio alone. Check the
@@ -503,7 +509,7 @@ video. Use *Monitor → Layers* for the driver name and optional alerts.
 | Green light but no samples | Green confirms InSim. Check the camera view, the two UDP ports and `OutSim Opts 1ff`, then drive above 3 m/s. Close any other program using the same port or set up forwarding. |
 | No wheel data or distance comparison | Check `OutSim Opts 1ff` in LFS and the packet layout expected by the capture. The basic 64-byte packet lacks wheel data, driver inputs, steering torque and lap distance. Use time for files without distance. |
 | Missing laps | Check the workspace path and the search filter. Refresh with **F5**. Check that overlay-only mode was off while recording. A graph export is a report, separate from a capture. |
-| Empty live view | Start capture, ensure the car is moving and check the capture log. Try the overlay with *Gear* and *Speed*. *Flags* only appears when LFS raises a blue or yellow flag. |
+| Empty live view | Start capture, ensure the car is moving and check the capture log. Try the overlay with *Gear* and *Speed*. The *Flags* lamps only light up when LFS raises a blue or yellow flag. |
 | Missing times or gaps in Observer | Check the [reference for this session](src/lfs_telemetry/data/docs/MANUAL.en.md#124-comparing-sectors-live). After a driver change or pit visit, allow three consecutive timed laps for the pace average. |
 | Window layout changes after an update | On the first start with the previous split map layout, Studio keeps the window geometry and capture log visibility and opens the map on the right. Use *View → Reset Layout* to restore the current defaults. |
 | Studio exits unexpectedly | Check *Help → About* if the window opens. See `logs\studio.log` and, for native crashes, `logs\studio-crash.log` in the [data folder](#where-things-are-stored). Note the build and last action. Remove private details before sharing an excerpt. |
@@ -544,7 +550,7 @@ file lacks the official LFS time.
 
 | Recording goal | Options to combine |
 | --- | --- |
-| Match Studio's lap files | Use `--per-lap --include-out-lap` to keep both partial laps, including the drive to the first finish crossing. This also waits for the car to move. Studio also passes `--no-aggregate`, so it writes no session file. |
+| Match Studio's lap files | Use `--per-lap --include-out-lap` to keep both partial laps, including the drive to the first finish crossing. This also waits for the car to move. Studio also passes `--no-aggregate`, so it writes no session file, and `--lap-folders`, so each lap goes to the [folder of its circuit, car and stint](#where-things-are-stored). |
 | Start at the line | Use `--trim-out-lap` or skip the first N complete laps as well with `--warmup-laps N`. Either needs `--per-lap` or `--laps` and conflicts with `--include-out-lap`. |
 | Wait for the driver | `--wait-on-track` waits for the car to exceed 3 m/s. A `--seconds` limit then starts at that moment. `--laps` counts complete laps between finish crossings. |
 | Feed a live display | `--live-file PATH` updates a JSON snapshot. Add `--no-csv` to skip recording and leave out the file options above. The positional output path is still required. |
@@ -569,6 +575,7 @@ file lacks the official LFS time.
 | `--trim-out-lap` | off | do not record the run to the first finish crossing: recording starts at the line. Needs --laps or --per-lap. OFF by default: everything is kept, so the user decides later which data to use. |
 | `--per-lap` | off | also write one CSV per lap next to the session CSV. Files are tagged with stint timestamp + car + track to avoid overwriting earlier sessions, e.g. stint_20260514-153012_FBM_BL1_lap01.csv. Laps are cut where the car crosses the finish line (the track ruler of OutSim); with --insim-host each lap also carries the time LFS gave it. |
 | `--lap-stem NAME` | — | with --per-lap, use this prefix instead of the session filename stem. |
+| `--lap-folders` | off | with --per-lap, put each lap file in the folder of its circuit, its car and the start of its stint, such as BL1/XFG/2026-12-26 10-15-30, inside the folder of the session CSV (what Studio does in its workspace). |
 | `--no-aggregate` | off | with --per-lap, do not write the session CSV. |
 | `--include-out-lap` | off | with --per-lap, also write the pieces that are not complete laps: the run from the start of the capture to the first finish crossing (_lap00.csv) and the lap cut short when the capture stops. Implies --wait-on-track; cannot be combined with --warmup-laps or --trim-out-lap. |
 | `--wait-on-track` | off | keep retrying the InSim TCP connection until LFS is up, and discard incoming samples until the car actually starts moving (>3 m/s) so the recording is aligned with race start / pit exit. Implied by --include-out-lap. |
@@ -576,7 +583,7 @@ file lacks the official LFS time.
 | `--stop-file PATH` | — | path to a sentinel file, watched from the start of the command; when it appears, capture stops cleanly (used by the capture bar of Studio to stop the child process when the parent has no console). |
 | `--status-events` | off | write one line of JSON per status event (connected, armed, lap written, stopped...) to standard output, for a program that supervises the capture (the capture bar of Studio). The text on standard error stays as it is. |
 | `--live-file PATH` | — | path of a JSON snapshot rewritten ten times a second, from the start of the command to its end, with the race state (position, lap times, delta to the best lap, fuel, traffic, radar). Read by the Overlay and Observer tabs in Studio. |
-| `--no-csv` | off | overlay-only mode: keep the live snapshot updated (requires --live-file) and write no CSV at all. Cannot be combined with the options about files (--per-lap, --no-aggregate, --include-out-lap, --trim-out-lap, --warmup-laps). |
+| `--no-csv` | off | overlay-only mode: keep the live snapshot updated (requires --live-file) and write no CSV at all. Cannot be combined with the options about files (--per-lap, --lap-folders, --no-aggregate, --include-out-lap, --trim-out-lap, --warmup-laps). |
 <!-- END options:capture -->
 
 The command checks incompatible options before starting and explains
@@ -669,10 +676,22 @@ on standard error.
 **Captures.** Studio starts in `Documents\LFS Race Engineer`. Choose
 *Open folder…* in Captures or *File → Open Workspace…* (**Ctrl+O**) to
 change both the folder searched and the destination of new recordings.
-Each recorded session gets its own `<stem>_<date>-<time>` subfolder
-with its lap files and `live.json`. If that name is taken,
-Studio adds `_2`, `_3` and so on to the folder and file stem. Overlay-only mode
-reuses `_overlay\live.json` without writing CSV files.
+Each lap is saved as soon as it ends in the folder of its circuit, its car
+and the start of its stint:
+
+```text
+Documents\LFS Race Engineer\
+  BL1\
+    XFG\
+      2026-12-26 10-15-30\
+        stint_20261226-101530_XFG_BL1_lap00.csv
+        stint_20261226-101530_XFG_BL1_lap01.csv
+```
+
+*File → Lap folders…*, or a click on the workspace in the status bar,
+shows these folders, creates others and moves laps between them. *Organise
+captures…* puts there the recordings of earlier versions, which stay where
+they are until you ask. Overlay-only mode saves nothing in the workspace.
 
 **Settings and local data.** Enter `%LOCALAPPDATA%\LFS Race Engineer`
 in Windows Explorer to find your profile. Some folders appear only after
@@ -743,11 +762,12 @@ Columns starting with `ctx_` give race context.
 
 Lap files follow `<stem>_<date>-<time>_<CAR>_<TRACK>_lapNN.csv`.
 Studio uses the start time of the stint and the car and track recorded
-in each lap. Changing car or circuit while recording keeps the session
-folder and continues the lap numbers. `_lap00` covers the drive to the
-first finish crossing. That file and the partial lap at the end require
-`--include-out-lap` on the command line. Studio requests them when
-recording. Choose complete flying laps for like-for-like pace comparisons.
+in each lap. Changing car or circuit while recording starts another stint,
+with its own folder, and continues the lap numbers. `_lap00` covers the
+drive to the first finish crossing. That file and the partial lap at the
+end require `--include-out-lap` on the command line. Studio requests them
+when recording. Choose complete flying laps for like-for-like pace
+comparisons.
 
 Opening a lap computes extra channels such as acceleration in the car's
 axes, ground speed, sideslip, load transfer, friction use, forces at
@@ -822,7 +842,7 @@ next lap from one finish crossing to the next in `data\raf\<name>.raf`.
 Copy that file outside the game folder before importing it.
 
 Choose the copy in *File → Import RAF…*. Studio converts it to a lap CSV
-in `<workspace>\<name>_raf_laps\` and shows a progress window with a
+in `<workspace>\<TRACK>\<CAR>\<name>\` and shows a progress window with a
 Cancel button. `lfs-telemetry raf-import` writes beside the copy unless
 you specify `--out-dir`. Both default to 100 samples per second.
 
@@ -886,6 +906,7 @@ src/lfs_telemetry/
   lfs_paths.py
   user_dirs.py
   app_paths.py
+  signs.py
 tests/
 scripts/
 tools/
@@ -900,9 +921,10 @@ requirements/
 | `telemetry` | Packet formats and InSim client in `protocol`, track geometry in `track`, lap and stint analysis, comparison, sectors and channels. |
 | `studio` | PySide6 interface. Widgets include analysis pages, dialogs and overlay modules. Charts use pyqtgraph. Models handle indexing, selection and loading. The VR mirror uses SteamVR. |
 | `app` | Shared capture runner, loaded laps and observer server and web page. |
-| `data` | Bundled track tables and manifest, pictures, configuration examples, user manuals in all nine languages and the Oxanium font. |
+| `data` | Bundled track tables and manifest, pictures, configuration examples, user manuals in all nine languages and the typefaces. |
 | `lfs_config.py`, `lfs_paths.py` | Manual connection instructions and application settings. |
 | `user_dirs.py`, `app_paths.py` | User profile and package resources respectively. |
+| `signs.py` | Outlines of the signs, the car and the tyres that the overlay and Observer both draw. |
 | `tests`, `assets` | Automated tests, two synthetic laps and the icon. |
 | `scripts`, `tools` | Build and diagnostics, reporting and sample generation. |
 | `installer`, `requirements` | Inno Setup script, locked build dependencies and minimum supported versions. |
@@ -941,9 +963,10 @@ repository root.
 | `scripts/third_party_notices.py` | the licences of the libraries in the build environment | `THIRD_PARTY_NOTICES.txt`, at the path given |
 | `scripts/track_view.py` | copies of `.pth` track files | per track, an overview PNG and a per-node CSV in `tracks/` |
 | `scripts/wheel_view.py` | one lap CSV | three per-wheel figures (tyres, friction use, balance) in windows, or as PNG with `--output` |
-| `tools/colour_palette.py` | a palette file such as `tools/palettes/map_arrows.json` | the pairs of colours that look most alike, also to colour-blind readers, and with `--tune` the tones that keep them furthest apart |
+| `tools/colour_palette.py` | a palette file of `tools/palettes`, such as `map_arrows.json`, `grip_layer.json` or `lamps.json` | the pairs of colours that look most alike, also to colour-blind readers, and with `--tune` the tones that keep them furthest apart |
 | `tools/full_lap_plots.py` | one lap CSV | nine PNG plots in the folder given |
 | `tools/full_lap_report.py` | one lap CSV | a Markdown report and a JSON file with the range of every channel |
+| `tools/race_fonts.py` | nothing: the letters are drawn in the script, which needs fonttools and skia-pathops | the two typefaces of the overlay and the LFS skin, in the folder given |
 | `tools/synth_stint_v2.py` | a track table and a car code | synthetic laps as capture files (the two in `assets/` were made with it) |
 | `tools/vulture_allowlist.py` | nothing: vulture reads it next to the sources | the names vulture would report as unused although something it cannot see uses them, each with its reason |
 <!-- END scripts -->

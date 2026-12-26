@@ -1,0 +1,18 @@
+{
+  "surface": "#121216",
+  "contrast": 2.2,
+  "colours": {
+    "good": "#78e68c",
+    "near": "#ffdc3c",
+    "past": "#ff9632",
+    "far": "#ff5050",
+    "absent": "#80828e",
+    "lock": {"colour": "#9c0a22", "range": [[0.43, 0.46], [0.16, 0.19], [18, 26]]},
+    "spin": "#ffffff",
+    "slide": {"colour": "#33bbfd", "range": [[0.74, 0.80], [0.13, 0.16], [230, 242]]}
+  },
+  "views": {
+    "tyre": ["good", "near", "past", "far", "absent", "lock", "spin", "slide"]
+  },
+  "glance": ["good", "near", "past", "far", "lock", "spin", "slide"]
+}

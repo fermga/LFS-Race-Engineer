@@ -5,10 +5,123 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- Laps now arrange themselves. Studio saves each one as soon as it ends, in the
+  folder of its circuit, its car and the start of its stint, such as
+  `BL1\XFG\2026-12-26 10-15-30`. Laps imported from a RAF file go by circuit
+  and car too. The workspace holds your laps and nothing else.
+- The installer asks where to save your laps and shows how they are arranged.
+  An update offers the folder you already use.
+- The status bar shows the workspace. Click it or choose **File → Lap folders…**
+  to see its folders, add or rename them, move the laps ticked in the list and
+  open another workspace. The list has a **Folder** column and can show the laps
+  of a single folder.
+- **Organise captures…**, in the same window, puts the recordings of earlier
+  versions in the folder of their circuit and car. They stay where they are
+  until you ask. It first shows what goes where, never replaces a file and
+  **Undo** takes everything back. Folders you named yourself start unmarked.
+- A lap cut short is kept even if Studio closes with the capture. It appears the
+  next time you record.
+- Opening a lap from Explorer no longer changes the workspace when the file is
+  already in it.
+- `lfs-telemetry capture` accepts `--lap-folders` to arrange lap files as Studio
+  does.
+- Empty check boxes stand out in every dark skin, number fields show their two
+  arrows in all skins and drop-down lists have a clean one. The title of the
+  floating lap list is readable again in dark skins.
+- The **Engineer** view of Observer now speaks the language of the overlay.
+  Its car has the four tyres that empty as they lose grip and light up with
+  the same signs, and two lamps beside the speed show the blue and yellow
+  flags. The fuel pump and the chequered flag head the fuel readings. The
+  temperatures fit on one line above and below the car, and **Clutch**,
+  **Brake** and **Throttle** are upright bars in the order of the pedals.
+- **Engineer** also gains **Track traffic**, with the cars around the driver on
+  the road, and **Driver tracking**, with the cards of the drivers you mark as
+  A, B, C or D. They take the place of **Rivals**. The interval to the cars in
+  front and behind is in the standings of **Overview**, and **Performance**
+  still compares your sectors with theirs.
+- **Overview** is now a single Observer page for everybody, with the standings,
+  the drivers you track, the video, the map and **Actions**. **Race engineer**
+  only adds **Engineer**. The **Driver tracking** tab and the option **Video on
+  other tabs** are gone. **Map** stays on phones and other narrow screens. On
+  wider ones, **Enlarge** in the map header opens the large circuit.
+- Right-click a driver in the standings, on the map or on a card to track them
+  as A, B, C or D. On a touchscreen, hold a finger on them. The compact card is
+  the only one now. It repeats the readings of the standings and adds the
+  three-lap average and every sector. In practice and qualifying it compares
+  the lap in progress with the driver's best. The cards stay under the picture
+  in **Monitor**. The differences between two cards and the interval graph are
+  gone.
+- Click a driver to locate them on the map and click again to let go. Letters
+  do not change. If a closer map leaves the car out, a mark at its edge points
+  to it.
+- The Observer header has the yellow pilot lamp of the overlay. It stays in
+  place and lights up while LFS reports a slow or stopped car, beside the names
+  of the drivers involved.
+- **Slow motion** joins the playback buttons of **Monitor**. It goes from 1× to
+  ½×, ¼× and back. During a live session it slows down the recorded video in
+  your browser alone, and the map, the standings and **Actions** keep its pace.
+  In a multiplayer replay it slows LFS down for everybody watching. The replay
+  returns to normal speed once you revoke camera control or close Studio.
+- Sectors longer than a minute read the same all over the Observer page.
+- **RPM bar** is now **Shift lights**, a row of lamps as on the wheel of a
+  single-seater. Five green, five red and five blue ones light up one by one
+  as the revs rise. Two orange ones at the end flash from 95 % of your
+  **Redline**, where the red of **Rev counter** starts: it is time to change
+  up. At the redline the fifteen turn blue. The layer keeps the place, size and
+  redline it had.
+- **Pit limiter** has a pilot lamp like those of **Flags**, in orange, in place
+  of the coloured band. It is lit while the limiter is on and flashes until you
+  are down to the limit. The texts and figures beside it are the same.
+- **Grip** now shows the four tyres from above in place of four percentages.
+  Each one empties as it loses grip, in the green, yellow, orange and red it
+  had before. A tyre that locks, spins or slides lights up whole with its
+  sign, so you can see it with your eyes on the road. Signs stay for at least
+  half a second, because most lock-ups last less than a tenth. A lock-up is
+  now a black padlock on dark red instead of fuchsia. A slide is light blue,
+  because a whole tyre in turquoise passed for a green one.
+- Two new overlay layers show revs and speed on round dials, like the
+  instruments of the cars. The needle turns clockwise and the exact figure is
+  below it. **Rev counter** follows the same **Redline** as **Shift lights**.
+  **Speedometer** goes up to 300 km/h and you can choose another
+  **Full scale**.
+- **Fuel %** and **Laps of fuel** no longer carry a caption. A fuel pump says
+  what they are and, in a race, a chequered flag marks the laps of fuel left
+  over at the finish.
+- The overlay has letters of its own, drawn for this application in the style
+  of those Live for Speed shows while you drive. Your three lap times in
+  **Session info**, the seconds in **Gap ahead** and **Gap behind**, the laps
+  of fuel and the figures of the dials use the digits of a stopwatch.
+  Characters missing from these typefaces, such as Chinese ones, use a system
+  font.
+- **Flags** is now two pilot lamps, blue and yellow. They stay on screen while
+  the layer is ticked, like every other layer, and light up while their flag
+  is out. Drag the window straight into place: the floating sample is gone.
+- Choose the new **LFS** skin in **Personalization**. It has the black, blue
+  and gold of the game's logo and the letters of the overlay, in light and
+  dark modes. The Observer page follows it.
+- The overlay **Track map** can draw the theoretical line on the road. Tick
+  **Theoretical line** in the settings of the layer. It is the geometric
+  estimate of the Analysis map, in a light blue that no arrow uses, and it
+  shows where it runs inside the road once the map is zoomed in. It is off by
+  default.
 - Turkish joins the languages of Studio, the overlay, Observer, the channel
   guide, the user manual and the installer. Choose **Türkçe** under
   **View → Language**. Titles in capitals keep the dot of the Turkish i, and
   Observer writes percentages the Turkish way (%95).
+- One box is now enough to drive with Crew Chief. Tick it under **Capture
+  settings… → Share with other programs** and Studio opens Crew Chief with
+  LFS chosen when a capture starts. With LFS on the same PC, the capture and
+  Crew Chief share port 30000 and `cfg.txt` stays as it is. Ports moved for an
+  earlier version keep working. Crew Chief is not included. If Studio does
+  not find it, **Get Crew Chief** downloads its installer and
+  **Choose CrewChiefV4.exe** points to a copy you already have. A capture
+  leaves an open Crew Chief as it is.
+- A **Crew Chief** tab appears next to **Observer** once that box is ticked and
+  Studio finds Crew Chief. Choose there whether it starts talking at once,
+  what it tells you, how often and in which units. Volume, voices and buttons
+  stay in its own window, which the tab opens. Crew Chief reads its settings
+  when it opens, so saving them restarts an open one. Studio keeps the last
+  five versions of each profile it changes.
 - Studio records one CSV per lap and no longer writes a session file with
   the same rows, which halves the disk space of a recording. If a capture
   is cut short, the lap in progress is kept as a partial lap. Session
@@ -17,15 +130,29 @@ versioning; dates are UTC.
 - The floating lap list waits longer before it closes and stays open
   while the pointer is near it or its button. It used to close on the
   way from **Choose laps** to the first lap.
-- The Observer page no longer has an **LFS camera** tab. A button at the
-  top opens the same controls as a panel over the page in use. Drag it by
-  its title and it returns where you left it. On a phone it opens along the
-  lower edge. **Monitor** still docks the panel with its own button.
-- The Observer **Monitor** now frames its picture as a monitor. **Modern**
-  shows a flat screen, which disappears in full screen. The two period
-  monitors are redrawn: a studio monitor for **1990s** and a wooden
-  television for **Vintage**. The frames keep the game's aspect ratio and
-  never cover the picture.
+- **Director** is the new name of the controls that choose what LFS shows, in
+  the overlay, in Studio and in Observer. They were **Spectator camera** in one
+  place and **LFS camera** in the others. Their Observer tab is gone. A button
+  at the top opens them as a panel over the page in use, below the picture.
+  Drag it by its title and it returns where you left it. On a phone it opens
+  along the lower edge. **Monitor** still docks the panel with its own button.
+- **Open in browser** brings everything this PC may already do. In
+  **Spectator** the page opens with **Director** ready to use. With local
+  network access off, the video you share connects without typing its code. If
+  you allowed instructions for your next stop, they are there too. **Open
+  local controls** and **Open pit controls** are gone. In a browser without
+  permission the button has a padlock, and clicking it says how to get one.
+- Choose **Focus in LFS** in the menu of a driver to put them on camera from
+  the standings, the map or a card.
+- Decide what your guest may do before you create an Internet link. Tick the
+  camera, or the pit stops for an engineer, and the first device you authorise
+  gets that permission as soon as LFS allows it.
+- The Observer **Monitor** now frames its picture as a flat monitor, which
+  disappears in full screen. The frame keeps the game's aspect ratio.
+- Nothing covers the LFS picture in Observer any more. The **Layers** menu of
+  **Monitor** is gone, with the driver's name above the video, the alerts, the
+  **Vintage** and **1990s** styles, the video tint and the period monitor. The
+  camera panel still marks who is on camera and lists the battles.
 - Zoom the overlay **Track map** from the layer itself. Click its magnifier
   over LFS and turn the wheel or use − and +. The closer map follows the
   observed car and Studio remembers the zoom. Until the magnifier is on,
@@ -35,14 +162,14 @@ versioning; dates are UTC.
   overlay and in **Race engineer**, a car ahead of you is dark green and a
   car behind is red. A full lap apart they turn pale yellow and pink. In a
   race, the first three places are gold, silver and bronze on every map,
-  your own car included. Silver is now a plain grey and bronze a brown.
-  Your green and the four card colours are slightly retuned. Drivers who
-  confuse red and green can tell every arrow of a map apart.
+  while your own car stays green. Silver is now a plain grey and bronze a
+  brown. Your green and the four card colours are slightly retuned. Drivers
+  who confuse red and green can tell every arrow of a map apart.
 - Compose your own skin under **Personalization → Skin → Custom skin**. Choose
   seven colours, including the three text colours, and the typefaces for
   titles, text and figures, with a live preview and contrast warnings. Timing
   and warning colours keep their hue and stay readable. The Observer page
-  follows your skin, and a skin file shares it with other drivers. The twelve
+  follows your skin, and a skin file shares it with other drivers. The
   built-in skins are unchanged.
 - Ticking **LFS audio** in Studio or in the Observer player now says how to keep
   the game audible while another window is in front: enable *Sound when window
@@ -50,19 +177,15 @@ versioning; dates are UTC.
 - Spectator Auto stays on when the driver on camera goes to the garage or
   leaves the race, and when another driver joins or returns to the track.
   It moves to another car by itself. Manual changes and pausing still stop it.
-- Enable optional button clicks independently in Studio on Windows and
-  in each Observer browser. Both start muted. Clicks stay on the device.
 - Toggle Studio full screen with **View → Full screen** or F11. Press Esc
   to return to the previous window size or maximized view.
-- Studio opens with a brief animation of the three-stripe logo. On Windows,
-  an F1 car passes with the animation. Click to skip both or
-  turn off **Personalization → Startup sound** for future launches.
-  The animation stays in front of the Studio window while it plays.
+- On Windows, an F1 car passes when Studio opens. Turn the sound off in
+  **Personalization → Startup sound**.
 - Keep the selected **Pit limiter** panel visible. With the limiter off on
   track, it shows only its status and the configured speed limit. Switching
   it on or entering the pit lane adds speed, delta and overspeed warnings.
-  Flag alerts still appear on demand. New flag and pit signals can now
-  trigger an immediate update between regular snapshots.
+  New flag and pit signals can now trigger an immediate update between
+  regular snapshots.
 - Recognize practice sessions with no scheduled laps. Ignore the one-hour
   placeholder LFS sends for untimed laps and splits in live timing, pace
   and predictions. Keep the crossing, raw telemetry and session clock.
@@ -74,10 +197,10 @@ versioning; dates are UTC.
   to review and apply OutSim and OutGauge settings or undo the last change.
   Start LFS with InSim in its usual screen mode, in a window or in full screen.
   Manual setup and spectator timing instructions remain available.
-- Make Studio and Observer timings easier to compare across all twelve skins.
+- Make Studio and Observer timings easier to compare in every skin.
   Lap traces use different line styles, close sector times get a tighter
   scale, and narrow analysis panels keep all four wheel readings in view.
-- Choose from twelve Studio skins, including **CESAV**, in **Personalization**.
+- Choose from thirteen Studio skins, including **CESAV**, in **Personalization**.
   Switch between light and dark modes, hide the Live for Speed logo on the
   menu bar or replace it with your own image. Studio remembers these choices.
   Open Observer pages follow skin and mode changes automatically. The image
@@ -100,6 +223,10 @@ versioning; dates are UTC.
 - Detect car and circuit changes even when LFS reuses a driver slot. Reset
   the distance used to recognise complete laps on a shorter circuit, both
   during capture and when reslicing a session.
+- Observer answers a refused request even when its body arrives after the
+  headers, as can happen over Wi-Fi or an Internet invitation. On Windows
+  the connection was reset before the answer was read, and the page could
+  take the refusal for a lost connection.
 
 ## [0.7.3] — 2026-12-24
 

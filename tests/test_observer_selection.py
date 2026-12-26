@@ -123,8 +123,9 @@ assert.deepEqual(halos,[]);
 _FOLLOW = r"""
 const assert = require("node:assert/strict");
 const nodes = new Map(), marks = new Map();
-const g = {setTransform(){}, clearRect(){marks.clear();}};
+const g = {setTransform(){}, clearRect(){marks.clear(); pointed = null;}};
 const canvas = {getContext:()=>g, getBoundingClientRect:()=>({width:448,height:248})};
+let pointed = null;
 const document = {getElementById(id) {
   if (id === "track-map") return canvas;
   if (!nodes.has(id)) nodes.set(id, {
@@ -147,9 +148,10 @@ lastSeen = Date.now();
 track = {bounds:[0,0,200,100], xy:[]};
 drawBoard = resolveDriver;
 drawCar = (g,mark) => marks.set(mark.c.plid,mark);
+drawAway = (g,mark) => { pointed = mark.c.plid; };
 setupFollow();
 refreshMap(last);
-const cameraSelect = $("map-follow"), full = $("full-map");
+const cameraSelect = $("map-follow");
 function selectTarget(id) {
   cameraSelect.value = id === null ? "" : String(id);
   cameraSelect.change({target:cameraSelect});
@@ -302,16 +304,21 @@ _MAP_INPUT = (
     _FOLLOW
     + r"""
 const box = {left:237.5,top:98,width:448,height:248};
-const handlers = {};
+const listeners = {}, handlers = {};
 canvas.getBoundingClientRect = () => box;
-canvas.addEventListener = (name, fn) => {handlers[name]=fn;};
+canvas.addEventListener = (name, fn) => {
+  (listeners[name] ??= []).push(fn);
+  handlers[name] = event => { for (const listener of listeners[name]) listener(event); };
+};
 canvas.style = {};
 window.devicePixelRatio = 2;
 setupMapSelection(canvas);
 const at = (x,y,pointerType="mouse") => ({
   clientX:box.left+x,clientY:box.top+y,pointerType,isPrimary:true,button:0
 });
-function activate(point) {handlers.pointerdown(point); handlers.click(point);}
+function activate(point) {
+  for (const name of ["pointerdown","pointerup","click"]) handlers[name](point);
+}
 refreshMap(last);
 """
 )
@@ -329,6 +336,9 @@ activate(at(89,124));
 assert.equal(inspected.id,8);
 assert.ok(marks.get(8).selected && !cameraSelect.disabled);
 assert.equal(slots.A,null);
+activate(at(89,124));  // Another click on the same car lets go.
+assert.equal(inspected,null);
+assert.ok(!marks.get(8).selected);
 activate(at(89,124));
 assert.equal(inspected.id,8);
 assert.equal(slots.B,null);
@@ -351,10 +361,10 @@ assert.deepEqual(slots,{A:null,B:null,C:null,D:null});
 assert.ok(marks.get(8).selected && !marks.get(3).selected);
 assert.equal(followed.id,3);
 assert.equal(last.me.row,0);
-full.click();
+selectTarget(null);
 drawMap({...initial,rows:[a,{...b,x:a.x}]});
 activate(at(...xy(3)));
-assert.equal(inspected.id,8); // the selected car is painted on top
+assert.equal(inspected,null); // the selected car is painted on top
 """
     )
 
@@ -429,8 +439,108 @@ checkCards(null,8,3);
 resolveDriver({...last,rows:[a,far]});
 checkCards(null,null,3);
 selectTarget(null);
-assert.ok(full.hidden && !followed);
+assert.equal(followed,null);
 assert.deepEqual(xy(9),[324,124]);
+"""
+    )
+
+
+def test_every_click_on_the_located_driver_only_takes_away_the_ring():
+    """Whoever is marked A to D stays marked, in the standings, on the map and in the cards."""
+    _run_page_script(
+        _MAP_INPUT
+        + r"""
+document.addEventListener = window.addEventListener = () => {};
+for (const name in listeners) delete listeners[name];  // The page sets the map up only once.
+$("views").querySelectorAll = () => [];
+for (const id of ["tracked-cards","detail","engineer-tracking"]) $(id).append = () => {};
+$("tracked-cards").parentElement = $("detail");
+document.querySelector = () => $("main");
+workspace = null;
+setupInspection();
+setupWorkspace();
+setupHighlights();
+const on = (attribute,value) => ({target:{closest:() => ({dataset:{[attribute]:value}})}});
+const ways = {
+  row:() => $("rows").click(on("driver","8")),
+  improving:() => $("picks").click(on("driver","8")),
+  card:() => $("tracked-cards").click(on("side","B")),
+  arrow:() => activate(at(...xy(8))),
+};
+chooseSide(last,"A",a); chooseSide(last,"B",b); chooseSide(last,"C",far);
+const marked = () => comparisonSides.map(side => slots[side]?.id ?? null);
+for (const [name,click] of Object.entries(ways)) for (const [other,again] of Object.entries(ways)) {
+  click();
+  assert.equal(inspected?.id,8,name);
+  assert.ok(marks.get(8).selected);
+  again();
+  assert.equal(inspected,null,name+" then "+other);
+  assert.ok(!marks.get(8).selected);
+  assert.deepEqual(marked(),[3,8,9,null]);
+  assert.equal(followed,null);
+}
+// A click on another driver moves the ring.
+ways.row();
+$("rows").click(on("driver","9"));
+assert.equal(inspected.id,9);
+assert.deepEqual([marks.get(8).selected,marks.get(9).selected],[false,true]);
+$("rows").click({target:{closest:() => null}});
+assert.equal(inspected.id,9);
+// A letter that nobody holds, or the space around the cards, changes nothing.
+$("tracked-cards").click(on("side","D"));
+$("tracked-cards").click({target:{closest:() => null}});
+assert.equal(inspected.id,9);
+assert.deepEqual(marked(),[3,8,9,null]);
+"""
+    )
+
+
+def test_a_located_driver_outside_a_close_up_is_pointed_at_from_the_edge():
+    _run_page_script(
+        _FOLLOW
+        + r"""
+inspectDriver(9);
+assert.ok(marks.get(9).selected && pointed === null);
+selectTarget(3);  // The close-up of another car leaves this one out of the picture.
+assert.ok(!marks.has(9) && pointed === 9);
+inspectDriver(8);
+assert.ok(marks.get(8).selected && pointed === null);
+inspectDriver(9);
+assert.equal(pointed,9);
+inspectDriver(null);
+assert.equal(pointed,null);
+inspectDriver(9);
+selectTarget(null);
+assert.ok(marks.get(9).selected && pointed === null);
+last = {...initial,rows:[a,b,{...far,x:null}]};
+selectTarget(3);
+assert.equal(pointed,null);  // Nobody knows where the car is.
+"""
+    )
+    _run_page_script(
+        r"""
+const assert = require("node:assert/strict");
+const box = {width:400,height:200};
+let centre, angle, fills, lines;
+const g = {save(){}, restore(){}, beginPath(){}, closePath(){}, arc(){}, lineTo(){},
+  translate(x,y){centre = [x,y].map(Math.round);}, rotate(a){angle = Math.round(a*180/Math.PI);},
+  fill(){fills.push(this.fillStyle);}, stroke(){lines.push(this.strokeStyle);}};
+function point(x,y,extra={}) {
+  fills = []; lines = [];
+  drawAway(g,{c:{arrow:"behind"},x,y,...extra},box);
+  return [centre,angle];
+}
+// On the line from the centre to the car, complete inside the map and with the tip towards the car.
+assert.deepEqual(point(200,-900),[[200,18],0]);
+assert.deepEqual(point(200,1100),[[200,182],180]);
+assert.deepEqual(point(900,100),[[382,100],90]);
+assert.deepEqual(point(-500,100),[[18,100],-90]);
+assert.deepEqual(point(600,300),[[364,182],117]);
+assert.deepEqual([lines,fills],[["#0b1118","#fff"],["#0b1118",MAP_COLORS.behind]]);
+for (const [extra,role] of [[{side:"C"},"C"],[{podium:1},PODIUM[1]],[{c:{me:true}},"own"]]) {
+  point(900,100,extra);
+  assert.equal(fills[1],MAP_COLORS[role]);
+}
 """
     )
 
@@ -443,7 +553,7 @@ const menu = $("driver-menu");
 const requestAnimationFrame = () => 1, cancelAnimationFrame = () => {};
 Object.assign(window,{innerWidth:800,innerHeight:500});
 Object.assign(menu,{style:{},offsetWidth:220,offsetHeight:160,querySelector:()=>({focus(){}})});
-for (const id of ["menu-a","menu-b","menu-c","menu-d","menu-camera"]) $(id).parentElement = {};
+for (const id of ["menu-a","menu-b","menu-c","menu-d","menu-camera","menu-lfs"]) $(id).parentElement = {};
 let restored=0;
 canvas.focus = () => restored++;
 draw = () => {resolveDriver(last);refreshMap(last);};
@@ -488,7 +598,7 @@ def test_context_menu_assigns_and_clears_four_distinct_cars_without_retargeting_
         _FOLLOW
         + r"""
 Object.assign($("driver-menu"),{style:{},querySelector:()=>({focus(){}})});
-for (const id of ["menu-a","menu-b","menu-c","menu-d","menu-camera"]) $(id).parentElement = {};
+for (const id of ["menu-a","menu-b","menu-c","menu-d","menu-camera","menu-lfs"]) $(id).parentElement = {};
 const requestAnimationFrame = () => 1, cancelAnimationFrame = () => {};
 const cars = [b,far,{...b,plid:10,name:"Third",x:39},{...b,plid:11,name:"Fourth",x:43}];
 last = {...initial,rows:[a,...cars]};
@@ -517,7 +627,7 @@ for (const [id,side] of [[8,"A"],[10,"C"],[11,"D"]]) {
   assert.equal(marks.get(id).side,side);
   assert.match(comparisonBadge(id),new RegExp(">"+side+"</span>"));
 }
-full.click();
+selectTarget(null);
 for (const [i,side] of Array.from("ABCD").entries()) {
   assert.equal(marks.get(cars[i].plid).side,side);
   assert.ok($("legend").innerHTML.includes(MAP_COLORS[side]));
@@ -543,7 +653,7 @@ def test_context_menu_rejects_stale_entries_and_disables_camera_without_a_positi
         + r"""
 const menu = $("driver-menu");
 Object.assign(menu,{style:{},querySelector:()=>({focus(){}})});
-for (const id of ["menu-a","menu-b","menu-c","menu-d","menu-camera"]) $(id).parentElement = {};
+for (const id of ["menu-a","menu-b","menu-c","menu-d","menu-camera","menu-lfs"]) $(id).parentElement = {};
 const open = () => openDriverMenu({preventDefault(){}},driverRef(initial,b),{focus(){}});
 for (const change of [
   {session:{...session,epoch:1}}, {rows:[a,far]}, {rows:[a,{...b,name:"Replacement"},far]},
@@ -560,12 +670,65 @@ for (const change of [
   syncDriverMenu({...initial,...change});
   assert.ok(menu.hidden && !driverMenu);
 }
+// One name for the whole team hides a handover, but not from the menu: the
+// choice was for the driver who has just left the car.
+last=initial;
+open();
+last={...initial,rows:[a,{...b,handover:{count:1,previous:b.name,lap:b.lap}},far]};
+applyDriverAction("A");
+assert.ok(menu.hidden && !driverMenu && !slots.A);
+last=initial;
 open();
 last={...initial,rows:[a,{...b,x:null},far]};
 syncDriverMenu(last);
 assert.ok($("menu-camera").parentElement.disabled && !$("menu-a").parentElement.disabled);
 applyDriverAction("camera");
 assert.equal(followed,null);
+"""
+    )
+
+
+def test_context_menu_puts_a_driver_on_camera_only_when_this_browser_directs():
+    _run_page_script(
+        _FOLLOW
+        + r"""
+const menu = $("driver-menu");
+Object.assign(menu,{style:{},querySelector:()=>({focus(){}})});
+for (const id of ["menu-a","menu-b","menu-c","menu-d","menu-camera","menu-lfs"]) $(id).parentElement = {};
+draw = () => assert.fail("A cut changes nothing on the page");
+const item = $("menu-lfs").parentElement, cuts = [];
+const open = () => openDriverMenu({preventDefault(){}},driverRef(last,b),{focus(){}});
+let shot = "cut", delayed = false;
+// Without permission there is no such entry, not even greyed out.
+open();
+assert.ok(driverMenu && item.hidden && item.disabled);
+applyDriverAction("lfs");
+broadcast = {delayed:()=>delayed,pick:state=>state};
+lfsCamera = {shot(car){ assert.equal(car.plid,8); return shot; },cut(car){ cuts.push(car.plid); }};
+open();
+assert.ok(!item.hidden && !item.disabled);
+assert.equal($("menu-lfs").textContent,"cam_focus");
+applyDriverAction("lfs");
+assert.deepEqual(cuts,[8]);
+assert.ok(menu.hidden && !driverMenu);
+assert.deepEqual([followed,inspected,slots.A,slots.B],[null,null,null,null]);
+// The open menu keeps up with the camera: on air, it says so instead.
+open();
+shot = "on";
+syncDriverMenu(last);
+assert.ok(!item.hidden && item.disabled);
+assert.equal($("menu-lfs").textContent,"cam_on_air");
+shot = "";
+syncDriverMenu(last);
+assert.ok(item.hidden);
+shot = "cut";
+syncDriverMenu(last);
+assert.ok(!item.hidden && !item.disabled);
+// LFS shows the present. Nobody can be put on camera from an earlier moment.
+delayed = true;
+syncDriverMenu(last);
+assert.ok(item.hidden && item.disabled);
+assert.ok(!$("menu-a").parentElement.disabled);
 """
     )
 
@@ -626,7 +789,7 @@ assert.equal(icon.parentNode.id,8);
 icon.remove(); // the name cell was updated after a penalty change
 syncFollow(last);
 assert.equal(icon.parentNode.id,8);
-full.click();
+selectTarget(null);
 assert.equal(icon.parentNode,null);
 assert.equal(inspected.id,8);
 selectTarget(3);
@@ -643,7 +806,7 @@ def test_map_follow_and_inspection_are_independent_even_during_an_overtake():
         + r"""
 assert.deepEqual(xy(3),[84,124]);
 const radius = marks.get(3).r;
-assert.ok(full.hidden && !cameraSelect.disabled);
+assert.ok(!cameraSelect.disabled);
 assert.equal(cameraSelect.value,"");
 for (const id of [3,8,9]) assert.ok(cameraSelect.innerHTML.includes('value="'+id+'"'));
 assert.ok(cameraSelect.innerHTML.includes("R&lt;&amp;&gt;"));
@@ -656,7 +819,7 @@ assert.equal(cameraSelect.value,"3");
 assert.deepEqual(xy(3),[224,124]);
 assert.equal(marks.get(3).r,radius);
 assert.ok(marks.get(8).selected && xy(8)[0] > 224 + 2 * radius);
-assert.ok(!marks.has(9) && !full.hidden);
+assert.ok(!marks.has(9));
 inspectDriver(null);
 assert.equal(followed.id,3);
 assert.ok(!marks.get(8).selected);
@@ -673,11 +836,11 @@ assert.deepEqual(xy(8),[224,124]);
 assert.ok(xy(3)[0]<224 && xy(3)[1]>124);
 assert.equal(next.rows[0].x,37);
 last = next;
-full.click();
+selectTarget(null);
 assert.equal(inspected.id,8);
 assert.equal(followed,null);
 assert.equal(cameraSelect.value,"");
-assert.ok(marks.get(8).selected && marks.has(9) && full.hidden);
+assert.ok(marks.get(8).selected && marks.has(9));
 assert.deepEqual(xy(8),[98,116]);
 """
     )
@@ -695,7 +858,7 @@ for (const change of [
   selectTarget(3);
   assert.equal(followed.id,3);
   syncFollow({...initial,...change});
-  assert.ok(full.hidden && !cameraSelect.value);
+  assert.ok(!cameraSelect.value);
   refreshMap(last);
   assert.equal(followed,null);
   assert.deepEqual(xy(3),[84,124]);
@@ -707,12 +870,12 @@ selectTarget(8);
 assert.deepEqual(xy(8),[224,124]);
 last = {...last,rows:[a,{...b,x:null}]};
 refreshMap(last);
-assert.ok(!cameraSelect.disabled && full.hidden);
+assert.ok(!cameraSelect.disabled);
 assert.ok(!cameraSelect.innerHTML.includes('value="8"'));
 assert.equal(inspected.id,8);
 last = {...last,rows:[{...a,y:NaN},{...b,x:null}]};
 syncFollow(last);
-assert.ok(cameraSelect.disabled && full.hidden);
+assert.ok(cameraSelect.disabled);
 """
     )
 
@@ -722,10 +885,7 @@ def test_handover_keeps_four_entries_and_map_focus_but_reuse_clears_only_the_rep
         _FOLLOW
         + r"""
 const requestAnimationFrame = () => 1, cancelAnimationFrame = () => {};
-const caption = () => ({classList:{contains:()=>true}});
-const pair = $("pair-a");
-for (const key of "ABCD") cardNode("pair",key).nextElementSibling = caption();
-cameraSelect.nextElementSibling = caption();
+cameraSelect.nextElementSibling = {classList:{contains:()=>true}};
 const before = {...b,entry_id:42,name:"Original"};
 const other = {...far,entry_id:43,name:"Team"};
 const third = {...b,plid:10,entry_id:44,name:"Shared",x:38};
@@ -736,8 +896,6 @@ chooseSide(last,"A",before);
 chooseSide(last,"B",other);
 chooseSide(last,"C",third);
 chooseSide(last,"D",fourth);
-versusObserved.A = false;
-versusObserved.D = false;
 selectTarget(8);
 inspectDriver(8);
 assert.equal(driverKey(before),8);
@@ -752,15 +910,12 @@ const motion = mapTransition(last,exchanged);
 assert.equal(motion.moves[0].car.name,next.name);
 last = exchanged;
 assert.equal(resolveDriver(last),next);
-syncSelector(last,pair,slots.A,[slots.B,slots.C,slots.D]);
+drawTracking(last);
 syncFollow(last);
 drawMap(last);
 assert.equal(cameraSelect.value,"8");
-assert.equal(pair.value,"8");
 assert.ok(cameraSelect.nextElementSibling.innerHTML.includes(paintedName(next)));
-assert.ok(pair.nextElementSibling.innerHTML.includes(paintedName(next)));
-assert.equal(versusObserved.A,false);
-assert.equal(versusObserved.D,false);
+assert.ok($("name-a").innerHTML.includes(paintedName(next)));
 assert.deepEqual([slots.C.id,slots.C.name,slots.C.handover],[10,"Shared",1]);
 assert.deepEqual([slots.D.id,slots.D.name,slots.D.handover],[11,"Incoming",2]);
 assert.deepEqual([inspected.name,followed.name,slots.A.name,slots.B.name],
@@ -791,7 +946,7 @@ def test_reuse_with_the_same_name_invalidates_an_open_menu_and_a_pending_map_pre
         + r"""
 const menu = $("driver-menu");
 Object.assign(menu,{style:{},querySelector:()=>({focus(){}})});
-for (const id of ["menu-a","menu-b","menu-c","menu-d","menu-camera"]) $(id).parentElement = {};
+for (const id of ["menu-a","menu-b","menu-c","menu-d","menu-camera","menu-lfs"]) $(id).parentElement = {};
 const current = {...b,entry_id:51};
 last = {...initial,rows:[a,current,far]};
 drawMap(last);
@@ -818,7 +973,7 @@ body.children = [];
 body.insertBefore = tr => body.children.push(tr);
 const window = {innerWidth:1000,innerHeight:500};
 Object.assign(menu,{querySelector:()=>({focus(){}})});
-for (const id of ["menu-a","menu-b","menu-c","menu-d","menu-camera"]) $(id).parentElement = {};
+for (const id of ["menu-a","menu-b","menu-c","menu-d","menu-camera","menu-lfs"]) $(id).parentElement = {};
 document.createElement = () => {
   const node = element(Symbol());
   node.cells = [];
@@ -832,7 +987,6 @@ document.createElement = () => {
   };
   return node;
 };
-syncComparison = () => {};
 const driver={plid:1,entry_id:50,name:"First",pos:1,lap:2};
 last={live:true,session:{track:"BL1",epoch:2,mode:"race"},rows:[driver]};
 lastSeen=Date.now();
@@ -864,43 +1018,29 @@ assert.equal(body.children.length,1);
     )
 
 
-def test_inspected_driver_only_uses_public_data_and_comparable_sectors():
+def test_the_engineer_compares_only_sectors_of_the_same_lap():
     _run_page_script(
         r"""
 const assert = require("node:assert/strict");
 const own = {plid:1,name:"Local",lap:6,pos:1,sectors:[{ms:31100},{ms:32000}]};
-const selected = {plid:2,name:"R<&>",lap:6,pos:2,speed_kmh:162.8,stops:2,int_s:2.2,
-  last_ms:63150,best_ms:63000,pace_3_ms:63425,sectors:[{ms:31000},{ms:32150}]};
-const third = {plid:3,name:"Other",lap:6,pos:3,int_s:0.4};
-const state = {session:{mode:"race",track:"BL1",sectors:2},rows:[own,selected,third],
-  live:true,me:{row:0,speed_kmh:253,fuel_pct:33.3,gear:"5",tyres:[{temp_c:95}]}};
-T={driver_sectors:"vs P{pos}",driver_stops:"Stops",me_ahead:"Ahead",me_behind:"Behind",me_pace:"3-lap avg."};
-const pairA = {value:"",innerHTML:"",dataset:{}};
-const document = {getElementById: () => pairA};
-syncSelector(state,$("pair-a"),driverRef(state,selected),[]);
-assert.equal(pairA.value,"2");
-const html=pairA.innerHTML + penaltyBadge(selected) + driverDetails(state, selected);
-for (const part of ["R&lt;&amp;&gt;","P2","1:03.150","1:03.000","+0.150 s",
-                    "Ahead · P1 2.2 s", "Behind · P3 0.4 s", "Stops 2", "31.000", "32.150",
-                    "3-lap avg.", "1:03.425"]) {
-  assert.ok(html.includes(part),part);
-}
-assert.ok(driverDetails(state,{...selected,pace_3_ms:null}).includes(timingFact("3-lap avg.","—")));
-assert.doesNotMatch(html,/R<&>|253 km|33\.3|95°|NaN|undefined|gear|vs P1|−0.100/);
-assert.deepEqual(comparisonSectors(state,selected).map(p=>p.delta),[-0.1,0.15]);
-assert.deepEqual(comparisonSectors(state,own),null);
-for(const change of [{pit:true},{lap:5},{sectors:null},{sectors:[{ms:30000}]}]) {
-  assert.deepEqual(comparisonSectors(state,{...selected,...change}),null);
-}
-const practice={...state,session:{mode:"practice",sectors:2}};
-assert.deepEqual(comparisonSectors(practice,{...selected,lap:3}).map(p=>p.delta),[-0.1,0.15]);
-assert.doesNotMatch(driverDetails(practice,selected),/Ahead|Behind/);
-assert.doesNotMatch(driverDetails({...state,live:false},selected),/km\/h|Ahead|Behind|vs P1/);
+const other = {plid:2,name:"Other",lap:6,pos:2,sectors:[{ms:31000},{ms:32150}]};
+const state = {session:{mode:"race",track:"BL1",sectors:2},rows:[own,other],live:true,me:{row:0}};
+const deltas = (change={}) => driverDeltas(state,own,{...other,...change});
+assert.deepEqual(deltas(),[0.1,-0.15]);
+for (const change of [{lap:5},{sectors:null},{sectors:[{ms:30000}]}]) assert.equal(deltas(change),null);
+// The car behind has not crossed yet: it is timed against the lap the other has just completed.
+const s = ms => ({ms});
+const ahead = {lap:7,current_sectors:[s(13000)],sectors:[s(16000),s(18000)]};
+const behind = {lap:6,current_sectors:[s(16120)],sectors:[s(15750),s(17800)]};
+assert.deepEqual(driverDeltas(state,behind,ahead),[0.12,null]);
+assert.equal(driverDeltas(state,ahead,behind),null);
+const practice = {...state,session:{mode:"practice",sectors:2}};
+assert.deepEqual(driverDeltas(practice,own,{...other,lap:3}),[0.1,-0.15]);
 """
     )
 
 
-def test_same_displayed_final_lap_does_not_compare_different_completed_laps():
+def test_a_finished_car_is_not_compared_on_the_lap_it_only_seems_to_share():
     state = observer_state(
         {
             "session_mode": "race",
@@ -920,9 +1060,8 @@ def test_same_displayed_final_lap_does_not_compare_different_completed_laps():
         + r"""
 const assert = require("node:assert/strict");
 const [winner, chaser] = state.rows;
-assert.deepEqual(comparisonSectors(state, winner),null);
-assert.deepEqual(comparisonSectors({...state,me:{row:0}}, chaser),null);
-assert.match(driverDetails(state, winner), /30\.000/);
+assert.deepEqual(sectorComparisons(state,winner),[]);
+assert.deepEqual(sectorComparisons(state,chaser),[]);
 """
     )
 
@@ -933,6 +1072,7 @@ def test_redraw_after_signal_loss_cannot_relight_wheel_lamps_or_live_speed():
 const assert = require("node:assert/strict");
 last = {live:true};
 lastSeen = 100;
+syncTabs = () => {};
 let events = [];
 drawHeader = (state,lost) => events.push(lost);
 drawBoard = drawDriver = drawMap = state => events.push(state.live);

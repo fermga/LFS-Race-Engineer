@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWi
 from ..i18n import tr
 from ..theme import MAP_ARROW_COLORS, OVERLAY_INK, OVERLAY_TEXT
 from .live_modules.track_map import map_marker
-from .live_modules.tyre_risk import grip_scale, paint_lamp
+from .live_modules.tyre_risk import grip_scale, paint_tyre
 
 
 class LayerPreview(QWidget):
@@ -51,7 +51,7 @@ def map_legend() -> QWidget:
     grid = QGridLayout(legend)
     grid.setContentsMargins(0, 0, 0, 0)
     grid.setHorizontalSpacing(4)
-    # The last row is the podium of a race, which also replaces "Your car".
+    # The last row is the podium of a race. It never replaces "Your car".
     pairs = (
         (("own", tr("Your car")), ("pit", tr("Pits")), ("gold", tr("First place"))),
         (("ahead", tr("Ahead")), ("behind", tr("Behind")), ("silver", tr("Second place"))),
@@ -91,38 +91,45 @@ def map_legend() -> QWidget:
     return legend
 
 
+def _tyre(pct: int | None, *signs: int) -> QLabel:
+    """A small tyre of the grip layer, drawn by the same painter."""
+    tile = QPixmap(60, 88)
+    tile.setDevicePixelRatio(2)
+    tile.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(tile)
+    try:
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        paint_tyre(painter, QRectF(4, 4, 22, 36), pct, signs)
+    finally:
+        painter.end()
+    icon = QLabel()
+    icon.setPixmap(tile)
+    return icon
+
+
 def grip_legend() -> QWidget:
-    """Keep the reserve scale and the three event lights separate in the editor."""
+    """The levels of a tyre and the three signs, drawn as on the layer."""
     legend = QWidget()
     layout = QVBoxLayout(legend)
     layout.setContentsMargins(0, 0, 0, 0)
-    scale = QHBoxLayout()
-    scale.setSpacing(4)
-    scale.addStretch()
+    levels, signs, absent = QHBoxLayout(), QHBoxLayout(), QHBoxLayout()
     names = (tr("Green"), tr("Yellow"), tr("Orange"), tr("Red"), tr("Unloaded tyre or no reading"))
-    for (text, color), name in zip(grip_scale(), names, strict=True):
-        value = QLabel(text)
-        value.setStyleSheet(f"color: {color.name()}; font-weight: 600;")
-        value.setAccessibleName(f"{name} · {text}")
-        value.setToolTip(name)
-        scale.addWidget(value)
-        scale.addStretch()
-    layout.addLayout(scale)
-    row = QHBoxLayout()
-    row.setSpacing(4)
-    row.addStretch()
-    for i, label in enumerate((tr("Lock-up"), tr("Wheelspin"), tr("Lateral slide"))):
-        tile = QPixmap(52, 36)
-        tile.setDevicePixelRatio(2)
-        tile.fill(Qt.GlobalColor.transparent)
-        painter = QPainter(tile)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        paint_lamp(painter, QRectF(0, 0, 26, 18), i, True, OVERLAY_INK)
-        painter.end()
-        icon = QLabel()
-        icon.setPixmap(tile)
-        row.addWidget(icon)
-        row.addWidget(QLabel(label))
+    for (text, pct, color), name in zip(grip_scale(), names, strict=True):
+        row = absent if pct is None else levels
         row.addStretch()
-    layout.addLayout(row)
+        row.addWidget(_tyre(pct))
+        value = QLabel(name if pct is None else text)
+        if pct is not None:
+            value.setStyleSheet(f"color: {color.name()}; font-weight: 600;")
+            value.setAccessibleName(f"{name} · {text}")
+            value.setToolTip(name)
+        row.addWidget(value)
+    for index, label in enumerate((tr("Lock-up"), tr("Wheelspin"), tr("Lateral slide"))):
+        signs.addStretch()
+        signs.addWidget(_tyre(0, index))
+        signs.addWidget(QLabel(label))
+    for row in (levels, signs, absent):
+        row.setSpacing(4)
+        row.addStretch()
+        layout.addLayout(row)
     return legend

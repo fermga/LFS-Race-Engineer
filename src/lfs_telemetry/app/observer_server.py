@@ -48,7 +48,7 @@ from typing import Any
 from ..app_paths import data_dir
 from ..appearance import CUSTOM_SKIN, SKINS, Skin
 from ..telemetry.observer_feed import observer_state
-from ..telemetry.protocol.packets import SPECTATOR_HUD_MODES, SPECTATOR_VIEWS
+from ..telemetry.protocol.packets import REPLAY_SPEEDS, SPECTATOR_HUD_MODES, SPECTATOR_VIEWS
 from .observer_appearance import custom_appearance, custom_style
 from .observer_page import PAGE
 from .observer_pit_access import LOCAL_OPERATOR, PIT_BODY_LIMIT, PitAccess
@@ -62,9 +62,14 @@ DEFAULT_PORT = 8765
 _JSON = "application/json; charset=utf-8"
 _HTML = "text/html; charset=utf-8"
 _CIRCUITS = {"AS", "AU", "BL", "FE", "KY", "RO", "SO", "WE"}
+#: The bundled typefaces the page may ask for.
+TYPEFACES = ("/Oxanium.ttf", "/RaceEngineerDisplay.ttf", "/RaceEngineerClock.ttf")
 _LOCAL = object()
 #: Seconds a browser may take to send its request before it is dropped.
 REQUEST_TIMEOUT_S = 10.0
+#: Longest wait, and most bytes, for the body of a request already answered.
+_LINGER_S = 1.0
+_LINGER_BYTES = 256 * 1024
 _CAMERA_TTL_S = 0.5
 _COMMAND_LIMIT = 512
 _SIGNAL_LIMIT = 64 * 1024
@@ -72,12 +77,14 @@ _UNAVAILABLE = b'{"director":{"allowed":false},"rows":[]}'
 
 
 @cache
-def _display_font() -> bytes | None:
-    """Fixed package resource. The browser has a system font fallback."""
+def typeface(path: str) -> bytes | None:
+    """Fixed package resources. The browser has a system font fallback."""
+    if path not in TYPEFACES:
+        return None
     try:
-        return (data_dir() / "fonts" / "Oxanium.ttf").read_bytes()
+        return (data_dir() / "fonts" / path[1:]).read_bytes()
     except OSError:
-        _LOG.warning("Observer display font is unavailable")
+        _LOG.warning("Observer typeface %s is unavailable", path[1:])
         return None
 
 
@@ -176,6 +183,29 @@ class _ObserverHandler(BaseHTTPRequestHandler):
         # A phone can leave Wi-Fi while a response is in flight.
         with suppress(ConnectionError):
             super().handle()
+
+    def finish(self) -> None:
+        """Let a body that nobody read come in before the connection closes.
+
+        A request can be refused on its head alone. Closing on data that is
+        still unread or on its way resets the connection, and Windows then
+        drops the answer the client had not read yet. As RFC 9112 (9.6) says,
+        end our side, read on until the client closes, and do not wait long.
+        """
+        super().finish()
+        headers = getattr(self, "headers", None)
+        if not headers or not ("Content-Length" in headers or "Transfer-Encoding" in headers):
+            return
+        deadline = time.monotonic() + _LINGER_S
+        left = _LINGER_BYTES
+        with suppress(OSError):
+            self.connection.shutdown(socket.SHUT_WR)
+            while left > 0 and (wait := deadline - time.monotonic()) > 0:
+                self.connection.settimeout(wait)
+                received = len(self.connection.recv(min(left, 65536)))
+                if not received:
+                    return
+                left -= received
 
     def _document_headers(self, status: int, body: bytes, kind: str) -> bytes:
         self.send_response(status)
@@ -282,6 +312,9 @@ def _command(cmd: dict[str, Any]) -> dict[str, Any] | None:
         ):
             return None
         return cmd
+    if set(cmd) == {"token", "speed"}:
+        speed = cmd["speed"]
+        return cmd if type(speed) in (int, float) and speed in REPLAY_SPEEDS else None
     if type(cmd.get("plid")) is not int or not 0 < cmd["plid"] < 255:
         return None
     if (
@@ -294,12 +327,17 @@ def _command(cmd: dict[str, Any]) -> dict[str, Any] | None:
     return cmd
 
 
+def _plays(cmd: dict[str, Any]) -> bool:
+    """Transport of a multiplayer replay, as opposed to a camera or panel choice."""
+    return "position_ms" in cmd or "speed" in cmd
+
+
 def _can_play(replay: dict[str, Any] | None, cmd: dict[str, Any]) -> bool:
     """A paused MPR has its own token, even with no selectable camera."""
     if not replay or replay.get("busy") is not False:
         return False
     length = replay.get("length_ms")
-    position = cmd["position_ms"]
+    position = cmd.get("position_ms")
     token = replay.get("token")
     return (
         type(token) is int
@@ -327,7 +365,7 @@ class _CameraAccess:
 
     def discard(self, *, camera_only: bool = False) -> None:
         """Cancel the queued request and any POST still reading its body."""
-        if not camera_only or (self.pending and "position_ms" not in self.pending[1]):
+        if not camera_only or (self.pending and not _plays(self.pending[1])):
             self.pending = None
         self.revision += 1
         if not camera_only:
@@ -366,7 +404,7 @@ class _CameraAccess:
     ) -> bool:
         if time.monotonic() >= self.expires:
             return False
-        if "position_ms" in cmd:
+        if _plays(cmd):
             return _can_play(self.replay, cmd) and (
                 (current is None and replay is None) or _can_play(replay, cmd)
             )
@@ -391,7 +429,7 @@ class _CameraAccess:
 
     def queue(self, cmd: dict[str, Any], revision: int, expires: float) -> bool:
         """Check the revision captured before reading the HTTP body."""
-        expected = self.replay_revision if "position_ms" in cmd else self.revision
+        expected = self.replay_revision if _plays(cmd) else self.revision
         if expected != revision or time.monotonic() >= expires or not self.accepts(cmd):
             return False
         self.pending = expires, cmd
@@ -644,8 +682,8 @@ class ObserverServer:
     def _get(self, path: str) -> tuple[bytes, str] | None:
         if path in ("/", "/index.html"):
             return self.themed_page(PAGE.encode("utf-8")), _HTML
-        if path == "/Oxanium.ttf":
-            font = _display_font()
+        if path in TYPEFACES:
+            font = typeface(path)
             return (font, "font/ttf") if font else None
         with self._lock:
             body = self._documents.get(path)
@@ -927,7 +965,7 @@ class ObserverServer:
                     if owner._camera is not camera:
                         status = HTTPStatus.FORBIDDEN
                     elif not camera.queue(
-                        cmd, replay_revision if "position_ms" in cmd else revision, expires
+                        cmd, replay_revision if _plays(cmd) else revision, expires
                     ):
                         status = HTTPStatus.CONFLICT
                     else:

@@ -2,8 +2,11 @@
 
 Used by the capture bar of Studio so the user can configure InSim
 host/ports and start / stop a capture without leaving the application.
-Output goes to the workspace folder Studio is browsing, so the catalog
-picks it up.
+Each lap goes to the workspace Studio is browsing, in the folder of its
+circuit, its car and its stint (:mod:`lfs_telemetry.telemetry.lap_folders`),
+and the catalog picks it up there. What the capture and Studio say to each
+other while it runs (the live snapshot, the request to stop) is in a temporary
+folder of the runner: the workspace holds laps and nothing else.
 
 The subprocess runs the same packaged executable (``sys.executable``)
 with the hidden ``--cli`` switch, which delegates to
@@ -53,6 +56,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import threading
 from collections import deque
 from collections.abc import Mapping, Sequence
@@ -158,19 +162,6 @@ def _as_int(value: Any, default: int) -> int:
     return value if isinstance(value, int) and not isinstance(value, bool) else default
 
 
-def _reserve_session_dir(workspace: Path, name: str) -> Path:
-    """Reserve a fresh folder even if two captures start in the same second."""
-    candidate = workspace / name
-    number = 1
-    while True:
-        try:
-            candidate.mkdir()
-            return candidate
-        except FileExistsError:
-            number += 1
-            candidate = workspace / f"{name}_{number}"
-
-
 #: Seconds a capture gets to stop by itself once it was asked to (close its
 #: files, say goodbye to LFS) before it is terminated. A healthy capture
 #: needs well under a second.
@@ -211,6 +202,8 @@ class CaptureRunner:
         self._cmd_str: str = ""
         self._out_path: Path | None = None
         self._laps_dir: Path | None = None
+        # Made by the first capture, and gone with the runner or at exit.
+        self._work_dir: tempfile.TemporaryDirectory[str] | None = None
         self._stop_file: Path | None = None
         self._live_file: Path | None = None
 
@@ -230,10 +223,14 @@ class CaptureRunner:
         ``log`` (the last lines of its text), ``log_total`` (lines ever
         logged), ``cmd``, ``output`` and ``live_file`` describe the
         process; the rest are the fields of :class:`CaptureProgress`,
-        which come from its events.
+        which come from its events. ``output`` is the folder of the newest
+        lap, and the workspace until there is one.
         """
         with self._lock:
             running = self._proc is not None and self._proc.poll() is None
+            output = self._out_path
+            if self._laps_dir is not None and self._progress.last_lap_file:
+                output = Path(self._progress.last_lap_file).parent
             return {
                 **self._progress.as_dict(),
                 "running": running,
@@ -241,7 +238,7 @@ class CaptureRunner:
                 "log": list(self._log),
                 "log_total": self._log_total,
                 "cmd": self._cmd_str,
-                "output": str(self._out_path) if self._out_path else "",
+                "output": str(output) if output else "",
                 "live_file": str(self._live_file or ""),
             }
 
@@ -272,38 +269,19 @@ class CaptureRunner:
         workspace = Path(workspace)
         workspace.mkdir(parents=True, exist_ok=True)
 
-        ts = timestamp_tag()
-        laps_dir: Path | None = None
         safe_stem = safe_token(stem, extra_allowed="-_") if stem else "stint"
         if safe_stem == "unknown":
             safe_stem = "stint"
-        if write_csv:
-            # Each capture lands in its own subfolder under the workspace, so
-            # its lap files stay grouped and don't pollute the workspace
-            # root. The catalog scans recursively, so the new files show up
-            # on the next reload.
-            session_dir = _reserve_session_dir(workspace, f"{safe_stem}_{ts}")
-            out_path = session_dir / f"{session_dir.name}.csv"
-            if per_lap:
-                # One file per lap and no whole-session file: the capture is the folder.
-                laps_dir = session_dir
-        else:
-            # Overlay-only mode: no per-session folder, no CSV. Reuse a
-            # single hidden directory under the workspace for live.json
-            # and the stop sentinel so we don't litter the catalog with
-            # empty session folders.
-            session_dir = workspace / "_overlay"
-            session_dir.mkdir(parents=True, exist_ok=True)
-            # The CLI still requires a positional output path; nothing
-            # will be written to it because --no-csv is passed below.
-            out_path = session_dir / f"{safe_stem}.csv"
-
+        # The command wants the path of a session file. Only a capture without
+        # lap files writes to it: the others put each lap in its own folder of
+        # the workspace, or record nothing at all.
+        out_path = workspace / f"{safe_stem}_{timestamp_tag()}.csv"
+        laps_dir = workspace if write_csv and per_lap else None
         argv: list[str] = ["capture", str(out_path)]
         shown = laps_dir or out_path
-        if write_csv and per_lap:
-            # The folder and aggregate already have a timestamp. Each stint
-            # supplies its own time once, alongside the car and track.
-            argv.append(f"--lap-stem={safe_stem}")
+        if laps_dir is not None:
+            # Each stint gives its laps their time, car and track once.
+            argv += [f"--lap-stem={safe_stem}", "--lap-folders"]
         argv += [
             "--insim-host",
             str(insim_host or "127.0.0.1"),
@@ -331,18 +309,25 @@ class CaptureRunner:
             write_csv=write_csv,
         )
 
+        if self._work_dir is None:
+            self._work_dir = tempfile.TemporaryDirectory(
+                prefix="lfs-race-engineer-", ignore_cleanup_errors=True
+            )
+        work_dir = Path(self._work_dir.name)
+        work_dir.mkdir(exist_ok=True)
+
         # Sentinel file used by stop(): when the GUI parent has no
         # console (PyInstaller windowed exe), GenerateConsoleCtrlEvent
         # fails with WinError 6, so we fall back to a file the child
         # polls.
-        stop_file = session_dir / ".stop"
+        stop_file = work_dir / ".stop"
         with contextlib.suppress(OSError):
             stop_file.unlink()
         argv += ["--stop-file", str(stop_file)]
 
         # Live snapshot file (consumed by the Studio Live tab to drive
         # the in-game-style overlay). The CLI refreshes it at ~10 Hz.
-        live_file = session_dir / "live.json"
+        live_file = work_dir / "live.json"
         with contextlib.suppress(OSError):
             live_file.unlink()
         argv += ["--live-file", str(live_file)]
@@ -431,13 +416,26 @@ class CaptureRunner:
                 if self._proc is proc:
                     # A capture that was killed leaves the lap it was writing as a
                     # temporary file. With no whole-session file it is the only copy.
-                    kept = recover_unfinished_laps(self._laps_dir) if self._laps_dir else []
+                    kept = (
+                        recover_unfinished_laps(self._laps_dir, in_folders=True)
+                        if self._laps_dir
+                        else []
+                    )
                     if kept:
                         self._log.append(f"[runner] kept {len(kept)} unfinished lap file(s)")
                         self._log_total += 1
+                        self._progress.partial_laps += len(kept)
+                        self._progress.lap_files += len(kept)
+                        self._progress.last_lap_file = str(kept[-1])
                     self._exit_code = code
                     self._log.append(f"[runner] process exited (code={code})")
                     self._log_total += 1
+
+    def note(self, line: str) -> None:
+        """Add a line of Studio's own to the log of the capture."""
+        with self._lock:
+            self._log.append(line)
+            self._log_total += 1
 
     def _log_line(self, proc: subprocess.Popen, line: str) -> None:
         with self._lock:

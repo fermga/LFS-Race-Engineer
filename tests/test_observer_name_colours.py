@@ -39,30 +39,30 @@ const state = last = {live:true,session:{track:"BL1",epoch:2,mode:"race"},rows:[
 const ref = followed = inspected = driverRef(state,a);
 chooseSide(state,"A",a); chooseSide(state,"B",b);
 assert.ok(logItem({...a,kind:"retired"}).includes(paintedName(a)));
-for (const id of ["pair-a","pair-b","pair-c","pair-d","map-follow","camera-driver"]) {
+for (const id of ["map-follow","camera-driver"]) {
   const select = $(id), caption = select.nextElementSibling = element(Symbol());
   caption.classList.toggle("driver-caption",true);
-  syncSelector(state,select,ref,null);
+  syncSelector(state,select,ref,"");
   const before = select.writes;
   assert.equal(select.value,"4");
   assert.match(select.innerHTML,/P1 R&lt;&amp;&gt;/);
   assert.doesNotMatch(select.innerHTML,/lfs-ink/);
   assert.equal(caption.innerHTML,"P1 "+paintedName(a));
   a.name_runs[0][0] = a.name_runs[0][0] === 1 ? 2 : 1;
-  syncSelector(state,select,ref,null);
+  syncSelector(state,select,ref,"");
   assert.equal(select.writes,before);
   assert.equal(caption.innerHTML,"P1 "+paintedName(a));
   assert.equal(selectedCar(state,select),a);
   assert.equal(resolveDriver(state),a);
   assert.deepEqual([slots.A.id,slots.B.id,followed.id],[4,7,4]);
-  syncSelector(state,select,null,null);
+  syncSelector(state,select,null,"");
   assert.equal(caption.innerHTML,"");
 }
 """
     )
 
 
-def test_engineer_headings_flags_rivals_and_events_preserve_their_own_unicode_names():
+def test_engineer_headings_flags_traffic_and_events_preserve_their_own_unicode_names():
     _run_page_script(
         _DRIVER_DOM
         + r"""
@@ -70,7 +70,7 @@ T = {fastest:"Fastest lap {time} · {who}",flag_yellow:"Yellow",flag_green:"Gree
 const own = {name:"T★ | Río™",name_runs:[[1,"T★"],[8," | "],[3,"Río™"]],pos:2,plid:4,lap:2,yellow:true};
 const other = {name:"<B>$&",name_runs:[[2,"<B>"],[6,"$&"]],pos:1,plid:7,lap:2,yellow:true};
 const state = last = {live:true,session:{track:"BL1",epoch:2,mode:"race"},rows:[other,own],
-  me:{row:1,ahead:other,behind:null,speed_kmh:100,tyres:[]},
+  me:{row:1,traffic:{ahead:[[0,31]],behind:[],note:""},speed_kmh:100,tyres:[]},
   flags:{yellow:[other.name,own.name]},fastest:{...other,ms:62228}};
 drawHeader(state,false);
 assert.ok($("fast").innerHTML.includes(paintedName(other)));
@@ -79,17 +79,17 @@ assert.doesNotMatch($("flag").innerHTML,/<B>/);
 const writes = $("fast").writes;
 drawHeader(state,false);
 assert.equal($("fast").writes,writes);
-workspace = {dataset:{view:"overview"}};
-drawDriver(state);
-assert.ok($("driver-brief").innerHTML.includes(paintedName(own)));
-workspace.dataset.view = "driver";
+workspace = {dataset:{view:"driver"}};
 drawWheels = () => {};
 for (const mode of ["race","practice","qualifying"]) {
   state.session.mode = mode;
   drawDriver(state);
   assert.ok($("driver-times").innerHTML.includes(paintedName(own)));
-  assert.ok($("driver-extras").innerHTML.includes(paintedName(other)));
+  for (const name of [own,other]) assert.ok($("traffic-rows").innerHTML.includes(paintedName(name)));
 }
+chooseSide(state,"C",other);
+drawTracking(state);
+assert.ok($("name-c").innerHTML.includes(paintedName(other)));
 const old = {...other,kind:"retired",name_runs:[[0,other.name]]};
 assert.ok(logItem(old).includes(paintedName(old)));
 assert.ok(!logItem(old).includes(paintedName(other)));
@@ -99,6 +99,6 @@ drawHeader(state,false);
 assert.doesNotMatch($("flag").innerHTML,/lfs-ink|<different>/);
 state.flags.yellow = [];
 drawHeader(state,false);
-assert.equal($("flag").innerHTML,"Green");
+assert.equal($("flag").innerHTML,flagLamp("yellow",false)+"Green");
 """
     )

@@ -139,6 +139,8 @@ foreach ($relative in @(
     "PySide6\translations\qtbase_zh_CN.qm",
     "PySide6\translations\qtbase_tr.qm",
     "lfs_telemetry\data\fonts\Oxanium.ttf", "lfs_telemetry\data\fonts\OFL.txt",
+    "lfs_telemetry\data\fonts\RaceEngineerDisplay.ttf",
+    "lfs_telemetry\data\fonts\RaceEngineerClock.ttf",
     "openvr\libopenvr_api_64.dll"
 )) {
     $file = Get-Item -LiteralPath (Join-Path $DistDir "_internal\$relative")
@@ -170,6 +172,8 @@ if (-not $SkipSelfTest) {
     if ($launch.ExitCode -ne 0) { throw "'--replay-launch --help' exited with code $($launch.ExitCode)" }
     $supervisor = Start-Process -FilePath $Exe -ArgumentList @("--engineer-tunnel", "--help") -Wait -PassThru -WindowStyle Hidden
     if ($supervisor.ExitCode -ne 0) { throw "'--engineer-tunnel --help' exited with code $($supervisor.ExitCode)" }
+    $chief = Start-Process -FilePath $Exe -ArgumentList @("--open-crew-chief", "--help") -Wait -PassThru -WindowStyle Hidden
+    if ($chief.ExitCode -ne 0) { throw "'--open-crew-chief --help' exited with code $($chief.ExitCode)" }
 }
 
 # --- Installer -------------------------------------------------------------

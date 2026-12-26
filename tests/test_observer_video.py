@@ -437,3 +437,49 @@ player.stop();
 assert.ok(!state().active && state().muted && live.muted && delay.muted);
 """
     )
+
+
+def test_slow_motion_falls_behind_the_live_picture_in_silence_and_ends_with_it():
+    _check(
+        r"""
+const sound = {label:"Application Audio",readyState:"live",stop(){}};
+picked.getAudioTracks = () => [sound];
+picked.getTracks = () => [picked.track,sound];
+devices.getDisplayMedia = async () => picked;
+MediaSource.isTypeSupported = MediaRecorder.isTypeSupported = () => true;
+assert.ok(!player.setRate(.5));
+assert.ok(await player.start(true,true));
+assert.ok(!player.setRate(.5) && !state().delayed && state().rate === 1);  // nothing recorded yet
+seconds += 30;
+sources[0].open().finish(30);
+for (const value of [.3,2,0,-1,NaN,"0.5",true,null]) assert.ok(!player.setRate(value));
+assert.ok(player.setRate(1) && !state().delayed && !live.muted);
+// It starts from the newest recorded picture. Sound only follows at normal speed.
+assert.ok(player.setRate(.5));
+assert.deepEqual([state().delayed,state().paused,state().rate],[true,false,.5]);
+assert.equal(state().position,state().latest);
+assert.ok(delay.playbackRate === .5 && !delay.paused && live.hidden && !delay.hidden);
+assert.ok(live.muted && delay.muted && !state().muted);
+// Moving along the recording or pausing keeps the chosen speed.
+assert.ok(player.seek(10,true) && player.setRate(.25) && delay.paused);
+assert.deepEqual([state().position,state().paused,state().rate],[10,true,.25]);
+assert.ok(player.seek(12,false) && delay.muted && state().rate === .25);
+assert.ok(player.setRate(1) && state().delayed && delay.playbackRate === 1);
+assert.ok(!delay.muted && live.muted);
+player.setRate(.25);
+player.goLive();
+assert.deepEqual([state().delayed,state().rate,delay.playbackRate],[false,1,1]);
+assert.ok(!live.muted && delay.muted);
+// A slow picture that leaves the three recorded minutes returns to live by itself.
+player.seek(3,false);
+player.setRate(.25);
+seconds += 181;
+sources[0].buffer.finish(211);
+assert.deepEqual([state().delayed,state().rate],[false,1]);
+assert.deepEqual(reports,["expired"]);
+player.setRate(.5);
+player.setBuffer(false);
+assert.deepEqual([state().rate,delay.playbackRate],[1,1]);
+assert.ok(!player.setRate(.5));
+"""
+    )

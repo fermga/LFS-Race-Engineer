@@ -73,6 +73,7 @@ EVENTS: dict[str, str] = {
     "lap_written": "a lap file is on disk (lap_index, path, rows, lap_time_ms, complete)",
     "session_written": "the session file is closed (path, rows)",
     "stale_parts_removed": "unfinished lap files of an earlier capture were deleted (files)",
+    "unfinished_laps_kept": "the lap an earlier capture was writing is now a lap file (files)",
     "nothing_to_write": "no sample was recorded",
     "overlay_only": "the capture ended without writing files, as asked",
     "progress": "samples taken so far (samples); every couple of seconds",

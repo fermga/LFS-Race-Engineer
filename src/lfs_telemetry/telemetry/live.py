@@ -868,11 +868,14 @@ class LiveTelemetry:
         """Check the forward addresses and open the socket; whether there are any.
 
         An address that is this capture's own port would send every datagram
-        back to it, for ever: refused, with the address in the message.
+        back to it, for ever: refused, with the address in the message. A
+        capture on 127.0.0.1 does not hear the rest of the loopback, so the
+        same port on another of its addresses is another program's.
         """
         if not any(self._forward.values()):
             return False
         own = {self.outsim_port, self.outgauge_port}
+        bound = socket.gethostbyname(self.bind_host)
         for stream, targets in self._forward.items():
             resolved: list[tuple[str, int]] = []
             for host, port in targets:
@@ -882,8 +885,8 @@ class LiveTelemetry:
                     address = socket.gethostbyname(host)
                 except OSError as exc:
                     raise ValueError(f"cannot forward {stream} to {host}:{port}: {exc}") from exc
-                local = ipaddress.ip_address(address).is_loopback or address == self.bind_host
-                if local and port in own:
+                everywhere = bound == "0.0.0.0" and ipaddress.ip_address(address).is_loopback
+                if (address == bound or everywhere) and port in own:
                     raise ValueError(
                         f"cannot forward {stream} to {host}:{port}: that is a port this "
                         "capture listens on, and the datagrams would come back to it"

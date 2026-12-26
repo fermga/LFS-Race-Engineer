@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from PySide6.QtGui import QColor, QPalette
 
+from ..appearance import RACE_DISPLAY
 from .skins import Skin
 
 
@@ -81,7 +82,7 @@ def tile_sheet(s: Skin) -> str:
     """
 
 
-def studio_sheet(s: Skin, icons: str) -> str:
+def studio_sheet(s: Skin, icons: str, arrows: str = "") -> str:
     """Rebuild the common rules once per explicit appearance change."""
     r, cr = s.radius, s.corner
     pill = 16 if s.key == "aurora" else cr
@@ -94,6 +95,9 @@ def studio_sheet(s: Skin, icons: str) -> str:
         selected, selected_ink = "#0d0f13", s.trim
     elif s.key == "aurora":
         selected, selected_ink = ("#d7f0ed", s.accent) if s.light else ("#153537", s.accent)
+    heading = s.accent if s.key == "lfs" else s.ink
+    # The race lettering is narrow: a larger one takes the space of the others.
+    tab_size, heading_size = ("font-size:10.5pt;", 11.5) if s.title == RACE_DISPLAY else ("", 10)
     tab_font = "font-style: italic;" if s.key == "nineties" else ""
     top_line = (
         s.trim
@@ -107,6 +111,9 @@ def studio_sheet(s: Skin, icons: str) -> str:
     if s.key == "cesav":
         top_size = 4
         top_line = "qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #ad0c18,stop:0.65 #f42133,stop:0.651 #ffb719,stop:0.79 #ffb719,stop:0.791 #f42133,stop:1 #ad0c18)"
+    if s.key == "lfs":
+        top_size = 3
+        top_line = "qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #26b8eb,stop:0.4 #26b8eb,stop:0.401 #f3c51b,stop:1 #f3c51b)"
     top_fill = s.panel
     if s.key == "aurora" and not s.light:
         top_fill = s.menu
@@ -168,13 +175,18 @@ QLineEdit, QComboBox, QAbstractSpinBox {{
     border-radius:{min(cr, 7)}px; padding:3px 6px;
 }}
 QLineEdit:disabled,QComboBox:disabled,QAbstractSpinBox:disabled {{color:{s.soft};background:{s.base};}}
+{arrows}
+QCheckBox::indicator:unchecked, QGroupBox::indicator:unchecked, QAbstractItemView::indicator:unchecked {{
+    background:{s.panel}; border:1px solid {s.soft}; border-radius:3px;
+}}
+QCheckBox::indicator:unchecked:disabled, QGroupBox::indicator:unchecked:disabled {{border-color:{s.line};}}
 QTabBar::tab {{
     color:{s.soft};background:{s.bg};padding:6px 9px;border-bottom:2px solid {s.rule};
 }}
 QTabBar::tab:hover {{background:{s.strip};color:{s.ink};}}
 QTabBar::tab:selected {{color:{selected_ink};background:{selected};border-bottom:2px solid {tab_line};}}
 QTabBar#analysisTabs::tab {{
-    font-family:"{s.title}";font-weight:600;{tab_font}
+    font-family:"{s.title}";{tab_size}font-weight:600;{tab_font}
     padding:7px 8px; border:0; border-bottom:3px solid transparent;
 }}
 QTabBar#analysisTabs::tab:selected {{
@@ -182,7 +194,7 @@ QTabBar#analysisTabs::tab:selected {{
     border-bottom:{tab_bottom}px solid {tab_line};border-radius:{tab_radius}px;
 }}
 QWidget#studioNavigation QPushButton {{
-    padding:8px 11px; font-family:"{s.title}"; font-weight:600;
+    padding:8px 11px; font-family:"{s.title}"; {tab_size}font-weight:600;
     border-radius:{pill}px;{tab_font}
 }}
 QWidget#studioNavigation QPushButton[secondary="true"]:!checked {{
@@ -192,7 +204,7 @@ QWidget#studioNavigation QPushButton[secondary="true"]:!checked {{
 QWidget#studioNavigation QPushButton:checked {{background:{s.active};color:{s.hit};border-color:{s.active};}}
 QFrame#questionSection {{ background:{s.panel}; border:1px solid {s.line};border-radius:{r}px; }}
 {tile_sheet(s)}
-QLabel#sectionHeading {{font-family:"{s.title}";font-size:10pt;font-weight:650;color:{s.ink};{tab_font}}}
+QLabel#sectionHeading {{font-family:"{s.title}";font-size:{heading_size}pt;font-weight:650;color:{heading};{tab_font}}}
 QScrollBar:vertical, QScrollBar:horizontal {{background:{s.panel}; border:0;}}
 QScrollBar:vertical {{ width:10px; }}
 QScrollBar:horizontal {{ height:10px; }}

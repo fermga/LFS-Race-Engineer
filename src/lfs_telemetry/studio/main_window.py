@@ -11,8 +11,9 @@ Layout philosophy mirrors MoTeC i2 / AIM RaceStudio:
   of the capture goes to the Capture log dock, hidden until asked for.
 * The central widget is :class:`CenterTabs`. Its workspace switcher
   lives on the capture bar, above the analysis tabs and the docks.
-* Status bar shows the live cursor position in the current x-axis unit
-  plus transient messages from the signal bus.
+* Status bar shows the folder laps are saved in, which opens the folders of
+  the workspace, the live cursor position in the current x-axis unit and
+  transient messages from the signal bus.
 """
 
 from __future__ import annotations
@@ -32,12 +33,16 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QProgressBar,
+    QPushButton,
     QStatusBar,
+    QStyle,
     QToolBar,
 )
 
+from ..app import crew_chief
 from ..lfs_paths import KEY_LAST_WORKSPACE, settings_bool
 from ..lfs_paths import settings as app_settings
+from ..telemetry.lap_folders import raf_folder
 from ..user_dirs import APP_NAME as APP
 from . import i18n, theme
 from .i18n import (
@@ -207,6 +212,7 @@ class MainWindow(QMainWindow):
             page.corner_reset.connect(self._track_map.fit_track)
         self._capture.add_lap_selector(self._lap_drawer.handle)
         self._capture.add_navigation(self._center.navigation)
+        self._sync_crew_chief()
         self._charts = self._center.charts  # backwards-compat alias
         self._charts.attach_channels(self._channels)
         self.setCentralWidget(self._center)
@@ -253,7 +259,14 @@ class MainWindow(QMainWindow):
         self._cursor_label = QLabel("", self)
         self._cursor_label.setMinimumWidth(220)
         self._status.addPermanentWidget(self._cursor_label)
-        self._status.showMessage(tr("Workspace: {path}").format(path=workspace_root))
+        self._folders_button = QPushButton(self)
+        self._folders_button.setIcon(
+            self.style().standardIcon(QStyle.StandardPixmap.SP_DirOpenIcon)
+        )
+        self._folders_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._folders_button.clicked.connect(self._action_lap_folders)
+        self._status.addPermanentWidget(self._folders_button)
+        self._show_workspace()
         self._signals.cursor_moved.connect(self._on_cursor_moved)
         self._signals.cursor_left.connect(lambda: self._cursor_label.setText(""))
         self._signals.status_message.connect(self._status.showMessage)
@@ -287,6 +300,9 @@ class MainWindow(QMainWindow):
         super().changeEvent(event)
         if event.type() == QEvent.Type.WindowStateChange and hasattr(self, "_full_screen"):
             self._full_screen.setChecked(self.isFullScreen())
+        # Back from another program, which may have been its installer.
+        if event.type() == QEvent.Type.ActivationChange and hasattr(self, "_center"):
+            self._sync_crew_chief()
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         # Let menus, dialogs and the lap drawer handle Escape first.
@@ -316,6 +332,13 @@ class MainWindow(QMainWindow):
         # The link looks where the capture will connect.
         self._lfs_link.set_target(settings.insim_host, settings.insim_port)
         self._center.observer.set_insim_target(settings.insim_host, settings.insim_port)
+        self._sync_crew_chief()
+
+    def _sync_crew_chief(self) -> None:
+        """Its tab is there while captures are shared with a Crew Chief that is on this PC."""
+        settings = self._capture.settings
+        exe = crew_chief.find(settings.crew_chief_exe) if settings.share_crew_chief else None
+        self._center.link_crew_chief(exe)
 
     def _on_log_dock_visibility(self, visible: bool) -> None:
         # Qt (seen with 6.12) leaves behind the tab bar it first made for a
@@ -358,6 +381,7 @@ class MainWindow(QMainWindow):
         self._track_elev.shutdown()
         self._center.live.shutdown()
         self._center.observer.shutdown()
+        self._center.crew_chief.shutdown()
         # Frameless overlay modules are independent top-level windows
         # (no parent), so closing the main window doesn't propagate to
         # them and Qt keeps the process alive with the overlay frozen
@@ -383,6 +407,14 @@ class MainWindow(QMainWindow):
         open_act.triggered.connect(self._action_open_workspace)
         self._captures.open_folder_requested.connect(open_act.trigger)
         file_menu.addAction(open_act)
+
+        folders_act = QAction(tr("Lap folders…"), self)
+        folders_act.setStatusTip(
+            tr("See the folders laps are saved in, create others and move laps between them.")
+        )
+        folders_act.triggered.connect(self._action_lap_folders)
+        self._captures.folders_requested.connect(self._action_lap_folders)
+        file_menu.addAction(folders_act)
 
         # The captures dock owns the refresh action and its F5 shortcut;
         # a second action on the same key would make the shortcut ambiguous
@@ -480,13 +512,38 @@ class MainWindow(QMainWindow):
 
     def _action_open_workspace(self) -> None:
         path = QFileDialog.getExistingDirectory(
-            self,
+            QApplication.activeModalWidget() or self,
             tr("Choose workspace folder"),
             str(self._workspace.workspace),
         )
         if not path:
             return
         self.set_workspace(Path(path))
+
+    def _action_lap_folders(self) -> None:
+        from .widgets.lap_folders_dialog import LapFoldersDialog
+
+        dlg = LapFoldersDialog(self._captures, self._signals, self)
+        dlg.change_requested.connect(self._action_open_workspace)
+        if dlg.exec():
+            self._captures.show_folder(dlg.folder())
+            self._lap_drawer.open_search()
+        dlg.deleteLater()
+
+    def _show_workspace(self) -> None:
+        """Where laps are saved, always in sight. The whole path is in the tip."""
+        path = str(self._workspace.workspace)
+        button = self._folders_button
+        shown = button.fontMetrics().elidedText(path, Qt.TextElideMode.ElideMiddle, 340)
+        button.setText(tr("Workspace: {path}").format(path=shown).replace("&", "&&"))
+        button.setToolTip(
+            tr(
+                "Laps are saved here, in folders by circuit, car and stint. Click to see "
+                "the folders, move laps or choose another place."
+            )
+            + "\n"
+            + path
+        )
 
     def _action_clear_cache(self) -> None:
         from ..telemetry import lap_cache
@@ -509,11 +566,13 @@ class MainWindow(QMainWindow):
         if not path:
             return
         raf_path = Path(path)
-        # Convert into <workspace>/<raf-stem>_raf_laps/ so the captures
-        # panel picks the lap CSV up. The conversion runs on a worker
-        # thread behind a progress dialog (a 1 kHz lap takes a while);
-        # the job reports the outcome to the user itself.
-        out_dir = self._workspace.workspace / f"{raf_path.stem}_raf_laps"
+        try:
+            out_dir = raf_folder(self._workspace.workspace, raf_path)
+        except (OSError, ValueError):
+            out_dir = self._workspace.workspace  # the import will say what is wrong with it
+        # The conversion runs on a worker thread behind a progress dialog (a
+        # 1 kHz lap takes a while); the job reports the outcome to the user
+        # itself.
         from .widgets.raf_import_dialog import RafImportJob
 
         job = RafImportJob(raf_path, out_dir, self)
@@ -636,7 +695,7 @@ class MainWindow(QMainWindow):
         self._captures.refresh()
         self._signals.workspace_changed.emit(path)
         self.setWindowTitle(f"{APP} — {path}")
-        self._status.showMessage(tr("Workspace: {path}").format(path=path), 6000)
+        self._show_workspace()
         # Remember it: the next start opens the same folder.
         self._settings().setValue(KEY_LAST_WORKSPACE, str(path))
 

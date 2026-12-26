@@ -38,22 +38,27 @@ their respective licences.
 
 ## Material included in the distribution
 
-### Interface sounds
+### Startup sound
 
-The two recordings from Freesound are available under
-[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+The car that passes when Studio opens is a Minardi at Suzuka in 2003, from
+[JosVtpMin.aif](https://freesound.org/people/Heigh-hoo/sounds/14828/) by
+Heigh-hoo. The recording is available under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The excerpt
+was trimmed, faded and level-adjusted.
 
-- Startup — [JosVtpMin.aif](https://freesound.org/people/Heigh-hoo/sounds/14828/)
-  by Heigh-hoo. A Minardi passing at Suzuka in 2003. The excerpt was
-  trimmed, faded and level-adjusted to match the logo animation.
-- Studio and Observer buttons — [Normal click](https://freesound.org/people/Breviceps/sounds/448086/)
-  by Breviceps. The playback level was adjusted for repeated use.
+### Race Engineer Display and Race Engineer Clock
 
-### Oxanium overlay font
+The overlay and the LFS skin use two typefaces drawn for this project in the
+style of the letters and the stopwatch that Live for Speed shows on track.
+[`tools/race_fonts.py`](tools/race_fonts.py) draws every character from
+scratch and takes nothing from the files of the game. The project’s MIT
+licence covers both typefaces.
+
+### Oxanium font
 
 Copyright 2019 [The Oxanium Project Authors](https://github.com/sevmeyer/oxanium).
 
-The overlay uses the Oxanium variable font from
+Studio and Observer use the Oxanium variable font from
 [Google Fonts](https://github.com/google/fonts/tree/main/ofl/oxanium).
 The original `Oxanium[wght].ttf` is bundled as `Oxanium.ttf` with its
 [copyright notice and SIL Open Font License 1.1](src/lfs_telemetry/data/fonts/OFL.txt).

@@ -15,6 +15,9 @@ CUSTOM_COLOURS = ("bg", "panel", "menu", "accent", "ink", "soft", "menu_ink")
 CUSTOM_FONTS = ("title", "text", "figures")
 # What a shared skin file and the saved entry say they are.
 CUSTOM_FORMAT = "lfs-race-engineer-skin"
+# The project's own typefaces, drawn by tools/race_fonts.py.
+RACE_DISPLAY = "Race Engineer Display"
+RACE_CLOCK = "Race Engineer Clock"
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,6 +68,8 @@ class Skin:
             return "Oxanium"
         if self.key in {"rally", "voltage", "carbon"}:
             return "Bahnschrift"
+        if self.key == "lfs":
+            return RACE_DISPLAY
         return "Arial" if self.key == "nineties" else "Segoe UI"
 
     @property
@@ -78,7 +83,23 @@ class Skin:
             "nineties": "Arial",
             "rally": "Bahnschrift",
             "blueprint": "Bahnschrift",
+            "lfs": RACE_DISPLAY,
         }.get(self.key, "Oxanium")
+
+    @property
+    def race(self) -> bool:
+        """Whether the figures wear the race lettering of the LFS skin."""
+        return self.figures == RACE_DISPLAY
+
+    @property
+    def digits(self) -> str:
+        """The typeface of figures in tables and readings."""
+        return RACE_DISPLAY if self.race else "Oxanium"
+
+    @property
+    def clock(self) -> str:
+        """The typeface of a running time. The race lettering has a stopwatch."""
+        return RACE_CLOCK if self.race else "Oxanium"
 
     @property
     def menu_ink(self) -> str:
@@ -332,6 +353,26 @@ SKINS = {
         hit="#ffffff", trim="#e21a2d", good="#076943", bad="#ae1721",
         warn="#854b00", blue="#0d5f93", lap="#ae1721", base="#f5f5f6",
         capture="#ae1224",
+    ),
+    # The black, blue and golden orange of the game's name. Blue marks titles and
+    # links, gold whatever is chosen.
+    ("lfs", False): Skin(
+        "lfs", False, 2, 2,
+        bg="#060708", panel="#151719", paper="#0c0d0e", strip="#24272a",
+        menu="#000000", ink="#ffffff", soft="#bac8cc", line="#454a4f",
+        rule="#2c3033", grid="#2e3236", accent="#26b8eb", active="#f3c51b",
+        hit="#000000", trim="#f3c51b", good="#78fdb1", bad="#fd645d",
+        warn="#feb400", blue="#26b8eb", lap="#f97d16", base="#1b1e20",
+        capture="#c4261d",
+    ),
+    ("lfs", True): Skin(
+        "lfs", True, 2, 2,
+        bg="#d9dcde", panel="#ffffff", paper="#fcfcfc", strip="#eceeef",
+        menu="#000000", ink="#000000", soft="#3f474d", line="#9da4a9",
+        rule="#d2d6d9", grid="#d8dcdf", accent="#00648f", active="#f3c51b",
+        hit="#000000", trim="#f3c51b", good="#004a27", bad="#8a0006",
+        warn="#785b00", blue="#0074a8", lap="#c54d00", base="#f4f5f6",
+        capture="#c4261d",
     ),
 }
 # fmt: on

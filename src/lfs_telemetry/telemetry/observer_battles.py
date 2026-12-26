@@ -1,8 +1,7 @@
-"""Race battles and per-pair official intervals for the web Observer.
+"""Race battles and per-pair official intervals for the camera of the Observer.
 
 The live distance estimate can pick a close pair before its next split. Only
-two LFS race clocks from the same timing line can add a point to its trace.
-All viewers share this work, independent of the car selected in each browser.
+two LFS race clocks from the same timing line can say how the interval changed.
 """
 
 from __future__ import annotations
@@ -21,7 +20,6 @@ _Key = tuple[int, int, DriverKey, DriverKey, int, int]
 # Display filters, not thresholds for a likely pass.
 _ENTER_MS, _LEAVE_MS = 1000, 1300
 _ENTER_S, _LEAVE_S = 2.0, 1.5
-_MAX_PICKS, _RANK_S = 3, 2.0
 _LOST_S = 4.0
 
 
@@ -76,6 +74,7 @@ class _Pair:
     # The front car may have already passed another line when the rear
     # reaches this one. At most four readings, even for long races.
     clocks: dict[int, _Point] = field(default_factory=dict)
+    # The last two official intervals, at consecutive lines: lap, split, milliseconds.
     trace: list[list[int]] = field(default_factory=list)
     close_at: float | None = None
     far_at: float | None = None
@@ -104,8 +103,7 @@ class _Pair:
                 return
             if not _next(last, lap, sector, count):
                 self.trace = []
-        # Do not mutate a trace already published in an earlier state.
-        self.trace = [*self.trace[-7:], [lap, sector, gap]]
+        self.trace = [*self.trace[-1:], [lap, sector, gap]]
 
     @property
     def change(self) -> int | None:
@@ -114,7 +112,7 @@ class _Pair:
     def sample(self, gap: int, now: float, weight: float) -> None:
         self.gap = gap
         self.measured_at = now
-        # Rank on live estimates. TimingWatch samples the displayed interval later.
+        # Rank on live estimates, not on the readings held for the page.
         if self.smoothed is None:
             self.smoothed = gap
         else:
@@ -140,21 +138,18 @@ class _Pair:
 
 
 class BattleWatch:
-    """Attach the last eight common intervals to each following car in a race."""
+    """Find the pairs of cars that race closely, and how each interval changes."""
 
     def __init__(self) -> None:
         self._session: tuple[Any, ...] | None = None
         self._pairs: dict[_Key, _Pair] = {}
-        self._picks: list[_Key] = []
-        self._at = self._rank_at = 0.0
+        self._at = 0.0
         self._replay_ms: int | None = None
 
-    def update(self, state: _Row, now: float) -> list[_Row]:
-        """Use monotonic seconds. A negative change_ms means the rear car gained."""
+    def update(self, state: _Row, now: float) -> None:
+        """Follow the pairs in a new sample. ``now`` is in monotonic seconds."""
         session = state["session"]
         rows = state["rows"]
-        for row in rows:
-            row.pop("trace", None)
         replay = bool(session.get("replay"))
         identity = (session.get("track"), session.get("epoch"), session.get("laps_total"), replay)
         replay_ms = session.get("replay_ms") if replay else None
@@ -166,12 +161,10 @@ class BattleWatch:
         race = state.get("live") and session.get("mode") == "race"
         if not race or identity != self._session or dt < 0 or dt > _LOST_S or rewound:
             self._pairs.clear()
-            self._picks.clear()
-            self._rank_at = now
             self._replay_ms = None
         self._session = identity
         if not race:
-            return []
+            return
         if replay_ms is not None:
             self._replay_ms = replay_ms
 
@@ -230,21 +223,14 @@ class BattleWatch:
                     pair.close_at = pair.far_at = None
             else:
                 pair.sample(gap, now, weight)
-            if pair.trace:
-                rear["trace"] = pair.trace
             pairs[key] = pair
         self._pairs = pairs
-        self._rank(now)
-        return self._describe(self._picks)
 
     def camera_battles(self, current: int | None) -> list[_Row]:
-        """Every active battle, ranked for Auto independently of the web shortlist."""
+        """Every active battle, best first. A negative change_ms means the rear car gained."""
         active = [key for key, pair in self._pairs.items() if pair.active]
         # The current shot gets a 100 ms margin against tiny changes of order.
         active.sort(key=lambda k: self._pairs[k].score() - (100 if k[1] == current else 0))
-        return self._describe(active)
-
-    def _describe(self, keys: list[_Key]) -> list[_Row]:
         return [
             {
                 "front": key[0],
@@ -252,19 +238,5 @@ class BattleWatch:
                 "gap_ms": self._pairs[key].gap,
                 "change_ms": self._pairs[key].change,
             }
-            for key in keys
+            for key in active
         ]
-
-    def _rank(self, now: float) -> None:
-        pairs = self._pairs
-        self._picks = [k for k in self._picks if k in pairs and pairs[k].active]
-        if len(self._picks) == _MAX_PICKS and now < self._rank_at:
-            return
-        # Protect the current choices against small fluctuations. Keep the
-        # order of retained rows so the targets do not jump under the pointer.
-        candidates = [k for k, pair in pairs.items() if pair.active]
-        candidates.sort(key=lambda k: pairs[k].score() - (100 if k in self._picks else 0))
-        chosen = candidates[:_MAX_PICKS]
-        self._picks = [k for k in self._picks if k in chosen]
-        self._picks.extend(k for k in chosen if k not in self._picks)
-        self._rank_at = now + _RANK_S

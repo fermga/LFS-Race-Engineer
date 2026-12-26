@@ -1,39 +1,56 @@
-"""Drivetrain overlay modules: gear and RPM bar."""
+"""Drivetrain overlay modules: gear and shift lights."""
 
 from __future__ import annotations
 
+from bisect import bisect_right
+from itertools import pairwise
+
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (
-    QBrush,
-    QColor,
-    QFont,
-    QLinearGradient,
     QPainter,
     QPen,
 )
 
 from ...theme import (
+    LAMP_ORANGE,
     OVERLAY_ABSENT,
-    OVERLAY_BAD,
-    OVERLAY_CARD,
     OVERLAY_CAUTION,
     OVERLAY_DRIVER,
-    OVERLAY_GOOD,
     OVERLAY_INK,
+    OVERLAY_LINE,
     OVERLAY_TEXT,
+    SHIFT_LIGHTS,
 )
 from .._format import NO_VALUE, format_gear, format_rpm
 from ..live_data_source import LiveDataSource
 from ._base import (
+    VALUE_PT,
     _LiveModuleWindow,
-    display_font,
+    fit_width,
 )
+from ._lamp import _FlashingWindow, paint_glow, paint_lamp
 
-#: Share of the red line at which the bar turns from green to yellow, and
-#: at which it is red: with the red line at 8000 rpm, yellow from 6700 and
-#: red from 7600, wherever the needle is.
+#: Share of the red line at which the yellow of the rev counter starts and
+#: the blue shift lights come on, and at which its red does and the two lamps
+#: at the end flash: with the red line at 8000 rpm, 6700 and 7600.
 RPM_CAUTION_FROM = 0.84
 RPM_RED_FROM = 0.95
+#: The lowest red line that can be set.
+MIN_REDLINE_RPM = 2000.0
+#: Where each colour of the shift lights starts, and where the row is full.
+#: After a change of gear the revs seldom fall below the first.
+_COLOURS_FROM = (0.60, 0.72, RPM_CAUTION_FROM, RPM_RED_FROM)
+LAMPS_PER_COLOUR = 5
+#: Where each lamp of the row comes on, and the red line.
+_LAMP_STEPS = (
+    *(
+        start + (end - start) * n / LAMPS_PER_COLOUR
+        for start, end in pairwise(_COLOURS_FROM)
+        for n in range(LAMPS_PER_COLOUR)
+    ),
+    1.0,
+)
+END_LAMPS = 2
 
 
 class GearWindow(_LiveModuleWindow):
@@ -59,7 +76,7 @@ class GearWindow(_LiveModuleWindow):
 
     def _paint_content(self, p: QPainter, view: str) -> None:
         absent = view == NO_VALUE
-        font = self._font(46.0 if absent else 72.0, QFont.Weight.Black)
+        font = self._font(46.0 if absent else 72.0)
         colour = OVERLAY_ABSENT if absent else OVERLAY_TEXT
         if view == "N":
             colour = OVERLAY_DRIVER
@@ -70,20 +87,19 @@ class GearWindow(_LiveModuleWindow):
             QRectF(self.rect()).translated(0, self._px(4.0)),
             int(Qt.AlignmentFlag.AlignCenter),
             view,
-            display_font(font, view, self.width() - self._px(12.0)),
+            fit_width(font, view, self.width() - self._px(12.0)),
             colour,
         )
 
 
-class RpmWindow(_LiveModuleWindow):
-    """The revs as a bar that ends at the red line, and as a number.
+class RpmWindow(_FlashingWindow):
+    """The revs as the shift lights on the wheel of a single-seater, and as a number.
 
-    The colour of the bar goes by the place on the bar, not by how full
-    it is: green, yellow near the red line and red at it. (It used to be
-    one gradient stretched over the filled part, so an engine at idle
-    showed a short bar that was already red at its tip.) The red zone is
-    tinted on the empty track too, and a mark every 1000 rpm gives the
-    scale.
+    Fifteen lamps in a row light up one by one as the revs rise: five
+    green, five red and five blue. Two orange ones at the end are the red
+    of the rev counter: they flash when it is time to change up. At the
+    red line the fifteen turn blue. The number of lamps says the same as
+    their colour.
     """
 
     MODULE_ID = "rpm"
@@ -101,76 +117,68 @@ class RpmWindow(_LiveModuleWindow):
             title="LFS Live - rpm",
             opacity=opacity,
         )
-        self._redline = max(2000.0, float(redline))
+        self._redline = max(MIN_REDLINE_RPM, float(redline))
 
     def set_rpm_redline(self, rpm: float) -> None:
-        self._redline = max(2000.0, float(rpm))
+        self._redline = max(MIN_REDLINE_RPM, float(rpm))
+        self._keep_the_beat()
         self._invalidate()
 
-    def _build_view(self) -> tuple[str, float, str]:
-        """(readout, fraction of the red line, the red line as written)."""
-        end = format_rpm(self._redline)
+    def _share(self) -> float:
+        """The revs as a share of the red line; 0 without a reading."""
         rpm = self._snap.get("view_rpm")
-        if isinstance(rpm, bool) or not isinstance(rpm, int | float):
-            return (NO_VALUE, 0.0, end)
-        frac = max(0.0, min(1.0, float(rpm) / self._redline))
-        return (format_rpm(rpm), frac, end)
+        if rpm is None or format_rpm(rpm) == NO_VALUE:
+            return 0.0
+        return float(rpm) / self._redline
 
-    def _paint_content(self, p: QPainter, view: tuple[str, float, str]) -> None:
-        text, frac, end = view
-        # Use the bar's existing two thresholds. Arrow count keeps the
-        # stages distinguishable even when the colour is hard to see.
-        warning = frac >= RPM_CAUTION_FROM
-        high = frac >= RPM_RED_FROM
-        tone = OVERLAY_BAD if high else OVERLAY_CAUTION
-        bar = self._paint_bar_window(
-            p,
-            caption="RPM",
-            value=text,
-            unit="",
-            template="88888",
-            colour=tone if warning else OVERLAY_TEXT,
-            low="0",
-            high=end,
-        )
-        if warning:
-            lamp = QRectF(bar.right() - self._px(35), self._px(7), self._px(35), self._px(25))
-            p.setBrush(tone)
-            p.setPen(QPen(OVERLAY_INK, max(1.0, self._px(1))))
-            p.drawRoundedRect(lamp, self._px(5), self._px(5))
-            pen = QPen(OVERLAY_INK, self._px(2.6))
-            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-            p.setPen(pen)
-            for offset in (-3.5, 3.5) if high else (0.0,):
-                peak = lamp.center() + QPointF(0, self._px(offset - 2.5))
-                for sign in (-1, 1):
-                    p.drawLine(peak, peak + QPointF(self._px(sign * 8), self._px(5)))
-        radius = self._px(3.0)
-        p.setPen(Qt.PenStyle.NoPen)
-        # Where the red zone is, also while the bar is short of it.
-        zone = QColor(OVERLAY_BAD)
-        zone.setAlphaF(0.30)
-        red_from = bar.left() + bar.width() * RPM_RED_FROM
-        p.setBrush(zone)
-        p.drawRoundedRect(
-            QRectF(red_from, bar.top(), bar.right() - red_from, bar.height()), radius, radius
-        )
-        if frac > 0.0:
-            colours = QLinearGradient(bar.left(), 0.0, bar.right(), 0.0)
-            colours.setColorAt(0.0, OVERLAY_GOOD)
-            colours.setColorAt(RPM_CAUTION_FROM - 0.03, OVERLAY_GOOD)
-            colours.setColorAt(RPM_CAUTION_FROM, OVERLAY_CAUTION)
-            colours.setColorAt(RPM_RED_FROM - 0.03, OVERLAY_CAUTION)
-            colours.setColorAt(RPM_RED_FROM, OVERLAY_BAD)
-            colours.setColorAt(1.0, OVERLAY_BAD)
-            p.setBrush(QBrush(colours))
-            p.drawRoundedRect(
-                QRectF(bar.left(), bar.top(), bar.width() * frac, bar.height()), radius, radius
+    def _flashing(self) -> bool:
+        return self._share() >= RPM_RED_FROM
+
+    def _build_view(self) -> tuple[str, int, bool]:
+        """(readout, lamps lit in the row, those at the end lit).
+
+        One lamp more than the row has: the red line.
+        """
+        lit = bisect_right(_LAMP_STEPS, self._share())
+        return (format_rpm(self._snap.get("view_rpm")), lit, self._flash_lit())
+
+    def _paint_content(self, p: QPainter, view: tuple[str, int, bool]) -> None:
+        text, lit, end = view
+        px = self._px
+        strip = QRectF(px(8.0), px(9.0), self.width() - 2.0 * px(8.0), px(24.0))
+        p.setPen(QPen(OVERLAY_LINE, max(1.0, px(1.0))))
+        p.setBrush(OVERLAY_INK)
+        p.drawRoundedRect(strip, strip.height() / 2.0, strip.height() / 2.0)
+        count = len(SHIFT_LIGHTS) * LAMPS_PER_COLOUR
+        row = [
+            (SHIFT_LIGHTS[-1 if lit > count else n // LAMPS_PER_COLOUR], n < lit)
+            for n in range(count)
+        ]
+        row += [(LAMP_ORANGE, end)] * END_LAMPS
+        gap = px(5.0)  # before the lamps at the end
+        pitch = (strip.width() - px(6.0) - gap) / len(row)
+        lamps = [
+            (
+                QPointF(
+                    strip.left() + px(3.0) + pitch * (n + 0.5) + (gap if n >= count else 0.0),
+                    strip.center().y(),
+                ),
+                colour,
+                on,
             )
-        # A mark every 1000 rpm.
-        p.setPen(QPen(OVERLAY_CARD, max(1.0, self._px(1.5))))
-        thousands = int(self._redline // 1000)
-        for k in range(1, thousands + 1):
-            x = bar.left() + bar.width() * (k * 1000.0 / self._redline)
-            if x < bar.right() - radius:
-                p.drawLine(QPointF(x, bar.top()), QPointF(x, bar.bottom()))
+            for n, (colour, on) in enumerate(row)
+        ]
+        for at, colour, on in lamps:
+            if on:
+                paint_glow(p, at, px(6.2), colour)
+        for at, colour, on in lamps:
+            paint_lamp(p, at, px(6.2), colour, on)
+        self._draw_value(
+            p,
+            QRectF(0.0, strip.bottom(), self.width(), self.height() - strip.bottom() - px(3.0)),
+            text,
+            unit="rpm",
+            template="88888",
+            colour=OVERLAY_TEXT,
+            base_pt=VALUE_PT,
+        )

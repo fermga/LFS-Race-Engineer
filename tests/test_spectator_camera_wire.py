@@ -27,9 +27,16 @@ from tests._fake_insim import FakeInSim, is_mci, is_npl, is_pll, is_rst, is_sta,
 from tests._wire import ISP, TINY
 
 
-def _state(target=3, view=2, *, flags=ISS_GAME, count=2, req=0, track=b"BL1"):
+def _state(target=3, view=2, *, flags=ISS_GAME, count=2, req=0, track=b"BL1", speed=1.0):
     packet = bytearray(
-        is_sta(view_plid=target, in_game_cam=view, flags=flags, req_i=req, track=track)
+        is_sta(
+            view_plid=target,
+            in_game_cam=view,
+            flags=flags,
+            req_i=req,
+            track=track,
+            replay_speed=speed,
+        )
     )
     packet[12] = count
     return bytes(packet)
@@ -177,6 +184,7 @@ def test_replay_seek_preserves_token_but_rebuilds_grid_and_timing_on_final_reply
         "length_ms": 3_092_521,
         "paused": True,
         "busy": False,
+        "speed": 1.0,
     }
     assert frame["spectator_replay_ms"] == 70_010
     assert frame["spectator_replay_length_ms"] == 3_092_521
@@ -237,6 +245,162 @@ def test_play_pause_uses_confirmed_current_position_and_keeps_lap_timing():
         assert current["token"] == token and current["paused"] == paused
         assert not current["busy"] and current["position_ms"] == actual
         assert client.context.last_lap_ms == {3: 60_000}
+
+
+def _rt(speed):
+    return struct.pack("<4B64s", 17, ISP["ISP_MST"], 0, 0, b"/rt " + speed)
+
+
+_ASK_STATE = bytes([1, ISP["ISP_TINY"], 1, TINY["TINY_SST"]])
+
+
+def test_slow_motion_sends_one_fixed_command_and_shows_what_lfs_reports():
+    client = _paused_replay()
+    client._dispatch(_state())
+    client._dispatch(_rip(paused=False))
+    feed, token = _controls(client)
+    client._writer.write.reset_mock()
+    for speed, text in ((0.5, b"0.5"), (0.25, b"0.25"), (1.0, b"1")):
+        assert feed.request_speed(token, speed)
+        before = _frame(feed, client)["camera_replay"]["speed"]
+        assert before != speed  # LFS has not answered yet
+        assert _sent(client) == [_rt(text), _ASK_STATE]
+        client._writer.write.reset_mock()
+        client._dispatch(_state(speed=speed))
+        current = _frame(feed, client)
+        assert current["camera_replay"]["speed"] == speed
+        assert current["camera_replay"]["token"] == token
+        assert not current["camera_replay"]["busy"] and not current["spectator_seeking"]
+        assert _sent(client) == []
+    # F2 and F3 in the game show up as well.
+    client._dispatch(_state(speed=2.0))
+    assert _frame(feed, client)["camera_replay"]["speed"] == 2.0
+
+
+def test_slow_motion_rejects_other_speeds_replays_and_moments():
+    client = _paused_replay()
+    feed, token = _controls(client)
+    client._writer.write.reset_mock()
+    for bad in ((token, 0.3), (token, 0), (token, 2), (token + 1, 0.5), (0, 0.5)):
+        assert not feed.request_speed(*bad)
+        assert not client.set_replay_speed(*bad)
+    feed._camera_at -= 1
+    assert not feed.request_speed(token, 0.5)  # the page shows an old frame
+    _frame(feed, client)
+    # Neither before nor after a search that is still under way.
+    assert feed.request_replay(token, 20_000, True)
+    assert not feed.request_speed(token, 0.5)
+    assert _frame(feed, client)["camera_replay"]["busy"]
+    assert not feed.request_speed(token, 0.5)
+    assert not client.set_replay_speed(token, 0.5)
+    assert not [p for p in _sent(client) if p[1] == ISP["ISP_MST"]]
+    feed.stop()
+    assert not feed.request_speed(token, 0.5)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        _state(flags=ISS_GAME | ISS_MULTI),
+        _state(flags=ISS_GAME | ISS_REPLAY),
+        _state(flags=ISS_FRONT_END),
+        is_npl(3, ptype=0),
+        _rip(name=b"other"),
+        _rip(error=4, name=b""),
+    ],
+)
+def test_slow_motion_never_reaches_another_session(change):
+    client = _paused_replay()
+    feed, token = _controls(client)
+    assert feed.request_speed(token, 0.5)
+    client._dispatch(change)
+    client._writer.write.reset_mock()
+    _frame(feed, client)
+    assert not [p for p in _sent(client) if p[1] == ISP["ISP_MST"]]
+
+
+def test_a_state_from_before_the_command_is_asked_for_once_more(monkeypatch):
+    client = _paused_replay()
+    feed, token = _controls(client)
+    assert feed.request_speed(token, 0.5)
+    _frame(feed, client)
+    client._dispatch(_state(flags=ISS_GAME | ISS_PAUSED, req=1))  # still the old speed
+    client._writer.write.reset_mock()
+    client.poll_spectator(time.monotonic() + 5)
+    assert _ASK_STATE in _sent(client)
+    client._dispatch(_state(flags=ISS_GAME | ISS_PAUSED, req=1, speed=0.5))
+    client.context._state_at += 1
+    client._writer.write.reset_mock()
+    client.poll_spectator(time.monotonic() + 10)
+    assert _sent(client) and _ASK_STATE not in _sent(client)
+
+
+@pytest.mark.parametrize("answered", [True, False])
+def test_losing_the_permission_ends_the_slow_motion_started_here(answered):
+    client = _paused_replay()
+    feed, token = _controls(client)
+    feed.release_speed()
+    client._writer.write.reset_mock()
+    _frame(feed, client)
+    assert _sent(client) == []  # it was never slow
+    assert feed.request_speed(token, 0.25)
+    _frame(feed, client)
+    if answered:
+        client._dispatch(_state(flags=ISS_GAME | ISS_PAUSED, speed=0.25))
+    client._writer.write.reset_mock()
+    feed.release_speed()
+    _frame(feed, client)
+    assert _sent(client) == [_rt(b"1"), _ASK_STATE]
+    feed.release_speed()
+    _frame(feed, client)
+    assert len(_sent(client)) == 2  # only once
+    # A request still in the queue goes no further than the permission.
+    assert feed.request_speed(token, 0.5)
+    feed.release_speed()
+    _frame(feed, client)
+    assert len(_sent(client)) == 2
+
+
+def test_a_speed_chosen_in_the_game_afterwards_is_left_alone():
+    client = _paused_replay()
+    feed, token = _controls(client)
+    assert feed.request_speed(token, 0.5)
+    _frame(feed, client)
+    client._dispatch(_state(flags=ISS_GAME | ISS_PAUSED, speed=2.0))
+    client.context._state_at += 1
+    client._writer.write.reset_mock()
+    client.release_replay_speed()
+    assert _sent(client) == []
+
+
+async def test_closing_the_observer_leaves_the_replay_at_normal_speed():
+    async with FakeInSim(
+        on_tiny={
+            TINY["TINY_SST"]: lambda req: [_state(req=req)],
+            TINY["TINY_NPL"]: lambda _: [_remote(3), _remote(7), is_mci(3, 7)],
+            TINY["TINY_RIP"]: lambda req: [_rip(req=req, paused=False), is_mci(3, 7)],
+        }
+    ) as lfs:
+        feed = SpectatorFeed("127.0.0.1", lfs.port)
+        feed.start()
+        try:
+            conn = await lfs.connection(0)
+            frame = {}
+
+            def ready():
+                frame.update(feed.take() or {})
+                replay = frame.get("camera_replay")
+                return bool(replay) and feed.request_speed(replay["token"], 0.5)
+
+            def commands():
+                return [p for p in conn.received if p[1] == ISP["ISP_MST"]]
+
+            await until(ready)
+            await until(lambda: commands() == [_rt(b"0.5")])
+        finally:
+            feed.stop()
+        await until(conn.closed.is_set)
+        assert commands() == [_rt(b"0.5"), _rt(b"1")]
 
 
 @pytest.mark.parametrize("cancel", ["cancel_replay", "cancel_camera", "stop"])

@@ -41,6 +41,75 @@ def test_file_argument_opens_its_folder_and_selects_the_file(tmp_path: Path):
     assert resolve_workspace(str(csv)) == (csv.parent.resolve(), csv.resolve())
 
 
+def _capture(path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(_CAPTURE, encoding="utf-8")
+    return path.resolve()
+
+
+def test_a_capture_of_the_last_workspace_opens_in_it(tmp_path: Path):
+    """Double-clicking a lap must not make the folder of its stint the workspace."""
+    last = tmp_path / "laps"
+    lap = _capture(last / "BL1" / "XFG" / "2026-12-26 10-15-30" / "stint_XFG_BL1_lap01.csv")
+    best = _capture(last / "Best laps" / "lap01.csv")
+    assert resolve_workspace(str(lap), str(last)) == (last.resolve(), lap)
+    assert resolve_workspace(str(best), str(last)) == (last.resolve(), best)
+
+
+def test_a_capture_of_another_workspace_opens_the_folder_of_the_circuits(tmp_path: Path):
+    other = tmp_path / "friend"
+    lap = _capture(other / "BL1" / "XFG" / "2026-12-26 10-15-30" / "stint_XFG_BL1_lap01.csv")
+    assert resolve_workspace(str(lap), str(tmp_path / "laps")) == (other.resolve(), lap)
+    assert resolve_workspace(str(lap)) == (other.resolve(), lap)
+
+
+def test_the_folder_chosen_in_the_installer_is_opened_once(qapp, tmp_path, monkeypatch):
+    from lfs_telemetry import logging_setup
+    from lfs_telemetry.studio import main_window
+
+    chosen = tmp_path / "Vueltas de año nuevo"
+    note = user_dirs.data_dir() / launcher.INSTALLER_NOTE
+    note.parent.mkdir(parents=True, exist_ok=True)
+    # As Inno Setup writes a UTF-8 file: with the byte order mark.
+    note.write_text(f"{chosen}\r\n", encoding="utf-8-sig", newline="")
+    lfs_paths.settings().setValue(lfs_paths.KEY_LAST_WORKSPACE, str(tmp_path))
+
+    class Opened(Exception):
+        pass
+
+    def window(workspace: Path):
+        raise Opened(workspace)
+
+    monkeypatch.setattr(main_window, "MainWindow", window)
+    monkeypatch.setattr(launcher, "_hold_app_mutex", lambda: None)
+    monkeypatch.setattr(logging_setup, "configure_logging", lambda *_a, **_k: tmp_path / "log")
+    monkeypatch.setattr(logging_setup, "install_qt_message_handler", lambda: None)
+
+    def start(*argv: str) -> Path:
+        with pytest.raises(Opened) as opened:
+            launcher.main(list(argv))
+        return opened.value.args[0]
+
+    # A capture opened from the Explorer goes first; the choice waits.
+    lap = _capture(tmp_path / "lap01.csv")
+    assert start(str(lap)) == tmp_path.resolve() and note.is_file()
+    assert start() == chosen and chosen.is_dir()
+    assert not note.exists()
+    assert lfs_paths.settings().value(lfs_paths.KEY_LAST_WORKSPACE) == str(chosen)
+    # From now on it is a workspace like any other: another one can be opened.
+    lfs_paths.settings().setValue(lfs_paths.KEY_LAST_WORKSPACE, str(tmp_path))
+    assert start() == tmp_path
+
+
+@pytest.mark.parametrize("written", [b"", b"  \r\n", b"\xff\xfe\x00"])
+def test_a_useless_note_of_the_installer_changes_nothing(written):
+    note = user_dirs.data_dir() / launcher.INSTALLER_NOTE
+    note.parent.mkdir(parents=True, exist_ok=True)
+    note.write_bytes(written)
+    assert launcher._installer_workspace() is None
+    assert not lfs_paths.settings().contains(lfs_paths.KEY_LAST_WORKSPACE)
+
+
 def test_last_used_workspace_wins_when_it_still_exists(tmp_path: Path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     last = tmp_path / "last"
@@ -187,3 +256,10 @@ def test_installer_and_application_agree_on_the_mutex_name():
     iss = Path(__file__).resolve().parents[2] / "installer" / "lfs-race-engineer.iss"
     text = iss.read_text(encoding="utf-8-sig")
     assert f"AppMutex={APP_MUTEX_NAME}" in text
+
+
+def test_installer_and_application_agree_on_the_note_with_the_folder():
+    iss = Path(__file__).resolve().parents[2] / "installer" / "lfs-race-engineer.iss"
+    text = iss.read_text(encoding="utf-8-sig")
+    assert f"'{launcher.INSTALLER_NOTE}'" in text
+    assert f"'{user_dirs.settings_path().name}'" in text
