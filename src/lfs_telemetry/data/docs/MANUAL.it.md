@@ -1772,18 +1772,19 @@ l’autorizzazione.
 
 Chiunque abbia il link di controllo può aprire **Regia** nel browser e usare i
 [suoi comandi](#109-regia), incluse le quattro viste, ↑ e ↓ in classifica,
-**Guarda**, **Auto** e **Pannello LFS**. Per passare direttamente a un pilota,
-apri il suo [menu](#seguire-unauto-sulla-mappa) e scegli **Inquadra in LFS**.
-In un MPR l’operatore può anche mettere in pausa o spostarsi nel replay di LFS.
-Le richieste di livree restano sul pannello del desktop. La pagina usa HTTP non
-cifrato. Usa una rete fidata e mantieni privato il link. Per revocarlo, togli
-la spunta da **Consenti controllo telecamera**, disattiva la pagina, chiudi il
-pannello mobile se aperto o esci da Studio. I vecchi link scadono anche quando
-avvii la registrazione o inizi o termini la condivisione via Internet. Durante
-la condivisione fai clic su **Apri nel browser** per curare la regia da questo
-PC appena LFS consente i cambi di telecamera. Concedere il controllo a un
-ospite via Internet revoca il link del browser. Per riprenderlo, revoca
-l’autorizzazione dell’ospite e fai di nuovo clic su **Apri nel browser**.
+**Guarda**, **Auto** e **Pannello LFS**. In un MPR l’operatore può anche
+mettere in pausa o spostarsi nel replay di LFS. Per passare direttamente a un
+pilota, apri il suo [menu](#seguire-unauto-sulla-mappa) e scegli
+**Inquadra in LFS**. Le richieste di livree restano sul pannello del desktop.
+La pagina usa HTTP non cifrato. Usa una rete fidata e mantieni privato il link.
+Per revocarlo, togli la spunta da **Consenti controllo telecamera**, disattiva
+la pagina, chiudi il pannello mobile se aperto o esci da Studio. I vecchi link
+scadono anche quando avvii la registrazione o inizi o termini la condivisione
+via Internet. Durante la condivisione fai clic su **Apri nel browser** per
+curare la regia da questo PC appena LFS consente i cambi di telecamera.
+Concedere il controllo a un ospite via Internet revoca il link del browser. Per
+riprenderlo, revoca l’autorizzazione dell’ospite e fai di nuovo clic su
+**Apri nel browser**.
 
 #### Trasmissione sul PC di LFS
 

@@ -360,6 +360,37 @@ assert.equal(top(),"350px");
     )
 
 
+def test_a_moved_director_panel_stays_inside_a_smaller_window():
+    _run_page_script(
+        _DIRECTOR_DOM
+        + r"""
+const notices = {};
+globalThis.addEventListener = (name,listener) => { notices[name] = listener; };
+const desk = directorPanel(), spot = () => ["x","y"].map(name=>placed["--director-"+name]);
+function resize(width) {
+  innerWidth = width;
+  notices.resize();
+  return spot();
+}
+desk.show("open");
+assert.deepEqual(resize(1280),[undefined,undefined]);
+assert.ok(!opened());
+tab.onclick();
+listeners.pointerdown({pointerId:4,clientX:300,clientY:200,target:{closest:s=>s === "h2" ? {} : null}});
+listeners.pointermove({pointerId:4,clientX:5000,clientY:300});
+listeners.pointerup({pointerId:4});
+assert.deepEqual(spot(),["880px","250px"]);
+assert.deepEqual(resize(900),["500px","250px"]);
+// A larger window gives it back the place where it was left.
+assert.deepEqual(resize(1280),["880px","250px"]);
+assert.equal(opened(),"open");
+// A browser that keeps nothing also holds it inside.
+global.localStorage = null;
+assert.deepEqual(resize(700),["300px","250px"]);
+"""
+    )
+
+
 def test_locked_director_panel_says_who_can_unlock_it_from_each_place():
     from lfs_telemetry.app.observer_page import PAGE
 
@@ -436,9 +467,10 @@ arrive();
 assert.equal(opened(),"open");
 // Nothing can be remembered in a private window. It opens and closes all the same.
 global.localStorage = {getItem(){throw Error("private")},setItem(){throw Error("private")}};
-arrive();
+sync = arrive();
 assert.equal(opened(),"open");
 tab.onclick();
+sync(visit);
 assert.equal(opened(),undefined);
 // A guest who receives the permission while watching finds the button unlocked,
 // and nothing covers the page. Read with the notice open, it becomes the panel.

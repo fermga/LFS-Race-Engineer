@@ -1841,12 +1841,12 @@ l’obtenir.
 Toute personne disposant du lien de contrôle peut ouvrir **Réalisation**
 dans le navigateur et utiliser [ses commandes](#109-réalisation), y compris
 les quatre vues, les flèches ↑ et ↓ dans le classement, **Voir**, **Auto**
-et **Panneau LFS**. Pour passer directement à un pilote, ouvrez son
-[menu](#suivre-une-voiture-sur-la-carte) et choisissez **Cadrer dans LFS**.
-Dans un MPR, l’opérateur peut aussi mettre en pause le replay de LFS ou s’y
-déplacer. Les demandes de skins restent réservées au panneau de bureau. La
-page utilise HTTP sans chiffrement. Utilisez un réseau de confiance et
-gardez le lien privé. Pour révoquer le lien, décochez
+et **Panneau LFS**. Dans un MPR, l’opérateur peut aussi mettre en pause le
+replay de LFS ou s’y déplacer. Pour passer directement à un pilote, ouvrez
+son [menu](#suivre-une-voiture-sur-la-carte) et choisissez
+**Cadrer dans LFS**. Les demandes de skins restent réservées au panneau de
+bureau. La page utilise HTTP sans chiffrement. Utilisez un réseau de
+confiance et gardez le lien privé. Pour révoquer le lien, décochez
 **Autoriser le contrôle de la caméra**, désactivez la page, fermez le
 panneau flottant s’il est ouvert ou quittez Studio. Les anciens liens
 expirent aussi au démarrage d’une capture ainsi qu’au début ou à la fin du

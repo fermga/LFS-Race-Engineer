@@ -1813,19 +1813,19 @@ conseguirlo.
 Quien tenga el enlace de control puede abrir **Realización** en el navegador
 y usar [sus mandos](#109-realización), incluidas las cuatro vistas, las
 flechas ↑ y ↓ para moverse por la clasificación, **Ver**, **Auto** y
-**Panel LFS**. Para pasar directamente a un piloto, abre su
-[menú](#seguir-un-coche-en-el-mapa) y elige **Enfocar en LFS**. En una MPR
-también puede pausar o mover la repetición en LFS. Las skins solo se pueden
-pedir en el panel de escritorio. La página usa HTTP sin cifrar. Usa una red
-de confianza y mantén el enlace en privado. Para revocarlo, desmarca
-**Permitir control de cámara**, desactiva la página, cierra el panel
-flotante si está abierto o sal de Studio. Los enlaces de control anteriores
-también caducan al iniciar la captura o al empezar o terminar de compartir
-por Internet. Mientras compartes, pulsa **Abrir en el navegador** para
-dirigir desde este PC cuando LFS permita cambiar de cámara. Al ceder el
-control a un invitado por Internet se revoca el enlace local. Para
-recuperarlo, retira el permiso al invitado y vuelve a pulsar
-**Abrir en el navegador**.
+**Panel LFS**. En una MPR también puede pausar o mover la repetición en LFS.
+Para pasar directamente a un piloto, abre su
+[menú](#seguir-un-coche-en-el-mapa) y elige **Enfocar en LFS**. Las skins
+solo se pueden pedir en el panel de escritorio. La página usa HTTP sin
+cifrar. Usa una red de confianza y mantén el enlace en privado. Para
+revocarlo, desmarca **Permitir control de cámara**, desactiva la página,
+cierra el panel flotante si está abierto o sal de Studio. Los enlaces de
+control anteriores también caducan al iniciar la captura o al empezar o
+terminar de compartir por Internet. Mientras compartes, pulsa
+**Abrir en el navegador** para dirigir desde este PC cuando LFS permita
+cambiar de cámara. Al ceder el control a un invitado por Internet se revoca
+el enlace local. Para recuperarlo, retira el permiso al invitado y vuelve a
+pulsar **Abrir en el navegador**.
 
 #### Retransmisión en el PC de LFS
 

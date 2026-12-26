@@ -1119,6 +1119,18 @@ def test_camera_promised_in_the_invitation_reaches_the_first_guest_once(rig, hos
     assert not share.camera_allowed and not ui._camera.isChecked() and alone in ui._scope.text()
 
 
+def test_closing_a_link_that_nobody_used_forgets_the_promised_camera(rig, host_camera):
+    ui = rig.invitation
+    alone = tr("Only you direct the camera until you allow it.")
+    ui._toggle.click()
+    ui._permit.click()
+    _start(rig)
+    assert alone not in ui._scope.text()
+    ui._stop.click()
+    assert not ui._permit.isHidden() and not ui._permit.isChecked()
+    assert alone in ui._scope.text()
+
+
 @pytest.mark.parametrize("change", ["untick", "leave", "other", "stop"])
 def test_promised_camera_never_passes_to_somebody_else(rig, host_camera, change):
     tab, ui = rig.tab, rig.invitation

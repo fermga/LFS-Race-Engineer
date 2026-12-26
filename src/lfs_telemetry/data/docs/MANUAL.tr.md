@@ -1792,22 +1792,21 @@ olmadığını gösterir. İzni nasıl alacağınızı görmek için düğmeye t
 
 Kontrol bağlantısına sahip olan herkes tarayıcıda **Reji** panelini açabilir
 ve dört görünüm, sıralamada ↑ ve ↓ ile geçiş, **İzle**, **Otomatik** ve
-**LFS paneli** dahil [panelin kontrollerini](#109-reji) kullanabilir.
-Doğrudan bir pilota geçmek için o pilotun
+**LFS paneli** dahil [panelin kontrollerini](#109-reji) kullanabilir. Bir
+MPR’de bu bağlantı, operatörün LFS’deki tekrarı duraklatmasına veya tekrarda
+gezinmesine de olanak tanır. Doğrudan bir pilota geçmek için o pilotun
 [menüsünü](#haritada-bir-aracı-takip-etme) açın ve **LFS’de göster** komutunu
-seçin. Bir MPR’de bu bağlantı, operatörün LFS’deki tekrarı duraklatmasına
-veya tekrarda gezinmesine de olanak tanır. Kaplama istekleri yalnızca
-masaüstü panelinden yapılabilir. Sayfa şifrelenmemiş HTTP kullanır. Güvenilir
-bir ağ kullanın ve bağlantıyı gizli tutun. Bağlantıyı iptal etmek için
-**Kamera kontrolüne izin ver** kutusunun işaretini kaldırın, sayfayı devre
-dışı bırakın, açıksa yüzen paneli kapatın veya Studio’dan çıkın. Kaydı
-başlattığınızda ya da internet üzerinden paylaşımı başlattığınızda veya
-durdurduğunuzda önceki bağlantıların da süresi dolar. Paylaşım sürerken, LFS
-kamera değişikliklerine izin verdiğinde bu bilgisayardan reji yapmak için
-**Tarayıcıda aç** düğmesine tıklayın. Kontrolü internet üzerinden bağlanan
-bir konuğa verdiğinizde o tarayıcı bağlantısı iptal edilir. Kontrolü geri
-almak için konuğun iznini iptal edin ve **Tarayıcıda aç** düğmesine yeniden
-tıklayın.
+seçin. Kaplama istekleri yalnızca masaüstü panelinden yapılabilir. Sayfa
+şifrelenmemiş HTTP kullanır. Güvenilir bir ağ kullanın ve bağlantıyı gizli
+tutun. Bağlantıyı iptal etmek için **Kamera kontrolüne izin ver** kutusunun
+işaretini kaldırın, sayfayı devre dışı bırakın, açıksa yüzen paneli kapatın
+veya Studio’dan çıkın. Kaydı başlattığınızda ya da internet üzerinden
+paylaşımı başlattığınızda veya durdurduğunuzda önceki bağlantıların da süresi
+dolar. Paylaşım sürerken, LFS kamera değişikliklerine izin verdiğinde bu
+bilgisayardan reji yapmak için **Tarayıcıda aç** düğmesine tıklayın. Kontrolü
+internet üzerinden bağlanan bir konuğa verdiğinizde o tarayıcı bağlantısı
+iptal edilir. Kontrolü geri almak için konuğun iznini iptal edin ve
+**Tarayıcıda aç** düğmesine yeniden tıklayın.
 
 #### LFS’nin çalıştığı bilgisayarda yayın
 

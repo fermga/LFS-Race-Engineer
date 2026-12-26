@@ -3073,12 +3073,14 @@ function directorPanel() {
     if (!workspace) return;
     if (open) {
       workspace.dataset.director = state;
-      const spot = recall("observer-director");
+      const spot = recall("observer-director") ?? place;
       if (Array.isArray(spot) && spot.length === 2 && spot.every(Number.isFinite)) move(...spot);
       settle();
     } else delete workspace.dataset.director;
     pressed(tab,!!open);
   }
+  // A window made smaller would leave it outside. A larger one gives it back its place.
+  globalThis.addEventListener?.("resize",() => { if (workspace?.dataset.director) float(true); });
   tab.onclick = () => {
     const open = !workspace?.dataset.director;
     float(open);

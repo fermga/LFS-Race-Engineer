@@ -1814,12 +1814,12 @@ sie erhältst.
 Wer den Link hat, kann im Browser **Regie** öffnen und die
 [zugehörige Steuerung](#109-regie) nutzen, einschließlich der vier
 Ansichten, ↑ und ↓ im Klassement, **Ansehen**, **Auto** und **LFS-Anzeige**.
-Um direkt auf einen Fahrer zu schneiden, öffne das
+Bei einer MPR lässt sich die Wiedergabe in LFS auch anhalten oder spulen. Um
+direkt auf einen Fahrer zu schneiden, öffne das
 [Menü](#einem-auto-auf-der-karte-folgen) dieses Fahrers und wähle
-**In LFS zeigen**. Bei einer MPR lässt sich die Wiedergabe in LFS auch
-anhalten oder spulen. Skins können nur am Desktop angefordert werden. Die
-Seite verwendet unverschlüsseltes HTTP. Nutze ein vertrauenswürdiges Netz
-und halte den Link geheim. Um ihn zu widerrufen, deaktiviere
+**In LFS zeigen**. Skins können nur am Desktop angefordert werden. Die Seite
+verwendet unverschlüsseltes HTTP. Nutze ein vertrauenswürdiges Netz und
+halte den Link geheim. Um ihn zu widerrufen, deaktiviere
 **Kamerasteuerung erlauben** oder die Seite, schließe das schwebende
 Fenster, falls geöffnet, oder beende Studio. Frühere Links verfallen auch
 beim Start einer Aufnahme sowie beim Start oder Ende der Internetfreigabe.

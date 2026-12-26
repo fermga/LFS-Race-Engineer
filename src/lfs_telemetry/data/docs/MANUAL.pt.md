@@ -1765,10 +1765,10 @@ autorização. Clique nele para ver como a obter.
 
 Quem tiver o link de controlo pode abrir **Realização** no navegador e usar os
 [respetivos controlos](#109-realização), incluindo as quatro vistas, as setas ↑
-e ↓ para percorrer a classificação, **Ver**, **Auto** e **Painel do LFS**. Para
-passar diretamente a um piloto, abra o [menu](#seguir-um-carro-no-mapa) desse
-piloto e escolha **Focar no LFS**. Numa MPR também pode pausar, recuar ou
-avançar a repetição no LFS. Só é possível pedir as pinturas dos carros no painel
+e ↓ para percorrer a classificação, **Ver**, **Auto** e **Painel do LFS**. Numa
+MPR também pode pausar, recuar ou avançar a repetição no LFS. Para passar
+diretamente a um piloto, abra o [menu](#seguir-um-carro-no-mapa) desse piloto e
+escolha **Focar no LFS**. Só é possível pedir as pinturas dos carros no painel
 do ambiente de trabalho. A página usa HTTP sem cifragem. Use uma rede de
 confiança e mantenha o link em privado. Para revogar o acesso, desmarque
 **Permitir controlo da câmara**, desative a página, feche o painel flutuante se

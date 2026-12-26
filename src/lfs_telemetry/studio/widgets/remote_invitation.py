@@ -854,6 +854,7 @@ class RemoteInvitation(QFrame):
         self._copy.setText(tr("Copy private link"))
         self._video.setChecked(False)
         self._code.clear()
+        self._scope_text()
         self._message(tr("Link closed. Create a new invitation to share again."))
         self.active_changed.emit(False)
 

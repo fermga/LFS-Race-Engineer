@@ -1689,11 +1689,11 @@ permission. Click it to see how to get it.
 
 Anyone with the control link can open **Director** in the browser and use
 [its controls](#109-director), including the four views, ↑ and ↓ in the
-standings, **Watch**, **Auto** and **LFS panel**. To cut straight to a
-driver, open their [menu](#following-a-car-on-the-map) and choose
-**Focus in LFS**. In an MPR this also lets the operator pause or move the
-replay in LFS. Skin requests stay on the desktop panel. The page uses
-unencrypted HTTP. Use a trusted network and keep the link private. Untick
+standings, **Watch**, **Auto** and **LFS panel**. In an MPR this also lets
+the operator pause or move the replay in LFS. To cut straight to a driver,
+open their [menu](#following-a-car-on-the-map) and choose **Focus in LFS**.
+Skin requests stay on the desktop panel. The page uses unencrypted HTTP. Use
+a trusted network and keep the link private. Untick
 **Allow camera control**, disable the page, close the floating panel if open
 or quit Studio to revoke the link. Previous links also expire when you start
 capture or start or stop Internet sharing. While sharing, click
