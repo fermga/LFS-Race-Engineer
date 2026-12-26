@@ -11,6 +11,8 @@ versioning; dates are UTC.
   straights. This covers **Gap ahead**, **Gap behind** and the race standings
   of **Session info** and Observer. If the car in front stops, the seconds
   fall as you get near.
+- Race gaps no longer read 0.0 or a lap down for a couple of seconds as cars
+  cross the finish line, nor 0.0 to the leader just after a standing start.
 - Laps now arrange themselves. Studio saves each one as soon as it ends, in the
   folder of its circuit, its car and the start of its stint, such as
   `BL1\XFG\2026-12-26 10-15-30`. Laps imported from a RAF file go by circuit

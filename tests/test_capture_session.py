@@ -459,52 +459,73 @@ def test_the_last_snapshot_says_that_the_capture_ended(tmp_path):
     assert snap["standings"] == [] and snap["cars"] == [] and snap["traffic"] is None
 
 
-def test_the_feed_remembers_the_cars_from_one_snapshot_to_the_next(tmp_path, monkeypatch):
-    """The standings at the finish line need where each car was a moment ago."""
+@pytest.fixture
+def lap_of_100_nodes(monkeypatch):
+    """A lap of 1000 m with a path node every 10 m."""
     from lfs_telemetry.capture import live_feed
-    from lfs_telemetry.telemetry.protocol.packets import CompCar, InSimMCI
     from lfs_telemetry.telemetry.track.loader import NodeDistanceTable
 
     table = NodeDistanceTable(
         track="BL1", s_m=tuple(10.0 * node for node in range(100)), lap_length_m=1000.0, closed=True
     )
     monkeypatch.setattr(live_feed, "load_node_distances", lambda track: table)
+
+
+def _cars_at(ctx, *rows, speed_ms=50.0):
+    """The cars of ``ctx``, given as ``(plid, position, node, lap)``."""
+    from lfs_telemetry.telemetry.protocol.packets import CompCar, InSimMCI
+
+    ctx.last_mci = InSimMCI(
+        cars=[
+            CompCar(node, lap, plid, position, 0, 0.0, 10.0 * node, 0.0, speed_ms, 0.0, 0.0, 0.0)
+            for plid, position, node, lap in rows
+        ]
+    )
+
+
+@pytest.mark.usefixtures("lap_of_100_nodes")
+def test_the_feed_remembers_the_cars_from_one_snapshot_to_the_next(tmp_path):
+    """The standings at the finish line need where each car was a moment ago."""
     live_file = tmp_path / "live.json"
     session, _out, _clock = _session(tmp_path, live_file=live_file)
     ctx = new_context()
     ctx.race_in_progress = 1
 
-    def cars(*rows):
-        ctx.last_mci = InSimMCI(
-            cars=[
-                CompCar(node, lap, plid, position, 0, 0.0, 10.0 * node, 0.0, 50.0, 0.0, 0.0, 0.0)
-                for plid, position, node, lap in rows
-            ]
-        )
-
-    cars((2, 1, 30, 4), (1, 2, 99, 3))
+    _cars_at(ctx, (2, 1, 30, 4), (1, 2, 99, 3))
     session.publish(ctx)
-    cars((2, 1, 30, 4), (1, 2, 0, 3))  # at the finish node, the lap not counted yet
+    _cars_at(ctx, (2, 1, 30, 4), (1, 2, 0, 3))  # at the finish node, the lap not counted yet
     session.publish(ctx)
 
     own = next(row for row in _read(live_file)["standings"] if row["view"])
     assert own["laps_down"] == 0 and own["gap_to_leader_s"] == 6.0
 
 
+@pytest.mark.usefixtures("lap_of_100_nodes")
+def test_the_feed_forgets_the_race_before_when_another_one_starts(tmp_path):
+    """The cars have yet to get to the line, however far they had raced."""
+    live_file = tmp_path / "live.json"
+    session, _out, _clock = _session(tmp_path, live_file=live_file)
+    ctx = new_context()
+    ctx.race_in_progress = 1
+    _cars_at(ctx, (2, 1, 30, 4), (1, 2, 10, 4))
+    session.publish(ctx)
+
+    feed(ctx, is_rst(), is_sta(view_plid=1), is_npl(1), is_npl(2, ptype=PTYPE_REMOTE))
+    ctx.grid_positions = {2: 1, 1: 2}
+    for leader, own in ((98, 84), (5, 91), (12, 98)):
+        _cars_at(ctx, (2, 1, leader, 1), (1, 2, own, 1))
+        session.publish(ctx)
+        row = next(row for row in _read(live_file)["standings"] if row["view"])
+        assert row["laps_down"] == 0 and row["gap_to_leader_s"] == 2.8
+
+
+@pytest.mark.usefixtures("lap_of_100_nodes")
 @pytest.mark.parametrize("driving", [True, False])
-def test_the_feed_times_the_gaps_from_one_snapshot_to_the_next(tmp_path, monkeypatch, driving):
+def test_the_feed_times_the_gaps_from_one_snapshot_to_the_next(tmp_path, driving):
     """The car in front was here six seconds ago, whatever the speed says now.
 
     Also without a sample of the own car, as for a spectator.
     """
-    from lfs_telemetry.capture import live_feed
-    from lfs_telemetry.telemetry.protocol.packets import CompCar, InSimMCI
-    from lfs_telemetry.telemetry.track.loader import NodeDistanceTable
-
-    table = NodeDistanceTable(
-        track="BL1", s_m=tuple(10.0 * node for node in range(100)), lap_length_m=1000.0, closed=True
-    )
-    monkeypatch.setattr(live_feed, "load_node_distances", lambda track: table)
     live_file = tmp_path / "live.json"
     live = LiveFeed(live_file, StatusReporter(io.StringIO()))
     ctx = new_context()
@@ -514,12 +535,7 @@ def test_the_feed_times_the_gaps_from_one_snapshot_to_the_next(tmp_path, monkeyp
     gaps = []
     for step in range(40):  # 50 m/s, 300 m apart, and a speed of 25 m/s
         now = 100.0 + 0.2 * step
-        ctx.last_mci = InSimMCI(
-            cars=[
-                CompCar(node, 1, plid, place, 0, 0.0, 10.0 * node, 0.0, 25.0, 0.0, 0.0, 0.0)
-                for plid, place, node in ((2, 1, 30 + step), (1, 2, step))
-            ]
-        )
+        _cars_at(ctx, (2, 1, 30 + step, 1), (1, 2, step, 1), speed_ms=25.0)
         if driving:
             live.take(make_sample(1000 + 200 * step, ctx=ctx), now=now)
         assert live.publish(ctx, armed=True, samples_count=step, now=now)

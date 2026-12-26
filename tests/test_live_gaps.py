@@ -60,6 +60,7 @@ class Race:
         self.speed = {1: 0.0, 2: 0.0}
         self.info = {1: 0, 2: 0}
         self.late = itertools.cycle([0.03])  # from the packet to the snapshot
+        self.line_m = LINE_M
         self.passed: list[tuple[float, float]] = []  # when the first car was where
         self.race_s = self.wait = 0.0
         self._drive(gap_s, 1.0, 0.0)
@@ -83,7 +84,7 @@ class Race:
         radius = LAP_M / (2 * math.pi)
         return CompCar(
             node=(int(s_m // NODE_M) + FINISH + self.astray[plid]) % NODES,
-            lap=int((raced - LINE_M) // LAP_M),
+            lap=int((raced - self.line_m) // LAP_M),
             player_id=plid,
             position=plid,
             info=self.info[plid],
@@ -159,6 +160,12 @@ def test_it_is_as_exact_close_behind_and_most_of_a_lap_away(monkeypatch, gap_s):
     race = Race(monkeypatch, gap_s)
     race.run(gap_s + 0.5)
     assert _exact(race.run(60.0))
+
+
+def test_it_holds_at_the_finish_line_wherever_lfs_counts_the_lap(race):
+    race.line_m = -24.0
+    race.run(GAP_S + 0.5)
+    assert _exact(race.run(75.0))
 
 
 def test_the_reading_does_not_tremble(monkeypatch):

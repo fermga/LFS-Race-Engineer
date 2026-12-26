@@ -6,6 +6,7 @@ from unittest.mock import Mock
 from lfs_telemetry.studio import observer_spectator
 from lfs_telemetry.studio.observer_spectator import SpectatorFeed
 from lfs_telemetry.telemetry.live_gaps import PassageBook
+from lfs_telemetry.telemetry.live_publisher import FinishLineSeam, SectorBook
 from lfs_telemetry.telemetry.protocol.insim import RaceContext, SpectatorCamera
 
 
@@ -113,23 +114,30 @@ def test_manual_off_overrides_the_receiver_until_the_video_stops():
     client.update_spectator_hud.assert_called_with(True, now, "cycle")
 
 
-async def test_the_feed_keeps_when_each_car_passed_from_one_picture_to_the_next(monkeypatch):
-    """A gap in seconds needs where the cars were some seconds before."""
+async def test_the_feed_remembers_the_cars_until_another_race_starts(monkeypatch):
+    """The gaps, the count of laps and the best sectors need the pictures before."""
     client, feed = _client(), SpectatorFeed("127.0.0.1", 29999)
-    client.context, client.failure = RaceContext(), None
+    ctx = client.context = RaceContext()
+    client.failure = None
     kept = []
 
-    def picture(ctx, **values):
-        kept.append(values["passages"])
+    def picture(_ctx, **values):
+        kept.append([values[name] for name in ("passages", "seam", "sector_book")])
         return {}
 
     def publish(_client, _snap):
-        if len(kept) == 3:
+        if len(kept) == 2:
+            ctx.session_generation += 1
+        elif len(kept) == 4:
             feed._cancelled.set()
 
     monkeypatch.setattr(observer_spectator, "build_snapshot", picture)
     monkeypatch.setattr(feed, "_publish", publish)
     await feed._receive(client)
 
-    assert isinstance(kept[0], PassageBook)
-    assert kept[1] is kept[0] and kept[2] is kept[0]
+    first, second, third, fourth = kept
+    assert [type(memory) for memory in first] == [PassageBook, FinishLineSeam, SectorBook]
+    for before, after in ((first, second), (third, fourth)):
+        assert all(a is b for a, b in zip(before, after, strict=True))
+    # The first of them starts again by itself.
+    assert third[1] is not second[1] and third[2] is not second[2]
