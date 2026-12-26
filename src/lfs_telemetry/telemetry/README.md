@@ -83,7 +83,7 @@ print(round(float(longitudinal), 3), round(float(lateral), 3))  # 5.0 0.0
 | `observer_battles` | ranks sustained battles for the spectator camera and tracks each chasing driver's gap at shared timing points |
 | `observer_events` | records confirmed public changes in the [Observer session log](#observer-session-log) |
 | `observer_stop` | checks the local driver's completed stop and saves available estimates of range at pit exit and finish margin |
-| `observer_timing` | holds Observer gaps, trends, fuel strategy and personal deltas between timing points. Each pair of drivers uses its latest shared crossing for the race gap |
+| `observer_timing` | steadies the live race gaps of Observer to a tenth of a second and holds trends, fuel strategy and personal deltas between timing points. Whether a gap grows or shrinks comes from the timing points that both drivers have crossed, and so does the gap when there is no live one |
 | `timing_marks` | identifies the session record or pole and compares the last lap and current splits with each driver's best complete lap for Observer and the session overlay |
 | `tyre_state` | what each tyre is doing (gripping, locked, spinning, sliding sideways) and the grip it has in hand: one definition for the overlay's grip panel, the engineer's view and the channels of Studio |
 | `display` | how each channel is shown: the unit a driver reads (km/h, degrees, %, kN) and the rule of its axis (fixed range, centred on zero, from zero, one scale for the four wheels) |
@@ -590,10 +590,14 @@ its last two laps. The live gaps in seconds (`gap_to_leader_s` and
 the time since the car in front was at the same place, a mean over three
 nodes. A car that has stopped or lost speed is nearer than that says. The
 gap is then no longer than the car behind took over that stretch a lap
-earlier, at its present pace and with a margin. While the book has not seen
-both cars there, the gap is their distance over a speed. Its clock stops
-with a paused game and follows the speed of a replay. Pass the same book to
-every `build_snapshot` of a connection, as with `SectorBook`.
+earlier, at its present pace and with a margin. The gap is null until the
+car behind gets to where the book first saw the one in front: after a
+standing start, on connecting and after a jump in a replay. From the second
+lap of the race on, the gaps in between add up to `gap_to_leader_s` until
+that one is known. Only a track without a path is left with the distance
+over a speed. The clock of the book stops with a paused game and follows
+the speed of a replay. Pass the same book to every `build_snapshot` of a
+connection, as with `SectorBook`.
 
 Capture preserves brief tyre events between snapshots. In Observer,
 `TyreWatch` keeps each wheel's lock-up, wheelspin and lateral slide

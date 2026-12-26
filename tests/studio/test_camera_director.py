@@ -31,7 +31,7 @@ def _frame():
             {"plid": p, "name": str(p), "pos": p, "x": p, "y": 1.0, "events": {}}
             for p in (1, 2, 3, 4)
         ],
-        "battles": [{"front": 2, "rear": 3, "gap_ms": 420}],
+        "battles": [{"front": 2, "rear": 3, "gap_ms": 420, "gap_s": 0.4}],
     }
 
 
@@ -69,10 +69,12 @@ def test_only_current_suggestions_can_move_the_camera():
     d.update(feed, snap, state, 0)
     (alert,) = d.status()["suggestions"]
     assert alert["plid"] == 3 and "P2" in alert["label"]
+    assert alert["label"].endswith(" · 0.4 s")
     cmd = {"token": 23, "plid": 3, "view": 255, "suggestion": alert["id"]}
-    state["battles"][0]["gap_ms"] = 310
+    state["battles"][0].update(gap_ms=310, gap_s=0.3)
     d.update(feed, snap, state, 0.1)
     assert d.status()["suggestions"][0]["id"] == alert["id"]
+    assert d.status()["suggestions"][0]["label"].endswith(" · 0.3 s")
     assert not d.command(feed, {**cmd, "plid": 2}, 0.1)
     assert not d.command(feed, {**cmd, "token": 22}, 0.1)
     state["battles"] = []
@@ -171,7 +173,9 @@ def test_positions_order_all_buttons_but_do_not_override_auto_priority():
     state["rows"] = [
         dict(state["rows"][0], plid=k, pos=k, name=str(k), events={}) for k in range(1, 10)
     ]
-    state["battles"] = [{"front": k - 1, "rear": k, "gap_ms": k * 100} for k in range(9, 1, -1)]
+    state["battles"] = [
+        {"front": k - 1, "rear": k, "gap_ms": k * 100, "gap_s": k / 10} for k in range(9, 1, -1)
+    ]
     state["rows"][6]["events"] = {"incident": "object", "impact": "strong"}
     d.update(feed, snap, state, 0)
     alerts = d.status()["suggestions"]

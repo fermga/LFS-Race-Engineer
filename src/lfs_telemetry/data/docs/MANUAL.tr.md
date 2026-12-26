@@ -1042,9 +1042,10 @@ Antrenmanda ve sıralama turlarında en iyi turlar karşılaştırılır.
 aynıdır. Fark katmanlarındaki ve yarış sıralamasındaki saniyeler, öndeki
 aracın, arkadakinin şu anda bulunduğu yerden ne kadar önce geçtiğini gösterir.
 Bu yüzden sabit bir fark düzlükte de yavaş bir virajda da aynı görünür.
-Öndeki araç durursa diğeri yaklaştıkça saniyeler azalır. Bağlantı
-kurulduktan hemen sonra saniyeler mesafe ve hızdan tahmin edilir. Çok düşük
-hızlarda bu durumda yalnızca mesafeyi görebilirsiniz.
+Öndeki araç durursa diğeri yaklaştıkça saniyeler azalır. Duran starttan
+sonra, bağlantı kurulduğunda ve tekrarda başka bir ana geçildiğinde saniyeler,
+arkadaki araç öndekinin o anda bulunduğu yere varınca görünür. O zamana kadar
+fark katmanları yalnızca mesafeyi gösterir.
 
 **Araç**
 
@@ -2046,16 +2047,17 @@ temizlenir. Pilot değişimi sırasında herkese açık zamanlama kullanılabili
 kalır.
 
 Tarayıcı, güncellemeleri her 100 ms’de bir (10 Hz) kontrol eder. Yarış
-sıralaması, sıra değişiklikleri, hız, vites, pilot girdileri, tur kronometresi,
-lastik sıcaklıkları, bayraklar ve uyarılar canlı kalır. Harita, sabit arka
-planı önbelleğe alır ve güncellemeler düzensiz gelse bile konumlar arasında en
-fazla 30 FPS ile enterpolasyon yapar. Bunun için Studio’ya ek istek gönderilmez.
+sıralaması, sıra değişiklikleri, yarıştaki farklar (saniyenin onda birine
+kadar), hız, vites, pilot girdileri, tur kronometresi, lastik sıcaklıkları,
+bayraklar ve uyarılar canlı kalır. Harita, sabit arka planı önbelleğe alır ve
+güncellemeler düzensiz gelse bile konumlar arasında en fazla 30 FPS ile
+enterpolasyon yapar. Bunun için Studio’ya ek istek gönderilmez.
 
-Farklar, eğilimler, yakıt stratejisi ve gözlemlenen pilotun en iyi turuna göre
-zaman ve hız farkları, ilk kez elde edildiklerinde görünür. Ardından o araç bir
-sonraki ara zamana veya bitiş çizgisine ulaşana kadar sabit kalır. Ara zamanı
-olmayan pistlerde her turda bir kez güncellenir. Rakibin veya durumun
-değişmesi, pite giriş ya da yakıt ikmali, etkilenen değerleri hemen yeniler.
+Eğilimler, yakıt stratejisi ve gözlemlenen pilotun en iyi turuna göre zaman ve
+hız farkları, ilk kez elde edildiklerinde görünür. Ardından o araç bir sonraki
+ara zamana veya bitiş çizgisine ulaşana kadar sabit kalır. Ara zamanı olmayan
+pistlerde her turda bir kez güncellenir. Rakibin veya durumun değişmesi, pite
+giriş ya da yakıt ikmali, etkilenen değerleri hemen yeniler.
 
 Sekmede **Sıra** alanı, gözlemlenen pilotun sıralamadaki yerini ve yarışta
 liderle farkını gösterir. **Tur** alanı, pilotun turunu liderin turundan ayrı
@@ -2128,9 +2130,10 @@ görünümüne dönün.
   pilotun tamamladığı en iyi turdaki aynı noktayla karşılaştırır. Yeşil,
   pilotun önde; kırmızı ise geride olduğu anlamına gelir. Karşılaştırılabilir
   bir ara zaman yoksa veya süreler eşitse çizgi görünmez.
-- Gözlemci’nin yarış sıralamasında liderle fark veya öndeki araçla aralık,
-  azaldığında yeşile, arttığında kırmızıya döner. Bunun için art arda iki
-  resmi zamanlama çizgisinde rakibin aynı olması gerekir.
+- Gözlemci’nin yarış sıralamasında liderle farkın veya öndeki araçla aralığın
+  rengi, son iki resmi zamanlama çizgisini karşılaştırır. Yeşil azaldığını,
+  kırmızı arttığını gösterir. Bunun için rakibin iki çizgide de aynı olması
+  gerekir.
 - Sıralamada yeşil ok sıra kazanıldığını, kırmızı ok ise sıra kaybedildiğini
   gösterir. Oklar yaklaşık 12 s boyunca görünür kalır. Yarışta sıra
   numarasının yanındaki artı veya eksi işaretli sayı, starttan bu yana net

@@ -1176,11 +1176,13 @@ function signed(seconds, digits = 1, zeroSign = "") {
   return (shown > 0 ? "+" : (shown < 0 ? "−" : zeroSign)) + shown.replace("-", "");
 }
 function gap(seconds, ms, lapsDown) {
+  // The gap on the road in a race, to the tenth of a second: it is live.
   if (lapsDown > 0) return "+" + lapsDown + " " + lapUnit(lapsDown);
-  if (Number.isFinite(ms)) return "+" + (ms / 1000).toFixed(3);
-  if (Number.isFinite(seconds)) return "+" + seconds.toFixed(1);
-  return "";
+  const live = Number.isFinite(seconds) ? seconds : Number.isFinite(ms) ? ms / 1000 : null;
+  return live == null ? "" : "+" + live.toFixed(1);
 }
+// Between two best laps nothing moves, so it is told to the millisecond.
+const bestGap = ms => Number.isFinite(ms) ? "+" + (ms / 1000).toFixed(3) : "";
 // Every piece below is HTML made here; what comes from the game goes through esc().
 const arrow = (r) => r.move > 0 ? '<span class="arrow up">▲</span>'
   : (r.move < 0 ? '<span class="arrow down">▼</span>' : "");
@@ -1711,10 +1713,11 @@ function driverDeltas(state, r, other) {
 // One reading of a driver for the standings and for the cards: the text, still
 // to be escaped, and its mark.
 function timingReadings(state, r) {
-  const down = state.session.mode === "race" ? r.laps_down : 0, first = r.pos === 1;
+  const race = state.session.mode === "race", first = r.pos === 1;
+  const behind = race ? gap(r.gap_s, r.gap_ms, r.laps_down) : bestGap(r.gap_ms);
   return {
     lap: [r.lap ?? "", ""],
-    gap: [first ? "" : gap(r.gap_s, r.gap_ms, down), gapClass(state,r,true)],
+    gap: [first ? "" : behind, gapClass(state,r,true)],
     int: [first ? "" : gap(r.int_s, r.int_ms, 0), gapClass(state,r,false)],
     last: [lapTime(r.last_ms), lapClass(r)],
     best: [lapTime(r.best_ms), bestClass(r)],
@@ -1885,7 +1888,7 @@ function driverReference(state, r) {
   }
   if (r.fastest) return recordLabel(state.session.mode);
   if (r.gap_ms == null || r.gap_ms < 0) return "";
-  return say("me_gap_best", {gap: gap(null, r.gap_ms, 0) + " s"});
+  return say("me_gap_best", {gap: bestGap(r.gap_ms) + " s"});
 }
 
 function fuelNote(margin) {

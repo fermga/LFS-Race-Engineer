@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import itertools
 import math
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -56,9 +57,9 @@ class Race:
         self.ctx.view_player_id = view
         self.book, self.seam = PassageBook(), FinishLineSeam()
         self.raced = {1: LAP_M, 2: LAP_M}
-        self.astray = {1: 0, 2: 0}  # nodes away from where the car is
-        self.speed = {1: 0.0, 2: 0.0}
-        self.info = {1: 0, 2: 0}
+        self.astray = dict.fromkeys((1, 2, 3), 0)  # nodes away from where the car is
+        self.speed = dict.fromkeys((1, 2, 3), 0.0)
+        self.info = dict.fromkeys((1, 2, 3), 0)
         self.late = itertools.cycle([0.03])  # from the packet to the snapshot
         self.line_m = LINE_M
         self.passed: list[tuple[float, float]] = []  # when the first car was where
@@ -97,19 +98,20 @@ class Race:
             ang_vel_rads=0.0,
         )
 
-    def snapshot(self, passages: PassageBook | None, *, alone: bool = False) -> dict:
-        snap = build_snapshot(
+    def build(self, passages: PassageBook | None, *, path: bool = True) -> dict:
+        return build_snapshot(
             self.ctx,
             armed=False,
             samples_count=0,
             monotonic_ts=self.now + self.wait,
-            node_to_s_m=NODE_TO_S_M,
-            track_length_m=LAP_M,
+            node_to_s_m=NODE_TO_S_M if path else None,
+            track_length_m=LAP_M if path else 0.0,
             seam=self.seam,
             passages=passages,
         )
-        if alone:
-            return {}
+
+    def snapshot(self, passages: PassageBook | None) -> dict:
+        snap = self.build(passages)
         row = next(row for row in snap["standings"] if row["pos"] == 2)
         side = "ahead" if self.ctx.view_player_id == 2 else "behind"
         assert row["gap_to_leader_s"] == row["interval_s"]
@@ -142,6 +144,10 @@ def _exact(readings: list[SimpleNamespace], within: float = 0.12) -> bool:
         abs(reading.row - reading.exact) <= within and abs(reading.layer - reading.exact) <= within
         for reading in readings
     )
+
+
+def _unknown(readings: list[SimpleNamespace]) -> bool:
+    return all(reading.row is reading.layer is None for reading in readings)
 
 
 def test_a_steady_gap_reads_the_same_on_the_straight_and_in_the_hairpin(race):
@@ -195,9 +201,66 @@ def _falling(readings: list[SimpleNamespace]) -> bool:
     )
 
 
-def test_until_both_were_seen_at_the_same_place_the_distance_stands(race):
-    first = race.run(GAP_S - 0.5)
-    assert [reading.row for reading in first] == [reading.distance for reading in first]
+def test_nothing_is_said_until_both_were_seen_at_the_same_place(race):
+    """After connecting: a distance over a speed would say anything between three and ten."""
+    first = race.run(GAP_S)
+    assert _unknown(first) and first[-1].distance is not None
+    race.run(0.4)
+    assert _exact(race.run(1.0))
+
+
+@pytest.mark.parametrize("gap_s", [0.15, 3.4])
+def test_a_standing_start_is_timed_from_the_place_of_the_car_in_front(monkeypatch, gap_s):
+    """The next car on the grid is 9 m away and the last one 200 m: minutes, at walking pace."""
+    race = Race(monkeypatch, gap_s=gap_s)
+    for plid in race.raced:
+        race.raced[plid] += 50.0  # clear of the line
+    slot_m = race.raced[1]
+    grid = race.run(2.0, front=0.0, rear=0.0)
+    off, timed = [], []
+    for step in range(1, 131):
+        pace = min(1.0, step / 100)  # 6 m/s more every second
+        reading = race.run(0.1, front=pace, rear=pace)
+        beyond_m = race.raced[2] - slot_m
+        if beyond_m < 0.0:
+            off += reading
+        elif beyond_m > 100.0:
+            timed += reading
+
+    assert _unknown(grid) and _unknown(off)
+    assert max(reading.distance or 0.0 for reading in off) > 10.0 * gap_s
+    assert len(timed) > 20 and _exact(timed, within=0.25)
+
+
+@pytest.mark.parametrize("lap", [1, 2])
+def test_the_gaps_in_between_add_up_to_the_one_with_the_leader(race, lap):
+    """The last car takes 13 s to get to where the leader was, and 10 s to the car in front.
+
+    On the first lap that sum is wrong: the leader began on the road between them.
+    """
+    behind_m = {1: 0.0, 2: 75.0, 3: 325.0}
+    seen = []
+    for step in range(141):
+        race.now += 0.1
+        for plid, metres in behind_m.items():
+            race.speed[plid] = 25.0
+            race.raced[plid] = lap * LAP_M + 400.0 + 2.5 * step - metres
+        race.ctx.update(InSimMCI(cars=[race._car(plid) for plid in behind_m]))
+        row = race.build(race.book)["standings"][2]
+        seen.append((row["interval_s"], row["gap_to_leader_s"]))
+
+    assert seen[95] == (None, None)
+    interval, gap = seen[110]
+    assert interval == pytest.approx(10.0, abs=0.05)
+    assert gap is None if lap == 1 else gap == pytest.approx(13.0, abs=0.05)
+    assert seen[-1][1] == pytest.approx(13.0, abs=0.05)
+
+
+def test_a_track_without_a_path_is_left_with_the_distance(race):
+    race.run(6.0)
+    snap = race.build(race.book, path=False)
+    metres = snap["traffic"]["ahead_gap_m"]
+    assert snap["traffic"]["ahead_gap_s"] == pytest.approx(metres / race.speed[2], abs=0.01)
 
 
 @pytest.mark.parametrize("view", [1, 2])
@@ -276,8 +339,7 @@ def test_a_car_that_was_moved_starts_again(race):
     """It did not drive over the road in between, so nothing is known of it there."""
     race.run(6.0)
     race.raced[1] += 300.0
-    moved = race.run(1.0)
-    assert [reading.row for reading in moved] == [reading.distance for reading in moved]
+    assert _unknown(race.run(1.0))
 
 
 def test_what_the_car_behind_took_a_lap_ago_stands_in_for_a_car_just_seen(race):
@@ -295,9 +357,8 @@ def test_a_new_race_or_circuit_starts_again(race):
     for change in ({"session_generation": 5}, {"track": "XX2"}):
         for name, value in change.items():
             setattr(race.ctx, name, value)
-        first = race.run(0.1)[0]
-        assert first.row == first.distance
-        race.run(GAP_S + 0.5)
+        assert _unknown(race.run(1.0))
+        race.run(GAP_S)
         assert _exact(race.run(1.0))
 
 
@@ -307,9 +368,9 @@ def test_a_car_that_left_the_track_and_comes_back_starts_again(race):
     garaged = InSimMCI(cars=[race._car(2)])
     race.ctx._drop_from_traffic(1)
     race.ctx.update(garaged)
-    race.snapshot(race.book, alone=True)
-    back = race.run(0.1)[0]
-    assert back.row == back.distance
+    race.build(race.book)
+    assert race.book.gap_s(race._car(1), race._car(2), 90.0, 3.0) is None
+    assert _unknown(race.run(1.0))
 
 
 @pytest.mark.parametrize("reason", [CCI_LAG, CCI_OOB])
@@ -324,8 +385,7 @@ def test_a_moment_without_a_valid_position_is_bridged_and_a_long_one_is_not(race
     race.info[1] = reason
     race.run(8.0)
     race.info[1] = 0
-    back = race.run(0.1)[0]
-    assert back.row == back.distance
+    assert _unknown(race.run(1.0))
 
 
 def test_a_car_that_rolls_back_keeps_what_is_known_of_it(race):
@@ -341,7 +401,15 @@ def test_a_car_already_passed_has_no_gap_until_lfs_changes_the_order(race):
     race.run(5.1, front=0.2)
     assert 0.0 < race.raced[2] - race.raced[1] < 10.0
     for reading in race.run(0.3, front=0.2):
-        assert reading.row == 0.0 and reading.layer < 1.0
+        assert reading.row == reading.layer == 0.0
+
+
+def test_a_car_counted_a_lap_too_many_is_not_on_top_of_the_leader(race):
+    """At a start, before the count of the cars around the line is known."""
+    race.raced.update({1: LAP_M + 10.0, 2: LAP_M - 90.0})
+    race.ctx.update(InSimMCI(cars=[race._car(1), replace(race._car(2), lap=1)]))
+    row = race.build(race.book)["standings"][1]
+    assert row["interval_s"] is row["gap_to_leader_s"] is None
 
 
 def test_the_packets_of_one_update_carry_their_own_time(monkeypatch):

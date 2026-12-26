@@ -43,6 +43,8 @@ from .tyre_state import grip_in_hand
 HOLD_S = 12.0
 #: The most sectors a lap of LFS has: three split lines.
 MAX_SECTORS = 4
+#: A live gap this far (s) from the tenth on show moves on to another one.
+STEADY_S = 0.08
 
 
 def _rows(snap: Mapping[str, Any]) -> list[Mapping[str, Any]]:
@@ -160,6 +162,11 @@ def unique_race_places(rows: Sequence[Mapping[str, Any]]) -> set[int]:
     """Positions that identify a single driver, even between two MCI packets."""
     counts = Counter(_int(row.get("pos")) for row in rows)
     return {p for p, count in counts.items() if p is not None and p > 0 and count == 1}
+
+
+def steady_tenth(shown: float | None, live: float) -> float:
+    """``live`` to a tenth of a second, without hopping between two of them."""
+    return shown if shown is not None and abs(live - shown) < STEADY_S else round(live, 1)
 
 
 def _lap_shown(lap: int | None, laps_total: int | None) -> int | None:
@@ -907,5 +914,6 @@ __all__ = [
     "TyreWatch",
     "fastest_lap",
     "observer_state",
+    "steady_tenth",
     "track_outline",
 ]

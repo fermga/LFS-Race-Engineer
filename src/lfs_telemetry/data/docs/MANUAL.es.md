@@ -1046,9 +1046,11 @@ coinciden con los del Observador. Los segundos de las capas de diferencias
 y de la clasificación en carrera indican cuánto hace que el coche de
 delante pasó por donde está ahora el de detrás. Así, una diferencia
 constante se lee igual en una recta que en una curva lenta. Si el de
-delante se para, los segundos bajan a medida que el otro se acerca. Recién
-conectado se estiman a partir de la distancia y la velocidad. A muy baja
-velocidad puede quedar entonces solo la distancia.
+delante se para, los segundos bajan a medida que el otro se acerca. Tras
+una salida desde parado, al conectar y después de un salto en una
+repetición, aparecen cuando el coche de detrás llega a donde estaba el de
+delante en ese momento. Hasta entonces, las capas de diferencias muestran
+solo la distancia.
 
 **Coche**
 
@@ -2060,19 +2062,19 @@ ver las lecturas privadas. Durante un relevo conserva el cronometraje
 público.
 
 El navegador consulta los datos cada 100 ms (10 Hz). El orden de carrera,
-los cambios de posición, la velocidad, la marcha, los pedales, la dirección,
-el cronómetro de vuelta, la temperatura de las gomas, las banderas y
-los avisos siguen en directo.
+los cambios de posición, las diferencias de carrera (con un decimal), la
+velocidad, la marcha, los pedales, la dirección, el cronómetro de vuelta, la
+temperatura de las gomas, las banderas y los avisos siguen en directo.
 El mapa reutiliza el fondo fijo e interpola las posiciones de los coches
 hasta 30 FPS, aunque lleguen a intervalos irregulares. El navegador
 mantiene la misma frecuencia de consulta a Studio.
 
-Los intervalos, las tendencias, la estrategia de combustible y las
-diferencias de tiempo y velocidad respecto a la mejor vuelta del piloto
-observado aparecen en cuanto hay datos. Se mantienen hasta que el coche
-pasa por el siguiente parcial o por meta. Sin parciales, se actualizan
-una vez por vuelta. Los cambios de rival o de estado, las entradas en
-boxes y los repostajes actualizan las cifras afectadas al instante.
+Las tendencias, la estrategia de combustible y las diferencias de tiempo y
+velocidad respecto a la mejor vuelta del piloto observado aparecen en
+cuanto hay datos. Se mantienen hasta que el coche pasa por el siguiente
+parcial o por meta. Sin parciales, se actualizan una vez por vuelta. Los
+cambios de rival o de estado, las entradas en boxes y los repostajes
+actualizan las cifras afectadas al instante.
 
 En la pestaña, **Posición** muestra el puesto del piloto observado
 entre los coches de la sesión y, en carrera, la diferencia con el líder.
@@ -2147,10 +2149,10 @@ la clasificación.
   parcial con el del mismo punto de la mejor vuelta completa del piloto.
   Si gana tiempo es verde y si lo pierde, roja. Sin un parcial comparable
   o si los tiempos coinciden, no aparece.
-- En la tabla de carrera del Observador, la diferencia con el líder y el
-  intervalo con el coche de delante se ven en verde si disminuyen y en
-  rojo si aumentan. Cada comparación requiere el mismo rival en dos puntos
-  de cronometraje oficiales consecutivos.
+- En la tabla de carrera del Observador, el color de la diferencia con el
+  líder y del intervalo con el coche de delante compara los dos últimos
+  puntos de cronometraje oficiales. El verde indica que ha disminuido y el
+  rojo, que ha aumentado. El rival debe ser el mismo en ambos puntos.
 - En la tabla, una flecha verde indica que un coche ha ganado posición
   y una roja, que ha perdido. Permanecen unos 12 s. En carrera, la cifra
   con signo junto al puesto indica el cambio neto desde la salida.

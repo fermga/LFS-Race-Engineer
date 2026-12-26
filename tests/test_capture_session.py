@@ -483,40 +483,46 @@ def _cars_at(ctx, *rows, speed_ms=50.0):
     )
 
 
+def _drive_a_node_at_a_time(live, live_file, ctx, start, steps, lap_of):
+    """Take ``(plid, position, node)`` on at 50 m/s; gives the last row of the own car."""
+    for step in range(steps):
+        cars = [(plid, pos, (node + step) % 100, lap_of(node + step)) for plid, pos, node in start]
+        _cars_at(ctx, *cars)
+        assert live.publish(ctx, armed=False, samples_count=0, now=100.0 + 0.2 * step)
+    return next(row for row in _read(live_file)["standings"] if row["view"])
+
+
 @pytest.mark.usefixtures("lap_of_100_nodes")
 def test_the_feed_remembers_the_cars_from_one_snapshot_to_the_next(tmp_path):
     """The standings at the finish line need where each car was a moment ago."""
     live_file = tmp_path / "live.json"
-    session, _out, _clock = _session(tmp_path, live_file=live_file)
-    ctx = new_context()
+    live, ctx = LiveFeed(live_file, StatusReporter(io.StringIO())), new_context()
     ctx.race_in_progress = 1
 
-    _cars_at(ctx, (2, 1, 30, 4), (1, 2, 99, 3))
-    session.publish(ctx)
-    _cars_at(ctx, (2, 1, 30, 4), (1, 2, 0, 3))  # at the finish node, the lap not counted yet
-    session.publish(ctx)
-
-    own = next(row for row in _read(live_file)["standings"] if row["view"])
-    assert own["laps_down"] == 0 and own["gap_to_leader_s"] == 6.0
+    # LFS counts the lap a node after the finish, where the own car is now.
+    own = _drive_a_node_at_a_time(
+        live, live_file, ctx, ((2, 1, 80), (1, 2, 50)), 51, lambda node: 3 if node <= 100 else 4
+    )
+    assert own["laps_down"] == 0 and own["gap_to_leader_s"] == pytest.approx(6.0, abs=0.05)
 
 
 @pytest.mark.usefixtures("lap_of_100_nodes")
 def test_the_feed_forgets_the_race_before_when_another_one_starts(tmp_path):
     """The cars have yet to get to the line, however far they had raced."""
     live_file = tmp_path / "live.json"
-    session, _out, _clock = _session(tmp_path, live_file=live_file)
-    ctx = new_context()
+    live, ctx = LiveFeed(live_file, StatusReporter(io.StringIO())), new_context()
     ctx.race_in_progress = 1
     _cars_at(ctx, (2, 1, 30, 4), (1, 2, 10, 4))
-    session.publish(ctx)
+    live.publish(ctx, armed=False, samples_count=0, now=99.0)
 
     feed(ctx, is_rst(), is_sta(view_plid=1), is_npl(1), is_npl(2, ptype=PTYPE_REMOTE))
     ctx.grid_positions = {2: 1, 1: 2}
-    for leader, own in ((98, 84), (5, 91), (12, 98)):
-        _cars_at(ctx, (2, 1, leader, 1), (1, 2, own, 1))
-        session.publish(ctx)
-        row = next(row for row in _read(live_file)["standings"] if row["view"])
-        assert row["laps_down"] == 0 and row["gap_to_leader_s"] == 2.8
+    # The leader is well past the line, and the own car has yet to get to it.
+    own = _drive_a_node_at_a_time(
+        live, live_file, ctx, ((2, 1, 90), (1, 2, 76)), 23, lambda node: 1
+    )
+    assert own["node"] == 98
+    assert own["laps_down"] == 0 and own["gap_to_leader_s"] == pytest.approx(2.8, abs=0.05)
 
 
 @pytest.mark.usefixtures("lap_of_100_nodes")
@@ -544,7 +550,7 @@ def test_the_feed_times_the_gaps_from_one_snapshot_to_the_next(tmp_path, driving
         own = next(row for row in snap["standings"] if row["view"])
         gaps.append((own["interval_s"], snap["traffic"]["ahead_gap_s"]))
 
-    assert gaps[0] == (12.0, 12.0)
+    assert gaps[0] == (None, None)
     assert gaps[-1] == (pytest.approx(6.0, abs=0.05), pytest.approx(6.0, abs=0.05))
 
 

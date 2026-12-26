@@ -181,20 +181,27 @@ class PassageBook:
         It is how long ago the car in front was where the other one is now.
         A car in front that has stopped, or lost speed, is nearer than
         that: the gap is then what the car behind needs to get to it, going
-        by its own lap before or, on the first one, by the distance. While
-        nothing is known (the moments after connecting) it is ``estimate``,
-        a distance over a speed.
+        by its own lap before or, on the first one, by the distance.
+
+        ``None`` until the car behind gets to where the other one was first
+        seen: on the grid, on connecting or after a jump in a replay. The
+        distance over a speed would be a guess, and a wild one while they
+        move off. Only a track without a path is left with it: ``estimate``.
         """
+        if not self._s_m:
+            return estimate
         ahead, behind = self._trails.get(front.player_id), self._trails.get(rear.player_id)
         if ahead is None or behind is None:
-            return estimate
-        if abs(self._ahead_m(behind.node, ahead.node) - gap_m) > SAME_ROAD_M:
-            return estimate
+            return None
+        road_m = self._ahead_m(behind.node, ahead.node)
+        if abs(road_m - gap_m) > SAME_ROAD_M:
+            # It has just been passed, or one of the two is counted a lap apart.
+            return 0.0 if self._length_m - road_m <= SAME_ROAD_M else None
         steps = (ahead.node - behind.node) % ahead.size
         passage = self._since_passage(ahead, behind, steps)
         reach = self._time_to_reach(ahead, behind, steps)
         if passage is None:
-            return reach if reach is not None else estimate
+            return reach
         if reach is not None:
             return min(passage, REACH_FACTOR * reach + REACH_SLACK_S)
         fastest = max(front.speed_ms, rear.speed_ms)

@@ -79,12 +79,12 @@ document.createElement = () => {
   el.replaceChildren();
   return el;
 };
-const rows = [1,2,3,4,5].map(i=>({plid:i,pos:i,name:"<"+i+">",int_ms:400}));
+const rows = [1,2,3,4,5].map(i=>({plid:i,pos:i,name:"<"+i+">",int_s:0.4}));
 const state = {live:true,session:{mode:"race"},rows};
 drawBoard(state);
 assert.ok($("highlights").hidden);
 const cell = (i,cls) => boardCars.get(i).cells.find(td=>td.className===cls);
-for (const id of [2,3,4,5]) assert.equal(cell(id,"int").innerHTML,"+0.400");
+for (const id of [2,3,4,5]) assert.equal(cell(id,"int").innerHTML,"+0.4");
 const button = cell(2,"name").firstElementChild;
 assert.equal(button.type,"button");
 assert.equal(button.getAttribute("aria-controls"),"track-map");
@@ -99,15 +99,15 @@ assert.match(button.innerHTML,/class="penalty".*>SG</);
 assert.doesNotMatch(button.innerHTML,/chip|pit-signal|notice|handover-badge/);
 assert.match(cell(4,"name").firstElementChild.innerHTML,/notice retired/);
 assert.equal(cell(2,"pit hide-narrow").innerHTML,"2");
-assert.equal(cell(2,"int").innerHTML,"+0.400");
-assert.equal(cell(3,"int bad").innerHTML,"+0.400");
+assert.equal(cell(2,"int").innerHTML,"+0.4");
+assert.equal(cell(3,"int bad").innerHTML,"+0.4");
 rows[1].penalty="";
 drawBoard(state);
 assert.doesNotMatch(button.innerHTML,/row-signals/);
 drawBoard({...state,live:false});
 assert.doesNotMatch(cell(4,"name").firstElementChild.innerHTML,/notice retired/);
 assert.equal(cell(2,"name").firstElementChild,button);
-assert.equal(cell(2,"int").innerHTML,"+0.400");
+assert.equal(cell(2,"int").innerHTML,"+0.4");
 """
     )
 
@@ -181,7 +181,7 @@ const s = (ms,mark=0) => ({ms,mark});
 const rows = [
   {gap_ms:null,int_ms:null,last_ms:98000,best_ms:98000,fastest:true,sectors:[s(31000,2),s(36000,1),s(31000)],
     current_sectors:[s(31400),s(35900,2)]},
-  {gap_ms:1250,int_ms:1250,gap_change_ms:-40,int_change_ms:-40,last_ms:99100,best_ms:98400,
+  {gap_ms:1240,int_ms:1240,gap_change_ms:-40,int_change_ms:-40,last_ms:99100,best_ms:98400,
     sectors:[s(31200),s(36500),s(31400)],current_sectors:[s(31100,1)]},
   {gap_s:2.31,int_s:1.06,int_change_ms:85,last_ms:98700,best_ms:98700,sectors:[s(31300),s(36100),s(31300)]},
   {gap_ms:91000,int_ms:90100,laps_down:1,last_ms:162345,best_ms:101000,sectors:[s(62345),s(68000),s(32000)],
@@ -214,13 +214,18 @@ check([0,1,2,3]);
 check([4,3,1,0]);
 chooseSide(state,"B",rows[1]);
 drawTracking(state);
-assert.deepEqual(facts("B"),[["Lap","7",""],["Gap","+1.250","good"],["Interval","+1.250","good"],
+assert.deepEqual(facts("B"),[["Lap","7",""],["Gap","+1.2","good"],["Interval","+1.2","good"],
   ["Last","1:39.100","bad"],["Average","1:39.001",""],["Best","1:38.400",""],
   ["S1","31.100","pb"],["S2","36.500","previous-sector"],["S3","31.400","previous-sector"]]);
 chooseSide(state,"B",null);
 for (const mode of ["qualifying","practice"]) {
   state.session.mode = mode;
   check([0,1,2,3]);
+  // Two best laps stand still, so their difference keeps the thousandths.
+  chooseSide(state,"B",rows[1]);
+  drawTracking(state);
+  assert.deepEqual(facts("B").find(fact => fact[0] === "Diff"),["Diff","+1.240",""]);
+  chooseSide(state,"B",null);
 }
 """
     )

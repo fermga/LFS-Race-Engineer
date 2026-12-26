@@ -197,9 +197,9 @@ def _build_snapshot(
     """The cars on either side of ``view`` and how far away they are.
 
     The gaps in seconds come from ``passages``, already brought up to
-    date. Without it, and while it cannot tell, they are the distance at
-    the speed of the viewed car, for both sides alike; behind, at that of
-    the other car while the viewed one is stopped.
+    date. Without it, or without a path, they are the distance at the
+    speed of the viewed car, for both sides alike; behind, at that of the
+    other car while the viewed one is stopped.
     """
     cars_list = list(cars)
     snap = TrafficSnapshot(

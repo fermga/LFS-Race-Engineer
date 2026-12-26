@@ -1027,8 +1027,10 @@ dell’Osservatore. I secondi nei livelli dei distacchi e nella classifica di ga
 indicano da quanto tempo l’auto davanti è passata nel punto in cui si trova ora
 quella dietro. Un distacco costante si legge quindi allo stesso modo in
 rettilineo e in una curva lenta. Se l’auto davanti si ferma, i secondi calano man
-mano che l’altra si avvicina. Subito dopo la connessione sono stimati da distanza
-e velocità. A velocità molto basse potresti allora vedere solo la distanza.
+mano che l’altra si avvicina. Dopo una partenza da fermo, alla connessione e dopo
+un salto in un replay compaiono quando l’auto dietro arriva dove si trovava in
+quel momento quella davanti. Fino ad allora i livelli dei distacchi mostrano solo
+la distanza.
 
 **Auto**
 
@@ -2014,17 +2016,18 @@ private dell’ingegnere remoto spariscono. Durante un cambio pilota il
 cronometraggio pubblico resta disponibile.
 
 Il browser cerca aggiornamenti ogni 100 ms (10 Hz). Ordine di gara, cambi di
-posizione, velocità, marcia, comandi del pilota, cronometro del giro,
-temperature delle gomme, bandiere e avvisi restano in diretta. La mappa conserva
-in memoria lo sfondo fisso e interpola le posizioni fino a 30 FPS anche con
-aggiornamenti irregolari, senza ulteriori richieste a Studio.
+posizione, distacchi in gara (al decimo di secondo), velocità, marcia, comandi
+del pilota, cronometro del giro, temperature delle gomme, bandiere e avvisi
+restano in diretta. La mappa conserva in memoria lo sfondo fisso e interpola le
+posizioni fino a 30 FPS anche con aggiornamenti irregolari, senza ulteriori
+richieste a Studio.
 
-Distacchi, tendenze, strategia carburante e differenze di tempo e velocità del
-pilota osservato rispetto al suo miglior giro compaiono appena disponibili.
-Restano poi invariati fino al passaggio dell’auto al successivo intermedio o sul
-traguardo. Sui circuiti senza intermedi si aggiornano una volta per giro. Un
-cambio di rivale o di stato, un passaggio ai box o un rifornimento aggiorna
-subito le misure interessate.
+Tendenze, strategia carburante e differenze di tempo e velocità del pilota
+osservato rispetto al suo miglior giro compaiono appena disponibili. Restano poi
+invariate fino al passaggio dell’auto al successivo intermedio o sul traguardo.
+Sui circuiti senza intermedi si aggiornano una volta per giro. Un cambio di
+rivale o di stato, un passaggio ai box o un rifornimento aggiorna subito le
+misure interessate.
 
 Nella scheda, **Posizione** mostra il piazzamento del pilota osservato e, in
 gara, il distacco dal leader. **Giro** distingue il giro del pilota da quello
@@ -2095,10 +2098,10 @@ circuito e le **Azioni**, poi torna a **Generale** per la classifica.
   all’ultimo intermedio con lo stesso punto del miglior giro completo del
   pilota. Verde indica vantaggio e rosso ritardo. Se manca un intermedio
   confrontabile o i tempi coincidono, la linea non compare.
-- Nella classifica di gara dell’Osservatore il distacco dal leader o
-  l’intervallo dall’auto davanti diventa verde quando si riduce e rosso quando
-  aumenta. Servono due rilevamenti ufficiali consecutivi con lo stesso
-  avversario.
+- Nella classifica di gara dell’Osservatore il colore del distacco dal leader o
+  dell’intervallo dall’auto davanti confronta gli ultimi due rilevamenti
+  ufficiali. Il verde indica che si è ridotto e il rosso che è aumentato.
+  L’avversario deve essere lo stesso in entrambi i rilevamenti.
 - In classifica una freccia verde indica un guadagno di posizione e una rossa
   una perdita. Rimangono visibili per circa 12 s. In gara un numero con segno
   accanto alla posizione indica il saldo dalla partenza. Ad esempio P5 con `+3`

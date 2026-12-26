@@ -980,8 +980,9 @@ The seconds in the gap layers and in the race standings tell how long
 ago the car in front passed the place where the one behind is now. A
 steady gap therefore reads the same on a straight and in a slow corner.
 If the car in front stops, the seconds fall as the other one gets near.
-Just after connecting they are estimated from distance and speed. At
-very low speeds you may then see just the distance.
+After a standing start, on connecting and after a jump in a replay, they
+appear once the car behind reaches the place where the one in front was
+at that moment. Until then, the gap layers show just the distance.
 
 **Car**
 
@@ -1914,12 +1915,13 @@ Loss of driver verification clears private readings for a remote
 engineer. During a handover public timing remains available.
 
 The browser checks for updates every 100 ms (10 Hz). Race order,
-position changes, speed, gear, driver inputs, lap clock, tyre temperatures,
-flags and alerts stay live. The map caches the fixed background and
-interpolates between positions at up to 30 FPS, even when updates
-arrive unevenly. This adds no requests to Studio.
+position changes, race gaps (to a tenth of a second), speed, gear, driver
+inputs, lap clock, tyre temperatures, flags and alerts stay live. The map
+caches the fixed background and interpolates between positions at up to
+30 FPS, even when updates arrive unevenly. This adds no requests to
+Studio.
 
-Gaps, trends, fuel strategy and the observed driver's time and speed
+Trends, fuel strategy and the observed driver's time and speed
 differences from their best lap appear when first available. They then
 hold until the next split or finish line for that car. On tracks without
 splits they update once a lap. A rival or status change, a pit visit or
@@ -1991,9 +1993,10 @@ and **Actions**, then return to **Overview** for the standings.
   split with the same point on the driver's best completed lap. Green
   means ahead and red means behind. Without a comparable split or when
   the times match, there is no line.
-- In Observer's race standings, a gap to the leader or interval to the
-  car ahead turns green when it shrinks and red when it grows. This
-  requires the same opponent at two consecutive official timing lines.
+- In Observer's race standings, the colour of a gap to the leader or
+  interval to the car ahead compares the last two official timing lines.
+  Green means it has shrunk and red that it has grown. This requires the
+  same opponent at both lines.
 - In the standings, a green arrow shows a gain in position and a red
   one a loss. They remain visible for about 12 s. In a race, a signed
   number beside the position shows the net change since the start.

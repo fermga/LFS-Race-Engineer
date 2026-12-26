@@ -1,7 +1,9 @@
-"""Hold secondary Observer readings between timing lines, once for all viewers.
+"""Steady the Observer readings, once for all viewers.
 
-Run after live battle and event detection. Only the outgoing display dictionaries
-are edited. Nothing here changes the timing inputs used by the capture or HUD.
+The gaps between cars are live, to a tenth of a second. Trends, fuel and the
+comparison with the best lap hold between timing lines. Run after live battle
+and event detection. Only the outgoing display dictionaries are edited. Nothing
+here changes the timing inputs used by the capture or HUD.
 """
 
 from __future__ import annotations
@@ -10,7 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .fuel_tracker import JUMP_STEP_PCT, REFUEL_STEP_PCT
-from .observer_feed import DriverKey, driver_identity, unique_race_places
+from .observer_feed import DriverKey, driver_identity, steady_tenth, unique_race_places
 from .observer_stop import StopReadings
 
 _Row = dict[str, Any]
@@ -70,13 +72,11 @@ class _Car:
     lap: int = 0
     reliable: bool = False
     clocks: dict[_Point, int] = field(default_factory=dict)
-    gaps: dict[str, tuple[_Key, float]] = field(default_factory=dict)
+    shown: dict[str, float] = field(default_factory=dict)  # the gaps as they are read
     readings: dict[str, _Reading] = field(default_factory=dict)
 
     def advance(self, row: _Row, point: _Point) -> None:
-        if point != self.point:
-            self.gaps.clear()
-            self.point = point
+        self.point = point
         if clock := row["checkpoint"]:
             self.clocks[point] = clock[2]
             # One lap of clocks is enough to match a car already past the next split.
@@ -104,43 +104,33 @@ class _Car:
         return change
 
     def interval(self, row: _Row, kind: str, other: _Row, front: _Car | None, sectors: int) -> None:
-        """Prefer exact race clocks. Hold an estimate only for this pair and line."""
+        """The live gap. Without one, that of the last timing line both have crossed."""
         s, ms = kind + "_s", kind + "_ms"
-        key = _key(other)
         if front is None or row["laps_down"] != other["laps_down"]:
             self.readings.pop(kind, None)
-            self.gaps.pop(kind, None)
             row[s] = row[ms] = None
             return
+        if row[s] is not None:
+            row[s] = self.shown[kind] = steady_tenth(self.shown.get(kind), row[s])
+        diff = -1
         if self.point in self.clocks and self.point in front.clocks:
             diff = self.clocks[self.point] - front.clocks[self.point]
-            if diff >= 0:
-                row[s], row[ms] = None, diff
-                self.gaps.pop(kind, None)
-                expected = 1 if kind == "gap" else (row["pos"] or 0) - 1
-                if (
-                    self.reliable
-                    and front.reliable
-                    and row["pos"] > 1
-                    and other["pos"] == expected
-                    and row["plid"] != other["plid"]
-                ):
-                    if (change := self._record(kind, front, sectors)) is not None:
-                        row[kind + "_change_ms"] = change
-                else:
-                    self.readings.pop(kind, None)
-                return
-        self.readings.pop(kind, None)
-        if row[ms] is not None or row[s] is None:
-            # Official intervals from tracks without geometry are already
-            # sampled. Never carry an estimate through a loss of position.
-            self.gaps.pop(kind, None)
+        if diff < 0:
+            self.readings.pop(kind, None)
             return
-        previous = self.gaps.get(kind)
-        if previous is None or previous[0] != key:
-            self.gaps[kind] = key, row[s]
-        else:
-            row[s] = previous[1]
+        if row[s] is None:
+            row[ms] = diff
+        expected = 1 if kind == "gap" else (row["pos"] or 0) - 1
+        if not (
+            self.reliable
+            and front.reliable
+            and row["pos"] > 1
+            and other["pos"] == expected
+            and row["plid"] != other["plid"]
+        ):
+            self.readings.pop(kind, None)
+        elif (change := self._record(kind, front, sectors)) is not None:
+            row[kind + "_change_ms"] = change
 
 
 @dataclass(slots=True)
@@ -206,7 +196,10 @@ class _Observed:
 
 
 class TimingWatch:
-    """Sample each driver at their own splits. Use lap changes without split data."""
+    """Live gaps, and the other readings sampled at each driver's own splits.
+
+    Without split data they are sampled at each new lap.
+    """
 
     def __init__(self) -> None:
         self._session: tuple[Any, ...] | None = None
@@ -345,7 +338,6 @@ class TimingWatch:
             pos = row["pos"]
             if pos not in known or pos == 1:
                 row["gap_s"] = row["gap_ms"] = row["int_s"] = row["int_ms"] = None
-                car.gaps.clear()
                 car.readings.clear()
                 continue
             car.interval(row, "gap", rows[0], leader, sectors)

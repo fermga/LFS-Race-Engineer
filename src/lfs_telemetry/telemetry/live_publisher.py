@@ -438,25 +438,41 @@ class _RaceGaps:
         self.track_length_m = track_length_m
         self.passages = passages
         self.prev: CompCar | None = None
+        self.prev_gap: float | None = None
 
     def apply(self, entry: dict[str, Any], c: CompCar) -> None:
+        gap: float | None = 0.0
         if c.player_id != self.leader.player_id:
+            gap = interval = None
+            interval_m = self._metres(self.prev, c)
+            if self.prev is not None and interval_m is not None:
+                interval = entry["interval_s"] = self._seconds(self.prev, c, interval_m)
             gap_m = self._metres(self.leader, c)
             if gap_m is not None:
                 entry["laps_down"] = int(gap_m // self.track_length_m)
-                entry["gap_to_leader_s"] = self._seconds(self.leader, c, gap_m)
-            interval_m = self._metres(self.prev, c)
-            if self.prev is not None and interval_m is not None:
-                entry["interval_s"] = self._seconds(self.prev, c, interval_m)
-        self.prev = c
+                gap = self._seconds(self.leader, c, gap_m)
+                if gap is None and not entry["laps_down"]:
+                    gap = self._added_up(interval)
+                entry["gap_to_leader_s"] = gap
+        self.prev, self.prev_gap = c, gap
 
     def _metres(self, front: CompCar | None, rear: CompCar) -> float | None:
         ahead = self.progress_m.get(front.player_id) if front is not None else None
         behind = self.progress_m.get(rear.player_id)
         return max(0.0, ahead - behind) if ahead is not None and behind is not None else None
 
+    def _added_up(self, interval: float | None) -> float | None:
+        """The gap to the leader from those in between, which are known much sooner.
+
+        Not on the first lap: at a standing start the leader never drove
+        the road between the other cars and its own place.
+        """
+        if self.leader.lap <= 1 or self.prev_gap is None or interval is None:
+            return None
+        return round(self.prev_gap + interval, 2)
+
     def _seconds(self, front: CompCar, rear: CompCar, gap_m: float) -> float | None:
-        """``None`` for a whole lap or more, which is not told in seconds."""
+        """``None`` for a whole lap or more, which is not told in seconds, and while unknown."""
         if gap_m >= self.track_length_m:
             return None
         speed = float(front.speed_ms if front.speed_ms > _MIN_GAP_SPEED_MS else rear.speed_ms)
@@ -519,9 +535,9 @@ def _build_standings(
 
     In a race the gaps are the seconds since the car in front was at the
     same place, from ``passages``, already brought up to date (and
-    ``laps_down`` once a lap or more). What it cannot tell yet is the
-    distance along the track at the speed of the car in front. Without a
-    node table, use the last common timing point.
+    ``laps_down`` once a lap or more). Without it they are the distance
+    along the track at the speed of the car in front. Without a node
+    table, use the last common timing point.
     In timed sessions compare best laps. The sectors of each car's last
     lap come from ``sector_book``, already brought up to date.
     """

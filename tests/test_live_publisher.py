@@ -991,6 +991,13 @@ def test_whole_laps_are_measured_against_the_viewed_car_in_both_directions():
     assert all(r["laps_vs_view"] is None for r in _standings(ctx, None).values())
 
 
+def test_a_car_a_lap_down_is_told_in_laps_though_the_next_one_is_not() -> None:
+    rows = _standings(_race((1, 1, 50, 6), (2, 2, 0, 6), (3, 3, 45, 5)), None)
+    assert rows[2]["gap_to_leader_s"] == 500.0 / SPEED_MS
+    assert rows[3]["interval_s"] == 550.0 / SPEED_MS
+    assert (rows[3]["laps_down"], rows[3]["gap_to_leader_s"]) == (1, None)
+
+
 def test_a_car_between_the_finish_node_and_the_timing_line_is_not_a_lap_down() -> None:
     """ERR-22: for an update or two it has the start of the ruler and the old lap.
 
