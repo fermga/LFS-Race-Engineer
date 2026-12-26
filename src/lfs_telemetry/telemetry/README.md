@@ -68,6 +68,7 @@ print(round(float(longitudinal), 3), round(float(lateral), 3))  # 5.0 0.0
 | `channels`, `channel_interpretations`, `channel_catalogue` | channel registry, units, English labels and help, and rules for looking up translations |
 | `i18n_es`, `i18n_fr`, `i18n_de`, `i18n_it`, `i18n_pt`, `i18n_ru`, `i18n_zh`, `i18n_tr` | channel catalogues for Spanish, French, German, Italian, Portuguese, Russian, Simplified Chinese and Turkish |
 | `catalog` | listing the captures of a folder without reading them |
+| `lap_folders` | the folders laps are kept in (circuit, car and stint), moving captures to them |
 | `lap_cache` | the size-limited cache of enriched laps on disk |
 | `observables`, `car_calibration`, `car_info_bin`, `calibrate` | car data from the built-in table, local copies of `CAR_info.bin`, the user's `cars.json` and calibration |
 | `raf` | importing a lap from an LFS Replay Analyser File |

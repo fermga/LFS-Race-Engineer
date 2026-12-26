@@ -37,6 +37,8 @@ What is not re-exported is imported from its module:
   and help in English, Spanish, French, German, Italian, Portuguese,
   Russian, Simplified Chinese and Turkish.
 * :mod:`.catalog`: listing the captures of a folder without reading them.
+* :mod:`.lap_folders`: the folders laps are kept in, by circuit, car and
+  stint, and moving captures to them.
 * :mod:`.observables`, :mod:`.car_calibration`, :mod:`.car_info_bin`,
   :mod:`.calibrate`: car data (:class:`CarSpec`), from the built-in table,
   LFS's ``CAR_info.bin``, the user's ``cars.json`` and calibration.

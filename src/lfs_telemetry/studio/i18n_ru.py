@@ -235,6 +235,57 @@ RU: dict[str, str] = {
     "Open Workspace…": "Открыть рабочую папку…",
     "Open folder…": "Открыть папку…",
     "Lap folder": "Папка кругов",
+    "Lap folders": "Папки кругов",
+    "Lap folders…": "Папки кругов…",
+    "See the folders laps are saved in, create others and move laps between them.": (
+        "Показывает папки, в которых сохраняются круги. Можно создавать новые и перемещать между ними круги."
+    ),
+    "Laps are saved here, in folders by circuit, car and stint. Click to see the folders, move laps or choose another place.": (
+        "Круги сохраняются здесь, в папках по трассе, машине и стинту. Нажмите, чтобы увидеть папки, переместить круги или выбрать другое место."
+    ),
+    "Each lap is saved here as soon as it ends, in the folder of its circuit, its car and the start of its stint, for example:": (
+        "Каждый круг сохраняется здесь сразу после завершения, в папке своей трассы, машины и начала стинта. Например:"
+    ),
+    "Change…": "Изменить…",
+    "Folder": "Папка",
+    "New folder": "Новая папка",
+    "New folder…": "Новая папка…",
+    "Rename folder": "Переименовать папку",
+    "Rename…": "Переименовать…",
+    "Name of the folder:": "Имя папки:",
+    "A folder cannot have that name. These are not allowed:": (
+        "Папку нельзя так назвать. Недопустимые знаки:"
+    ),
+    "That name is already taken there.": "Это имя там уже занято.",
+    "Show its laps": "Показать её круги",
+    "Open in Explorer": "Открыть в Проводнике",
+    "Move to folder…": "Переместить в папку…",
+    "Show only its folder": "Показать только его папку",
+    "Open its folder": "Открыть его папку",
+    "Move the selected lap here": "Переместить сюда выбранный круг",
+    "Move the selected laps here": "Переместить сюда выбранные круги",
+    "Move the {n} selected laps here": "Переместить сюда выбранные круги: {n}",
+    "Select laps in the lap list first.": "Сначала выберите круги в списке.",
+    "Files moved: {n}.": "Перемещено файлов: {n}.",
+    "Files not moved: {n}. {why}": "Не перемещено файлов: {n}. {why}",
+    "Organise captures": "Упорядочить записи",
+    "Organise captures…": "Упорядочить записи…",
+    "Organise": "Упорядочить",
+    "Captures outside the folder of their circuit and car: {n}.": (
+        "Записи вне папки своей трассы и машины: {n}."
+    ),
+    "Folders without laps left by earlier versions: {n}.": (
+        "Папки без кругов, оставшиеся от прежних версий: {n}."
+    ),
+    "They will be removed.": "Они будут удалены.",
+    "Folder now": "Текущая папка",
+    "Goes to": "Куда",
+    "The marked captures go to the folder of their circuit, their car and the start of their stint. Files keep their names and none is replaced. Folders with a name of your own start unmarked.": (
+        "Отмеченные записи попадут в папку своей трассы, машины и начала стинта. Имена файлов сохраняются, ни один файл не заменяется. Папки, которые вы назвали сами, изначально не отмечены."
+    ),
+    "Captures that do not say their car or circuit, and stay: {n}.": (
+        "Записи без указания машины или трассы, которые останутся на месте: {n}."
+    ),
     "Find lap CSVs in this folder and its subfolders. New captures go here too.": (
         "Искать CSV-файлы кругов в этой папке и её подпапках. Новые записи сохраняются здесь же."
     ),
@@ -2013,16 +2064,8 @@ RU: dict[str, str] = {
     "LFS {version} speaks InSim {insim}; this program needs InSim {needed}": "LFS {version} использует InSim {insim}, приложению нужен InSim {needed}",
     "Looking for LFS…": "Поиск LFS…",
     "{n} samples": "Замеров: {n}",
-    (
-        "These settings apply to the next capture. You can start capture before leaving the"
-        " pits. Recording begins above 3 m/s (10.8 km/h). Studio saves each lap separately,"
-        " including partial laps at the start and end. Overlay-only mode saves no CSV "
-        "files."
-    ): (
-        "Настройки применятся при следующей записи. Её можно запустить до выезда из боксов."
-        " Запись данных начинается при скорости выше 3 м/с (10,8 км/ч). Studio сохраняет "
-        "круги отдельно, включая неполные круги в начале и конце. В режиме «Только оверлей»"
-        " CSV-файлы не создаются."
+    "These settings apply to the next capture. You can start capture before leaving the pits. Recording begins above 3 m/s (10.8 km/h). Studio saves each lap in its own file, including partial laps at the start and end, in the folder of its circuit, its car and its stint. Overlay-only mode saves no CSV files.": (
+        "Настройки применятся при следующей записи. Её можно запустить до выезда из боксов. Запись данных начинается при скорости выше 3 м/с (10,8 км/ч). Studio сохраняет каждый круг в отдельном файле, включая неполные круги в начале и конце, в папке его трассы, машины и стинта. В режиме «Только оверлей» CSV-файлы не создаются."
     ),
     (
         "TCP port for InSim. Save your changes, then open Configure LFS… to start LFS with "
@@ -2260,8 +2303,10 @@ RU: dict[str, str] = {
     "LFS scene detected — overlays will composite over your VR view.": "Обнаружена сцена LFS. Оверлеи появятся поверх изображения в VR.",
     "Scene app: ": "Приложение сцены: ",
     "No VR scene focused — start LFS in VR mode to see overlays in your headset.": "Нет активной сцены VR. Чтобы увидеть оверлеи в шлеме, запустите LFS в режиме VR.",
-    "Capture running. Reading: {path}": "Идёт запись. Чтение: {path}",
-    "Capture stopped. Last file: {path}": "Запись остановлена. Последний файл: {path}",
+    "Capture running: the layers show live data.": "Идёт запись: слои показывают текущие данные.",
+    "Capture stopped: the layers keep the last data.": (
+        "Запись остановлена: слои сохраняют последние данные."
+    ),
     "Set up layers at any time. Press Capture above for live data.": "Слои можно настроить в любой момент. Для получения данных нажмите «Запись» вверху.",
     "NO DATA": "НЕТ ДАННЫХ",
     "SPEED": "СКОРОСТЬ",

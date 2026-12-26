@@ -71,6 +71,7 @@ def _usage_error(capsys, *options: str) -> str:
 
 INVALID = [
     (["--no-aggregate"], "--no-aggregate needs --per-lap"),
+    (["--lap-folders"], "--lap-folders needs --per-lap"),
     (["--include-out-lap"], "--include-out-lap needs --per-lap"),
     (["--trim-out-lap"], "--trim-out-lap only acts on a capture that follows the laps"),
     (["--warmup-laps", "2"], "--warmup-laps only acts on a capture that follows the laps"),
@@ -88,8 +89,8 @@ INVALID = [
         "--no-csv writes no file, and --per-lap",
     ),
     (
-        ["--no-csv", "--live-file", "live.json", "--per-lap", "--no-aggregate"],
-        "--no-csv writes no file, and --per-lap, --no-aggregate",
+        ["--no-csv", "--live-file", "live.json", "--per-lap", "--lap-folders", "--no-aggregate"],
+        "--no-csv writes no file, and --per-lap, --lap-folders, --no-aggregate",
     ),
     (
         ["--no-csv", "--live-file", "live.json", "--laps", "3", "--warmup-laps", "1"],
@@ -118,6 +119,7 @@ VALID = [
     [],
     ["--per-lap"],
     ["--per-lap", "--no-aggregate"],
+    ["--per-lap", "--no-aggregate", "--lap-folders"],
     ["--per-lap", "--include-out-lap"],
     ["--per-lap", "--include-out-lap", "--warmup-laps", "0"],  # what Studio used to pass
     ["--per-lap", "--trim-out-lap"],

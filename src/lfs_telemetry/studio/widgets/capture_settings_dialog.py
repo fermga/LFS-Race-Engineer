@@ -103,7 +103,7 @@ def _port(raw: object, default: int) -> int:
 class CaptureSettings:
     """The options of a capture started from Studio."""
 
-    #: First part of the name of the capture's folder and files.
+    #: First part of the names of the lap files.
     stem: str = DEFAULT_STEM
     insim_host: str = DEFAULT_INSIM_HOST
     insim_port: int = INSIM_DEFAULT_PORT
@@ -238,9 +238,9 @@ class CaptureSettingsDialog(QDialog):
         info = QLabel(
             tr(
                 "These settings apply to the next capture. You can start capture before leaving "
-                "the pits. Recording begins above 3 m/s (10.8 km/h). Studio saves each lap "
-                "separately, including partial laps at the start and end. Overlay-only mode "
-                "saves no CSV files.",
+                "the pits. Recording begins above 3 m/s (10.8 km/h). Studio saves each lap in "
+                "its own file, including partial laps at the start and end, in the folder of "
+                "its circuit, its car and its stint. Overlay-only mode saves no CSV files.",
             ),
             self,
         )

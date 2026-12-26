@@ -43,7 +43,9 @@ edebilirsiniz. Canlı telemetri için LFS 0.8B veya sonraki bir sürümü kullan
    derleme için verilen sağlama toplamıyla karşılaştırın. Değerler farklıysa
    devam etmeyin ve yeni bir kopya edinin.
 3. Kurulum programını kendi hesabınız için veya tüm kullanıcılar için
-   çalıştırın. İkinci seçenek yönetici hakları gerektirir. Masaüstü kısayolu
+   çalıştırın. İkinci seçenek yönetici hakları gerektirir. Yalnızca kendi
+   hesabınıza kuruyorsanız turlarınızın klasörünü de seçin. Kurulum programı,
+   turların bu klasörde nasıl düzenlendiğini gösterir. Masaüstü kısayolu
    ekleyebilir ve Studio’yu CSV dosyalarını açabilecek uygulamalardan biri
    olarak sunabilirsiniz.
 4. *LFS Race Engineer* uygulamasını Başlat menüsünden veya masaüstü
@@ -184,10 +186,11 @@ veya yüzen pencereye dönüştürmek için başlığından sürükleyin. **Kay�
 dahil kapalı panelleri göstermek için **Görünüm** menüsünü kullanın.
 **Görünüm → Düzeni sıfırla** komutu panelleri varsayılan konumlarına döndürür.
 
-Geçerli klasör, yükleme ilerlemesi ve imlecin metre veya saniye cinsinden
-konumu için durum çubuğuna bakın. Bir ölçümün nasıl okunacağını görmek için
-yanındaki bilgi simgesine tıklayın. Kanal tanımları için
-**Yardım → Kanal rehberi…** komutunu kullanın.
+Durum çubuğunda yükleme ilerlemesi, imlecin metre veya saniye cinsinden
+konumu ve sağda çalışma alanınız görünür.
+[Klasörlerini](#44-turları-klasörlere-ayırma) görmek için çalışma alanına
+tıklayın. Bir ölçümün nasıl okunacağını görmek için yanındaki bilgi simgesine
+tıklayın. Kanal tanımları için **Yardım → Kanal rehberi…** komutunu kullanın.
 
 ### Uygulamanın hatırladıkları
 
@@ -239,12 +242,14 @@ Sol üstteki **Tur seç** düğmesine tıklayın. Dosya seçtiğinizde düğmeni
 klasörü seçin. Studio alt klasörlerini de tarar. Düğmenin yanındaki yolu
 kontrol edin. Klasör değiştirmek filtreyi ve önceki seçimi temizler.
 
-Yeni kayıtlar, çalışma alanı adı verilen bu klasöre yazılır. Varsayılan konum
-`Documents\LFS Race Engineer` klasörüdür. Oyun klasörünün dışında, yazılabilir
-bir konum seçin. **Sabitle** düğmesiyle listeyi açık bırakabilirsiniz. Yüzen
-listeye geri dönmek için sabitlenmiş paneli × ile kapatın. Yüzen liste; ikinci
-bir tıklamayla, dışına tıklandığında veya <kbd>Esc</kbd> tuşuyla kapanır. Arama
-yapmaya devam etmiyorsanız işaretçiyi uzaklaştırdığınızda da kapanır.
+Yeni kayıtlar, çalışma alanı adı verilen bu klasöre yazılır. Studio burada
+[turları klasörlere ayırır](#44-turları-klasörlere-ayırma). Varsayılan konum
+`Documents\LFS Race Engineer` klasörüdür. Oyun klasörünün dışında,
+yazılabilir bir konum seçin. **Sabitle** düğmesiyle listeyi açık
+bırakabilirsiniz. Yüzen listeye geri dönmek için sabitlenmiş paneli × ile
+kapatın. Yüzen liste; ikinci bir tıklamayla, dışına tıklandığında veya
+<kbd>Esc</kbd> tuşuyla kapanır. Arama yapmaya devam etmiyorsanız işaretçiyi
+uzaklaştırdığınızda da kapanır.
 
 ### 4.2. Tek bir tur veya bir stint seçme
 
@@ -257,10 +262,11 @@ yapmaya devam etmiyorsanız işaretçiyi uzaklaştırdığınızda da kapanır.
 | **Tur (s)** | LFS’nin bildirdiği tur zamanı veya bu yoksa dosyada ölçülen zaman. Seans için boştur |
 | **Mesafe (m)** | Katedilen mesafe |
 | **Boyut (KB)** | Dosyanın boyutu |
+| **Klasör** | Çalışma alanı içindeki klasör. Dosya doğrudan çalışma alanındaysa boştur |
 
-1. Dosya adına, araca veya piste göre filtreleyin. Sıralamak için sütun
-   başlıklarını kullanın. Listeyi sıraladığınızda da ilk seçtiğiniz tur ilk
-   tur olarak kalır.
+1. Dosya adına, araca, piste veya klasöre göre filtreleyin. Sıralamak için
+   sütun başlıklarını kullanın. Listeyi sıraladığınızda da ilk seçtiğiniz tur
+   ilk tur olarak kalır.
 2. Yalnızca o dosyayı analiz etmek için bir satıra tıklayın. Başka turları
    birer birer eklemek için yanlarındaki kutuları işaretleyin. Bir turu
    çıkarmak için işaretini kaldırın. Ctrl ve Shift tuşları isteğe bağlıdır.
@@ -300,6 +306,39 @@ da bu sekmelerde yer almasını istiyorsanız onu da işaretleyin. Seans dosyas�
 sürüşün tamamını incelemenizi sağlar. Ortalamalar, eğilimler ve teorik en iyi
 için tek tek, tamamlanmış uçan turları kullanın. Seans dosyaları, kısmi turlar
 ve duran startlar bu değerlere dahil edilmez.
+
+### 4.4. Turları klasörlere ayırma
+
+Studio her turu biter bitmez pistinin, aracının ve stint başlangıcının
+klasörüne kaydeder. Örneğin XFG ile Blackwood GP pistinde yapılan bir stintin
+turları `BL1\XFG\2026-12-26 10-15-30` klasörüne gider. Stint kayıtla birlikte
+başlar. Seans yeniden başlarsa ya da araç veya pist değişirse yeni bir stint
+başlar.
+
+Klasörleri ve her birinde kaç kayıt olduğunu görmek için durum çubuğundaki
+çalışma alanına, **Kayıtlar** panelinde yolun yanındaki klasör simgesine veya
+**Dosya → Tur klasörleri…** komutuna tıklayın. Birini seçin ve sağdaki
+düğmeleri kullanın.
+
+- **Yeni klasör…** ve **Yeniden adlandır…** ile kendi klasörlerinizi
+  ekleyebilirsiniz; örneğin bir lig için.
+- **Seçili turları buraya taşı**, listede işaretlediğiniz turları o klasöre
+  taşır. **Geri al** onları yerlerine döndürür. Bir tura sağ tıklayıp
+  **Klasöre taşı…** seçeneğini de kullanabilirsiniz.
+- **Turlarını göster**, listede yalnızca o klasörün turlarını bırakır. Tümünü
+  yeniden görmek için filtreyi temizleyin.
+- **Dosya Gezgini’nde aç**, dosya kopyalamak veya silmek için klasörü
+  Windows’ta açar.
+- **Değiştir…** başka bir çalışma alanı seçer. Mevcut turlarınız yerinde
+  kalır.
+- **Kayıtları düzenle…**, önceki sürümlerin kayıtlarını pistlerinin ve
+  araçlarının klasörüne taşır. Önce neyin nereye gideceğini gösterir ve siz
+  onaylamadan hiçbir şeyi taşımaz. Sizin ad verdiğiniz klasörler başlangıçta
+  işaretsizdir.
+
+Studio turları taşırken hiçbir dosyanın üzerine yazmaz. Seçim ve sabitlenen
+referans, burada taşıdığınız turları izler. Turları Dosya Gezgini’nde
+taşırsanız yeniden seçin.
 
 [Bölümlere dön](#bölümler)
 
@@ -834,11 +873,10 @@ bildirir.
    başlamadan önce okuyun.
 
 İşlem başlar başlamaz düğme **■ DURDUR** olarak değişir. Örneklerin kaydı,
-hızınız 3 m/s (10,8 km/h) değerini aştığında başlar. Dış kamera, OutGauge hâlâ
-etkin olsa bile OutSim’i kesintiye uğratabilir. Studio’nun eksiksiz örnekler
-oluşturabilmesi için ikisi de gerekir. Yalnızca overlay modu kayıt sayaçlarını
-gizler ve bir seans klasörü ya da CSV dosyası oluşturmadan çalışma alanındaki
-`_overlay\live.json` dosyasını yeniden kullanır.
+hızınız 3 m/s (10,8 km/h) değerini aştığında başlar. Dış kamera, OutGauge
+hâlâ etkin olsa bile OutSim’i kesintiye uğratabilir. Studio’nun eksiksiz
+örnekler oluşturabilmesi için ikisi de gerekir. Yalnızca overlay modu kayıt
+sayaçlarını gizler ve çalışma alanına hiçbir şey kaydetmez.
 
 ### 9.2. Bağlantı ışığı
 
@@ -928,12 +966,12 @@ adres veya yazma hatası olup olmadığına bakın. Uygulama ayrıca
 
 ### 9.5. Dosyalar ve kurtarma
 
-Her kayıt, çalışma alanında adı temel dosya adı, tarih ve saatten oluşan bir
-alt klasör oluşturur. Bu ad zaten kullanılıyorsa Studio, her iki kaydı da
-korumak için `_2` gibi bir numara ekler. Klasörde tur başına bir CSV dosyası
-bulunur; böylece sürüş diskte yalnızca bir kez yer alır. Kayıt yarıda kesilirse
-o sırada sürmekte olan tur kısmi tur olarak saklanır. Önceki sürümlerle yapılan
-kayıtlarda ayrıca tüm sürüşü içeren bir seans dosyası bulunur.
+Studio, çalışma alanında her tur için bir CSV dosyasını
+[pistinin, aracının ve stintinin klasörüne](#44-turları-klasörlere-ayırma)
+kaydeder. Dosya tur bittiğinde görünür. Kayıt yarıda kesilirse o sırada
+sürmekte olan tur kısmi tur olarak saklanır. Studio da kapandıysa bu tur bir
+sonraki kayıtta görünür. Önceki sürümlerle yapılan kayıtlarda ayrıca tüm
+sürüşü içeren bir seans dosyası bulunur.
 
 - Her tur dosyasının adında araç, pist ve tur numarası bulunur. Tur 00, kaydın
   başlangıcından bitiş çizgisinin ilk geçilişine kadar sürer. Bu bir çıkış turu
@@ -2514,6 +2552,8 @@ kullanabilirsiniz.
 
 - **Çalışma alanı aç…** (<kbd>Ctrl</kbd>+<kbd>O</kbd>), turların okunduğu ve
   kaydedildiği klasörü değiştirir.
+- **Tur klasörleri…**,
+  [turların kaydedildiği klasörleri](#44-turları-klasörlere-ayırma) gösterir.
 - **Kayıtları yenile** (<kbd>F5</kbd>), dosyaları yeniden tarar.
 - **Tur önbelleğini temizle** komutu, önbelleğe alınmış hesaplamaları siler
   ve ne kadar yer açıldığını bildirir. Orijinal CSV dosyalarına dokunulmaz.
@@ -2530,8 +2570,8 @@ Bir LFS tekrarından tur içe aktarmak için şu adımları izleyin.
 2. RAF dosyasını `data\raf` klasöründen LFS dışındaki bir klasöre kopyalayın.
    Orijinal dosyayı saklayın.
 3. **Dosya → RAF içe aktar…** komutuyla kopyanızı seçin. Dönüştürmeyi
-   **İptal** düğmesiyle durdurabilirsiniz. Studio, çalışma alanının bir alt
-   klasöründe bir tur oluşturur ve onu **İçe aktarılan** olarak işaretler.
+   **İptal** düğmesiyle durdurabilirsiniz. Studio, turu pistinin ve aracının
+   klasörüne kaydeder ve **İçe aktarılan** olarak işaretler.
 
 RAF turlarında yakıt, sıcaklıklar, gösterge paneli ışıkları, direksiyon
 torku ve lastik kayması gibi sinyaller bulunmaz. Bir grafik bunlara bağlıysa
@@ -2648,10 +2688,12 @@ sürtünme kullanımını tahmin olarak değerlendirin.
 
 ## 16. Dosyalar ve yedekler
 
-Kayıt dosyaları, **Kayıtlar** panelinde seçilen klasöre kaydedilir.
-Varsayılan klasör `Documents\LFS Race Engineer` klasörüdür. Grafik PNG ve CSV
-dosyaları, dışa aktarırken seçtiğiniz konuma kaydedilir. Bir turun tamamını
-yeniden analiz etmek veya paylaşmak için kayıt CSV dosyalarını saklayın.
+Kayıtlar, çalışma alanında
+[pist, araç ve stint klasörlerine](#44-turları-klasörlere-ayırma) kaydedilir.
+Varsayılan çalışma alanı `Documents\LFS Race Engineer` klasörüdür. Grafik PNG
+ve CSV dosyaları, dışa aktarırken seçtiğiniz konuma kaydedilir. Bir turun
+tamamını yeniden analiz etmek veya paylaşmak için kayıt CSV dosyalarını
+saklayın.
 
 Windows’ta ayarlarınızı bulmak için Dosya Gezgini’nin adres çubuğuna
 `%LOCALAPPDATA%\LFS Race Engineer` yolunu yapıştırın.

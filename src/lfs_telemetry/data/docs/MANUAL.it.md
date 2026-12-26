@@ -41,8 +41,10 @@ LFS 0.8B o successivo.
    fornito per quella build. Se non corrisponde, fermati e scarica una nuova
    copia.
 3. Esegui l’installazione per il tuo account o per tutti gli utenti. La seconda
-   opzione richiede i diritti di amministratore. Puoi aggiungere un collegamento
-   sul desktop e proporre Studio tra le applicazioni per aprire i CSV.
+   opzione richiede i diritti di amministratore. Se installi solo per il tuo
+   account, scegli anche la cartella dei tuoi giri. Il programma mostra come
+   vengono ordinati al suo interno. Puoi aggiungere un collegamento sul desktop
+   e proporre Studio tra le applicazioni per aprire i CSV.
 4. Apri *LFS Race Engineer* dal menu Start o dal collegamento sul desktop. Per
    esaminare giri esistenti, passa a
    [Scegliere i giri](#4-scegliere-i-giri-e-fissare-un-riferimento). Per
@@ -180,10 +182,11 @@ pannelli chiusi, incluso **Registro di acquisizione**.
 **Visualizza → Ripristina disposizione** riporta i pannelli nelle posizioni
 predefinite.
 
-La barra di stato indica la cartella attuale, l’avanzamento del caricamento e la
-posizione del cursore in metri o secondi. Fai clic sull’icona delle informazioni
-accanto a una misura per sapere come leggerla. Per le definizioni dei canali usa
-**Aiuto → Guida ai canali…**.
+La barra di stato indica l’avanzamento del caricamento, la posizione del
+cursore in metri o secondi e, a destra, la tua area di lavoro. Fai clic su di
+essa per vedere [le sue cartelle](#44-ordinare-i-giri-in-cartelle). Fai clic
+sull’icona delle informazioni accanto a una misura per sapere come leggerla.
+Per le definizioni dei canali usa **Aiuto → Guida ai canali…**.
 
 ### Cosa ricorda l’applicazione
 
@@ -237,12 +240,14 @@ accanto al pulsante. Cambiare cartella cancella il filtro e la selezione
 precedente.
 
 Le nuove registrazioni vengono salvate in questa stessa cartella, chiamata area
-di lavoro. Il percorso predefinito è `Documents\LFS Race Engineer`. Scegli una
-cartella con accesso in scrittura esterna a quella del gioco. Usa **Fissa** per
-lasciare aperto l’elenco. Chiudi il pannello fissato con × per ripristinare
-l’elenco mobile. Quest’ultimo si chiude con un secondo clic, con un clic
-all’esterno o con <kbd>Esc</kbd>. Si chiude anche quando allontani il puntatore,
-a meno che tu stia ancora eseguendo una ricerca.
+di lavoro. Al suo interno Studio
+[ordina i giri in cartelle](#44-ordinare-i-giri-in-cartelle). Il percorso
+predefinito è `Documents\LFS Race Engineer`. Scegli una cartella con accesso in
+scrittura esterna a quella del gioco. Usa **Fissa** per lasciare aperto
+l’elenco. Chiudi il pannello fissato con × per ripristinare l’elenco mobile.
+Quest’ultimo si chiude con un secondo clic, con un clic all’esterno o con
+<kbd>Esc</kbd>. Si chiude anche quando allontani il puntatore, a meno che tu
+stia ancora eseguendo una ricerca.
 
 ### 4.2. Selezionare un giro o uno stint
 
@@ -255,10 +260,11 @@ a meno che tu stia ancora eseguendo una ricerca.
 | **Giro (s)** | Tempo sul giro fornito da LFS o, in mancanza, misurato nel file. Vuoto per le sessioni |
 | **Dist. (m)** | Distanza percorsa |
 | **Dim. (KB)** | Dimensioni del file |
+| **Cartella** | Cartella dentro l’area di lavoro. Vuota se il file si trova direttamente in essa |
 
-1. Filtra per nome del file, auto o circuito. Fai clic sulle intestazioni delle
-   colonne per ordinare l’elenco. Il primo giro scelto mantiene il primo posto
-   nella selezione anche dopo aver riordinato l’elenco.
+1. Filtra per nome del file, auto, circuito o cartella. Fai clic sulle
+   intestazioni delle colonne per ordinare l’elenco. Il primo giro scelto
+   mantiene il primo posto nella selezione anche dopo aver riordinato l’elenco.
 2. Fai clic su una riga per analizzare solo quel file. Spunta le caselle degli
    altri giri per aggiungerli uno alla volta. Togli la spunta per rimuovere un
    giro. I tasti Ctrl e Maiusc sono facoltativi.
@@ -301,6 +307,39 @@ riferimento per includerlo in queste pagine. Un file di sessione permette di
 esaminare tutta l’uscita. Per medie, tendenze e miglior tempo teorico usa
 singoli giri lanciati completi. File di sessione, giri parziali e partenze da
 fermo sono esclusi da questi calcoli.
+
+### 4.4. Ordinare i giri in cartelle
+
+Studio salva ogni giro appena finisce, nella cartella del suo circuito, della
+sua auto e dell’inizio del suo stint. Per esempio, i giri di uno stint con la
+XFG a Blackwood GP vanno in `BL1\XFG\2026-12-26 10-15-30`. Lo stint inizia con
+la registrazione e ricomincia se la sessione riparte o se cambiano l’auto o il
+circuito.
+
+Fai clic sull’area di lavoro nella barra di stato, sull’icona della cartella
+accanto al percorso in **Registrazioni** o su **File → Cartelle dei giri…** per
+vedere le cartelle e quante registrazioni contiene ciascuna. Scegline una e usa
+i pulsanti a destra.
+
+- **Nuova cartella…** e **Rinomina…** ti permettono di aggiungere cartelle tue,
+  per esempio una per un campionato.
+- **Sposta qui i giri selezionati** porta in quella cartella i giri spuntati
+  nell’elenco. **Annulla modifiche** li riporta al loro posto. Puoi anche fare
+  clic destro su un giro e scegliere **Sposta in una cartella…**.
+- **Mostra i suoi giri** lascia nell’elenco solo i giri di quella cartella.
+  Cancella il filtro per rivederli tutti.
+- **Apri in Esplora file** apre la cartella in Windows per copiare o eliminare
+  file.
+- **Cambia…** sceglie un’altra area di lavoro. I giri che hai già restano dove
+  sono.
+- **Organizza registrazioni…** porta le registrazioni delle versioni precedenti
+  nella cartella del loro circuito e della loro auto. Mostra prima che cosa va
+  e dove, e non sposta nulla finché non confermi. Le cartelle a cui hai dato tu
+  il nome non sono selezionate all’inizio.
+
+Quando sposta i giri, Studio non sostituisce mai un file. La selezione e il
+riferimento fissato seguono i giri spostati qui. Se li sposti in Esplora file,
+selezionali di nuovo.
 
 [Torna all’indice](#indice)
 
@@ -823,8 +862,7 @@ Il pulsante diventa **■ FERMA** appena si avvia il processo. La registrazione
 dei campioni inizia quando superi 3 m/s (10,8 km/h). Una telecamera esterna può
 interrompere OutSim anche se OutGauge resta attivo. Studio ha bisogno di
 entrambi per formare campioni completi. La modalità Solo overlay nasconde i
-contatori di registrazione e riutilizza `_overlay\live.json` nell’area di lavoro
-senza creare cartelle di sessione né CSV.
+contatori di registrazione e non salva nulla nell’area di lavoro.
 
 ### 9.2. Spia di connessione
 
@@ -913,12 +951,12 @@ scrittura. L’applicazione scrive anche
 
 ### 9.5. File e recupero dei dati
 
-Ogni registrazione crea una sottocartella nell’area di lavoro con il nome base
-del file, la data e l’ora. Se il nome esiste già, Studio aggiunge un numero come
-`_2` per conservare entrambe le registrazioni. La cartella contiene un CSV per
-giro, quindi l’uscita è su disco una sola volta. Se la registrazione si
-interrompe, il giro in corso resta come giro parziale. Le registrazioni delle
-versioni precedenti contengono anche un file di sessione con l’intera uscita.
+Studio salva un CSV per giro nell’area di lavoro, nella
+[cartella del suo circuito, della sua auto e del suo stint](#44-ordinare-i-giri-in-cartelle).
+Il file compare alla fine del giro. Se la registrazione si interrompe, il giro
+in corso resta come giro parziale. Se si è chiuso anche Studio, quel giro
+compare alla registrazione successiva. Le registrazioni delle versioni
+precedenti contengono anche un file di sessione con l’intera uscita.
 
 - I nomi dei file singoli comprendono auto, circuito e numero del giro. Il giro
   00 va dall’inizio della registrazione al primo passaggio sul traguardo. Può
@@ -2461,6 +2499,8 @@ altimetrico anche senza il modello.
 
 - **Apri area di lavoro…** (<kbd>Ctrl</kbd>+<kbd>O</kbd>) cambia la cartella di
   lettura e registrazione dei giri.
+- **Cartelle dei giri…** mostra le
+  [cartelle in cui vengono salvati i giri](#44-ordinare-i-giri-in-cartelle).
 - **Aggiorna registrazioni** (<kbd>F5</kbd>) ripete la ricerca dei file.
 - **Svuota cache dei giri** elimina i calcoli in cache e indica lo spazio
   liberato. I CSV originali restano intatti. La prima apertura di ogni giro può
@@ -2476,8 +2516,8 @@ Per importare un giro da un replay di LFS segui questi passaggi.
 2. Copia il file RAF da `data\raf` in una cartella esterna a LFS. Conserva
    l’originale.
 3. In **File → Importa RAF…** seleziona la copia. Puoi interrompere la
-   conversione con **Annulla**. Studio crea un giro in una sottocartella
-   dell’area di lavoro e lo contrassegna come **Giro importato**.
+   conversione con **Annulla**. Studio salva il giro nella cartella del suo
+   circuito e della sua auto e lo contrassegna come **Giro importato**.
 
 Ai giri RAF mancano segnali come carburante, temperature, spie del cruscotto,
 coppia allo sterzo e slittamento degli pneumatici. Se un grafico ne dipende,
@@ -2590,10 +2630,11 @@ come stime finché non hai verificato i dati del veicolo.
 
 ## 16. File e backup
 
-Le registrazioni vengono salvate nella cartella selezionata in
-**Registrazioni**. Il percorso predefinito è `Documents\LFS Race Engineer`. I
-PNG e i CSV dei grafici vanno nel percorso scelto all’esportazione. Conserva i
-CSV delle registrazioni per analizzare di nuovo o condividere un giro completo.
+Le registrazioni vengono salvate nell’area di lavoro, in
+[cartelle per circuito, auto e stint](#44-ordinare-i-giri-in-cartelle). Il
+percorso predefinito è `Documents\LFS Race Engineer`. I PNG e i CSV dei grafici
+vanno nel percorso scelto all’esportazione. Conserva i CSV delle registrazioni
+per analizzare di nuovo o condividere un giro completo.
 
 Su Windows incolla `%LOCALAPPDATA%\LFS Race Engineer` nella barra degli
 indirizzi di Esplora file per trovare le impostazioni.

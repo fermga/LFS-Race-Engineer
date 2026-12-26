@@ -7,9 +7,7 @@ import re
 import socket
 import subprocess
 import sys
-import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -54,11 +52,6 @@ def _rows(csv_file: Path) -> int:
     return len([line for line in lines if not line.startswith("#")]) - 1
 
 
-def _named(folder: Path, pattern: str) -> list[Path]:
-    """The files of ``folder`` that match ``pattern``, by name."""
-    return sorted(folder.glob(pattern))
-
-
 def _snapshot(live_file: Path) -> dict:
     """The live snapshot on disk now."""
     # The capture replaces the file ten times a second. On Windows a read
@@ -89,25 +82,27 @@ def test_cli_launch_prefix_matches_the_runtime():
     assert cli_launch_prefix(frozen=True) == ["--cli"]
 
 
-def test_existing_capture_keeps_its_csv_snapshot_and_stop_file(tmp_path, monkeypatch):
-    monkeypatch.setattr(capture_runner, "timestamp_tag", lambda: "20261222-123456")
-    name = "race_20261222-123456"
-    previous = tmp_path / name
-    previous.mkdir()
-    files = [previous / f"{name}.csv", previous / "live.json", previous / ".stop"]
-    for path in files:
-        path.write_text("previous")
-    (tmp_path / f"{name}_2").mkdir()
+def test_the_workspace_gets_laps_and_nothing_else(tmp_path):
+    workspace, runners = tmp_path / "laps", []
+    for write_csv in (True, False, True):
+        # Two copies of Studio may share the workspace, not what they tell their captures.
+        runner = CaptureRunner(launcher=[sys.executable, "-c", "pass"])
+        runner.start(workspace=workspace, stem="race", write_csv=write_csv)
+        assert runner.wait(10.0)
+        runners.append(runner)
+    live = [Path(runner.status()["live_file"]) for runner in runners]
+    assert len({path.parent for path in live}) == 3
+    assert [runner._stop_file for runner in runners] == [p.with_name(".stop") for p in live]
+    assert all(path.parent.is_dir() and workspace not in path.parents for path in live)
+    assert Path(runners[0].status()["output"]) == workspace
+    assert list(workspace.iterdir()) == []
 
-    runner = CaptureRunner(launcher=[sys.executable, "-c", "pass"])
-    runner.start(workspace=tmp_path, stem="race")
-    assert runner.wait(10.0)
-    session = tmp_path / f"{name}_3"
-    # A capture of laps has no whole-session file: what it reports is its folder.
-    assert Path(runner.status()["output"]) == session
-    assert Path(runner.status()["live_file"]) == session / "live.json"
-    assert runner._stop_file == session / ".stop"
-    assert all(path.read_text() == "previous" for path in files)
+    # The next capture of the same runner uses the same place, and it goes with it.
+    runners[0].start(workspace=workspace)
+    assert runners[0].wait(10.0) and Path(runners[0].status()["live_file"]) == live[0]
+    runners[0]._work_dir.cleanup()
+    runners[0].start(workspace=workspace)  # somebody emptied the temporary files
+    assert runners[0].wait(10.0) and live[0].parent.is_dir()
 
 
 def test_studio_records_laps_without_a_whole_session_file():
@@ -138,41 +133,17 @@ sys.exit(3)
     assert runner.wait(10.0)
     _until(lambda: runner.status()["exit_code"] is not None, 5, "the exit code")
     final = runner.status()
-    folder = Path(final["output"])
-    assert final["exit_code"] == 3 and folder.is_dir()
-    (lap,) = folder.glob("*.csv")
-    assert lap.name == "stint_20261225-101500_lap02.csv" and not list(folder.glob("*.part"))
-    assert _rows(lap) == 2
+    (lap,) = (p for p in tmp_path.rglob("*") if p.is_file())
+    assert lap.name == "stint_20261225-101500_XFG_BL1_lap02.csv"
+    assert lap.parent == tmp_path / "BL1" / "XFG" / "2026-12-25 10-15-00"
+    assert final["exit_code"] == 3 and _rows(lap) == 2
+    # The list of laps is told of it like of any other.
+    assert (final["lap_files"], final["laps"], final["partial_laps"]) == (1, 0, 1)
+    assert final["last_lap_file"] == str(lap) and final["output"] == str(lap.parent)
     assert "[runner] kept 1 unfinished lap file(s)" in final["log"]
     assert final["log"].index("[runner] kept 1 unfinished lap file(s)") < final["log"].index(
         "[runner] process exited (code=3)"
     )
-
-
-def test_simultaneous_starts_reserve_separate_folders(tmp_path, monkeypatch):
-    ready = threading.Barrier(2, timeout=10)
-
-    def same_second():
-        ready.wait()
-        return "20261222-123456"
-
-    monkeypatch.setattr(capture_runner, "timestamp_tag", same_second)
-
-    def start():
-        runner = CaptureRunner(launcher=[sys.executable, "-c", "pass"])
-        runner.start(workspace=tmp_path)
-        assert runner.wait(10.0)
-        output = Path(runner.status()["output"])
-        assert output.is_dir()
-        assert Path(runner.status()["live_file"]).parent == output
-        return output.name
-
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        starts = [pool.submit(start) for _ in range(2)]
-        assert {job.result() for job in starts} == {
-            "stint_20261222-123456",
-            "stint_20261222-123456_2",
-        }
 
 
 @pytest.mark.parametrize("module", ["lfs_telemetry", "lfs_telemetry.cli"])
@@ -435,12 +406,14 @@ async def test_a_real_capture_tells_studio_what_happens_to_it(tmp_path):
     assert final["exit_code"] == 0 and final["finished"] and final["error"] == "", _log(runner)
     assert final["samples"] == 400
     assert final["partial_laps"] == 1, "the piece that was driven got its lap file"
-    # Studio records laps only: no file holds the whole run a second time.
+    # Studio records laps only: no file holds the whole run a second time, and
+    # nothing else is left in the workspace.
     folder = Path(final["output"])
-    (lap,) = _named(folder, "*.csv")
+    (lap,) = (p for p in tmp_path.rglob("*") if p.is_file())
+    assert folder == lap.parent and folder.parent == tmp_path / "BL1" / "XFG"
+    assert re.fullmatch(r"\d{4}-\d\d-\d\d \d\d-\d\d-\d\d", folder.name)
     assert re.fullmatch(r"stint_\d{8}-\d{6}_XFG_BL1_lap00\.csv", lap.name)
     assert _rows(lap) == 400
-    assert _named(folder, "*.part") == []
     assert _snapshot(live_file)["capture_ended"] is True
     assert "armed: car moving" in _log(runner)
 

@@ -47,6 +47,7 @@ _COLUMNS: tuple[_Col, ...] = (
     _Col("lap_time_s", _RIGHT),
     _Col("distance_m", _RIGHT),
     _Col("size_kb", _RIGHT),
+    _Col("folder"),
 )
 
 
@@ -61,6 +62,7 @@ def _headers() -> tuple[str, ...]:
         tr("Lap (s)"),
         tr("Dist (m)"),
         tr("Size (KB)"),
+        tr("Folder"),
     )
 
 
@@ -102,12 +104,23 @@ class CapturesTableModel(QAbstractTableModel):
         super().__init__(parent)
         self._rows: list[CaptureInfo] = []
         self._row_index: dict[str, int] | None = {}
+        # The workspace: the folder of a capture is shown from here on.
+        self._root = Path()
         # The laps fixed as reference (one per car and track), as keys.
         self._references: frozenset[str] = frozenset()
 
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
+
+    def set_root(self, root: Path) -> None:
+        """The captures are those of the workspace ``root``."""
+        if root == self._root:
+            return
+        self._root = root
+        if self._rows:
+            column = len(_COLUMNS) - 1
+            self.dataChanged.emit(self.index(0, column), self.index(len(self._rows) - 1, column))
 
     def set_captures(self, captures: Sequence[CaptureInfo]) -> None:
         """Replace the entire row set in one ``modelReset`` cycle.
@@ -286,10 +299,19 @@ class CapturesTableModel(QAbstractTableModel):
     # Helpers
     # ------------------------------------------------------------------
 
-    @staticmethod
-    def _render(cap: CaptureInfo, key: str) -> str:
+    def folder_text(self, folder: Path) -> str:
+        """``folder`` from the workspace on, as the "Folder" column says it."""
+        try:
+            inside = folder.relative_to(self._root)
+        except ValueError:
+            return str(folder)
+        return str(inside) if inside.parts else ""
+
+    def _render(self, cap: CaptureInfo, key: str) -> str:
         if key == "file":
             return Path(cap.path).name
+        if key == "folder":
+            return self.folder_text(Path(cap.path).parent)
         if key == "kind":
             return kind_text(cap)
         if key == "car":
@@ -306,12 +328,13 @@ class CapturesTableModel(QAbstractTableModel):
             return f"{cap.file_size_bytes / 1024.0:.1f}"
         return ""
 
-    @staticmethod
-    def _sort_value(cap: CaptureInfo, key: str) -> float | int | str:
+    def _sort_value(self, cap: CaptureInfo, key: str) -> float | int | str:
         """What a cell is sorted by. A cell without a value goes last."""
         last = float("inf")
         if key == "file":
             return Path(cap.path).name.lower()
+        if key == "folder":
+            return self.folder_text(Path(cap.path).parent).lower()
         if key == "kind":
             # Sessions first, then the laps by their number.
             if cap.kind == KIND_SESSION:

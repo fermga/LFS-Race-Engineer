@@ -566,6 +566,57 @@ _ES: dict[str, str] = {
     "Open Workspace…": "Abrir espacio de trabajo…",
     "Open folder…": "Abrir carpeta…",
     "Lap folder": "Carpeta de vueltas",
+    "Lap folders": "Carpetas de vueltas",
+    "Lap folders…": "Carpetas de vueltas…",
+    "See the folders laps are saved in, create others and move laps between them.": (
+        "Muestra las carpetas donde se guardan las vueltas. Puedes crear otras y mover vueltas entre ellas."
+    ),
+    "Laps are saved here, in folders by circuit, car and stint. Click to see the folders, move laps or choose another place.": (
+        "Las vueltas se guardan aquí, en carpetas por circuito, coche y tanda. Haz clic para ver las carpetas, mover vueltas o elegir otro sitio."
+    ),
+    "Each lap is saved here as soon as it ends, in the folder of its circuit, its car and the start of its stint, for example:": (
+        "Cada vuelta se guarda aquí en cuanto termina, en la carpeta de su circuito, su coche y el inicio de su tanda. Por ejemplo:"
+    ),
+    "Change…": "Cambiar…",
+    "Folder": "Carpeta",
+    "New folder": "Nueva carpeta",
+    "New folder…": "Nueva carpeta…",
+    "Rename folder": "Renombrar carpeta",
+    "Rename…": "Renombrar…",
+    "Name of the folder:": "Nombre de la carpeta:",
+    "A folder cannot have that name. These are not allowed:": (
+        "Una carpeta no puede llamarse así. No se admiten:"
+    ),
+    "That name is already taken there.": "Ese nombre ya está en uso ahí.",
+    "Show its laps": "Ver sus vueltas",
+    "Open in Explorer": "Abrir en el Explorador",
+    "Move to folder…": "Mover a una carpeta…",
+    "Show only its folder": "Mostrar solo su carpeta",
+    "Open its folder": "Abrir su carpeta",
+    "Move the selected lap here": "Mover aquí la vuelta seleccionada",
+    "Move the selected laps here": "Mover aquí las vueltas seleccionadas",
+    "Move the {n} selected laps here": "Mover aquí las {n} vueltas seleccionadas",
+    "Select laps in the lap list first.": "Selecciona antes las vueltas en la lista.",
+    "Files moved: {n}.": "Archivos movidos: {n}.",
+    "Files not moved: {n}. {why}": "Archivos sin mover: {n}. {why}",
+    "Organise captures": "Organizar capturas",
+    "Organise captures…": "Organizar capturas…",
+    "Organise": "Organizar",
+    "Captures outside the folder of their circuit and car: {n}.": (
+        "Capturas fuera de la carpeta de su circuito y su coche: {n}."
+    ),
+    "Folders without laps left by earlier versions: {n}.": (
+        "Carpetas sin vueltas que dejaron versiones anteriores: {n}."
+    ),
+    "They will be removed.": "Se eliminarán.",
+    "Folder now": "Carpeta actual",
+    "Goes to": "Irá a",
+    "The marked captures go to the folder of their circuit, their car and the start of their stint. Files keep their names and none is replaced. Folders with a name of your own start unmarked.": (
+        "Las capturas marcadas van a la carpeta de su circuito, su coche y el inicio de su tanda. Los archivos conservan su nombre y no se sustituye ninguno. Las carpetas con un nombre puesto por ti empiezan sin marcar."
+    ),
+    "Captures that do not say their car or circuit, and stay: {n}.": (
+        "Capturas que no indican su coche o su circuito y se quedan donde están: {n}."
+    ),
     "Find lap CSVs in this folder and its subfolders. New captures go here too.": (
         "Busca vueltas CSV en esta carpeta y sus subcarpetas. Aquí se guardarán las nuevas capturas."
     ),
@@ -2005,15 +2056,8 @@ _ES: dict[str, str] = {
     "LFS {version} speaks InSim {insim}; this program needs InSim {needed}": "LFS {version} habla InSim {insim}; este programa necesita InSim {needed}",
     "Looking for LFS…": "Buscando LFS…",
     "{n} samples": "{n} muestras",
-    (
-        "These settings apply to the next capture. You can start capture before leaving the "
-        "pits. Recording begins above 3 m/s (10.8 km/h). Studio saves each lap separately, "
-        "including partial laps at the start and end. Overlay-only mode saves no CSV files."
-    ): (
-        "Estos ajustes se aplican a la próxima captura. Puedes iniciarla antes de salir de "
-        "boxes. La grabación empieza al superar los 3 m/s (10,8 km/h). Studio guarda cada "
-        "vuelta por separado, incluidas las vueltas incompletas del inicio y del final. El modo "
-        "de solo overlay no guarda archivos CSV."
+    "These settings apply to the next capture. You can start capture before leaving the pits. Recording begins above 3 m/s (10.8 km/h). Studio saves each lap in its own file, including partial laps at the start and end, in the folder of its circuit, its car and its stint. Overlay-only mode saves no CSV files.": (
+        "Estos ajustes se aplican a la próxima captura. Puedes iniciarla antes de salir de boxes. La grabación empieza al superar los 3 m/s (10,8 km/h). Studio guarda cada vuelta en su propio archivo, incluidas las vueltas incompletas del inicio y del final, en la carpeta de su circuito, su coche y su tanda. El modo de solo overlay no guarda archivos CSV."
     ),
     (
         "TCP port for InSim. Save your changes, then open Configure LFS… to start LFS with "
@@ -2267,8 +2311,12 @@ _ES: dict[str, str] = {
     "No VR scene focused — start LFS in VR mode to see overlays in your headset.": (
         "No hay ninguna escena de RV en primer plano. Inicia LFS en modo RV para ver las capas en el visor."
     ),
-    "Capture running. Reading: {path}": "Captura en marcha. Leyendo: {path}",
-    "Capture stopped. Last file: {path}": "Captura detenida. Último archivo: {path}",
+    "Capture running: the layers show live data.": (
+        "Captura en marcha: las capas muestran los datos en directo."
+    ),
+    "Capture stopped: the layers keep the last data.": (
+        "Captura detenida: las capas conservan los últimos datos."
+    ),
     "Set up layers at any time. Press Capture above for live data.": "Configura las capas cuando quieras. Pulsa Capturar para ver datos en directo.",
     # --- Overlay modules (short texts: they are drawn in small windows) ----
     "NO DATA": "SIN DATOS",

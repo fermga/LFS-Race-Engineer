@@ -186,7 +186,8 @@ python -m lfs_telemetry capture --help
 
 `lfs-race-engineer` acepta la ruta de una carpeta de trabajo o de un
 archivo de captura. Sin argumentos, Studio abre la última carpeta que
-usaste. Al principio utiliza `Documents\LFS Race Engineer`.
+usaste. Al principio utiliza la que elegiste en el instalador o, si no,
+`Documents\LFS Race Engineer`.
 
 ## Configurar LFS
 
@@ -593,7 +594,7 @@ de LFS.
 
 | Objetivo de la captura | Opciones que puedes combinar |
 | --- | --- |
-| Generar los mismos archivos de vuelta que Studio | Usa `--per-lap --include-out-lap` para conservar las dos vueltas parciales, incluido el tramo hasta el primer cruce de meta. Esto también hace que se espere a que el coche se mueva. Studio añade además `--no-aggregate` para no escribir el archivo de sesión. |
+| Generar los mismos archivos de vuelta que Studio | Usa `--per-lap --include-out-lap` para conservar las dos vueltas parciales, incluido el tramo hasta el primer cruce de meta. Esto también hace que se espere a que el coche se mueva. Studio añade además `--no-aggregate` para no escribir el archivo de sesión y `--lap-folders` para que cada vuelta vaya a la [carpeta de su circuito, su coche y su tanda](#dónde-se-guardan-los-datos). |
 | Empezar en meta | Usa `--trim-out-lap` o descarta además las N primeras vueltas completas con `--warmup-laps N`. Ambas opciones requieren `--per-lap` o `--laps` y son incompatibles con `--include-out-lap`. |
 | Esperar al piloto | `--wait-on-track` espera a que el coche supere 3 m/s. Si usas `--seconds`, el límite de tiempo empieza a contar en ese momento. `--laps` cuenta vueltas completas entre dos cruces de meta. |
 | Alimentar una pantalla en directo | `--live-file PATH` actualiza un archivo JSON. Añade `--no-csv` para desactivar la grabación y omite las opciones anteriores relacionadas con los archivos. Sigue siendo obligatorio indicar la ruta de salida como argumento posicional. |
@@ -618,6 +619,7 @@ de LFS.
 | `--trim-out-lap` | desactivado | Empieza a grabar al cruzar la meta por primera vez y omite el tramo anterior. Requiere `--laps` o `--per-lap`. |
 | `--per-lap` | desactivado | Guarda también un CSV por vuelta junto al de la sesión. El nombre incluye fecha, hora, coche y circuito, por ejemplo `stint_20260514-153012_FBM_BL1_lap01.csv`. La distancia de OutSim marca los cruces de meta. Con `--insim-host` se añade el tiempo comunicado por LFS. |
 | `--lap-stem NAME` | — | Con `--per-lap`, usa este prefijo en los archivos de vuelta en lugar del nombre base de la sesión. |
+| `--lap-folders` | desactivado | Con `--per-lap`, guarda cada vuelta en la carpeta de su circuito, su coche y el inicio de su tanda, por ejemplo `BL1/XFG/2026-12-26 10-15-30`, dentro de la carpeta del CSV de sesión. Es lo que hace Studio en su espacio de trabajo. |
 | `--no-aggregate` | desactivado | Omite el CSV de sesión cuando se usa `--per-lap`. |
 | `--include-out-lap` | desactivado | Con `--per-lap`, guarda también el tramo hasta el primer cruce de meta (`_lap00.csv`) y la vuelta interrumpida al finalizar la captura. Activa `--wait-on-track`. Es incompatible con `--warmup-laps` y `--trim-out-lap`. |
 | `--wait-on-track` | desactivado | Reintenta la conexión TCP con InSim hasta que LFS esté disponible. Descarta las muestras hasta superar los 3 m/s para sincronizar la grabación con la salida de carrera o de boxes. Se activa al usar `--include-out-lap`. |
@@ -625,7 +627,7 @@ de LFS.
 | `--stop-file PATH` | — | Vigila la ruta indicada desde el inicio. Cuando aparece el archivo, finaliza la captura de forma ordenada. La barra de captura de Studio usa este mecanismo. |
 | `--status-events` | desactivado | Escribe en la salida estándar una línea JSON por evento, por ejemplo al conectar, preparar la captura, guardar una vuelta o detenerse. Los mensajes de texto se mantienen en la salida de error estándar. |
 | `--live-file PATH` | — | Ruta del archivo JSON que se actualiza diez veces por segundo mientras se ejecuta el comando. Contiene posición, tiempos, delta respecto a la mejor vuelta, combustible, tráfico y radar. Lo leen Overlay y Observador en Studio. |
-| `--no-csv` | desactivado | Modo de solo overlay. Actualiza los datos en directo mediante `--live-file` y omite los CSV. Es incompatible con `--per-lap`, `--no-aggregate`, `--include-out-lap`, `--trim-out-lap` y `--warmup-laps`. |
+| `--no-csv` | desactivado | Modo de solo overlay. Actualiza los datos en directo mediante `--live-file` y omite los CSV. Es incompatible con `--per-lap`, `--lap-folders`, `--no-aggregate`, `--include-out-lap`, `--trim-out-lap` y `--warmup-laps`. |
 <!-- END options:capture -->
 
 El comando comprueba las opciones incompatibles antes de empezar y
@@ -720,12 +722,23 @@ de error estándar.
 **Capturas.** Al principio Studio usa `Documents\LFS Race Engineer`.
 Elige *Abrir carpeta…* en Capturas o *Archivo → Abrir espacio de
 trabajo…* (**Ctrl+O**) para cambiar tanto la carpeta de búsqueda como
-el destino de las nuevas grabaciones. Cada sesión grabada tiene su
-propia subcarpeta `<stem>_<date>-<time>` con sus
-vueltas y `live.json`. Si el nombre ya existe, Studio añade `_2`, `_3`
-y así sucesivamente al nombre de la carpeta y a la base del nombre
-de los archivos. El modo de solo overlay reutiliza
-`_overlay\live.json` sin escribir archivos CSV.
+el destino de las nuevas grabaciones. Cada vuelta se guarda en cuanto
+termina en la carpeta de su circuito, su coche y el inicio de su tanda:
+
+```text
+Documents\LFS Race Engineer\
+  BL1\
+    XFG\
+      2026-12-26 10-15-30\
+        stint_20261226-101530_XFG_BL1_lap00.csv
+        stint_20261226-101530_XFG_BL1_lap01.csv
+```
+
+*Archivo → Carpetas de vueltas…*, o un clic en el espacio de trabajo de
+la barra de estado, muestra esas carpetas, crea otras y mueve vueltas
+entre ellas. *Organizar capturas…* lleva allí las grabaciones de versiones
+anteriores, que se quedan donde están hasta que lo pidas. El modo de solo
+overlay no guarda nada en el espacio de trabajo.
 
 **Ajustes y datos locales.** Escribe `%LOCALAPPDATA%\LFS Race Engineer`
 en el Explorador de Windows para abrir tu perfil. Algunas carpetas solo
@@ -801,8 +814,8 @@ el contexto de carrera.
 Los archivos de vuelta siguen el patrón
 `<stem>_<date>-<time>_<CAR>_<TRACK>_lapNN.csv`. Studio usa la hora de inicio
 de la tanda y el coche y circuito registrados en cada vuelta. Si cambias
-de coche o circuito durante la grabación, se conservan la carpeta de la
-sesión y la numeración consecutiva de las vueltas. `_lap00` contiene el
+de coche o circuito durante la grabación, empieza otra tanda, con su propia
+carpeta, y continúa la numeración de las vueltas. `_lap00` contiene el
 tramo hasta el primer cruce de meta. Para guardar ese archivo y la vuelta
 incompleta del final desde la línea de comandos, usa `--include-out-lap`.
 Studio los solicita al grabar. Para comparar ritmos en condiciones
@@ -886,7 +899,7 @@ LFS guarda la siguiente vuelta de meta a meta en `data\raf\<name>.raf`.
 Copia el archivo fuera de la carpeta del juego antes de importarlo.
 
 Elige esa copia en *Archivo → Importar RAF…*. Studio la convierte en un
-CSV de vuelta en `<workspace>\<name>_raf_laps\` y muestra una ventana
+CSV de vuelta en `<workspace>\<TRACK>\<CAR>\<name>\` y muestra una ventana
 de progreso con la opción de cancelar. `lfs-telemetry raf-import` escribe
 junto a la copia salvo que especifiques `--out-dir`. En ambos casos la
 frecuencia predeterminada es de 100 muestras por segundo.

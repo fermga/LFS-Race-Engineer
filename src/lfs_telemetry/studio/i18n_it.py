@@ -233,6 +233,57 @@ IT: dict[str, str] = {
     "Open Workspace…": "Apri area di lavoro…",
     "Open folder…": "Apri cartella…",
     "Lap folder": "Cartella dei giri",
+    "Lap folders": "Cartelle dei giri",
+    "Lap folders…": "Cartelle dei giri…",
+    "See the folders laps are saved in, create others and move laps between them.": (
+        "Mostra le cartelle in cui vengono salvati i giri. Puoi crearne altre e spostare i giri dall’una all’altra."
+    ),
+    "Laps are saved here, in folders by circuit, car and stint. Click to see the folders, move laps or choose another place.": (
+        "I giri vengono salvati qui, in cartelle per circuito, auto e stint. Fai clic per vedere le cartelle, spostare i giri o scegliere un’altra posizione."
+    ),
+    "Each lap is saved here as soon as it ends, in the folder of its circuit, its car and the start of its stint, for example:": (
+        "Ogni giro viene salvato qui appena finisce, nella cartella del suo circuito, della sua auto e dell’inizio del suo stint. Per esempio:"
+    ),
+    "Change…": "Cambia…",
+    "Folder": "Cartella",
+    "New folder": "Nuova cartella",
+    "New folder…": "Nuova cartella…",
+    "Rename folder": "Rinomina cartella",
+    "Rename…": "Rinomina…",
+    "Name of the folder:": "Nome della cartella:",
+    "A folder cannot have that name. These are not allowed:": (
+        "Una cartella non può chiamarsi così. Caratteri non ammessi:"
+    ),
+    "That name is already taken there.": "Questo nome è già in uso lì.",
+    "Show its laps": "Mostra i suoi giri",
+    "Open in Explorer": "Apri in Esplora file",
+    "Move to folder…": "Sposta in una cartella…",
+    "Show only its folder": "Mostra solo la sua cartella",
+    "Open its folder": "Apri la sua cartella",
+    "Move the selected lap here": "Sposta qui il giro selezionato",
+    "Move the selected laps here": "Sposta qui i giri selezionati",
+    "Move the {n} selected laps here": "Sposta qui i {n} giri selezionati",
+    "Select laps in the lap list first.": "Seleziona prima i giri nell’elenco.",
+    "Files moved: {n}.": "File spostati: {n}.",
+    "Files not moved: {n}. {why}": "File non spostati: {n}. {why}",
+    "Organise captures": "Organizza registrazioni",
+    "Organise captures…": "Organizza registrazioni…",
+    "Organise": "Organizza",
+    "Captures outside the folder of their circuit and car: {n}.": (
+        "Registrazioni fuori dalla cartella del loro circuito e della loro auto: {n}."
+    ),
+    "Folders without laps left by earlier versions: {n}.": (
+        "Cartelle senza giri lasciate da versioni precedenti: {n}."
+    ),
+    "They will be removed.": "Verranno eliminate.",
+    "Folder now": "Cartella attuale",
+    "Goes to": "Destinazione",
+    "The marked captures go to the folder of their circuit, their car and the start of their stint. Files keep their names and none is replaced. Folders with a name of your own start unmarked.": (
+        "Le registrazioni selezionate vanno nella cartella del loro circuito, della loro auto e dell’inizio del loro stint. I file mantengono il nome e nessuno viene sostituito. Le cartelle a cui hai dato tu il nome non sono selezionate all’inizio."
+    ),
+    "Captures that do not say their car or circuit, and stay: {n}.": (
+        "Registrazioni che non indicano auto o circuito e restano dove sono: {n}."
+    ),
     "Find lap CSVs in this folder and its subfolders. New captures go here too.": (
         "Cerca i file CSV dei giri in questa cartella e nelle sottocartelle. Qui vengono salvate "
         "anche le nuove registrazioni."
@@ -2005,15 +2056,8 @@ IT: dict[str, str] = {
     "LFS {version} speaks InSim {insim}; this program needs InSim {needed}": "LFS {version} usa InSim {insim}. Questo programma richiede InSim {needed}",
     "Looking for LFS…": "Ricerca di LFS…",
     "{n} samples": "{n} campioni",
-    (
-        "These settings apply to the next capture. You can start capture before leaving the pits. "
-        "Recording begins above 3 m/s (10.8 km/h). Studio saves each lap separately, including "
-        "partial laps at the start and end. Overlay-only mode saves no CSV files."
-    ): (
-        "Queste impostazioni si applicano alla prossima registrazione. Puoi attivarla prima di "
-        "lasciare i box. I dati si registrano oltre i 3 m/s (10,8 km/h). Studio salva ogni giro "
-        "separatamente, inclusi i giri parziali iniziale e finale. La modalità Solo overlay non "
-        "salva CSV."
+    "These settings apply to the next capture. You can start capture before leaving the pits. Recording begins above 3 m/s (10.8 km/h). Studio saves each lap in its own file, including partial laps at the start and end, in the folder of its circuit, its car and its stint. Overlay-only mode saves no CSV files.": (
+        "Queste impostazioni si applicano alla prossima registrazione. Puoi attivarla prima di lasciare i box. I dati si registrano oltre i 3 m/s (10,8 km/h). Studio salva ogni giro in un file a sé, inclusi i giri parziali iniziale e finale, nella cartella del suo circuito, della sua auto e del suo stint. La modalità Solo overlay non salva CSV."
     ),
     (
         "TCP port for InSim. Save your changes, then open Configure LFS… to start LFS with "
@@ -2264,8 +2308,12 @@ IT: dict[str, str] = {
     "LFS scene detected — overlays will composite over your VR view.": "Scena di LFS rilevata — gli overlay appariranno sopra la vista VR.",
     "Scene app: ": "App della scena: ",
     "No VR scene focused — start LFS in VR mode to see overlays in your headset.": "Nessuna scena VR attiva. Avvia LFS in modalità VR per vedere gli overlay nel visore.",
-    "Capture running. Reading: {path}": "Registrazione in corso. Lettura: {path}",
-    "Capture stopped. Last file: {path}": "Registrazione ferma. Ultimo file: {path}",
+    "Capture running: the layers show live data.": (
+        "Registrazione in corso: i livelli mostrano i dati in tempo reale."
+    ),
+    "Capture stopped: the layers keep the last data.": (
+        "Registrazione ferma: i livelli conservano gli ultimi dati."
+    ),
     "Set up layers at any time. Press Capture above for live data.": "Configura i livelli in qualsiasi momento. Premi Registra in alto per i dati in diretta.",
     "NO DATA": "NESSUN DATO",
     "SPEED": "VELOCITÀ",

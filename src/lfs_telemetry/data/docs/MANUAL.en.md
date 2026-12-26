@@ -35,9 +35,11 @@ LFS closed. For live telemetry, use LFS 0.8B or later.
    PowerShell, run `Get-FileHash .\file.exe -Algorithm SHA256` using the
    actual file name. Compare the result with the checksum supplied for
    that build. If the values differ, stop and obtain a fresh copy.
-3. Run the installer for your account or for all users. The second
-   option requires administrator rights. You can add a desktop shortcut
-   and offer Studio as an application for opening CSV files.
+3. Run the installer for your account or for all users. The second option
+   requires administrator rights. If you install for your account alone,
+   choose the folder for your laps too. The installer shows how they are
+   arranged in it. You can add a desktop shortcut and offer Studio as an
+   application for opening CSV files.
 4. Open *LFS Race Engineer* from Start or the desktop shortcut. To look
    at existing laps, go straight to [Choosing laps](#4-choosing-laps-and-setting-a-reference). To record
    or use live data, follow [Connecting to LFS](#2-connecting-to-lfs).
@@ -161,9 +163,10 @@ them at its bottom edge. Drag a panel by its title to dock it elsewhere
 or float it. Use **View** to show closed panels, including **Capture log**.
 **View → Reset Layout** returns the panels to their default positions.
 
-Check the status bar for the current folder, loading progress and the
-cursor position in metres or seconds. Click the information icon beside
-a metric to see how to read it. For channel definitions use
+The status bar shows loading progress, the cursor position in metres or
+seconds and, on the right, your workspace. Click it to see
+[its folders](#44-arranging-laps-in-folders). Click the information icon
+beside a metric to see how to read it. For channel definitions use
 **Help → Channel guide…**.
 
 ### What the application remembers
@@ -214,12 +217,13 @@ Choose **Open folder…** in **Captures** or press
 CSVs. Studio also searches its subfolders. Check the path beside the
 button. Changing folders clears the filter and the previous selection.
 
-New recordings go to this same folder, called the workspace. The default
-is `Documents\LFS Race Engineer`. Choose a writable location outside
-the game folder. You can leave the list open with **Pin**. Close the
-pinned panel with × to restore the floating list. The floating list
-closes on a second click, a click outside it or <kbd>Esc</kbd>. It also
-closes when you move away unless you are still searching.
+New recordings go to this same folder, called the workspace. Studio
+[arranges the laps in folders](#44-arranging-laps-in-folders) inside it. The
+default is `Documents\LFS Race Engineer`. Choose a writable location outside
+the game folder. You can leave the list open with **Pin**. Close the pinned
+panel with × to restore the floating list. The floating list closes on a
+second click, a click outside it or <kbd>Esc</kbd>. It also closes when you
+move away unless you are still searching.
 
 ### 4.2. Select one lap or a stint
 
@@ -232,9 +236,10 @@ closes when you move away unless you are still searching.
 | **Lap (s)** | the lap time LFS reported or, without it, the time measured in the file. Empty for a session |
 | **Dist (m)** | Distance travelled |
 | **Size (KB)** | the size of the file |
+| **Folder** | Folder inside the workspace. Empty if the file is directly in it |
 
-1. Filter by file name, car or track. Use the column headings to sort.
-   The first lap you pick stays first when you sort the list.
+1. Filter by file name, car, track or folder. Use the column headings to
+   sort. The first lap you pick stays first when you sort the list.
 2. Click a row to analyse just that file. Tick the squares beside other
    laps to add them one at a time. Untick to remove a lap. Ctrl and
    Shift are optional.
@@ -274,6 +279,36 @@ if you want it included in those pages. A session file lets you inspect
 the whole run. Use individual complete flying laps for the averages,
 trends and theoretical best. Session files, partial laps and standing
 starts do not contribute to those figures.
+
+### 4.4. Arranging laps in folders
+
+Studio saves each lap as soon as it ends, in the folder of its circuit, its
+car and the start of its stint. For example, the laps of a stint with the
+XFG at Blackwood GP go to `BL1\XFG\2026-12-26 10-15-30`. A stint begins with
+the recording, and again if the session restarts or the car or the circuit
+changes.
+
+Click the workspace in the status bar, the folder icon beside the path in
+**Captures** or **File → Lap folders…** to see the folders and how many
+captures each one holds. Choose one and use the buttons on the right.
+
+- **New folder…** and **Rename…** let you add folders of your own, for
+  example one for a league.
+- **Move the selected laps here** takes the laps ticked in the list to that
+  folder. **Undo** takes them back. You can also right-click a lap and
+  choose **Move to folder…**.
+- **Show its laps** leaves only the laps of that folder in the list. Clear
+  the filter to see them all again.
+- **Open in Explorer** opens the folder in Windows to copy or delete files.
+- **Change…** chooses another workspace. The laps you already have stay
+  where they are.
+- **Organise captures…** puts recordings from earlier versions in the folder
+  of their circuit and car. It first shows what goes where, and nothing
+  moves until you accept. Folders with a name of your own start unmarked.
+
+Studio never replaces a file when it moves laps. The selection and the fixed
+reference follow the laps you move here. If you move them in Explorer,
+select them again.
 
 [Back to contents](#contents)
 
@@ -781,12 +816,11 @@ driver. It reports the InSim connection separately from the sample count.
 4. Press **■ STOP** and let Studio finish writing. Check the new files
    in **Captures**. If an error appears, read it before starting again.
 
-The button changes to **■ STOP** as soon as the process starts.
-Recording samples begins when you exceed 3 m/s (10.8 km/h).
-An outside camera may interrupt OutSim even if OutGauge is still
-active. Studio needs both to form complete samples. Overlay-only
-mode hides the recording counters and reuses `_overlay\live.json`
-in the workspace without creating a session folder or CSVs.
+The button changes to **■ STOP** as soon as the process starts. Recording
+samples begins when you exceed 3 m/s (10.8 km/h). An outside camera may
+interrupt OutSim even if OutGauge is still active. Studio needs both to form
+complete samples. Overlay-only mode hides the recording counters and saves
+nothing in the workspace.
 
 ### 9.2. Connection light
 
@@ -872,11 +906,11 @@ also writes [diagnostic logs](#16-files-and-backups).
 
 ### 9.5. Files and recovery
 
-Each recording creates a subfolder in the workspace with the filename
-stem, date and time. If the name is taken, Studio adds a number
-such as `_2` to keep both recordings. The folder holds one CSV per lap,
-so the run is on disk once. If recording is cut short, the lap in progress
-is kept as a partial lap. Recordings made with earlier versions also
+Studio saves one CSV per lap in the workspace, in the
+[folder of its circuit, car and stint](#44-arranging-laps-in-folders). The
+file appears when the lap ends. If recording is cut short, the lap in
+progress is kept as a partial lap. If Studio closed as well, that lap
+appears the next time you record. Recordings made with earlier versions also
 contain a session file with the whole run.
 
 - Individual files have the car, track and lap number in their names.
@@ -2352,6 +2386,8 @@ profile without the mesh.
 
 - **Open Workspace…** (<kbd>Ctrl</kbd>+<kbd>O</kbd>) changes the folder
   for reading and recording laps.
+- **Lap folders…** shows the
+  [folders laps are saved in](#44-arranging-laps-in-folders).
 - **Refresh Captures** (<kbd>F5</kbd>) scans for files again.
 - **Clear Lap Cache** removes cached calculations and reports the space
   freed. The original CSVs remain intact. Each lap may take longer to
@@ -2366,9 +2402,9 @@ To import a lap from an LFS replay, follow these steps.
    lap run from finish line to finish line.
 2. Copy the RAF file from `data\raf` to a folder outside LFS.
    Keep the original file.
-3. In **File → Import RAF…**, select your copy. You can stop the
-   conversion with **Cancel**. Studio creates a lap in a workspace
-   subfolder and marks it as **Import**.
+3. In **File → Import RAF…**, select your copy. You can stop the conversion
+   with **Cancel**. Studio saves the lap in the folder of its circuit and
+   car and marks it as **Import**.
 
 RAF laps lack signals such as fuel, temperatures, dashboard lights,
 steering torque and tyre slip. If a chart depends on these, treat a
@@ -2476,10 +2512,11 @@ estimates until you have checked the vehicle data.
 
 ## 16. Files and backups
 
-Recordings go to the folder selected in **Captures**. The default is
-`Documents\LFS Race Engineer`. Chart PNGs and CSVs go to the location
-you choose when exporting. Keep the capture CSVs to reanalyse or share
-a complete lap.
+Recordings go to the workspace, in
+[folders by circuit, car and stint](#44-arranging-laps-in-folders). The
+default workspace is `Documents\LFS Race Engineer`. Chart PNGs and CSVs go
+to the location you choose when exporting. Keep the capture CSVs to
+reanalyse or share a complete lap.
 
 In Windows, paste `%LOCALAPPDATA%\LFS Race Engineer` into the File
 Explorer address bar to find your settings.

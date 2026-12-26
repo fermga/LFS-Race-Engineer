@@ -132,6 +132,13 @@ def _add_capture(sub: argparse._SubParsersAction) -> None:
         help="with --per-lap, use this prefix instead of the session filename stem.",
     )
     p_cap.add_argument(
+        "--lap-folders",
+        action="store_true",
+        help="with --per-lap, put each lap file in the folder of its circuit, its car "
+        "and the start of its stint, such as BL1/XFG/2026-12-26 10-15-30, inside the "
+        "folder of the session CSV (what Studio does in its workspace).",
+    )
+    p_cap.add_argument(
         "--no-aggregate",
         action="store_true",
         help="with --per-lap, do not write the session CSV.",
@@ -192,8 +199,8 @@ def _add_capture(sub: argparse._SubParsersAction) -> None:
         action="store_true",
         help="overlay-only mode: keep the live snapshot updated (requires "
         "--live-file) and write no CSV at all. Cannot be combined with the "
-        "options about files (--per-lap, --no-aggregate, --include-out-lap, "
-        "--trim-out-lap, --warmup-laps).",
+        "options about files (--per-lap, --lap-folders, --no-aggregate, "
+        "--include-out-lap, --trim-out-lap, --warmup-laps).",
     )
 
 

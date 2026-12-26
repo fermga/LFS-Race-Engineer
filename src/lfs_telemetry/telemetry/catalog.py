@@ -40,7 +40,7 @@ import re
 import stat as stat_module
 import threading
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypeVar
@@ -231,6 +231,15 @@ class _CaptureIndex:
             self._entries[_key(path)] = entry
             self._dirty = True
 
+    def move(self, moved: Mapping[Path, Path]) -> None:
+        """Give what is known of each file to the path it has now."""
+        with self._lock:
+            for source, target in moved.items():
+                entry = self._entries.pop(_key(source), None)
+                if entry is not None:
+                    self._entries[_key(target)] = entry
+                    self._dirty = True
+
     def save(self) -> None:
         """Write the index if it changed. Best effort: failing only costs time later."""
         with self._save_lock:
@@ -288,6 +297,13 @@ def clear_index() -> None:
     """Forget everything the catalog has worked out (it will read the files again)."""
     index = _index()
     index.clear()
+    index.save()
+
+
+def relocate(moved: Mapping[Path, Path]) -> None:
+    """Files were moved (``{old path: new path}``): do not read them again for that."""
+    index = _index()
+    index.move(moved)
     index.save()
 
 
@@ -697,6 +713,7 @@ __all__ = [
     "flush_index",
     "index_captures",
     "inspect_capture",
+    "relocate",
     "scan_captures",
     "sort_captures",
 ]

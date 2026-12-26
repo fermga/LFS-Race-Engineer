@@ -273,6 +273,24 @@ def test_recovery_keeps_whole_rows_and_never_replaces_a_lap(tmp_path):
     assert recover_unfinished_laps(tmp_path / "missing") == []
 
 
+def test_the_next_capture_of_studio_keeps_the_lap_a_power_cut_left_behind(tmp_path):
+    """Nobody was there to recover it: neither the capture nor Studio."""
+    drive = Drive(ctx=None)
+    drive.run(100 + 1000 + 300)
+    cut, _ = _session(tmp_path, no_aggregate=True, lap_folders=True)
+    _feed(cut, drive)
+    assert cut.files is not None and cut.files._laps is not None
+    cut.files.sync()
+    cut.files._laps.close(keep_parts=True)
+    assert len(list(tmp_path.glob("*.part"))) == 1
+
+    _, out = _session(tmp_path, no_aggregate=True, lap_folders=True)
+    assert "kept 1 unfinished lap(s) of an earlier capture" in out.getvalue()
+    (stint,) = {lap.parent for lap in tmp_path.rglob("*.csv")}
+    assert _lap_files(stint) == {"lap00": 20, "lap01": 200, "lap02": 60}
+    assert not list(tmp_path.glob("*.part"))
+
+
 # ---------------------------------------------------------------------------
 # The receive loop does not wait for the disk
 # ---------------------------------------------------------------------------

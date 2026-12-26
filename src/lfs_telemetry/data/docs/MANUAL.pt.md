@@ -40,8 +40,10 @@ fechado.
    outra cópia.
 3. Escolha entre instalar apenas para o seu utilizador ou para todos os
    utilizadores do computador. A segunda opção requer permissões de
-   administrador. Pode criar um atalho no ambiente de trabalho e incluir o Studio
-   entre as aplicações que abrem ficheiros CSV.
+   administrador. Se instalar apenas para o seu utilizador, escolha também a
+   pasta das suas voltas. O instalador mostra como ficam arrumadas. Pode criar
+   um atalho no ambiente de trabalho e incluir o Studio entre as aplicações que
+   abrem ficheiros CSV.
 4. Abra *LFS Race Engineer* pelo menu Iniciar ou pelo atalho. Se já tem voltas
    gravadas, consulte
    [Selecionar voltas](#4-selecionar-voltas-e-fixar-uma-referência). Para gravar
@@ -173,10 +175,11 @@ lado ou o deixar flutuante. Em **Ver**, pode recuperar painéis fechados e mostr
 o **Registo da captura**. Use **Ver → Repor disposição** para voltar à posição
 inicial.
 
-A barra de estado indica a pasta ativa, o progresso do carregamento e a posição
-do cursor em metros ou segundos. Clique no ícone de informação junto a uma medida
-para saber como a interpretar. Consulte **Ajuda → Guia de canais…** para ver as
-definições dos sinais.
+A barra de estado indica o progresso do carregamento, a posição do cursor em
+metros ou segundos e, à direita, o seu espaço de trabalho. Clique nele para ver
+[as suas pastas](#44-arrumar-as-voltas-em-pastas). Clique no ícone de informação
+junto a uma medida para saber como a interpretar. Consulte
+**Ajuda → Guia de canais…** para ver as definições dos sinais.
 
 ### O que a aplicação guarda
 
@@ -229,12 +232,13 @@ Clique em **Abrir pasta…** no painel **Capturas** ou prima
 O Studio pesquisa também as subpastas. Confirme o caminho junto ao botão. Mudar
 de pasta limpa o filtro e a seleção anterior.
 
-Esta pasta torna-se o espaço de trabalho das próximas gravações. A pasta inicial
-é `Documentos\LFS Race Engineer`. Escolha uma localização fora da pasta do jogo
-com permissão de escrita. **Fixar** mantém a lista aberta. Feche o painel com ×
-para voltar à lista flutuante. Esta fecha ao voltar a clicar no botão, ao clicar
-fora ou ao premir <kbd>Esc</kbd>. Também se oculta quando afasta o rato, exceto
-durante a pesquisa.
+Esta pasta torna-se o espaço de trabalho das próximas gravações. O Studio
+[arruma as voltas em pastas](#44-arrumar-as-voltas-em-pastas) dentro dela. A
+pasta inicial é `Documentos\LFS Race Engineer`. Escolha uma localização fora da
+pasta do jogo com permissão de escrita. **Fixar** mantém a lista aberta. Feche o
+painel com × para voltar à lista flutuante. Esta fecha ao voltar a clicar no
+botão, ao clicar fora ou ao premir <kbd>Esc</kbd>. Também se oculta quando
+afasta o rato, exceto durante a pesquisa.
 
 ### 4.2. Selecionar uma volta ou uma série de voltas
 
@@ -247,9 +251,11 @@ durante a pesquisa.
 | **Volta (s)** | Tempo do LFS ou, se faltar, tempo medido no ficheiro. Em branco numa sessão. |
 | **Dist. (m)** | Distância percorrida |
 | **Tamanho (KB)** | Tamanho do ficheiro |
+| **Pasta** | Pasta dentro do espaço de trabalho. Em branco se o ficheiro estiver diretamente nele. |
 
-1. Filtre por ficheiro, carro ou circuito. Clique no cabeçalho de uma coluna para
-   ordenar. A volta selecionada em primeiro lugar mantém a prioridade.
+1. Filtre por ficheiro, carro, circuito ou pasta. Clique no cabeçalho de uma
+   coluna para ordenar. A volta selecionada em primeiro lugar mantém a
+   prioridade.
 2. Clique numa linha para analisar uma volta. Marque as caixas de outras voltas
    para as adicionar e desmarque-as para as retirar. Ctrl e Shift são opcionais.
 3. Para analisar uma série, filtre a lista e clique no botão que indica quantos
@@ -287,6 +293,38 @@ compara as duas primeiras voltas marcadas. Marque a referência para a incluir
 nestas páginas. Um ficheiro de sessão permite percorrer a série completa. As
 médias, tendências e a melhor volta teórica usam voltas lançadas completas.
 Excluem ficheiros de sessão, voltas parciais e partidas da grelha.
+
+### 4.4. Arrumar as voltas em pastas
+
+O Studio guarda cada volta assim que termina, na pasta do seu circuito, do seu
+carro e do início da sua série de voltas. Por exemplo, as voltas de uma série
+com o XFG em Blackwood GP vão para `BL1\XFG\2026-12-26 10-15-30`. A série começa
+com a gravação e recomeça se a sessão for reiniciada ou se mudar o carro ou o
+circuito.
+
+Clique no espaço de trabalho da barra de estado, no ícone de pasta junto ao
+caminho em **Capturas** ou em **Ficheiro → Pastas de voltas…** para ver as
+pastas e quantas capturas tem cada uma. Escolha uma e use os botões à direita.
+
+- **Nova pasta…** e **Mudar nome…** permitem acrescentar pastas suas, por
+  exemplo uma para um campeonato.
+- **Mover para aqui as voltas selecionadas** leva para essa pasta as voltas
+  marcadas na lista. **Desfazer** devolve-as ao seu lugar. Também pode clicar
+  com o botão direito numa volta e escolher **Mover para uma pasta…**.
+- **Mostrar as suas voltas** deixa na lista só as voltas dessa pasta. Limpe o
+  filtro para voltar a ver todas.
+- **Abrir no Explorador** abre a pasta no Windows para copiar ou eliminar
+  ficheiros.
+- **Alterar…** escolhe outro espaço de trabalho. As voltas que já tem ficam onde
+  estão.
+- **Organizar capturas…** leva as gravações de versões anteriores para a pasta
+  do seu circuito e do seu carro. Mostra primeiro o que vai para cada sítio e
+  nada se move até aceitar. As pastas com um nome dado por si começam
+  desmarcadas.
+
+Ao mover voltas, o Studio nunca substitui um ficheiro. A seleção e a referência
+fixa acompanham as voltas movidas aqui. Se as mover no Explorador, volte a
+selecioná-las.
 
 [Voltar ao índice](#índice)
 
@@ -821,8 +859,7 @@ O botão passa a **■ PARAR** assim que o processo arranca. A gravação das
 amostras começa quando ultrapassa os 3 m/s (10,8 km/h). Uma câmara exterior pode
 interromper o OutSim mesmo que o OutGauge continue ativo. O Studio precisa dos
 dois para obter amostras completas. O modo só de overlay oculta os contadores de
-gravação e reutiliza `_overlay\live.json` no espaço de trabalho, sem criar uma
-pasta para a série de voltas nem ficheiros CSV.
+gravação e não guarda nada no espaço de trabalho.
 
 ### 9.2. Indicador de ligação
 
@@ -910,12 +947,12 @@ portas, um endereço inacessível ou um erro de escrita. A aplicação também g
 
 ### 9.5. Ficheiros e recuperação
 
-Cada gravação cria uma subpasta no espaço de trabalho com o nome base, a data e
-a hora. Se o nome já existir, o Studio acrescenta um número, por exemplo `_2`,
-para conservar ambas as gravações. A pasta guarda um ficheiro CSV por volta,
-pelo que a série fica em disco uma única vez. Se a gravação for interrompida,
-a volta em curso é conservada como volta parcial. As gravações de versões
-anteriores incluem também um ficheiro da sessão com toda a série.
+O Studio guarda um ficheiro CSV por volta no espaço de trabalho, na
+[pasta do seu circuito, do seu carro e da sua série de voltas](#44-arrumar-as-voltas-em-pastas).
+O ficheiro aparece quando a volta termina. Se a gravação for interrompida, a
+volta em curso é conservada como volta parcial. Se o Studio também se fechou,
+essa volta aparece na gravação seguinte. As gravações de versões anteriores
+incluem também um ficheiro da sessão com toda a série.
 
 - Os ficheiros individuais indicam o carro, o circuito e o número da volta no
   nome. A volta 00 vai do início da captura à primeira passagem pela meta. Pode
@@ -2462,6 +2499,8 @@ da pista em graus. Pode consultar o perfil de altitude sem a malha.
 
 - **Abrir espaço de trabalho…** (<kbd>Ctrl</kbd>+<kbd>O</kbd>) muda a
   pasta de leitura e gravação das voltas.
+- **Pastas de voltas…** mostra as
+  [pastas onde as voltas são guardadas](#44-arrumar-as-voltas-em-pastas).
 - **Atualizar capturas** (<kbd>F5</kbd>) volta a procurar ficheiros.
 - **Limpar cache de voltas** elimina os cálculos guardados em cache e
   indica o espaço libertado. Os CSV originais ficam intactos. Ao abrir
@@ -2477,9 +2516,9 @@ Para importar uma volta de uma repetição do LFS, siga estes passos.
    decorrer a volta seguinte na íntegra, de meta a meta.
 2. Copie o ficheiro RAF criado em `data\raf` para uma pasta fora do LFS.
    Conserve o original.
-3. Em **Ficheiro → Importar RAF…**, selecione a cópia. Pode interromper
-   a conversão com **Cancelar**. O Studio cria um ficheiro de volta numa
-   subpasta do espaço de trabalho e identifica-o com **Importada**.
+3. Em **Ficheiro → Importar RAF…**, selecione a cópia. Pode interromper a
+   conversão com **Cancelar**. O Studio guarda a volta na pasta do seu circuito
+   e do seu carro e identifica-a com **Importada**.
 
 Uma volta em formato RAF não inclui sinais como o nível de combustível,
 as temperaturas, as luzes do painel de instrumentos, o binário de direção
@@ -2595,10 +2634,11 @@ atrito como estimativas.
 
 ## 16. Ficheiros e cópias de segurança
 
-As capturas ficam na pasta escolhida em **Capturas**. A pasta predefinida
-é `Documentos\LFS Race Engineer`. Os PNG e CSV dos gráficos ficam no local
-que indicar ao exportá-los. Guarde os CSV de captura para voltar a
-analisar ou partilhar uma volta completa.
+As capturas ficam no espaço de trabalho, em
+[pastas por circuito, carro e série de voltas](#44-arrumar-as-voltas-em-pastas).
+O espaço predefinido é `Documentos\LFS Race Engineer`. Os PNG e CSV dos gráficos
+ficam no local que indicar ao exportá-los. Guarde os CSV de captura para voltar
+a analisar ou partilhar uma volta completa.
 
 Para localizar as definições no Windows, cole `%LOCALAPPDATA%\LFS Race Engineer`
 na barra de endereços do Explorador de Ficheiros.
