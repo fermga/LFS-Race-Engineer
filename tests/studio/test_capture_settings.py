@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QFileDialog,
+    QGroupBox,
     QLabel,
     QLineEdit,
     QSpinBox,
@@ -399,6 +400,24 @@ def test_short_dialog_keeps_the_port_change_notice_readable(
     for label in dialog.findChildren(QLabel):
         if label.wordWrap() and label.text():
             assert label.height() >= label.heightForWidth(label.width()), label.text()
+
+
+def test_the_row_of_crew_chief_leaves_the_text_above_it_whole(qapp, dialog_for):
+    """The form gave the text the height of a wider dialog, and its last lines were cut."""
+    dialog = dialog_for(CaptureSettings())
+    labels = dialog.findChild(QGroupBox).findChildren(QLabel)
+    (text,) = (label for label in labels if label.wordWrap())
+    # Long enough to need more lines here than at the width the form would like.
+    text.setText(" ".join([text.text()] * 5))
+    dialog.resize(460, 420)
+    dialog.show()
+    qapp.processEvents()
+    assert text.height() >= text.heightForWidth(text.width())
+
+    dialog._share_crew_chief.setChecked(True)
+    qapp.processEvents()
+    assert dialog._crew_chief_row.isVisible()
+    assert text.height() >= text.heightForWidth(text.width())
 
 
 def test_udp_listeners_need_distinct_ports_but_insim_uses_tcp(dialog_for):
