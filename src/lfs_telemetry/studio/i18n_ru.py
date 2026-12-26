@@ -753,9 +753,8 @@ RU: dict[str, str] = {
     "Choose cloudflared.exe": "Выберите cloudflared.exe",
     "Cloudflare connector (cloudflared.exe cloudflared-windows-amd64.exe)": "Коннектор Cloudflare (cloudflared.exe cloudflared-windows-amd64.exe)",
     "Get cloudflared": "Скачать cloudflared",
-    "Share timing, the map and comparisons. LFS camera access is off by default.": (
-        "Поделиться хронометражем, картой и сравнением пилотов. Доступ к камере LFS по "
-        "умолчанию отключён."
+    "Share timing, the map and driver tracking. LFS camera access is off by default.": (
+        "Поделиться хронометражем, картой и карточками пилотов. Доступ к камере LFS по умолчанию отключён."
     ),
     "Invite my engineer before driving": "Пригласить инженера до выезда",
     (
@@ -1082,17 +1081,11 @@ RU: dict[str, str] = {
     "On this computer, use {local}": "На этом компьютере откройте {local}",
     "Live timing · LFS Race Engineer": "Хронометраж · LFS Race Engineer",
     "Classification": "Результаты",
-    "Click to locate · Right-click for options": "Нажмите для поиска · Правая кнопка — меню",
-    "Mark as {side}": "Назначить {side}",
+    "Click to locate · Right-click to mark": "Нажмите, чтобы найти · Правая кнопка — отметить",
+    "Tap to locate · Hold to mark": "Коснитесь, чтобы найти · Удерживайте, чтобы отметить",
+    "Mark as {side}": "Отметить как {side}",
     "Clear {side}": "Снять {side}",
     "On-track battles": "Борьба на трассе",
-    (
-        "Gap to the car ahead. Δ is the change between the last two shared timing points. "
-        "Negative means closing."
-    ): (
-        "Отставание от машины впереди. Δ — изменение между двумя последними общими "
-        "отсечками. Отрицательное значение означает сокращение разрыва."
-    ),
     "Improving laps": "С улучшением",
     ("Cumulative time at the latest split compared with the same point on the reference lap."): (
         "Время с начала круга до последней отсечки в сравнении с той же точкой эталонного круга."
@@ -1129,19 +1122,14 @@ RU: dict[str, str] = {
     "is no longer marked by a yellow flag": "больше не отмечен жёлтым флагом",
     "takes the chequered flag": "финиширует",
     "takes the chequered flag in P{pos}": "финиширует на P{pos}",
-    "Highlight driver {side} on the map and in the standings": "Выделить пилота {side} на карте и в таблице результатов",
     "Grid P{pos}": "На старте P{pos}",
-    "Head to head": "Сравнение",
     "Overview": "Обзор",
     "Driver tracking": "Пилоты",
     "Engineer": "Инженер",
-    "Track one driver or compare up to four.": "Следите за одним пилотом или сравнивайте до четырёх.",
-    "Compact view": "Компактный вид",
-    "Choose up to four drivers from the lists or right-click a driver.": "Выберите до четырёх пилотов из списков или нажмите правой кнопкой на пилота.",
-    "Right-click a driver on the map, or choose one in {view}, to follow them here.": "Чтобы следить за пилотом здесь, нажмите на него правой кнопкой на карте или выберите его в разделе «{view}».",
+    "Mark drivers on the map or in {view} to follow them here.": (
+        "Отметьте пилотов на карте или в разделе «{view}», чтобы следить за ними здесь."
+    ),
     "Map": "Карта",
-    "Gap to P{pos}": "Разрыв с P{pos}",
-    "Gap at {point}": "Разрыв на {point}",
     "Drive-through penalty": "Проезд по пит-лейну",
     "Stop-go penalty": "Стоп-энд-гоу",
     "Time penalty {time}": "Штраф ко времени {time}",
@@ -1169,7 +1157,6 @@ RU: dict[str, str] = {
     "Battery warning": "Индикатор аккумулятора",
     "Low fuel": "Мало топлива",
     "Full map": "Вся карта",
-    "Pit stops": "Пит-стопы",
     "Observed driver": "Наблюдаемый пилот",
     "Gap": "Отст.",
     "Interval": "Интервал",
@@ -1209,7 +1196,6 @@ RU: dict[str, str] = {
     "{change} vs ref.": "{change} к эталону",
     "Previous best": "Предыдущий рекорд",
     "Sectors (s)": "Секторы (с)",
-    "Δ S{n} vs best": "Δ S{n} к лучшему",
     "S{n}": "S{n}",
     "Current lap in bright text, previous lap dimmed": "Текущий круг выделен ярко, предыдущий приглушён",
     "This lap": "Этот круг",
@@ -2338,7 +2324,6 @@ RU: dict[str, str] = {
     "past the limit": "за пределом",
     "far past the limit": "далеко за пределом",
     "Layers": "Слои",
-    "Video on other tabs": "Видео на других вкладках",
     "Enlarge": "Увеличить",
     "Back": "Назад",
     "Full screen": "На весь экран",
@@ -2347,12 +2332,6 @@ RU: dict[str, str] = {
     "Show all timing columns": "Показать все столбцы хронометража",
     "Fit timing columns to the panel": "Уместить столбцы хронометража на панели",
     "The browser could not switch full screen mode.": "Браузер не смог переключить полноэкранный режим.",
-    "Style": "Стиль",
-    "Video tint": "Тонировка видео",
-    "Period monitor": "Монитор эпохи",
-    "Modern": "Современный",
-    "Vintage": "Винтаж",
-    "1990s": "1990-е",
     "LFS audio": "Звук LFS",
     "No audio": "Без звука",
     "Audio interrupted": "Звук прерван",
@@ -2489,7 +2468,7 @@ RU: dict[str, str] = {
     "Session leaderboard": "Результаты сессии",
     "Pos": "Поз.",
     "Driver": "Пилот",
-    "Last": "Последний",
+    "Last": "Посл.",
     "Best": "Лучший",
     "practice": "тренировка",
     "weather {value}": "погода {value}",

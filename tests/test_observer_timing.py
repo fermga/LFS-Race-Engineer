@@ -183,11 +183,9 @@ def test_race_uses_the_last_common_line_even_when_cars_cross_at_different_times(
     initial = _read(watch, snap)
     assert initial["rows"][1]["int_ms"] == initial["rows"][1]["gap_ms"] == 623
     assert initial["rows"][1]["int_s"] is initial["rows"][1]["gap_s"] is None
-    assert "prior_clocks" not in initial["rows"][0]
     assert initial["me"]["behind"]["gap_ms"] == 651
     front["checkpoint"] = [4, 1, 245793]
     early = _read(watch, snap, 0.1)
-    assert early["rows"][0]["prior_clocks"] == [[3, 0, 222208]]
     assert early["me"]["ahead"]["gap_ms"] == 623
     assert _changes(early["rows"][1]) == (None, None)
     own["checkpoint"] = [4, 1, 246364]
@@ -195,7 +193,6 @@ def test_race_uses_the_last_common_line_even_when_cars_cross_at_different_times(
     assert second["rows"][0]["checkpoint"] == [4, 1, 245793]
     assert second["me"]["ahead"]["gap_ms"] == second["battles"][0]["gap_ms"] == 571
     assert second["me"]["behind"]["gap_ms"] == 651
-    assert second["rows"][1]["prior_clocks"] == [[3, 0, 222831]]
     assert _changes(second["rows"][1]) == (-52, -52)
     assert _changes(second["rows"][2]) == (None, None)
     front["checkpoint"] = [4, 2, 270000]
@@ -372,20 +369,22 @@ def test_timed_modes_sample_on_personal_splits_without_freezing_the_best_lap_ord
     assert _read(watch, snap)["me"]["delta_ms"] == -225
 
 
-def test_any_pair_can_match_a_timing_line_with_a_bounded_history_and_no_observed_car():
+@pytest.mark.parametrize(
+    "line, clock, expected",
+    [((4, 2), 257500, (None, 1500)), ((4, 1), 234500, (0.6, None))],
+)
+def test_a_line_that_the_leader_crossed_a_lap_ago_still_gives_the_exact_gap(line, clock, expected):
+    """Four clocks per car. An older line leaves the estimate from the positions."""
     watch, snap = TimingWatch(), _snap()
     front, own, _ = snap["standings"]
     own["view"] = False
     for i, point in enumerate(((3, 0), (4, 1), (4, 2), (4, 0), (5, 1), (5, 2))):
         front["checkpoint"] = [*point, 210000 + i * 23000]
-        state = _read(watch, snap, i * 0.1)
+        _read(watch, snap, i * 0.1)
+    own["checkpoint"] = [*line, clock]
+    state = _read(watch, snap, 0.6)
     assert state["me"] is None
-    assert state["rows"][0]["prior_clocks"] == [
-        [4, 2, 256000],
-        [4, 0, 279000],
-        [5, 1, 302000],
-    ]
-    assert "prior_clocks" not in front
+    assert (state["rows"][1]["gap_s"], state["rows"][1]["gap_ms"]) == expected
 
 
 @pytest.mark.parametrize("change", [{"in_pit": True}, {"retired": True}, {"off_path": True}])
@@ -444,7 +443,6 @@ def test_old_clocks_never_match_across_a_break(break_at):
     front.update(checkpoint=[4, 2, 270000])
     own.update(checkpoint=[4, 1, 246364], interval_s=0.75)
     new = _read(watch, snap, 5 if break_at == "pause" else 0.1)
-    assert "prior_clocks" not in new["rows"][0]
     assert new["me"]["ahead"]["gap_s"] == 0.75
 
 

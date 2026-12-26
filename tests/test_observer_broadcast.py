@@ -92,7 +92,7 @@ for (const [width,height] of [[400,840],[400,620],[896,390],[1920,1040]]) {
 """)
 
 
-def test_every_broadcast_style_frames_the_picture_as_a_monitor():
+def test_every_picture_sits_in_the_frame_of_a_monitor():
     from lfs_telemetry.app.observer_broadcast import BROADCAST_PANEL
     from lfs_telemetry.app.observer_broadcast import BROADCAST_STYLE as style
 
@@ -106,30 +106,18 @@ def test_every_broadcast_style_frames_the_picture_as_a_monitor():
     assert "inset:calc(var(--rim) + 3px) calc(var(--rim) + 3px) calc(var(--chin) + 6px); }" in style
     assert (
         "#bc-case::before { inset:calc(-1 * var(--rim)) calc(-1 * var(--rim)) "
-        "calc(-1 * var(--chin)); }"
+        "calc(-1 * var(--chin));"
     ) in style
-    # Modern, 1990s and vintage each have a case and something on its lower edge.
-    for screen in ("flat", "nineties", "vintage"):
-        assert f"[data-screen={screen}] #bc-case::before {{ border-radius:" in style, screen
-        assert f"[data-screen={screen}] #bc-case::after {{ left:" in style, screen
-    # Nothing is drawn over the picture of the modern monitor.
-    assert "[data-screen=flat] #bc-frame::after" not in style
-    # LFS draws up to the last pixel of the lower corners: the glass is round at the top only.
-    radii = re.findall(r"\[data-screen=\w+\] #bc-frame \{ border-radius:([^;]+);", style)
-    assert len(radii) == 2 and all(" 0 0 / " in radius for radius in radii)
-    # In full screen the modern monitor is the one on the desk. The period ones stay.
-    assert (
-        "main[data-fullscreen] #bc-fit[data-screen=flat] { --rim:0px; --chin:0px; inset:0; }"
-        in style
-    )
-    assert "main[data-fullscreen] [data-screen=flat] #bc-case { display:none; }" in style
-    assert "main[data-fullscreen] #bc-fit[data-screen=nineties]" not in style
-    # The small player keeps a thin case and drops the controls of the period monitors.
+    assert "#bc-case::after { left:50%; bottom:calc(-.5 * var(--chin) - 2px);" in style
+    # LFS draws up to the last pixel: nothing covers the picture nor cuts its
+    # corners, and the video keeps its own colours.
+    assert "#bc-frame::" not in style
+    for rule in re.findall(r"#bc-frame(?: video)? \{[^}]*\}", style):
+        assert "radius" not in rule and "filter" not in rule, rule
+    # The small player keeps a thin case. In full screen the monitor is the one on the desk.
     assert "main.bc-mini:not([data-fullscreen]) #bc-fit { --rim:4px; --chin:8px; }" in style
-    assert (
-        "main.bc-mini:not([data-fullscreen]) :is([data-screen=nineties],[data-screen=vintage]) "
-        "#bc-case::after {"
-    ) in style
+    assert "main[data-fullscreen] #bc-fit { --rim:0px; --chin:0px; inset:0; }" in style
+    assert "main[data-fullscreen] #bc-case { display:none; }" in style
 
 
 def test_history_uses_the_previous_frame_and_forgets_stale_samples_and_old_sessions():
@@ -157,12 +145,12 @@ assert.equal(history.at(0),null);
 """)
 
 
-def test_rewound_race_keeps_sector_colours_without_caching_comparison_graphs():
+def test_rewound_race_keeps_the_sector_colours_of_its_own_moment():
     _run_page_script(r"""
 const assert = require("node:assert/strict");
 const history = timingArchive();
 const car = {plid:3,best_ms:60000,best_lap_sectors_ms:[20000,21000,19000],
-             current_sectors:[{ms:20320}],prior_clocks:[{lap:4}],trace:[[4,0,350],[5,1,145]]};
+             current_sectors:[{ms:20320}]};
 const frame = {live:true,session:{mode:"race",sectors:3,on_air:3},rows:[car]};
 history.push(frame,2);
 history.push({...frame,rows:[{...car,best_ms:59000,best_lap_sectors_ms:[21000,20000,18000]}]},3);
@@ -170,8 +158,7 @@ const past=history.at(2.1), row=past.rows[0];
 assert.equal(markClass(row.current_sectors[0],row,0)," bad");
 assert.equal(progressClass(past,row),"losing");
 assert.equal(progressClass(history.at(3),history.at(3).rows[0]),"gaining");
-assert.ok(!("prior_clocks" in row) && car.prior_clocks.length===1 && !("pastCamera" in past));
-assert.ok(!("trace" in row) && car.trace.length===2);
+assert.ok(row===car && !("pastCamera" in past));
 """)
 
 
@@ -331,7 +318,6 @@ renderLog=()=>{}; draw=()=>{};
 setView=view=>{workspace.dataset.view=view; broadcast.viewChanged()};
 let fitted=0;
 fitBroadcastWindow=()=>active=>{if(active) fitted++};
-$("bc-mini-toggle").checked=true;
 broadcast=setupBroadcast();
 Object.assign(v,{audio:false,audioInterrupted:true,muted:false});
 broadcast.refresh();
@@ -345,38 +331,20 @@ assert.equal($("bc-sound").disabled,false);
 Object.assign(v,{audio:false,muted:true});
 broadcast.refresh();
 assert.equal($("bc-sound-label").textContent,"bc_no_audio");
-assert.equal($("bc-frame").dataset.look,"modern");
-assert.equal($("bc-fit").dataset.screen,"flat");
-assert.ok($("bc-monitor-option").hidden && $("bc-tint-option").hidden);
-$("bc-style").value="vintage";
-$("bc-monitor").checked=$("bc-tint").checked=true;
-$("bc-style").onchange();
-assert.equal($("bc-fit").dataset.screen,"vintage");
-assert.equal($("bc-frame").dataset.tint,"on");
-$("bc-tint").checked=false;
-$("bc-tint").onchange();
-assert.equal($("bc-frame").dataset.tint,"off");
-assert.equal($("bc-fit").dataset.screen,"vintage");
-$("bc-style").value="nineties";
-$("bc-monitor").checked=false;
-$("bc-monitor").onchange();
-assert.equal($("bc-fit").dataset.screen,"flat");
-assert.equal($("bc-frame").dataset.look,"nineties");
-assert.equal($("bc-frame").dataset.tint,"off");
 fitted=0;
-for(const view of ["overview","map","cards"]){
+for(const view of ["overview","map"]){
   setView(view);
   assert.ok(classes.has("bc-mini"));
   assert.equal($("bc-event-strap").innerHTML,"");
   assert.equal($("history").parentElement,$("map"));
   assert.equal(broadcast.pick(last),last);
 }
-assert.equal(fitted,3);
+assert.equal(fitted,2);
 $("bc-enlarge").onclick();
 assert.equal(workspace.dataset.view,"broadcast");
 assert.equal($("history").parentElement,$("broadcast"));
 assert.ok(!classes.has("bc-mini"));
-assert.equal(fitted,4);
+assert.equal(fitted,3);
 last.rows=[{pos:1,plid:5,name:"<Driver>",name_runs:[[2,"<Driver>"]],last_ms:71220,fastest:true,best_ms:71220}];
 $("bc-on-air-toggle").checked=true;
 last.session.on_air=5;
@@ -441,13 +409,8 @@ assert.equal($("bc-on-air-name").innerHTML,"");
 assert.ok(!$("bc-on-air").hidden); // Reserve the band's space across a camera cut.
 broadcast.access(null,null);
 assert.equal(broadcast.pedalsKey,undefined);
-const fullViewFits=fitted;
-$("bc-mini-toggle").checked=false;
-setView("overview");
-assert.ok(!classes.has("bc-mini") && v.active);
-assert.equal(fitted,fullViewFits);
-$("bc-mini-toggle").checked=true;
 setView("map");
+assert.ok(classes.has("bc-mini") && v.active);
 $("bc-stop").onclick();
 assert.ok(!classes.has("bc-mini") && !v.active);
 assert.equal(made,1);
@@ -492,7 +455,7 @@ assert.equal(joins,0);
 """)
 
 
-def test_escape_closes_layers_without_stealing_it_from_the_style_selector():
+def test_escape_closes_layers_without_stealing_it_from_an_open_list():
     _guest(r"""
 LFS_REMOTE.engineer=false;
 const events={}, layers=$("bc-layers");
@@ -789,10 +752,8 @@ last={live:true,me:{row:0},rows:[{name:"Driver",pos:1}],session:{track:"BL1",epo
 lastSeen=Date.now();
 renderLog=()=>{}; draw=()=>{};
 fitBroadcastWindow=()=>()=>{};
-$("bc-mini-toggle").checked=$("bc-record-toggle").checked=true;
+$("bc-record-toggle").checked=true;
 $("bc-event-toggle").checked=true;
-$("bc-style").value="vintage";
-$("bc-tint").checked=$("bc-monitor").checked=true;
 $("bc-audio").checked=false;
 broadcast=setupBroadcast();
 broadcast.sample(last);broadcast.refresh();
@@ -804,14 +765,10 @@ await $("bc-start").handlers.click();
 assert.deepEqual(starts,[[false,false,true]]);
 broadcast.access({director:{target:1}},msg=>posts.push(msg));
 assert.ok($("bc-transport").hidden && $("bc-cam").hidden);
-assert.ok($("bc-layers").hidden && $("bc-graphics").hidden && $("bc-mini-option").hidden);
+assert.ok($("bc-layers").hidden && $("bc-graphics").hidden);
 assert.ok($("bc-on-air").hidden && !$("bc-on-air-name").innerHTML);
 assert.ok($("bc-enlarge").hidden && !$("bc-fullscreen").hidden);
 assert.ok(!$("bc-event-strap").innerHTML);
-$("bc-style").onchange();
-assert.equal($("bc-frame").dataset.look,"modern");
-assert.equal($("bc-frame").dataset.tint,"off");
-assert.equal($("bc-fit").dataset.screen,"flat");
 last.session.epoch++;
 broadcast.sample(last);
 workspace.dataset.view="driver";broadcast.viewChanged();

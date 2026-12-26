@@ -82,14 +82,6 @@ class _Car:
             # One lap of clocks is enough to match a car already past the next split.
             if len(self.clocks) > 4:
                 self.clocks.pop(next(iter(self.clocks)))
-            if len(self.clocks) > 1:
-                # Each browser chooses its own pair. Send up to three prior
-                # crossings per car rather than a matrix of all possible pairs.
-                row["prior_clocks"] = [
-                    [lap - (sector == 0), sector, elapsed]
-                    for (lap, sector), elapsed in self.clocks.items()
-                    if (lap, sector) != point
-                ]
 
     def _record(self, kind: str, front: _Car, sectors: int) -> int | None:
         """Only compare two consecutive pairs of official race clocks."""

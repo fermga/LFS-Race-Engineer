@@ -1311,10 +1311,10 @@ Mehrspieler-Wiederholung abspielst. Verlasse die freie Ansicht (Shift+U),
 schließe Dialoge im Spiel, setze die Sitzung fort und warte, bis InSim
 die Fahrer bestätigt.
 
-Auf der [Beobachterseite](#121-die-seite-öffnen) arbeiten die Vergleichskarten
+Auf der [Beobachterseite](#121-die-seite-öffnen) arbeiten die Fahrerkarten
 und **Auf Karte folgen** unabhängig von **LFS-Kamera**. Wähle denselben oder
-verschiedene Fahrer. Um die Steuerung der LFS-Kamera zu teilen, verwende
-den [LAN-Steuerlink](#kamerasteuerung-freigeben) oder erteile in Studio
+verschiedene Fahrer. Um die Steuerung der LFS-Kamera zu teilen, verwende den
+[LAN-Steuerlink](#kamerasteuerung-freigeben) oder erteile in Studio
 [einem Gast die Kameraberechtigung](#freigabe-über-das-internet).
 
 [Zurück zum Inhalt](#inhalt)
@@ -1450,8 +1450,9 @@ Startschaltfläche.
    nur mit öffentlichen Daten, wenn du selbst fährst. Eine Zuschauereinladung
    teilt nur die öffentlichen Zeitnahmedaten.
 3. Sobald **Verfügbar** erscheint, klicke auf **Im Browser öffnen**. Dort
-   siehst du Klassement, Karte, Zwischenzeiten und **Aktionen**. Über die
-   Listen kannst du [einen Fahrer verfolgen oder mehrere vergleichen](#125-fahrerverfolgung).
+   siehst du Klassement, Karte, Zwischenzeiten und **Aktionen**. Mit einem
+   Rechtsklick auf einen Fahrer kannst du
+   [ihn auf einer Fahrerkarte verfolgen](#125-fahrerverfolgung).
 
 Wenn eine laufende InSim-Aufnahme öffentliche Daten liefert, nutzt Studio
 sie. Andernfalls verbindet es sich direkt über InSim, ohne CSV-Dateien
@@ -1602,7 +1603,7 @@ deaktiviere **Beobachterseite aktivieren**.
 Im Modus **Zuschauer** oder **Renningenieur** kannst du denselben privaten
 Link in bis zu zwei Browsern gleichzeitig verwenden. Jeder Browser braucht
 die Zustimmung des Gastgebers und erhält zunächst nur Lesezugriff. Jeder
-Gast kann bis zu vier Fahrer vergleichen und unabhängig von der LFS-Kamera
+Gast kann bis zu vier Fahrer markieren und unabhängig von der LFS-Kamera
 einem Fahrzeug auf der Karte folgen.
 
 1. Öffne auf dem Windows-Spiel-PC **Beobachter** und wähle
@@ -1651,9 +1652,8 @@ einem Fahrzeug auf der Karte folgen.
    Schritt 6 und 7 mit dem eigenen Code des zweiten Browsers, auch bei
    gleicher IP-Adresse. Studio zeigt **Gerät 1** und **Gerät 2** in der
    Reihenfolge der Freigabe an.
-9. Bei Videofreigabe kann jeder Gast unter **Übersicht** auf **Live ansehen**
-   drücken. Ist der Player im Zuschauermodus verborgen, verwende das
-   Monitorsymbol in der Kopfzeile. Studio beginnt mit der Erfassung des
+9. Bei Videofreigabe kann jeder Gast unter **Übersicht** auf
+   **Live ansehen** drücken. Studio beginnt mit der Erfassung des
    Spielfensters, sobald sich der erste Zuschauer verbindet. Der Player
    startet stumm. Wähle bei verfügbarem Spielton **Ton ein**. Das
    Internetvideo läuft ausschließlich live, ohne Pause oder Zurückspulen.
@@ -1722,16 +1722,16 @@ und hat keine Verfügbarkeitsgarantie. Teile nur Daten, die du über diesen
 Dienst übertragen möchtest.
 
 Zwei Zuschauer nutzen dieselbe Windows-Bilderfassung. Der Spiel-PC kodiert
-und sendet an jeden verbundenen Zuschauer einen eigenen WebRTC-Stream.
-Plane genug Upload-Bandbreite für beide ein. Bild und optionaler Ton gehen
-am Tunnel vorbei direkt an den jeweiligen Zuschauer. Der STUN-Server von
+und sendet an jeden verbundenen Zuschauer einen eigenen WebRTC-Stream. Plane
+genug Upload-Bandbreite für beide ein. Bild und optionaler Ton gehen am
+Tunnel vorbei direkt an den jeweiligen Zuschauer. Der STUN-Server von
 Cloudflare hilft jedem Gerät, seine öffentliche Adresse zu ermitteln.
 Gastgeber und jeweiliger Zuschauer können die öffentliche IP des anderen
-sehen. Es gibt keinen Medien-Relayserver. Die öffentliche IPv4-Adresse
-jedes Zuschauers muss der beim Seitenaufruf verwendeten entsprechen.
-IPv6, VPN, restriktives NAT oder gesperrtes UDP können die Videoverbindung
-verhindern. Fällt nur das Video aus, bleiben Zeitnahme, Karte, Vergleiche
-und geteilte Telemetrie verfügbar.
+sehen. Es gibt keinen Medien-Relayserver. Die öffentliche IPv4-Adresse jedes
+Zuschauers muss der beim Seitenaufruf verwendeten entsprechen. IPv6, VPN,
+restriktives NAT oder gesperrtes UDP können die Videoverbindung verhindern.
+Fällt nur das Video aus, bleiben Zeitnahme, Streckenkarte, Fahrerkarten und
+geteilte Telemetrie verfügbar.
 
 #### Kamerasteuerung freigeben
 
@@ -1798,11 +1798,10 @@ Interneteinladung siehe [Freigabe über das Internet](#freigabe-über-das-intern
 3. Wähle einen Browser mit WebRTC-Unterstützung. Am selben PC nutzt
    **Im Browser öffnen** die Adresse `127.0.0.1`. Öffne auf einem anderen
    Gerät die in Studio angezeigte normale Netzwerkadresse.
-4. Unter **Übersicht** findest du den Player. Bei ausgeblendetem
-   Zuschauervideo nutze das Monitorsymbol in der Kopfzeile. Gib den Code
-   ein und tippe auf **Verbinden**. Die Frist von fünf Minuten gilt nur
-   für den Verbindungsaufbau. Der Player startet stumm. Tippe auf
-   **Ton ein**, um das Spiel zu hören.
+4. Unter **Übersicht** findest du den Player. Gib den Code ein und tippe auf
+   **Verbinden**. Die Frist von fünf Minuten gilt nur für den
+   Verbindungsaufbau. Der Player startet stumm. Tippe auf **Ton ein**, um
+   das Spiel zu hören.
 
 Wird derselbe Zuschauertab innerhalb von 15 Sekunden neu geladen, versucht der
 Beobachter nach einer kurzen Pause, die Verbindung zu Studio wiederherzustellen.
@@ -1893,22 +1892,17 @@ Auflösungen und Bildraten möglich.
 
 Im Modus **Renningenieur** findest du den Player in jeder Ansicht. Öffne
 **Ingenieur** für ein großes Livebild neben dem
-[Fahrerbereich](#123-bereich-des-beobachteten-fahrers).
-Du siehst das LFS-Fenster des Fahrers ohne zusätzliche Ebenen, Filter oder
-Kamerasteuerung. Die Fahrerauswahl für eine Karteikarte oder die Streckenkarte
-lässt das Bild unverändert. **Vollbild** ist direkt in jeder Ansicht verfügbar.
+[Fahrerbereich](#123-bereich-des-beobachteten-fahrers). Du siehst das
+LFS-Fenster des Fahrers ohne zusätzliche Ebenen oder Kamerasteuerung. Die
+Fahrerauswahl für eine Karteikarte oder die Streckenkarte lässt das Bild
+unverändert. **Vollbild** ist direkt in jeder Ansicht verfügbar.
 
-Als **Zuschauer** kannst du das Video in jeder Zeitnahmeansicht starten
-und verfolgen. **Video in anderen Tabs** ist standardmäßig aktiv.
+Als **Zuschauer** startest und verfolgst du das Video in der **Übersicht**.
 **Vergrößern** im kompakten Player öffnet **Monitor** mit den für dich
-verfügbaren Ebenen und Wiedergabefunktionen. **Zurück** führt mit demselben
-Stream zur vorherigen Ansicht. Im großen Player gelten dieselben Kamera-
-und Wiedergaberechte.
-
-Deaktiviere **Video in anderen Tabs**, um Platz für die Zeitnahme zu
-schaffen. Der Stream läuft weiter. Über das Monitorsymbol in der Kopfzeile
-öffnest du den großen Player und kannst dort die kompakte Ansicht wieder
-einschalten.
+verfügbaren Ebenen und Wiedergabefunktionen. Die markierten Fahrer bleiben
+unter dem Bild sichtbar. **Zurück** führt mit demselben Stream zur
+vorherigen Ansicht. Im großen Player gelten dieselben Kamera- und
+Wiedergaberechte.
 
 Klicke im Player auf **Vollbild** oder doppelt auf das Bild. Unterstützt
 der Browser kein natives Vollbild, füllt der Player das Browserfenster.
@@ -1964,16 +1958,10 @@ Hast du das schwebende Kamerafenster geöffnet, kannst du nach der
 Steuerungsfreigabe in Studio **Schwebende Steuerung ausblenden** aktivieren.
 Ein Widerruf stellt die vorherige Sichtbarkeit wieder her.
 
-Wähle unter **Monitor → Ebenen → Stil** zwischen **Modern** (Standard),
-**Vintage** und **1990er**. Beide Retrostile ändern die Grafik. **Farbtönung**
-und **Zeittypischer Monitor** lassen sich einzeln abschalten. Das Bild
-erscheint immer in einem Monitor. **Modern** zeigt einen Flachbildschirm,
-der im Vollbild verschwindet. Mit **Zeittypischer Monitor** zeigt
-**1990er** einen Studiomonitor und **Vintage** einen Fernseher im
-Holzgehäuse. Der Rahmen
-bewahrt das Seitenverhältnis. Die optionalen Grafiken bleiben in der
-kompakten Ansicht und bei zeitversetzter Wiedergabe sichtbar. Die Stile
-lassen Aufnahmeauflösung und LFS-Bild unverändert.
+Das Bild erscheint in einem flachen Monitor, der im Vollbild verschwindet.
+Der Rahmen bewahrt das Seitenverhältnis des Spiels. Unter **Ebenen**
+aktivierte Grafiken bleiben in der kompakten Ansicht und bei zeitversetzter
+Wiedergabe sichtbar.
 
 *Live-Sitzung als Zuschauer.* Mit der Fensterauswahl eines unterstützten
 Browsers am LFS-PC kannst du bis zu drei Minuten Video im Arbeitsspeicher
@@ -2032,35 +2020,34 @@ von der des Führenden und zeigt Boxenaufenthalt oder Zielankunft.
 **Letzte Runde** vergleicht mit der persönlichen Bestzeit, **Beste Runde**
 mit der schnellsten Runde der Sitzung.
 
-Wähle die passende Ansicht. Beim Wechsel bleiben deine Auswahl und das
-auf der Karte verfolgte Auto erhalten.
+Die **Übersicht** ist für alle dieselbe Seite. **Renningenieur** ergänzt
+eine weitere Ansicht, **Ingenieur**. Beim Wechsel bleiben deine Auswahl und
+das auf der Karte verfolgte Auto erhalten.
 
 | Ansicht | Funktionen |
 | --- | --- |
-| **Übersicht** | Verfolge das Klassement und wähle bis zu vier Fahrer für eine Kurzansicht. Am Desktop siehst du daneben Karte und **Aktionen**. **Renningenieur** ergänzt einen Überblick zu deinem Auto. |
-| **Karte** | Vergrößere Strecke und [Aktionen](#aktionen-lesen). Am Desktop bleibt das kompakte Klassement sichtbar. Im Modus **Renningenieur** gibt es diese Ansicht nur auf schmalen Bildschirmen, denn am Desktop zeigen die beiden anderen die Karte bereits. |
-| **Fahrerverfolgung** | Nur im Modus **Zuschauer**. Öffne [eine vollständige Fahrerkarte](#125-fahrerverfolgung) oder vergleiche bis zu vier Fahrer. Am Desktop bleibt das kompakte Klassement sichtbar. |
+| **Übersicht** | Verfolge auf einer einzigen Seite das Klassement, die markierten Fahrer, das Video, die Karte und **Aktionen**. Sie ist in beiden Modi gleich. |
 | **Ingenieur** | Nur im Modus **Renningenieur**. Verfolge [deine Telemetrie](#123-bereich-des-beobachteten-fahrers) im Detail, dazu die Autos um dich herum und die verfolgten Fahrer. Am Desktop stehen daneben Karte und **Aktionen**. |
+| **Karte** | Nur auf dem Handy und auf anderen schmalen Bildschirmen, die immer nur eines zeigen. Sie enthält die Strecke und [Aktionen](#aktionen-lesen). |
 
 Das Symbol mit den vier Ecken in der Kopfzeile schaltet den ganzen
 Beobachter ins Vollbild und zurück. Es erscheint bei Browsern mit
 Vollbildunterstützung für die Seite. Die Taste im Player vergrößert
 nur das Video.
 
-In der **Übersicht** siehst du unter jeder Fahrerauswahl A bis D die
-Geschwindigkeit und die letzte Rundenzeit. Bei ausreichend Platz erscheint
-auch der Mittelwert der letzten drei Runden. Details findest du oben unter
-**Fahrerverfolgung**. Im Modus **Renningenieur** stehen diese Karten unter
-**Ingenieur**. Ist das **Klassement** schmal, blende über die
-Spaltentaste alle Zeiten ein. Beim seitlichen Scrollen bleiben die Namen
-stehen. Erneutes Drücken öffnet die Kompaktansicht.
+In der **Übersicht** stehen die [Fahrerkarten](#125-fahrerverfolgung) der
+markierten Fahrer unter dem Klassement. Am Desktop gibt **Vergrößern** in
+der Kopfzeile der Karte der Strecke den größten Teil der Seite. **Zurück**
+stellt die vorherige Ansicht wieder her. Ist das **Klassement** schmal,
+blende über die Spaltentaste alle Zeiten ein. Beim seitlichen Scrollen
+bleiben die Namen stehen. Erneutes Drücken öffnet die Kompaktansicht.
 
 Auf dem Handy ist jede Ansicht auf eine Aufgabe ausgelegt. Öffne **Karte**
 für Strecke und **Aktionen** und kehre für das Klassement zur **Übersicht** zurück.
 
 | Im Browser | Anzeige |
 | --- | --- |
-| Kopfzeile | Strecke, Sitzungsart, Runde des Führenden, Fortschritt bei bekanntem Gesamtumfang, schnellste Runde und Fahrer. Die Flagge zeigt freie Strecke, Gelb mit beteiligten Autos oder nach dem Sieg die Zielflagge. |
+| Kopfzeile | Strecke, Sitzungsart, Runde des Führenden, Fortschritt bei bekanntem Gesamtumfang, schnellste Runde und Fahrer. Die gelbe Kontrollleuchte leuchtet, wenn LFS ein langsames oder stehendes Fahrzeug meldet. Daneben stehen die Namen der beteiligten Fahrer. Nach dem Sieg erscheint die Zielflagge. |
 | **Klassement** | Im Rennen stehen die Autos nach Position mit Rückstand zur Spitze, Abstand zum Vordermann, Rundenzeiten und Boxenstopps. In Training und Qualifying zählt die Bestzeit. |
 | **Beobachteter Fahrer** | Position, Runde, Abstand, Gang und Geschwindigkeit. „−3,2 ggü. Ref.“ bedeutet bei der letzten Messung 3,2 km/h weniger als an derselben Stelle der besten Runde dieser Aufnahme. |
 | **Strecke** | Pfeile ohne Zahlen zeigen die Ausrichtung der Autos. Ein **P** kennzeichnet Fahrzeuge in der Boxengasse. |
@@ -2089,9 +2076,9 @@ für Strecke und **Aktionen** und kehre für das Klassement zur **Übersicht** z
   steht für fehlende Richtungsdaten.
 - Eine violette Position kennzeichnet die schnellste Rennrunde, die Pole
   oder die Trainingsbestzeit, auch bei ausgeblendeter Bestzeit. Bei
-  Zeitgleichheit im Qualifying hat nur der Erste im Klassement die Pole.
-  Die letzte Runde ist bei Sitzungsrekord violett, bei persönlicher Bestzeit
-  grün und bei langsamerer Runde rot. Klassement, Vergleichskarten und
+  Zeitgleichheit im Qualifying hat nur der Erste im Klassement die Pole. Die
+  letzte Runde ist bei Sitzungsrekord violett, bei persönlicher Bestzeit
+  grün und bei langsamerer Runde rot. Klassement, Fahrerkarten und
   Desktop-Overlay **Sitzungsinfo** verwenden dieselben Farben.
 - Ein dünner Strich neben der Position vergleicht die Zeit bis zur letzten
   Zwischenzeit mit der besten abgeschlossenen Runde desselben Fahrers.
@@ -2106,11 +2093,10 @@ für Strecke und **Aktionen** und kehre für das Klassement zur **Übersicht** z
   neben der Position die Nettoänderung seit dem Start. P5 mit `+3` bedeutet
   zum Beispiel, dass der Fahrer auf Platz acht gestartet ist. Dazu muss
   die Startaufstellung vor dem Losfahren vollständig erfasst worden sein.
-- **Klassement**, kompakte und vollständige Fahrerkarten A–D sowie die
-  Kopfzeile unter **Ingenieur** zeigen dieselben Hinweise. Sichtbar sind
-  nur aktive Strafen und ein graues Kreuz bei Ausfall. Im Klassement
-  kennzeichnen A–D und die Kartenverfolgung deine Auswahl. **Box** zeigt
-  die Anzahl der Stopps.
+- **Klassement**, die Fahrerkarten A–D und die Kopfzeile unter **Ingenieur**
+  zeigen dieselben Hinweise. Sichtbar sind nur aktive Strafen und ein graues
+  Kreuz bei Ausfall. Im Klassement kennzeichnen A–D und die Kartenverfolgung
+  deine Auswahl. **Box** zeigt die Anzahl der Stopps.
 - `DT` steht für eine Durchfahrt, `SG` für Stop-and-Go, `+30 s` oder `+45 s`
   für eine Zeitstrafe. Die Markierung verschwindet, sobald LFS die Strafe
   aufhebt. Studio übernimmt die Reihenfolge von LFS ohne eigene Verrechnung.
@@ -2123,9 +2109,9 @@ für Strecke und **Aktionen** und kehre für das Klassement zur **Übersicht** z
   schnelleren Sektor als auf der besten Runde des Fahrers. Rot steht für
   einen langsameren Sektor. Die Farben gelten bis Rundenende vorläufig.
   Vorige Sektoren bleiben bis zur Aktualisierung abgedunkelt. Zwei
-  Zwischenzeitlinien ergeben drei Sektoren. Ohne Zwischenzeiten entfallen
-  die Spalten. Öffne auf schmalen Bildschirmen **Fahrerverfolgung** oder
-  **Ingenieur** für die Fahrerkarten.
+  Zwischenzeitlinien ergeben drei Sektoren. Ohne Zwischenzeiten und auf
+  schmalen Bildschirmen entfallen die Spalten. Markiere einen Fahrer, um
+  seine Sektoren auf einer Fahrerkarte zu sehen.
 
 #### Spannende Szenen im Feld finden
 
@@ -2181,13 +2167,17 @@ trennt. Namensfarben beeinflussen die Kartenmarkierungen nicht.
 #### Einem Auto auf der Karte folgen
 
 Klicke oder tippe zum Lokalisieren eines Fahrers auf seine Zeile im
-Klassement, den Kartenpfeil, seinen Namen unter **Auf Bestzeitkurs** oder
-den zugewiesenen Buchstaben. Die Zeile wird hervorgehoben und der Pfeil
-weiß umrandet. Fahrerkarten, Kartenverfolgung und LFS-Kamera bleiben
-unverändert. <kbd>Esc</kbd> entfernt nur die Hervorhebung.
+Klassement, seinen Kartenpfeil, seine Fahrerkarte oder seinen Namen unter
+**Auf Bestzeitkurs**. Die Zeile wird hervorgehoben und der Pfeil weiß
+umrandet. Hast du die Karte vergrößert und liegt das Auto außerhalb des
+Ausschnitts, zeigt eine Markierung am Kartenrand die Richtung. Klicke erneut
+auf denselben Fahrer oder drücke <kbd>Esc</kbd>, um die Hervorhebung zu
+entfernen. Fahrerkarten, Kartenverfolgung und LFS-Kamera bleiben
+unverändert.
 
-Rechtsklick auf einen Kartenpfeil oder eine Zeile im Klassement öffnet
-das Fahrermenü. Auf Touchscreens verwende die Fahrerlisten und **Auf Karte folgen**.
+Ein Rechtsklick auf eine Zeile im Klassement, einen Kartenpfeil oder eine
+Fahrerkarte öffnet das Fahrermenü. Auf einem Touchscreen halte den Finger
+darauf gedrückt.
 
 - Wähle *Als A markieren* oder den entsprechenden Eintrag für B, C oder D,
   um eine [Fahrerkarte](#125-fahrerverfolgung) zuzuweisen. Bei bestehender
@@ -2223,17 +2213,16 @@ unabhängig von Telemetrie und Overlay.
 
 ### 12.3. Bereich des beobachteten Fahrers
 
-Im Modus **Renningenieur** zeigt **Beobachteter Fahrer** in der **Übersicht**
-die wichtigsten Messwerte. Als Hinweis erscheint dort nur eine aktive
-Strafe. Öffne **Ingenieur** für vollständige Telemetrie, Kontrollleuchten
-und **Letzter Stopp**. Sobald der Fahrer in Studio Boxenanweisungen
-erlaubt, erscheint neben dem Titel des Bereichs **Nächster Stopp**. Damit
-kannst du [den Stopp planen](#nächster-stopp-f12).
+Öffne im Modus **Renningenieur** die Ansicht **Ingenieur** für die
+Telemetrie des beobachteten Fahrers, die Kontrollleuchten und
+**Letzter Stopp**. Sobald der Fahrer in Studio Boxenanweisungen erlaubt,
+erscheint neben dem Titel des Bereichs **Nächster Stopp**. Damit kannst du
+[den Stopp planen](#nächster-stopp-f12).
 
 Der Bereich **Beobachteter Fahrer** behält seine Messwerte und automatischen
-Sektorreferenzen beim Wechsel der Vergleichskarten. Ein Strich steht für einen
-fehlenden Messwert. Bei einem Fahrerwechsel beginnt ein neuer Verlauf für
-Pace und Reifen, auch wenn sich zwei Fahrer ein Auto teilen.
+Sektorreferenzen, wenn du andere Fahrer markierst. Ein Strich steht für
+einen fehlenden Messwert. Bei einem Fahrerwechsel beginnt ein neuer Verlauf
+für Pace und Reifen, auch wenn sich zwei Fahrer ein Auto teilen.
 
 Die Geschwindigkeitsdifferenz bezieht sich auf dieselbe Stelle deiner
 besten Runde. Neben der Geschwindigkeit sind die beiden Kontrollleuchten des
@@ -2266,7 +2255,7 @@ Fahrer. Gelb leuchtet, wenn LFS ein langsames oder stehendes Fahrzeug meldet.
 - **Leistung** zeigt die laufende Rundenzeit. Das persönliche Delta vergleicht
   die bis zur letzten Zwischenzeit verstrichene Zeit mit derselben Stelle
   der besten Runde. Am Ziel vergleicht es die gerade abgeschlossene Runde
-  mit der bisherigen Bestzeit. **Ø 3 Runden** benötigt drei aufeinanderfolgende
+  mit der bisherigen Bestzeit. **Ø 3 Rd.** benötigt drei aufeinanderfolgende
   vollständige gezeitete Runden ohne Boxenbesuch. Darunter stehen die
   [Live-Sektorzeiten](#124-sektoren-live-vergleichen).
 - **Fahrzeug** zeigt das beobachtete Auto von oben. Vorderräder (FL, FR)
@@ -2295,11 +2284,11 @@ Fahrer. Gelb leuchtet, wenn LFS ein langsames oder stehendes Fahrzeug meldet.
   LFS bestimmt, wann die Leuchten erlöschen. Bei fehlenden Daten verschwinden
   sie. Weder Boxenstopp noch Motorstillstand oder Signalverlust bestätigen
   eine Reparatur. Der Beobachter leitet keine Schäden anderer Autos ab.
-- **Fahrerverfolgung** zeigt die Fahrer, die du als A, B, C oder D markiert
-  hast, auf [kompakten Karten](#125-fahrerverfolgung) mit Position,
-  Geschwindigkeit, letzter Runde, Drei-Runden-Mittel, persönlicher Bestzeit
-  und Sektoren. Um einen Fahrer zu markieren, ohne **Ingenieur** zu verlassen,
-  klicke mit der rechten Maustaste auf seinen Pfeil auf der Streckenkarte.
+- **Fahrerverfolgung** zeigt für die Fahrer, die du als A, B, C oder D
+  markiert hast, dieselben [Fahrerkarten](#125-fahrerverfolgung) wie die
+  **Übersicht**. Um einen Fahrer zu markieren, ohne **Ingenieur** zu
+  verlassen, klicke mit der rechten Maustaste auf seinen Pfeil auf der
+  Streckenkarte.
 - **Strategie** verwendet die Zapfsäule und die Zielflagge des Overlays.
   Du siehst Restkraftstoff, [Durchschnittsverbrauch und
   Reichweite](#106-kraftstoffreserve-im-ziel-schätzen). Bei fester Rundenzahl
@@ -2311,11 +2300,11 @@ Fahrer. Gelb leuchtet, wenn LFS ein langsames oder stehendes Fahrzeug meldet.
 ### 12.4. Sektoren live vergleichen
 
 Unter **Leistung** zeigt **Sektoren (s)** die Zeit je Sektor. Klassement,
-Fahrerdetails und der Bereich des beobachteten Fahrers werden an jeder
+Fahrerkarten und der Bereich des beobachteten Fahrers werden an jeder
 Zwischenzeit aktualisiert. Bei drei Sektoren erneuert die erste Zwischenzeit
-S1. S2 und S3 zeigen noch abgedunkelt die Vorrunde. Ein Strich (—) steht
-für fehlende Zeiten. Die Zieldurchfahrt bestätigt den letzten Sektor und
-hebt ihn kurz hervor, während die übrigen abgedunkelt werden.
+S1. S2 und S3 zeigen noch abgedunkelt die Vorrunde. Ein Strich (—) steht für
+fehlende Zeiten. Die Zieldurchfahrt bestätigt den letzten Sektor und hebt
+ihn kurz hervor, während die übrigen abgedunkelt werden.
 
 Im Modus **Renningenieur** erscheint jede Differenz, sobald die Zeiten
 vergleichbar sind. Von deiner Sektorzeit wird die automatische Referenz
@@ -2342,43 +2331,40 @@ dass der Verfolger auf dich aufholt.
 
 ### 12.5. Fahrerverfolgung
 
-Wähle einen Namen für eine einzelne Fahrerkarte ohne Vergleiche. Zum
-Vergleichen wähle bis zu drei weitere in den Listen von *Fahrer A* bis
-*Fahrer D* oder über das [Rechtsklickmenü](#einem-auto-auf-der-karte-folgen).
-Jeder Fahrer kann nur eine Karte belegen. Lösche die Zuordnung mit dem
-Eintrag ohne Fahrernamen. **Übersicht** zeigt Kurzfassungen.
-**Fahrerverfolgung** öffnet die vollständigen Karten derselben Auswahl.
+Markiere bis zu vier Fahrer, um ihre Leistung im Blick zu behalten. Klicke
+mit der rechten Maustaste auf eine Zeile im Klassement, einen Kartenpfeil
+oder eine Fahrerkarte und wähle *Als A markieren* oder den entsprechenden
+Eintrag für B, C oder D. Auf einem Touchscreen öffnest du dasselbe
+[Menü](#einem-auto-auf-der-karte-folgen), indem du den Finger darauf
+gedrückt hältst. Jeder Fahrer kann nur einen Buchstaben haben. Um ihn
+freizugeben, wähle im selben Menü etwa *A entfernen*.
 
-**Fahrerverfolgung** ist eine Ansicht des Modus **Zuschauer**. Im Modus
-**Renningenieur** steht der beobachtete Fahrer im Mittelpunkt. Die gewählten
-Fahrer erscheinen deshalb unter **Ingenieur**, immer auf kompakten Karten.
-Wähle sie in den Listen der **Übersicht** oder mit einem Rechtsklick auf der
-Streckenkarte oder im Klassement.
+Die Fahrerkarten sind in beiden Modi gleich. Sie stehen in der **Übersicht**
+unter dem Klassement, in **Monitor** unter dem Bild und außerdem unter
+**Ingenieur**. Ein Klick auf eine Fahrerkarte zeigt dir den Fahrer im
+Klassement und auf der Streckenkarte.
 
-Drücke unter **Fahrerverfolgung** auf den Fahrerbuchstaben, um seine
-Karte einzublenden und ihn im Klassement und auf der Karte hervorzuheben.
-Auch ein neu gewählter Name bringt seine Fahrerkarte ins Blickfeld.
-LFS-Kamera und das auf der Karte verfolgte Auto bleiben in beiden Fällen gleich.
+Jede Fahrerkarte zeigt Position, Name und Geschwindigkeit des Fahrers, seine
+Runde, den Abstand zum Führenden, das Intervall zum Vordermann, die letzte
+Runde, das Drei-Runden-Mittel, die beste Runde und alle Sektoren. Zeiten und
+Farben entsprechen dem Klassement. Als Hinweise erscheinen nur aktive
+Strafen und ein graues Kreuz bei Ausfall.
 
-Aktiviere **Kompaktansicht** für Geschwindigkeit, letzte Runde,
-Drei-Runden-Mittel, persönliche Bestzeit und Sektoren jedes Fahrers.
-Erneutes Drücken zeigt wieder Differenzen und Diagramme. Beide Ansichten
-melden nur aktive Strafen und ein graues Kreuz bei Ausfall.
+In Training und Qualifying ist der Abstand die Differenz zur besten Runde
+der Sitzung. Anstelle des Intervalls vergleicht `Δ S1`, `Δ S2` oder `Δ S3`
+die laufende Runde bis zu dieser Zwischenzeit mit der besten Runde des
+Fahrers, sofern deren Zwischenzeiten vorliegen.
+
+Die Geschwindigkeit steht in km/h, bei entsprechender LFS-Meldung auch in
+der Box. Ein stehendes Auto zeigt `0`. Ein Strich steht für einen fehlenden
+aktuellen InSim-Wert.
 
 Beim Fahrerwechsel bleiben Fahrerkarten, weißer Ring und Kartenverfolgung
 am Auto. Name und Farben wechseln zum neuen Fahrer. [Aktionen](#aktionen-lesen)
 zeigt beide Fahrer und, falls bekannt, die Runde. Ein Ersatzfahrzeug kann
 die Auswahl nicht übernehmen.
 
-Jede Karte zeigt die Geschwindigkeit in km/h, bei entsprechender LFS-Meldung
-auch in der Box. Ein stehendes Auto zeigt `0`. Ein Strich steht für einen
-fehlenden aktuellen InSim-Wert. Die vollständige Karte zeigt auch Position,
-aktuelle Runde, Boxenstopps, letzte Runde, Drei-Runden-Mittel und persönliche
-Bestzeit. An jeder Zwischenzeit zeigt `Δ S1`, `Δ S2` oder `Δ S3` die bis
-dahin aufgelaufene Differenz zur besten Runde des Fahrers, sofern deren
-Zwischenzeiten vorliegen. Am Ziel werden wieder ganze Runden verglichen.
-
-**Ø 3 Runden** umfasst auch Runden vor Öffnen der Seite. Für den beobachteten
+**Ø 3 Rd.** umfasst auch Runden vor Öffnen der Seite. Für den beobachteten
 Fahrer stimmt der Wert mit dem [Fahrerbereich](#123-bereich-des-beobachteten-fahrers)
 überein. Für andere Fahrer beginnt die Messung mit der ersten Zieldurchfahrt
 nach dem Verbinden von InSim oder nach einer Unterbrechung der Folge.
@@ -2386,34 +2372,9 @@ Derselbe Fahrer muss dann drei aufeinanderfolgende gezeitete Runden ohne
 Boxenbesuch abschließen. Bis zu einem verlässlichen Mittelwert erscheint
 ein Strich (—).
 
-Im Rennen siehst du auch die Abstände zum Vordermann und zum Verfolger
-des ausgewählten Fahrers. Sobald der Fahrer und sein Vordermann zwei
-gemeinsame Messpunkte passiert haben, zeigt das Diagramm bis zu acht
-Abstände an Zwischenzeiten oder Zieldurchfahrten. Eine fallende Linie
-bedeutet, dass der gewählte Fahrer aufholt. Bei Gegnerwechsel, Boxenbesuch
-oder unterbrochener Zeitnahme beginnt das Diagramm neu.
-
-#### Differenzen lesen
-
-Jede Karte vergleicht ihren Fahrer mit allen anderen ausgewählten Fahrern.
-Bei voller Auswahl zeigt A die Werte `Δ B`, `Δ C` und `Δ D`. Jede Differenz
-ist der Wert der aktuellen Karte abzüglich des Werts des anderen Fahrers.
-Ist A in S2 um 0,230 s schneller als B, zeigt Karte A unter `Δ B` den Wert
-`−0.230` (A − B) und Karte B unter `Δ A` den Wert `+0.230` (B − A).
-Geschwindigkeitsdifferenzen verwenden Livewerte, auch wenn sich die Autos
-an verschiedenen Stellen der Strecke befinden.
-
-Im Modus **Renningenieur** markiert ein grüner Punkt den beobachteten
-Fahrer im Klassement. Die kompakten Karten zeigen keine Differenzen. Um den
-beobachteten Fahrer mit den Autos davor und dahinter zu vergleichen, nutze die
-[automatischen Referenzen](#124-sektoren-live-vergleichen).
-
-Der Rennabstand verwendet den letzten Messpunkt, den beide Fahrer in derselben
-Runde passiert haben. Jedes Paar behält den letzten vergleichbaren Sektor.
-Passiert A die erste Zwischenzeit vor B, bleibt S1 der Vorrunde abgedunkelt,
-bis B folgt. Im Rennen müssen die Rundennummern übereinstimmen. In Training
-und Qualifying müssen beide Zeiten aus den aktuellen Runden oder beide aus
-den Vorrunden stammen. Ein Strich bedeutet, dass keine vergleichbare Zeit vorliegt.
+Im Modus **Renningenieur** markiert ein grüner Punkt den beobachteten Fahrer
+im Klassement. Um ihn mit den Autos davor und dahinter zu vergleichen, nutze
+die [automatischen Referenzen](#124-sektoren-live-vergleichen).
 
 [Zurück zum Inhalt](#inhalt)
 

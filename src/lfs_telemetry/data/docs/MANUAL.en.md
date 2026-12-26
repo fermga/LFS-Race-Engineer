@@ -1228,9 +1228,9 @@ If camera controls are unavailable, check that you are spectating or
 playing a multiplayer replay. Exit free view (Shift+U), close in-game
 dialogs, resume the session and wait for InSim to confirm the drivers.
 
-On the [Observer page](#121-opening-the-page), the comparison cards and
-**Follow on map** work independently of **LFS camera**. Choose the same driver
-or different drivers. To share control of the LFS camera, use the
+On the [Observer page](#121-opening-the-page), the driver cards and
+**Follow on map** work independently of **LFS camera**. Choose the same
+driver or different drivers. To share control of the LFS camera, use the
 [LAN operator link](#sharing-camera-control) or grant
 [guest camera permission](#sharing-over-the-internet) in Studio.
 
@@ -1361,9 +1361,9 @@ finishes, click the launch button again.
 2. In Studio's **Observer** tab, tick **Enable observer page** or click
    **Spectator**. The page starts with public data only, even if you
    are driving. A spectator invitation only shares public timing data.
-3. When the page is **Available**, click **Open in browser**. You can
-   follow the standings, map, splits and **Actions**. Use the
-   lists to [track one driver or compare several](#125-driver-tracking).
+3. When the page is **Available**, click **Open in browser**. You can follow
+   the standings, map, splits and **Actions**. Right-click a driver to
+   [follow them on a card](#125-driver-tracking).
 
 Studio uses the public data from a live InSim capture when available.
 Otherwise it connects directly through InSim without recording CSVs.
@@ -1500,10 +1500,10 @@ any Internet invitation. To stop serving the page to everyone, untick
 
 #### Sharing over the Internet
 
-Use one private link on up to two browsers at the same time in
-**Spectator** or **Race engineer**. Each browser needs the host's approval
-and starts read-only. Each viewer can compare up to four drivers
-and follow a car on the map independently of the LFS camera.
+Use one private link on up to two browsers at the same time in **Spectator**
+or **Race engineer**. Each browser needs the host's approval and starts
+read-only. Each viewer can mark up to four drivers and follow a car on the
+map independently of the LFS camera.
 
 1. On the Windows game PC, open **Observer** and tick **Enable observer
    page**. Leave **Allow access from my local network** off. If you are
@@ -1550,11 +1550,9 @@ and follow a car on the map independently of the LFS camera.
    the second browser's own code, even when both share an IP address.
    Studio lists **Device 1** and **Device 2** in approval order.
 9. If you included video, each viewer can press **Watch live** in
-   **Overview**. If the spectator player is hidden, use the monitor
-   button in the page header. Studio starts capturing the game
-   window when the first viewer connects. The player starts muted. Click
-   **Unmute** if game audio is available. Remote video is live only,
-   without pause or rewind.
+   **Overview**. Studio starts capturing the game window when the first
+   viewer connects. The player starts muted. Click **Unmute** if game audio
+   is available. Remote video is live only, without pause or rewind.
 
 Both Internet modes target up to 1920 × 1080 at 30 fps. Studio keeps
 the window's aspect ratio and does not enlarge smaller windows.
@@ -1617,15 +1615,15 @@ The temporary Quick Tunnel service is intended for testing and has no
 availability guarantee. Only share data you are willing to send through
 this service.
 
-Two viewers share a single Windows capture. The game PC encodes and
-sends a separate WebRTC stream to each connected viewer, so allow
-upload capacity for both. Video and optional audio go directly to each
-viewer. They bypass the tunnel. Cloudflare's STUN server helps each device discover
-its public address. The host and each viewer can see each other's public
-IP. There is no media relay. Each viewer's public IPv4
-address must match the one used to open the page. IPv6, a VPN,
-restrictive NAT or blocked UDP may prevent video. If only video fails,
-timing, the map, driver comparisons and shared telemetry continue.
+Two viewers share a single Windows capture. The game PC encodes and sends a
+separate WebRTC stream to each connected viewer, so allow upload capacity
+for both. Video and optional audio go directly to each viewer. They bypass
+the tunnel. Cloudflare's STUN server helps each device discover its public
+address. The host and each viewer can see each other's public IP. There is
+no media relay. Each viewer's public IPv4 address must match the one used to
+open the page. IPv6, a VPN, restrictive NAT or blocked UDP may prevent
+video. If only video fails, timing, the map, the driver cards and shared
+telemetry continue.
 
 #### Sharing camera control
 
@@ -1686,11 +1684,9 @@ follow [Sharing over the Internet](#sharing-over-the-internet).
 3. Choose one browser with WebRTC support. On this PC, click **Open in
    browser** to use the `127.0.0.1` address. On another device, open
    the regular network address shown by Studio.
-4. Find the player in **Overview**. If you hid the spectator video,
-   use the monitor button in the page header. Enter the code and tap
-   **Connect**. You have five
-   minutes to connect. This limit only applies to joining. The player
-   starts muted. Tap **Unmute** if you want to hear the game.
+4. Find the player in **Overview**. Enter the code and tap **Connect**. You
+   have five minutes to connect. This limit only applies to joining. The
+   player starts muted. Tap **Unmute** if you want to hear the game.
 
 If the same viewer tab reloads within 15 seconds, Observer tries to
 reconnect to Studio. Expect a brief pause. The player starts muted again.
@@ -1780,21 +1776,16 @@ a full HD game window.
 
 In **Race engineer**, the player is available in every view. Open
 **Engineer** for a large live picture alongside the
-[driver panel](#123-observed-driver-panel).
-You see the driver's LFS window without added layers, filters or
-camera controls. Choosing a driver for a card or the map leaves the picture
-unchanged. You can enter **Full screen** directly from each view.
+[driver panel](#123-observed-driver-panel). You see the driver's LFS window
+without added layers or camera controls. Choosing a driver for a card or the
+map leaves the picture unchanged. You can enter **Full screen** directly
+from each view.
 
-In **Spectator**, you can start and watch video in any timing view.
-**Video on other tabs** is on by default. Click **Enlarge** in the
-compact player to open **Monitor** with the layers and playback
-controls available to you. Click **Back** to return to your previous
-view on the same stream. The expanded player uses the same camera
-and replay permissions.
-
-To free space for timing, untick **Video on other tabs**. The stream
-continues. Use the monitor button in the page header to open the
-expanded player, where you can switch the compact player back on.
+In **Spectator**, start and watch the video in **Overview**. Click
+**Enlarge** in the compact player to open **Monitor** with the layers and
+playback controls available to you. The drivers you marked stay below the
+picture. Click **Back** to return to your previous view on the same stream.
+The expanded player uses the same camera and replay permissions.
 
 Click **Full screen** in the player or double-click the picture.
 If the browser cannot use native full screen, the player fills the
@@ -1848,15 +1839,9 @@ If you also opened the floating camera panel, you can tick
 **Hide floating controls** in Studio after granting control. Revoking
 access restores the previous panel visibility.
 
-In **Monitor** → **Layers** → **Style**, choose **Modern** (default),
-**Vintage** or **1990s**. Both retro styles change the graphics and let
-you turn off **Video tint** and **Period monitor** independently.
-Every picture sits in a monitor. **Modern** uses a flat screen that
-disappears in full screen. With **Period monitor** on, **1990s** shows
-a studio monitor and **Vintage** a wooden television. The frame
-preserves the game's aspect ratio. The optional graphics
-stay visible in the compact view and during delayed playback. Styles
-leave the capture resolution and the picture in LFS unchanged.
+The picture sits in a flat monitor, which disappears in full screen. Its
+frame preserves the game's aspect ratio. The graphics you turn on under
+**Layers** stay visible in the compact view and during delayed playback.
 
 *Live session in Spectator.* With the browser window picker and a
 supported browser on the LFS PC, you can review up to three
@@ -1911,34 +1896,33 @@ driver's lap from the leader's and shows if the driver is in the pits
 or has finished. **Last lap** compares with the driver's personal best.
 **Best lap** compares with the fastest lap of the session.
 
-Choose a view to match what you are tracking. Changing views keeps
-your selection and the car you follow on the map.
+**Overview** is the same page for everybody. **Race engineer** adds one more
+view, **Engineer**. Changing views keeps your selection and the car you
+follow on the map.
 
 | View | What you can do |
 | --- | --- |
-| **Overview** | Follow the standings, choose up to four drivers and check their summaries. On desktop the map and **Actions** appear alongside. **Race engineer** adds a summary of your car. |
-| **Map** | Enlarge the circuit and [Actions](#reading-actions) panel. On desktop the compact standings remain visible. **Race engineer** offers this view only on narrow screens, because on desktop the other two already show the map. |
-| **Driver tracking** | Only in **Spectator**. Open [one full card](#125-driver-tracking) or compare up to four drivers. On desktop the compact standings remain visible. |
+| **Overview** | Follow the standings, the drivers you mark, the video, the map and **Actions** on a single page. It is the same in both modes. |
 | **Engineer** | Only in **Race engineer**. Follow [your telemetry](#123-observed-driver-panel) in detail, with the cars around you and the drivers you track. On desktop the map and **Actions** are alongside. |
+| **Map** | Only on phones and other narrow screens, which show one thing at a time. It holds the circuit and the [Actions](#reading-actions) panel. |
 
 The four-corner button in the header puts the entire Observer in full
 screen. Press again to exit. This button appears when the browser
 supports full screen for a page. The player's button expands just the video.
 
-In **Overview**, each A, B, C or D selector sits above that driver's
-speed and last lap. The three-lap average appears if space allows.
-For details, open **Driver tracking** in the top navigation. In
-**Race engineer** the cards are in **Engineer**.
-When **Classification** is narrow, use the columns button
-to reveal all timing columns. Scroll sideways with the names in place
-and press the button again for the compact view.
+In **Overview**, the [cards](#125-driver-tracking) of the drivers you mark
+appear below the standings. On desktop, **Enlarge** in the map header gives
+the circuit most of the page and **Back** restores the previous view. When
+**Classification** is narrow, use the columns button to reveal all timing
+columns. Scroll sideways with the names in place and press the button again
+for the compact view.
 
 On a phone, focus on one task per view. Open **Map** for the circuit
 and **Actions**, then return to **Overview** for the standings.
 
 | In the browser | What it shows |
 | --- | --- |
-| Header | Track, session type, leader's lap and progress when the total is known, fastest lap and driver. The track flag shows a clear track, yellow with the cars involved, or chequered once the race is won. |
+| Header | Track, session type, leader's lap and progress when the total is known, fastest lap and driver. The yellow pilot lamp lights up when LFS flags a slow or stopped car, with the names of the drivers involved beside it. The chequered flag appears once the race is won. |
 | **Classification** | In a race, cars are listed by position with the gap to the leader, interval to the car in front, lap times and pit stops. Practice and qualifying list cars by best lap. |
 | **Observed driver** | Position, lap, gap, gear and speed. A speed difference of “−3.2 vs ref.” means the driver was 3.2 km/h slower at the last reading than at the same point on their best lap of the capture. |
 | **Track** | Unnumbered arrows show each car's heading. A **P** marks cars in the pit lane. |
@@ -1964,10 +1948,10 @@ and **Actions**, then return to **Overview** for the standings.
   returns. A small square means heading is unavailable.
 - A purple position marks the fastest race lap, pole or the best practice
   lap, even when the best time is hidden. In a qualifying tie, only the
-  first driver in the standings takes pole. The last lap is purple for
-  the session record, green for a personal best and red for a slower lap.
-  The standings, comparison cards and the **Session info** desktop
-  overlay share these colours.
+  first driver in the standings takes pole. The last lap is purple for the
+  session record, green for a personal best and red for a slower lap. The
+  standings, driver cards and the **Session info** desktop overlay share
+  these colours.
 - A thin line beside the position compares elapsed time up to the latest
   split with the same point on the driver's best completed lap. Green
   means ahead and red means behind. Without a comparable split or when
@@ -1980,25 +1964,23 @@ and **Actions**, then return to **Overview** for the standings.
   number beside the position shows the net change since the start.
   For instance, P5 with `+3` means the driver started eighth. This needs
   a complete starting grid captured before the cars moved.
-- **Classification**, the compact and full A–D cards and the **Engineer**
-  header show the same alerts. You will only see active penalties and
-  a grey cross for retirement. In the standings, the A–D labels and
-  map tracking indicator identify the cars you picked. **Pits** shows
-  the number of stops.
+- **Classification**, the A–D cards and the **Engineer** header show the
+  same alerts. You will only see active penalties and a grey cross for
+  retirement. In the standings, the A–D labels and map tracking indicator
+  identify the cars you picked. **Pits** shows the number of stops.
 - `DT` means a drive-through, `SG` a stop-go, and `+30 s` or `+45 s`
   a time penalty. The label disappears when LFS clears the penalty.
   Studio keeps the order reported by LFS without applying the penalty itself.
 - See [Actions](#reading-actions) for flags, pit entries and exits, repairs,
   incidents and handovers. The car diagram in **Engineer** shows your
   [dashboard lights](#123-observed-driver-panel).
-- The [sector times](#124-comparing-sectors-live) update at each InSim
-  split and at the finish line. Purple marks the session's best sector.
-  Green means a personal best or a faster sector than on the driver's
-  best lap. Red means a slower sector than on that lap. Colours are
-  provisional until the lap ends. Previous sectors stay dim until replaced.
-  Two split lines give three sectors. Without split lines the table
-  omits those columns. On narrow screens open **Driver tracking** or
-  **Engineer** for the cards.
+- The [sector times](#124-comparing-sectors-live) update at each InSim split
+  and at the finish line. Purple marks the session's best sector. Green
+  means a personal best or a faster sector than on the driver's best lap.
+  Red means a slower sector than on that lap. Colours are provisional until
+  the lap ends. Previous sectors stay dim until replaced. Two split lines
+  give three sectors. Without split lines the table omits those columns, as
+  it does on narrow screens. Mark a driver to see their sectors on a card.
 
 #### Finding action in the field
 
@@ -2050,14 +2032,15 @@ Name colours have no effect on map markers.
 
 #### Following a car on the map
 
-To locate a driver, click or tap a standings row, a map arrow, a name
-in **Improving laps** or the letter beside an assigned driver.
-The row is highlighted and a white halo surrounds the driver's arrow.
-This leaves the cards, map tracking and the LFS camera unchanged. Press
-<kbd>Esc</kbd> to clear only the highlight.
+To locate a driver, click or tap their row in the standings, their arrow on
+the map, their card or their name in **Improving laps**. The row is
+highlighted and a white halo surrounds the arrow. If you have zoomed in and
+the car is out of the picture, a mark at the edge of the map shows which way
+it is. Click the same driver again or press <kbd>Esc</kbd> to clear the
+highlight. The cards, map tracking and the LFS camera stay as they were.
 
-Right-click a map arrow or standings row to open the driver's menu.
-On a touchscreen use the driver lists and **Follow on map**.
+Right-click a row in the standings, a map arrow or a card to open the
+driver's menu. On a touchscreen, hold your finger on it.
 
 - Choose **Mark as** and a letter from A to D to assign a
   [card](#125-driver-tracking). If the driver is already assigned,
@@ -2092,17 +2075,15 @@ and the overlay.
 
 ### 12.3. Observed driver panel
 
-In **Race engineer**, the **Observed driver** summary in **Overview**
-shows your main readings. Its only alert is an active penalty. Choose
-**Engineer** for full telemetry, dashboard lights and **Last stop**.
-Once the driver allows pit instructions in Studio, **Next stop** appears
-beside the title of the panel so that you can
-[plan the stop](#next-stop-f12).
+In **Race engineer**, open **Engineer** for the observed driver's telemetry,
+dashboard lights and **Last stop**. Once the driver allows pit instructions
+in Studio, **Next stop** appears beside the title of the panel so that you
+can [plan the stop](#next-stop-f12).
 
 The **Observed driver** panel keeps its readings and automatic sector
-references when you change the comparison cards. A dash means a
-reading is missing. A driver change starts a new pace and tyre history,
-even when two drivers share a car.
+references when you mark other drivers. A dash means a reading is missing. A
+driver change starts a new pace and tyre history, even when two drivers
+share a car.
 
 The speed difference uses the same point on your best lap. Beside the
 speed, the two pilot lamps of the overlay are always on screen. The blue one
@@ -2161,9 +2142,8 @@ LFS flags a slow or stopped car.
   LFS controls when the lights go out. They disappear if data is missing.
   A pit stop, a stopped engine or a lost signal never confirms a
   repair. Observer does not infer damage to other cars.
-- **Driver tracking** shows the drivers you marked as A, B, C or D on
-  [compact cards](#125-driver-tracking) with their position, speed, last
-  lap, three-lap average, personal best and sectors. To mark a driver
+- **Driver tracking** shows the same [cards](#125-driver-tracking) as
+  **Overview** for the drivers you marked as A, B, C or D. To mark a driver
   without leaving **Engineer**, right-click their arrow on the map.
 - **Strategy** uses the fuel pump and the chequered flag of the overlay.
   It shows remaining fuel,
@@ -2175,12 +2155,12 @@ LFS flags a slow or stopped car.
 
 ### 12.4. Comparing sectors live
 
-Under **Performance**, **Sectors (s)** shows the time spent in each
-sector. The standings, driver details and observed driver panel update
-at each split. On a three-sector circuit, the first split updates S1
-while S2 and S3 still show the previous lap's times in dim text. A dash
-(—) means no time is available. Crossing the finish line confirms and
-briefly highlights the final sector as the others dim.
+Under **Performance**, **Sectors (s)** shows the time spent in each sector.
+The standings, driver cards and observed driver panel update at each split.
+On a three-sector circuit, the first split updates S1 while S2 and S3 still
+show the previous lap's times in dim text. A dash (—) means no time is
+available. Crossing the finish line confirms and briefly highlights the
+final sector as the others dim.
 
 In **Race engineer**, each difference appears as soon as both times
 are comparable. The panel subtracts the automatic reference from your
@@ -2207,41 +2187,35 @@ means that the chasing driver is closing on you.
 
 ### 12.5. Driver tracking
 
-Choose one name to see a single card without comparisons. To compare
-drivers, add up to three more in the lists from *Driver A* to *Driver D*
-or use the [right-click menu](#following-a-car-on-the-map). Each driver
-can occupy only one card. To clear it, choose the entry without a driver
-name. **Overview** shows summaries. Open **Driver tracking** for the
-full cards with the same selection.
+Mark up to four drivers to keep an eye on their performance. Right-click a
+row in the standings, a map arrow or a card and choose **Mark as** with a
+letter from A to D. On a touchscreen, hold your finger on it to open the
+same [menu](#following-a-car-on-the-map). Each driver can hold only one
+letter. To release it, choose **Clear** in that menu.
 
-**Driver tracking** is a view of **Spectator**. In **Race engineer** the
-attention is on the observed driver, so the drivers you choose appear in
-**Engineer**, always on compact cards. Choose them from the lists in
-**Overview** or right-click them on the map or in the standings.
+The cards are the same in both modes. They appear below the standings in
+**Overview**, below the picture in **Monitor** and in **Engineer**. Click a
+card to locate its driver in the standings and on the map.
 
-In **Driver tracking**, press a driver's letter to bring their card into
-view and highlight them in the standings and on the map. Selecting a new
-name in a list also brings its card into view. Neither action changes the
-LFS camera or the car the map follows.
+Each card shows the driver's position, name and speed, their lap, the gap to
+the leader, the interval to the car ahead, the last lap, the three-lap
+average, the best lap and every sector. Times and colours match the
+standings. The only alerts are active penalties and a grey cross for
+retirement.
 
-Turn on **Compact view** for each driver's speed, last lap, three-lap
-average, personal best and sectors. Press it again to restore the
-differences and charts. In both views, the only alerts are active
-penalties and a grey cross for retirement.
+In practice and qualifying, the gap is the difference to the best lap of the
+session. In place of the interval, `Δ S1`, `Δ S2` or `Δ S3` compares the lap
+in progress with the driver's own best lap up to that split, if the splits
+of that lap are available.
+
+Speed is in km/h, including in the pits when LFS reports it. A stationary
+car shows `0`. A dash means no recent InSim reading is available.
 
 The cards, white halo and map tracking stay with the car during
 a handover. The name and its colours update for the new driver.
 See [Actions](#reading-actions) for the outgoing and incoming drivers
 and the lap when known.
 A replacement car cannot inherit the selection.
-
-Each card shows speed in km/h, including in the pits when LFS reports
-it. A stationary car shows `0`. A dash means no recent InSim reading
-is available. The full card also shows position, current lap, pit stops,
-last lap, three-lap average and personal best. At each split, `Δ S1`,
-`Δ S2` or `Δ S3` shows the cumulative difference up to that point
-against the driver's best lap if its splits are available. At the
-finish the comparison returns to full laps.
 
 **3-lap avg.** includes laps recorded before you opened the page.
 For the observed driver it matches the [driver panel](#123-observed-driver-panel).
@@ -2250,33 +2224,9 @@ or after a break in the sequence sets the starting point. The same
 driver must then complete three consecutive timed laps without a pit
 visit. A dash (—) appears until the average is reliable.
 
-In a race each card shows the gaps to the drivers immediately ahead
-of and behind the driver on that card. Once both cars have crossed two timing points, the
-graph shows up to eight gaps to the car ahead at shared splits or
-finish crossings. A falling line means the selected driver is catching
-up. The graph starts again after a change of rival, a pit visit or a
-break in timing.
-
-#### Reading the differences
-
-Each card compares its driver with every other selected driver.
-With all four selected, A shows `Δ B`, `Δ C` and `Δ D`. Each difference
-is the card's value minus the other driver's. If A is 0.230 s faster
-than B in S2, card A shows `−0.230` under `Δ B` (A − B) and
-card B shows `+0.230` under `Δ A` (B − A). Speed differences use live
-readings even when the cars are on different parts of the circuit.
-
 In **Race engineer**, a green dot marks the observed driver in the
-standings. The compact cards show no differences. To compare the
-observed driver with the cars ahead and behind, use the
+standings. To compare them with the cars ahead and behind, use the
 [automatic references](#124-comparing-sectors-live).
-
-The race gap uses the last timing point both drivers crossed on the
-same lap. Each pair keeps its latest comparable sector. If A crosses S1
-before B, the previous lap's S1 stays dimmed until B crosses. Race
-sectors require matching lap numbers. In practice and qualifying, both
-times must come from the current laps or both from the previous laps.
-A dash means there is no comparable time.
 
 [Back to contents](#contents)
 

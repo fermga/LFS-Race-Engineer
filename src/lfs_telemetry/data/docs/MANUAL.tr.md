@@ -1297,12 +1297,12 @@ tekrar oynattığınızı kontrol edin. Serbest görünümden çıkın (Shift+U)
 içi iletişim kutularını kapatın, seansı devam ettirin ve InSim’in pilotları
 onaylamasını bekleyin.
 
-[Gözlemci sayfasında](#121-sayfayı-açma) karşılaştırma kartları ve
+[Gözlemci sayfasında](#121-sayfayı-açma) pilot kartları ve
 **Haritada takip et** seçeneği, **LFS kamerası** panelinden bağımsız çalışır.
 Aynı pilotu veya farklı pilotları seçebilirsiniz. LFS kamerasının kontrolünü
 paylaşmak için [yerel ağ operatör bağlantısını](#kamera-kontrolünü-paylaşma)
-kullanın veya Studio’da [konuğa kamera izni](#sayfayı-internet-üzerinden-paylaşma)
-verin.
+kullanın veya Studio’da
+[konuğa kamera izni](#sayfayı-internet-üzerinden-paylaşma) verin.
 
 [Bölümlere dön](#bölümler)
 
@@ -1437,10 +1437,10 @@ başlatmaz. İşlem bittiğinde başlatma düğmesine yeniden tıklayın.
    işaretleyin veya **Seyirci** seçeneğine tıklayın. Siz sürüyor olsanız bile
    sayfa yalnızca herkese açık verilerle başlar. Seyirci daveti yalnızca herkese
    açık zamanlama verilerini paylaşır.
-3. Sayfa **Kullanılabilir** durumundayken **Tarayıcıda aç** düğmesine tıklayın.
-   Sıralamayı, haritayı, ara zamanları ve **Eylemler** günlüğünü takip
-   edebilirsiniz. Listeleri kullanarak
-   [tek bir pilotu takip edin veya birkaçını karşılaştırın](#125-pilot-takibi).
+3. Sayfa **Kullanılabilir** durumundayken **Tarayıcıda aç** düğmesine
+   tıklayın. Sıralamayı, haritayı, ara zamanları ve **Eylemler** günlüğünü
+   takip edebilirsiniz. Bir pilotu [kartında takip etmek](#125-pilot-takibi)
+   için pilota sağ tıklayın.
 
 Studio, varsa canlı bir InSim kaydının herkese açık verilerini kullanır. Yoksa
 CSV kaydetmeden doğrudan InSim üzerinden bağlanır. LFS kamerasının gösterdiği
@@ -1583,10 +1583,11 @@ durdurmak için **Gözlemci sayfasını etkinleştir** kutusunun işaretini kald
 
 #### Sayfayı internet üzerinden paylaşma
 
-**Seyirci** veya **Yarış mühendisi** modunda tek bir özel bağlantıyı aynı anda
-en fazla iki tarayıcıda kullanın. Her tarayıcı ev sahibinin onayını gerektirir
-ve salt okunur başlar. Her izleyici, LFS kamerasından bağımsız olarak en fazla
-dört pilotu karşılaştırabilir ve haritada bir aracı takip edebilir.
+**Seyirci** veya **Yarış mühendisi** modunda tek bir özel bağlantıyı aynı
+anda en fazla iki tarayıcıda kullanın. Her tarayıcı ev sahibinin onayını
+gerektirir ve salt okunur başlar. Her izleyici, LFS kamerasından bağımsız
+olarak en fazla dört pilotu işaretleyebilir ve haritada bir aracı takip
+edebilir.
 
 1. Windows yüklü oyun bilgisayarında **Gözlemci** sekmesini açın ve
    **Gözlemci sayfasını etkinleştir** kutusunu işaretleyin.
@@ -1634,12 +1635,11 @@ dört pilotu karşılaştırabilir ve haritada bir aracı takip edebilir.
    kabul eder. Sayfayı erken açtıysanız yenileyin. İkisi aynı IP adresini
    paylaşsa bile 6. ve 7. adımları ikinci tarayıcının kendi koduyla tekrarlayın.
    Studio, **Cihaz 1** ve **Cihaz 2** öğelerini onay sırasına göre listeler.
-9. Videoyu eklediyseniz her izleyici **Genel bakış** sekmesinde **Canlı izle**
-   düğmesine basabilir. Seyirci oynatıcısı gizliyse sayfa başlığındaki monitör
-   düğmesini kullanın. Studio, ilk izleyici bağlandığında oyun penceresini
-   yakalamaya başlar. Oynatıcı sesi kapalı olarak başlar. Oyun sesi varsa
-   **Sesi aç** düğmesine tıklayın. Uzaktan video yalnızca canlıdır; duraklatma
-   veya geri sarma yoktur.
+9. Videoyu eklediyseniz her izleyici **Genel bakış** sekmesinde
+   **Canlı izle** düğmesine basabilir. Studio, ilk izleyici bağlandığında
+   oyun penceresini yakalamaya başlar. Oynatıcı sesi kapalı olarak başlar.
+   Oyun sesi varsa **Sesi aç** düğmesine tıklayın. Uzaktan video yalnızca
+   canlıdır; duraklatma veya geri sarma yoktur.
 
 İnternet üzerinden paylaşımda her iki mod da 30 fps hızında en fazla 1920 × 1080
 çözünürlüğü hedefler. Studio pencerenin en-boy oranını korur ve daha küçük
@@ -1708,13 +1708,14 @@ test amaçlıdır ve kullanılabilirlik garantisi sunmaz. Yalnızca bu hizmet
 İki izleyici tek bir Windows pencere yakalamasını paylaşır. Oyun bilgisayarı,
 bağlı her izleyici için ayrı bir WebRTC yayını kodlayıp gönderir; bu nedenle
 ikisine de yetecek yükleme kapasitesi bırakın. Video ve isteğe bağlı ses
-doğrudan her izleyiciye gider. Tünelden geçmezler. Cloudflare’in STUN sunucusu
-her cihazın kendi genel adresini bulmasına yardımcı olur. Ev sahibi ve her
-izleyici birbirinin genel IP adresini görebilir. Medya aktarma sunucusu yoktur.
-Her izleyicinin genel IPv4 adresi, sayfayı açarken kullanılan adresle aynı
-olmalıdır. IPv6, VPN, kısıtlayıcı NAT veya engellenmiş UDP videoyu
-engelleyebilir. Yalnızca video başarısız olursa zamanlama, harita, pilot
-karşılaştırmaları ve paylaşılan telemetri çalışmaya devam eder.
+doğrudan her izleyiciye gider. Tünelden geçmezler. Cloudflare’in STUN
+sunucusu her cihazın kendi genel adresini bulmasına yardımcı olur. Ev sahibi
+ve her izleyici birbirinin genel IP adresini görebilir. Medya aktarma
+sunucusu yoktur. Her izleyicinin genel IPv4 adresi, sayfayı açarken
+kullanılan adresle aynı olmalıdır. IPv6, VPN, kısıtlayıcı NAT veya
+engellenmiş UDP videoyu engelleyebilir. Yalnızca video başarısız olursa
+zamanlama, harita, pilot kartları ve paylaşılan telemetri çalışmaya devam
+eder.
 
 #### Kamera kontrolünü paylaşma
 
@@ -1790,11 +1791,10 @@ adımları izleyin.
 3. WebRTC destekleyen tek bir tarayıcı seçin. Bu bilgisayarda `127.0.0.1`
    adresini kullanmak için **Tarayıcıda aç** düğmesine tıklayın. Başka bir
    cihazda, Studio’nun gösterdiği normal ağ adresini açın.
-4. Oynatıcıyı **Genel bakış** görünümünde bulun. Seyirci videosunu
-   gizlediyseniz sayfa başlığındaki monitör düğmesini kullanın. Kodu girin
-   ve **Bağlan** düğmesine dokunun. Bağlanmak için beş dakikanız var. Bu
-   süre sınırı yalnızca katılmak için geçerlidir. Oynatıcı, sesi kapalı
-   olarak başlar. Oyunu duymak isterseniz **Sesi aç** düğmesine dokunun.
+4. Oynatıcıyı **Genel bakış** görünümünde bulun. Kodu girin ve **Bağlan**
+   düğmesine dokunun. Bağlanmak için beş dakikanız var. Bu süre sınırı
+   yalnızca katılmak için geçerlidir. Oynatıcı, sesi kapalı olarak başlar.
+   Oyunu duymak isterseniz **Sesi aç** düğmesine dokunun.
 
 Aynı izleyici sekmesi 15 saniye içinde yeniden yüklenirse Gözlemci, Studio’ya
 yeniden bağlanmayı dener. Kısa bir duraksama olabilir. Oynatıcı yine sesi
@@ -1894,24 +1894,18 @@ yayını sınırlayabilir. Oyun penceresi Full HD olsa bile daha düşük bir
 çözünürlük veya kare hızı mümkündür.
 
 **Yarış mühendisi** modunda oynatıcı her görünümde kullanılabilir.
-[Pilot panelinin](#123-gözlemlenen-pilot-paneli) yanında büyük bir canlı görüntü
-için **Mühendis** görünümünü açın. Pilotun LFS penceresini eklenmiş
-katmanlar, filtreler veya kamera kontrolleri olmadan görürsünüz. Bir kart
-veya harita için pilot seçmek görüntüyü değiştirmez. Her görünümden doğrudan
+[Pilot panelinin](#123-gözlemlenen-pilot-paneli) yanında büyük bir canlı
+görüntü için **Mühendis** görünümünü açın. Pilotun LFS penceresini eklenmiş
+katmanlar veya kamera kontrolleri olmadan görürsünüz. Bir kart veya harita
+için pilot seçmek görüntüyü değiştirmez. Her görünümden doğrudan
 **Tam ekran** moduna geçebilirsiniz.
 
-**Seyirci** modunda videoyu herhangi bir zamanlama görünümünde başlatıp
-izleyebilirsiniz. **Diğer sekmelerde video** seçeneği varsayılan olarak
-açıktır. Kompakt oynatıcıdaki **Büyüt** düğmesine tıklayarak **Monitör**
-görünümünü, kullanabildiğiniz katmanlar ve oynatma kontrolleriyle birlikte
-açın. Aynı yayında kalarak önceki görünümünüze dönmek için **Geri**
-düğmesine tıklayın. Büyütülmüş oynatıcı aynı kamera ve tekrar izinlerini
-kullanır.
-
-Zamanlamaya yer açmak için **Diğer sekmelerde video** kutusunun işaretini
-kaldırın. Yayın devam eder. Büyütülmüş oynatıcıyı açmak için sayfa
-başlığındaki monitör düğmesini kullanın; kompakt oynatıcıyı oradan yeniden
-açabilirsiniz.
+**Seyirci** modunda videoyu **Genel bakış** görünümünde başlatıp izleyin.
+Kompakt oynatıcıdaki **Büyüt** düğmesine tıklayarak **Monitör** görünümünü,
+kullanabildiğiniz katmanlar ve oynatma kontrolleriyle birlikte açın.
+İşaretlediğiniz pilotlar görüntünün altında kalır. Aynı yayında kalarak
+önceki görünümünüze dönmek için **Geri** düğmesine tıklayın. Büyütülmüş
+oynatıcı aynı kamera ve tekrar izinlerini kullanır.
 
 Oynatıcıda **Tam ekran** düğmesine tıklayın veya görüntüye çift tıklayın.
 Tarayıcı kendi tam ekran modunu kullanamıyorsa oynatıcı tarayıcı penceresini
@@ -1968,16 +1962,9 @@ Yüzen kamera panelini de açtıysanız, kontrolü verdikten sonra Studio’da
 **Yüzen kontrolleri gizle** kutusunu işaretleyebilirsiniz. Erişimi iptal
 ettiğinizde panel önceki görünürlük durumuna döner.
 
-**Monitör** → **Katmanlar** → **Stil** bölümünde **Modern** (varsayılan),
-**Nostaljik** veya **1990’lar** stilini seçin. Her iki retro stil de
-grafikleri değiştirir ve **Video renk tonu** ile **Dönem monitörü**
-seçeneklerini birbirinden bağımsız olarak kapatmanıza olanak tanır. Her
-görüntü bir monitörün içinde yer alır. **Modern** stili, tam ekranda
-kaybolan düz bir ekran kullanır. **Dönem monitörü** açıkken **1990’lar**
-stili bir stüdyo monitörü, **Nostaljik** stili ise ahşap bir televizyon
-gösterir. Çerçeve, oyunun en boy oranını korur. İsteğe bağlı grafikler
-kompakt görünümde ve gecikmeli oynatma sırasında da görünür kalır. Stiller,
-yakalama çözünürlüğünü ve LFS’deki görüntüyü değiştirmez.
+Görüntü, tam ekranda kaybolan düz bir monitörün içinde yer alır. Çerçeve,
+oyunun en boy oranını korur. **Katmanlar** bölümünde açtığınız grafikler
+kompakt görünümde ve gecikmeli oynatma sırasında da görünür kalır.
 
 *Seyirci modunda canlı seans.* Tarayıcının pencere seçicisini LFS’nin
 çalıştığı bilgisayarda desteklenen bir tarayıcıyla kullanırsanız, bellekte
@@ -2036,28 +2023,28 @@ gösterir; pilot pitteyse veya yarışı bitirdiyse bunu da belirtir.
 **Son tur** değeri, pilotun kişisel en iyisiyle karşılaştırılır.
 **En iyi tur** değeri ise seansın en hızlı turuyla karşılaştırılır.
 
-Takip ettiğiniz şeye uygun görünümü seçin. Görünüm değiştirdiğinizde seçiminiz
-ve haritada takip ettiğiniz araç korunur.
+**Genel bakış** herkes için aynı sayfadır. **Yarış mühendisi** modu buna bir
+görünüm daha ekler: **Mühendis**. Görünüm değiştirdiğinizde seçiminiz ve
+haritada takip ettiğiniz araç korunur.
 
 | Görünüm | Yapabilecekleriniz |
 | --- | --- |
-| **Genel bakış** | Sıralamayı takip edin, en fazla dört pilot seçin ve özetlerine bakın. Masaüstünde harita ve **Eylemler** paneli yan tarafta görünür. **Yarış mühendisi** modu, aracınızın bir özetini ekler. |
-| **Harita** | Pisti ve [Eylemler](#olay-günlüğünü-okuma) panelini büyütün. Masaüstünde kompakt sıralama görünür kalır. **Yarış mühendisi** modunda bu görünüm yalnızca dar ekranlarda vardır, çünkü masaüstünde diğer iki görünüm haritayı zaten gösterir. |
-| **Pilot takibi** | Yalnızca **Seyirci** modunda. [Tek bir tam kart](#125-pilot-takibi) açın veya en fazla dört pilotu karşılaştırın. Masaüstünde kompakt sıralama görünür kalır. |
+| **Genel bakış** | Sıralamayı, işaretlediğiniz pilotları, videoyu, haritayı ve **Eylemler** panelini tek bir sayfada takip edin. İki modda da aynıdır. |
 | **Mühendis** | Yalnızca **Yarış mühendisi** modunda. [Telemetrinizi](#123-gözlemlenen-pilot-paneli), çevrenizdeki araçları ve takip ettiğiniz pilotları ayrıntılı olarak izleyin. Masaüstünde harita ve **Eylemler** paneli yan tarafta yer alır. |
+| **Harita** | Yalnızca telefonlarda ve aynı anda tek bir şey gösteren diğer dar ekranlarda. Pisti ve [Eylemler](#olay-günlüğünü-okuma) panelini bir araya getirir. |
 
 Sayfa başlığındaki dört köşe simgeli düğme, Gözlemci’nin tamamını tam ekrana
 alır. Çıkmak için düğmeye yeniden basın. Bu düğme, tarayıcı bir sayfanın tam
 ekran olmasını destekliyorsa görünür. Oynatıcının düğmesi ise yalnızca videoyu
 büyütür.
 
-**Genel bakış** görünümünde her A, B, C veya D seçicisi, o pilotun hızının ve
-son turunun üzerinde yer alır. Yer varsa üç turluk ortalama da görünür.
-Ayrıntılar için üst gezinme çubuğundan **Pilot takibi** görünümünü açın.
-**Yarış mühendisi** modunda bu kartlar **Mühendis** görünümündedir.
-**Sıralama** paneli dar olduğunda, tüm zamanlama sütunlarını göstermek için
-sütunlar düğmesini kullanın. Adlar yerinde kalırken yana doğru kaydırın;
-kompakt görünüme dönmek için düğmeye yeniden basın.
+**Genel bakış** görünümünde, işaretlediğiniz pilotların
+[kartları](#125-pilot-takibi) sıralamanın altında yer alır. Masaüstünde
+harita başlığındaki **Büyüt** düğmesi sayfanın büyük bölümünü piste ayırır,
+**Geri** düğmesi önceki görünüme döndürür. **Sıralama** paneli dar olduğunda,
+tüm zamanlama sütunlarını göstermek için sütunlar düğmesini kullanın. Adlar
+yerinde kalırken yana doğru kaydırın; kompakt görünüme dönmek için düğmeye
+yeniden basın.
 
 Telefonda her görünümde tek bir işe odaklanın. Pist ve **Eylemler** paneli
 için **Harita** görünümünü açın, ardından sıralama için **Genel bakış**
@@ -2065,7 +2052,7 @@ görünümüne dönün.
 
 | Tarayıcıda | Gösterdiği bilgiler |
 | --- | --- |
-| Sayfa başlığı | Pist, seans türü, liderin turu, toplam biliniyorsa ilerleme, en hızlı tur ve bu turu atan pilot. Pist bayrağı; pistin temiz olduğunu, ilgili araçlarla birlikte sarı bayrağı veya yarış kazanıldığında damalı bayrağı gösterir. |
+| Sayfa başlığı | Pist, seans türü, liderin turu, toplam biliniyorsa ilerleme, en hızlı tur ve bu turu atan pilot. LFS yavaş veya duran bir araç için uyarı verdiğinde sarı ikaz lambası yanar ve yanında ilgili pilotların adları görünür. Yarış kazanıldığında damalı bayrak belirir. |
 | **Sıralama** | Yarışta araçlar; liderle fark, öndeki araçla aralık, tur zamanları ve pit stoplarla birlikte sıraya göre listelenir. Antrenman ve sıralama turlarında araçlar en iyi tura göre listelenir. |
 | **Gözlemlenen pilot** | Sıra, tur, fark, vites ve hız. “referansa göre −3,2” şeklindeki bir hız farkı, pilotun son okumada, kayıttaki en iyi turunun aynı noktasına göre 3,2 km/h daha yavaş olduğu anlamına gelir. |
 | **Pist** | Numarasız oklar her aracın baktığı yönü gösterir. **P** harfi pit yolundaki araçları belirtir. |
@@ -2091,11 +2078,11 @@ görünümüne dönün.
   girişinden pit çıkışına kadar aracın yanında görünür. Araç doğrudan garaja
   geçerse geri dönene kadar haritadan kaldırılır. Küçük bir kare, yön
   bilgisinin olmadığı anlamına gelir.
-- Mor bir sıra numarası, en iyi zaman gizli olsa bile yarışın en hızlı turunu,
-  pole pozisyonunu veya antrenmanın en iyi turunu belirtir. Sıralama
+- Mor bir sıra numarası, en iyi zaman gizli olsa bile yarışın en hızlı
+  turunu, pole pozisyonunu veya antrenmanın en iyi turunu belirtir. Sıralama
   turlarında eşitlik olursa pole pozisyonunu yalnızca sıralamadaki ilk pilot
   alır. Son tur; seans rekoruysa mor, kişisel en iyiyse yeşil, daha yavaş bir
-  tursa kırmızıdır. Sıralama, karşılaştırma kartları ve masaüstündeki
+  tursa kırmızıdır. Sıralama, pilot kartları ve masaüstündeki
   **Seans bilgisi** overlay katmanı aynı renkleri kullanır.
 - Sıra numarasının yanındaki ince çizgi, son ara zamana kadar geçen süreyi
   pilotun tamamladığı en iyi turdaki aynı noktayla karşılaştırır. Yeşil,
@@ -2110,11 +2097,10 @@ görünümüne dönün.
   değişimi gösterir. Örneğin P5’in yanındaki `+3`, pilotun yarışa sekizinci
   sırada başladığı anlamına gelir. Bunun için araçlar hareket etmeden önce
   eksiksiz bir kalkış sıralamasının kaydedilmiş olması gerekir.
-- **Sıralama** paneli, kompakt ve tam A–D kartları ile **Mühendis** başlığı
-  aynı uyarıları gösterir. Yalnızca etkin cezaları ve yarış dışı kalmayı
-  belirten gri bir çarpıyı görürsünüz. Sıralamada A–D etiketleri ve harita
-  takip göstergesi, seçtiğiniz araçları belirtir. **Pit** sütunu pit stop
-  sayısını gösterir.
+- **Sıralama** paneli, A–D kartları ve **Mühendis** başlığı aynı uyarıları
+  gösterir. Yalnızca etkin cezaları ve yarış dışı kalmayı belirten gri bir
+  çarpıyı görürsünüz. Sıralamada A–D etiketleri ve harita takip göstergesi,
+  seçtiğiniz araçları belirtir. **Pit** sütunu pit stop sayısını gösterir.
 - `DT` pit geçiş cezası, `SG` dur-kalk cezası, `+30 s` veya `+45 s` ise zaman
   cezası anlamına gelir. LFS cezayı kaldırdığında etiket kaybolur. Studio,
   cezayı kendisi uygulamadan LFS’nin bildirdiği sıralamayı korur.
@@ -2122,14 +2108,15 @@ görünümüne dönün.
   değişimleri için [Eylemler](#olay-günlüğünü-okuma) paneline bakın.
   **Mühendis** görünümündeki araç şeması
   [gösterge paneli ışıklarınızı](#123-gözlemlenen-pilot-paneli) gösterir.
-- [Sektör zamanları](#124-sektörleri-canlı-karşılaştırma) her InSim ara zamanında ve
-  bitiş çizgisinde güncellenir. Mor, seansın en iyi sektörünü belirtir. Yeşil,
-  kişisel en iyi sektör veya pilotun en iyi turundakinden daha hızlı bir
-  sektör anlamına gelir. Kırmızı, o turdakinden daha yavaş bir sektör
-  anlamına gelir. Renkler tur bitene kadar geçicidir. Önceki sektörler,
-  yenileriyle değiştirilene kadar soluk kalır. İki ara zaman çizgisi üç sektör
-  oluşturur. Ara zaman çizgisi yoksa tabloda bu sütunlar yer almaz. Dar
-  ekranlarda kartlar için **Pilot takibi** veya **Mühendis** görünümünü açın.
+- [Sektör zamanları](#124-sektörleri-canlı-karşılaştırma) her InSim ara
+  zamanında ve bitiş çizgisinde güncellenir. Mor, seansın en iyi sektörünü
+  belirtir. Yeşil, kişisel en iyi sektör veya pilotun en iyi turundakinden
+  daha hızlı bir sektör anlamına gelir. Kırmızı, o turdakinden daha yavaş bir
+  sektör anlamına gelir. Renkler tur bitene kadar geçicidir. Önceki
+  sektörler, yenileriyle değiştirilene kadar soluk kalır. İki ara zaman
+  çizgisi üç sektör oluşturur. Ara zaman çizgisi yoksa, dar ekranlarda olduğu
+  gibi, tabloda bu sütunlar yer almaz. Bir pilotun sektörlerini kartında
+  görmek için pilotu işaretleyin.
 
 #### Pistteki aksiyonu bulma
 
@@ -2187,15 +2174,16 @@ renklerinin harita işaretçileri üzerinde bir etkisi yoktur.
 
 #### Haritada bir aracı takip etme
 
-Bir pilotu bulmak için sıralamadaki bir satıra, haritadaki bir oka,
-**İyileşen turlar** şeridindeki bir ada veya atanmış bir pilotun yanındaki
-harfe tıklayın ya da dokunun. Satır vurgulanır ve pilotun okunu beyaz bir hale
-çevreler. Bu işlem kartları, harita takibini ve LFS kamerasını değiştirmez.
-Yalnızca vurguyu kaldırmak için <kbd>Esc</kbd> tuşuna basın.
+Bir pilotu bulmak için sıralamadaki satırına, haritadaki okuna, kartına veya
+**İyileşen turlar** şeridindeki adına tıklayın ya da dokunun. Satır
+vurgulanır ve pilotun okunu beyaz bir hale çevreler. Haritayı
+yakınlaştırdıysanız ve araç görüntünün dışındaysa haritanın kenarındaki bir
+işaret yönünü gösterir. Vurguyu kaldırmak için aynı pilota yeniden tıklayın
+veya <kbd>Esc</kbd> tuşuna basın. Kartlar, harita takibi ve LFS kamerası
+değişmez.
 
-Pilot menüsünü açmak için haritadaki bir oka veya sıralamadaki bir satıra sağ
-tıklayın. Dokunmatik ekranda pilot listelerini ve **Haritada takip et**
-seçeneğini kullanın.
+Pilot menüsünü açmak için sıralamadaki bir satıra, haritadaki bir oka veya
+bir karta sağ tıklayın. Dokunmatik ekranda parmağınızı üzerinde basılı tutun.
 
 - Bir [kart](#125-pilot-takibi) atamak için A ile D arasındaki bir harfle
   birlikte **olarak işaretle** komutunu seçin. Pilot zaten atanmışsa menü, o
@@ -2236,17 +2224,16 @@ overlay’den bağımsız olarak kontrol eder.
 
 ### 12.3. Gözlemlenen pilot paneli
 
-**Yarış mühendisi** modunda, **Genel bakış** görünümündeki
-**Gözlemlenen pilot** özeti başlıca değerlerinizi gösterir. Buradaki tek uyarı
-etkin cezadır. Tam telemetri, gösterge paneli ışıkları ve **Son pit stop**
-bölümü için **Mühendis** görünümünü seçin. Pilot, Studio’da pit talimatlarına
-izin verdiğinde panel başlığının yanında **Sonraki pit stop** kısayolu belirir.
-Bu kısayolla [pit stopu planlayabilirsiniz](#sonraki-pit-stop-f12).
+**Yarış mühendisi** modunda, gözlemlenen pilotun telemetrisi, gösterge paneli
+ışıkları ve **Son pit stop** bölümü için **Mühendis** görünümünü açın. Pilot,
+Studio’da pit talimatlarına izin verdiğinde panel başlığının yanında
+**Sonraki pit stop** kısayolu belirir. Bu kısayolla
+[pit stopu planlayabilirsiniz](#sonraki-pit-stop-f12).
 
-**Gözlemlenen pilot** paneli, karşılaştırma kartlarını değiştirdiğinizde
-değerlerini ve otomatik sektör referanslarını korur. Tire, bir değerin eksik
-olduğu anlamına gelir. Pilot değişimi, iki pilot aynı aracı paylaşsa bile yeni
-bir tempo ve lastik geçmişi başlatır.
+**Gözlemlenen pilot** paneli, başka pilotları işaretlediğinizde değerlerini
+ve otomatik sektör referanslarını korur. Tire, bir değerin eksik olduğu
+anlamına gelir. Pilot değişimi, iki pilot aynı aracı paylaşsa bile yeni bir
+tempo ve lastik geçmişi başlatır.
 
 Hız farkı, en iyi turunuzdaki aynı noktaya göre hesaplanır. Overlay’in iki
 ikaz lambası hızın yanında her zaman görünür. Mavi lamba, gözlemlenen pilota
@@ -2310,11 +2297,10 @@ için uyarı verdiğinde yanar.
   Işıkların ne zaman söneceğini LFS belirler. Veri eksikse ışıklar kaybolur.
   Pit stop, durmuş bir motor veya kesilen sinyal asla bir onarımı doğrulamaz.
   Gözlemci, diğer araçlardaki hasar hakkında çıkarım yapmaz.
-- **Pilot takibi** bölümü, A, B, C veya D olarak işaretlediğiniz pilotları
-  [kompakt kartlarda](#125-pilot-takibi) gösterir. Her kartta sıra, hız, son
-  tur, üç turluk ortalama, kişisel en iyi ve sektörler yer alır. **Mühendis**
-  görünümünden çıkmadan bir pilotu işaretlemek için haritadaki okuna sağ
-  tıklayın.
+- **Pilot takibi** bölümü, A, B, C veya D olarak işaretlediğiniz pilotlar
+  için **Genel bakış** görünümündeki [kartların](#125-pilot-takibi) aynısını
+  gösterir. **Mühendis** görünümünden çıkmadan bir pilotu işaretlemek için
+  haritadaki okuna sağ tıklayın.
 - **Strateji** bölümü, overlay’in yakıt pompası ve damalı bayrak simgelerini
   kullanır. Kalan yakıtı,
   [ortalama tüketimi ve menzili](#106-bitişteki-yakıtı-tahmin-etme) gösterir.
@@ -2326,13 +2312,12 @@ için uyarı verdiğinde yanar.
 
 ### 12.4. Sektörleri canlı karşılaştırma
 
-**Performans** başlığı altındaki **Sektörler (s)** bölümü, her sektörde
-geçen süreyi gösterir. Sıralama, pilot ayrıntıları ve gözlemlenen pilot paneli
-her ara zamanda güncellenir. Üç sektörlü bir pistte ilk ara zaman S1’i
-güncellerken S2 ve S3, önceki turun zamanlarını soluk metinle göstermeyi
-sürdürür. Tire (—), zamanın olmadığı anlamına gelir. Bitiş çizgisinden
-geçildiğinde son sektör doğrulanır ve kısa süreliğine vurgulanır; diğerleri
-ise soluklaşır.
+**Performans** başlığı altındaki **Sektörler (s)** bölümü, her sektörde geçen
+süreyi gösterir. Sıralama, pilot kartları ve gözlemlenen pilot paneli her ara
+zamanda güncellenir. Üç sektörlü bir pistte ilk ara zaman S1’i güncellerken
+S2 ve S3, önceki turun zamanlarını soluk metinle göstermeyi sürdürür. Tire
+(—), zamanın olmadığı anlamına gelir. Bitiş çizgisinden geçildiğinde son
+sektör doğrulanır ve kısa süreliğine vurgulanır; diğerleri ise soluklaşır.
 
 **Yarış mühendisi** modunda her fark, iki zaman karşılaştırılabilir olur olmaz
 görünür. Panel, otomatik referansı sektör zamanınızdan çıkarır. Yeşil negatif
@@ -2359,42 +2344,37 @@ takip eden pilotun size yaklaştığını gösterir.
 
 ### 12.5. Pilot takibi
 
-Karşılaştırma içermeyen tek bir kart görmek için bir ad seçin. Pilotları
-karşılaştırmak için *Pilot A* ile *Pilot D* arasındaki listelerden en fazla üç
-pilot daha ekleyin veya [sağ tıklama menüsünü](#haritada-bir-aracı-takip-etme)
-kullanın. Her pilot yalnızca bir kartta yer alabilir. Kartı boşaltmak için
-pilot adı içermeyen girişi seçin. **Genel bakış** görünümü özetleri gösterir.
-Aynı seçimle tam kartları görmek için **Pilot takibi** görünümünü açın.
+Performanslarını yakından izlemek için en fazla dört pilotu işaretleyin.
+Sıralamadaki bir satıra, haritadaki bir oka veya bir karta sağ tıklayın ve A
+ile D arasındaki bir harfle birlikte **olarak işaretle** komutunu seçin.
+Dokunmatik ekranda aynı [menüyü](#haritada-bir-aracı-takip-etme) açmak için
+parmağınızı üzerinde basılı tutun. Her pilotun yalnızca bir harfi olabilir.
+Harfi kaldırmak için aynı menüden **işaretini kaldır** komutunu seçin.
 
-**Pilot takibi**, **Seyirci** modunun bir görünümüdür. **Yarış mühendisi**
-modunda dikkat gözlemlenen pilottadır. Bu nedenle seçtiğiniz pilotlar
-**Mühendis** görünümünde, her zaman kompakt kartlarda yer alır. Pilotları
-**Genel bakış** görünümündeki listelerden seçin veya haritada ya da sıralamada
-sağ tıklayın.
+Kartlar iki modda da aynıdır. **Genel bakış** görünümünde sıralamanın
+altında, **Monitör** görünümünde görüntünün altında ve **Mühendis**
+görünümünde yer alır. Bir kartın pilotunu sıralamada ve haritada bulmak için
+karta tıklayın.
 
-**Pilot takibi** görünümünde bir pilotun kartını görünür alana getirmek ve o
-pilotu sıralamada ve haritada vurgulamak için harfine basın. Bir listeden yeni
-bir ad seçmek de o adın kartını görünür alana getirir. Bu işlemlerin hiçbiri
-LFS kamerasını veya haritanın takip ettiği aracı değiştirmez.
+Her kart pilotun sırasını, adını ve hızını, bulunduğu turu, liderle
+arasındaki farkı, öndeki araçla aralığını, son turunu, üç turluk
+ortalamasını, en iyi turunu ve tüm sektörlerini gösterir. Zamanlar ve renkler
+sıralamadakilerle aynıdır. Uyarılar yalnızca etkin cezalar ve yarış dışı
+kalmayı belirten gri çarpıdır.
 
-Her pilotun hızını, son turunu, üç turluk ortalamasını, kişisel en iyisini ve
-sektörlerini görmek için **Kompakt görünüm** seçeneğini açın. Farkları ve
-grafikleri geri getirmek için yeniden basın. Her iki görünümde de uyarılar
-yalnızca etkin cezalar ve yarış dışı kalmayı belirten gri çarpıdır.
+Antrenman ve sıralama turlarında fark, seansın en iyi turuna göre hesaplanır.
+Aralık yerine `Δ S1`, `Δ S2` veya `Δ S3`, o turun ara zamanları mevcutsa
+devam eden turu bu noktaya kadar pilotun kendi en iyi turuyla karşılaştırır.
+
+Hız km/h cinsinden gösterilir; LFS bildirdiğinde pitteki hız da buna
+dahildir. Duran bir araç `0` gösterir. Tire, yakın zamanda alınmış bir InSim
+okuması olmadığı anlamına gelir.
 
 Kartlar, beyaz hale ve harita takibi, pilot değişimi sırasında araçta kalır.
 Ad ve renkleri yeni pilota göre güncellenir.
 Aracı bırakan ve devralan pilotlar ile biliniyorsa tur için
 [Eylemler](#olay-günlüğünü-okuma) paneline bakın.
 Aracın yerine gelen başka bir araç, seçimi devralamaz.
-
-Her kart hızı km/h cinsinden gösterir; LFS bildirdiğinde pitteki hız da buna
-dahildir. Duran bir araç `0` gösterir. Tire, yakın zamanda alınmış bir InSim
-okuması olmadığı anlamına gelir. Tam kart ayrıca sırayı, mevcut turu, pit
-stopları, son turu, üç turluk ortalamayı ve kişisel en iyiyi gösterir. Her ara
-zamanda `Δ S1`, `Δ S2` veya `Δ S3`, ara zamanları mevcutsa pilotun en iyi
-turuna göre o noktaya kadarki kümülatif farkı gösterir. Bitiş çizgisinde
-karşılaştırma yeniden tam turlara döner.
 
 **3 tur ort.** değeri, siz sayfayı açmadan önce kaydedilen turları da kapsar.
 Gözlemlenen pilot için [pilot panelindeki](#123-gözlemlenen-pilot-paneli) değerle
@@ -2403,34 +2383,9 @@ kesintiye uğradıktan sonraki ilk bitiş çizgisi geçişi belirler. Ardından 
 pilotun pite girmeden art arda üç zamanlı tur tamamlaması gerekir. Ortalama
 güvenilir hale gelene kadar tire (—) görünür.
 
-Yarışta her kart, o karttaki pilotun hemen önündeki ve hemen arkasındaki
-pilotlarla farkları gösterir. Her iki araç da iki zamanlama noktasından
-geçtikten sonra grafik, ortak ara zamanlarda veya bitiş çizgisi geçişlerinde
-öndeki araçla en fazla sekiz farkı gösterir. Düşen bir çizgi, seçili pilotun
-farkı kapattığı anlamına gelir. Grafik; rakip değiştiğinde, pite girildiğinde
-veya zamanlama kesintiye uğradığında yeniden başlar.
-
-#### Farkları okuma
-
-Her kart, kendi pilotunu seçili diğer pilotların her biriyle karşılaştırır.
-Dört pilot da seçiliyken A kartı `Δ B`, `Δ C` ve `Δ D` değerlerini gösterir.
-Her fark, kartın değeri eksi diğer pilotun değeridir. A, S2’de B’den 0,230 s
-daha hızlıysa A kartı `Δ B` altında `−0.230` (A − B), B kartı ise `Δ A`
-altında `+0.230` (B − A) gösterir. Hız farkları, araçlar pistin farklı
-kısımlarında olsa bile canlı okumaları kullanır.
-
 **Yarış mühendisi** modunda yeşil bir nokta, sıralamada gözlemlenen pilotu
-belirtir. Kompakt kartlar fark göstermez. Gözlemlenen pilotu önündeki ve
-arkasındaki araçlarla karşılaştırmak için
+belirtir. Bu pilotu önündeki ve arkasındaki araçlarla karşılaştırmak için
 [otomatik referansları](#124-sektörleri-canlı-karşılaştırma) kullanın.
-
-Yarıştaki fark, iki pilotun da aynı turda geçtiği son zamanlama noktasını
-kullanır. Her çift, karşılaştırılabilir en son sektörünü korur. A, S1’i B’den
-önce geçerse önceki turun S1 zamanı, B geçene kadar soluk kalır. Yarış
-sektörleri için tur numaralarının eşleşmesi gerekir. Antrenman ve sıralama
-turlarında iki zamanın ikisi de mevcut turlardan veya ikisi de önceki
-turlardan gelmelidir. Tire, karşılaştırılabilir bir zaman olmadığı anlamına
-gelir.
 
 [Bölümlere dön](#bölümler)
 

@@ -454,7 +454,9 @@ class RemoteInvitation(QFrame):
             device = tr("Device 1") if operator == 1 else tr("Device 2")
             text = f"{tr('LFS camera')}  ·  {device}"
         else:
-            text = tr("Share timing, the map and comparisons. LFS camera access is off by default.")
+            text = tr(
+                "Share timing, the map and driver tracking. LFS camera access is off by default."
+            )
         if self._scope.text() != text:
             self._scope.setText(text)
             self._toggle.setAccessibleDescription(text)

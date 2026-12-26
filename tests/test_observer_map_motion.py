@@ -39,6 +39,7 @@ function paint(ms) {
   for(const fn of pending) fn(ms);
 }
 drawMap = state => frames.push({at:now,rows:structuredClone(state.rows)});
+syncTabs = () => {};
 drawHeader = state => updates.push(["flags",state]);
 drawBoard = state => updates.push(["timing",state]);
 drawDriver = state => updates.push(["driver",state]);
@@ -143,13 +144,11 @@ workspace={dataset:{view:"overview"}};
 feed(0,[car(0)]);
 feed(100,[car(8)]);
 assert.equal(callbacks.size,1);
-workspace.dataset.view="cards";
+small=true;  // One thing at a time: General has no map on a small screen.
 draw();
 assert.equal(callbacks.size,0);
 const previous=frames.length;
 feed(150,[car(12)]);
-small=true;
-workspace.dataset.view="overview";
 feed(200,[car(16)]);
 assert.equal(frames.length,previous);
 workspace.dataset.view="map";

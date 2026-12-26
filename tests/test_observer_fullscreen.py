@@ -73,7 +73,7 @@ def test_engineer_viewport_fallback_preserves_sound_and_never_enables_spectator_
 workspace.dataset.view="overview";
 last.me={row:0}; last.rows=[{plid:3,name:"Driver"}];
 await watch();
-for(const view of ["overview","map","cards","driver"]){
+for(const view of ["overview","map","driver"]){
   setView(view);
   workspace.requestFullscreen=view==="map" ? async()=>{throw Error("Fullscreen denied");} : undefined;
   assert.ok(!button.hidden && $("bc-enlarge").hidden && $("view-broadcast").hidden);

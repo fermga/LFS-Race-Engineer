@@ -834,7 +834,6 @@ _SAME_IN_SPANISH = {
     "SimHub",
     "Horizontal",
     "Vertical",
-    "Vintage",  # broadcast style
     "pp",  # percentage points
     "total",
 }

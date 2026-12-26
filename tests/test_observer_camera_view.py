@@ -162,7 +162,7 @@ def test_camera_panel_floats_over_the_page_in_use_and_has_no_tab_of_its_own():
     # The header has a button for the panel, next to the Monitor's. The tab bar has none.
     tabs = PAGE.split('<nav id="views"', 1)[1].split("</nav>", 1)[0]
     assert 'data-view="camera"' not in PAGE and "view-lfs" not in tabs
-    assert re.findall(r'data-view="(\w+)"', tabs) == ["overview", "cards", "map", "driver"]
+    assert re.findall(r'data-view="(\w+)"', tabs) == ["overview", "map", "driver"]
     header = PAGE.split("</nav>", 1)[1].split('id="remote-leave"', 1)[0]
     assert header.index('id="view-broadcast"') < header.index('id="view-lfs"')
     assert 'aria-controls="camera-panel" id="view-lfs" hidden disabled>' in header

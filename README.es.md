@@ -436,14 +436,14 @@ el juego si quieres dejar `cfg.txt` intacto.
 #### Elegir a quién seguir
 
 - **Localizar un coche.** Pulsa una fila o una flecha para destacar al
-  piloto en la clasificación y en el mapa. Esc quita la marca.
-- **Comparar pilotos.** Asigna hasta cuatro pilotos, de A a D, en los
-  desplegables o con un clic derecho. En *Espectador* los comparas en
-  [Seguimiento](src/lfs_telemetry/data/docs/MANUAL.es.md#125-seguimiento). En la ficha A, `Δ B` significa A menos B.
-  Una diferencia positiva en un sector indica que A tardó más. Los tiempos
+  piloto en la clasificación y en el mapa. Otro clic o Esc quita la marca.
+- **Seguir a cuatro pilotos.** Haz clic derecho sobre un piloto, o mantén
+  el dedo sobre él en una pantalla táctil, y elige una letra de la A a la D.
+  Su [ficha](src/lfs_telemetry/data/docs/MANUAL.es.md#125-seguimiento), debajo de la clasificación, muestra
+  diferencias, vueltas y sectores. Los tiempos
   atenuados corresponden a la vuelta anterior. Consulta las
   [referencias de cada sesión](src/lfs_telemetry/data/docs/MANUAL.es.md#124-comparar-sectores-en-directo).
-  En *Ingeniero de carrera* aparecen en fichas compactas junto a la telemetría.
+  En *Ingeniero de carrera* esas fichas aparecen también junto a la telemetría.
 - **Seguir un coche en el mapa.** Elige *Seguir en el mapa* para verlo
   de cerca o *Mapa global* para ver todo el circuito. Ajusta el zoom con
   + y −, con la rueda o con dos dedos. Restablecer el zoom conserva

@@ -14,16 +14,15 @@ const other = {plid:2,entry_id:222,pos:2,lap:12,name:"B"};
 const state = {live:true,session:{track:"BL1",epoch:2,mode:"race"},rows:[driver,other]};
 const names = /c4">&lt;A&gt;&quot;<\/span><\/b> → <b><span class="lfs-ink c2">A&amp;B/;
 for (const side of "ABCD") {
-  const cars = {A:null,B:null,C:null,D:null};
-  cars[side] = driver;
-  cars[side==="A" ? "D" : "A"] = other;
-  const {refs} = references(state,side,driver,cars);
-  const contents = driverDetails(state,driver,side,refs);
-  assert.doesNotMatch(contents,/Cambio|handover|&lt;A&gt;|<A>|undefined|NaN/);
+  chooseSide(state,side,driver);
+  chooseSide(state,side==="A" ? "D" : "A",other);
+  drawTracking(state);
+  const card = ["name","status","speed","body"].map(kind=>cardNode(kind,side).innerHTML).join("");
+  assert.match(card,/c2">A&amp;B/);
+  assert.doesNotMatch(card,/Cambio|handover|&lt;A&gt;|<A>|undefined|NaN/);
+  for (const letter of "ABCD") chooseSide(state,letter,null);
 }
-assert.doesNotMatch(driverDetails(state,other,"B"),/handover-line/);
 assert.equal(standingsSignals(state,driver),"");
-assert.doesNotMatch(driverDetails(state,driver,"A",[],true),/handover-line|Cambio/);
 const event = {kind:"handover",plid:driver.plid,name:driver.name,name_runs:driver.name_runs,...change};
 broadcast = {cue:e=>e===event ? "CUE" : ""};
 assert.match(logItem(event),/Vuelta 7.*Cambio de piloto.*CUE/);
@@ -35,7 +34,7 @@ assert.doesNotMatch(logItem({...event,previous:null,lap:null}),/null|undefined|V
     )
 
 
-def test_comparison_rebinds_to_incoming_drivers_but_rejects_a_stale_choice_with_the_same_name():
+def test_cards_follow_the_incoming_drivers_but_an_open_list_rejects_a_stale_choice_with_the_same_name():
     _run_page_script(
         _DRIVER_DOM
         + r"""
@@ -45,34 +44,36 @@ const rows = sides.map((side,i)=>({
 }));
 const state = {live:true,session:{track:"BL1",epoch:2,mode:"race"},rows};
 sides.forEach((side,i)=>chooseSide(state,side,rows[i]));
-const show = () => syncComparison(state,resolveDriver(state));
+const open = $("map-follow");
+const choose = id => {open.value = String(id);return selectedCar(state,open);};
+const show = () => {resolveDriver(state);drawTracking(state);syncSelector(state,open,null,"");};
 show();
-const open = $("pair-c");
+assert.equal(choose(3),rows[2]);
 const CSS = {supports:()=>true};
 document.activeElement = open;
 open.matches = () => true;
-assert.match($("body-a").innerHTML,/Δ C.*−0.200/);
+assert.match($("body-c").innerHTML,/1:10.200/);
 state.rows = rows.map((row,i)=>i<2 ? row : {
   ...row,name:i===2 ? row.name : "Incoming",last_ms:69500-i*100,
   handover:{count:1,previous:row.name,lap:4}
 });
 show();
-assert.equal(selectedCar(state,open),null);
-assert.match($("body-a").innerHTML,/Δ C.*\+0.700/);
-assert.match($("body-b").innerHTML,/Δ D.*\+0.900/);
+assert.equal(choose(3),null);
+assert.match($("body-c").innerHTML,/1:09.300/);
+assert.match($("body-d").innerHTML,/1:09.200/);
 assert.match($("name-c").innerHTML,/Team C/);
 assert.match($("name-d").innerHTML,/Incoming/);
 assert.doesNotMatch($("body-c").innerHTML+$("body-d").innerHTML,/Team C|Team D|handover-line/);
 document.activeElement = null;
 show();
-assert.equal(selectedCar(state,open),state.rows[2]);
-assert.equal(selectedCar(state,$("pair-d")),state.rows[3]);
+assert.equal(choose(3),state.rows[2]);
+assert.equal(choose(4),state.rows[3]);
 state.rows[3] = {...state.rows[3],entry_id:91,lap:4};
 show();
 assert.equal(slots.D,null);
+assert.ok($("card-d").hidden);
 assert.equal($("body-d").innerHTML,"");
-assert.doesNotMatch($("body-a").innerHTML,/Δ D/);
-assert.match($("body-a").innerHTML,/Δ C/);
+assert.match($("body-c").innerHTML,/1:09.300/);
 """
     )
 
@@ -128,7 +129,9 @@ json = async () => incoming;
 drawBoard = refreshMap = updateTrack = () => {};
 workspace = element("main");
 workspace.dataset.view = "driver";
-$("views").querySelectorAll = () => [];
+$("view-car").dataset.view = "driver";
+$("views").querySelectorAll = () => [$("view-car")];
+$("detail").append = () => {};
 (async () => {
   await tick();
   assert.equal(last,incoming);

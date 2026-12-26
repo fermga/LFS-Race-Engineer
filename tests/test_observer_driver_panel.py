@@ -128,6 +128,34 @@ assert.deepEqual(lamps().map(lamp => lamp[1]),[false,true]);
     assert len(lit) == 2 and all("#driver:not(.offline)" in rule for rule in lit)
 
 
+def test_the_header_has_the_yellow_lamp_beside_the_drivers_it_warns_of():
+    _run_page_script(
+        _DRIVER_DOM
+        + r"""
+T = {me_yellow:"Yellow flag",flag_yellow:"Yellow",flag_green:"Green",flag_finish:"Finish"};
+const names = ["A","B","C",'D"<'], flag = $("flag");
+const rows = names.map((name,i) => ({plid:i+1,pos:i+1,name,lap:3}));
+const show = (yellow,finish = false,lost = false) => {
+  drawHeader({live:true,session:{mode:"race"},rows,flags:{yellow,finish}},lost);
+  const [lamp,lit] = flag.innerHTML.match(
+    /^<span class="flag-lamp yellow( on)?" role="img" title="Yellow flag"[^>]*><\/span>/);
+  return [!!lit,flag.className,flag.innerHTML.slice(lamp.length)];
+};
+// Dark but in place, and alone: a blue flag is for one driver.
+assert.deepEqual(show([]),[false,"flag green","Green"]);
+assert.deepEqual(show(names),[true,"flag yellow",'<span class="flag-label">Yellow</span>'
+  + '<span class="yellow-drivers" title="A, B, C, D&quot;&lt;">A, B, C…</span>']);
+// The chequered flag takes the place of the names, never that of the lamp.
+const won = signIcon("chequered") + "Finish";
+assert.deepEqual(show(["B"],true),[true,"flag finish",won]);
+assert.deepEqual(show([],true),[false,"flag finish",won]);
+assert.equal(flag.hidden,false);
+show(["B"],false,true);
+assert.equal(flag.hidden,true);
+"""
+    )
+
+
 def test_the_pedals_stand_in_the_order_they_have_in_the_car():
     controls = _MARKUP[_MARKUP.index('id="driver-inputs"') :]
     order = re.findall(r'<div class="control-level" id="input-(\w+)">', controls)

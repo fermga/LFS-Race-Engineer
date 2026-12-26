@@ -18,11 +18,12 @@ tyre grip, pedals, the cars around on the track and fuel strategy) and the
 map with each car's position, heading and pit-lane status. The observed car
 stays green throughout the session.
 
-Overview combines the standings, the circuit and compact driver readings.
-Driver tracking shows up to four public cards. Map expands the circuit and session
-log. Engineer needs local driver telemetry and holds the tracked drivers
-too, so there only spectators have the tab of the cards. Compact screens show
-one view at a time and keep the same driver choices.
+Overview is one page for spectators and engineers alike: the standings, up to
+four marked drivers with a card each, the LFS picture and the circuit. The picture
+and the circuit can be enlarged and brought back. Engineer needs local driver
+telemetry and is the only other tab. It keeps the marked drivers beside the
+observed car. Compact screens show one thing at a time, so there the circuit has
+a tab of its own.
 """
 
 from __future__ import annotations
@@ -54,31 +55,21 @@ def _click_sample() -> str:
 
 
 def _per_slot(template: str) -> str:
-    """Generate the picker, card and context menu from a single set of driver slots."""
+    """Generate the card and the menu entry of every driver slot."""
     return "\n".join(template.format(side=side, key=side.lower()) for side in PAIR_COLOURS)
 
 
-_CHOICES = _per_slot(
-    """        <div class="choice side-{key}">
-          <button type="button" id="activate-{key}" aria-pressed="false" disabled>{side}</button>
-          <span class="driver-select"><select id="pair-{key}" aria-controls="card-{key}"></select><span class="driver-caption" aria-hidden="true"></span></span>
-        </div>"""
-)
 _CARDS = _per_slot(
-    """        <article class="side-{key}" id="card-{key}" aria-labelledby="pair-{key}" hidden>
+    """        <article class="side-{key}" id="card-{key}" data-side="{side}" hidden>
           <div class="card-top">
-            <b class="card-side">{side}</b>
-            <span class="tracked-name" id="name-{key}"></span>
+            <button type="button" class="card-driver" id="driver-{key}" aria-controls="rows track-map">
+              <b class="card-side" aria-hidden="true">{side}</b><span class="tracked-name" id="name-{key}"></span>
+            </button>
             <span id="status-{key}"></span>
-            <span class="detail-live" id="speed-{key}"></span>
+            <span class="card-speed" id="speed-{key}"></span>
           </div>
-          <div id="brief-{key}" class="brief"></div>
-          <div id="body-{key}" class="card-data"></div>
-          <div id="trace-{key}" class="trace"></div>
+          <div class="card-data" id="body-{key}"></div>
         </article>"""
-)
-_TRACKED = _per_slot(
-    """            <article class="side-{key}" id="tracked-{key}" hidden></article>"""
 )
 _ACTIONS = _per_slot(
     """  <button type="button" data-action="{side}" class="side-{key}"><b aria-hidden="true">{side}</b><span id="menu-{key}"></span></button>"""
@@ -142,7 +133,8 @@ PAGE = (
     background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
   svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8;
     stroke-linejoin: round; stroke-linecap: round; flex-shrink: 0; }
-  /* Stable navigation above the timing strip. Sector or flag updates never move the tabs. */
+  /* The session sits beside the tabs where both fit, and below them elsewhere.
+     Sector or flag updates never move the tabs or the page. */
   header { flex: none; position: relative; z-index: 4; display: flex; align-items: center;
     flex-wrap: wrap; gap: 0 10px; padding: 0 var(--pad); background: var(--panel); }
   .brand { display: grid; grid-template-columns: auto auto; column-gap: 10px; align-items: center;
@@ -193,44 +185,47 @@ PAGE = (
   .state.paused { color: var(--yellow); }
   .state.lost { color: var(--bad); }
   .state.away { color: #b5cbff; letter-spacing: .025em; }
-  /* A pole and a waving flag distinguish flags from car markers and lap records. */
-  .flag { display: inline-flex; align-items: center; gap: 7px; font-size: 12px;
-    padding: 5px 10px; border-radius: 4px; font-weight: 700; letter-spacing: .03em;
-    background: var(--raised); overflow-wrap: anywhere; }
-  .flag.green { color: var(--good); background: #19382d; }
-  .flag.yellow { color: var(--bg); background: var(--yellow); }
-  .flag.yellow { flex-wrap: wrap; row-gap: 3px; }
-  .flag.yellow .flag-label { white-space: nowrap; }
-  .flag.yellow .yellow-drivers { flex: 1 1 8em; }
-  @media (min-width: 1001px) {
-    .session:has(.flag.yellow) { flex-shrink: 1; max-width: 54%; }
-  }
-  .flag.finish { color: var(--text); background: #303b48; }
-  .flag::before {
-    content: ""; display: inline-block; flex: none; width: 15px; height: 15px; background: currentColor;
-    clip-path: polygon(0 0, 40% 0, 75% 13%, 100% 5%, 100% 65%, 75% 73%, 40% 60%, 13% 60%, 13% 100%, 0 100%);
-  }
-  .flag.finish::before { display: none; }
+  /* The yellow lamp of the overlay, with its text beside it. A long list of
+     drivers is cut short: it must not push the page down. */
+  .flag { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px;
+    font-weight: 700; letter-spacing: .03em; white-space: nowrap; }
+  .flag.green { color: var(--good); }
+  .flag.yellow { color: var(--yellow); }
+  .flag .flag-lamp { width: 20px; height: 20px; margin-inline: 3px; }
   .flag .sign { width: 17px; height: 17px; }
+  .session:has(.flag.yellow) { flex-shrink: 1; }
+  .yellow-drivers { min-width: 0; overflow: hidden; color: var(--text); letter-spacing: normal;
+    text-overflow: ellipsis; }
+  @media (min-width: 1280px) {
+    header { min-height: clamp(48px,6.2vh,62px); }
+    .brand { order: -3; }
+    #views { order: -2; }
+    .session-strip { order: -1; flex: 1 1 0; min-width: 0; margin: 0; padding: 0 4px;
+      border: 0; background: none; }
+    /* The names of a yellow flag matter more than the record: it gives way first. */
+    .record { flex-shrink: 999; }
+    .record .fast { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
   #progress { flex: none; height: 3px; background: var(--line); }
   #progress-fill { height: 100%; width: 0; background: var(--accent); transition: width .5s linear; }
   @media (prefers-reduced-motion: reduce) { #progress-fill { transition: none; } }
-  /* Overview keeps the standings and circuit still when a card is selected.
-     Focused views reuse these elements, including the native select controls. */
+  /* Overview holds everything: the standings over the drivers marked in them,
+     beside the picture and the circuit. The other views enlarge one of its
+     pieces, or add the observed car, with these same elements. */
   main { flex: 1; min-height: 0; overflow: auto; display: grid;
     --gap: clamp(10px,1vw,18px); gap: var(--gap); padding: var(--gap);
     grid-template-columns: minmax(0,55fr) minmax(0,45fr);
-    grid-template-rows: minmax(0,1fr) auto; }
+    grid-template-rows: minmax(0,1fr); }
   section, #detail { min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column;
     background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
   section h2 { display: flex; align-items: center; gap: 9px; flex: none; margin: 0; padding: 12px var(--pad);
     color: var(--text); background: var(--tile); border-bottom: 1px solid var(--line); }
   section h2 svg { color: var(--me); }
-  #timing { display: contents; }
-  #board { container: board / inline-size; grid-area: 1 / 1; }
+  #timing { grid-area: 1 / 1; display: flex; flex-direction: column; gap: var(--gap);
+    min-width: 0; min-height: 0; }
+  #board { container: board / inline-size; flex: 1; }
+  #detail { flex: none; }
   #map { grid-area: 1 / 2; container: map / size; }
-  #detail { grid-area: 2 / 1; container: board / inline-size; padding: 12px; }
-  #driver { grid-area: 2 / 2; }
   /* LFS camera controls float over the page in use, opened from the header.
      The Monitor docks the same panel. The map keeps its own target. */
   main:not([data-director]) #camera-panel { display: none; }
@@ -307,47 +302,18 @@ PAGE = (
     border-top: 1px solid var(--line); margin: 10px 0 0; padding-top: 9px; }
   #camera-status { color: var(--text); }
   #camera-status:empty, #camera-status:not(:empty) + #camera-hint { display: none; }
-  main.no-driver #map { grid-row: 1 / -1; }
-  main[data-view=overview] #board:has(+ #detail[hidden]) { grid-row: 1 / -1; }
-  main:not([data-view=overview]) { grid-template-rows: minmax(0,1fr); }
-  main:is([data-view=cards],[data-view=map]) { grid-template-columns: clamp(305px,26vw,465px) minmax(0,1fr); }
-  main:not([data-view=overview]) #map { grid-row: 1; }
-  main:is([data-view=map],[data-view=cards]) #driver,
-  main:is([data-view=map],[data-view=driver]) #detail,
-  main[data-view=cards] #map, main[data-view=driver] #board { display: none; }
-  main[data-view=cards] #detail { grid-area: 1 / 2; overflow-y: auto; }
+  main[data-view=map] { grid-template-columns: clamp(305px,26vw,465px) minmax(0,1fr); }
   main[data-view=driver] { grid-template-columns: minmax(0,54fr) minmax(0,46fr); }
   main[data-view=driver] #driver { grid-area: 1 / 1; overflow-y: auto; }
-  main[data-view=driver] #driver-brief, main[data-view=driver] #open-driver,
-  main[data-view=overview] #me { display: none; }
-  #driver-brief { padding: 10px var(--pad); container-type: inline-size; }
-  #driver-brief .me-pos { font-size: 26px; }
-  #driver-brief .me-name { font-size: 16px; }
-  #driver-brief .speed { font-size: 18px; }
-  #driver-brief .me-who { gap: 3px 8px; }
-  #driver-brief .me-context { gap: 4px 7px; color: var(--text); align-items: center; }
-  #driver-brief .me-context svg { width: 15px; height: 15px; color: var(--dim); }
-  @container (max-width: 425px) {
-    #driver-brief .me-top { grid-template-columns: auto minmax(0,1fr) auto; gap: 5px 9px; }
-    #driver-brief .me-pos { grid-row: span 2; }
-    #driver-brief .me-who { grid-column: 2/-1; }
-    #driver-brief .speed { text-align: left; }
-    #driver-brief .me-context { grid-column: 3; justify-self: end; }
-  }
-  @container (max-width: 297px) {
-    #driver-brief .me-top { column-gap: 6px; }
-    #driver-brief .me-pos { font-size: 22px; }
-    #driver-brief .me-context svg { display: none; }
-  }
+  main[data-view=map] #detail, main[data-view=driver] #timing,
+  main:not([data-view=driver]) #driver { display: none; }
   .open-panel { display: inline-flex; gap: 5px; align-items: center; margin-left: auto;
     border: 1px solid var(--outline); background: var(--active); color: var(--accent); padding: 4px 8px;
     font: 600 13px var(--font); cursor: pointer; border-radius: 5px; }
   .open-panel::after { content: ""; height: 6px; width: 6px; margin-right: 2px;
     border: solid currentColor; border-width: 1px 1px 0 0; transform: rotate(45deg); }
   .open-panel:hover, .open-panel:focus-visible { background: var(--raised); border-color: var(--me); }
-  #open-driver, #open-next-stop { margin-block: -6px; }
-  main:not([data-view=driver]) #open-next-stop { display: none; }
-  #open-next-stop { min-height: 32px; border-color: #40799a; background: var(--active); }
+  #open-next-stop { margin-block: -6px; min-height: 32px; border-color: #40799a; background: var(--active); }
   #open-next-stop:is(:hover,:focus-visible) { border-color: var(--accent); }
   #open-next-stop::after { transform: translateY(-2px) rotate(135deg); margin-left: 2px; }
   #open-next-stop svg { width: 15px; height: 15px; }
@@ -372,8 +338,8 @@ PAGE = (
     @container board (width < 355px) {
       main:not([data-view=overview]) #board .scroll .gap { display: none; }
     }
-    main:is([data-view=map],[data-view=cards]) #board .scroll .best { display: table-cell; }
-    main:is([data-view=map],[data-view=cards]) #board:has(.int) .scroll .best { display: none; }
+    main[data-view=map] #board .scroll .best { display: table-cell; }
+    main[data-view=map] #board:has(.int) .scroll .best { display: none; }
     main[data-view=map] #history { min-height: min(25cqh,230px); }
     main[data-view=map] #session-log { max-height: min(25cqh - 30px,200px); }
   }
@@ -409,6 +375,11 @@ PAGE = (
   #board-hint { color: var(--dim); text-transform: none; font-size: 12px;
     font-weight: 400; letter-spacing: normal; margin-left: 6px; }
   #rows tr[data-driver] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  /* A finger held on a driver opens its options, never the ones for a text. */
+  @media (pointer: coarse) {
+    #rows tr[data-driver], #tracked-cards article, #track-map {
+      -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  }
   @media (hover: hover) {
     #rows tr[data-driver]:hover .identity > span:first-child { text-decoration: underline; text-underline-offset: 3px; }
   }
@@ -417,8 +388,6 @@ PAGE = (
   button.identity:focus-visible { outline: 2px solid transparent; }
   #rows .identity:focus-visible > span:first-child {
     text-decoration: underline 2px; text-underline-offset: 3px; }
-  .detail-head { display: grid; gap: 8px; align-items: center; flex: none;
-    grid-template-columns: repeat(4,minmax(0,1fr)) auto; }
   .map-action { flex: none; display: inline-flex; gap: 6px; align-items: center; margin-left: auto;
     padding: 0 9px; min-height: 28px; border: 1px solid var(--outline); border-radius: 5px;
     background: var(--active); color: var(--accent); font: 600 13px var(--font); cursor: pointer; }
@@ -426,20 +395,6 @@ PAGE = (
   .map-action:hover:enabled { border-color: var(--me); }
   .map-action:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
   .map-action:disabled { opacity: .55; cursor: default; }
-  .detail-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px;
-    color: var(--dim); font-size: 13px; overflow-wrap: anywhere; margin: 3px 0 7px; }
-  #detail .times { margin: 0; }
-  #detail .k { color: var(--dim); font-size: 11px; text-transform: uppercase; }
-  #detail .fact .v { font-size: 17px; }
-  #detail .good { color: var(--good); }
-  #detail .bad { color: var(--bad); }
-  @container board (max-width: 535px) {
-    #detail .times { grid-template-columns: 1fr 1fr; gap: 5px 0; }
-    #detail .fact:nth-child(odd) { border: 0; padding: 0; }
-    #detail .sectors th:first-child { width: 64px; white-space: normal; overflow-wrap: anywhere; }
-    #detail .sectors .v { display: block; margin: 0; font-size: clamp(12px,4cqw,13px); }
-    #detail .sectors :is(th,td) { padding-inline: 1px; font-size: 11px; }
-  }
   table { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums;
     font-size: var(--type); }
   th, td { padding: 8px clamp(4px, .54vw, 11px); text-align: right; white-space: nowrap; }
@@ -641,7 +596,6 @@ PAGE = (
   .previous-sector { opacity: .92; }
   .offline :is(.sec, .sectors .v) { opacity: .63; }
 __WHEELS_STYLE__
-  #driver.offline #driver-brief { visibility: hidden; }
   .fuel span { color: var(--dim); font-size: 12px; }
   .fuel { display: flex; justify-content: space-between; gap: 4px; margin-top: 4px; }
   .fuel strong { display: block; font: 650 16px/1.3 var(--figures); font-variant-numeric: tabular-nums; }
@@ -661,8 +615,7 @@ __WHEELS_STYLE__
     #me .strategy .fuel-margin { font-size:13px; }
   }
   .offline :is(.penalty,.notice), #board.offline .arrow,
-  #driver.offline :is(.arrow, .speed, .gear, .fuel-margin, .comparison, .live-delta, .detail-live, .detail-meta),
-  #detail.offline :is(.detail-live, .detail-meta, .comparison) { visibility: hidden; }
+  #driver.offline :is(.arrow, .speed, .gear, .fuel-margin, .comparison, .live-delta) { visibility: hidden; }
   @container (max-width: 596px) {
     .block { padding: 7px 8px; }
     .fact .v { font-size: 18px; }
@@ -720,9 +673,6 @@ __WHEELS_STYLE__
   }
   @container map-tools (width < 450px) {
     #map h2 > svg { display:none; }
-    #map #full-map { width:var(--control); height:var(--control); overflow:hidden; padding:0;
-      font-size:0; justify-content:center; margin-block:-2px; gap:0; }
-    #full-map::before { content:"↩︎"; font-size:20px; }
     #map-follow { text-overflow:ellipsis; }
   }
   .circuit { position: relative; flex: 1; min-height: 130px; background-color: __MAP_BG__; }
@@ -789,19 +739,18 @@ __WHEELS_STYLE__
     .record { order: 3; }
     #views { order: 4; flex: 1 0 100%; min-height: 40px; border-top: 1px solid var(--line); }
     #views button { flex: 1; padding-inline: 3px; }
-    .flag { font-size: 11px; padding: 4px 6px; }
+    .flag { font-size: 11px; }
     .laps { font-size: 15px; }
     main { --gap: 8px; display: flex; flex-direction: column; }
     #camera-panel { width: 100%; }
     #camera-panel button, #camera-driver { min-height: 42px; }
-    #board { min-height: 215px; flex: 1; }
-    #driver, #detail { flex: none; }
-    #detail { padding: 9px; }
+    main:not([data-view=driver]) #timing { display: contents; }
+    #board { min-height: 215px; }
+    #driver { flex: none; }
     #map { flex: 1; min-height: 340px; }
     main:not([data-view=map]) #map, main:not([data-view=overview]) #board { display:none; }
-    main[data-view=cards] #detail, main[data-view=driver] #driver { flex: 1; }
-    main[data-view=overview] #driver h2 { padding-block: 9px; }
-    #driver-brief { padding: 8px 10px; }
+    main[data-view=driver] #driver { flex: 1; }
+    #map-expand { display: none; }
     section h2 { padding: 10px; }
     .legend { padding: 7px 10px; gap: 4px 8px; }
     #waiting { height: 30vh; }
@@ -817,9 +766,7 @@ __WHEELS_STYLE__
     #me { padding: 8px; }
   }
   @media (max-width: 540px) {
-    .session { flex-wrap: wrap; row-gap: 3px; }
-    .flag.yellow { flex: 1 1 145px; }
-    .flag.yellow .yellow-drivers { flex-basis: 100%; }
+    .flag.yellow .flag-label { display: none; }
   }
   /* On landscape phones keep the map, key and event list in view together. */
   @media (min-width:600px) and (max-width:1000px) and (max-height:480px) {
@@ -878,10 +825,7 @@ __WHEELS_STYLE__
     .camera-body { padding: 6px; }
   }
   @media (min-width: 520px) and (max-width: 1000px) and (max-height: 480px) {
-    .session:has(.flag.yellow) { flex: 1 1 0; gap: 6px; min-width: min-content; }
-    .flag.yellow { row-gap: 2px; }
-    .flag.yellow .yellow-drivers { flex: 1 1 100%; }
-    header:has(.flag.yellow) .record { flex-basis: 100%; }
+    .flag.yellow .flag-label { display: none; }
   }
   @media (max-width: 519px) and (max-height: 510px) {
     #camera-panel { overflow-y: auto; }
@@ -912,22 +856,15 @@ __PITS_STYLE__
 __HIGHLIGHT_STYLE__
   /* The font shorthand resets numeric variants. Anchor the decimal points
      even in skins whose default digits have different widths. */
-  #rows td:not(.name), .laps, .pick-data b, .pick-top small,
-  #detail :is(.matchup td,.sectors td,.sectors .v,.own-best b,.trace .edge,.detail-live b),
-  main[data-view=overview] #detail :is(.detail-live b,.brief .v),
-  #me :is(.live-delta strong,.matchup td,.detail-live b,.sectors .v,.sectors td,.speed-delta) {
+  #rows td:not(.name), .laps, .pick-data b, .pick-top small, #tracked-cards :is(.v,.card-speed),
+  #me :is(.live-delta strong,.sectors .v,.sectors td,.speed-delta) {
     font-variant-numeric: tabular-nums lining-nums; font-kerning: none;
   }
   /* Use weight as well as contrast for older splits. Preserve the mark
      colour so gains and losses stay readable on both surfaces. */
-  #rows td.sec.previous-sector, .matchup tbody tr td.previous-sector,
+  #rows td.sec.previous-sector, #tracked-cards .v.previous-sector,
   #me .sectors td.previous-sector, .sectors .v.previous-sector {
     font-weight: 500;
-  }
-  /* Keep longer translated headings within their timing columns. */
-  .matchup thead th { white-space: normal; vertical-align: bottom; text-wrap: balance; }
-  @container board (width < 300px) {
-    #cards-title { font-size: 16px; }
   }
   /* LFS driver colours. Keep a light edge on dark glyphs against the timing board. */
   .lfs-ink.c0 { color: #101318; }
@@ -943,12 +880,10 @@ __HIGHLIGHT_STYLE__
   .lfs-ink.c4 { --edge: #d3e2ff80; }
   .lfs-ink, .identity > span:first-child, .me-name, #menu-driver, .driver-caption,
   .driver-select option, .camera-alert > div > span, #session-log b, .pick button,
-  #traffic-rows .tracked-name, #fast, .yellow-drivers, .trace > span:first-child {
+  #traffic-rows .tracked-name, .card-driver .tracked-name, #fast, .yellow-drivers {
     font-family: "Segoe UI", "Segoe UI Symbol", system-ui, "Noto Sans Symbols 2", sans-serif;
     font-variant-emoji: text; }
   .identity > span:first-child, .pick button { white-space: pre; }
-  .yellow-drivers { border-radius: 3px; padding: 1px 5px; background: var(--tile);
-    color: var(--text); overflow-wrap: anywhere; min-width: 0; }
   /* The select stays native for keyboard, touch and assistive technology.
      Customisable pickers render the same validated colours in the open list. */
   .driver-select { min-width: 0; flex: 1; position: relative; display: flex; }
@@ -964,7 +899,7 @@ __HIGHLIGHT_STYLE__
     .driver-select:has(.driver-caption:not(:empty))::after { content: ""; pointer-events: none;
       position: absolute; right: 9px; top: 50%; width: 5px; height: 5px;
       transform: translateY(-75%) rotate(45deg); border: solid var(--dim); border-width: 0 2px 2px 0; }
-    #camera-panel .driver-caption, main[data-view=cards] .driver-caption { font-size: 14px; }
+    #camera-panel .driver-caption { font-size: 14px; }
     @supports (appearance: base-select) and selector(::picker(select)) {
       .driver-select { --driver-picker: base-select; }
       .driver-select select, .driver-select select::picker(select) { appearance: base-select; }
@@ -993,7 +928,8 @@ __BROADCAST_STYLE__
   #remote-leave:disabled { opacity:.6; cursor:wait; }
   #remote-error { font-size:13px; color:#ffc7c8; }
   @media (max-width:580px) { #remote-leave { font-size:12px; padding-inline:6px; } }
-  @media (max-width:480px) {
+  /* The icon alone where the header is short of room for the fastest lap. */
+  @media (max-width:480px), (min-width:1280px) and (max-width:1439px) {
     #remote-leave { width:var(--control); justify-content:center; }
     #remote-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
   }
@@ -1011,20 +947,16 @@ __OBSERVER_STYLE__
 <body>
 <header>
   <div class="brand"><b>LFS <i>Race Engineer</i></b><small id="brand-label"></small></div>
-  <nav id="views" aria-label="Observer">
+  <nav id="views" aria-label="Observer" hidden>
     <button type="button" data-view="overview" aria-pressed="true">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16m0-8h9"/></svg>
       <span id="overview-text"></span>
-    </button>
-    <button type="button" data-view="cards" aria-pressed="false">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18M12 4v16"/></svg>
-      <span id="view-cards"></span>
     </button>
     <button type="button" data-view="map" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zm6-3v15m6-12v15"/></svg>
       <span id="view-map"></span>
     </button>
-    <button type="button" data-view="driver" aria-pressed="false" id="view-car" disabled>
+    <button type="button" data-view="driver" aria-pressed="false" id="view-car" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="m3 10 7 2 2 9 2-9 7-2"/></svg>
       <span id="view-driver"></span>
     </button>
@@ -1064,7 +996,7 @@ __BROADCAST_LAUNCHER__
   </div>
 </header>
 <div id="progress" hidden><div id="progress-fill"></div></div>
-<main class="no-driver" data-view="overview">
+<main data-view="overview">
   <div id="remote-wait" role="status" hidden></div>
   <div id="timing">
   <section id="board" aria-labelledby="h-board">
@@ -1093,21 +1025,8 @@ __BROADCAST_LAUNCHER__
     </div>
   </section>
     <aside id="detail" hidden>
-      <div id="card-heading">
-        <h2 id="cards-title"></h2><span id="cards-tip"></span>
-        <button type="button" id="cards-compact" aria-controls="detail-body" aria-pressed="false" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 12h18M12 3v18"/></svg>
-          <span id="cards-compact-label"></span>
-        </button>
-      </div>
-      <div class="tracking-grid">
-        <div class="detail-head" id="slot-selectors">
-__SLOT_CHOICES__
-        </div>
-        <div id="cards-intro" class="waiting" hidden></div>
-        <div id="detail-body">
+      <div id="tracked-cards">
 __SLOT_CARDS__
-        </div>
       </div>
     </aside>
   </div>
@@ -1115,13 +1034,11 @@ __SLOT_CARDS__
     <h2>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="m3 10 7 2 2 9 2-9 7-2"/></svg>
       <span id="h-me"></span>
-      <button id="open-driver" type="button" class="open-panel"></button>
       <button id="open-next-stop" type="button" class="open-panel" aria-controls="engineer-pits" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18m0-16c5-6 10 5 15-1v10c-5 5-10-6-15 0"/></svg>
         <span id="open-next-stop-label"></span>
       </button>
     </h2>
-    <div id="driver-brief"></div>
     <div id="me">
       <div id="car-details">
         <div id="driver-times"></div>
@@ -1149,9 +1066,6 @@ __RADAR_PANEL__
         <div id="engineer-tracking" class="tracking block">
           <h3 id="h-tracking"></h3>
           <p id="tracking-hint"></p>
-          <div id="tracked-cards">
-__TRACKED_CARDS__
-          </div>
         </div>
 __PITS_PANEL__
       </div>
@@ -1204,7 +1118,10 @@ __BROADCAST_PANEL__
         <span id="follow-label"></span>
         <span class="driver-select"><select id="map-follow" aria-controls="track-map" disabled></select><span class="driver-caption" aria-hidden="true"></span></span>
       </label>
-      <button id="full-map" type="button" class="map-action" aria-controls="map" hidden></button>
+      <button type="button" id="map-expand" aria-controls="map" aria-expanded="false">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path class="bc-expand" d="M2 6V2h4m4 0h4v4m0 4v4h-4m-4 0H2v-4"/><path class="bc-shrink" d="M7 3 2 8l5 5M2 8h12"/></svg>
+        <span id="map-expand-label"></span>
+      </button>
     </h2>
     <div class="map-body" id="map-body">
       <div class="circuit">
@@ -1333,7 +1250,7 @@ function notice(kind, label) {
     + `<svg aria-hidden="true" viewBox="0 0 24 24">${NOTICE_ICONS[kind]}</svg></span>`;
 }
 
-// Share the same active warnings across the timing boards and full driver cards.
+// Share the same active warnings across the standings and the driver cards.
 function standingsSignals(state, r) {
   if (state.live === false) return "";
   const signals = penaltyBadge(r) + (r.events?.retired ? notice("retired",say("event_retired")) : "");
@@ -1380,7 +1297,11 @@ function sectorAge(r, i) {
   if (i === r.sectors.length - 1 && r.finishUntil) return "";
   return " previous-sector";
 }
-const sectorTime = (sector) => lapTime(sector ? sector.ms : null);
+// The same reading in the standings, on the cards and in the engineer's table.
+function sectorReading(r, i) {
+  const sector = sectorOf(r,i);
+  return [lapTime(sector?.ms), (markClass(sector,r,i) + sectorAge(r,i)).trim()];
+}
 
 // Each browser chooses independently. Neither the LFS camera nor the car
 // that supplies the detailed telemetry changes when a row is inspected.
@@ -1567,6 +1488,8 @@ function inspectDriver(id) {
   drawBoard(state);
   refreshMap(state);
 }
+// Another click on the located driver lets go.
+const toggleDriver = id => inspectDriver(inspected?.id === id ? null : id);
 
 // The menu stays with the same driver through overtakes and map movement.
 let driverMenu = null;
@@ -1627,7 +1550,6 @@ function applyDriverAction(action) {
   } else {
     chooseSide(state,action,sideOf(driverKey(car)) === action ? null : car);
     draw();
-    revealTracked(action);
   }
 }
 
@@ -1710,19 +1632,22 @@ function setupTouchScroll() {
 }
 
 function setupInspection() {
-  $("board-hint").textContent = say("driver_hint");
+  const rows = $("rows"), touch = !!globalThis.matchMedia?.("(pointer: coarse)").matches;
+  $("board-hint").textContent = touch ? say("driver_hint_touch") : say("driver_hint");
   setupMapSelection($("track-map"));
-  $("rows").addEventListener("click", event => {
+  rows.addEventListener("click", event => {
     const row = event.target.closest("tr[data-driver]");
-    if (row && last) inspectDriver(Number(row.dataset.driver));
+    if (row && last) toggleDriver(Number(row.dataset.driver));
   });
-  $("rows").addEventListener("contextmenu", event => {
+  const options = event => {
     const row = event.target.closest("tr[data-driver]");
     if (!row || !last) return;
     const state = currentState();
     const car = state.rows.find(r => driverKey(r) === Number(row.dataset.driver));
     if (car) openDriverMenu(event,driverRef(state,car),row.querySelector("button.identity"));
-  });
+  };
+  rows.addEventListener("contextmenu",options);
+  onHold(rows,options);
   const menu = $("driver-menu");
   $("menu-icon").innerHTML = NOTICE_ICONS["map-focus"];
   menu.addEventListener("click", event => {
@@ -1789,65 +1714,17 @@ function driverDeltas(state, r, other) {
     matchedSector(state,r,other,i,current)?.ms);
 }
 
-function comparisonSectors(state, r, base = state.me ? state.rows[state.me.row] : null) {
-  const count = state.session.sectors;
-  const eligible = car => car && car.pos && !car.pit && !car.events?.retired && !car.finished;
-  if (!state.live || !count || base === r || !eligible(base) || !eligible(r)) return null;
-  // Match each pair independently. When only one driver has crossed, the
-  // last shared split may be on the previous lap for either or both cars.
-  const pairs = Array.from({length:count}, (_, i) => {
-    for (const current of [true,false]) {
-      const value = current ? r.current_sectors?.[i] : r.sectors?.length === count ? r.sectors[i] : null;
-      if (!(value?.ms > 0)) continue;
-      const ref = matchedSector(state,r,base,i,current);
-      if (ref?.ms > 0) return {ref,value,delta:(value.ms-ref.ms)/1000};
-    }
-    return null;
-  });
-  return pairs.some(Boolean) ? pairs : null;
-}
-
-function driverDetails(state, r, side = null, refs = [], compact = false) {
-  const race = state.session.mode === "race";
-  const lap = r.lap > 0 ? lapLabel(r.lap) : "";
-  const lead = driverReference(state, r);
-  if (compact) {
-    const facts = [lap,lead].filter(Boolean).map(s => "<span>"+esc(s)+"</span>").join("");
-    return '<div class="detail-meta">' + facts + standingsSignals(state,r) + "</div>"
-      + comparedReadings(state,side,r,[]);
-  }
-  const timed = state.live && !r.finished && !r.pit ? r.current_sectors?.length : 0;
-  let delta = r.last_ms > 0 && r.best_ms > 0 ? (r.last_ms - r.best_ms) / 1000 : null;
-  if (timed) {
-    delta = r.best_lap_sectors_ms ? r.current_sectors.reduce(
-      (ms, s, i) => ms + s.ms - r.best_lap_sectors_ms[i], 0) / 1000 : null;
-  }
-  const label = timed ? say("driver_split_delta", {n:timed}) : say("driver_delta");
-  const items = [lap,lead,
-    race && r.grid_pos > 0 && r.pos > 0 ? gridLabel(r) : ""];
-  if (race && state.live && !r.finished && !r.pit && !r.events?.retired && r.pos > 0) {
-    for (const offset of [-1, 1]) {
-      const other = state.rows.find(row => row.pos === r.pos + offset);
-      if (!other || other.pit || other.finished || other.events?.retired) continue;
-      const trailing = offset < 0 ? r : other;
-      const interval = gap(trailing.int_s, trailing.int_ms, 0);
-      if (interval) items.push((offset < 0 ? say("me_ahead") : say("me_behind"))
-          + " · P" + other.pos + " " + interval.slice(1) + " s");
-    }
-  }
-  if (r.stops != null) items.push(say("driver_stops") + " " + r.stops);
-  const meta = '<div class="detail-meta">' + items.filter(Boolean).map(s => `<span>${esc(s)}</span>`).join("")
-    + "</div>";
-  if (refs.length) {
-    const best = delta == null ? "" : `<span>${esc(label)} <b class="${tone(delta,true,3)}">${signed(delta,3)} s</b></span>`;
-    return meta + comparedReadings(state,side,r,refs) + (best ? `<div class="own-best">${best}</div>` : "");
-  }
-  return meta + '<div class="times">' + timingFact(say("h_last"), lapTime(r.last_ms), lapClass(r))
-    + timingFact(say("me_pace"), lapTime(r.pace_3_ms))
-    + timingFact(say("h_best"), lapTime(r.best_ms), bestClass(r))
-    + timingFact(label, delta == null ? "" : signed(delta, 3) + " s",
-        delta != null ? tone(delta, true, 3) : "") + "</div>"
-    + sectorTable(state, r, []);
+// One reading of a driver for the standings and for the cards: the text, still
+// to be escaped, and its mark.
+function timingReadings(state, r) {
+  const down = state.session.mode === "race" ? r.laps_down : 0, first = r.pos === 1;
+  return {
+    lap: [r.lap ?? "", ""],
+    gap: [first ? "" : gap(r.gap_s, r.gap_ms, down), gapClass(state,r,true)],
+    int: [first ? "" : gap(r.int_s, r.int_ms, 0), gapClass(state,r,false)],
+    last: [lapTime(r.last_ms), lapClass(r)],
+    best: [lapTime(r.best_ms), bestClass(r)],
+  };
 }
 
 const boardCars = new Map();
@@ -1860,9 +1737,9 @@ function drawBoard(state) {
   // Resolve identities above even while hidden. Repaint only the panels
   // visible in this layout, keeping a pending map selection for the table.
   const view = workspace?.dataset.view;
-  if (view === "driver" || workspace?.dataset.fullscreen) return;
-  if (view === "broadcast" && workspace.classList.contains("bc-controls")) return;
-  if (!workspace || view === "overview" || view === "cards") syncComparison(state, picked);
+  if (workspace?.dataset.fullscreen) return;
+  if (view !== "map") drawTracking(state);
+  if (view === "driver" || (view === "broadcast" && workspace.classList.contains("bc-controls"))) return;
   if (workspace && compactScreen() && view !== "overview" && view !== "broadcast") return;
   drawHighlights(state);
   const race = state.session.mode === "race", count = state.session.sectors || 0;
@@ -1900,15 +1777,11 @@ function drawBoard(state) {
     if (body.children[index] !== tr) body.insertBefore(tr, body.children[index] || null);
     tr.classList.toggle("me", !!r.me);
     tr.classList.toggle("selected", r === picked);
+    const read = timingReadings(state,r);
     const cell = {
       pos: timingPlace(state,r) + arrow(r) + (race ? gridDelta(r) : ""),
-      name: esc(r.name), lap: esc(r.lap ?? ""),
-      gap: esc(r.pos === 1 ? "" : gap(r.gap_s, r.gap_ms, race ? r.laps_down : 0)),
-      int: esc(r.pos === 1 ? "" : gap(r.int_s, r.int_ms, 0)),
-      last: esc(lapTime(r.last_ms)), best: esc(lapTime(r.best_ms)),
-      pit: esc(r.stops || ""),
+      name: esc(r.name), pit: esc(r.stops || ""),
     };
-    const extra = {best:bestClass(r), last:lapClass(r), gap:gapClass(state,r,true), int:gapClass(state,r,false)};
     if (tr.cells.length !== cols.length) {
       tr.replaceChildren();
       for (const [c, _k, narrow] of cols) {
@@ -1925,11 +1798,10 @@ function drawBoard(state) {
     }
     cols.forEach(([c, _k, narrow, i], column) => {
       const td = tr.cells[column];
-      const sector = c === "sec" ? sectorOf(r, i) : null;
-      const mark = c === "sec" ? markClass(sector,r,i) + sectorAge(r, i) : (extra[c] ? " " + extra[c] : "");
-      const cls = c + mark + (narrow ? " hide-narrow" : "");
+      const [text,tag] = c === "sec" ? sectorReading(r,i) : read[c] ?? ["",""];
+      const cls = [c,tag,narrow ? "hide-narrow" : ""].filter(Boolean).join(" ");
       if (td.className !== cls) td.className = cls;
-      let shown = c === "sec" ? esc(sectorTime(sector)) : cell[c];
+      let shown = cell[c] ?? esc(text);
       if (c === "name") {
         shown = '<span title="' + esc(r.name) + '">' + (paintedName(r) || shown) + "</span>"
           + comparisonBadge(id) + standingsSignals(state,r);
@@ -1984,26 +1856,28 @@ function drawHeader(state, lost) {
   $("driver").classList.toggle("offline", offline);
   $("detail").classList.toggle("offline", offline);
   if (offline) { resetWheels(); drawInputs(); drawRadar(); drawTraffic(); }
-  // The flag of the track: chequered once the race is won, yellow while a
-  // car is slow or stopped where it is a danger, clear otherwise.
-  const flag = $("flag"), yellow = state.flags.yellow;
+  // The lamp is lit while a car is slow or stopped where it is a danger. The
+  // text names it, unless the race has been won: then the chequered flag is out.
+  const flag = $("flag"), yellow = state.flags.yellow, finish = !!state.flags.finish;
   updateHidden(flag,offline || !state.rows.length);
-  const flagClass = state.flags.finish ? "flag finish" : yellow.length ? "flag yellow" : "flag green";
+  const flagClass = "flag " + (finish ? "finish" : yellow.length ? "yellow" : "green");
   if (flag.className !== flagClass) flag.className = flagClass;
-  if (state.flags.finish) updateMarkup(flag,signIcon("chequered") + esc(say("flag_finish")));
+  let shown = esc(say("flag_green"));
+  if (finish) shown = signIcon("chequered") + esc(say("flag_finish"));
   else if (yellow.length) {
     const drivers = state.rows.filter(row => row.yellow);
     const names = yellow.slice(0, 3).map((text,index) => {
       const driver = drivers[index];
       return driver?.name === text ? paintedName(driver) || esc(text) : esc(text);
     });
-    updateMarkup(flag,'<span class="flag-label">' + esc(say("flag_yellow")) + '</span> <span class="yellow-drivers">'
-      + names.join(", ") + (yellow.length > 3 ? "…" : "") + "</span>");
-  } else updateMarkup(flag,esc(say("flag_green")));
+    shown = '<span class="flag-label">' + esc(say("flag_yellow")) + '</span><span class="yellow-drivers"'
+      + ' title="' + esc(yellow.join(", ")) + '">' + names.join(", ") + (yellow.length > 3 ? "…" : "") + "</span>";
+  }
+  updateMarkup(flag,flagLamp("yellow",yellow.length > 0) + shown);
   // How much of the race is done, by laps.
   const bar = $("progress");
   updateHidden(bar,!(race && s.laps_total && state.rows.length));
-  const done = state.flags.finish ? 1 : Math.max(0, Math.min(1, (s.leader_lap - 1) / (s.laps_total || 1)));
+  const done = finish ? 1 : Math.max(0, Math.min(1, (s.leader_lap - 1) / (s.laps_total || 1)));
   $("progress-fill").style.width = (100 * done).toFixed(1) + "%";
 }
 
@@ -2061,10 +1935,9 @@ function sectorTable(state, r, rows = sectorComparisons(state, r)) {
   const count = state.session.sectors;
   if (!count) return "";
   const headers = Array.from({length: count}, (_, i) => {
-    const sector = sectorOf(r, i);
-    const time = sector ? (sector.ms / 1000).toFixed(3) : "—";
+    const [time, tag] = sectorReading(r, i);
     return `<th scope="col"><span class="k">${esc(say("h_sector", {n: i + 1}))}</span>`
-      + `<span class="v${markClass(sector,r,i)}${sectorAge(r, i)}">${esc(time)}</span></th>`;
+      + `<span class="${("v " + tag).trim()}">${esc(time)}</span></th>`;
   }).join("");
   const comparisons = rows.map(({label, delta}) => {
     const cells = Array.from({length: count}, (_, i) => {
@@ -2158,31 +2031,16 @@ function drawDriver(state) {
   const me = state.me, r = me ? state.rows[me.row] : null;
   drawRadar(r && state.live && workspace?.dataset.view === "driver" ? me.radar : null);
   updateHidden($("driver"),!r);
-  updateHidden($("view-car"),!r);
-  updateDisabled($("view-car"),!r);
-  document.querySelector("main").classList.toggle("no-driver", !r);
   if (!r) {
     updateHidden($("driver-inputs"),true);
     drawInputs();
-    updateMarkup($("driver-brief"), "");
     updateMarkup($("driver-times"), "");
     updateMarkup($("driver-extras"), "");
     resetWheels();
     return;
   }
-  const speed = me.speed_kmh == null ? "—" : Math.round(me.speed_kmh);
-  if (workspace?.dataset.view === "overview") {
-    const brief = `<div class="me-top"><div class="me-pos">P${esc(r.pos ?? "—")}</div>`
-      + '<div class="me-who">' + driverHeading(r)
-      + penaltyBadge(r) + "</div>"
-      + `<div class="speed">${esc(speed)} <small>km/h</small></div>`
-      + `<div class="me-context" title="${esc(say("me_fuel"))}">`
-      + signIcon("pump")
-      + `<span>${esc(say("me_fuel"))} ${esc(percent(me.fuel_pct,1))}</span></div></div>`;
-    updateMarkup($("driver-brief"),brief);
-    return;
-  }
   if (workspace && workspace.dataset.view !== "driver") return;
+  const speed = me.speed_kmh == null ? "—" : Math.round(me.speed_kmh);
   updateHidden($("driver-inputs"),false);
   drawInputs(state.live ? me : undefined);
   const lap = r.lap > 0 ? lapLabel(r.lap) : "";
@@ -2217,7 +2075,6 @@ function drawDriver(state) {
   const receipt = state.live ? lastStop(me.last_stop) : "";
   updateMarkup($("driver-extras"), fuel + receipt);
   drawTraffic(state);
-  drawTracking(state);
 }
 
 function drawLegend(state) {
@@ -2264,9 +2121,15 @@ function podiumPlace(state,c) {
   return !state.me && c.best_ms > 0 ? c.pos : 0;
 }
 
+function markColour({c, side, podium}) {
+  const role = side || (podium ? PODIUM[podium] : c.me ? "own" : c.arrow);
+  return MAP_COLORS[role] ?? MAP_COLORS.unknown;
+}
+
 // InSim gives the direction of the nose, anticlockwise from north.
 // Only the car rotates. Its pit marker stays upright.
-function drawCar(g, {c, x, y, r, selected, side, podium, lapped}) {
+function drawCar(g, mark) {
+  const {c, x, y, r, selected, lapped} = mark;
   g.save();
   g.translate(x, y);
   if (selected) {
@@ -2288,8 +2151,7 @@ function drawCar(g, {c, x, y, r, selected, side, podium, lapped}) {
     // Older snapshots and delayed cars have no reliable heading.
     g.rect(-4, -4, 8, 8);
   }
-  const role = side || (podium ? PODIUM[podium] : c.me ? "own" : c.arrow);
-  const colour = MAP_COLORS[role] ?? MAP_COLORS.unknown;
+  const colour = markColour(mark);
   g.strokeStyle = "#0b1118"; g.lineWidth = lapped ? 4 : 3; g.stroke();
   // Keep the arrow colour on the rim, with a dark centre even in traffic.
   g.fillStyle = lapped ? "#0b1118" : colour;
@@ -2297,6 +2159,29 @@ function drawCar(g, {c, x, y, r, selected, side, podium, lapped}) {
   if (lapped) {
     g.strokeStyle = colour; g.lineWidth = 1.7; g.stroke();
   }
+  g.restore();
+}
+
+// A close-up can leave the located driver out of the picture. The ring then waits
+// at the edge, on the line from the centre to the car, with a tip towards it.
+function drawAway(g, mark, box) {
+  const w = box.width/2, h = box.height/2, inset = 18, r = 9;
+  const dx = mark.x - w, dy = mark.y - h;
+  const reach = Math.min((w-inset)/Math.abs(dx),(h-inset)/Math.abs(dy));
+  g.save();
+  g.translate(w + dx*reach,h + dy*reach);
+  g.rotate(Math.atan2(dx,-dy));
+  g.lineJoin = "round";
+  g.beginPath();
+  g.arc(0,0,r,-Math.PI/4,5*Math.PI/4);
+  g.lineTo(0,-r*Math.SQRT2);
+  g.closePath();
+  g.strokeStyle = "#0b1118"; g.lineWidth = 5; g.stroke();
+  g.fillStyle = "#0b1118"; g.fill();
+  g.strokeStyle = "#fff"; g.lineWidth = 2; g.stroke();
+  g.beginPath();
+  g.arc(0,0,4.5,0,2*Math.PI);
+  g.fillStyle = markColour(mark); g.fill();
   g.restore();
 }
 
@@ -2548,12 +2433,14 @@ function setupMapSelection(canvas) {
   canvas.addEventListener("pointerup",endDrag);
   canvas.addEventListener("lostpointercapture",endDrag);
   canvas.addEventListener("pointercancel", () => { press = null; endDrag(); });
-  canvas.addEventListener("contextmenu", e => {
+  const options = e => {
     const target = press;
     press = null;
     if (target?.ref && Math.hypot(e.clientX - target.x, e.clientY - target.y) <= 10)
       openDriverMenu(e,target.ref,canvas);
-  });
+  };
+  canvas.addEventListener("contextmenu",options);
+  onHold(canvas,options);
   canvas.addEventListener("click", e => {
     const target = press, previousBlank = blankClick;
     blankClick = false;
@@ -2567,7 +2454,7 @@ function setupMapSelection(canvas) {
       return;
     }
     const car = matchDriverRef(currentState(), target.ref);
-    if (car && hasPosition(car)) inspectDriver(target.ref.id);
+    if (car && hasPosition(car)) toggleDriver(target.ref.id);
   });
 }
 
@@ -2588,13 +2475,6 @@ function setupFollow() {
     else if (followable(state,car)) followed = driverRef(state,car);
     refreshMap(state);
   });
-  $("full-map").textContent = say("map_full");
-  $("full-map").title = say("map_full");
-  $("full-map").addEventListener("click", () => {
-    replaySelection?.picks.delete("followed");
-    followed = null;
-    refreshMap(currentState());
-  });
 }
 
 function syncFollow(state) {
@@ -2602,9 +2482,8 @@ function syncFollow(state) {
   if (!followable(state, matchDriverRef(state, followed))) followed = null;
   if (!mapHidden()) {
     const available = state.rows.filter(r => followable(state,r));
-    syncSelector(state,mapSelect,followed,null,say("map_full"),available);
+    syncSelector(state,mapSelect,followed,say("map_full"),available);
     updateDisabled(mapSelect,!available.length);
-    updateHidden($("full-map"),!followed);
   }
   // Only one map target per browser. Move its badge immediately, including
   // when another driver's details are open or the table was reordered.
@@ -3008,12 +2887,13 @@ function drawMap(state) {
   const radius = Math.max(6, Math.min(8, Math.max(w, h) * fit / 42));
   // Use the standings' distance to the leader, independent of the map camera.
   const race = state.session.mode === "race";
-  const marks = cars.map(c => ({c, x:X(c.x), y:Y(c.y), r:radius,
+  const all = cars.map(c => ({c, x:X(c.x), y:Y(c.y), r:radius,
     side:c.me ? null : sideOf(driverKey(c)),
     lapped:race && c.pos !== 1 && c.laps_down >= 1,
-    podium:podiumPlace(state,c), selected:driverKey(c) === inspected?.id}))
-    .filter(({x,y}) => (!centre && v.zoom === 1) || (x >= 0 && x <= box.width && y >= 0 && y <= box.height))
-    .sort((a, d) => priority(d) - priority(a));
+    podium:podiumPlace(state,c), selected:driverKey(c) === inspected?.id}));
+  const shown = ({x,y}) => (!centre && v.zoom === 1) || (x >= 0 && x <= box.width && y >= 0 && y <= box.height);
+  const marks = all.filter(shown).sort((a, d) => priority(d) - priority(a));
+  const away = all.find(mark => mark.selected && !shown(mark));
   const labels = mapLabels(marks, box.width, box.height, direction);
   if (profile || (track && state.session.split_lines?.length)) {
     drawSplits(g, state.session.split_lines ?? [], X, Y, Math.max(8, track.width * k), box, profile, k);
@@ -3026,6 +2906,7 @@ function drawMap(state) {
   }
   for (let i = marks.length - 1; i >= 0; i--) drawCar(g, marks[i]);
   for (const label of labels) drawLabel(g, label);
+  if (away) drawAway(g,away,box);
   mapHits = {marks, session:state.session, width:box.width, height:box.height};
   if (mapHover) updateMapCursor(canvas, box);
 }
@@ -3326,7 +3207,7 @@ function cameraControls(send) {
     const token = d.token, active = d.allowed && Number.isInteger(token);
     const target = rows.find(row => row.plid === d.target);
     roster = {session:{epoch:token}, rows};
-    syncSelector(roster,select,target && {id:d.target},null,say("cam_driver"));
+    syncSelector(roster,select,target && {id:d.target},say("cam_driver"));
     select.disabled = !active;
     $("camera-kmh").textContent = d.pending ? "…" :
       Number.isFinite(target?.speed_kmh) ? Math.round(target.speed_kmh) : "—";
@@ -3418,7 +3299,7 @@ function pauseRemote(waiting) {
   drawRadar();
   $("wheels").innerHTML = "";
   drawInputs();
-  for (const id of ["driver-brief","driver-times","driver-extras","fast","session-log"])
+  for (const id of ["driver-times","driver-extras","fast","session-log"])
     updateMarkup($(id),"");
   broadcast?.sample(last);
   broadcast?.refresh();
@@ -3611,12 +3492,6 @@ function currentState(lost = Date.now() - lastSeen > LOST_MS) {
   const picture = broadcast?.pick(last) ?? last;
   return lost && picture.live ? {...picture, live:false} : picture;
 }
-// The engineer has no tab for what is already beside the observed driver.
-function viewOffered(view, observed) {
-  if (view === "driver") return observed;
-  if (!workspace?.classList?.contains("bc-engineer")) return true;
-  return view !== "cards" && (view !== "map" || compactScreen());
-}
 function draw() {
   if (!last) return;
   broadcast?.refresh();
@@ -3625,11 +3500,8 @@ function draw() {
   const state = currentState(lost);
   drawHeader(state, lost);
   const observed = !!(state.me && state.rows[state.me.row]);
-  if (!viewOffered(workspace?.dataset.view,observed)) {
-    workspace.dataset.view = observed ? "driver" : "overview";
-    for (const tab of $("views").querySelectorAll("button"))
-      pressed(tab,tab.dataset.view === workspace.dataset.view);
-  }
+  syncTabs(observed);
+  if (!observed && workspace?.dataset.view === "driver") showView("overview");
   drawBoard(state); drawDriver(state); refreshMap(state);
 }
 // Keep the same rows, selection and scroll position when revealing hidden sectors.
@@ -3776,10 +3648,8 @@ start();
 </html>
 """.replace("__MAP_ARROW_HEX__", json.dumps(MAP_ARROW_HEX))
     .replace("__MAP_PODIUM_HEX__", json.dumps(MAP_PODIUM_HEX))
-    .replace("__SLOT_CHOICES__", _CHOICES)
     .replace("__CLICK_SAMPLE__", _click_sample())
     .replace("__SLOT_CARDS__", _CARDS)
-    .replace("__TRACKED_CARDS__", _TRACKED)
     .replace("__SLOT_ACTIONS__", _ACTIONS)
     .replace("__MAP_STYLE__", json.dumps(MAP_STYLE))
     .replace("__OBSERVER_STYLE__", OBSERVER_STYLE)

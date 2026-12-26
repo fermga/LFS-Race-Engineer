@@ -145,7 +145,7 @@ assert.ok(v.active && classes.has("bc-mini") && !classes.has("bc-ready") && !map
 assert.ok(!$("bc-graphics").hidden && $("bc-intro").hidden);
 // The camera is no page of its own: with the grant, the Monitor offers its controls
 // from whichever timing page it was enlarged.
-for(const [view,granted] of [["overview",false],["map",false],["cards",false],["overview",true]]){
+for(const [view,granted] of [["overview",false],["map",false],["overview",true]]){
   if (granted) {
     remoteCameraGrant=true;
     $("view-lfs").hidden=false;
@@ -158,7 +158,7 @@ for(const [view,granted] of [["overview",false],["map",false],["cards",false],["
   assert.equal(workspace.dataset.view,"broadcast");
   assert.equal($("bc-mode").textContent,"replay");
   assert.equal($("bc-enlarge-label").textContent,"bc_collapse");
-  assert.ok(!$("bc-mini-option").hidden && !$("bc-enlarge").hidden);
+  assert.ok(!$("bc-enlarge").hidden);
   assert.equal($("bc-cam").hidden,!granted);
   assert.ok($("bc-transport").hidden);
   assert.ok(!classes.has("bc-mini") && !classes.has("bc-ready") && v.active);
@@ -187,30 +187,13 @@ assert.equal(joins,1);
 """)
 
 
-def test_general_respects_opt_out_and_shows_connection_errors_without_hiding_timing():
+def test_general_shows_connection_errors_without_hiding_timing():
     _guest(r"""
 LFS_REMOTE.engineer=false;
-workspace.dataset.view="cards";
+workspace.dataset.view="overview";
 openPage();
-$("bc-enlarge").onclick();
-assert.equal(workspace.dataset.view,"broadcast");
-assert.ok(!$("bc-mini-option").hidden);
-$("bc-mini-toggle").checked=false;
-$("bc-mini-toggle").onchange();
-$("bc-enlarge").onclick();
-assert.equal(workspace.dataset.view,"cards");
-assert.ok(!$("view-broadcast").hidden && !classes.has("bc-mini") && !classes.has("bc-ready"));
-await $("bc-start").handlers.click();
-assert.equal(joins,0);
-$("view-broadcast").onclick();
-assert.equal(workspace.dataset.view,"broadcast");
-assert.ok($("view-broadcast").hidden);
-$("bc-mini-toggle").checked=true;
-$("bc-mini-toggle").onchange();
-$("bc-enlarge").onclick();
-assert.equal(workspace.dataset.view,"cards");
 let attempts=0;
-for(const view of ["overview","map","cards","camera"]){
+for(const view of ["overview","map"]){
   setView(view);
   assert.ok($("view-broadcast").hidden && classes.has("bc-ready") && classes.has("bc-mini"));
   assert.ok(!$("bc-start").hidden && !$("bc-intro").hidden);
@@ -224,10 +207,30 @@ for(const view of ["overview","map","cards","camera"]){
 """)
 
 
+def test_the_header_offers_the_monitor_only_where_general_cannot_hold_the_picture():
+    _guest(r"""
+LFS_REMOTE.engineer=false;
+workspace.dataset.view="overview";
+openPage();
+assert.ok($("view-broadcast").hidden && classes.has("bc-ready"));
+// Without WebRTC there is nothing to start in General, but the Monitor says why.
+delete globalThis.RTCPeerConnection;
+openPage();
+assert.ok(!$("view-broadcast").hidden && !classes.has("bc-ready") && !classes.has("bc-mini"));
+$("view-broadcast").onclick();
+assert.equal(workspace.dataset.view,"broadcast");
+assert.ok($("view-broadcast").hidden);
+assert.equal($("bc-summary").textContent,"bc_remote_unsupported");
+$("bc-enlarge").onclick();
+assert.equal(workspace.dataset.view,"overview");
+assert.ok(!$("view-broadcast").hidden);
+assert.equal(joins,0);
+""")
+
+
 def test_engineer_views_reuse_the_same_clean_driver_feed_without_camera_commands():
     _guest(r"""
 workspace.dataset.view="overview";
-$("bc-mini-toggle").checked=false;
 last.me={row:0,throttle_pct:70,brake_pct:13,clutch_pct:0};
 last.rows=[{plid:3,name:"Driver"},{plid:8,name:"Rival"}];
 let players=0, received=0;
@@ -243,13 +246,13 @@ assert.ok(classes.has("bc-ready") && classes.has("bc-mini"));
 assert.equal($("bc-mode").textContent,"bc_driver_view");
 assert.equal(joins,0);
 await $("bc-start").handlers.click(); connected();
-for(const view of ["driver","map","cards","overview"]) {
+for(const view of ["driver","map","overview"]) {
   setView(view);
   broadcast.access({director:{target:8,allowed:true}},()=>assert.fail("Unexpected camera request"));
   assert.equal(workspace.dataset.view,view);
   assert.ok(classes.has("bc-mini") && !classes.has("bc-ready"));
   assert.ok($("view-broadcast").hidden && !$("broadcast").hidden && $("bc-intro").hidden);
-  assert.ok($("bc-enlarge").hidden && $("bc-mini-option").hidden && !$("bc-fullscreen").hidden);
+  assert.ok($("bc-enlarge").hidden && !$("bc-fullscreen").hidden);
   assert.ok(v.active && $("bc-layers").hidden && $("bc-graphics").hidden);
   assert.ok($("bc-cam").hidden && $("bc-transport").hidden && !classes.has("bc-controls"));
   assert.equal($("bc-mode").textContent,"bc_driver_view");
@@ -267,17 +270,16 @@ assert.deepEqual([players,joins,received],[1,1,1]);
 """)
 
 
-def test_engineer_can_opt_in_from_each_view_even_if_spectator_miniature_was_disabled():
+def test_engineer_can_opt_in_from_each_view():
     _guest(r"""
 workspace.dataset.view="map";
 last.me={row:0}; last.rows=[{plid:3,name:"Driver"}];
-$("bc-mini-toggle").checked=false;
 openPage();
 let attempts=0;
-for (const view of ["map","cards","overview","driver"]) {
+for (const view of ["map","overview","driver"]) {
   setView(view);
   assert.ok(classes.has("bc-ready") && classes.has("bc-mini"));
-  assert.ok($("view-broadcast").hidden && $("bc-enlarge").hidden && $("bc-mini-option").hidden);
+  assert.ok($("view-broadcast").hidden && $("bc-enlarge").hidden);
   assert.ok(!$("bc-start").hidden && !$("bc-start").disabled && !$("bc-intro").hidden);
   assert.ok($("bc-fullscreen").hidden && !v.active);
   assert.equal(joins,attempts);
@@ -307,7 +309,7 @@ $("bc-audio").checked=false;
 openPage();
 await Promise.resolve();
 assert.ok(classes.has("bc-ready"));
-assert.ok($("view-broadcast").hidden && $("bc-mini-option").hidden);
+assert.ok($("view-broadcast").hidden);
 assert.equal($("bc-summary").textContent,"bc_driver_intro");
 assert.deepEqual(starts,[]);
 await $("bc-start").handlers.click();
@@ -320,19 +322,18 @@ assert.equal(starts.length,1);
 """)
 
 
-def test_lan_engineer_can_authorize_the_same_feed_from_cards_and_the_map():
+def test_lan_engineer_can_authorize_the_same_feed_from_general_and_the_map():
     _guest(r"""
 delete globalThis.LFS_REMOTE;
 globalThis.isSecureContext=false;
 last.me={row:0}; last.rows=[{plid:3,name:"Driver"}];
-workspace.dataset.view="cards";
-$("bc-mini-toggle").checked=false;
+workspace.dataset.view="overview";
 createBroadcastPeer=notify=>{
   notifications=notify;
   return {state:()=>viewer,join(code){assert.equal(code,"012345");joins++;}};
 };
 openPage();
-for(const view of ["cards","map"]) {
+for(const view of ["overview","map"]) {
   setView(view);
   assert.ok(classes.has("bc-ready") && classes.has("bc-mini"));
   assert.ok(!$("bc-join").hidden && $("bc-start").hidden && $("view-broadcast").hidden);
@@ -342,7 +343,7 @@ $("bc-code").value="012345";
 $("bc-join").onsubmit({preventDefault(){}});
 assert.equal($("bc-code").value,"");
 connected();
-setView("cards");
+setView("driver");
 assert.ok(v.active && classes.has("bc-mini") && $("bc-layers").hidden);
 assert.equal(joins,1);
 """)
