@@ -611,7 +611,7 @@ class CaptureBar(QWidget):
 
     def _status_text(self, st: dict[str, Any]) -> str:
         out = st.get("output") or ""
-        out_name = Path(out).name if out else ""
+        out_name = self._folder_text(Path(out)) if out else ""
         if st.get("running"):
             return self._running_text(st, out_name)
         if self._notice:
@@ -623,6 +623,14 @@ class CaptureBar(QWidget):
             # The process has just ended and its exit code is on its way.
             return self._status.text()
         return self._ended_text(code, str(st.get("error") or ""), out_name)
+
+    def _folder_text(self, folder: Path) -> str:
+        """The folder of the last lap as it is in the workspace: ``BL1\\XFG\\2026-…``."""
+        try:
+            inside = folder.relative_to(self._workspace)
+        except ValueError:
+            return folder.name  # another workspace was opened meanwhile
+        return str(inside) if inside.parts else folder.name
 
     def _running_text(self, st: dict[str, Any], out_name: str) -> str:
         if self._stopping:

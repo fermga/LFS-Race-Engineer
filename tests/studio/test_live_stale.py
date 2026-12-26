@@ -1,10 +1,10 @@
 """Live data that stop arriving are not left on show (ERR-53, reader side).
 
 The overlay kept the last speed, gear, radar cars and standings for ever
-when the capture stopped or the game paused, and in overlay-only mode
-(one fixed ``_overlay/live.json``) it showed the last frame of the
-previous session until the car first moved. The reader now calls live
-only what it has seen arrive, and drops it 1.5 s after the last change.
+when the capture stopped or the game paused, and as every capture writes
+the same ``live.json`` it showed the last frame of the previous session
+until the car first moved. The reader now calls live only what it has seen
+arrive, and drops it 1.5 s after the last change.
 """
 
 from __future__ import annotations
@@ -232,7 +232,7 @@ def test_restarting_the_reader_does_not_bring_old_data_back(source, clock, live_
 
 
 def test_same_path_reused_by_a_new_session(source, clock, live_file):
-    """Overlay-only: Start deletes ``_overlay/live.json`` and writes it again."""
+    """Start deletes the ``live.json`` of the capture before and writes it again."""
     _publish(live_file, 1)
     source._tick()
     _publish(live_file, 2)

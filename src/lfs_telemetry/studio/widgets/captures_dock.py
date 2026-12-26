@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+from collections.abc import Mapping
 from pathlib import Path
 
 from PySide6.QtCore import (
@@ -33,9 +34,18 @@ from PySide6.QtCore import (
     Qt,
     QThreadPool,
     QTimer,
+    QUrl,
     Signal,
 )
-from PySide6.QtGui import QAction, QColor, QKeySequence, QPainter, QPen, QShortcut
+from PySide6.QtGui import (
+    QAction,
+    QColor,
+    QDesktopServices,
+    QKeySequence,
+    QPainter,
+    QPen,
+    QShortcut,
+)
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QHBoxLayout,
@@ -52,7 +62,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...lfs_paths import settings as app_settings
-from ...telemetry.catalog import CaptureInfo, index_captures
+from ...telemetry.catalog import CaptureInfo, index_captures, relocate
 from .. import theme
 from ..i18n import tr
 from ..models import CapturesTableModel
@@ -184,6 +194,8 @@ class CapturesDock(QWidget):
     """
 
     open_folder_requested = Signal()
+    #: The user wants the folders of the workspace, to move the selected laps.
+    folders_requested = Signal()
     selection_count_changed = Signal(int)
     indexing_finished = Signal()
 
@@ -259,9 +271,20 @@ class CapturesDock(QWidget):
         self._folder_path.setReadOnly(True)
         self._folder_path.setAccessibleName(tr("Lap folder"))
         theme.set_style(self._folder_path, "color: @soft; border: 0;")
+        self._folders = QPushButton(self)
+        self._folders.setIcon(
+            self.style().standardIcon(QStyle.StandardPixmap.SP_FileDialogNewFolder)
+        )
+        self._folders.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._folders.setAccessibleName(tr("Lap folders…"))
+        self._folders.setToolTip(
+            tr("See the folders laps are saved in, create others and move laps between them.")
+        )
+        self._folders.clicked.connect(self.folders_requested)
         folder_row = QHBoxLayout()
         folder_row.addWidget(self._folder_button)
         folder_row.addWidget(self._folder_path, 1)
+        folder_row.addWidget(self._folders)
 
         # Search box.
         self._search = QLineEdit(self)
@@ -371,6 +394,7 @@ class CapturesDock(QWidget):
         self._folder_path.setText(str(root))
         self._folder_path.setToolTip(str(root))
         self._listed_root = root
+        self._model.set_root(root)
         scan = self._workspace.scan()
         self._model.sync(scan.captures)
         self._start_indexing(scan.pending)
@@ -386,6 +410,34 @@ class CapturesDock(QWidget):
             # Once: after that the widths are the user's.
             self._view.resizeColumnsToContents()
             self._columns_sized = True
+
+    def workspace_root(self) -> Path:
+        """The folder being listed."""
+        return self._listed_root or self._workspace.workspace
+
+    def captures(self) -> list[CaptureInfo]:
+        """Every capture in the workspace, whatever the filter shows."""
+        return self._model.captures()
+
+    def show_folder(self, folder: Path) -> None:
+        """Leave in the list what is in ``folder``: its path goes in the filter."""
+        self._search.setText(self._model.folder_text(folder))
+
+    def relocate(self, moved: Mapping[Path, Path]) -> None:
+        """Files were moved (``{old path: new path}``): follow them.
+
+        The laps selected and the ones fixed as reference are still the
+        same, and nobody is asked to load a path that is gone.
+        """
+        picked = [moved.get(path, path) for path in self.selected_paths()]
+        relocate(moved)
+        if any(path in moved for path in self._references.values()):
+            self._references = {
+                key: moved.get(path, path) for key, path in self._references.items()
+            }
+            self._save_references()
+        self.refresh()
+        self.select_paths(picked)
 
     def focus_search(self) -> None:
         self._search.setFocus(Qt.FocusReason.ShortcutFocusReason)
@@ -631,10 +683,13 @@ class CapturesDock(QWidget):
             return {}
         return {str(key): Path(str(value)) for key, value in stored.items() if value}
 
-    def _store_references(self) -> None:
+    def _save_references(self) -> None:
         payload = {key: str(path) for key, path in sorted(self._references.items())}
         app_settings().setValue(SETTINGS_REFERENCE_LAPS, json.dumps(payload))
         self._model.set_reference_paths(list(self._references.values()))
+
+    def _store_references(self) -> None:
+        self._save_references()
         # The same selection may now have another reference in front.
         self._signals.set_reference_lap(self._reference_in_force(self._announced))
 
@@ -723,6 +778,15 @@ class CapturesDock(QWidget):
             action.setEnabled(self.can_be_reference(path))
             if not action.isEnabled():
                 action.setToolTip(tr("Only a whole lap of a known car and track can be one."))
+        folder = path.parent
+        menu.addSeparator()
+        menu.addAction(tr("Move to folder…"), lambda: self.folders_requested.emit())
+        only = menu.addAction(tr("Show only its folder"), lambda: self.show_folder(folder))
+        only.setEnabled(folder != self.workspace_root())
+        menu.addAction(
+            tr("Open its folder"),
+            lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder))),
+        )
         menu.setToolTipsVisible(True)
         menu.exec(self._view.viewport().mapToGlobal(pos))
 

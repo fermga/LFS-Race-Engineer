@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import Qt, QTimer, Signal
@@ -1213,13 +1212,10 @@ class LiveTab(QWidget):
             self._status.setText(tr("Spectate in LFS with InSim enabled and capture stopped."))
             return
         st = self._runner.status()
-        path_str = st.get("live_file") or ""
-        path = Path(path_str) if path_str else None
-        running = bool(st.get("running"))
-        if running and path is not None:
-            self._status.setText(tr("Capture running. Reading: {path}").format(path=path))
-        elif path is not None:
-            self._status.setText(tr("Capture stopped. Last file: {path}").format(path=path))
+        if st.get("running"):
+            self._status.setText(tr("Capture running: the layers show live data."))
+        elif st.get("live_file"):
+            self._status.setText(tr("Capture stopped: the layers keep the last data."))
         else:
             self._status.setText(
                 tr("Set up layers at any time. Press Capture above for live data.")

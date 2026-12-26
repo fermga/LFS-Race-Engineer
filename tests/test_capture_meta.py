@@ -253,8 +253,8 @@ async def test_next_session_waits_for_its_own_identity(tmp_path, monkeypatch):
 
 
 async def test_new_stint_gets_its_own_start_time_and_car_in_the_same_slot(tmp_path, monkeypatch):
-    # One runner waiting for LFS, then two cars with the same PLID and no restart packet.
-    stamps = iter(["20261223-235958", "20261223-235959", "20261224-000157"])
+    # Two cars with the same PLID and no restart packet between them.
+    stamps = iter(["20261223-235959", "20261224-000157"])
     monkeypatch.setattr("lfs_telemetry.capture.store.timestamp_tag", lambda: next(stamps))
     drive = Drive(ctx=new_context())
     drive.run(1400)

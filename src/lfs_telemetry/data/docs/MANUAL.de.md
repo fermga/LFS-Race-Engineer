@@ -39,7 +39,9 @@ LFS analysieren.
    dieses Builds. Stimmen die Werte nicht überein, brich ab und
    lade die Datei erneut herunter.
 3. Installiere für dein Benutzerkonto oder für alle Benutzer. Für die zweite
-   Option brauchst du Administratorrechte. Du kannst eine Desktopverknüpfung
+   Option brauchst du Administratorrechte. Installierst du nur für dein
+   Konto, wähle auch den Ordner für deine Runden. Das Installationsprogramm
+   zeigt, wie sie darin geordnet werden. Du kannst eine Desktopverknüpfung
    anlegen und Studio als Anwendung zum Öffnen von CSV-Dateien anbieten.
 4. Öffne *LFS Race Engineer* über das Startmenü oder die Desktopverknüpfung.
    Für bestehende Runden gehe direkt zu [Runden auswählen](#4-runden-auswählen-und-eine-referenz-festlegen).
@@ -173,10 +175,11 @@ um es anderswo anzudocken oder frei zu platzieren. Unter **Ansicht** öffnest
 du geschlossene Fenster wie das **Aufnahmeprotokoll** erneut.
 **Ansicht → Anordnung zurücksetzen** stellt die Standardpositionen wieder her.
 
-Die Statusleiste zeigt den aktuellen Ordner, den Ladefortschritt und die
-Cursorposition in Metern oder Sekunden. Das Infosymbol neben einer
-Kennzahl erklärt ihre Bedeutung. Die Kanaldefinitionen findest du unter
-**Hilfe → Kanalübersicht…**.
+Die Statusleiste zeigt den Ladefortschritt, die Cursorposition in Metern
+oder Sekunden und rechts deinen Arbeitsbereich. Klicke darauf, um
+[seine Ordner](#44-runden-in-ordnern-ablegen) zu sehen. Das Infosymbol neben
+einer Kennzahl erklärt ihre Bedeutung. Die Kanaldefinitionen findest du
+unter **Hilfe → Kanalübersicht…**.
 
 ### Was die Anwendung speichert
 
@@ -229,12 +232,13 @@ Wähle unter **Aufnahmen** die Schaltfläche **Ordner öffnen…** oder drücke
 durchsucht auch die Unterordner. Prüfe den Pfad neben der Schaltfläche.
 Beim Ordnerwechsel werden Filter und bisherige Auswahl gelöscht.
 
-Neue Aufnahmen kommen in denselben Ordner, den *Arbeitsbereich*. Die
+Neue Aufnahmen kommen in denselben Ordner, den *Arbeitsbereich*. Studio
+[legt die Runden darin in Ordnern ab](#44-runden-in-ordnern-ablegen). Die
 Vorgabe ist `Documents\LFS Race Engineer`. Wähle einen beschreibbaren
 Speicherort außerhalb des Spielordners. Mit **Anheften** bleibt die Liste
 geöffnet. Schließe das angeheftete Fenster mit ×, um wieder die schwebende
-Liste zu verwenden. Diese schließt sich mit einem zweiten Klick, einem
-Klick außerhalb oder <kbd>Esc</kbd>. Sie schließt sich auch, wenn du den
+Liste zu verwenden. Diese schließt sich mit einem zweiten Klick, einem Klick
+außerhalb oder <kbd>Esc</kbd>. Sie schließt sich auch, wenn du den
 Mauszeiger wegbewegst, sofern du nicht gerade suchst.
 
 ### 4.2. Eine Runde oder einen Stint auswählen
@@ -248,9 +252,11 @@ Mauszeiger wegbewegst, sofern du nicht gerade suchst.
 | **Runde (s)** | Von LFS gemeldete Rundenzeit oder ersatzweise die in der Datei gemessene Zeit. Bei Sitzungen leer |
 | **Distanz (m)** | Zurückgelegte Strecke |
 | **Größe (KB)** | Dateigröße |
+| **Ordner** | Ordner im Arbeitsbereich. Leer, wenn die Datei direkt darin liegt |
 
-1. Filtere nach Dateiname, Fahrzeug oder Strecke. Klicke zum Sortieren auf
-   die Spaltenüberschriften. Die Auswahlreihenfolge bleibt dabei erhalten.
+1. Filtere nach Dateiname, Fahrzeug, Strecke oder Ordner. Klicke zum
+   Sortieren auf die Spaltenüberschriften. Die Auswahlreihenfolge bleibt
+   dabei erhalten.
 2. Klicke auf eine Zeile, um nur diese Datei zu analysieren. Setze Häkchen
    neben weiteren Runden, um sie einzeln hinzuzufügen. Entferne das Häkchen
    zum Abwählen. Strg und Umschalt sind optional.
@@ -293,6 +299,40 @@ der Referenz ein Häkchen, wenn sie auf diesen Seiten erscheinen soll.
 Mit einer Sitzungsdatei untersuchst du die ganze Ausfahrt. Verwende für
 Mittelwerte, Trends und theoretische Bestzeit einzelne vollständige fliegende
 Runden. Sitzungsdateien, Teilrunden und stehende Starts zählen dafür nicht.
+
+### 4.4. Runden in Ordnern ablegen
+
+Studio speichert jede Runde, sobald sie endet, im Ordner ihrer Strecke,
+ihres Fahrzeugs und des Stintbeginns. Die Runden eines Stints mit dem XFG
+auf Blackwood GP kommen zum Beispiel nach `BL1\XFG\2026-12-26 10-15-30`. Ein
+Stint beginnt mit der Aufnahme und erneut, wenn die Sitzung neu startet oder
+Fahrzeug oder Strecke wechseln.
+
+Klicke auf den Arbeitsbereich in der Statusleiste, auf das Ordnersymbol
+neben dem Pfad in **Aufnahmen** oder auf **Datei → Rundenordner…**, um die
+Ordner und die Zahl ihrer Aufnahmen zu sehen. Wähle einen aus und verwende
+die Schaltflächen rechts.
+
+- Mit **Neuer Ordner…** und **Umbenennen…** legst du eigene Ordner an, zum
+  Beispiel einen für eine Liga.
+- **Gewählte Runden hierher verschieben** bringt die in der Liste angehakten
+  Runden in diesen Ordner. **Rückgängig** bringt sie zurück. Du kannst auch
+  mit der rechten Maustaste auf eine Runde klicken und
+  **In einen Ordner verschieben…** wählen.
+- **Runden anzeigen** lässt in der Liste nur die Runden dieses Ordners.
+  Lösche den Filter, um wieder alle zu sehen.
+- **Im Explorer öffnen** öffnet den Ordner in Windows, um Dateien zu
+  kopieren oder zu löschen.
+- **Ändern…** wählt einen anderen Arbeitsbereich. Vorhandene Runden bleiben,
+  wo sie sind.
+- **Aufnahmen ordnen…** bringt Aufnahmen früherer Versionen in den Ordner
+  ihrer Strecke und ihres Fahrzeugs. Du siehst zuerst, was wohin kommt, und
+  vor deiner Bestätigung wird nichts verschoben. Ordner, die du selbst
+  benannt hast, sind anfangs nicht markiert.
+
+Beim Verschieben ersetzt Studio nie eine Datei. Auswahl und feste Referenz
+folgen den hier verschobenen Runden. Verschiebst du sie im Explorer, wähle
+sie neu aus.
 
 [Zurück zum Inhalt](#inhalt)
 
@@ -838,12 +878,12 @@ der Anzahl der Messwerte an.
    hat. Prüfe die neuen Dateien unter **Aufnahmen**. Lies eine eventuelle
    Fehlermeldung vor dem nächsten Start.
 
-Die Schaltfläche wechselt zu **■ STOPP**, sobald der Prozess läuft.
-Die Aufzeichnung der Messwerte beginnt oberhalb von 3 m/s (10,8 km/h).
-Eine Außenkamera kann OutSim unterbrechen, obwohl OutGauge weiterläuft.
-Für vollständige Messwerte benötigt Studio beide. Im reinen Overlay-Modus
-bleiben die Aufnahmezähler verborgen. Studio verwendet im Arbeitsbereich
-`_overlay\live.json` wieder und erstellt weder Sitzungsordner noch CSV-Dateien.
+Die Schaltfläche wechselt zu **■ STOPP**, sobald der Prozess läuft. Die
+Aufzeichnung der Messwerte beginnt oberhalb von 3 m/s (10,8 km/h). Eine
+Außenkamera kann OutSim unterbrechen, obwohl OutGauge weiterläuft. Für
+vollständige Messwerte benötigt Studio beide. Im reinen Overlay-Modus
+bleiben die Aufnahmezähler verborgen und im Arbeitsbereich wird nichts
+gespeichert.
 
 ### 9.2. Verbindungsanzeige
 
@@ -934,13 +974,12 @@ schreibt auch [Diagnoseprotokolle](#16-dateien-und-sicherungen).
 
 ### 9.5. Dateien und Wiederherstellung
 
-Jede Aufnahme erstellt im Arbeitsbereich einen Unterordner mit Basisdateiname,
-Datum und Uhrzeit. Ist der Name vergeben, hängt Studio eine Nummer wie
-`_2` an, damit beide Aufnahmen erhalten bleiben. Der Ordner enthält eine
-CSV-Datei pro Runde. Die Fahrt liegt damit nur einmal auf der Festplatte.
-Bricht die Aufnahme ab, bleibt die laufende Runde als Teilrunde erhalten.
-Aufnahmen früherer Versionen enthalten zusätzlich eine Sitzungsdatei mit der
-gesamten Fahrt.
+Studio speichert eine CSV-Datei pro Runde im Arbeitsbereich, im
+[Ordner ihrer Strecke, ihres Fahrzeugs und ihres Stints](#44-runden-in-ordnern-ablegen).
+Die Datei erscheint am Ende der Runde. Bricht die Aufnahme ab, bleibt die
+laufende Runde als Teilrunde erhalten. Wurde auch Studio geschlossen,
+erscheint diese Runde bei der nächsten Aufnahme. Aufnahmen früherer
+Versionen enthalten zusätzlich eine Sitzungsdatei mit der gesamten Fahrt.
 
 - Einzeldateien enthalten Fahrzeug, Strecke und Rundennummer im Namen.
   Runde 00 reicht vom Aufnahmestart bis zur ersten Überquerung der Ziellinie.
@@ -2505,6 +2544,8 @@ funktioniert auch ohne Netz.
 
 - **Arbeitsbereich öffnen…** (<kbd>Ctrl</kbd>+<kbd>O</kbd>) wechselt den
   Ordner zum Lesen und Aufnehmen von Runden.
+- **Rundenordner…** zeigt die
+  [Ordner, in denen Runden gespeichert werden](#44-runden-in-ordnern-ablegen).
 - **Aufnahmen aktualisieren** (<kbd>F5</kbd>) sucht erneut nach Dateien.
 - **Rundencache leeren** entfernt zwischengespeicherte Berechnungen und
   meldet den freigegebenen Speicherplatz. Die ursprünglichen CSV-Dateien
@@ -2521,8 +2562,8 @@ So importierst du eine Runde aus einer LFS-Wiederholung.
 2. Kopiere die RAF-Datei aus `data\raf` in einen Ordner außerhalb von LFS.
    Bewahre die Originaldatei auf.
 3. Wähle unter **Datei → RAF importieren…** deine Kopie. Mit **Abbrechen**
-   stoppst du die Konvertierung. Studio erstellt eine Runde in einem
-   Unterordner des Arbeitsbereichs und kennzeichnet sie als **Import**.
+   stoppst du die Konvertierung. Studio speichert die Runde im Ordner ihrer
+   Strecke und ihres Fahrzeugs und kennzeichnet sie als **Import**.
 
 Bei RAF-Runden fehlen unter anderem Angaben zu Kraftstoff, Temperaturen,
 Kontrollleuchten, Lenkmoment und Reifenschlupf. Eine Lücke im Diagramm
@@ -2638,11 +2679,12 @@ Reibwertausnutzung als Schätzungen, bis du die Fahrzeugdaten geprüft hast.
 
 ## 16. Dateien und Sicherungen
 
-Studio legt die Aufnahmen im Ordner ab, den du unter **Aufnahmen** gewählt
-hast. Die Vorgabe ist `Documents\LFS Race Engineer`. Für Diagramme im PNG-
-oder CSV-Format wählst du den Speicherort beim Export. Bewahre die
-ursprünglichen Aufnahme-CSVs auf, um eine vollständige Runde erneut
-auszuwerten oder weiterzugeben.
+Studio legt die Aufnahmen im Arbeitsbereich ab, in
+[Ordnern nach Strecke, Fahrzeug und Stint](#44-runden-in-ordnern-ablegen).
+Die Vorgabe ist `Documents\LFS Race Engineer`. Für Diagramme im PNG- oder
+CSV-Format wählst du den Speicherort beim Export. Bewahre die ursprünglichen
+Aufnahme-CSVs auf, um eine vollständige Runde erneut auszuwerten oder
+weiterzugeben.
 
 Füge unter Windows `%LOCALAPPDATA%\LFS Race Engineer` in die Adressleiste
 des Datei-Explorers ein, um deine Einstellungen zu finden.

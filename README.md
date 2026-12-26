@@ -176,7 +176,7 @@ python -m lfs_telemetry capture --help
 
 `lfs-race-engineer` accepts a workspace folder or a single capture file.
 With no argument Studio opens the last workspace. First use defaults to
-`Documents\LFS Race Engineer`.
+the folder chosen in the installer, or to `Documents\LFS Race Engineer`.
 
 ## Set up LFS
 
@@ -548,7 +548,7 @@ file lacks the official LFS time.
 
 | Recording goal | Options to combine |
 | --- | --- |
-| Match Studio's lap files | Use `--per-lap --include-out-lap` to keep both partial laps, including the drive to the first finish crossing. This also waits for the car to move. Studio also passes `--no-aggregate`, so it writes no session file. |
+| Match Studio's lap files | Use `--per-lap --include-out-lap` to keep both partial laps, including the drive to the first finish crossing. This also waits for the car to move. Studio also passes `--no-aggregate`, so it writes no session file, and `--lap-folders`, so each lap goes to the [folder of its circuit, car and stint](#where-things-are-stored). |
 | Start at the line | Use `--trim-out-lap` or skip the first N complete laps as well with `--warmup-laps N`. Either needs `--per-lap` or `--laps` and conflicts with `--include-out-lap`. |
 | Wait for the driver | `--wait-on-track` waits for the car to exceed 3 m/s. A `--seconds` limit then starts at that moment. `--laps` counts complete laps between finish crossings. |
 | Feed a live display | `--live-file PATH` updates a JSON snapshot. Add `--no-csv` to skip recording and leave out the file options above. The positional output path is still required. |
@@ -573,6 +573,7 @@ file lacks the official LFS time.
 | `--trim-out-lap` | off | do not record the run to the first finish crossing: recording starts at the line. Needs --laps or --per-lap. OFF by default: everything is kept, so the user decides later which data to use. |
 | `--per-lap` | off | also write one CSV per lap next to the session CSV. Files are tagged with stint timestamp + car + track to avoid overwriting earlier sessions, e.g. stint_20260514-153012_FBM_BL1_lap01.csv. Laps are cut where the car crosses the finish line (the track ruler of OutSim); with --insim-host each lap also carries the time LFS gave it. |
 | `--lap-stem NAME` | — | with --per-lap, use this prefix instead of the session filename stem. |
+| `--lap-folders` | off | with --per-lap, put each lap file in the folder of its circuit, its car and the start of its stint, such as BL1/XFG/2026-12-26 10-15-30, inside the folder of the session CSV (what Studio does in its workspace). |
 | `--no-aggregate` | off | with --per-lap, do not write the session CSV. |
 | `--include-out-lap` | off | with --per-lap, also write the pieces that are not complete laps: the run from the start of the capture to the first finish crossing (_lap00.csv) and the lap cut short when the capture stops. Implies --wait-on-track; cannot be combined with --warmup-laps or --trim-out-lap. |
 | `--wait-on-track` | off | keep retrying the InSim TCP connection until LFS is up, and discard incoming samples until the car actually starts moving (>3 m/s) so the recording is aligned with race start / pit exit. Implied by --include-out-lap. |
@@ -580,7 +581,7 @@ file lacks the official LFS time.
 | `--stop-file PATH` | — | path to a sentinel file, watched from the start of the command; when it appears, capture stops cleanly (used by the capture bar of Studio to stop the child process when the parent has no console). |
 | `--status-events` | off | write one line of JSON per status event (connected, armed, lap written, stopped...) to standard output, for a program that supervises the capture (the capture bar of Studio). The text on standard error stays as it is. |
 | `--live-file PATH` | — | path of a JSON snapshot rewritten ten times a second, from the start of the command to its end, with the race state (position, lap times, delta to the best lap, fuel, traffic, radar). Read by the Overlay and Observer tabs in Studio. |
-| `--no-csv` | off | overlay-only mode: keep the live snapshot updated (requires --live-file) and write no CSV at all. Cannot be combined with the options about files (--per-lap, --no-aggregate, --include-out-lap, --trim-out-lap, --warmup-laps). |
+| `--no-csv` | off | overlay-only mode: keep the live snapshot updated (requires --live-file) and write no CSV at all. Cannot be combined with the options about files (--per-lap, --lap-folders, --no-aggregate, --include-out-lap, --trim-out-lap, --warmup-laps). |
 <!-- END options:capture -->
 
 The command checks incompatible options before starting and explains
@@ -673,10 +674,22 @@ on standard error.
 **Captures.** Studio starts in `Documents\LFS Race Engineer`. Choose
 *Open folder…* in Captures or *File → Open Workspace…* (**Ctrl+O**) to
 change both the folder searched and the destination of new recordings.
-Each recorded session gets its own `<stem>_<date>-<time>` subfolder
-with its lap files and `live.json`. If that name is taken,
-Studio adds `_2`, `_3` and so on to the folder and file stem. Overlay-only mode
-reuses `_overlay\live.json` without writing CSV files.
+Each lap is saved as soon as it ends in the folder of its circuit, its car
+and the start of its stint:
+
+```text
+Documents\LFS Race Engineer\
+  BL1\
+    XFG\
+      2026-12-26 10-15-30\
+        stint_20261226-101530_XFG_BL1_lap00.csv
+        stint_20261226-101530_XFG_BL1_lap01.csv
+```
+
+*File → Lap folders…*, or a click on the workspace in the status bar,
+shows these folders, creates others and moves laps between them. *Organise
+captures…* puts there the recordings of earlier versions, which stay where
+they are until you ask. Overlay-only mode saves nothing in the workspace.
 
 **Settings and local data.** Enter `%LOCALAPPDATA%\LFS Race Engineer`
 in Windows Explorer to find your profile. Some folders appear only after
@@ -747,11 +760,12 @@ Columns starting with `ctx_` give race context.
 
 Lap files follow `<stem>_<date>-<time>_<CAR>_<TRACK>_lapNN.csv`.
 Studio uses the start time of the stint and the car and track recorded
-in each lap. Changing car or circuit while recording keeps the session
-folder and continues the lap numbers. `_lap00` covers the drive to the
-first finish crossing. That file and the partial lap at the end require
-`--include-out-lap` on the command line. Studio requests them when
-recording. Choose complete flying laps for like-for-like pace comparisons.
+in each lap. Changing car or circuit while recording starts another stint,
+with its own folder, and continues the lap numbers. `_lap00` covers the
+drive to the first finish crossing. That file and the partial lap at the
+end require `--include-out-lap` on the command line. Studio requests them
+when recording. Choose complete flying laps for like-for-like pace
+comparisons.
 
 Opening a lap computes extra channels such as acceleration in the car's
 axes, ground speed, sideslip, load transfer, friction use, forces at
@@ -826,7 +840,7 @@ next lap from one finish crossing to the next in `data\raf\<name>.raf`.
 Copy that file outside the game folder before importing it.
 
 Choose the copy in *File → Import RAF…*. Studio converts it to a lap CSV
-in `<workspace>\<name>_raf_laps\` and shows a progress window with a
+in `<workspace>\<TRACK>\<CAR>\<name>\` and shows a progress window with a
 Cancel button. `lfs-telemetry raf-import` writes beside the copy unless
 you specify `--out-dir`. Both default to 100 samples per second.
 

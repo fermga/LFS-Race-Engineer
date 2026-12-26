@@ -133,6 +133,51 @@ turkish.CarsSavedAs=Araç ayarlarınız %1 dosyasında güvende. Hedefi kontrol 
 turkish.CsvOpenWith=LFS Race Engineer, .csv dosyalarını açmak için önerilsin
 turkish.Associations=Dosya ilişkilendirmeleri
 turkish.LaunchApp=LFS Race Engineer uygulamasını aç
+english.LapsTitle=Folder for your laps
+english.LapsQuestion=Where should LFS Race Engineer save the laps you record?
+english.LapsOrder=Each lap is saved as soon as it ends, in folders by circuit, car and start of the stint. For example:
+english.LapsLater=You can choose another folder later in LFS Race Engineer, create folders and move laps between them. The laps you already have are not moved.
+english.LapsFolder=Folder for laps:
+spanish.LapsTitle=Carpeta de tus vueltas
+spanish.LapsQuestion=¿Dónde quieres que LFS Race Engineer guarde las vueltas que grabes?
+spanish.LapsOrder=Cada vuelta se guarda al terminar, en carpetas por circuito, coche e inicio de la tanda. Por ejemplo:
+spanish.LapsLater=Más adelante podrás elegir otra carpeta en LFS Race Engineer, crear carpetas y mover vueltas entre ellas. Las vueltas que ya tienes no se mueven.
+spanish.LapsFolder=Carpeta de las vueltas:
+french.LapsTitle=Dossier de vos tours
+french.LapsQuestion=Où LFS Race Engineer doit-il enregistrer vos tours ?
+french.LapsOrder=Chaque tour est enregistré dès qu’il se termine, dans des dossiers par circuit, voiture et début du relais. Par exemple :
+french.LapsLater=Vous pourrez ensuite choisir un autre dossier dans LFS Race Engineer, créer des dossiers et y déplacer des tours. Les tours que vous avez déjà ne sont pas déplacés.
+french.LapsFolder=Dossier des tours :
+german.LapsTitle=Ordner für deine Runden
+german.LapsQuestion=Wo soll LFS Race Engineer deine aufgenommenen Runden speichern?
+german.LapsOrder=Jede Runde wird gespeichert, sobald sie endet, in Ordnern nach Strecke, Fahrzeug und Beginn des Stints. Zum Beispiel:
+german.LapsLater=Du kannst später in LFS Race Engineer einen anderen Ordner wählen, Ordner anlegen und Runden verschieben. Vorhandene Runden bleiben, wo sie sind.
+german.LapsFolder=Ordner für Runden:
+italian.LapsTitle=Cartella dei tuoi giri
+italian.LapsQuestion=Dove vuoi che LFS Race Engineer salvi i giri che registri?
+italian.LapsOrder=Ogni giro viene salvato appena finisce, in cartelle per circuito, auto e inizio dello stint. Per esempio:
+italian.LapsLater=In seguito potrai scegliere un’altra cartella in LFS Race Engineer, creare cartelle e spostarvi i giri. I giri che hai già non vengono spostati.
+italian.LapsFolder=Cartella dei giri:
+portuguese.LapsTitle=Pasta das suas voltas
+portuguese.LapsQuestion=Onde deve o LFS Race Engineer guardar as voltas que gravar?
+portuguese.LapsOrder=Cada volta é guardada assim que termina, em pastas por circuito, carro e início da série de voltas. Por exemplo:
+portuguese.LapsLater=Mais tarde pode escolher outra pasta no LFS Race Engineer, criar pastas e mover voltas entre elas. As voltas que já tem não são movidas.
+portuguese.LapsFolder=Pasta das voltas:
+russian.LapsTitle=Папка для ваших кругов
+russian.LapsQuestion=Где LFS Race Engineer будет сохранять записанные круги?
+russian.LapsOrder=Каждый круг сохраняется сразу после завершения, в папках по трассе, машине и началу стинта. Например:
+russian.LapsLater=Позже в LFS Race Engineer можно выбрать другую папку, создавать папки и перемещать между ними круги. Уже записанные круги остаются на месте.
+russian.LapsFolder=Папка для кругов:
+chinesesimplified.LapsTitle=圈次文件夹
+chinesesimplified.LapsQuestion=LFS Race Engineer 应将您采集的圈次保存在哪里？
+chinesesimplified.LapsOrder=每圈结束后立即保存，并按赛道、车辆和连续圈的开始时间放入文件夹。例如：
+chinesesimplified.LapsLater=之后可以在 LFS Race Engineer 中选择其他文件夹、新建文件夹，并在文件夹之间移动圈次。已有的圈次不会被移动。
+chinesesimplified.LapsFolder=圈次文件夹：
+turkish.LapsTitle=Turlarınızın klasörü
+turkish.LapsQuestion=LFS Race Engineer kaydettiğiniz turları nereye kaydetsin?
+turkish.LapsOrder=Her tur biter bitmez pist, araç ve stint başlangıcına göre klasörlere kaydedilir. Örneğin:
+turkish.LapsLater=Daha sonra LFS Race Engineer içinde başka bir klasör seçebilir, klasör oluşturabilir ve turları taşıyabilirsiniz. Mevcut turlarınız taşınmaz.
+turkish.LapsFolder=Tur klasörü:
 
 ; === SETUP TASKS ===
 [Tasks]
@@ -226,6 +271,83 @@ Type: dirifempty;  Name: "{app}"
 var
   FlatInstall, BundledInstall: Boolean;
   SavedCars: String;
+  LapsPage: TInputDirWizardPage;
+  OfferedFolder: String;
+
+// The folder Studio saves laps in now, if there is one. Qt keeps it in
+// settings.ini with every backslash doubled and, for some characters,
+// between quotes.
+function CurrentLapsFolder: String;
+var
+  Lines: TArrayOfString;
+  Section, Line: String;
+  Index: Integer;
+begin
+  Result := '';
+  if LoadStringsFromFile(ExpandConstant('{localappdata}\{#MyAppName}\') + 'settings.ini', Lines) then
+    for Index := 0 to GetArrayLength(Lines) - 1 do
+    begin
+      Line := Trim(Lines[Index]);
+      if Copy(Line, 1, 1) = '[' then
+        Section := Line
+      else if (Section = '[workspace]') and (Copy(Line, 1, 5) = 'last=') then
+        Result := RemoveQuotes(Copy(Line, 6, Length(Line)));
+    end;
+  StringChangeEx(Result, '\\', '\', True);
+  // Studio falls back on its own folder when the last one is gone.
+  if not DirExists(Result) then Result := '';
+end;
+
+// Installing for one user: ask where the laps go, and say how they are
+// kept. An update offers the folder in use.
+procedure InitializeWizard;
+var
+  Gap: String;
+begin
+  if IsAdminInstallMode then Exit;
+  Gap := #13#10#13#10;
+  OfferedFolder := CurrentLapsFolder;
+  if OfferedFolder = '' then OfferedFolder := ExpandConstant('{userdocs}\{#MyAppName}');
+  LapsPage := CreateInputDirPage(wpSelectDir, CustomMessage('LapsTitle'),
+    CustomMessage('LapsQuestion'),
+    CustomMessage('LapsOrder') + Gap + '      BL1\XFG\2026-12-26 10-15-30' + Gap +
+    CustomMessage('LapsLater') + Gap + SetupMessage(msgSelectDirBrowseLabel),
+    False, '{#MyAppName}');
+  LapsPage.Add('');
+  LapsPage.Values[0] := OfferedFolder;
+end;
+
+function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo,
+  MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
+begin
+  Result := MemoDirInfo;
+  if LapsPage <> nil then
+    Result := Result + NewLine + NewLine + CustomMessage('LapsFolder') +
+      NewLine + Space + LapsPage.Values[0];
+  if MemoGroupInfo <> '' then Result := Result + NewLine + NewLine + MemoGroupInfo;
+  if MemoTasksInfo <> '' then Result := Result + NewLine + NewLine + MemoTasksInfo;
+end;
+
+// Leave the folder for Studio, which reads it once when it starts
+// (_installer_workspace in studio\__main__.py). Nothing to say if it is
+// the one that was offered: Studio opens that one by itself.
+procedure SaveLapsFolder;
+var
+  Data: String;
+  Lines: TArrayOfString;
+begin
+  if (LapsPage = nil) or (CompareText(LapsPage.Values[0], OfferedFolder) = 0) then Exit;
+  Data := ExpandConstant('{localappdata}\{#MyAppName}\');
+  SetArrayLength(Lines, 1);
+  Lines[0] := LapsPage.Values[0];
+  if not (ForceDirectories(Data) and SaveStringsToUTF8File(Data + 'workspace.txt', Lines, False)) then
+    Log('Could not leave the folder for laps in ' + Data);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then SaveLapsFolder;
+end;
 
 // 0.5.x installed config\cars.json as a program file. Inno appends to
 // the uninstall log on upgrade, so the old entry would delete even an

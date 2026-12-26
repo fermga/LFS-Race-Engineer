@@ -5,6 +5,27 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- Laps now arrange themselves. Studio saves each one as soon as it ends, in the
+  folder of its circuit, its car and the start of its stint, such as
+  `BL1\XFG\2026-12-26 10-15-30`. Laps imported from a RAF file go by circuit
+  and car too. The workspace holds your laps and nothing else.
+- The installer asks where to save your laps and shows how they are arranged.
+  An update offers the folder you already use.
+- The status bar shows the workspace. Click it or choose **File → Lap folders…**
+  to see its folders, add or rename them, move the laps ticked in the list and
+  open another workspace. The list has a **Folder** column and can show the laps
+  of a single folder.
+- **Organise captures…**, in the same window, puts the recordings of earlier
+  versions in the folder of their circuit and car. They stay where they are
+  until you ask. It first shows what goes where, never replaces a file and
+  **Undo** takes everything back. Folders you named yourself start unmarked.
+- A lap cut short is kept even if Studio closes with the capture. It appears the
+  next time you record.
+- Opening a lap from Explorer no longer changes the workspace when the file is
+  already in it.
+- `lfs-telemetry capture` accepts `--lap-folders` to arrange lap files as Studio
+  does.
+- The title of the floating lap list is readable again in dark skins.
 - The **Engineer** view of Observer now speaks the language of the overlay.
   Its car has the four tyres that empty as they lose grip and light up with
   the same signs, and two lamps beside the speed show the blue and yellow

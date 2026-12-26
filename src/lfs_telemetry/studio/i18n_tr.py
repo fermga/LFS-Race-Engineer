@@ -134,6 +134,57 @@ TR: dict[str, str] = {
     "Open Workspace…": "Çalışma alanı aç…",
     "Open folder…": "Klasör aç…",
     "Lap folder": "Tur klasörü",
+    "Lap folders": "Tur klasörleri",
+    "Lap folders…": "Tur klasörleri…",
+    "See the folders laps are saved in, create others and move laps between them.": (
+        "Turların kaydedildiği klasörleri gösterir. Yenilerini oluşturabilir ve turları klasörler arasında taşıyabilirsiniz."
+    ),
+    "Laps are saved here, in folders by circuit, car and stint. Click to see the folders, move laps or choose another place.": (
+        "Turlar buraya; pist, araç ve stint klasörlerine kaydedilir. Klasörleri görmek, turları taşımak veya başka bir yer seçmek için tıklayın."
+    ),
+    "Each lap is saved here as soon as it ends, in the folder of its circuit, its car and the start of its stint, for example:": (
+        "Her tur biter bitmez buraya; pistinin, aracının ve stint başlangıcının klasörüne kaydedilir. Örneğin:"
+    ),
+    "Change…": "Değiştir…",
+    "Folder": "Klasör",
+    "New folder": "Yeni klasör",
+    "New folder…": "Yeni klasör…",
+    "Rename folder": "Klasörü yeniden adlandır",
+    "Rename…": "Yeniden adlandır…",
+    "Name of the folder:": "Klasörün adı:",
+    "A folder cannot have that name. These are not allowed:": (
+        "Bir klasöre bu ad verilemez. Şu karakterler kullanılamaz:"
+    ),
+    "That name is already taken there.": "Bu ad orada zaten kullanılıyor.",
+    "Show its laps": "Turlarını göster",
+    "Open in Explorer": "Dosya Gezgini’nde aç",
+    "Move to folder…": "Klasöre taşı…",
+    "Show only its folder": "Yalnızca klasörünü göster",
+    "Open its folder": "Klasörünü aç",
+    "Move the selected lap here": "Seçili turu buraya taşı",
+    "Move the selected laps here": "Seçili turları buraya taşı",
+    "Move the {n} selected laps here": "Seçili {n} turu buraya taşı",
+    "Select laps in the lap list first.": "Önce tur listesinden tur seçin.",
+    "Files moved: {n}.": "Taşınan dosya: {n}.",
+    "Files not moved: {n}. {why}": "Taşınamayan dosya: {n}. {why}",
+    "Organise captures": "Kayıtları düzenle",
+    "Organise captures…": "Kayıtları düzenle…",
+    "Organise": "Düzenle",
+    "Captures outside the folder of their circuit and car: {n}.": (
+        "Pistinin ve aracının klasöründe olmayan kayıtlar: {n}."
+    ),
+    "Folders without laps left by earlier versions: {n}.": (
+        "Önceki sürümlerden kalan, tur içermeyen klasörler: {n}."
+    ),
+    "They will be removed.": "Bunlar kaldırılacak.",
+    "Folder now": "Şimdiki klasör",
+    "Goes to": "Gideceği klasör",
+    "The marked captures go to the folder of their circuit, their car and the start of their stint. Files keep their names and none is replaced. Folders with a name of your own start unmarked.": (
+        "İşaretli kayıtlar pistlerinin, araçlarının ve stint başlangıçlarının klasörüne taşınır. Dosyalar adlarını korur ve hiçbirinin üzerine yazılmaz. Sizin ad verdiğiniz klasörler başlangıçta işaretsizdir."
+    ),
+    "Captures that do not say their car or circuit, and stay: {n}.": (
+        "Aracını veya pistini belirtmeyen ve yerinde kalan kayıtlar: {n}."
+    ),
     "Find lap CSVs in this folder and its subfolders. New captures go here too.": "Tur CSV dosyaları bu klasörde ve alt klasörlerinde aranır. Yeni kayıtlar da buraya kaydedilir.",
     "No laps match the filter.": "Filtreyle eşleşen tur yok.",
     "No laps found. Open a folder with lap CSVs or start a capture.": "Tur bulunamadı. Tur CSV dosyalarını içeren bir klasör açın veya bir kayıt başlatın.",
@@ -1139,7 +1190,9 @@ TR: dict[str, str] = {
     "LFS {version} speaks InSim {insim}; this program needs InSim {needed}": "LFS {version}, InSim {insim} kullanıyor; bu program InSim {needed} gerektiriyor",
     "Looking for LFS…": "LFS aranıyor…",
     "{n} samples": "{n} örnek",
-    "These settings apply to the next capture. You can start capture before leaving the pits. Recording begins above 3 m/s (10.8 km/h). Studio saves each lap separately, including partial laps at the start and end. Overlay-only mode saves no CSV files.": "Bu ayarlar bir sonraki kayıt için geçerlidir. Kaydı pitten çıkmadan önce başlatabilirsiniz. Kayıt, hız 3 m/s (10,8 km/h) üzerine çıkınca başlar. Studio, baştaki ve sondaki tamamlanmamış turlar dahil her turu ayrı ayrı kaydeder. “Yalnızca overlay” modu CSV dosyası kaydetmez.",
+    "These settings apply to the next capture. You can start capture before leaving the pits. Recording begins above 3 m/s (10.8 km/h). Studio saves each lap in its own file, including partial laps at the start and end, in the folder of its circuit, its car and its stint. Overlay-only mode saves no CSV files.": (
+        "Bu ayarlar bir sonraki kayıt için geçerlidir. Kaydı pitten çıkmadan önce başlatabilirsiniz. Kayıt, hız 3 m/s (10,8 km/h) üzerine çıkınca başlar. Studio, baştaki ve sondaki tamamlanmamış turlar dahil her turu kendi dosyasına; pistinin, aracının ve stintinin klasörüne kaydeder. “Yalnızca overlay” modu CSV dosyası kaydetmez."
+    ),
     "TCP port for InSim. Save your changes, then open Configure LFS… to start LFS with InSim on Windows or copy the /insim command.": "InSim için TCP portu. Değişikliklerinizi kaydedin, ardından Windows’ta LFS’yi InSim ile başlatmak veya /insim komutunu kopyalamak için “LFS’yi yapılandır…” seçeneğini açın.",
     "Filename stem:": "Temel dosya adı:",
     "InSim host:": "InSim ana bilgisayarı:",
@@ -1288,8 +1341,12 @@ TR: dict[str, str] = {
     "LFS scene detected — overlays will composite over your VR view.": "LFS sahnesi algılandı — overlay, VR görüntünüzün üzerine bindirilecek.",
     "Scene app: ": "Sahne uygulaması: ",
     "No VR scene focused — start LFS in VR mode to see overlays in your headset.": "Ön planda VR sahnesi yok — overlay’i VR başlığınızda görmek için LFS’yi VR modunda başlatın.",
-    "Capture running. Reading: {path}": "Kayıt sürüyor. Okunuyor: {path}",
-    "Capture stopped. Last file: {path}": "Kayıt durduruldu. Son dosya: {path}",
+    "Capture running: the layers show live data.": (
+        "Kayıt sürüyor: katmanlar canlı verileri gösterir."
+    ),
+    "Capture stopped: the layers keep the last data.": (
+        "Kayıt durduruldu: katmanlar son verileri korur."
+    ),
     "Set up layers at any time. Press Capture above for live data.": "Katmanları istediğiniz zaman ayarlayın. Canlı veriler için yukarıdaki KAYIT düğmesine basın.",
     "NO DATA": "VERİ YOK",
     "SPEED": "HIZ",

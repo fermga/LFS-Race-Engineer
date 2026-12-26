@@ -37,10 +37,12 @@ LFS cerrado. Para recibir telemetría en directo, usa LFS 0.8B o posterior.
    de abrirlo. En PowerShell, ejecuta `Get-FileHash .\archivo.exe -Algorithm SHA256`
    con el nombre real del archivo. Compara el resultado con la huella
    de esa compilación. Si difieren, detente y consigue otra copia.
-3. Elige si quieres instalarlo para tu usuario o para todos los usuarios
-   del equipo. La segunda opción requiere permisos de administrador.
-   Puedes crear un acceso directo en el Escritorio y añadir Studio
-   a las aplicaciones disponibles para abrir archivos CSV.
+3. Elige si quieres instalarlo para tu usuario o para todos los usuarios del
+   equipo. La segunda opción requiere permisos de administrador. Si lo
+   instalas solo para tu usuario, elige también la carpeta de tus vueltas.
+   El instalador explica cómo se ordenan en ella. Puedes crear un acceso
+   directo en el Escritorio y añadir Studio a las aplicaciones disponibles
+   para abrir archivos CSV.
 4. Abre *LFS Race Engineer* desde Inicio o el acceso directo. Si ya
    tienes vueltas, ve a [Seleccionar vueltas](#4-seleccionar-vueltas-y-fijar-una-referencia). Para grabar o ver
    datos en directo, sigue los pasos de [Conexión con LFS](#2-conexión-con-lfs).
@@ -176,9 +178,10 @@ de un panel para acoplarlo a otro lado o dejarlo flotante. En **Ver**
 puedes recuperar paneles cerrados y mostrar el **Registro de captura**.
 **Ver → Restablecer disposición** devuelve los paneles a su sitio.
 
-En la barra de estado verás la carpeta activa, el progreso de carga
-y la posición del cursor en metros o segundos. Pulsa el icono de
-información junto a una medida para interpretar el dato. Las definiciones
+En la barra de estado verás el progreso de carga, la posición del cursor en
+metros o segundos y, a la derecha, tu espacio de trabajo. Haz clic en él
+para ver [sus carpetas](#44-ordenar-las-vueltas-en-carpetas). Pulsa el icono
+de información junto a una medida para interpretar el dato. Las definiciones
 de las señales están en **Ayuda → Guía de canales…**.
 
 ### Qué recuerda la aplicación
@@ -234,12 +237,13 @@ Studio busca también en sus subcarpetas. Comprueba la ruta junto al
 botón. Al cambiar de carpeta se borran el filtro y la selección anterior.
 
 Esa carpeta es tu espacio de trabajo. Ahí se guardarán las próximas
-grabaciones. La inicial es `Documentos\LFS Race Engineer`. Elige una
-ubicación con permiso de escritura fuera de la carpeta del juego.
-**Fijar** deja la lista abierta. Cierra el panel con la × para volver
-al modo emergente. La lista emergente se cierra al pulsar otra vez el
-botón, hacer clic fuera o pulsar <kbd>Esc</kbd>. También se oculta al
-retirar el ratón, salvo que estés usando el buscador.
+grabaciones, [ordenadas en carpetas](#44-ordenar-las-vueltas-en-carpetas).
+La inicial es `Documentos\LFS Race Engineer`. Elige una ubicación con
+permiso de escritura fuera de la carpeta del juego. **Fijar** deja la lista
+abierta. Cierra el panel con la × para volver al modo emergente. La lista
+emergente se cierra al pulsar otra vez el botón, hacer clic fuera o pulsar
+<kbd>Esc</kbd>. También se oculta al retirar el ratón, salvo que estés
+usando el buscador.
 
 ### 4.2. Seleccionar una vuelta o una tanda
 
@@ -252,10 +256,11 @@ retirar el ratón, salvo que estés usando el buscador.
 | **Vuelta (s)** | Tiempo que dio LFS o, si no lo hay, el medido en el archivo. Vacío en una sesión |
 | **Dist. (m)** | la longitud recorrida |
 | **Tamaño (KB)** | el tamaño del archivo |
+| **Carpeta** | Carpeta dentro del espacio de trabajo. Vacía si el archivo está directamente en él |
 
-1. Filtra por archivo, coche o circuito. Ordena la lista pulsando la
-   cabecera de una columna. La primera vuelta que hayas elegido
-   seguirá siendo la primera al ordenar.
+1. Filtra por archivo, coche, circuito o carpeta. Ordena la lista pulsando
+   la cabecera de una columna. La primera vuelta que hayas elegido seguirá
+   siendo la primera al ordenar.
 2. Pulsa una fila para analizar solo esa vuelta. Marca los cuadrados
    de otras vueltas para añadirlas una a una. Desmarca una casilla
    para retirar esa vuelta. Ctrl y Mayús son opcionales.
@@ -301,6 +306,39 @@ de sesión permite recorrer la tanda entera. Para calcular medias,
 tendencias y la mejor vuelta teórica se usan vueltas lanzadas completas.
 Se excluyen los archivos de sesión, las vueltas parciales y las salidas
 desde parrilla.
+
+### 4.4. Ordenar las vueltas en carpetas
+
+Studio guarda cada vuelta en cuanto termina, en la carpeta de su circuito,
+su coche y el inicio de su tanda. Por ejemplo, las vueltas de una tanda con
+el XFG en Blackwood GP van a `BL1\XFG\2026-12-26 10-15-30`. La tanda empieza
+con la grabación y vuelve a empezar si se reinicia la sesión o cambia el
+coche o el circuito.
+
+Haz clic en el espacio de trabajo de la barra de estado, en el icono de
+carpeta junto a la ruta de **Capturas** o en
+**Archivo → Carpetas de vueltas…** para ver las carpetas y cuántas capturas
+hay en cada una. Elige una y usa los botones de la derecha.
+
+- **Nueva carpeta…** y **Renombrar…** te permiten añadir carpetas propias,
+  por ejemplo una para una liga.
+- **Mover aquí las vueltas seleccionadas** lleva a esa carpeta las vueltas
+  marcadas en la lista. **Deshacer** las devuelve a su sitio. También puedes
+  hacer clic derecho en una vuelta y elegir **Mover a una carpeta…**.
+- **Ver sus vueltas** deja en la lista solo las vueltas de esa carpeta.
+  Borra el filtro para volver a verlas todas.
+- **Abrir en el Explorador** abre la carpeta en Windows para copiar o borrar
+  archivos.
+- **Cambiar…** elige otro espacio de trabajo. Las vueltas que ya tienes se
+  quedan donde están.
+- **Organizar capturas…** lleva las grabaciones de versiones anteriores a la
+  carpeta de su circuito y su coche. Primero muestra qué irá a cada sitio y
+  no mueve nada hasta que aceptas. Las carpetas con un nombre puesto por ti
+  empiezan sin marcar.
+
+Al mover vueltas, Studio nunca sustituye un archivo. La selección y la
+referencia fija siguen a las vueltas que muevas aquí. Si las mueves en el
+Explorador, vuelve a seleccionarlas.
 
 [Volver al índice](#índice)
 
@@ -837,13 +875,12 @@ de muestras.
    los nuevos archivos en **Capturas**. Si aparece un error, léelo
    antes de volver a empezar.
 
-El botón cambia a **■ DETENER** en cuanto arranca el proceso. La
-grabación de muestras comienza cuando superas los 3 m/s (10,8 km/h).
-Una cámara exterior puede interrumpir OutSim aunque OutGauge siga
-activo. Studio necesita ambos para formar muestras completas. El
-modo de solo overlay oculta los contadores de grabación y reutiliza
-`_overlay\live.json` en la carpeta elegida, sin crear una carpeta de
-tanda ni archivos CSV.
+El botón cambia a **■ DETENER** en cuanto arranca el proceso. La grabación
+de muestras comienza cuando superas los 3 m/s (10,8 km/h). Una cámara
+exterior puede interrumpir OutSim aunque OutGauge siga activo. Studio
+necesita ambos para formar muestras completas. El modo de solo overlay
+oculta los contadores de grabación y no guarda nada en el espacio de
+trabajo.
 
 ### 9.2. Luz de conexión
 
@@ -930,12 +967,12 @@ La aplicación también genera [registros de diagnóstico](#16-archivos-y-copias
 
 ### 9.5. Archivos y recuperación
 
-Cada grabación crea una subcarpeta en el espacio de trabajo con el
-nombre base, la fecha y la hora. Si el nombre ya existe, Studio añade un
-número como `_2` para conservar ambas grabaciones. La carpeta guarda un CSV por vuelta,
-de modo que la tanda está en disco una sola vez. Si la grabación se corta,
-la vuelta en curso se conserva como vuelta parcial. Las grabaciones de
-versiones anteriores incluyen además un archivo de sesión con toda la tanda.
+Studio guarda un CSV por vuelta en el espacio de trabajo, en la
+[carpeta de su circuito, su coche y su tanda](#44-ordenar-las-vueltas-en-carpetas).
+El archivo aparece al terminar la vuelta. Si la grabación se corta, la
+vuelta en curso se conserva como vuelta parcial. Si también se cerró Studio,
+esa vuelta aparecerá la próxima vez que grabes. Las grabaciones de versiones
+anteriores incluyen además un archivo de sesión con toda la tanda.
 
 - Los archivos individuales llevan el coche, el circuito y el número de
   vuelta en el nombre. La vuelta 00 cubre desde el inicio de la captura
@@ -2527,6 +2564,8 @@ el perfil de altura sin la malla.
 
 - **Abrir espacio de trabajo…** (<kbd>Ctrl</kbd>+<kbd>O</kbd>) cambia
   la carpeta de lectura y grabación.
+- **Carpetas de vueltas…** muestra las
+  [carpetas donde se guardan las vueltas](#44-ordenar-las-vueltas-en-carpetas).
 - **Actualizar capturas** (<kbd>F5</kbd>) vuelve a buscar archivos.
 - **Vaciar caché de vueltas** elimina los cálculos guardados en caché
   e indica el espacio liberado. Conserva los CSV originales. La primera
@@ -2541,9 +2580,9 @@ Para importar una vuelta desde una repetición de LFS, sigue estos pasos.
    Deja que se complete la vuelta siguiente, de meta a meta.
 2. Copia el archivo RAF generado en `data\raf` a una carpeta fuera de
    LFS. Conserva el original.
-3. En **Archivo → Importar RAF…**, elige la copia. Puedes detener el
-   proceso con **Cancelar**. Studio crea un archivo de vuelta en una
-   subcarpeta del espacio de trabajo y lo marca como **Importada**.
+3. En **Archivo → Importar RAF…**, elige la copia. Puedes detener el proceso
+   con **Cancelar**. Studio guarda la vuelta en la carpeta de su circuito y
+   su coche y la marca como **Importada**.
 
 En una vuelta RAF faltan señales como el combustible, las temperaturas,
 los testigos del cuadro, el par en el volante y el deslizamiento de las
@@ -2657,11 +2696,12 @@ del coche.
 
 ## 16. Archivos y copias de seguridad
 
-Las capturas se guardan en la carpeta que elegiste en **Capturas**.
-La predeterminada es `Documentos\LFS Race Engineer`. Los PNG y los
-CSV que exportas desde las gráficas se guardan donde hayas elegido
-al exportar. Conserva los CSV de captura si quieres volver a analizar
-o compartir una vuelta completa.
+Las capturas se guardan en el espacio de trabajo, en
+[carpetas por circuito, coche y tanda](#44-ordenar-las-vueltas-en-carpetas).
+El predeterminado es `Documentos\LFS Race Engineer`. Los PNG y los CSV que
+exportas desde las gráficas se guardan donde hayas elegido al exportar.
+Conserva los CSV de captura si quieres volver a analizar o compartir una
+vuelta completa.
 
 Para localizar tus ajustes en Windows, pega `%LOCALAPPDATA%\LFS Race Engineer`
 en la barra de direcciones del Explorador de archivos.

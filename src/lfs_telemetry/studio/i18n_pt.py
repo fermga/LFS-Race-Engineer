@@ -134,6 +134,57 @@ PT: dict[str, str] = {
     "Open Workspace…": "Abrir espaço de trabalho…",
     "Open folder…": "Abrir pasta…",
     "Lap folder": "Pasta de voltas",
+    "Lap folders": "Pastas de voltas",
+    "Lap folders…": "Pastas de voltas…",
+    "See the folders laps are saved in, create others and move laps between them.": (
+        "Mostra as pastas onde as voltas são guardadas. Pode criar outras e mover voltas entre elas."
+    ),
+    "Laps are saved here, in folders by circuit, car and stint. Click to see the folders, move laps or choose another place.": (
+        "As voltas são guardadas aqui, em pastas por circuito, carro e série de voltas. Clique para ver as pastas, mover voltas ou escolher outro local."
+    ),
+    "Each lap is saved here as soon as it ends, in the folder of its circuit, its car and the start of its stint, for example:": (
+        "Cada volta é guardada aqui assim que termina, na pasta do seu circuito, do seu carro e do início da sua série de voltas. Por exemplo:"
+    ),
+    "Change…": "Alterar…",
+    "Folder": "Pasta",
+    "New folder": "Nova pasta",
+    "New folder…": "Nova pasta…",
+    "Rename folder": "Mudar nome da pasta",
+    "Rename…": "Mudar nome…",
+    "Name of the folder:": "Nome da pasta:",
+    "A folder cannot have that name. These are not allowed:": (
+        "Uma pasta não pode ter esse nome. Não são permitidos:"
+    ),
+    "That name is already taken there.": "Esse nome já está a ser usado aí.",
+    "Show its laps": "Mostrar as suas voltas",
+    "Open in Explorer": "Abrir no Explorador",
+    "Move to folder…": "Mover para uma pasta…",
+    "Show only its folder": "Mostrar só a sua pasta",
+    "Open its folder": "Abrir a sua pasta",
+    "Move the selected lap here": "Mover para aqui a volta selecionada",
+    "Move the selected laps here": "Mover para aqui as voltas selecionadas",
+    "Move the {n} selected laps here": "Mover para aqui as {n} voltas selecionadas",
+    "Select laps in the lap list first.": "Selecione primeiro as voltas na lista.",
+    "Files moved: {n}.": "Ficheiros movidos: {n}.",
+    "Files not moved: {n}. {why}": "Ficheiros não movidos: {n}. {why}",
+    "Organise captures": "Organizar capturas",
+    "Organise captures…": "Organizar capturas…",
+    "Organise": "Organizar",
+    "Captures outside the folder of their circuit and car: {n}.": (
+        "Capturas fora da pasta do seu circuito e do seu carro: {n}."
+    ),
+    "Folders without laps left by earlier versions: {n}.": (
+        "Pastas sem voltas deixadas por versões anteriores: {n}."
+    ),
+    "They will be removed.": "Serão eliminadas.",
+    "Folder now": "Pasta atual",
+    "Goes to": "Destino",
+    "The marked captures go to the folder of their circuit, their car and the start of their stint. Files keep their names and none is replaced. Folders with a name of your own start unmarked.": (
+        "As capturas marcadas vão para a pasta do seu circuito, do seu carro e do início da sua série de voltas. Os ficheiros mantêm o nome e nenhum é substituído. As pastas com um nome dado por si começam desmarcadas."
+    ),
+    "Captures that do not say their car or circuit, and stay: {n}.": (
+        "Capturas sem indicação de carro ou circuito, que ficam onde estão: {n}."
+    ),
     "Find lap CSVs in this folder and its subfolders. New captures go here too.": "Procura ficheiros CSV de voltas nesta pasta e nas subpastas. As novas capturas serão guardadas aqui.",
     "No laps match the filter.": "Nenhuma volta coincide com o filtro.",
     "No laps found. Open a folder with lap CSVs or start a capture.": "Não há voltas. Abra uma pasta com ficheiros CSV de voltas ou inicie uma captura.",
@@ -1190,7 +1241,9 @@ PT: dict[str, str] = {
     "LFS {version} speaks InSim {insim}; this program needs InSim {needed}": "O LFS {version} usa InSim {insim}. Esta aplicação exige InSim {needed}",
     "Looking for LFS…": "A procurar o LFS…",
     "{n} samples": "{n} amostras",
-    "These settings apply to the next capture. You can start capture before leaving the pits. Recording begins above 3 m/s (10.8 km/h). Studio saves each lap separately, including partial laps at the start and end. Overlay-only mode saves no CSV files.": "Estas definições aplicam-se à próxima captura. Pode iniciá-la antes de sair das boxes. A gravação começa acima de 3 m/s (10,8 km/h). O Studio guarda cada volta separadamente, incluindo as voltas incompletas no início e no fim. O modo só overlay não guarda ficheiros CSV.",
+    "These settings apply to the next capture. You can start capture before leaving the pits. Recording begins above 3 m/s (10.8 km/h). Studio saves each lap in its own file, including partial laps at the start and end, in the folder of its circuit, its car and its stint. Overlay-only mode saves no CSV files.": (
+        "Estas definições aplicam-se à próxima captura. Pode iniciá-la antes de sair das boxes. A gravação começa acima de 3 m/s (10,8 km/h). O Studio guarda cada volta no seu próprio ficheiro, incluindo as voltas incompletas no início e no fim, na pasta do seu circuito, do seu carro e da sua série de voltas. O modo só overlay não guarda ficheiros CSV."
+    ),
     (
         "TCP port for InSim. Save your changes, then open Configure LFS… to start LFS with "
         "InSim on Windows or copy the /insim command."
@@ -1352,8 +1405,12 @@ PT: dict[str, str] = {
     "LFS scene detected — overlays will composite over your VR view.": "LFS detetado. As camadas serão apresentadas sobre a vista em RV.",
     "Scene app: ": "Aplicação em foco: ",
     "No VR scene focused — start LFS in VR mode to see overlays in your headset.": "Sem cena de RV em foco. Inicie o LFS em modo RV para ver o overlay nos óculos.",
-    "Capture running. Reading: {path}": "Captura em curso. A ler: {path}",
-    "Capture stopped. Last file: {path}": "Captura parada. Último ficheiro: {path}",
+    "Capture running: the layers show live data.": (
+        "Captura em curso: as camadas mostram os dados em direto."
+    ),
+    "Capture stopped: the layers keep the last data.": (
+        "Captura parada: as camadas mantêm os últimos dados."
+    ),
     "Set up layers at any time. Press Capture above for live data.": "Configure as camadas quando quiser. Prima Captura acima para receber dados em direto.",
     "NO DATA": "SEM DADOS",
     "SPEED": "VELOCIDADE",

@@ -24,6 +24,7 @@ from ..telemetry.csv_meta import KIND_SESSION
 from ..telemetry.lap_files import (
     LapFileSet,
     StreamedCsv,
+    recover_unfinished_laps,
     remove_unfinished_laps,
     span_seconds,
     utc_now_text,
@@ -48,10 +49,11 @@ class CaptureFiles:
     """Writes the session file and the per-lap files of one capture.
 
     ``output`` is the path of the session file; the per-lap files go next
-    to it as ``<stem>_<YYYYMMDD-HHMMSS>_<CAR>_<TRACK>_lapNN<suffix>``.
-    ``session_file`` and ``per_lap`` say which of the two kinds are
-    written; ``include_incomplete`` whether the pieces that are not
-    complete laps get a file.
+    to it as ``<stem>_<YYYYMMDD-HHMMSS>_<CAR>_<TRACK>_lapNN<suffix>``, or,
+    with ``lap_folders``, inside the folders of their circuit, car and stint
+    (:mod:`~lfs_telemetry.telemetry.lap_folders`). ``session_file`` and
+    ``per_lap`` say which of the two kinds are written; ``include_incomplete``
+    whether the pieces that are not complete laps get a file.
 
     The capture loop calls :meth:`add` for every recorded sample, with the
     number of its lap, :meth:`seal` when the lap tracker has sealed a lap,
@@ -69,6 +71,7 @@ class CaptureFiles:
         per_lap: bool = False,
         include_incomplete: bool = False,
         lap_stem: str | None = None,
+        lap_folders: bool = False,
         flush_interval_s: float = FLUSH_INTERVAL_S,
     ) -> None:
         self.output = output
@@ -95,8 +98,15 @@ class CaptureFiles:
             suffix = output.suffix or ".csv"
             stem = safe_token(lap_stem, extra_allowed="-_") if lap_stem else output.stem
             # A capture that was killed could not tidy up after itself.
-            stale = remove_unfinished_laps(output.parent, stem, suffix)
-            if stale:
+            if lap_folders:
+                kept = recover_unfinished_laps(output.parent, suffix, in_folders=True)
+                if kept:
+                    status.say(
+                        f"kept {len(kept)} unfinished lap(s) of an earlier capture",
+                        "unfinished_laps_kept",
+                        files=len(kept),
+                    )
+            elif stale := remove_unfinished_laps(output.parent, stem, suffix):
                 status.say(
                     f"removed {stale} unfinished lap file(s) left by an earlier capture",
                     "stale_parts_removed",
@@ -109,7 +119,7 @@ class CaptureFiles:
                 schema_line=self._formatter.schema_line,
                 header_line=self._formatter.header_line,
                 include_incomplete=include_incomplete,
-                part_token=timestamp_tag(),
+                in_folders=lap_folders,
             )
         self._queue: queue.SimpleQueue[tuple[Any, ...]] = queue.SimpleQueue()
         self._thread: threading.Thread | None = None

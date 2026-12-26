@@ -145,6 +145,22 @@ def test_a_file_that_is_not_a_raf_is_reported(qapp, tmp_path, messages):
     assert "LFSRAF" in text
 
 
+def test_the_menu_reports_a_file_that_is_not_a_raf(qapp, tmp_path, messages, monkeypatch):
+    workspace = tmp_path / "captures"
+    workspace.mkdir()
+    bogus = tmp_path / "bogus.raf"
+    bogus.write_bytes(b"x" * 10)
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a, **k: (str(bogus), ""))
+    win = MainWindow(workspace)
+    try:
+        win._action_import_raf()
+        _wait_for(win.findChild(RafImportJob))
+        assert [kind for kind, _text in messages] == ["warning"]
+        assert list(workspace.iterdir()) == []
+    finally:
+        win.close()
+
+
 def test_a_file_without_a_whole_lap_is_reported(qapp, tmp_path, messages):
     raf = synthetic_lap(lap_time_s=8.0, blocks_written=1_000).write(tmp_path / "part.raf")
     job = RafImportJob(raf, tmp_path / "out")
@@ -177,7 +193,8 @@ def test_menu_action_imports_into_the_workspace_and_refreshes_the_captures(
         assert refreshes == [], "the action returned with the import still running"
         _wait_for(job)
 
-        expected = workspace / "friend_raf_laps" / "raf_Tester_BL1_FBM_lap01.csv"
+        # With the laps of that car on that circuit, by the name of the RAF.
+        expected = workspace / "BL1" / "FBM" / "friend" / "raf_Tester_BL1_FBM_lap01.csv"
         assert expected.is_file()
         assert refreshes == [True]
         assert expected in [info.path for info in win._workspace.captures]

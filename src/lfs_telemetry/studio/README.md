@@ -38,8 +38,9 @@ import Qt; the capture itself runs in another process.
    `lfs_paths.migrate_legacy_settings`: move what versions up to 0.5
    kept in the registry and in other folders.
 4. `__main__.resolve_workspace`: the folder to open (the argument, the
-   last one used, or the default captures folder) and, when the argument
-   was a file, the capture to select.
+   one just chosen in the installer, the last one used, or the default
+   captures folder) and, when the argument was a file, the capture to
+   select.
 5. `app.create_app` configures the `QApplication`, the initial Qt palette
    and pyqtgraph defaults, the translator (`i18n.install_translator`) and
    the `app.GuiThreadCollector` (see [Threads](#6-threads)). Calling it
@@ -164,9 +165,16 @@ pedal and chase mirror display settings and recover pending changes.
 Other dialogs include `widgets/capture_settings_dialog.py` (*Capture
 settings…*), `widgets/help_dialog.py` (*Channel guide…*, built from
 the channel registry), `widgets/manual_dialog.py` (*User manual…*, the
-Markdown files in `lfs_telemetry/data/docs`) and
+Markdown files in `lfs_telemetry/data/docs`),
 `widgets/raf_import_dialog.py` (importing a copy of a replay lap on a
-worker thread behind a progress dialog).
+worker thread behind a progress dialog) and
+`widgets/lap_folders_dialog.py` (*Lap folders…*: the folders of the
+workspace, moving laps between them, and `TidyDialog`, which shows where
+the captures of earlier versions would go before they do). Where a lap
+belongs is decided in `lfs_telemetry.telemetry.lap_folders`. After moving
+files `widgets.captures_dock.CapturesDock.relocate` keeps the selection and
+the fixed references on the same laps, and the index of the catalog follows
+them.
 
 With the *Crew Chief* box of *Capture settings…* ticked, each capture
 started from the bar runs `app.crew_chief` in a helper process. It uses the
@@ -332,7 +340,7 @@ starts `lfs-telemetry capture` as a child process and follows it:
 
 ```text
 capture bar ── CaptureRunner.start() ──► child process: lfs-telemetry capture
-                                           --per-lap --include-out-lap
+                                           --per-lap --lap-folders --include-out-lap
                                            --stop-file … --live-file … --status-events
    stdout: one JSON event per line ──► CaptureProgress (InSim state, armed,
                                        lap files written, errors)
@@ -347,6 +355,8 @@ capture bar ── CaptureRunner.start() ──► child process: lfs-telemetry 
   process if it has not ended after a grace period.
 - Each lap file written emits `capture_lap_streamed`, which refreshes
   the captures dock.
+- The stop file and `live.json` are in a temporary folder of the runner.
+  The workspace holds laps and nothing else.
 
 The light of the bar also works with no capture running. `lfs_link.py`
 (`LfsLink`) keeps an InSim connection of Studio's own open, apart from

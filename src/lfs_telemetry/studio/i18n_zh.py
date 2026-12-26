@@ -191,6 +191,49 @@ ZH: dict[str, str] = {
     "Open Workspace…": "打开工作区…",
     "Open folder…": "打开文件夹…",
     "Lap folder": "圈次文件夹",
+    "Lap folders": "圈次文件夹",
+    "Lap folders…": "圈次文件夹…",
+    "See the folders laps are saved in, create others and move laps between them.": (
+        "查看保存圈次的文件夹，新建文件夹，并在文件夹之间移动圈次。"
+    ),
+    "Laps are saved here, in folders by circuit, car and stint. Click to see the folders, move laps or choose another place.": (
+        "圈次保存在这里，按赛道、车辆和连续圈分文件夹存放。点击可查看文件夹、移动圈次或选择其他位置。"
+    ),
+    "Each lap is saved here as soon as it ends, in the folder of its circuit, its car and the start of its stint, for example:": (
+        "每圈结束后立即保存在这里，放入其赛道、车辆和连续圈开始时间对应的文件夹。例如:"
+    ),
+    "Change…": "更改…",
+    "Folder": "文件夹",
+    "New folder": "新建文件夹",
+    "New folder…": "新建文件夹…",
+    "Rename folder": "重命名文件夹",
+    "Rename…": "重命名…",
+    "Name of the folder:": "文件夹名称:",
+    "A folder cannot have that name. These are not allowed:": "文件夹不能使用该名称。不允许使用以下字符:",
+    "That name is already taken there.": "该位置已有同名项目。",
+    "Show its laps": "显示其中的圈次",
+    "Open in Explorer": "在资源管理器中打开",
+    "Move to folder…": "移到文件夹…",
+    "Show only its folder": "只显示其所在文件夹",
+    "Open its folder": "打开其所在文件夹",
+    "Move the selected lap here": "将所选圈次移到这里",
+    "Move the selected laps here": "将所选圈次移到这里",
+    "Move the {n} selected laps here": "将所选的 {n} 圈移到这里",
+    "Select laps in the lap list first.": "请先在圈次列表中选择圈次。",
+    "Files moved: {n}.": "已移动文件：{n}。",
+    "Files not moved: {n}. {why}": "未移动文件：{n}。{why}",
+    "Organise captures": "整理采集记录",
+    "Organise captures…": "整理采集记录…",
+    "Organise": "整理",
+    "Captures outside the folder of their circuit and car: {n}.": "不在其赛道和车辆文件夹中的采集记录：{n}。",
+    "Folders without laps left by earlier versions: {n}.": "早期版本留下的无圈次文件夹：{n}。",
+    "They will be removed.": "它们将被删除。",
+    "Folder now": "当前文件夹",
+    "Goes to": "移动到",
+    "The marked captures go to the folder of their circuit, their car and the start of their stint. Files keep their names and none is replaced. Folders with a name of your own start unmarked.": (
+        "勾选的采集记录将移到其赛道、车辆和连续圈开始时间对应的文件夹。文件名保持不变，不会替换任何文件。由您命名的文件夹默认不勾选。"
+    ),
+    "Captures that do not say their car or circuit, and stay: {n}.": "未注明车辆或赛道、将保留在原处的采集记录：{n}。",
     "Find lap CSVs in this folder and its subfolders. New captures go here too.": "在此文件夹及其子文件夹中查找单圈 CSV 文件。新采集的记录也会保存在这里。",
     "No laps match the filter.": "没有符合筛选条件的圈次。",
     "No laps found. Open a folder with lap CSVs or start a capture.": "未找到圈次。请打开含有单圈 CSV 文件的文件夹或开始采集。",
@@ -1599,14 +1642,8 @@ ZH: dict[str, str] = {
     "LFS {version} speaks InSim {insim}; this program needs InSim {needed}": "LFS {version} 使用 InSim {insim}，本程序需要 InSim {needed}",
     "Looking for LFS…": "正在查找 LFS…",
     "{n} samples": "{n} 个采样点",
-    (
-        "These settings apply to the next capture. You can start capture before leaving "
-        "the pits. Recording begins above 3 m/s (10.8 km/h). Studio saves each lap "
-        "separately, including partial laps at the start and end. Overlay-only mode saves "
-        "no CSV files."
-    ): (
-        "这些设置将用于下次采集。可在出站前启动采集，车速超过 3 m/s（10.8 km/h）后开始记录。Studio "
-        "单独保存每一圈，包括起止处的不完整圈。仅叠加层模式不保存 CSV 文件。"
+    "These settings apply to the next capture. You can start capture before leaving the pits. Recording begins above 3 m/s (10.8 km/h). Studio saves each lap in its own file, including partial laps at the start and end, in the folder of its circuit, its car and its stint. Overlay-only mode saves no CSV files.": (
+        "这些设置将用于下次采集。可在出站前启动采集，车速超过 3 m/s（10.8 km/h）后开始记录。Studio 将每一圈（包括起止处的不完整圈）保存为单独的文件，放入其赛道、车辆和连续圈对应的文件夹。仅叠加层模式不保存 CSV 文件。"
     ),
     (
         "TCP port for InSim. Save your changes, then open Configure LFS… to start LFS with "
@@ -1806,8 +1843,8 @@ ZH: dict[str, str] = {
     "LFS scene detected — overlays will composite over your VR view.": "已检测到 LFS 场景，叠加层将显示在 VR 视野中。",
     "Scene app: ": "场景应用： ",
     "No VR scene focused — start LFS in VR mode to see overlays in your headset.": "当前未聚焦 VR 场景。请以 VR 模式启动 LFS 以在头显中查看叠加层。",
-    "Capture running. Reading: {path}": "正在采集。正在读取：{path}",
-    "Capture stopped. Last file: {path}": "采集已停止。最后一个文件：{path}",
+    "Capture running: the layers show live data.": "正在采集：图层显示实时数据。",
+    "Capture stopped: the layers keep the last data.": "采集已停止：图层保留最后的数据。",
     "Set up layers at any time. Press Capture above for live data.": "可随时设置图层。点击上方的“采集”获取实时数据。",
     # --- Overlay modules (short texts: they are drawn in small windows) ----
     "NO DATA": "无数据",

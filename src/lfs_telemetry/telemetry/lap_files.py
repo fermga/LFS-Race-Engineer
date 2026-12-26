@@ -18,8 +18,9 @@ The name of a lap file ends in ``_lapNN``: two digits up to lap 99, as
 many as it takes from lap 100 on (``_lap07``, ``_lap123``).
 :func:`lap_index_of` reads the number back; nothing else should parse
 the name by hand. A capture that is killed leaves the temporary file of
-its lap in progress behind: :func:`remove_unfinished_laps` clears them
-when the next capture starts in the same folder.
+its lap in progress behind: :func:`recover_unfinished_laps` makes a lap of
+what is in it, and :func:`remove_unfinished_laps` clears it when the next
+capture starts in the same folder.
 """
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ from pathlib import Path
 from typing import Any
 
 from .csv_meta import KIND_LAP, format_meta_line, read_preamble
+from .lap_folders import lap_folder
 from .lap_slicer import LapRecord, lap_file_path, lap_gets_file
 from .session_naming import session_tag as make_session_tag
 
@@ -42,8 +44,9 @@ PART_SUFFIX = ".part"
 #: The lap number at the end of a lap file's name, before the extension(s):
 #: at least two digits, more from lap 100 on.
 LAP_NAME_RE = re.compile(r"_lap(\d{2,})(?=(?:\.[A-Za-z0-9]+)+$)")
-# The token a capture puts in the temporary names of its laps: when it began.
+# What a capture puts in the temporary name of a lap: when its stint began.
 _PART_TOKEN = r"(?:_\d{8}-\d{6})?"
+_PART_NAME = re.compile(r"(?P<stem>.+)_(?P<stint>\d{8}-\d{6})_lap(?P<lap>\d{2,})")
 #: Characters reserved for the ``# meta`` line, its line break included.
 META_WIDTH = 256
 # Keys left out, in this order, if a meta line would not fit in the width.
@@ -85,15 +88,19 @@ def remove_unfinished_laps(out_dir: Path, stem: str, suffix: str = ".csv") -> in
     return removed
 
 
-def recover_unfinished_laps(out_dir: Path, suffix: str = ".csv") -> list[Path]:
+def recover_unfinished_laps(
+    out_dir: Path, suffix: str = ".csv", *, in_folders: bool = False
+) -> list[Path]:
     """Keep the laps a capture was still writing when it was killed.
 
     Each ``..._lapNN<suffix>.part`` in ``out_dir`` becomes ``..._lapNN<suffix>``
-    and its ``# meta`` line says the lap is incomplete. Without a whole-session
-    file these temporary files are the only copy of what was driven after the
-    last line crossing. A file without a whole row is deleted, a torn last row
-    is dropped and nothing already on disk is replaced. Call it only when no
-    capture is writing into ``out_dir``. Returns the laps recovered.
+    and its ``# meta`` line says the lap is incomplete. With ``in_folders`` it
+    gets the name and the folder :class:`LapFileSet` would have given it.
+    Without a whole-session file these temporary files are the only copy of
+    what was driven after the last line crossing. A file without a whole row
+    is deleted, a torn last row is dropped and nothing already on disk is
+    replaced. The file of a capture that is still running is left alone (on
+    Windows, where nobody else can delete it). Returns the laps recovered.
     """
     pattern = re.compile(rf".+_lap\d{{2,}}{re.escape(suffix)}{re.escape(PART_SUFFIX)}")
     try:
@@ -102,46 +109,60 @@ def recover_unfinished_laps(out_dir: Path, suffix: str = ".csv") -> list[Path]:
         return []
     recovered = []
     for part in parts:
-        final = part.with_name(part.name[: -len(PART_SUFFIX)])
         with contextlib.suppress(OSError, UnicodeError, ValueError):
-            if _seal_unfinished(part, final):
+            final = _seal_unfinished(part, suffix, in_folders=in_folders)
+            if final is not None:
                 recovered.append(final)
     return recovered
 
 
-def _seal_unfinished(part: Path, final: Path) -> bool:
-    """Write ``part`` as the incomplete lap ``final``. False if there is nothing to keep."""
+def _seal_unfinished(part: Path, suffix: str, *, in_folders: bool) -> Path | None:
+    """Write ``part`` as a lap that was cut short. ``None`` if there is nothing to keep."""
     meta = read_preamble(part).meta
     lines = part.read_text(encoding="utf-8").splitlines(keepends=True)
     at = next((i for i, line in enumerate(lines[:3]) if line.startswith("# meta")), None)
     if at is None or len(lines) < at + 2:
-        return False
+        return None
     # The capture died between two writes: the last row may be half a row.
     rows = [line for line in lines[at + 2 :] if line.endswith("\n") and line.strip()]
     if not rows:
         part.unlink()
-        return False
-    if final.exists():
-        return False
+        return None
     columns = lines[at + 1].strip().split(",")
-    span = None
-    if "time_ms" in columns:
-        clock = columns.index("time_ms")
-        first, last = (float(row.split(",")[clock]) for row in (rows[0], rows[-1]))
-        span = span_seconds(round(first), round(last))
-    lines[at] = reserved_meta_line(
-        {
-            **meta,
+
+    def value(row: str, column: str) -> str:
+        return row.strip().split(",")[columns.index(column)] if column in columns else ""
+
+    # What was not known yet when the file was opened is in its last row.
+    meta["car"] = meta.get("car") or value(rows[-1], "car") or None
+    meta["track"] = meta.get("track") or value(rows[-1], "ctx_track") or None
+    final = part.with_name(part.name[: -len(PART_SUFFIX)])
+    name = _PART_NAME.match(part.name) if in_folders else None
+    if name is not None:
+        tag = make_session_tag(meta["car"], meta["track"], timestamp=name["stint"])
+        folder = lap_folder(part.parent, meta["car"], meta["track"], name["stint"])
+        final = lap_file_path(folder, name["stem"], tag, int(name["lap"]), suffix)
+    if final.exists():
+        return None
+    if "complete" not in meta:  # otherwise only its name was missing
+        ends = [value(row, "time_ms") for row in (rows[0], rows[-1])]
+        meta |= {
             "kind": KIND_LAP,
             "samples": len(rows),
             "complete": False,
-            "duration_s": span,
+            "duration_s": span_seconds(*(round(float(end)) for end in ends)) if all(ends) else None,
             "created_utc": utc_now_text(),
         }
-    )
-    part.write_text("".join([*lines[: at + 2], *rows]), encoding="utf-8", newline="")
-    os.replace(part, final)
-    return True
+    lines[at] = reserved_meta_line(meta)
+    final.parent.mkdir(parents=True, exist_ok=True)
+    whole = final.with_name(final.name + ".tmp")
+    try:
+        whole.write_text("".join([*lines[: at + 2], *rows]), encoding="utf-8", newline="")
+        part.unlink()  # refused while a capture is writing it
+        os.replace(whole, final)
+    finally:
+        whole.unlink(missing_ok=True)
+    return final
 
 
 def utc_now_text() -> str:
@@ -235,7 +256,11 @@ class LapFileSet:
     line. ``include_incomplete`` says whether the pieces that are not
     complete laps get a file
     (:func:`~lfs_telemetry.telemetry.lap_slicer.lap_gets_file`).
-    ``part_token`` makes the temporary names of this capture its own.
+
+    With ``in_folders`` a finished lap goes to the folder of its circuit, its
+    car and its stint inside ``out_dir``
+    (:func:`~lfs_telemetry.telemetry.lap_folders.lap_folder`), and ``out_dir``
+    itself only holds the lap that is being driven.
 
     Set :attr:`car` and :attr:`track` to what the rows being written say;
     each lap file records in its ``# meta`` line the ones of its own rows.
@@ -251,7 +276,7 @@ class LapFileSet:
         schema_line: str,
         header_line: str,
         include_incomplete: bool = False,
-        part_token: str = "",
+        in_folders: bool = False,
     ) -> None:
         self.out_dir = out_dir
         self.stem = stem
@@ -259,11 +284,11 @@ class LapFileSet:
         self.schema_line = schema_line
         self.header_line = header_line
         self.include_incomplete = include_incomplete
+        self.in_folders = in_folders
         #: Car and track of the rows being written now, when known.
         self.car: str | None = None
         self.track: str | None = None
         self._session_tag = session_tag
-        self._part_token = part_token
         self._open: dict[int, _OpenLap] = {}
         #: ``(path, lap, rows)`` of every file written, in the order of sealing.
         self.written: list[tuple[Path, LapRecord, int]] = []
@@ -274,10 +299,24 @@ class LapFileSet:
             self._session_tag = self._session_tag()
         return self._session_tag
 
-    def _part_path(self, lap_index: int) -> Path:
-        token = f"_{self._part_token}" if self._part_token else ""
-        name = f"{self.stem}{token}_lap{lap_index:02d}{self.suffix}{PART_SUFFIX}"
-        return self.out_dir / name
+    def _part_path(self, lap_index: int, stint_started: str | None) -> Path:
+        path = lap_file_path(self.out_dir, self.stem, stint_started or "", lap_index, self.suffix)
+        return path.with_name(path.name + PART_SUFFIX)
+
+    def _final_path(self, lap: _OpenLap, lap_index: int) -> Path:
+        if not lap.stint_started:
+            return lap_file_path(self.out_dir, self.stem, self.session_tag, lap_index, self.suffix)
+        tag = make_session_tag(lap.car, lap.track, timestamp=lap.stint_started)
+        if not self.in_folders:
+            return lap_file_path(self.out_dir, self.stem, tag, lap_index, self.suffix)
+        folder = lap_folder(self.out_dir, lap.car, lap.track, lap.stint_started)
+        path = lap_file_path(folder, self.stem, tag, lap_index, self.suffix)
+        number = 1
+        while path.exists():  # another capture of the same car began in the same second
+            number += 1
+            path = folder.with_name(f"{folder.name} ({number})") / path.name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        return path
 
     def write(self, lap_index: int, line: str, *, stint_started: str | None = None) -> None:
         """Append ``line`` (a CSV row with its line ending) to lap ``lap_index``."""
@@ -285,7 +324,8 @@ class LapFileSet:
         if lap is None:
             self.out_dir.mkdir(parents=True, exist_ok=True)
             meta = {"kind": KIND_LAP, "lap_index": lap_index, "car": self.car, "track": self.track}
-            file = StreamedCsv(self._part_path(lap_index), self.schema_line, self.header_line, meta)
+            part = self._part_path(lap_index, stint_started)
+            file = StreamedCsv(part, self.schema_line, self.header_line, meta)
             lap = self._open[lap_index] = _OpenLap(file, self.car, self.track, stint_started)
         else:
             if lap.car is None:
@@ -326,12 +366,7 @@ class LapFileSet:
                 "created_utc": utc_now_text(),
             }
         )
-        tag = (
-            make_session_tag(current.car, current.track, timestamp=current.stint_started)
-            if current.stint_started
-            else self.session_tag
-        )
-        path = lap_file_path(self.out_dir, self.stem, tag, lap.index, self.suffix)
+        path = self._final_path(current, lap.index)
         os.replace(current.file.path, path)
         self.written.append((path, lap, current.file.rows))
         return path

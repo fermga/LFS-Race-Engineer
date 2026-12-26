@@ -63,6 +63,7 @@ class CaptureOptions:
     debug_insim: bool = False
     live_file: Path | None = None
     lap_stem: str | None = None
+    lap_folders: bool = False
 
     @classmethod
     def from_args(cls, args: argparse.Namespace) -> CaptureOptions:
@@ -93,6 +94,7 @@ class CaptureOptions:
             debug_insim=bool(getattr(args, "debug_insim", False)),
             live_file=getattr(args, "live_file", None),
             lap_stem=getattr(args, "lap_stem", None),
+            lap_folders=bool(getattr(args, "lap_folders", False)),
         )
         if options.include_out_lap:
             options.trim_out_lap = False
@@ -172,6 +174,7 @@ class CaptureSession:
                 per_lap=options.per_lap,
                 include_incomplete=options.include_out_lap,
                 lap_stem=options.lap_stem,
+                lap_folders=options.lap_folders,
             )
         self.live_feed = LiveFeed(options.live_file, self.status)
         self.tracker = LapTracker()

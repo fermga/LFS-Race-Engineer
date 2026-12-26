@@ -41,7 +41,9 @@ récente. Vous pouvez analyser des tours enregistrés même si LFS est fermé.
    contrôle fournie pour cette compilation. Si les valeurs diffèrent, arrêtez et
    téléchargez une nouvelle copie.
 3. Lancez l’installation pour votre compte ou pour tous les utilisateurs. La
-   deuxième option nécessite des droits d’administrateur. Vous pouvez ajouter un
+   deuxième option nécessite des droits d’administrateur. Si vous installez
+   pour votre seul compte, choisissez aussi le dossier de vos tours. Le
+   programme montre comment ils y sont rangés. Vous pouvez ajouter un
    raccourci sur le bureau et proposer Studio pour ouvrir les fichiers CSV.
 4. Ouvrez *LFS Race Engineer* dans le menu Démarrer ou avec le raccourci du
    bureau. Pour analyser des tours existants, passez à
@@ -182,10 +184,12 @@ l’ancrer ailleurs ou le rendre flottant. Dans **Affichage**, rouvrez les panne
 fermés, y compris le **Journal de capture**.
 **Affichage → Réinitialiser la disposition** rétablit les positions par défaut.
 
-La barre d’état indique le dossier actuel, la progression du chargement et la
-position du curseur en mètres ou en secondes. Cliquez sur l’icône d’information
-d’une mesure pour savoir comment l’interpréter. Pour les définitions des canaux,
-utilisez **Aide → Guide des canaux…**.
+La barre d’état indique la progression du chargement, la position du curseur
+en mètres ou en secondes et, à droite, votre espace de travail. Cliquez
+dessus pour voir [ses dossiers](#44-ranger-les-tours-dans-des-dossiers).
+Cliquez sur l’icône d’information d’une mesure pour savoir comment
+l’interpréter. Pour les définitions des canaux, utilisez
+**Aide → Guide des canaux…**.
 
 ### Ce que mémorise l’application
 
@@ -238,13 +242,15 @@ Sélectionnez **Ouvrir un dossier…** dans **Captures** ou appuyez sur
 parcourt aussi ses sous-dossiers. Vérifiez le chemin à côté du bouton. Changer de
 dossier efface le filtre et la sélection précédente.
 
-Les nouveaux enregistrements vont dans ce même dossier, appelé espace de travail.
-Le dossier par défaut est `Documents\LFS Race Engineer`. Choisissez un emplacement
-accessible en écriture en dehors du dossier du jeu. Utilisez **Épingler** pour
-garder la liste ouverte. Fermez le panneau épinglé avec × pour rétablir la liste
-flottante. Celle-ci se ferme au deuxième clic, d’un clic à l’extérieur ou avec
-<kbd>Échap</kbd>. Elle se ferme aussi quand vous éloignez le pointeur, sauf si
-vous êtes encore en train de chercher.
+Les nouveaux enregistrements vont dans ce même dossier, appelé espace de
+travail. Studio y
+[range les tours dans des dossiers](#44-ranger-les-tours-dans-des-dossiers).
+Le dossier par défaut est `Documents\LFS Race Engineer`. Choisissez un
+emplacement accessible en écriture en dehors du dossier du jeu. Utilisez
+**Épingler** pour garder la liste ouverte. Fermez le panneau épinglé avec ×
+pour rétablir la liste flottante. Celle-ci se ferme au deuxième clic, d’un
+clic à l’extérieur ou avec <kbd>Échap</kbd>. Elle se ferme aussi quand vous
+éloignez le pointeur, sauf si vous êtes encore en train de chercher.
 
 ### 4.2. Sélectionner un tour ou un relais
 
@@ -257,10 +263,11 @@ vous êtes encore en train de chercher.
 | **Tour (s)** | Temps indiqué par LFS ou, à défaut, mesuré dans le fichier. Vide pour une session |
 | **Dist. (m)** | Distance parcourue |
 | **Taille (KB)** | Taille du fichier |
+| **Dossier** | Dossier dans l’espace de travail. Vide si le fichier s’y trouve directement |
 
-1. Filtrez par nom de fichier, voiture ou circuit. Triez en cliquant sur les
-   titres de colonnes. Le premier tour choisi garde son rang dans la sélection
-   quand vous triez la liste.
+1. Filtrez par nom de fichier, voiture, circuit ou dossier. Triez en
+   cliquant sur les titres de colonnes. Le premier tour choisi garde son
+   rang dans la sélection quand vous triez la liste.
 2. Cliquez sur une ligne pour analyser ce seul fichier. Cochez les cases des
    autres tours pour les ajouter un à un. Décochez pour retirer un tour. Les
    touches Ctrl et Maj sont facultatives.
@@ -303,6 +310,41 @@ d’examiner l’ensemble du roulage. Utilisez des tours lancés complets et
 individuels pour les moyennes, les tendances et le meilleur tour théorique. Les
 fichiers de session, les tours partiels et les départs arrêtés sont exclus de ces
 calculs.
+
+### 4.4. Ranger les tours dans des dossiers
+
+Studio enregistre chaque tour dès qu’il se termine, dans le dossier de son
+circuit, de sa voiture et du début de son relais. Par exemple, les tours
+d’un relais avec la XFG à Blackwood GP vont dans
+`BL1\XFG\2026-12-26 10-15-30`. Un relais commence avec l’enregistrement,
+puis de nouveau si la session redémarre ou si la voiture ou le circuit
+change.
+
+Cliquez sur l’espace de travail dans la barre d’état, sur l’icône de dossier
+à côté du chemin dans **Captures** ou sur **Fichier → Dossiers des tours…**
+pour voir les dossiers et le nombre de captures de chacun. Choisissez-en un
+et utilisez les boutons de droite.
+
+- **Nouveau dossier…** et **Renommer…** permettent d’ajouter vos propres
+  dossiers, par exemple un pour un championnat.
+- **Déplacer ici les tours sélectionnés** place dans ce dossier les tours
+  cochés dans la liste. **Annuler les changements** les remet à leur place.
+  Vous pouvez aussi faire un clic droit sur un tour et choisir
+  **Déplacer vers un dossier…**.
+- **Afficher ses tours** ne laisse dans la liste que les tours de ce
+  dossier. Effacez le filtre pour les revoir tous.
+- **Ouvrir dans l’Explorateur** ouvre le dossier dans Windows pour copier ou
+  supprimer des fichiers.
+- **Changer…** choisit un autre espace de travail. Les tours que vous avez
+  déjà restent où ils sont.
+- **Organiser les captures…** range les enregistrements des versions
+  précédentes dans le dossier de leur circuit et de leur voiture. La fenêtre
+  montre d’abord ce qui ira où, et rien ne bouge avant votre accord. Les
+  dossiers que vous avez nommés vous-même ne sont pas cochés au départ.
+
+Studio ne remplace jamais un fichier en déplaçant des tours. La sélection et
+la référence fixée suivent les tours déplacés ici. Si vous les déplacez dans
+l’Explorateur, sélectionnez-les de nouveau.
 
 [Retour au sommaire](#sommaire)
 
@@ -839,12 +881,12 @@ un pilote. Elle indique séparément la connexion InSim et le nombre d’échant
    nouveaux fichiers dans **Captures**. Si une erreur s’affiche, lisez-la avant de
    recommencer.
 
-Le bouton devient **■ ARRÊT** dès le lancement du processus. L’enregistrement des
-échantillons commence lorsque vous dépassez 3 m/s (10,8 km/h). Une caméra
-extérieure peut interrompre OutSim même si OutGauge reste actif. Studio a besoin
-des deux pour former des échantillons complets. Le mode overlay seul masque les
-compteurs d’enregistrement et réutilise `_overlay\live.json` dans l’espace de
-travail sans créer de dossier de session ni de CSV.
+Le bouton devient **■ ARRÊT** dès le lancement du processus.
+L’enregistrement des échantillons commence lorsque vous dépassez 3 m/s (10,8
+km/h). Une caméra extérieure peut interrompre OutSim même si OutGauge reste
+actif. Studio a besoin des deux pour former des échantillons complets. Le
+mode overlay seul masque les compteurs d’enregistrement et n’enregistre rien
+dans l’espace de travail.
 
 ### 9.2. Voyant de connexion
 
@@ -935,13 +977,13 @@ conflit de ports, une adresse inaccessible ou une erreur d’écriture. L’appl
 
 ### 9.5. Fichiers et récupération
 
-Chaque enregistrement crée dans l’espace de travail un sous-dossier dont le nom
-contient la base du nom de fichier, la date et l’heure. Si le nom est déjà pris,
-Studio ajoute un numéro tel que `_2` pour conserver les deux enregistrements. Le
-dossier contient un CSV par tour. Le roulage n’est donc enregistré qu’une fois.
-Si l’enregistrement est interrompu, le tour en cours est conservé comme tour
-partiel. Les enregistrements des versions précédentes contiennent aussi un
-fichier de session couvrant tout le roulage.
+Studio enregistre un CSV par tour dans l’espace de travail, dans le
+[dossier de son circuit, de sa voiture et de son relais](#44-ranger-les-tours-dans-des-dossiers).
+Le fichier apparaît à la fin du tour. Si l’enregistrement est interrompu, le
+tour en cours est conservé comme tour partiel. Si Studio s’est fermé lui
+aussi, ce tour apparaît au prochain enregistrement. Les enregistrements des
+versions précédentes contiennent aussi un fichier de session couvrant tout
+le roulage.
 
 - Les fichiers individuels portent le nom de la voiture, le circuit et le numéro
   du tour. Le tour 00 s’étend du début de l’enregistrement au premier passage sur
@@ -2585,6 +2627,8 @@ d’altitude sans le maillage.
 
 - **Ouvrir un espace de travail…** (<kbd>Ctrl</kbd>+<kbd>O</kbd>) change le
   dossier de lecture et d’enregistrement des tours.
+- **Dossiers des tours…** montre les
+  [dossiers où les tours sont enregistrés](#44-ranger-les-tours-dans-des-dossiers).
 - **Actualiser les captures** (<kbd>F5</kbd>) relance la recherche de fichiers.
 - **Vider le cache des tours** supprime les calculs en cache et indique l’espace
   libéré. Les CSV d’origine restent intacts. La première ouverture de chaque tour
@@ -2599,10 +2643,10 @@ Pour importer un tour d’un replay LFS, procédez comme suit.
    tour suivant se dérouler d’un passage sur la ligne d’arrivée à l’autre.
 2. Copiez le fichier RAF de `data\raf` dans un dossier hors de LFS. Conservez le
    fichier d’origine.
-3. Dans **Fichier → Importer un RAF…**, sélectionnez votre copie. Vous pouvez
-   arrêter la conversion avec **Annuler**. Studio crée un tour dans un
-   sous-dossier de l’espace de travail. La colonne **Type** indique
-   **Tour importé**.
+3. Dans **Fichier → Importer un RAF…**, sélectionnez votre copie. Vous
+   pouvez arrêter la conversion avec **Annuler**. Studio enregistre le tour
+   dans le dossier de son circuit et de sa voiture. La colonne **Type**
+   indique **Tour importé**.
 
 Les tours RAF ne contiennent pas certains signaux comme le carburant, les
 températures, les voyants du tableau de bord, le couple de direction et le
@@ -2719,10 +2763,11 @@ que vous n’avez pas vérifié les données du véhicule.
 
 ## 16. Fichiers et sauvegardes
 
-Les enregistrements vont dans le dossier sélectionné dans **Captures**. Par
-défaut, il s’agit de `Documents\LFS Race Engineer`. Les PNG et CSV de graphiques
-vont à l’emplacement choisi lors de l’exportation. Conservez les CSV de capture
-pour analyser à nouveau ou partager un tour complet.
+Les enregistrements vont dans l’espace de travail, dans des
+[dossiers par circuit, voiture et relais](#44-ranger-les-tours-dans-des-dossiers).
+L’espace par défaut est `Documents\LFS Race Engineer`. Les PNG et CSV de
+graphiques vont à l’emplacement choisi lors de l’exportation. Conservez les
+CSV de capture pour analyser à nouveau ou partager un tour complet.
 
 Sous Windows, collez `%LOCALAPPDATA%\LFS Race Engineer` dans la barre d’adresse de
 l’Explorateur de fichiers pour retrouver vos paramètres.

@@ -257,6 +257,57 @@ FR: dict[str, str] = {
     "Open Workspace…": "Ouvrir un espace de travail…",
     "Open folder…": "Ouvrir un dossier…",
     "Lap folder": "Dossier des tours",
+    "Lap folders": "Dossiers des tours",
+    "Lap folders…": "Dossiers des tours…",
+    "See the folders laps are saved in, create others and move laps between them.": (
+        "Voir les dossiers où les tours sont enregistrés, en créer d’autres et y déplacer des tours."
+    ),
+    "Laps are saved here, in folders by circuit, car and stint. Click to see the folders, move laps or choose another place.": (
+        "Les tours sont enregistrés ici, dans des dossiers par circuit, voiture et relais. Cliquez pour voir les dossiers, déplacer des tours ou choisir un autre emplacement."
+    ),
+    "Each lap is saved here as soon as it ends, in the folder of its circuit, its car and the start of its stint, for example:": (
+        "Chaque tour est enregistré ici dès qu’il se termine, dans le dossier de son circuit, de sa voiture et du début de son relais. Par exemple :"
+    ),
+    "Change…": "Changer…",
+    "Folder": "Dossier",
+    "New folder": "Nouveau dossier",
+    "New folder…": "Nouveau dossier…",
+    "Rename folder": "Renommer le dossier",
+    "Rename…": "Renommer…",
+    "Name of the folder:": "Nom du dossier :",
+    "A folder cannot have that name. These are not allowed:": (
+        "Un dossier ne peut pas porter ce nom. Caractères interdits :"
+    ),
+    "That name is already taken there.": "Ce nom y est déjà utilisé.",
+    "Show its laps": "Afficher ses tours",
+    "Open in Explorer": "Ouvrir dans l’Explorateur",
+    "Move to folder…": "Déplacer vers un dossier…",
+    "Show only its folder": "Afficher uniquement son dossier",
+    "Open its folder": "Ouvrir son dossier",
+    "Move the selected lap here": "Déplacer ici le tour sélectionné",
+    "Move the selected laps here": "Déplacer ici les tours sélectionnés",
+    "Move the {n} selected laps here": "Déplacer ici les {n} tours sélectionnés",
+    "Select laps in the lap list first.": "Sélectionnez d’abord des tours dans la liste.",
+    "Files moved: {n}.": "Fichiers déplacés : {n}.",
+    "Files not moved: {n}. {why}": "Fichiers non déplacés : {n}. {why}",
+    "Organise captures": "Organiser les captures",
+    "Organise captures…": "Organiser les captures…",
+    "Organise": "Organiser",
+    "Captures outside the folder of their circuit and car: {n}.": (
+        "Captures hors du dossier de leur circuit et de leur voiture : {n}."
+    ),
+    "Folders without laps left by earlier versions: {n}.": (
+        "Dossiers sans tours laissés par des versions antérieures : {n}."
+    ),
+    "They will be removed.": "Ils seront supprimés.",
+    "Folder now": "Dossier actuel",
+    "Goes to": "Destination",
+    "The marked captures go to the folder of their circuit, their car and the start of their stint. Files keep their names and none is replaced. Folders with a name of your own start unmarked.": (
+        "Les captures cochées iront dans le dossier de leur circuit, de leur voiture et du début de leur relais. Les fichiers gardent leur nom et aucun n’est remplacé. Les dossiers que vous avez nommés vous-même ne sont pas cochés au départ."
+    ),
+    "Captures that do not say their car or circuit, and stay: {n}.": (
+        "Captures sans voiture ou circuit indiqué, qui restent en place : {n}."
+    ),
     ("Find lap CSVs in this folder and its subfolders. New captures go here too."): (
         "Chercher les CSV de tours dans ce dossier et ses sous-dossiers. Les nouvelles "
         "captures seront aussi enregistrées ici."
@@ -2329,15 +2380,8 @@ FR: dict[str, str] = {
     ): "LFS {version} utilise InSim {insim}. Ce logiciel nécessite InSim {needed}",
     "Looking for LFS…": "Recherche de LFS…",
     "{n} samples": "{n} échantillons",
-    (
-        "These settings apply to the next capture. You can start capture before leaving the "
-        "pits. Recording begins above 3 m/s (10.8 km/h). Studio saves each lap separately, "
-        "including partial laps at the start and end. Overlay-only mode saves no CSV files."
-    ): (
-        "Ces réglages s’appliquent à la prochaine capture. Vous pouvez la lancer avant de "
-        "quitter les stands. L’enregistrement commence au-delà de 3 m/s (10,8 km/h). Studio "
-        "enregistre chaque tour séparément, y compris les tours incomplets au début et à la "
-        "fin. Le mode overlay seul ne crée aucun fichier CSV."
+    "These settings apply to the next capture. You can start capture before leaving the pits. Recording begins above 3 m/s (10.8 km/h). Studio saves each lap in its own file, including partial laps at the start and end, in the folder of its circuit, its car and its stint. Overlay-only mode saves no CSV files.": (
+        "Ces réglages s’appliquent à la prochaine capture. Vous pouvez la lancer avant de quitter les stands. L’enregistrement commence au-delà de 3 m/s (10,8 km/h). Studio enregistre chaque tour dans son propre fichier, y compris les tours incomplets au début et à la fin, dans le dossier de son circuit, de sa voiture et de son relais. Le mode overlay seul ne crée aucun fichier CSV."
     ),
     (
         "TCP port for InSim. Save your changes, then open Configure LFS… to start LFS with "
@@ -2624,8 +2668,12 @@ FR: dict[str, str] = {
     ("No VR scene focused — start LFS in VR mode to see overlays in your headset."): (
         "Aucune scène VR active. Lancez LFS en VR pour voir l’overlay dans le casque."
     ),
-    "Capture running. Reading: {path}": "Capture en cours. Lecture de {path}",
-    "Capture stopped. Last file: {path}": "Capture arrêtée. Dernier fichier : {path}",
+    "Capture running: the layers show live data.": (
+        "Capture en cours : les calques affichent les données en direct."
+    ),
+    "Capture stopped: the layers keep the last data.": (
+        "Capture arrêtée : les calques conservent les dernières données."
+    ),
     "Set up layers at any time. Press Capture above for live data.": (
         "Réglez les calques à tout moment. Appuyez sur Capture ci-dessus pour les données en "
         "direct."
