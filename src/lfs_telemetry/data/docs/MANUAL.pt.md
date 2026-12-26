@@ -931,7 +931,9 @@ a janela** trá-la para a frente.
 O Crew Chief lê as definições quando abre. Se estiver fechado, **Guardar**
 deixa-as prontas para a próxima vez. Se estiver aberto, o botão passa a
 **Guardar e reiniciar o Crew Chief**, porque o Studio tem de o fechar e voltar a
-abrir. Evite fazê-lo a meio de uma corrida.
+abrir. Evite fazê-lo a meio de uma corrida: se reiniciar nessa altura, o Crew
+Chief perde a conta das voltas. Durante uma captura, o separador lembra-o disso
+por cima do botão.
 
 O Studio altera apenas o que escolher, no perfil que o Crew Chief está a usar.
 Há uma exceção. O Crew Chief tem uma lista dos jogos que oferece e uma

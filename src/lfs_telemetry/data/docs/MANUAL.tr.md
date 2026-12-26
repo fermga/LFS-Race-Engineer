@@ -950,7 +950,8 @@ ve konuşma tanıma kendi penceresindedir: **Crew Chief’i aç** programı baş
 Crew Chief ayarlarını açılırken okur. Kapalıysa **Kaydet** bunları bir sonraki
 açılışa hazırlar. Açıksa düğmede **Kaydet ve Crew Chief’i yeniden başlat**
 yazar, çünkü Studio’nun onu kapatıp yeniden açması gerekir. Bunu yarışın
-ortasında yapmaktan kaçının.
+ortasında yapmaktan kaçının: o sırada yeniden başlarsa Crew Chief tur sayısını
+şaşırır. Kayıt sürerken sekme bunu düğmenin üstünde hatırlatır.
 
 Studio yalnızca sizin seçtiklerinizi, Crew Chief’in kullandığı profilde
 değiştirir. Tek bir istisna vardır. Crew Chief sunduğu oyunların bir listesini

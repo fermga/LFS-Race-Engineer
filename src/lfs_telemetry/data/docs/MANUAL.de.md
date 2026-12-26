@@ -958,7 +958,9 @@ startet das Programm und **Fenster anzeigen** holt es nach vorn.
 Crew Chief liest seine Einstellungen beim Öffnen. Ist es geschlossen, legt
 **Speichern** sie für das nächste Mal bereit. Ist es geöffnet, heißt die
 Schaltfläche **Speichern und Crew Chief neu starten**, denn Studio muss es
-schließen und wieder öffnen. Vermeide das mitten im Rennen.
+schließen und wieder öffnen. Vermeide das mitten im Rennen: Startet Crew Chief
+dort neu, verzählt es sich bei den Runden. Während eine Aufnahme läuft, erinnert
+dich der Tab über der Schaltfläche daran.
 
 Studio ändert nur, was du auswählst, und zwar in dem Profil, das Crew Chief
 verwendet. Eine Ausnahme gibt es: Crew Chief führt eine Liste der angebotenen
