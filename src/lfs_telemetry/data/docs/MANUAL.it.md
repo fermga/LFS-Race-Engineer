@@ -1009,7 +1009,7 @@ ricorda i livelli selezionati, la loro posizione, le dimensioni e l’opacità.
 | **Barra delta** | Confronta il tuo tempo in questo punto della pista con quello del tuo miglior giro della registrazione. Il verde a sinistra indica un vantaggio (`−0.024 s`, 24 millisecondi). Il rosso a destra indica un ritardo (`+0.054 s`, 54 millisecondi). |
 | **Delta velocità** | Confronta la velocità nello stesso punto. Qui un guadagno corrisponde a una velocità maggiore e appare in verde a destra. Una velocità inferiore allunga la barra verso sinistra in rosso. La scala è ±20 km/h. |
 | **Info sessione** | Tipo di sessione, posizione, giro del pilota, tempi del giro attuale, dell’ultimo e del migliore, delta, distacchi e classifica. In una gara a giri `9/20` indica che il pilota è al nono giro di venti. L’unico avviso nella vista compatta è la tua [penalità attiva](#122-seguire-la-sessione), in arancione fra i due distacchi. La classifica estesa mostra le penalità attive di ciascun pilota e indica i ritiri con una croce grigia. |
-| **Distacco davanti**, **Distacco dietro** | Posizione del rivale, distanza e distacco stimato in secondi. Hanno la precedenza i vicini in classifica. Se uno manca, il livello può usare la vicinanza fisica. |
+| **Distacco davanti**, **Distacco dietro** | Posizione del rivale, distanza e distacco in secondi. Hanno la precedenza i vicini in classifica. Se uno manca, il livello può usare la vicinanza fisica. |
 
 Per le barre del delta serve un giro completo fra due passaggi sul traguardo
 nella registrazione. La partenza da fermo non vale per questo riferimento. Un
@@ -1023,8 +1023,12 @@ Cerca la tua riga azzurra in classifica. In gara confronta il giro in corso, il
 tempo dell’ultimo giro, il distacco dal leader, l’intervallo dall’auto davanti e
 le soste. In prova e in qualifica si confrontano i migliori giri. I
 [colori di posizioni e giri](#122-seguire-la-sessione) coincidono con quelli
-dell’Osservatore. I livelli dei distacchi stimano i secondi da distanza e
-velocità. A velocità molto basse potresti vedere solo la distanza.
+dell’Osservatore. I secondi nei livelli dei distacchi e nella classifica di gara
+indicano da quanto tempo l’auto davanti è passata nel punto in cui si trova ora
+quella dietro. Un distacco costante si legge quindi allo stesso modo in
+rettilineo e in una curva lenta. Se l’auto davanti si ferma, i secondi calano man
+mano che l’altra si avvicina. Subito dopo la connessione sono stimati da distanza
+e velocità. A velocità molto basse potresti allora vedere solo la distanza.
 
 **Auto**
 

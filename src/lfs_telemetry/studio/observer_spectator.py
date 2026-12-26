@@ -11,6 +11,7 @@ from collections import deque
 from dataclasses import asdict
 from typing import Any
 
+from ..telemetry.live_gaps import PassageBook
 from ..telemetry.live_publisher import FinishLineSeam, SectorBook, build_snapshot
 from ..telemetry.protocol.insim import InSimClient, InSimError, SpectatorCamera, SpectatorReplay
 from ..telemetry.protocol.packets import (
@@ -312,7 +313,7 @@ class SpectatorFeed:
 
     async def _receive(self, client: InSimClient) -> None:
         ctx = client.context
-        sectors, seam = SectorBook(), FinishLineSeam()
+        sectors, seam, passages = SectorBook(), FinishLineSeam(), PassageBook()
         generation = ctx.session_generation
         track = None
         distances: list[float] = []
@@ -346,6 +347,7 @@ class SpectatorFeed:
                 track_length_m=length,
                 seam=seam,
                 sector_book=sectors,
+                passages=passages,
             )
             self._publish(client, snap)
             # Keep the 10 Hz cadence independent of work done per snapshot.

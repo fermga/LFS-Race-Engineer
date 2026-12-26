@@ -1006,7 +1006,7 @@ tamanho e a opacidade de cada uma.
 | **Barra do delta** | Compara o tempo neste ponto da pista com o da sua melhor volta da captura. Verde à esquerda indica que está a ganhar tempo (`−0.024 s`, 24 milésimos). Vermelho à direita indica que está a perder tempo (`+0.054 s`, 54 milésimos). |
 | **Diferença de velocidade** | Compara a velocidade no mesmo ponto. Aqui, uma velocidade superior faz a barra crescer para a direita a verde. Uma velocidade inferior fá-la crescer para a esquerda a vermelho. A escala é de ±20 km/h. |
 | **Informação da sessão** | Tipo de sessão, posição, volta do piloto, tempos da volta atual, anterior e melhor, delta, diferenças e classificação. Numa corrida com número de voltas definido, `9/20` indica a nona volta de vinte. Na vista compacta, o único aviso é a sua [penalização em vigor](#122-acompanhar-a-sessão), a laranja entre as duas diferenças. A classificação alargada mostra as penalizações em vigor de cada piloto e assinala os abandonos com uma cruz cinzenta. |
-| **Diferença à frente**, **Diferença atrás** | Posição do adversário, distância e diferença estimada em segundos. A ordem da classificação tem prioridade. Se faltar uma posição vizinha, podem usar a proximidade em pista. |
+| **Diferença à frente**, **Diferença atrás** | Posição do adversário, distância e diferença em segundos. A ordem da classificação tem prioridade. Se faltar uma posição vizinha, podem usar a proximidade em pista. |
 
 As barras de delta precisam de uma volta completa entre duas passagens pela meta
 na mesma captura. A volta de partida da grelha não serve de referência. Um traço
@@ -1020,8 +1020,12 @@ Na classificação, procure a sua linha a azul-claro. Em corrida, compare a volt
 em curso, o tempo da última volta, a diferença para o líder, o intervalo para o
 adversário da frente e as paragens. Nos treinos e na qualificação compara-se a
 melhor volta. As [cores das posições e dos tempos](#122-acompanhar-a-sessão)
-coincidem com as do Observador. As camadas de diferenças estimam os segundos com
-base na distância e na velocidade. A velocidades muito baixas, pode aparecer
+coincidem com as do Observador. Os segundos nas camadas de diferenças e na
+classificação em corrida indicam há quanto tempo o carro da frente passou pelo
+ponto onde está agora o de trás. Assim, uma diferença constante lê-se da mesma
+forma numa reta e numa curva lenta. Se o carro da frente parar, os segundos
+diminuem à medida que o outro se aproxima. Logo após a ligação, são estimados com
+base na distância e na velocidade. A velocidades muito baixas, pode então aparecer
 apenas a distância.
 
 **Carro**

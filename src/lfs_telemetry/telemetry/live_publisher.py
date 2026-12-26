@@ -43,6 +43,7 @@ from typing import Any
 
 from .constants import SPEED_MS_TO_KMH, timed_ms
 from .lap_averages import compute_lap_averages
+from .live_gaps import PassageBook
 from .protocol.insim import RaceContext
 from .protocol.packets import (
     CCI_BLUE,
@@ -413,48 +414,46 @@ def _cars_in_pit(ctx: RaceContext) -> dict[int, bool]:
 
 
 class _RaceGaps:
-    """Gap to the leader and to the car in front, in a race, by distance."""
+    """Gap to the leader and to the car in front, in a race."""
 
     def __init__(
-        self, leader: CompCar, progress_m: dict[int, float], track_length_m: float
+        self,
+        leader: CompCar,
+        progress_m: dict[int, float],
+        track_length_m: float,
+        passages: PassageBook | None = None,
     ) -> None:
-        self.leader_plid = leader.player_id
-        self.leader_progress = progress_m.get(leader.player_id)
-        self.leader_speed_ms = float(leader.speed_ms)
+        self.leader = leader
         self.progress_m = progress_m
         self.track_length_m = track_length_m
-        self.prev_progress: float | None = None
-        self.prev_speed_ms = 0.0
+        self.passages = passages
+        self.prev: CompCar | None = None
 
     def apply(self, entry: dict[str, Any], c: CompCar) -> None:
-        this_progress = self.progress_m.get(c.player_id)
-        if this_progress is not None and c.player_id != self.leader_plid:
-            if self.leader_progress is not None:
-                self._gap_to_leader(entry, c, this_progress)
-            if self.prev_progress is not None:
-                self._interval(entry, c, this_progress)
-        self.prev_progress = this_progress
-        self.prev_speed_ms = float(c.speed_ms)
+        if c.player_id != self.leader.player_id:
+            gap_m = self._metres(self.leader, c)
+            if gap_m is not None:
+                entry["laps_down"] = int(gap_m // self.track_length_m)
+                entry["gap_to_leader_s"] = self._seconds(self.leader, c, gap_m)
+            interval_m = self._metres(self.prev, c)
+            if self.prev is not None and interval_m is not None:
+                entry["interval_s"] = self._seconds(self.prev, c, interval_m)
+        self.prev = c
 
-    def _gap_to_leader(self, entry: dict[str, Any], c: CompCar, this_progress: float) -> None:
-        assert self.leader_progress is not None
-        gap_m = max(0.0, self.leader_progress - this_progress)
-        laps_down = int(gap_m // self.track_length_m) if self.track_length_m > 0.0 else 0
-        entry["laps_down"] = laps_down
-        speed = self.leader_speed_ms
-        if speed <= _MIN_GAP_SPEED_MS:
-            speed = float(c.speed_ms)
-        if speed > _MIN_GAP_SPEED_MS and laps_down == 0:
-            entry["gap_to_leader_s"] = round(gap_m / speed, 2)
+    def _metres(self, front: CompCar | None, rear: CompCar) -> float | None:
+        ahead = self.progress_m.get(front.player_id) if front is not None else None
+        behind = self.progress_m.get(rear.player_id)
+        return max(0.0, ahead - behind) if ahead is not None and behind is not None else None
 
-    def _interval(self, entry: dict[str, Any], c: CompCar, this_progress: float) -> None:
-        assert self.prev_progress is not None
-        interval_m = max(0.0, self.prev_progress - this_progress)
-        speed = self.prev_speed_ms
-        if speed <= _MIN_GAP_SPEED_MS:
-            speed = float(c.speed_ms)
-        if speed > _MIN_GAP_SPEED_MS and interval_m < self.track_length_m:
-            entry["interval_s"] = round(interval_m / speed, 2)
+    def _seconds(self, front: CompCar, rear: CompCar, gap_m: float) -> float | None:
+        """``None`` for a whole lap or more, which is not told in seconds."""
+        if gap_m >= self.track_length_m:
+            return None
+        speed = float(front.speed_ms if front.speed_ms > _MIN_GAP_SPEED_MS else rear.speed_ms)
+        gap = gap_m / speed if speed > _MIN_GAP_SPEED_MS else None
+        if self.passages is not None:
+            gap = self.passages.gap_s(front, rear, gap_m, gap)
+        return round(gap, 2) if gap is not None else None
 
 
 class _BestLapGaps:
@@ -504,12 +503,15 @@ def _build_standings(
     track_length_m: float = 0.0,
     seam: FinishLineSeam | None = None,
     sector_book: SectorBook | None = None,
+    passages: PassageBook | None = None,
 ) -> list[dict[str, Any]]:
     """One row per car in classification order, with gaps and pit facts.
 
-    In a race the gaps are distances along the track, published as seconds
-    at the speed of the car in front (and as ``laps_down`` once a lap or
-    more). Without a node table, use the last common timing point.
+    In a race the gaps are the seconds since the car in front was at the
+    same place, from ``passages``, already brought up to date (and
+    ``laps_down`` once a lap or more). What it cannot tell yet is the
+    distance along the track at the speed of the car in front. Without a
+    node table, use the last common timing point.
     In timed sessions compare best laps. The sectors of each car's last
     lap come from ``sector_book``, already brought up to date.
     """
@@ -526,7 +528,7 @@ def _build_standings(
     on_path = [c for c in ordered if c.player_id not in off_path] if off_path else ordered
     progress_m = _race_progress(on_path, session_mode, node_to_s_m, track_length_m, seam)
     viewed_m = progress_m.get(view_plid) if view_plid is not None else None
-    race_gaps = _RaceGaps(ordered[0], progress_m, track_length_m)
+    race_gaps = _RaceGaps(ordered[0], progress_m, track_length_m, passages)
     lap_gaps = _BestLapGaps(ordered[0], best_lap_for)
 
     pending: dict[int, list[int]] = {}
@@ -561,7 +563,7 @@ def _build_standings(
             "entry_id": participant.entry_id,
             "pos": int(c.position),
             "grid_pos": ctx.grid_positions.get(plid) if is_race else None,
-            # Keep official times independent of the speed-based live gap.
+            # Keep official times independent of the live gap.
             "checkpoint": ctx.last_checkpoint(plid) if is_race and live_position else None,
             # Which car it is from one snapshot to the next (two cars can
             # share a name), and where it is on the track for both maps.
@@ -819,6 +821,7 @@ def _fill_view_car(
     delayed: set[int],
     node_to_s_m: list[float] | None,
     track_length_m: float,
+    passages: PassageBook | None,
 ) -> None:
     """Position of the viewed car, its neighbours on track and the radar."""
     snap["view_position"] = int(view.position)
@@ -829,6 +832,7 @@ def _fill_view_car(
         delayed=delayed,
         node_to_s_m=node_to_s_m,
         track_length_m=track_length_m,
+        passages=passages,
     )
     snap["traffic"] = {
         "ahead_plid": traffic.car_ahead_plid,
@@ -907,6 +911,7 @@ def _fill_race_state(
     track_length_m: float,
     seam: FinishLineSeam | None,
     sector_book: SectorBook | None,
+    passages: PassageBook | None,
 ) -> None:
     """Everything the snapshot takes from the InSim context."""
     snap["track"] = ctx.track
@@ -930,6 +935,14 @@ def _fill_race_state(
         return
     delayed = ctx.delayed_car_ids(snap["ts"])
     off_path = delayed | {c.player_id for c in mci.cars if c.info & CCI_OOB}
+    if passages is not None:
+        passages.update(
+            ctx,
+            snap["ts"],
+            node_to_s_m=node_to_s_m,
+            track_length_m=track_length_m,
+            skip=off_path,
+        )
     snap["standings"] = _build_standings(
         ctx,
         mci.cars,
@@ -942,6 +955,7 @@ def _fill_race_state(
         track_length_m=track_length_m,
         seam=seam,
         sector_book=sector_book,
+        passages=passages,
     )
     view = next((c for c in mci.cars if c.player_id == plid), None) if plid is not None else None
     if view is not None:
@@ -975,6 +989,7 @@ def _fill_race_state(
                 delayed=delayed,
                 node_to_s_m=node_to_s_m,
                 track_length_m=track_length_m,
+                passages=passages,
             )
         if snap["session_mode"] == "qualifying":
             # Standings are sorted by best time here. The first other
@@ -1018,6 +1033,7 @@ def build_snapshot(
     ended: bool = False,
     seam: FinishLineSeam | None = None,
     sector_book: SectorBook | None = None,
+    passages: PassageBook | None = None,
 ) -> dict[str, Any]:
     """Build a JSON-ready snapshot dict from the live race state.
 
@@ -1044,6 +1060,8 @@ def build_snapshot(
     the next, so it must be the same object every time. ``sector_book`` is
     its :class:`SectorBook`, which keeps the best time of each sector lap
     after lap; without one every lap is read again for each snapshot.
+    ``passages`` is its :class:`~.live_gaps.PassageBook`, for the gaps in
+    seconds; without one they are a distance over the speed of the moment.
     """
     speed_kmh = (
         float(last_sample_speed_ms) * SPEED_MS_TO_KMH if last_sample_speed_ms is not None else None
@@ -1128,6 +1146,7 @@ def build_snapshot(
         track_length_m=track_length_m,
         seam=seam,
         sector_book=sector_book,
+        passages=passages,
     )
     return snap
 

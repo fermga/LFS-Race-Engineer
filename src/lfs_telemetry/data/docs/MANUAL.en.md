@@ -961,7 +961,7 @@ the ticked layers, their position, size and opacity.
 | **Delta bar** | Compares your time at this point on the track with your best lap of the capture. Green on the left means you are ahead (`−0.024 s`, 24 milliseconds). Red on the right means you are behind (`+0.054 s`, 54 milliseconds). |
 | **Speed delta** | Compares your speed at the same point. Here a gain means a higher speed, in green to the right. A lower speed extends the bar to the left in red. Its scale is ±20 km/h. |
 | **Session info** | Session type, position, driver's lap, current, last and best lap times, delta, gaps and standings. In a fixed-lap race, `9/20` means the driver is on lap nine of twenty. The only alert in compact view is your [active penalty](#122-following-the-session), in orange between the two gaps. The expanded standings show each driver's active penalty and mark retirements with a grey cross. |
-| **Gap ahead**, **Gap behind** | Rival's position, distance and estimated gap in seconds. These favour the order in the standings. If a neighbour is missing, they can fall back to physical proximity. |
+| **Gap ahead**, **Gap behind** | Rival's position, distance and gap in seconds. These favour the order in the standings. If a neighbour is missing, they can fall back to physical proximity. |
 
 The delta bars need a complete lap between two finish line crossings
 in the capture. A standing start does not count towards this reference.
@@ -976,8 +976,12 @@ Find your light blue row in the standings. In a race, compare the lap
 in progress, last lap time, gap to the leader, interval to the car in
 front and pit stops. Practice and qualifying compare best laps. The
 [position and lap colours](#122-following-the-session) match Observer.
-The gap layers estimate seconds from distance and speed. At very low
-speeds you may see just the distance.
+The seconds in the gap layers and in the race standings tell how long
+ago the car in front passed the place where the one behind is now. A
+steady gap therefore reads the same on a straight and in a slow corner.
+If the car in front stops, the seconds fall as the other one gets near.
+Just after connecting they are estimated from distance and speed. At
+very low speeds you may then see just the distance.
 
 **Car**
 

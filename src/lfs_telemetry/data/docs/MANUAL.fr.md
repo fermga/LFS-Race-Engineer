@@ -1037,7 +1037,7 @@ taille et leur opacité.
 | **Barre de delta** | Compare votre temps à cet endroit du circuit à celui de votre meilleur tour de la capture. Le vert à gauche indique de l’avance (`−0.024 s`, 24 millisecondes). Le rouge à droite indique du retard (`+0.054 s`, 54 millisecondes). |
 | **Écart de vitesse** | Compare votre vitesse au même endroit. Ici, un gain correspond à une vitesse supérieure et apparaît en vert à droite. Une vitesse inférieure prolonge la barre en rouge vers la gauche. Son échelle est de ±20 km/h. |
 | **Infos de session** | Type de session, position, tour du pilote, temps du tour en cours, du dernier et du meilleur tour, delta, écarts et classement. En course sur un nombre de tours fixe, `9/20` signifie que le pilote est dans le neuvième des vingt tours. La seule alerte de la vue compacte est votre [pénalité en cours](#122-suivre-la-session), en orange entre les deux écarts. Le classement déployé affiche la pénalité en cours de chaque pilote et marque les abandons d’une croix grise. |
-| **Écart devant**, **Écart derrière** | Position du rival, distance et écart estimé en secondes. Ces calques privilégient l’ordre du classement. Si un voisin manque, ils peuvent se fonder sur la proximité physique. |
+| **Écart devant**, **Écart derrière** | Position du rival, distance et écart en secondes. Ces calques privilégient l’ordre du classement. Si un voisin manque, ils peuvent se fonder sur la proximité physique. |
 
 Les barres de delta nécessitent un tour complet entre deux passages sur la ligne
 d’arrivée dans la capture. Un départ arrêté ne compte pas pour cette référence. Un
@@ -1052,9 +1052,13 @@ cours, le chrono du dernier tour, l’écart au leader, l’intervalle avec la v
 devant vous et les arrêts aux stands. En essais et en qualifications, la
 comparaison porte sur les meilleurs tours. Les
 [couleurs des positions et des tours](#122-suivre-la-session) sont les mêmes que
-dans l’Observateur. Les calques d’écart estiment les secondes à partir de la
-distance et de la vitesse. À très basse vitesse, seule la distance peut
-s’afficher.
+dans l’Observateur. Les secondes des calques d’écart et du classement en course
+indiquent depuis combien de temps la voiture de devant est passée là où se trouve
+maintenant celle de derrière. Un écart constant se lit donc de la même façon en
+ligne droite et dans un virage lent. Si la voiture de devant s’arrête, les
+secondes diminuent à mesure que l’autre s’en approche. Juste après la connexion,
+elles sont estimées à partir de la distance et de la vitesse. À très basse
+vitesse, seule la distance peut alors s’afficher.
 
 **Voiture**
 

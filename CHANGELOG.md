@@ -5,6 +5,12 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- Live gaps in seconds are now the time since the car in front was at the same
+  place, as at a timing line. They used to be a distance over the speed of the
+  moment, so a steady gap grew in every slow corner and shrank on the
+  straights. This covers **Gap ahead**, **Gap behind** and the race standings
+  of **Session info** and Observer. If the car in front stops, the seconds
+  fall as you get near.
 - Laps now arrange themselves. Studio saves each one as soon as it ends, in the
   folder of its circuit, its car and the start of its stint, such as
   `BL1\XFG\2026-12-26 10-15-30`. Laps imported from a RAF file go by circuit

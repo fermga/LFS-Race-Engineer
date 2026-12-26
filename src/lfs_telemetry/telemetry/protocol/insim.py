@@ -711,6 +711,11 @@ class RaceContext:
                 delayed.add(car.player_id)
         return delayed
 
+    def car_seen_at(self, player_id: int) -> float | None:
+        """Monotonic time at which the latest position of this car arrived."""
+        cached = self._mci_cars_by_plid.get(player_id)
+        return cached[1] if cached is not None else None
+
     def has_finished(self, player_id: int) -> bool:
         """Has the current occupant of this slot received IS_FIN?"""
         return player_id in self.finishes and player_id not in self._retired_finishes

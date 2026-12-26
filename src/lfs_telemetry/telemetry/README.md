@@ -72,7 +72,7 @@ print(round(float(longitudinal), 3), round(float(lateral), 3))  # 5.0 0.0
 | `lap_cache` | the size-limited cache of enriched laps on disk |
 | `observables`, `car_calibration`, `car_info_bin`, `calibrate` | car data from the built-in table, local copies of `CAR_info.bin`, the user's `cars.json` and calibration |
 | `raf` | importing a lap from an LFS Replay Analyser File |
-| `lap_summary`, `predict`, `fuel_tracker`, `node_delta`, `traffic`, `live_publisher` | what the live overlay is computed from: lap records, predicted lap, fuel range, delta to the best lap, gaps, the JSON snapshot |
+| `lap_summary`, `predict`, `fuel_tracker`, `node_delta`, `traffic`, `live_gaps`, `live_publisher` | what the live overlay is computed from: lap records, predicted lap, fuel range, delta to the best lap, the neighbours, the gaps in seconds, the JSON snapshot |
 | `map_markers` | shared car colours for the overlay and Observer maps |
 | `map_pits` | independent open pit paths matched to the active layout and its finish node |
 | `map_style` | road, timing and label colours plus the default aerial picture opacity shared by Analysis and Observer |
@@ -583,6 +583,17 @@ each car's best individual sectors. A missing split on a reference lap
 leaves its comparison unavailable. Race rows withhold `sectors_ms` and
 `sector_marks` while the position and lap packets disagree at the line.
 The marks are 2 for a session best, 1 for a personal best and 0 otherwise.
+
+`live_gaps.PassageBook` keeps when each car reached every path node over
+its last two laps. The live gaps in seconds (`gap_to_leader_s` and
+`interval_s` in a race, `ahead_gap_s` and `behind_gap_s` in `traffic`) are
+the time since the car in front was at the same place, a mean over three
+nodes. A car that has stopped or lost speed is nearer than that says. The
+gap is then no longer than the car behind took over that stretch a lap
+earlier, at its present pace and with a margin. While the book has not seen
+both cars there, the gap is their distance over a speed. Its clock stops
+with a paused game and follows the speed of a replay. Pass the same book to
+every `build_snapshot` of a connection, as with `SectorBook`.
 
 Capture preserves brief tyre events between snapshots. In Observer,
 `TyreWatch` keeps each wheel's lock-up, wheelspin and lateral slide

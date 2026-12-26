@@ -3,8 +3,10 @@
 import time
 from unittest.mock import Mock
 
+from lfs_telemetry.studio import observer_spectator
 from lfs_telemetry.studio.observer_spectator import SpectatorFeed
-from lfs_telemetry.telemetry.protocol.insim import SpectatorCamera
+from lfs_telemetry.telemetry.live_gaps import PassageBook
+from lfs_telemetry.telemetry.protocol.insim import RaceContext, SpectatorCamera
 
 
 def _client():
@@ -109,3 +111,25 @@ def test_manual_off_overrides_the_receiver_until_the_video_stops():
     client.spectator_camera.return_value = SpectatorCamera(13, 4, 2, frozenset({4}))
     feed._update_hud(client, now)
     client.update_spectator_hud.assert_called_with(True, now, "cycle")
+
+
+async def test_the_feed_keeps_when_each_car_passed_from_one_picture_to_the_next(monkeypatch):
+    """A gap in seconds needs where the cars were some seconds before."""
+    client, feed = _client(), SpectatorFeed("127.0.0.1", 29999)
+    client.context, client.failure = RaceContext(), None
+    kept = []
+
+    def picture(ctx, **values):
+        kept.append(values["passages"])
+        return {}
+
+    def publish(_client, _snap):
+        if len(kept) == 3:
+            feed._cancelled.set()
+
+    monkeypatch.setattr(observer_spectator, "build_snapshot", picture)
+    monkeypatch.setattr(feed, "_publish", publish)
+    await feed._receive(client)
+
+    assert isinstance(kept[0], PassageBook)
+    assert kept[1] is kept[0] and kept[2] is kept[0]

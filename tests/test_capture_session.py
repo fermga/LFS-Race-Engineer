@@ -491,6 +491,47 @@ def test_the_feed_remembers_the_cars_from_one_snapshot_to_the_next(tmp_path, mon
     assert own["laps_down"] == 0 and own["gap_to_leader_s"] == 6.0
 
 
+@pytest.mark.parametrize("driving", [True, False])
+def test_the_feed_times_the_gaps_from_one_snapshot_to_the_next(tmp_path, monkeypatch, driving):
+    """The car in front was here six seconds ago, whatever the speed says now.
+
+    Also without a sample of the own car, as for a spectator.
+    """
+    from lfs_telemetry.capture import live_feed
+    from lfs_telemetry.telemetry.protocol.packets import CompCar, InSimMCI
+    from lfs_telemetry.telemetry.track.loader import NodeDistanceTable
+
+    table = NodeDistanceTable(
+        track="BL1", s_m=tuple(10.0 * node for node in range(100)), lap_length_m=1000.0, closed=True
+    )
+    monkeypatch.setattr(live_feed, "load_node_distances", lambda track: table)
+    live_file = tmp_path / "live.json"
+    live = LiveFeed(live_file, StatusReporter(io.StringIO()))
+    ctx = new_context()
+    feed(ctx, is_npl(2, ptype=PTYPE_REMOTE))
+    ctx.race_in_progress = 1
+
+    gaps = []
+    for step in range(40):  # 50 m/s, 300 m apart, and a speed of 25 m/s
+        now = 100.0 + 0.2 * step
+        ctx.last_mci = InSimMCI(
+            cars=[
+                CompCar(node, 1, plid, place, 0, 0.0, 10.0 * node, 0.0, 25.0, 0.0, 0.0, 0.0)
+                for plid, place, node in ((2, 1, 30 + step), (1, 2, step))
+            ]
+        )
+        if driving:
+            live.take(make_sample(1000 + 200 * step, ctx=ctx), now=now)
+        assert live.publish(ctx, armed=True, samples_count=step, now=now)
+        snap = _read(live_file)
+        assert (snap["view_rpm"] is not None) == driving
+        own = next(row for row in snap["standings"] if row["view"])
+        gaps.append((own["interval_s"], snap["traffic"]["ahead_gap_s"]))
+
+    assert gaps[0] == (12.0, 12.0)
+    assert gaps[-1] == (pytest.approx(6.0, abs=0.05), pytest.approx(6.0, abs=0.05))
+
+
 def test_the_file_of_an_earlier_capture_is_removed(tmp_path):
     live_file = tmp_path / "live.json"
     live_file.write_text('{"view_rpm": 7000}', encoding="utf-8")

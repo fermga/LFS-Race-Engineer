@@ -1025,7 +1025,7 @@ katmanları ve bunların konumunu, boyutunu ve opaklığını hatırlar.
 | **Delta çubuğu** | Pistin bu noktasındaki zamanınızı kayıttaki en iyi turunuzla karşılaştırır. Solda yeşil, önde olduğunuzu gösterir (`−0.024 s`, 24 milisaniye). Sağda kırmızı, geride olduğunuzu gösterir (`+0.054 s`, 54 milisaniye). |
 | **Hız deltası** | Aynı noktadaki hızınızı karşılaştırır. Burada kazanç daha yüksek hız anlamına gelir ve sağa doğru yeşil renkte gösterilir. Daha düşük hız, çubuğu sola doğru kırmızı renkte uzatır. Çubuğun ölçeği ±20 km/h aralığını kapsar. |
 | **Seans bilgisi** | Seans türü, sıra, pilotun turu, mevcut, son ve en iyi tur zamanları, delta, farklar ve sıralama. Tur sayısı sabit bir yarışta `9/20`, pilotun yirmi turluk yarışın dokuzuncu turunda olduğunu gösterir. Kompakt görünümde uyarı olarak yalnızca [etkin cezanız](#122-seansı-takip-etme), iki farkın arasında turuncu renkte görünür. Genişletilmiş sıralama her pilotun etkin cezasını gösterir ve yarış dışı kalanları gri bir çarpıyla işaretler. |
-| **Öndekiyle fark**, **Arkadakiyle fark** | Rakibin sırası, mesafesi ve saniye cinsinden tahmini fark. Bu katmanlar sıralamadaki düzene öncelik verir. Sıralamadaki komşu araç yoksa pistteki fiziksel yakınlığı esas alabilirler. |
+| **Öndekiyle fark**, **Arkadakiyle fark** | Rakibin sırası, mesafesi ve saniye cinsinden fark. Bu katmanlar sıralamadaki düzene öncelik verir. Sıralamadaki komşu araç yoksa pistteki fiziksel yakınlığı esas alabilirler. |
 
 Delta çubukları için kayıtta, iki bitiş çizgisi geçişi arasında tamamlanmış
 bir tur gerekir. Duran start bu referans için sayılmaz. Tire işareti, henüz
@@ -1039,8 +1039,12 @@ Sıralamada açık mavi satırınızı bulun. Yarışta devam eden turu, son tur
 zamanını, liderle farkı, öndeki araçla aralığı ve pit stopları karşılaştırın.
 Antrenmanda ve sıralama turlarında en iyi turlar karşılaştırılır.
 [Sıra ve tur renkleri](#122-seansı-takip-etme) Gözlemci’dekilerle
-aynıdır. Fark katmanları saniyeyi mesafe ve hızdan tahmin eder. Çok düşük
-hızlarda yalnızca mesafeyi görebilirsiniz.
+aynıdır. Fark katmanlarındaki ve yarış sıralamasındaki saniyeler, öndeki
+aracın, arkadakinin şu anda bulunduğu yerden ne kadar önce geçtiğini gösterir.
+Bu yüzden sabit bir fark düzlükte de yavaş bir virajda da aynı görünür.
+Öndeki araç durursa diğeri yaklaştıkça saniyeler azalır. Bağlantı
+kurulduktan hemen sonra saniyeler mesafe ve hızdan tahmin edilir. Çok düşük
+hızlarda bu durumda yalnızca mesafeyi görebilirsiniz.
 
 **Araç**
 

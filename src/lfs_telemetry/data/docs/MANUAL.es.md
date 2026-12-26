@@ -1028,7 +1028,7 @@ su posición, tamaño y opacidad.
 | **Barra de delta** | Compara el tiempo al pasar por el mismo punto de tu mejor vuelta de la captura. Verde a la izquierda indica que ganas tiempo (`−0.024 s`, 24 milésimas). Rojo a la derecha indica que lo pierdes (`+0.054 s`, 54 milésimas). |
 | **Delta de velocidad** | Compara la velocidad en ese punto. Aquí ganas al ir más rápido, en verde hacia la derecha. Si vas más lento, la barra crece en rojo hacia la izquierda. La escala es de ±20 km/h. |
 | **Información de sesión** | Tipo de sesión, posición, vuelta, tiempos actual, anterior y mejor, delta, diferencias y clasificación. En una carrera a vueltas, `9/20` significa que el piloto va por la novena de veinte. El único aviso de la vista compacta es tu [sanción activa](#122-seguir-la-sesión), en naranja entre las diferencias. La clasificación ampliada muestra las sanciones de cada piloto y marca los abandonos con un aspa gris. |
-| **Diferencia delante**, **Diferencia detrás** | Puesto del rival, distancia y diferencia estimada en segundos. Dan prioridad al orden de la clasificación. Si falta un puesto, pueden usar la proximidad física. |
+| **Diferencia delante**, **Diferencia detrás** | Puesto del rival, distancia y diferencia en segundos. Dan prioridad al orden de la clasificación. Si falta un puesto, pueden usar la proximidad física. |
 
 Las barras de delta necesitan una vuelta completa de meta a meta en la
 captura. Si sales de parrilla, la vuelta de salida no sirve de referencia.
@@ -1042,9 +1042,13 @@ En la clasificación, busca tu fila celeste. En carrera, compara la
 vuelta en curso, la última vuelta, la diferencia con el líder, el
 intervalo con el rival anterior y las paradas. En práctica y clasificación
 se compara la mejor vuelta. Los [colores del puesto y de los tiempos](#122-seguir-la-sesión)
-coinciden con los del Observador. Las capas de diferencias estiman los
-segundos a partir de la distancia y la velocidad. A muy baja velocidad
-puede quedar solo la distancia.
+coinciden con los del Observador. Los segundos de las capas de diferencias
+y de la clasificación en carrera indican cuánto hace que el coche de
+delante pasó por donde está ahora el de detrás. Así, una diferencia
+constante se lee igual en una recta que en una curva lenta. Si el de
+delante se para, los segundos bajan a medida que el otro se acerca. Recién
+conectado se estiman a partir de la distancia y la velocidad. A muy baja
+velocidad puede quedar entonces solo la distancia.
 
 **Coche**
 

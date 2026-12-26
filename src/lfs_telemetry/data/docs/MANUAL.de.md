@@ -1033,7 +1033,7 @@ Studio merkt sich aktivierte Ebenen, Position, Größe und Deckkraft.
 | **Deltabalken** | Vergleicht deine Zeit an dieser Streckenstelle mit deiner besten Runde der Aufnahme. Grün links bedeutet Vorsprung (`−0.024 s`, 24 Millisekunden). Rot rechts bedeutet Rückstand (`+0.054 s`, 54 Millisekunden). |
 | **Tempodelta** | Vergleicht deine Geschwindigkeit an derselben Stelle. Hier bedeutet ein Gewinn höheres Tempo, grün nach rechts. Bei niedrigerem Tempo wächst der Balken rot nach links. Die Skala reicht bis ±20 km/h. |
 | **Sitzungsinfo** | Sitzungsart, Position, Runde des Fahrers, aktuelle, letzte und beste Rundenzeit, Delta, Abstände und Klassement. Bei fester Rundenzahl bedeutet `9/20`, dass der Fahrer in der neunten von zwanzig Runden ist. In der Kompaktansicht ist die einzige Warnung deine [aktive Strafe](#122-die-sitzung-verfolgen) in Orange zwischen den beiden Abständen. Das erweiterte Klassement zeigt aktive Strafen jedes Fahrers und markiert Ausfälle mit einem grauen Kreuz. |
-| **Abstand nach vorn**, **Abstand nach hinten** | Position des Gegners, Entfernung und geschätzter Zeitabstand in Sekunden. Maßgeblich ist zunächst das Klassement. Fehlt ein Nachbar darin, kann die räumliche Nähe entscheiden. |
+| **Abstand nach vorn**, **Abstand nach hinten** | Position des Gegners, Entfernung und Zeitabstand in Sekunden. Maßgeblich ist zunächst das Klassement. Fehlt ein Nachbar darin, kann die räumliche Nähe entscheiden. |
 
 Die Deltabalken brauchen eine vollständige Runde zwischen zwei
 Zieldurchfahrten in der Aufnahme. Ein stehender Start zählt für diese
@@ -1048,9 +1048,14 @@ Suche deine hellblaue Zeile im Klassement. Im Rennen vergleichst du
 laufende Runde, letzte Rundenzeit, Abstand zum Führenden, Abstand zum
 Vordermann und Boxenstopps. Im Training und im Qualifying zählen die
 Bestzeiten. Die [Farben für Positionen und Runden](#122-die-sitzung-verfolgen)
-entsprechen denen im Beobachter. Die Abstandsebenen schätzen Sekunden
-aus Entfernung und Geschwindigkeit. Bei sehr geringem Tempo erscheint
-unter Umständen nur die Entfernung.
+entsprechen denen im Beobachter. Die Sekunden in den Abstandsebenen und
+im Klassement des Rennens geben an, wie lange es her ist, dass das vordere
+Auto dort war, wo das hintere jetzt ist. Ein gleichbleibender Abstand
+zeigt so auf einer Geraden und in einer langsamen Kurve denselben Wert.
+Bleibt das vordere Auto stehen, sinken die Sekunden, je näher das andere
+kommt. Unmittelbar nach dem Verbinden werden sie aus Entfernung und
+Geschwindigkeit geschätzt. Bei sehr geringem Tempo erscheint dann unter
+Umständen nur die Entfernung.
 
 **Fahrzeug**
 

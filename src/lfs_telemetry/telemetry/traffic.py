@@ -21,6 +21,7 @@ from collections.abc import Iterable, Set
 from dataclasses import asdict, dataclass
 
 from .heading import project_to_local
+from .live_gaps import PassageBook
 from .protocol.insim import RaceContext
 from .protocol.packets import CCI_BLUE, CCI_OOB, CCI_YELLOW, FLG_BLUE, FLG_YELLOW, CompCar
 from .track.loader import node_distance_m
@@ -191,7 +192,15 @@ def _build_snapshot(
     delayed: Set[int] = frozenset(),
     node_to_s_m: list[float] | None = None,
     track_length_m: float = 0.0,
+    passages: PassageBook | None = None,
 ) -> TrafficSnapshot:
+    """The cars on either side of ``view`` and how far away they are.
+
+    The gaps in seconds come from ``passages``, already brought up to
+    date. Without it, and while it cannot tell, they are the distance at
+    the speed of the viewed car, for both sides alike; behind, at that of
+    the other car while the viewed one is stopped.
+    """
     cars_list = list(cars)
     snap = TrafficSnapshot(
         view_player_id=view.player_id,
@@ -267,10 +276,12 @@ def _build_snapshot(
             track_length_m=track_length_m,
         )
         snap.closing_speed_to_ahead_ms = view.speed_ms - ahead.speed_ms
-        # Time gap: closure / view_speed; canonical when both cars
-        # are roughly on the same racing line.
         if view.speed_ms > 0.5:
             snap.gap_to_ahead_s = snap.gap_to_ahead_m / view.speed_ms
+        if passages is not None:
+            snap.gap_to_ahead_s = passages.gap_s(
+                ahead, view, snap.gap_to_ahead_m, snap.gap_to_ahead_s
+            )
     if behind is not None:
         snap.gap_to_behind_m = _gap_on_track_m(
             view,
@@ -280,15 +291,13 @@ def _build_snapshot(
             track_length_m=track_length_m,
         )
         snap.closing_speed_to_behind_ms = behind.speed_ms - view.speed_ms
-        # Convention: both ahead/behind time gaps use the view car's
-        # speed as reference (timing-tower style "time at line").
-        # Previously we divided by ``behind.speed_ms`` which produced
-        # a different physical quantity and made the two gaps not
-        # directly comparable. Falls back to behind's speed only when
-        # the view car is essentially stopped.
         ref_speed = view.speed_ms if view.speed_ms > 0.5 else behind.speed_ms
         if ref_speed > 0.5:
             snap.gap_to_behind_s = snap.gap_to_behind_m / ref_speed
+        if passages is not None:
+            snap.gap_to_behind_s = passages.gap_s(
+                view, behind, snap.gap_to_behind_m, snap.gap_to_behind_s
+            )
     return snap
 
 
