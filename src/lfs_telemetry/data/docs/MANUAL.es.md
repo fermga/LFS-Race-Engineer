@@ -2017,23 +2017,28 @@ La imagen aparece dentro de un monitor plano, que desaparece a pantalla
 completa. El marco respeta las proporciones del juego. Los rótulos que
 actives en **Capas** se mantienen en la vista compacta y en diferido.
 
-*Sesión en directo en modo Espectador.* Con el selector de ventanas
-y un navegador compatible en el PC de LFS, puedes revisar hasta tres
-minutos de vídeo en memoria. La calidad depende de la imagen capturada
-y de la capacidad de grabación del navegador. Puedes pausar, reanudar,
-saltar −10 o +10 segundos o arrastrar la línea de tiempo.
-El mapa, la clasificación y
-las **Acciones** siguen tu vídeo local. LFS y los demás espectadores
-siguen en directo. Pulsa **Directo** o **Volver** para
-volver al directo y recuperar el control de cámara. Si caduca el instante
-en pausa, el navegador vuelve al directo automáticamente. El historial
-de vídeo se reinicia al cambiar de sesión. Sin búfer puedes ver el directo.
+*Sesión en directo en modo Espectador.* Con el selector de ventanas y un
+navegador compatible en el PC de LFS, puedes revisar hasta tres minutos de
+vídeo en memoria. La calidad depende de la imagen capturada y de la
+capacidad de grabación del navegador. Puedes pausar, reanudar, saltar −10 o
++10 segundos o arrastrar la línea de tiempo. **Cámara lenta**, junto a esos
+botones, pasa de 1× a ½×, a ¼× y vuelve. Si la pulsas en directo, empieza en
+el instante más reciente y se va quedando atrás. Se ve sin sonido hasta
+volver a 1×. El mapa, la clasificación y las **Acciones** siguen tu vídeo
+local. LFS y los demás espectadores siguen en directo. Pulsa **Directo** o
+**Volver** para volver al directo y recuperar el control de cámara. Si
+caduca el instante en pausa, el navegador vuelve al directo automáticamente.
+El historial de vídeo se reinicia al cambiar de sesión. Sin búfer puedes ver
+el directo.
 
-*Repetición multijugador (MPR).* El enlace normal permite mirar sin
-mover LFS. Con [permiso de operador local](#compartir-el-control-de-la-cámara),
-la línea de tiempo y la pausa actúan sobre la repetición abierta
-en LFS. También lo hacen desde el panel **Cámara de LFS**
-del operador de tu red local. En una MPR no hay un búfer aparte de tres minutos.
+*Repetición multijugador (MPR).* El enlace normal permite mirar sin mover
+LFS. Con [permiso de operador local](#compartir-el-control-de-la-cámara), la
+línea de tiempo, la pausa y **Cámara lenta** actúan sobre la repetición
+abierta en LFS. También lo hacen desde el panel **Cámara de LFS** del
+operador de tu red local. Todos los que miran ven esa velocidad y el botón
+muestra la que comunica LFS. Si retiras ese permiso o cierras Studio, la
+repetición vuelve a su velocidad normal. En una MPR no hay un búfer aparte
+de tres minutos.
 
 En **Monitor**, pulsa la marca de tiempo (↶) de una entrada de
 **Acciones** para verla desde unos cinco segundos antes o desde el primer

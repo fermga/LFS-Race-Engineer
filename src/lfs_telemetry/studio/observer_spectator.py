@@ -13,7 +13,12 @@ from typing import Any
 
 from ..telemetry.live_publisher import FinishLineSeam, SectorBook, build_snapshot
 from ..telemetry.protocol.insim import InSimClient, InSimError, SpectatorCamera, SpectatorReplay
-from ..telemetry.protocol.packets import ISS_PAUSED, SPECTATOR_HUD_MODES, build_scc_packet
+from ..telemetry.protocol.packets import (
+    ISS_PAUSED,
+    REPLAY_SPEEDS,
+    SPECTATOR_HUD_MODES,
+    build_scc_packet,
+)
 from ..telemetry.track.loader import load_node_distances
 
 LOG = logging.getLogger(__name__)
@@ -48,6 +53,8 @@ class SpectatorFeed:
         self._displayed_replay: SpectatorReplay | None = None
         self._pending_replay: tuple[int, int | None, bool] | None = None
         self._replay_cancelled = threading.Event()
+        self._pending_speed: tuple[int, float] | None = None
+        self._release_speed = False
         self._skin_token: int | None = None
         self._pending_skins: int | None = None
         self._cancelled = threading.Event()
@@ -171,6 +178,32 @@ class SpectatorFeed:
             self._mailbox.clear()
             return True
 
+    def request_speed(self, token: int, speed: float) -> bool:
+        """Queue slow motion for the MPR on screen. LFS reports the outcome."""
+        with self._camera_lock:
+            shown = self._displayed_replay
+            if (
+                self._cancelled.is_set()
+                or self._pending_replay
+                or self._pending_skins
+                or self._replay is None
+                or self._replay.busy
+                or shown is None
+                or not self._replay.token == shown.token == token
+                or speed not in REPLAY_SPEEDS
+                or not self._fresh_display(time.monotonic())
+            ):
+                return False
+            self._pending_speed = token, speed
+            self._release_speed = False
+            return True
+
+    def release_speed(self) -> None:
+        """A revoked operator cannot leave LFS in slow motion."""
+        with self._camera_lock:
+            self._pending_speed = None
+            self._release_speed = True
+
     def cancel_replay(self) -> None:
         with self._camera_lock:
             self._pending_replay = None
@@ -202,6 +235,12 @@ class SpectatorFeed:
             replay, self._pending_replay = self._pending_replay, None
             if client and fresh and replay:
                 client.request_replay(*replay, self._camera, self._replay_cancelled.is_set)
+            speed, self._pending_speed = self._pending_speed, None
+            release, self._release_speed = self._release_speed, False
+            if client and release:
+                client.release_replay_speed()
+            elif client and fresh and speed:
+                client.set_replay_speed(*speed)
             skins, self._pending_skins = self._pending_skins, None
             if client and fresh and skins is not None:
                 client.request_replay_skins(skins)
@@ -263,6 +302,7 @@ class SpectatorFeed:
                     finally:
                         self.set_broadcast(False)
                         client.update_spectator_hud(False, time.monotonic())
+                        client.release_replay_speed()
             except (InSimError, OSError, ValueError) as exc:
                 LOG.warning("Spectator InSim connection failed: %s", exc)
             except Exception:

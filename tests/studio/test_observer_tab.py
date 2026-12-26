@@ -459,6 +459,7 @@ def replay_tab(tab, monkeypatch):
         "position_ms": 64_500,
         "paused": True,
         "busy": False,
+        "speed": 1.0,
     }
     snap = real_snapshot(
         track="BL1",
@@ -654,7 +655,7 @@ global.document={getElementById:id=>elements[id] ||= {
 }};
 global.window={addEventListener(){}};
 workspace=$("workspace"); workspace.dataset.view="broadcast";
-createBroadcastVideo=()=>({state:()=>({active:true})});
+createBroadcastVideo=()=>({state:()=>({active:true,rate:1})});
 fitBroadcastWindow=()=>()=>{};
 const rows=[2,7,4,10].map((plid,i)=>({plid,pos:i+1,name:"Car "+plid}));
 last={live:true,me:null,session:{track:"BL1",mode:"race"},rows}; lastSeen=Date.now();
@@ -711,6 +712,29 @@ def test_spectator_shares_replay_time_but_only_the_private_link_controls_it(repl
     assert _request(tab._server, tab._control_key, play)[0] == 200
     tab._publish(dict(snap, camera_replay=None))
     feed.request_replay.assert_called_once()
+
+
+def test_slow_motion_needs_the_private_link_and_ends_with_the_permission(replay_tab):
+    tab, feed, snap = replay_tab
+    slow = {"token": 88, "speed": 0.5}
+    assert _request(tab._server, command=slow)[0] == 501
+    tab._control.click()
+    tab._publish(snap)
+    secret = tab._control_key
+    assert json.loads(_request(tab._server, secret)[1])["replay"]["speed"] == 1.0
+    assert _request(tab._server, command=slow)[0] == 403
+    assert _request(tab._server, secret, slow)[0] == 200
+    tab._publish(snap)
+    feed.request_speed.assert_called_once_with(88, 0.5)
+    feed.request_replay.assert_not_called()
+    snap["camera_replay"]["speed"] = 0.5
+    tab._publish(snap)
+    assert json.loads(_request(tab._server, secret)[1])["replay"]["speed"] == 0.5
+    assert "camera_replay" not in fetch(tab, "/state.json")
+    feed.release_speed.assert_not_called()
+    tab._control.click()
+    feed.release_speed.assert_called_once_with()
+    assert _request(tab._server, secret, slow)[0] == 403
 
 
 def test_seeking_drops_old_positions_history_and_pending_controls_until_the_new_epoch(replay_tab):
@@ -783,8 +807,15 @@ def test_replay_action_waits_for_confirmed_seek_and_fresh_camera(replay_tab):
         tab._publish(dict(snap, track=track, camera_allowed=False, standings=anonymous))
         assert not fetch(tab, "/state.json")["rows"]
     feed.request_camera.assert_not_called()
+    # Slow motion asked for before that car is back does not cancel the cut to it.
+    others = [row for row in snap["standings"] if row["plid"] != 2]
+    tab._publish(dict(snap, standings=others))
+    slow = {"token": 88, "speed": 0.25}
+    assert _request(tab._server, tab._control_key, slow)[0] == 200
+    feed.request_camera.assert_not_called()
     snap["standings"].reverse()  # PLID, not row or position, identifies the car.
     tab._publish(snap)
+    feed.request_speed.assert_called_once_with(88, 0.25)
     feed.request_camera.assert_called_once_with(90, 2, 255)
     assert "on_air" not in fetch(tab, "/state.json")["session"]
     tab._publish(dict(snap, camera_target=2))

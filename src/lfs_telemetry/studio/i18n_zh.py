@@ -822,6 +822,7 @@ ZH: dict[str, str] = {
     "Forward 10 seconds": "前进 10 秒",
     "Resume playback": "继续播放",
     "Pause playback": "暂停播放",
+    "Slow motion": "慢动作",
     "Playback position": "播放位置",
     "Delayed": "延时",
     "Playing earlier footage. Return to live to control the LFS camera.": "正在播放之前的画面。请返回实时画面再控制 LFS 镜头。",

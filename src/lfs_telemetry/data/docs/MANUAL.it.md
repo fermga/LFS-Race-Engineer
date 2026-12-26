@@ -1974,22 +1974,28 @@ cornice conserva le proporzioni del gioco. La grafica attivata in **Livelli**
 resta visibile nella vista compatta e durante la riproduzione in differita.
 
 *Sessione in diretta da spettatore.* Con il selettore di finestre di un browser
-compatibile sul PC di LFS puoi rivedere fino a tre minuti di video conservati in
-memoria. La qualità dipende dall’immagine acquisita e dalle capacità di
+compatibile sul PC di LFS puoi rivedere fino a tre minuti di video conservati
+in memoria. La qualità dipende dall’immagine acquisita e dalle capacità di
 registrazione del browser. Puoi mettere in pausa, riprendere, saltare di −10 o
-+10 secondi o trascinare la barra temporale. Mappa, classifica e **Azioni**
-seguono il tuo video locale. LFS e gli altri spettatori restano in diretta.
-Premi **In diretta** o **Indietro** per tornare ai tempi in diretta e riprendere
-il controllo della telecamera. Quando il punto di pausa esce dalla memoria, il
-browser torna automaticamente in diretta. Una nuova sessione azzera la memoria
-temporanea. Anche senza questa funzione puoi guardare in diretta.
++10 secondi o trascinare la barra temporale. **Rallentatore**, accanto a questi
+pulsanti, passa da 1× a ½×, a ¼× e torna a 1×. In diretta parte dall’istante
+più recente e resta indietro. L’audio resta spento fino al ritorno a 1×. Mappa,
+classifica e **Azioni** seguono il tuo video locale. LFS e gli altri spettatori
+restano in diretta. Premi **In diretta** o **Indietro** per tornare ai tempi in
+diretta e riprendere il controllo della telecamera. Quando il punto di pausa
+esce dalla memoria, il browser torna automaticamente in diretta. Una nuova
+sessione azzera la memoria temporanea. Anche senza questa funzione puoi
+guardare in diretta.
 
 *Replay multigiocatore (MPR).* Il link normale permette di guardare senza
 modificare LFS. Con
 [l’accesso da operatore locale](#condividere-il-controllo-della-telecamera), la
-barra temporale e il pulsante di pausa controllano il replay in esecuzione in
-LFS. Vale anche per il pannello **Telecamera LFS** dell’operatore sulla LAN. Per i
-replay non esiste una memoria separata di tre minuti.
+barra temporale, il pulsante di pausa e **Rallentatore** controllano il replay
+in esecuzione in LFS. Vale anche per il pannello **Telecamera LFS**
+dell’operatore sulla LAN. Tutti gli spettatori vedono quella velocità e il
+pulsante mostra quella comunicata da LFS. Se revochi l’accesso o chiudi Studio,
+il replay torna alla velocità normale. Per i replay non esiste una memoria
+separata di tre minuti.
 
 In **Monitor**, fai clic sul tempo (↶) di un evento in **Azioni** per
 rivederlo da circa cinque secondi prima o dal primo istante disponibile.

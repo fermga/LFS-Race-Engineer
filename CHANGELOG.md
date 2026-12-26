@@ -57,6 +57,11 @@ versioning; dates are UTC.
 - The Observer header has the yellow pilot lamp of the overlay. It stays in
   place and lights up while LFS reports a slow or stopped car, beside the names
   of the drivers involved.
+- **Slow motion** joins the playback buttons of **Monitor**. It goes from 1× to
+  ½×, ¼× and back. During a live session it slows down the recorded video in
+  your browser alone, and the map, the standings and **Actions** keep its pace.
+  In a multiplayer replay it slows LFS down for everybody watching. The replay
+  returns to normal speed once you revoke camera control or close Studio.
 - Sectors longer than a minute read the same all over the Observer page.
 - **RPM bar** is now **Shift lights**, a row of lamps as on the wheel of a
   single-seater. Five green, five red and five blue ones light up one by one

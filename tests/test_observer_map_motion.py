@@ -79,6 +79,32 @@ assert.equal(callbacks.size,0);
     )
 
 
+def test_cars_keep_the_pace_of_a_picture_in_slow_motion():
+    _run_page_script(
+        _CLOCK
+        + r"""
+let pace=.25;
+broadcast={refresh(){},pick:state=>state,delayed:()=>true,pace:()=>pace};
+// At a quarter of the speed, one recorded sample lasts four polls.
+feed(0,[car(0)]);
+feed(400,[car(10)]);
+paint(800);
+assert.equal(shown()[0].x,5);
+feed(800,[car(15)]);
+paint(1200);
+assert.equal(shown()[0].x,10);
+paint(1600);
+assert.equal(shown()[0].x,15);
+assert.equal(callbacks.size,0);
+// The same interval at normal speed is a gap: the new position appears at once.
+pace=1;
+feed(2000,[car(20)]);
+assert.equal(shown()[0].x,20);
+assert.equal(callbacks.size,0);
+"""
+    )
+
+
 def test_no_motion_through_a_teleport_pit_stop_replacement_or_missing_update():
     _run_page_script(
         _CLOCK

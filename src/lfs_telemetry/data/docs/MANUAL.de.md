@@ -2006,19 +2006,25 @@ Wiedergabe sichtbar.
 Browsers am LFS-PC kannst du bis zu drei Minuten Video im Arbeitsspeicher
 erneut ansehen. Die Qualität hängt vom erfassten Bild und den
 Aufnahmemöglichkeiten des Browsers ab. Pausiere, setze die Wiedergabe fort,
-springe −10 oder +10 Sekunden oder ziehe an der Zeitleiste. Karte,
-Klassement und **Aktionen** folgen dem lokalen Video. LFS und andere
-Zuschauer bleiben live. Mit **Live** oder **Zurück** kehrst du zur
-Live-Zeitnahme zurück und erhältst wieder Kamerazugriff. Fällt die
+springe −10 oder +10 Sekunden oder ziehe an der Zeitleiste. **Zeitlupe**
+neben diesen Tasten wechselt von 1× zu ½×, ¼× und zurück. Live beginnt sie
+beim neuesten Moment und fällt dann zurück. Bis zur Rückkehr zu 1× bleibt
+der Ton aus. Karte, Klassement und **Aktionen** folgen dem lokalen Video.
+LFS und andere Zuschauer bleiben live. Mit **Live** oder **Zurück** kehrst
+du zur Live-Zeitnahme zurück und erhältst wieder Kamerazugriff. Fällt die
 angehaltene Szene aus dem Puffer, wechselt der Browser automatisch zu Live.
 Eine neue Sitzung beginnt mit einem leeren Puffer. Ohne Pufferunterstützung
 kannst du weiterhin live zuschauen.
 
-*Mehrspieler-Wiederholung (MPR).* Über den normalen Link schaust du zu,
-ohne LFS zu beeinflussen. Mit [lokaler Steuerungsberechtigung](#kamerasteuerung-freigeben)
-steuern Zeitleiste und Pausentaste die in LFS laufende Wiederholung.
-Das gilt auch für das Feld **LFS-Kamera** bei Bedienung im LAN. Für
-Wiederholungen gibt es keinen getrennten Drei-Minuten-Puffer.
+*Mehrspieler-Wiederholung (MPR).* Über den normalen Link schaust du zu, ohne
+LFS zu beeinflussen. Mit
+[lokaler Steuerungsberechtigung](#kamerasteuerung-freigeben) steuern
+Zeitleiste, Pausentaste und **Zeitlupe** die in LFS laufende Wiederholung.
+Das gilt auch für das Feld **LFS-Kamera** bei Bedienung im LAN. Alle
+Zuschauer sehen diese Geschwindigkeit und die Taste zeigt die von LFS
+gemeldete. Entziehst du diese Berechtigung oder schließt du Studio, läuft
+die Wiederholung wieder normal. Für Wiederholungen gibt es keinen getrennten
+Drei-Minuten-Puffer.
 
 Klicke im Tab **Monitor** unter **Aktionen** auf die Zeitangabe (↶).
 Die Wiedergabe beginnt etwa fünf Sekunden vor dem Ereignis oder am

@@ -1037,6 +1037,7 @@ DE: dict[str, str] = {
     "Forward 10 seconds": "10 Sekunden vor",
     "Resume playback": "Wiedergabe fortsetzen",
     "Pause playback": "Wiedergabe pausieren",
+    "Slow motion": "Zeitlupe",
     "Playback position": "Wiedergabeposition",
     "Delayed": "Zeitversetzt",
     "Playing earlier footage. Return to live to control the LFS camera.": (

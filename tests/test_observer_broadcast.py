@@ -176,9 +176,11 @@ function element(id){
 global.document = {getElementById:element};
 global.window = {addEventListener(){}};
 workspace=element("workspace"); workspace.dataset.view="broadcast";
-let v = {active:false,buffering:false,paused:false,delayed:false,clock:50,position:50,earliest:0,latest:49.9};
+let v = {active:false,buffering:false,paused:false,delayed:false,rate:1,clock:50,position:50,earliest:0,latest:49.9};
 const posts=[], seeks=[];
+const rates=[];
 createBroadcastVideo = () => ({state:()=>v,seek:(t,pause)=>seeks.push([t,pause]),goLive:()=>v.delayed=false,
+                                setRate(rate){rates.push(rate);v.rate=rate;v.delayed=true;},
                                 stop(){},setBuffer(){}});
 last = {session:{replay:true,paused:true,replay_ms:26004,replay_length_ms:90000},rows:[]};
 lastSeen = Date.now();
@@ -215,8 +217,31 @@ assert.ok(action.includes('data-event-ms="11500"') && action.includes('data-even
 const click=dataset=>$("history").handlers.click({target:{closest:()=>({dataset})}});
 click({eventMs:"11500",eventPlid:"7"});
 assert.deepEqual(posts.pop(),{token:732,event_ms:11500,event_plid:7});
+// Slow motion asks LFS and shows the speed that LFS reports, not the one requested.
+const slow=$("bc-rate");
+let moment=1e9;
+performance.now=()=>moment;
+for (const [reported,shown,next] of [[1,"1×",.5],[.5,"½×",.25],[.25,"¼×",1],[2,"2×",.5],
+                                     [.06,"0.06×",1],[null,"1×",.5],[undefined,"1×",.5]]) {
+  moment+=600;
+  grant.replay.speed=reported;
+  broadcast.access(grant,post);
+  assert.equal(slow.textContent,shown);
+  assert.equal(slow.title,"bc_slow · "+shown);
+  assert.equal(slow.disabled,false);
+  slow.onclick();
+  assert.deepEqual(posts.pop(),{token:732,speed:next});
+  assert.equal(slow.textContent,shown);
+  assert.equal(slow.disabled,true);  // until LFS has had time to answer
+}
+moment+=600;
+grant.replay.busy=true;
+broadcast.refresh();
+slow.onclick();
+assert.ok(slow.disabled && posts.length===1 && !rates.length);
+grant.replay.busy=false;
 broadcast.access(null,null);
-assert.ok($("bc-play").disabled);
+assert.ok($("bc-play").disabled && slow.disabled);
 last.live=true; last.session={replay:false,clock_ms:80000,track:"BL1"}; v.buffering=true;
 broadcast.sample(last); broadcast.refresh();
 $("bc-back").onclick();
@@ -227,6 +252,15 @@ assert.ok(cue.includes('data-time="35.000"'));
 assert.ok(!cue.includes("data-event-plid"));
 click({time:"35.000"});
 assert.deepEqual(seeks.at(-1),[35,false]);
+assert.equal(posts.length,1);
+// During a live session the recording of this browser slows down, and nothing else.
+assert.equal(broadcast.pace(),1);
+for (const [shown,next] of [["1×",.5],["½×",.25],["¼×",1]]) {
+  assert.equal(slow.textContent,shown);
+  slow.onclick();
+  assert.equal(rates.at(-1),next);
+  assert.equal(broadcast.pace(),next);
+}
 assert.equal(posts.length,1);
 assert.equal(broadcast.cue({at_ms:1500,name:"Driver"}),"");
 """)
@@ -307,7 +341,7 @@ function element(id){
 global.document = {getElementById:element};
 global.window = {addEventListener(){}};
 workspace=element("workspace"); workspace.dataset.view="broadcast";
-let v = {active:true,buffering:true,paused:true,delayed:true,clock:50,position:10,earliest:0,latest:49.9};
+let v = {active:true,buffering:true,paused:true,delayed:true,rate:1,clock:50,position:10,earliest:0,latest:49.9};
 let made=0, returned=0;
 createBroadcastVideo = () => {
   made++;
@@ -745,7 +779,7 @@ global.window={addEventListener(){}};
 Object.defineProperty(globalThis,"navigator",{value:{mediaDevices:{getDisplayMedia(){}}}});
 workspace=el("workspace"); workspace.dataset.view="broadcast";
 $("views").querySelectorAll=()=>[];
-let v={active:false,buffering:false,delayed:false}, starts=[], posts=[];
+let v={active:false,buffering:false,delayed:false,rate:1}, starts=[], posts=[];
 createBroadcastVideo=()=>({state:()=>v,async start(...args){starts.push(args);return v.active=true;},
   stop(){v.active=false},setBuffer(){throw Error("unexpected recorder")}});
 last={live:true,me:{row:0},rows:[{name:"Driver",pos:1}],session:{track:"BL1",epoch:2,mode:"race"}};

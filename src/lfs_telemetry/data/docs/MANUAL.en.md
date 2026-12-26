@@ -1877,22 +1877,26 @@ The picture sits in a flat monitor, which disappears in full screen. Its
 frame preserves the game's aspect ratio. The graphics you turn on under
 **Layers** stay visible in the compact view and during delayed playback.
 
-*Live session in Spectator.* With the browser window picker and a
-supported browser on the LFS PC, you can review up to three
-minutes of video held in memory. Quality depends on the captured
-picture and the browser's recording capabilities.
-Pause, resume, jump −10 or +10 seconds or drag the timeline.
-The map, standings and **Actions** follow your local video. LFS and
-other viewers stay live. Press **Live** or **Back** to
-return to live timing and regain camera control. If the paused moment
-expires, the browser returns to live automatically. A new session
-starts a fresh buffer. Without buffering support you can still watch live.
+*Live session in Spectator.* With the browser window picker and a supported
+browser on the LFS PC, you can review up to three minutes of video held in
+memory. Quality depends on the captured picture and the browser's recording
+capabilities. Pause, resume, jump −10 or +10 seconds or drag the timeline.
+**Slow motion**, beside those buttons, goes from 1× to ½×, ¼× and back.
+Pressed while live, it starts from the newest moment and falls behind. It
+plays without sound until it is back at 1×. The map, standings and
+**Actions** follow your local video. LFS and other viewers stay live. Press
+**Live** or **Back** to return to live timing and regain camera control. If
+the paused moment expires, the browser returns to live automatically. A new
+session starts a fresh buffer. Without buffering support you can still watch
+live.
 
-*Multiplayer replay (MPR).* The normal link lets you watch without
-changing LFS. With [local operator access](#sharing-camera-control), the
-timeline and pause button control the replay running in LFS. This
-also applies to the LAN operator's **LFS camera** panel. There is no
-separate three-minute buffer for replays.
+*Multiplayer replay (MPR).* The normal link lets you watch without changing
+LFS. With [local operator access](#sharing-camera-control), the timeline,
+the pause button and **Slow motion** control the replay running in LFS. This
+also applies to the LAN operator's **LFS camera** panel. Everyone watching
+sees that speed, and the button shows the one LFS reports. If you revoke
+that access or close Studio, the replay goes back to normal speed. There is
+no separate three-minute buffer for replays.
 
 In **Monitor**, click an event’s timestamp (↶) in **Actions** to watch
 from about five seconds before the event or the earliest available point.

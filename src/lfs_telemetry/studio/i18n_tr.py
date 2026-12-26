@@ -649,6 +649,7 @@ TR: dict[str, str] = {
     "Forward 10 seconds": "10 saniye ileri",
     "Resume playback": "Oynatmayı sürdür",
     "Pause playback": "Oynatmayı duraklat",
+    "Slow motion": "Ağır çekim",
     "Playback position": "Oynatma konumu",
     "Delayed": "Gecikmeli",
     "Playing earlier footage. Return to live to control the LFS camera.": "Önceki görüntüler oynatılıyor. LFS kamerasını kontrol etmek için canlıya dönün.",

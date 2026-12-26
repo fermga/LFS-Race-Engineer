@@ -102,7 +102,7 @@ global.window = {addEventListener(){}};
 globalThis.RTCPeerConnection = class {};
 workspace = node("workspace"); workspace.dataset.view="broadcast";
 $("views").querySelectorAll=()=>[];
-const v = {active:false,audio:true,muted:true,buffering:false,delayed:false};
+const v = {active:false,audio:true,muted:true,buffering:false,delayed:false,rate:1};
 let notifications, viewer = {}, joins = 0;
 createBroadcastVideo = () => ({state:()=>v,receive(){v.active=true;},stop(){v.active=false;},
   setMuted(on){v.muted=on;}});

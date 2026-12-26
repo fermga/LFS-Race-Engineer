@@ -220,6 +220,7 @@ def page_strings() -> dict[str, str]:
         "bc_forward": tr("Forward 10 seconds"),
         "bc_resume": tr("Resume playback"),
         "bc_pause": tr("Pause playback"),
+        "bc_slow": tr("Slow motion"),
         "bc_timeline": tr("Playback position"),
         "bc_delay": tr("Delayed"),
         "bc_delay_hint": tr("Playing earlier footage. Return to live to control the LFS camera."),
@@ -1120,6 +1121,7 @@ class ObserverTab(QWidget):
             self._operator_hud = False
             if self._direct:
                 self._direct.cancel_replay()
+                self._direct.release_speed()
             if self._operator_cut:
                 self._camera.stop(self._direct)
                 self._operator_cut = False
@@ -1820,6 +1822,10 @@ class ObserverTab(QWidget):
             cmd = self._server.take_camera_command(self._camera.status(), replay=replay)
         else:
             return
+        if cmd and "speed" in cmd:
+            # Slow motion does not compete with a camera cut that is on its way.
+            feed.request_speed(cmd["token"], cmd["speed"])
+            cmd = None
         if cmd or operator:
             self._replay_focus = None
         else:

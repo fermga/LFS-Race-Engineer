@@ -2570,9 +2570,11 @@ function refreshMap(state) {
   }
   // Bridge one late or duplicated snapshot, using only confirmed positions.
   // Longer gaps start from the new reading, as do jumps and session changes.
-  const previous = state.live && mapSample && now - mapSample.time < 3 * POLL_MS
+  // In slow motion each recorded sample lasts longer.
+  const pace = broadcast?.pace?.() || 1;
+  const previous = state.live && mapSample && now - mapSample.time < 3 * POLL_MS / pace
     ? mapAt(now) : null;
-  const motion = mapTransition(previous, state, MAP_BLEND_MS, mapSample?.motion);
+  const motion = mapTransition(previous, state, MAP_BLEND_MS / pace, mapSample?.motion);
   if (!motion) {
     stopMapMotion();
     drawMap(state);

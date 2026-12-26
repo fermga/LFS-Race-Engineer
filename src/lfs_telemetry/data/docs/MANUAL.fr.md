@@ -2058,23 +2058,28 @@ cadre préserve les proportions du jeu. Les éléments graphiques activés dans
 *Session en direct en mode Spectateur.* Sur le PC de LFS, utilisez le
 sélecteur de fenêtre d’un navigateur compatible pour revoir jusqu’à trois
 minutes de vidéo conservées en mémoire. La qualité dépend de l’image
-capturée et des capacités d’enregistrement du navigateur.
-Mettez en pause, reprenez la lecture, sautez de −10 ou +10 secondes ou
-faites glisser le curseur sur la barre de lecture. La carte, le classement
-et les **Actions** suivent votre vidéo locale. LFS et les autres spectateurs
-restent en direct. Appuyez sur **Direct** ou **Retour** pour retrouver le
-chronométrage en direct et reprendre le contrôle de la caméra. Si l’instant
-mis en pause sort de la mémoire tampon, le navigateur revient automatiquement
-au direct. Une nouvelle session repart avec une mémoire tampon vide.
-Si le navigateur ne prend pas en charge cette fonction, le direct reste
-disponible.
+capturée et des capacités d’enregistrement du navigateur. Mettez en pause,
+reprenez la lecture, sautez de −10 ou +10 secondes ou faites glisser le
+curseur sur la barre de lecture. **Ralenti**, à côté de ces boutons, passe
+de 1× à ½×, à ¼×, puis revient à 1×. En direct, il part de l’instant le plus
+récent et prend du retard. Il reste muet jusqu’au retour à 1×. La carte, le
+classement et les **Actions** suivent votre vidéo locale. LFS et les autres
+spectateurs restent en direct. Appuyez sur **Direct** ou **Retour** pour
+retrouver le chronométrage en direct et reprendre le contrôle de la caméra.
+Si l’instant mis en pause sort de la mémoire tampon, le navigateur revient
+automatiquement au direct. Une nouvelle session repart avec une mémoire
+tampon vide. Si le navigateur ne prend pas en charge cette fonction, le
+direct reste disponible.
 
 *Replay multijoueur (MPR).* Le lien habituel permet de regarder sans agir
-sur LFS. Avec [l’accès local aux commandes](#partager-les-commandes-de-caméra),
-la barre de lecture et le bouton de pause agissent sur le replay en cours
-dans LFS. Cela vaut aussi pour le panneau **Caméra LFS** de l’opérateur sur
-le réseau local. Les replays n’ont pas de mémoire tampon de trois minutes
-distincte.
+sur LFS. Avec
+[l’accès local aux commandes](#partager-les-commandes-de-caméra), la barre
+de lecture, le bouton de pause et **Ralenti** agissent sur le replay en
+cours dans LFS. Cela vaut aussi pour le panneau **Caméra LFS** de
+l’opérateur sur le réseau local. Tous ceux qui regardent voient cette
+vitesse et le bouton affiche celle que LFS indique. Si vous retirez cet
+accès ou fermez Studio, le replay reprend sa vitesse normale. Les replays
+n’ont pas de mémoire tampon de trois minutes distincte.
 
 Dans **Moniteur**, cliquez sur le temps affiché (↶) dans **Actions**.
 La lecture reprend environ cinq secondes avant l’action ou au premier

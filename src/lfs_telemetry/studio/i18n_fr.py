@@ -1185,6 +1185,7 @@ FR: dict[str, str] = {
     "Forward 10 seconds": "Avancer de 10 secondes",
     "Resume playback": "Reprendre la lecture",
     "Pause playback": "Suspendre la lecture",
+    "Slow motion": "Ralenti",
     "Playback position": "Position de lecture",
     "Delayed": "Différé",
     (

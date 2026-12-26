@@ -180,6 +180,8 @@ BROADCAST_STYLE = r"""
     align-items:center; gap:6px 12px; padding:8px 10px; background:var(--tile); border-top:1px solid var(--line); }
   #bc-transport .bc-keys { display:flex; gap:4px; }
   #bc-transport button { min-width:39px; font:650 14px var(--figures); }
+  #bc-transport #bc-rate[aria-pressed=true] { color:var(--ink-on-accent);
+    background:var(--solid,var(--accent)); border-color:var(--solid,var(--accent)); }
   #bc-range { width:100%; accent-color:var(--accent); cursor:pointer; margin:0; min-height:26px; }
   #bc-range:disabled { cursor:default; }
   #bc-times { display:flex; gap:10px; align-items:center; white-space:nowrap; }
@@ -490,6 +492,7 @@ BROADCAST_PANEL = r"""
         <button type="button" id="bc-back">−10</button>
         <button type="button" id="bc-play">Ⅱ</button>
         <button type="button" id="bc-forward">+10</button>
+        <button type="button" id="bc-rate" aria-pressed="false">1×</button>
       </div>
       <input id="bc-range" type="range" min="0" max="0" value="0" step="0.1">
       <div id="bc-times"><output id="bc-clock"></output><button type="button" id="bc-now"></button></div>
@@ -1017,10 +1020,27 @@ function setupBroadcast() {
       const ms = s.replay_ms ?? remoteTime()?.position_ms;
       const length = s.replay_length_ms ?? remoteTime()?.length_ms;
       return {min:0,max:(length || 0)/1000,now:(ms || 0)/1000, paused:!!s.paused,
+        rate:Number(remoteTime()?.speed) || 1,
         ready:canEdit() && !remoteTime().busy && !!length && Number.isFinite(ms) && performance.now() >= busyUntil};
     }
     return {min:v.earliest,max:v.latest,now:v.delayed ? v.position : v.latest,paused:v.paused,
-      ready:v.buffering && v.latest > v.earliest};
+      rate:v.rate,ready:v.buffering && v.latest > v.earliest};
+  }
+  // LFS slows a multiplayer replay down for everybody watching. During a
+  // live session only this browser's recording does, and it falls behind.
+  function slower() {
+    const t = timing();
+    if (!t.ready) return;
+    const speed = t.rate > .75 ? .5 : t.rate > .375 ? .25 : 1;
+    if (replay()) {
+      const token = remoteTime().token;
+      busyUntil = performance.now() + 550;
+      void post(JSON.stringify({token,speed}), () => canEdit() && token === remoteTime().token);
+    } else {
+      if (!video.state().delayed) stopMapMotion();
+      video.setRate(speed);
+    }
+    refresh();
   }
   function change(time, pause, event = null) {
     const t = timing();
@@ -1183,6 +1203,12 @@ function setupBroadcast() {
     updateDisabled($("bc-back"),!t.ready || selected <= t.min);
     updateText(play,t.paused ? "▶" : "Ⅱ");
     label(play,t.paused ? say("bc_resume") : say("bc_pause"));
+    // LFS can also run a replay at a speed that this button does not offer.
+    const pace = $("bc-rate"), speed = ({.5:"½",.25:"¼"}[t.rate] ?? String(+t.rate.toFixed(2))) + "×";
+    updateText(pace,speed);
+    label(pace,say("bc_slow") + " · " + speed);
+    pressed(pace,t.rate < 1);
+    updateDisabled(pace,!t.ready);
     updateHidden($("bc-now"),replay());
     updateDisabled($("bc-now"),!v.delayed);
     if (active()) {
@@ -1279,6 +1305,7 @@ function setupBroadcast() {
   $("bc-back").onclick = () => { const t=timing(); change(t.now-10,t.paused); };
   $("bc-forward").onclick = () => { const t=timing(); change(t.now+10,t.paused); };
   play.onclick = () => change(null,!timing().paused);
+  $("bc-rate").onclick = slower;
   $("bc-now").onclick = () => { video.goLive(); stopMapMotion(); refresh(); draw(); };
   slider.addEventListener("input", () => {
     preview = {time:Number(slider.value),token:remoteTime()?.token,session}; refresh();
@@ -1298,6 +1325,8 @@ function setupBroadcast() {
       const v = video.state();
       return v.delayed ? (pick(last,v)?.pastLog || []) : logEntries;
     },
-    delayed:() => active() && video.state().delayed};
+    delayed:() => active() && video.state().delayed,
+    // The cars on the map keep the pace of the recorded picture.
+    pace:() => active() ? video.state().rate : 1};
 }
 """

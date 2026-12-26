@@ -991,6 +991,7 @@ RU: dict[str, str] = {
     "Forward 10 seconds": "Вперёд на 10 секунд",
     "Resume playback": "Продолжить воспроизведение",
     "Pause playback": "Приостановить воспроизведение",
+    "Slow motion": "Замедление",
     "Playback position": "Позиция воспроизведения",
     "Delayed": "С задержкой",
     "Playing earlier footage. Return to live to control the LFS camera.": (

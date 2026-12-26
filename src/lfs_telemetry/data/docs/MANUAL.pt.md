@@ -1962,18 +1962,23 @@ mantêm-se na vista compacta e em diferido.
 compatível no PC do LFS, pode rever até três minutos de vídeo guardados em
 memória. A qualidade depende da imagem captada e da capacidade de gravação do
 navegador. Pode pausar, retomar, saltar −10 ou +10 segundos ou arrastar a linha
-temporal. O mapa, a classificação e as **Ações** acompanham o vídeo local. O LFS
-e os outros espectadores continuam em direto. Clique em **Em direto** ou
-**Voltar** para regressar à transmissão em direto e recuperar o controlo da
-câmara. Se o momento em pausa deixar de estar disponível, o navegador regressa
-automaticamente ao direto. O histórico de vídeo é limpo ao mudar de sessão. Mesmo
-sem memória temporária, pode ver o direto.
+temporal. **Câmara lenta**, ao lado desses botões, passa de 1× a ½×, a ¼× e
+volta a 1×. Em direto, começa no instante mais recente e vai ficando para trás.
+Fica sem som até voltar a 1×. O mapa, a classificação e as **Ações** acompanham
+o vídeo local. O LFS e os outros espectadores continuam em direto. Clique em
+**Em direto** ou **Voltar** para regressar à transmissão em direto e recuperar o
+controlo da câmara. Se o momento em pausa deixar de estar disponível, o
+navegador regressa automaticamente ao direto. O histórico de vídeo é limpo ao
+mudar de sessão. Mesmo sem memória temporária, pode ver o direto.
 
 *Repetição multijogador (MPR).* O link normal permite assistir sem interferir no
 LFS. Com [autorização de operador local](#partilhar-o-controlo-da-câmara), a
-linha temporal e a pausa atuam sobre a repetição aberta no LFS. O mesmo acontece
-a partir do painel **Câmara do LFS** do operador da sua rede local. Numa MPR
-não existe uma memória temporária independente de três minutos.
+linha temporal, a pausa e **Câmara lenta** atuam sobre a repetição aberta no
+LFS. O mesmo acontece a partir do painel **Câmara do LFS** do operador da sua
+rede local. Quem está a assistir vê essa velocidade e o botão mostra a que o LFS
+comunica. Se retirar essa autorização ou fechar o Studio, a repetição volta à
+velocidade normal. Numa MPR não existe uma memória temporária independente de
+três minutos.
 
 Em **Monitor**, clique na indicação de tempo (↶) em **Ações**.
 A reprodução começa cerca de cinco segundos antes da ação ou no primeiro

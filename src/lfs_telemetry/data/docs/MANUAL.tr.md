@@ -2009,19 +2009,23 @@ kompakt görünümde ve gecikmeli oynatma sırasında da görünür kalır.
 tutulan en fazla üç dakikalık videoyu yeniden izleyebilirsiniz. Kalite,
 yakalanan görüntüye ve tarayıcının kayıt yeteneklerine bağlıdır.
 Duraklatabilir, sürdürebilir, −10 veya +10 saniye atlayabilir ya da zaman
-çizelgesini sürükleyebilirsiniz. Harita, sıralama ve **Eylemler** yerel
-videonuzu takip eder. LFS ve diğer izleyiciler canlıda kalır. Canlı
-zamanlamaya dönmek ve kamera kontrolünü geri almak için **Canlı** veya
-**Geri** düğmesine basın. Duraklattığınız an arabellekten çıkarsa tarayıcı
-otomatik olarak canlıya döner. Yeni bir seans yeni bir arabellek başlatır.
-Arabelleğe alma desteği olmasa da canlı izleyebilirsiniz.
+çizelgesini sürükleyebilirsiniz. Bu düğmelerin yanındaki **Ağır çekim**, hızı
+1×, ½× ve ¼× arasında sırayla değiştirir. Canlı izlerken en yeni andan başlar
+ve geride kalır. 1× hıza dönene kadar ses yoktur. Harita, sıralama ve
+**Eylemler** yerel videonuzu takip eder. LFS ve diğer izleyiciler canlıda
+kalır. Canlı zamanlamaya dönmek ve kamera kontrolünü geri almak için
+**Canlı** veya **Geri** düğmesine basın. Duraklattığınız an arabellekten
+çıkarsa tarayıcı otomatik olarak canlıya döner. Yeni bir seans yeni bir
+arabellek başlatır. Arabelleğe alma desteği olmasa da canlı izleyebilirsiniz.
 
 *Çok oyunculu tekrar (MPR).* Normal bağlantı, LFS’de hiçbir şeyi
 değiştirmeden izlemenizi sağlar.
-[Yerel operatör erişimiyle](#kamera-kontrolünü-paylaşma) zaman çizelgesi ve
-duraklatma düğmesi LFS’de oynatılan tekrarı kontrol eder. Bu, yerel ağdaki
-operatörün **LFS kamerası** paneli için de geçerlidir. Tekrarlar için ayrı
-bir üç dakikalık arabellek yoktur.
+[Yerel operatör erişimiyle](#kamera-kontrolünü-paylaşma) zaman çizelgesi,
+duraklatma düğmesi ve **Ağır çekim** LFS’de oynatılan tekrarı kontrol eder.
+Bu, yerel ağdaki operatörün **LFS kamerası** paneli için de geçerlidir.
+İzleyen herkes bu hızı görür ve düğme LFS’nin bildirdiği hızı gösterir. Bu
+erişimi kaldırırsanız veya Studio’yu kapatırsanız tekrar normal hızına döner.
+Tekrarlar için ayrı bir üç dakikalık arabellek yoktur.
 
 **Monitör** görünümünde, **Eylemler** listesindeki bir olayın zaman
 damgasına (↶) tıklayarak olayı yaklaşık beş saniye öncesinden veya mevcut en
