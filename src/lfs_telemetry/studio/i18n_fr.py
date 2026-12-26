@@ -2706,12 +2706,6 @@ FR: dict[str, str] = {
     "The browser could not switch full screen mode.": (
         "Le navigateur n’a pas pu changer le mode plein écran."
     ),
-    "Style": "Style",
-    "Video tint": "Teinte vidéo",
-    "Period monitor": "Écran d’époque",
-    "Modern": "Moderne",
-    "Vintage": "Vintage",
-    "1990s": "Années 1990",
     "LFS audio": "Son de LFS",
     "No audio": "Sans son",
     "Audio interrupted": "Son interrompu",

@@ -1909,9 +1909,9 @@ la ventana de origen, el equipo, el navegador, el codificador y la red.
 En **Ingeniero de carrera**, el reproductor está disponible en todas las
 vistas. Abre **Ingeniero** para ver el directo en grande junto a la
 telemetría del [panel del piloto](#123-panel-del-piloto-observado). Ves la
-misma ventana de LFS que el piloto, sin capas, filtros ni mandos de cámara.
-Elegir pilotos en las fichas o en el mapa no cambia esa imagen. Puedes
-pasar a **Pantalla completa** directamente desde cualquier vista.
+misma ventana de LFS que el piloto, sin capas ni mandos de cámara. Elegir
+pilotos en las fichas o en el mapa no cambia esa imagen. Puedes pasar a
+**Pantalla completa** directamente desde cualquier vista.
 
 En **Espectador**, inicia y mira el vídeo en **General**. Pulsa **Ampliar**
 en el reproductor compacto para abrir **Monitor** con las capas y los mandos
@@ -1976,16 +1976,9 @@ Si también has abierto el panel flotante, puedes marcar
 **Ocultar controles flotantes** en Studio tras autorizar
 el control. Al retirar el permiso, el panel recupera su visibilidad anterior.
 
-En **Monitor** → **Capas** → **Estilo**, elige **Actual**
-(predeterminado), **Vintage** o **Años 90**. Los dos últimos cambian
-los rótulos y permiten desactivar por separado **Color del vídeo** y
-**Monitor de época**. La imagen siempre aparece dentro de un monitor.
-**Moderno** usa una pantalla plana que desaparece a pantalla completa.
-Con **Monitor de época** activado, **Años 90** muestra un monitor de
-estudio y **Vintage** un televisor de madera. El marco respeta las
-proporciones del juego.
-Los rótulos son opcionales y se mantienen en la vista compacta y en diferido.
-El estilo no cambia la resolución de captura ni la imagen en LFS.
+La imagen aparece dentro de un monitor plano, que desaparece a pantalla
+completa. El marco respeta las proporciones del juego. Los rótulos que
+actives en **Capas** se mantienen en la vista compacta y en diferido.
 
 *Sesión en directo en modo Espectador.* Con el selector de ventanas
 y un navegador compatible en el PC de LFS, puedes revisar hasta tres

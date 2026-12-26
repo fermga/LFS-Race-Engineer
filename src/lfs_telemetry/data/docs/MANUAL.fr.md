@@ -1936,12 +1936,12 @@ l’ordinateur, le navigateur, l’encodeur et le réseau peuvent limiter le
 flux. La résolution ou la fréquence d’images peut être inférieure à la
 cible même si la fenêtre du jeu est en Full HD.
 
-En mode **Ingénieur de course**, le lecteur est disponible dans toutes
-les vues. Ouvrez **Ingénieur** pour voir l’image en direct en grand à côté du
+En mode **Ingénieur de course**, le lecteur est disponible dans toutes les
+vues. Ouvrez **Ingénieur** pour voir l’image en direct en grand à côté du
 [panneau du pilote](#123-panneau-du-pilote-observé). Vous voyez la fenêtre
-LFS du pilote sans calque ajouté, sans filtre et sans commande de caméra.
-Choisir un pilote pour une fiche ou pour la carte ne change pas l’image.
-Vous pouvez passer directement en **Plein écran** depuis chaque vue.
+LFS du pilote sans calque ajouté ni commande de caméra. Choisir un pilote
+pour une fiche ou pour la carte ne change pas l’image. Vous pouvez passer
+directement en **Plein écran** depuis chaque vue.
 
 En mode **Spectateur**, lancez et regardez la vidéo dans **Vue d’ensemble**.
 Cliquez sur **Agrandir** dans le lecteur compact pour ouvrir **Moniteur**
@@ -2009,16 +2009,9 @@ cocher **Masquer les commandes flottantes** dans Studio après avoir
 accordé le contrôle. La révocation de l’accès rétablit la visibilité
 précédente du panneau.
 
-Dans **Moniteur** → **Calques** → **Style**, choisissez **Moderne** (par
-défaut), **Vintage** ou **Années 1990**. Les deux styles rétro modifient
-l’habillage graphique et permettent de désactiver séparément **Teinte vidéo**
-et **Écran d’époque**. L’image apparaît toujours dans un moniteur.
-**Moderne** utilise un écran plat qui disparaît en plein écran. Avec
-**Écran d’époque**, **Années 1990** affiche un moniteur de studio et
-**Vintage** un téléviseur en bois. Le cadre préserve les proportions du jeu. Les
-éléments graphiques facultatifs restent visibles en vue compacte et en
-lecture différée. Les styles ne modifient ni la résolution de la capture
-ni l’image dans LFS.
+L’image apparaît dans un moniteur plat, qui disparaît en plein écran. Le
+cadre préserve les proportions du jeu. Les éléments graphiques activés dans
+**Calques** restent visibles en vue compacte et en lecture différée.
 
 *Session en direct en mode Spectateur.* Sur le PC de LFS, utilisez le
 sélecteur de fenêtre d’un navigateur compatible pour revoir jusqu’à trois

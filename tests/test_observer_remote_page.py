@@ -117,7 +117,6 @@ draw = renderLog = ()=>{};
 last = {live:true,rows:[],flags:{yellow:[]},session:{track:"BL1",epoch:2,mode:"race",replay:true}};
 lastSeen = Date.now();
 $("bc-on-air-toggle").checked = true;
-$("bc-style").value = "vintage";
 T.bc_remote_ended = "Ended";
 assert.equal(cameraAccess(),null);
 assert.equal(operatorCalls,0);
@@ -175,7 +174,6 @@ assert.ok(!remoteEnded && !$("bc-start").disabled && last.session.waiting_driver
 await $("bc-start").handlers.click(); connected();
 assert.equal(joins,2);
 assert.ok($("bc-layers").hidden && $("bc-graphics").hidden && $("bc-share").hidden);
-assert.equal($("bc-frame").dataset.look,"modern");
 assert.ok($("bc-cam").hidden && $("bc-transport").hidden);
 assert.ok(v.active && v.muted && !$("bc-sound").hidden);
 $("bc-sound").onclick(); assert.ok(!v.muted);
@@ -203,7 +201,6 @@ await $("bc-start").handlers.click(); connected();
 broadcast.access({director:{target:1}},()=>assert.fail("Unexpected camera request"));
 assert.ok($("bc-cam").hidden && $("bc-transport").hidden && !remoteCameraGrant);
 assert.ok(!$("bc-layers").hidden && !$("bc-graphics").hidden);
-assert.equal($("bc-frame").dataset.look,"vintage");
 assert.equal($("bc-on-air-name").innerHTML,"Car 2");
 let calls = 0;
 globalThis.fetch = async (url,opts)=>{

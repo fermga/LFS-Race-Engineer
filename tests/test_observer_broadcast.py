@@ -92,7 +92,7 @@ for (const [width,height] of [[400,840],[400,620],[896,390],[1920,1040]]) {
 """)
 
 
-def test_every_broadcast_style_frames_the_picture_as_a_monitor():
+def test_every_picture_sits_in_the_frame_of_a_monitor():
     from lfs_telemetry.app.observer_broadcast import BROADCAST_PANEL
     from lfs_telemetry.app.observer_broadcast import BROADCAST_STYLE as style
 
@@ -106,30 +106,18 @@ def test_every_broadcast_style_frames_the_picture_as_a_monitor():
     assert "inset:calc(var(--rim) + 3px) calc(var(--rim) + 3px) calc(var(--chin) + 6px); }" in style
     assert (
         "#bc-case::before { inset:calc(-1 * var(--rim)) calc(-1 * var(--rim)) "
-        "calc(-1 * var(--chin)); }"
+        "calc(-1 * var(--chin));"
     ) in style
-    # Modern, 1990s and vintage each have a case and something on its lower edge.
-    for screen in ("flat", "nineties", "vintage"):
-        assert f"[data-screen={screen}] #bc-case::before {{ border-radius:" in style, screen
-        assert f"[data-screen={screen}] #bc-case::after {{ left:" in style, screen
-    # Nothing is drawn over the picture of the modern monitor.
-    assert "[data-screen=flat] #bc-frame::after" not in style
-    # LFS draws up to the last pixel of the lower corners: the glass is round at the top only.
-    radii = re.findall(r"\[data-screen=\w+\] #bc-frame \{ border-radius:([^;]+);", style)
-    assert len(radii) == 2 and all(" 0 0 / " in radius for radius in radii)
-    # In full screen the modern monitor is the one on the desk. The period ones stay.
-    assert (
-        "main[data-fullscreen] #bc-fit[data-screen=flat] { --rim:0px; --chin:0px; inset:0; }"
-        in style
-    )
-    assert "main[data-fullscreen] [data-screen=flat] #bc-case { display:none; }" in style
-    assert "main[data-fullscreen] #bc-fit[data-screen=nineties]" not in style
-    # The small player keeps a thin case and drops the controls of the period monitors.
+    assert "#bc-case::after { left:50%; bottom:calc(-.5 * var(--chin) - 2px);" in style
+    # LFS draws up to the last pixel: nothing covers the picture nor cuts its
+    # corners, and the video keeps its own colours.
+    assert "#bc-frame::" not in style
+    for rule in re.findall(r"#bc-frame(?: video)? \{[^}]*\}", style):
+        assert "radius" not in rule and "filter" not in rule, rule
+    # The small player keeps a thin case. In full screen the monitor is the one on the desk.
     assert "main.bc-mini:not([data-fullscreen]) #bc-fit { --rim:4px; --chin:8px; }" in style
-    assert (
-        "main.bc-mini:not([data-fullscreen]) :is([data-screen=nineties],[data-screen=vintage]) "
-        "#bc-case::after {"
-    ) in style
+    assert "main[data-fullscreen] #bc-fit { --rim:0px; --chin:0px; inset:0; }" in style
+    assert "main[data-fullscreen] #bc-case { display:none; }" in style
 
 
 def test_history_uses_the_previous_frame_and_forgets_stale_samples_and_old_sessions():
@@ -343,24 +331,6 @@ assert.equal($("bc-sound").disabled,false);
 Object.assign(v,{audio:false,muted:true});
 broadcast.refresh();
 assert.equal($("bc-sound-label").textContent,"bc_no_audio");
-assert.equal($("bc-frame").dataset.look,"modern");
-assert.equal($("bc-fit").dataset.screen,"flat");
-assert.ok($("bc-monitor-option").hidden && $("bc-tint-option").hidden);
-$("bc-style").value="vintage";
-$("bc-monitor").checked=$("bc-tint").checked=true;
-$("bc-style").onchange();
-assert.equal($("bc-fit").dataset.screen,"vintage");
-assert.equal($("bc-frame").dataset.tint,"on");
-$("bc-tint").checked=false;
-$("bc-tint").onchange();
-assert.equal($("bc-frame").dataset.tint,"off");
-assert.equal($("bc-fit").dataset.screen,"vintage");
-$("bc-style").value="nineties";
-$("bc-monitor").checked=false;
-$("bc-monitor").onchange();
-assert.equal($("bc-fit").dataset.screen,"flat");
-assert.equal($("bc-frame").dataset.look,"nineties");
-assert.equal($("bc-frame").dataset.tint,"off");
 fitted=0;
 for(const view of ["overview","map"]){
   setView(view);
@@ -485,7 +455,7 @@ assert.equal(joins,0);
 """)
 
 
-def test_escape_closes_layers_without_stealing_it_from_the_style_selector():
+def test_escape_closes_layers_without_stealing_it_from_an_open_list():
     _guest(r"""
 LFS_REMOTE.engineer=false;
 const events={}, layers=$("bc-layers");
@@ -784,8 +754,6 @@ renderLog=()=>{}; draw=()=>{};
 fitBroadcastWindow=()=>()=>{};
 $("bc-record-toggle").checked=true;
 $("bc-event-toggle").checked=true;
-$("bc-style").value="vintage";
-$("bc-tint").checked=$("bc-monitor").checked=true;
 $("bc-audio").checked=false;
 broadcast=setupBroadcast();
 broadcast.sample(last);broadcast.refresh();
@@ -801,10 +769,6 @@ assert.ok($("bc-layers").hidden && $("bc-graphics").hidden);
 assert.ok($("bc-on-air").hidden && !$("bc-on-air-name").innerHTML);
 assert.ok($("bc-enlarge").hidden && !$("bc-fullscreen").hidden);
 assert.ok(!$("bc-event-strap").innerHTML);
-$("bc-style").onchange();
-assert.equal($("bc-frame").dataset.look,"modern");
-assert.equal($("bc-frame").dataset.tint,"off");
-assert.equal($("bc-fit").dataset.screen,"flat");
 last.session.epoch++;
 broadcast.sample(last);
 workspace.dataset.view="driver";broadcast.viewChanged();

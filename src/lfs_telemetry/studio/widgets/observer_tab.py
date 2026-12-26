@@ -165,12 +165,6 @@ def page_strings() -> dict[str, str]:
         "timing_all": tr("Show all timing columns"),
         "timing_auto": tr("Fit timing columns to the panel"),
         "observer_fullscreen_error": tr("The browser could not switch full screen mode."),
-        "bc_style": tr("Style"),
-        "bc_tint": tr("Video tint"),
-        "bc_monitor": tr("Period monitor"),
-        "bc_modern": tr("Modern"),
-        "bc_vintage": tr("Vintage"),
-        "bc_nineties": tr("1990s"),
         "bc_highlights": tr("Key events"),
         "bc_driver_view": tr("Driver view"),
         "bc_driver_intro": tr(

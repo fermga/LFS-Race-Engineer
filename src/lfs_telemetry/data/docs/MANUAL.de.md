@@ -1892,10 +1892,10 @@ Auflösungen und Bildraten möglich.
 
 Im Modus **Renningenieur** findest du den Player in jeder Ansicht. Öffne
 **Ingenieur** für ein großes Livebild neben dem
-[Fahrerbereich](#123-bereich-des-beobachteten-fahrers).
-Du siehst das LFS-Fenster des Fahrers ohne zusätzliche Ebenen, Filter oder
-Kamerasteuerung. Die Fahrerauswahl für eine Karteikarte oder die Streckenkarte
-lässt das Bild unverändert. **Vollbild** ist direkt in jeder Ansicht verfügbar.
+[Fahrerbereich](#123-bereich-des-beobachteten-fahrers). Du siehst das
+LFS-Fenster des Fahrers ohne zusätzliche Ebenen oder Kamerasteuerung. Die
+Fahrerauswahl für eine Karteikarte oder die Streckenkarte lässt das Bild
+unverändert. **Vollbild** ist direkt in jeder Ansicht verfügbar.
 
 Als **Zuschauer** startest und verfolgst du das Video in der **Übersicht**.
 **Vergrößern** im kompakten Player öffnet **Monitor** mit den für dich
@@ -1958,16 +1958,10 @@ Hast du das schwebende Kamerafenster geöffnet, kannst du nach der
 Steuerungsfreigabe in Studio **Schwebende Steuerung ausblenden** aktivieren.
 Ein Widerruf stellt die vorherige Sichtbarkeit wieder her.
 
-Wähle unter **Monitor → Ebenen → Stil** zwischen **Modern** (Standard),
-**Vintage** und **1990er**. Beide Retrostile ändern die Grafik. **Farbtönung**
-und **Zeittypischer Monitor** lassen sich einzeln abschalten. Das Bild
-erscheint immer in einem Monitor. **Modern** zeigt einen Flachbildschirm,
-der im Vollbild verschwindet. Mit **Zeittypischer Monitor** zeigt
-**1990er** einen Studiomonitor und **Vintage** einen Fernseher im
-Holzgehäuse. Der Rahmen
-bewahrt das Seitenverhältnis. Die optionalen Grafiken bleiben in der
-kompakten Ansicht und bei zeitversetzter Wiedergabe sichtbar. Die Stile
-lassen Aufnahmeauflösung und LFS-Bild unverändert.
+Das Bild erscheint in einem flachen Monitor, der im Vollbild verschwindet.
+Der Rahmen bewahrt das Seitenverhältnis des Spiels. Unter **Ebenen**
+aktivierte Grafiken bleiben in der kompakten Ansicht und bei zeitversetzter
+Wiedergabe sichtbar.
 
 *Live-Sitzung als Zuschauer.* Mit der Fensterauswahl eines unterstützten
 Browsers am LFS-PC kannst du bis zu drei Minuten Video im Arbeitsspeicher

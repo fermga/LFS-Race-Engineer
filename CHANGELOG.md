@@ -106,11 +106,10 @@ versioning; dates are UTC.
   top opens the same controls as a panel over the page in use. Drag it by
   its title and it returns where you left it. On a phone it opens along the
   lower edge. **Monitor** still docks the panel with its own button.
-- The Observer **Monitor** now frames its picture as a monitor. **Modern**
-  shows a flat screen, which disappears in full screen. The two period
-  monitors are redrawn: a studio monitor for **1990s** and a wooden
-  television for **Vintage**. The frames keep the game's aspect ratio and
-  never cover the picture.
+- The Observer **Monitor** now frames its picture as a flat monitor, which
+  disappears in full screen. The frame keeps the game's aspect ratio and never
+  covers the picture. The **Vintage** and **1990s** styles are gone, with their
+  graphics, video tint and period monitor.
 - Zoom the overlay **Track map** from the layer itself. Click its magnifier
   over LFS and turn the wheel or use − and +. The closer map follows the
   observed car and Studio remembers the zoom. Until the magnifier is on,

@@ -1865,9 +1865,9 @@ possono essere inferiori anche con il gioco in Full HD.
 In **Ingegnere di pista** il lettore è disponibile in tutte le viste. Apri
 **Ingegnere** per vedere un’immagine grande in diretta accanto al
 [pannello del pilota](#123-pannello-del-pilota-osservato). Vedi la finestra di
-LFS del pilota senza livelli aggiuntivi, filtri o comandi della telecamera.
-Scegliere un pilota per una scheda o la mappa non cambia l’immagine. Puoi
-attivare **Schermo intero** direttamente da ogni vista.
+LFS del pilota senza livelli aggiuntivi o comandi della telecamera. Scegliere
+un pilota per una scheda o la mappa non cambia l’immagine. Puoi attivare
+**Schermo intero** direttamente da ogni vista.
 
 In **Spettatore** avvia e guarda il video in **Generale**. Fai clic su
 **Ingrandisci** nel lettore compatto per aprire **Monitor** con i livelli e i
@@ -1931,16 +1931,9 @@ Se hai aperto anche il pannello mobile della telecamera, puoi spuntare
 **Nascondi comandi mobili** in Studio dopo aver concesso il controllo. Revocare
 l’accesso ripristina la visibilità precedente del pannello.
 
-In **Monitor** → **Livelli** → **Stile** scegli **Moderno** (predefinito),
-**Vintage** o **Anni ’90**. Entrambi gli stili rétro cambiano la grafica e
-permettono di disattivare **Tonalità video** e **Monitor d’epoca**
-separatamente. L’immagine appare sempre dentro un monitor. **Moderno** usa
-uno schermo piatto che scompare a schermo intero. Con **Monitor d’epoca**
-attivo, **Anni ’90** mostra un monitor da studio e **Vintage** un televisore
-in legno. La cornice conserva le proporzioni dell’immagine di gioco. La
-grafica facoltativa resta visibile nella vista compatta e durante la
-riproduzione in differita. Gli stili non modificano la risoluzione di
-acquisizione né l’immagine in LFS.
+L’immagine appare dentro un monitor piatto, che scompare a schermo intero. La
+cornice conserva le proporzioni del gioco. La grafica attivata in **Livelli**
+resta visibile nella vista compatta e durante la riproduzione in differita.
 
 *Sessione in diretta da spettatore.* Con il selettore di finestre di un browser
 compatibile sul PC di LFS puoi rivedere fino a tre minuti di video conservati in

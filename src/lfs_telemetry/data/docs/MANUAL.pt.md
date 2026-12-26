@@ -1854,10 +1854,10 @@ consoante a janela de origem, o equipamento, o navegador, o codificador e a rede
 
 Em **Engenheiro de pista**, o leitor está disponível em todas as vistas. Abra
 **Engenheiro** para ver a imagem em direto ampliada junto da telemetria do
-[painel do piloto](#123-painel-do-piloto-observado). Vê a mesma janela
-do LFS que o piloto, sem camadas, filtros ou controlos de câmara. A seleção de
-pilotos nas fichas ou no mapa não altera essa imagem. Pode passar diretamente
-para **Ecrã inteiro** em qualquer vista.
+[painel do piloto](#123-painel-do-piloto-observado). Vê a mesma janela do LFS
+que o piloto, sem camadas nem controlos de câmara. A seleção de pilotos nas
+fichas ou no mapa não altera essa imagem. Pode passar diretamente para
+**Ecrã inteiro** em qualquer vista.
 
 Em **Espectador**, inicie e veja o vídeo em **Geral**. Clique em **Ampliar** no
 leitor compacto para abrir **Monitor** com as camadas e os controlos de
@@ -1917,15 +1917,9 @@ Se também abriu o painel flutuante, pode marcar **Ocultar controlos flutuantes*
 no Studio depois de autorizar o controlo. Quando retirar a autorização, o painel
 volta ao estado de visibilidade anterior.
 
-Em **Monitor** → **Camadas** → **Estilo**, escolha **Moderno** (predefinido),
-**Vintage** ou **Anos 90**. Os dois últimos alteram os grafismos e permitem
-desativar em separado **Tonalidade do vídeo** e **Monitor de época**. A imagem
-aparece sempre dentro de um monitor. **Moderno** usa um ecrã plano que
-desaparece em ecrã inteiro. Com **Monitor de época** ativo, **Anos 90** mostra
-um monitor de estúdio e **Vintage** um televisor de madeira. A moldura
-respeita as proporções do jogo. As legendas são opcionais e mantêm-se na vista
-compacta e em diferido. O estilo não altera a resolução da captura nem a imagem
-no LFS.
+A imagem aparece dentro de um monitor plano, que desaparece em ecrã inteiro. A
+moldura respeita as proporções do jogo. As legendas que ativar em **Camadas**
+mantêm-se na vista compacta e em diferido.
 
 *Sessão em direto no modo Espectador.* Com o seletor de janelas e um navegador
 compatível no PC do LFS, pode rever até três minutos de vídeo guardados em

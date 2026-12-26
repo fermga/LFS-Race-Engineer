@@ -1894,10 +1894,10 @@ yayını sınırlayabilir. Oyun penceresi Full HD olsa bile daha düşük bir
 çözünürlük veya kare hızı mümkündür.
 
 **Yarış mühendisi** modunda oynatıcı her görünümde kullanılabilir.
-[Pilot panelinin](#123-gözlemlenen-pilot-paneli) yanında büyük bir canlı görüntü
-için **Mühendis** görünümünü açın. Pilotun LFS penceresini eklenmiş
-katmanlar, filtreler veya kamera kontrolleri olmadan görürsünüz. Bir kart
-veya harita için pilot seçmek görüntüyü değiştirmez. Her görünümden doğrudan
+[Pilot panelinin](#123-gözlemlenen-pilot-paneli) yanında büyük bir canlı
+görüntü için **Mühendis** görünümünü açın. Pilotun LFS penceresini eklenmiş
+katmanlar veya kamera kontrolleri olmadan görürsünüz. Bir kart veya harita
+için pilot seçmek görüntüyü değiştirmez. Her görünümden doğrudan
 **Tam ekran** moduna geçebilirsiniz.
 
 **Seyirci** modunda videoyu **Genel bakış** görünümünde başlatıp izleyin.
@@ -1962,16 +1962,9 @@ Yüzen kamera panelini de açtıysanız, kontrolü verdikten sonra Studio’da
 **Yüzen kontrolleri gizle** kutusunu işaretleyebilirsiniz. Erişimi iptal
 ettiğinizde panel önceki görünürlük durumuna döner.
 
-**Monitör** → **Katmanlar** → **Stil** bölümünde **Modern** (varsayılan),
-**Nostaljik** veya **1990’lar** stilini seçin. Her iki retro stil de
-grafikleri değiştirir ve **Video renk tonu** ile **Dönem monitörü**
-seçeneklerini birbirinden bağımsız olarak kapatmanıza olanak tanır. Her
-görüntü bir monitörün içinde yer alır. **Modern** stili, tam ekranda
-kaybolan düz bir ekran kullanır. **Dönem monitörü** açıkken **1990’lar**
-stili bir stüdyo monitörü, **Nostaljik** stili ise ahşap bir televizyon
-gösterir. Çerçeve, oyunun en boy oranını korur. İsteğe bağlı grafikler
-kompakt görünümde ve gecikmeli oynatma sırasında da görünür kalır. Stiller,
-yakalama çözünürlüğünü ve LFS’deki görüntüyü değiştirmez.
+Görüntü, tam ekranda kaybolan düz bir monitörün içinde yer alır. Çerçeve,
+oyunun en boy oranını korur. **Katmanlar** bölümünde açtığınız grafikler
+kompakt görünümde ve gecikmeli oynatma sırasında da görünür kalır.
 
 *Seyirci modunda canlı seans.* Tarayıcının pencere seçicisini LFS’nin
 çalıştığı bilgisayarda desteklenen bir tarayıcıyla kullanırsanız, bellekte

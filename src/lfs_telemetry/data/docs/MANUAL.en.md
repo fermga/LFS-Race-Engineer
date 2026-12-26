@@ -1776,10 +1776,10 @@ a full HD game window.
 
 In **Race engineer**, the player is available in every view. Open
 **Engineer** for a large live picture alongside the
-[driver panel](#123-observed-driver-panel).
-You see the driver's LFS window without added layers, filters or
-camera controls. Choosing a driver for a card or the map leaves the picture
-unchanged. You can enter **Full screen** directly from each view.
+[driver panel](#123-observed-driver-panel). You see the driver's LFS window
+without added layers or camera controls. Choosing a driver for a card or the
+map leaves the picture unchanged. You can enter **Full screen** directly
+from each view.
 
 In **Spectator**, start and watch the video in **Overview**. Click
 **Enlarge** in the compact player to open **Monitor** with the layers and
@@ -1839,15 +1839,9 @@ If you also opened the floating camera panel, you can tick
 **Hide floating controls** in Studio after granting control. Revoking
 access restores the previous panel visibility.
 
-In **Monitor** → **Layers** → **Style**, choose **Modern** (default),
-**Vintage** or **1990s**. Both retro styles change the graphics and let
-you turn off **Video tint** and **Period monitor** independently.
-Every picture sits in a monitor. **Modern** uses a flat screen that
-disappears in full screen. With **Period monitor** on, **1990s** shows
-a studio monitor and **Vintage** a wooden television. The frame
-preserves the game's aspect ratio. The optional graphics
-stay visible in the compact view and during delayed playback. Styles
-leave the capture resolution and the picture in LFS unchanged.
+The picture sits in a flat monitor, which disappears in full screen. Its
+frame preserves the game's aspect ratio. The graphics you turn on under
+**Layers** stay visible in the compact view and during delayed playback.
 
 *Live session in Spectator.* With the browser window picker and a
 supported browser on the LFS PC, you can review up to three
