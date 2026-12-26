@@ -890,7 +890,8 @@ recognition are in its own window: **Open Crew Chief** starts the program and
 Crew Chief reads its settings when it opens. If it is closed, **Save** leaves
 them ready for the next time. If it is open, the button reads **Save and restart
 Crew Chief**, because Studio has to close it and open it again. Avoid it in the
-middle of a race.
+middle of a race: if it restarts there, Crew Chief loses count of the laps.
+While a capture runs, the tab reminds you of it above the button.
 
 Studio changes only what you choose, in the profile Crew Chief is using. There
 is one exception. Crew Chief keeps a list of the games it offers and a new

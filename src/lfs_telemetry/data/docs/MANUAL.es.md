@@ -952,7 +952,8 @@ el programa y **Mostrar su ventana** la trae al frente.
 Crew Chief lee sus ajustes al abrirse. Si está cerrado, **Guardar** los deja
 listos para la próxima vez. Si está abierto, el botón dice **Guardar y reiniciar
 Crew Chief**, porque Studio tiene que cerrarlo y volver a abrirlo. Evítalo en
-mitad de una carrera.
+mitad de una carrera: si se reinicia ahí, Crew Chief pierde la cuenta de las
+vueltas. Con una captura en marcha, la pestaña te lo recuerda encima del botón.
 
 Studio solo cambia lo que tú eliges, en el perfil que usa Crew Chief. Hay una
 excepción. Crew Chief tiene una lista de los juegos que ofrece y una instalación

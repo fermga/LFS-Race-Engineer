@@ -1604,6 +1604,7 @@ ZH: dict[str, str] = {
     "Crew Chief is open. It gets a copy of OutSim while a capture runs.": "Crew Chief 已打开。采集期间它会收到一份 OutSim 数据。",
     "Show its window": "显示其窗口",
     "Save and restart Crew Chief": "保存并重启 Crew Chief",
+    "If it restarts in mid-race, Crew Chief loses count of the laps. You can leave it for after the race.": "如果在比赛途中重启，Crew Chief 会数错圈数。你可以等比赛结束后再保存。",
     "Get Crew Chief": "获取 Crew Chief",
     "Choose CrewChiefV4.exe": "选择 CrewChiefV4.exe",
     "Studio does not find Crew Chief on this PC. Download it or, if you already have it, choose its CrewChiefV4.exe.": "Studio 在本机找不到 Crew Chief。请获取它；如果已有，请选择其 CrewChiefV4.exe。",

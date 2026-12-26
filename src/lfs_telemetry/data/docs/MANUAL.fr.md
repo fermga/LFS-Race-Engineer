@@ -961,7 +961,9 @@ premier plan.
 Crew Chief lit ses réglages à l’ouverture. S’il est fermé, **Enregistrer** les
 prépare pour la prochaine fois. S’il est ouvert, le bouton indique **Enregistrer
 et redémarrer Crew Chief**, car Studio doit le fermer puis le rouvrir. Évitez de
-le faire en pleine course.
+le faire en pleine course : s’il redémarre à ce moment-là, Crew Chief perd le
+compte des tours. Pendant une capture, l’onglet vous le rappelle au-dessus du
+bouton.
 
 Studio ne modifie que ce que vous choisissez, dans le profil utilisé par Crew
 Chief. Il y a une exception. Crew Chief tient une liste des jeux qu’il propose

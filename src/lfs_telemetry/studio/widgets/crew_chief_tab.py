@@ -4,7 +4,8 @@ The tab is there while captures are shared with a Crew Chief on this PC. It
 shows the settings of the profile Crew Chief opens with and saves only what
 the user changed (:mod:`lfs_telemetry.app.crew_chief_profile`). Crew Chief
 reads them when it opens: saving closes an open one and opens it again, and
-the button says so before it is pressed.
+the button says so before it is pressed. With a capture running, the line
+above the button tells what that costs in a race.
 
 Volume, voices, buttons and speech recognition stay in the window of Crew
 Chief, which the button at the top opens or brings to the front.
@@ -47,6 +48,8 @@ _LOOK_MS = 2000
 _AT_WORK_MS = 250
 #: Below this width the two columns of cards become one.
 _TWO_COLUMNS = 700
+#: The cards and what is below them grow no wider than this.
+_WIDEST = 1084
 
 _START = (
     ("run_immediately", tr_noop("Start talking at once")),
@@ -97,6 +100,13 @@ def _caption(text: str = "") -> QLabel:
     return label
 
 
+def _style_strip(label: QLabel, colour: str) -> None:
+    theme.set_style(
+        label,
+        f"background: @strip; color: @ink; border-left: 3px solid {colour}; padding: 7px 10px;",
+    )
+
+
 def _card(title: str) -> tuple[QFrame, QVBoxLayout]:
     card = QFrame()
     card.setObjectName("crewChiefCard")
@@ -135,7 +145,7 @@ class CrewChiefTab(QWidget):
         self._window = 0
 
         page = QWidget()
-        page.setMaximumWidth(1084)
+        page.setMaximumWidth(_WIDEST)
         body = QVBoxLayout(page)
         body.setSpacing(10)
         header = QHBoxLayout()
@@ -210,16 +220,34 @@ class CrewChiefTab(QWidget):
         self._save.clicked.connect(self._save_changes)
         for button in (self._discard, self._save):
             button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._warning = QLabel(
+            tr(
+                "If it restarts in mid-race, Crew Chief loses count of the laps. "
+                "You can leave it for after the race."
+            )
+        )
+        self._warning.setWordWrap(True)
+        self._warning.setTextFormat(Qt.TextFormat.PlainText)
+        _style_strip(self._warning, LED_WAITING_COLOR)
+        self._warning.hide()
         footer = self._footer = QWidget()
-        row = QHBoxLayout(footer)
-        row.setContentsMargins(9, 0, 9, 6)
+        footer.setMaximumWidth(_WIDEST)
+        rows = QVBoxLayout(footer)
+        rows.setContentsMargins(9, 0, 9, 6)
+        rows.addWidget(self._warning)
+        row = QHBoxLayout()
         row.addWidget(self._message, 1)
         row.addWidget(self._discard)
         row.addWidget(self._save)
+        rows.addLayout(row)
+        below = QHBoxLayout()
+        below.addStretch()
+        below.addWidget(footer, 1)
+        below.addStretch()
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addWidget(scroll, 1)
-        outer.addWidget(footer)
+        outer.addLayout(below)
 
         self._timer = QTimer(self)
         self._timer.setInterval(_LOOK_MS)
@@ -431,11 +459,7 @@ class CrewChiefTab(QWidget):
             text = tr("Crew Chief is open. It gets a copy of OutSim while a capture runs.")
         if self._state.text() != text:
             self._state.setText(text)
-            theme.set_style(
-                self._state,
-                f"background: @strip; color: @ink; border-left: 3px solid {colour};"
-                "padding: 7px 10px;",
-            )
+            _style_strip(self._state, colour)
         self._settings.setVisible(bool(self._saved))
         self._footer.setVisible(bool(self._saved) or bool(self._message.text()))
         self._show_actions()
@@ -448,6 +472,9 @@ class CrewChiefTab(QWidget):
         self._save.setText(tr("Save and restart Crew Chief") if self._open else tr("Save"))
         self._save.setEnabled(free and changed)
         self._discard.setEnabled(free and changed)
+        warn = free and changed and self._open and self._runner.running
+        self._warning.setVisible(warn)
+        self._save.setAccessibleDescription(self._warning.text() if warn else "")
         self._settings.setEnabled(free or not self._saving)
 
     # ------------------------------------------------------------------

@@ -1186,6 +1186,7 @@ TR: dict[str, str] = {
     "Crew Chief is open. It gets a copy of OutSim while a capture runs.": "Crew Chief açık. Kayıt sürerken OutSim verisinin bir kopyasını alır.",
     "Show its window": "Penceresini göster",
     "Save and restart Crew Chief": "Kaydet ve Crew Chief’i yeniden başlat",
+    "If it restarts in mid-race, Crew Chief loses count of the laps. You can leave it for after the race.": "Yarışın ortasında yeniden başlarsa Crew Chief tur sayısını şaşırır. Bunu yarış sonrasına bırakabilirsiniz.",
     "Get Crew Chief": "Crew Chief’i indir",
     "Choose CrewChiefV4.exe": "CrewChiefV4.exe dosyasını seç",
     "Studio does not find Crew Chief on this PC. Download it or, if you already have it, choose its CrewChiefV4.exe.": "Studio bu bilgisayarda Crew Chief’i bulamıyor. İndirin ya da zaten varsa CrewChiefV4.exe dosyasını seçin.",

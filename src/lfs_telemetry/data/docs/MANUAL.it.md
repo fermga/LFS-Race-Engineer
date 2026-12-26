@@ -934,7 +934,8 @@ vocale sono nella sua finestra: **Apri Crew Chief** avvia il programma e
 Crew Chief legge le impostazioni quando si apre. Se è chiuso, **Salva** le
 lascia pronte per la volta successiva. Se è aperto, il pulsante diventa **Salva
 e riavvia Crew Chief**, perché Studio deve chiuderlo e riaprirlo. Evita di farlo
-nel mezzo di una gara.
+nel mezzo di una gara: se si riavvia in quel momento, Crew Chief perde il conto
+dei giri. Durante una registrazione la scheda te lo ricorda sopra il pulsante.
 
 Studio cambia solo ciò che scegli, nel profilo usato da Crew Chief. C’è
 un’eccezione. Crew Chief tiene un elenco dei giochi che propone e una nuova

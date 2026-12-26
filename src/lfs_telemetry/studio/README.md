@@ -194,11 +194,12 @@ The Crew Chief tab shows the settings of the profile Crew Chief opens with.
 only ones Studio may change. Crew Chief can write its profile while it is
 open, so saving runs in the helper process: it asks an open Crew Chief to
 close, changes the lines that differ, reads the result back before replacing
-the file and opens Crew Chief again. The file as it was goes to `crew-chief`
-in the data folder, five copies per profile. Starting Crew Chief also adds
-LFS to its `limit_available_games`, which leaves LFS out in a new
-installation. Volume, voices and buttons are in another file and stay in the
-window of Crew Chief.
+the file and opens Crew Chief again. A Crew Chief that starts in mid-race
+loses count of the laps, so the tab says so above the button while a capture
+runs. The file as it was goes to `crew-chief` in the data folder, five copies
+per profile. Starting Crew Chief also adds LFS to its
+`limit_available_games`, which leaves LFS out in a new installation. Volume,
+voices and buttons are in another file and stay in the window of Crew Chief.
 
 `MainWindow.closeEvent` is the one place that shuts things down, in
 order: ask about unsaved view changes, save the layout, stop a
