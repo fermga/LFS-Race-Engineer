@@ -102,7 +102,6 @@ lfs_telemetry = [
     "data/**/*.md",
     "data/branding/*.png",
     "data/branding/startup.wav",
-    "data/branding/click.wav",
     "data/fonts/*.ttf",
     "data/fonts/OFL.txt",
 ]

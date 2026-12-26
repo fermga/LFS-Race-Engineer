@@ -221,7 +221,6 @@ TR: dict[str, str] = {
     "Dark mode": "Koyu mod",
     "Light mode": "Açık mod",
     "Startup sound": "Başlangıç sesi",
-    "Button clicks": "Düğme tıklama sesi",
     "Custom image": "Özel görüntü",
     "No image": "Görüntü yok",
     "Choose image…": "Görüntü seç…",

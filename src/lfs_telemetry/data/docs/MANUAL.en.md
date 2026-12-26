@@ -2452,11 +2452,6 @@ to restore the default logo.
 On Windows, Studio plays a short sound at startup. To turn it off,
 clear **Personalization → Startup sound**.
 
-On Windows, turn on **Personalization → Button clicks** to hear a click
-when you press a button or choose a menu item in Studio. Observer has
-its own **Button clicks** switch in the header next to **Full screen**.
-Both options are off by default. Each browser remembers its own setting.
-
 ### 14.4. Configure LFS…
 
 Select **Configure LFS…** next to **Personalization** to check the InSim

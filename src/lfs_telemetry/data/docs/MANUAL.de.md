@@ -2616,12 +2616,6 @@ das ursprüngliche Logo wieder her.
 Unter Windows spielt Studio beim Start einen kurzen Ton ab.
 Du kannst ihn unter **Personalisierung → Startton** ausschalten.
 
-Unter Windows kannst du mit **Personalisierung → Klickton** einen Ton beim
-Anklicken von Schaltflächen und Menüeinträgen in Studio einschalten. Der
-Beobachter hat einen eigenen Schalter **Klickton** in der Kopfzeile neben
-**Vollbild**. Beide Optionen sind zunächst aus. Jeder Browser speichert
-seine Einstellung separat.
-
 ### 14.4. LFS konfigurieren…
 
 Mit **LFS konfigurieren…** neben **Personalisierung** prüfst du die

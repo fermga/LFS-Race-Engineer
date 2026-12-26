@@ -343,7 +343,6 @@ DE: dict[str, str] = {
     "Dark mode": "Dunkel",
     "Light mode": "Hell",
     "Startup sound": "Startton",
-    "Button clicks": "Klickton",
     "Custom image": "Eigenes Bild",
     "No image": "Kein Bild",
     "Choose image…": "Bild auswählen…",

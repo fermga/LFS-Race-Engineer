@@ -664,7 +664,6 @@ _ES: dict[str, str] = {
     "Dark mode": "Oscuro",
     "Light mode": "Claro",
     "Startup sound": "Sonido de inicio",
-    "Button clicks": "Clic en botones",
     "Custom image": "Imagen personalizada",
     "No image": "Sin imagen",
     "Choose image…": "Elegir imagen…",
