@@ -1009,7 +1009,7 @@ ricorda i livelli selezionati, la loro posizione, le dimensioni e l’opacità.
 | **Barra delta** | Confronta il tuo tempo in questo punto della pista con quello del tuo miglior giro della registrazione. Il verde a sinistra indica un vantaggio (`−0.024 s`, 24 millisecondi). Il rosso a destra indica un ritardo (`+0.054 s`, 54 millisecondi). |
 | **Delta velocità** | Confronta la velocità nello stesso punto. Qui un guadagno corrisponde a una velocità maggiore e appare in verde a destra. Una velocità inferiore allunga la barra verso sinistra in rosso. La scala è ±20 km/h. |
 | **Info sessione** | Tipo di sessione, posizione, giro del pilota, tempi del giro attuale, dell’ultimo e del migliore, delta, distacchi e classifica. In una gara a giri `9/20` indica che il pilota è al nono giro di venti. L’unico avviso nella vista compatta è la tua [penalità attiva](#122-seguire-la-sessione), in arancione fra i due distacchi. La classifica estesa mostra le penalità attive di ciascun pilota e indica i ritiri con una croce grigia. |
-| **Distacco davanti**, **Distacco dietro** | Posizione del rivale, distanza e distacco stimato in secondi. Hanno la precedenza i vicini in classifica. Se uno manca, il livello può usare la vicinanza fisica. |
+| **Distacco davanti**, **Distacco dietro** | Posizione del rivale, distanza e distacco in secondi. Hanno la precedenza i vicini in classifica. Se uno manca, il livello può usare la vicinanza fisica. |
 
 Per le barre del delta serve un giro completo fra due passaggi sul traguardo
 nella registrazione. La partenza da fermo non vale per questo riferimento. Un
@@ -1023,8 +1023,14 @@ Cerca la tua riga azzurra in classifica. In gara confronta il giro in corso, il
 tempo dell’ultimo giro, il distacco dal leader, l’intervallo dall’auto davanti e
 le soste. In prova e in qualifica si confrontano i migliori giri. I
 [colori di posizioni e giri](#122-seguire-la-sessione) coincidono con quelli
-dell’Osservatore. I livelli dei distacchi stimano i secondi da distanza e
-velocità. A velocità molto basse potresti vedere solo la distanza.
+dell’Osservatore. I secondi nei livelli dei distacchi e nella classifica di gara
+indicano da quanto tempo l’auto davanti è passata nel punto in cui si trova ora
+quella dietro. Un distacco costante si legge quindi allo stesso modo in
+rettilineo e in una curva lenta. Se l’auto davanti si ferma, i secondi calano man
+mano che l’altra si avvicina. Dopo una partenza da fermo, alla connessione e dopo
+un salto in un replay compaiono quando l’auto dietro arriva dove si trovava in
+quel momento quella davanti. Fino ad allora i livelli dei distacchi mostrano solo
+la distanza.
 
 **Auto**
 
@@ -2010,17 +2016,18 @@ private dell’ingegnere remoto spariscono. Durante un cambio pilota il
 cronometraggio pubblico resta disponibile.
 
 Il browser cerca aggiornamenti ogni 100 ms (10 Hz). Ordine di gara, cambi di
-posizione, velocità, marcia, comandi del pilota, cronometro del giro,
-temperature delle gomme, bandiere e avvisi restano in diretta. La mappa conserva
-in memoria lo sfondo fisso e interpola le posizioni fino a 30 FPS anche con
-aggiornamenti irregolari, senza ulteriori richieste a Studio.
+posizione, distacchi in gara (al decimo di secondo), velocità, marcia, comandi
+del pilota, cronometro del giro, temperature delle gomme, bandiere e avvisi
+restano in diretta. La mappa conserva in memoria lo sfondo fisso e interpola le
+posizioni fino a 30 FPS anche con aggiornamenti irregolari, senza ulteriori
+richieste a Studio.
 
-Distacchi, tendenze, strategia carburante e differenze di tempo e velocità del
-pilota osservato rispetto al suo miglior giro compaiono appena disponibili.
-Restano poi invariati fino al passaggio dell’auto al successivo intermedio o sul
-traguardo. Sui circuiti senza intermedi si aggiornano una volta per giro. Un
-cambio di rivale o di stato, un passaggio ai box o un rifornimento aggiorna
-subito le misure interessate.
+Tendenze, strategia carburante e differenze di tempo e velocità del pilota
+osservato rispetto al suo miglior giro compaiono appena disponibili. Restano poi
+invariate fino al passaggio dell’auto al successivo intermedio o sul traguardo.
+Sui circuiti senza intermedi si aggiornano una volta per giro. Un cambio di
+rivale o di stato, un passaggio ai box o un rifornimento aggiorna subito le
+misure interessate.
 
 Nella scheda, **Posizione** mostra il piazzamento del pilota osservato e, in
 gara, il distacco dal leader. **Giro** distingue il giro del pilota da quello
@@ -2091,10 +2098,10 @@ circuito e le **Azioni**, poi torna a **Generale** per la classifica.
   all’ultimo intermedio con lo stesso punto del miglior giro completo del
   pilota. Verde indica vantaggio e rosso ritardo. Se manca un intermedio
   confrontabile o i tempi coincidono, la linea non compare.
-- Nella classifica di gara dell’Osservatore il distacco dal leader o
-  l’intervallo dall’auto davanti diventa verde quando si riduce e rosso quando
-  aumenta. Servono due rilevamenti ufficiali consecutivi con lo stesso
-  avversario.
+- Nella classifica di gara dell’Osservatore il colore del distacco dal leader o
+  dell’intervallo dall’auto davanti confronta gli ultimi due rilevamenti
+  ufficiali. Il verde indica che si è ridotto e il rosso che è aumentato.
+  L’avversario deve essere lo stesso in entrambi i rilevamenti.
 - In classifica una freccia verde indica un guadagno di posizione e una rossa
   una perdita. Rimangono visibili per circa 12 s. In gara un numero con segno
   accanto alla posizione indica il saldo dalla partenza. Ad esempio P5 con `+3`

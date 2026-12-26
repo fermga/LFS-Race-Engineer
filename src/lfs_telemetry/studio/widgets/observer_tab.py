@@ -451,7 +451,7 @@ def _race_gap(row: dict[str, Any]) -> str:
     elif row["gap_s"] is not None:
         gap = f"{row['gap_s']:+.1f} s"
     elif row["gap_ms"] is not None:
-        gap = f"{format_signed_delta_s(row['gap_ms'] / 1000)} s"
+        gap = f"{row['gap_ms'] / 1000:+.1f} s"
     else:
         return ""
     return tr("To leader {gap}").format(gap=gap)

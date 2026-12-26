@@ -72,7 +72,7 @@ print(round(float(longitudinal), 3), round(float(lateral), 3))  # 5.0 0.0
 | `lap_cache` | the size-limited cache of enriched laps on disk |
 | `observables`, `car_calibration`, `car_info_bin`, `calibrate` | car data from the built-in table, local copies of `CAR_info.bin`, the user's `cars.json` and calibration |
 | `raf` | importing a lap from an LFS Replay Analyser File |
-| `lap_summary`, `predict`, `fuel_tracker`, `node_delta`, `traffic`, `live_publisher` | what the live overlay is computed from: lap records, predicted lap, fuel range, delta to the best lap, gaps, the JSON snapshot |
+| `lap_summary`, `predict`, `fuel_tracker`, `node_delta`, `traffic`, `live_gaps`, `live_publisher` | what the live overlay is computed from: lap records, predicted lap, fuel range, delta to the best lap, the neighbours, the gaps in seconds, the JSON snapshot |
 | `map_markers` | shared car colours for the overlay and Observer maps |
 | `map_pits` | independent open pit paths matched to the active layout and its finish node |
 | `map_style` | road, timing and label colours plus the default aerial picture opacity shared by Analysis and Observer |
@@ -83,7 +83,7 @@ print(round(float(longitudinal), 3), round(float(lateral), 3))  # 5.0 0.0
 | `observer_battles` | ranks sustained battles for the spectator camera and tracks each chasing driver's gap at shared timing points |
 | `observer_events` | records confirmed public changes in the [Observer session log](#observer-session-log) |
 | `observer_stop` | checks the local driver's completed stop and saves available estimates of range at pit exit and finish margin |
-| `observer_timing` | holds Observer gaps, trends, fuel strategy and personal deltas between timing points. Each pair of drivers uses its latest shared crossing for the race gap |
+| `observer_timing` | steadies the live race gaps of Observer to a tenth of a second and holds trends, fuel strategy and personal deltas between timing points. Whether a gap grows or shrinks comes from the timing points that both drivers have crossed, and so does the gap when there is no live one |
 | `timing_marks` | identifies the session record or pole and compares the last lap and current splits with each driver's best complete lap for Observer and the session overlay |
 | `tyre_state` | what each tyre is doing (gripping, locked, spinning, sliding sideways) and the grip it has in hand: one definition for the overlay's grip panel, the engineer's view and the channels of Studio |
 | `display` | how each channel is shown: the unit a driver reads (km/h, degrees, %, kN) and the rule of its axis (fixed range, centred on zero, from zero, one scale for the four wheels) |
@@ -542,7 +542,7 @@ picture comes from LFS.
 | `view_car_id` | The verified local driver's car from the `CName` field of `IS_NPL`, either a stock code (e.g. `XFG`) or a six-digit hexadecimal mod ID (e.g. `012abc`). Null when the car or its owner is unknown. Studio matches a profile export by exact ID. For mods the filename must include the complete ID, e.g. `012ABC_CAR_info.bin`. The user must confirm the exported litres as tank capacity before Observer uses them. |
 | `view_throttle`, `view_brake`, `view_clutch` | OutGauge pedal fractions from 0 (released) to 1 (fully pressed). Race engineer shows percentages for the verified local driver. A missing, stale or mismatched reading is null. |
 | `view_steer_deg` | Extended OutSim `input_steer` converted to degrees at the road wheels, positive left and negative right. The angle of the physical steering wheel is unknown. Basic OutSim leaves this null while the pedals remain available. |
-| `standings[].grid_pos` | Starting position in a race. Requires a complete stationary grid at the start. Joining a race in progress leaves this unknown. |
+| `standings[].grid_pos` | Starting position in a race. LFS numbers the cars about a second after placing them on the grid, so it is read once the whole field has a place and before any car moves off. Joining a race in progress leaves this unknown. |
 | `standings[].entry_id` | Positive integer identifying a car entry for this session. It survives a driver handover and changes on PLID reuse. Observer keeps the selected card (A–D), map tracking and the halo with this entry. |
 | `standings[].handover.count` | Present after a confirmed `IS_TOC`. Counts handovers observed for this entry. The latest one supplies the outgoing name in `previous`, optional colours in `previous_runs` and `lap` when known. |
 | `standings[].checkpoint` | Latest valid race crossing as `[lap, split, elapsed_ms]`. Split zero means the finish of the numbered lap. Elapsed time is measured from the race start. |
@@ -583,6 +583,21 @@ each car's best individual sectors. A missing split on a reference lap
 leaves its comparison unavailable. Race rows withhold `sectors_ms` and
 `sector_marks` while the position and lap packets disagree at the line.
 The marks are 2 for a session best, 1 for a personal best and 0 otherwise.
+
+`live_gaps.PassageBook` keeps when each car reached every path node over
+its last two laps. The live gaps in seconds (`gap_to_leader_s` and
+`interval_s` in a race, `ahead_gap_s` and `behind_gap_s` in `traffic`) are
+the time since the car in front was at the same place, a mean over three
+nodes. A car that has stopped or lost speed is nearer than that says. The
+gap is then no longer than the car behind took over that stretch a lap
+earlier, at its present pace and with a margin. The gap is null until the
+car behind gets to where the book first saw the one in front: after a
+standing start, on connecting and after a jump in a replay. From the second
+lap of the race on, the gaps in between add up to `gap_to_leader_s` until
+that one is known. Only a track without a path is left with the distance
+over a speed. The clock of the book stops with a paused game and follows
+the speed of a replay. Pass the same book to every `build_snapshot` of a
+connection, as with `SectorBook`.
 
 Capture preserves brief tyre events between snapshots. In Observer,
 `TyreWatch` keeps each wheel's lock-up, wheelspin and lateral slide

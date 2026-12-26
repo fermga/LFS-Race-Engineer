@@ -1037,7 +1037,7 @@ taille et leur opacité.
 | **Barre de delta** | Compare votre temps à cet endroit du circuit à celui de votre meilleur tour de la capture. Le vert à gauche indique de l’avance (`−0.024 s`, 24 millisecondes). Le rouge à droite indique du retard (`+0.054 s`, 54 millisecondes). |
 | **Écart de vitesse** | Compare votre vitesse au même endroit. Ici, un gain correspond à une vitesse supérieure et apparaît en vert à droite. Une vitesse inférieure prolonge la barre en rouge vers la gauche. Son échelle est de ±20 km/h. |
 | **Infos de session** | Type de session, position, tour du pilote, temps du tour en cours, du dernier et du meilleur tour, delta, écarts et classement. En course sur un nombre de tours fixe, `9/20` signifie que le pilote est dans le neuvième des vingt tours. La seule alerte de la vue compacte est votre [pénalité en cours](#122-suivre-la-session), en orange entre les deux écarts. Le classement déployé affiche la pénalité en cours de chaque pilote et marque les abandons d’une croix grise. |
-| **Écart devant**, **Écart derrière** | Position du rival, distance et écart estimé en secondes. Ces calques privilégient l’ordre du classement. Si un voisin manque, ils peuvent se fonder sur la proximité physique. |
+| **Écart devant**, **Écart derrière** | Position du rival, distance et écart en secondes. Ces calques privilégient l’ordre du classement. Si un voisin manque, ils peuvent se fonder sur la proximité physique. |
 
 Les barres de delta nécessitent un tour complet entre deux passages sur la ligne
 d’arrivée dans la capture. Un départ arrêté ne compte pas pour cette référence. Un
@@ -1052,9 +1052,14 @@ cours, le chrono du dernier tour, l’écart au leader, l’intervalle avec la v
 devant vous et les arrêts aux stands. En essais et en qualifications, la
 comparaison porte sur les meilleurs tours. Les
 [couleurs des positions et des tours](#122-suivre-la-session) sont les mêmes que
-dans l’Observateur. Les calques d’écart estiment les secondes à partir de la
-distance et de la vitesse. À très basse vitesse, seule la distance peut
-s’afficher.
+dans l’Observateur. Les secondes des calques d’écart et du classement en course
+indiquent depuis combien de temps la voiture de devant est passée là où se trouve
+maintenant celle de derrière. Un écart constant se lit donc de la même façon en
+ligne droite et dans un virage lent. Si la voiture de devant s’arrête, les
+secondes diminuent à mesure que l’autre s’en approche. Après un départ arrêté, à
+la connexion et après un saut dans un replay, elles apparaissent quand la voiture
+de derrière atteint l’endroit où se trouvait celle de devant à ce moment-là.
+Jusque-là, les calques d’écart n’affichent que la distance.
 
 **Voiture**
 
@@ -2098,18 +2103,18 @@ certitude, les mesures privées disparaissent chez l’ingénieur distant.
 Pendant un changement de pilote, le chronométrage public reste accessible.
 
 Le navigateur vérifie les mises à jour toutes les 100 ms (10 Hz). L’ordre
-de course, les changements de position, la vitesse, le rapport engagé, les
-commandes du pilote, le chrono du tour, la température des pneus, les
-drapeaux et les alertes restent en direct. La carte met le fond fixe en
-cache et interpole les positions jusqu’à 30 images/s, même si les données
-arrivent à intervalles irréguliers. Cela ne demande aucune requête
-supplémentaire à Studio.
+de course, les changements de position, les écarts en course (au dixième de
+seconde), la vitesse, le rapport engagé, les commandes du pilote, le chrono
+du tour, la température des pneus, les drapeaux et les alertes restent en
+direct. La carte met le fond fixe en cache et interpole les positions
+jusqu’à 30 images/s, même si les données arrivent à intervalles
+irréguliers. Cela ne demande aucune requête supplémentaire à Studio.
 
-Les écarts, les tendances, la stratégie de carburant et les différences
-de temps et de vitesse du pilote observé par rapport à son meilleur tour
-s’affichent dès qu’ils sont disponibles. Ils restent ensuite fixes jusqu’au
-prochain intermédiaire ou passage sur la ligne de la voiture concernée.
-Sur les circuits sans intermédiaires, ils s’actualisent une fois par tour.
+Les tendances, la stratégie de carburant et les différences de temps et de
+vitesse du pilote observé par rapport à son meilleur tour s’affichent dès
+qu’elles sont disponibles. Elles restent ensuite fixes jusqu’au prochain
+intermédiaire ou passage sur la ligne de la voiture concernée. Sur les
+circuits sans intermédiaires, elles s’actualisent une fois par tour.
 Un changement de rival ou de statut, un passage aux stands ou un
 ravitaillement actualise immédiatement les valeurs concernées.
 
@@ -2188,10 +2193,11 @@ consulter le classement.
   intermédiaire au temps relevé au même endroit lors du meilleur tour
   complet du pilote. Le vert indique de l’avance, le rouge du retard.
   Sans intermédiaire comparable ou en cas d’égalité, le trait disparaît.
-- Dans le classement de course de l’Observateur, l’écart au leader ou
-  l’intervalle avec la voiture précédente passe au vert s’il diminue et
-  au rouge s’il augmente. Il faut avoir le même adversaire à deux points
-  de chronométrage officiels consécutifs.
+- Dans le classement de course de l’Observateur, la couleur de l’écart au
+  leader ou de l’intervalle avec la voiture précédente compare les deux
+  derniers points de chronométrage officiels. Le vert indique qu’il a
+  diminué et le rouge qu’il a augmenté. L’adversaire doit être le même à
+  ces deux points.
 - Dans le classement, une flèche verte indique un gain de place et une
   rouge une perte. Elles restent visibles environ 12 s. En course, un nombre
   avec un signe à côté de la position indique le bilan depuis le départ.

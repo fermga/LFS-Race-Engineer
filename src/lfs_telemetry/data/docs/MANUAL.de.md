@@ -1033,7 +1033,7 @@ Studio merkt sich aktivierte Ebenen, Position, Größe und Deckkraft.
 | **Deltabalken** | Vergleicht deine Zeit an dieser Streckenstelle mit deiner besten Runde der Aufnahme. Grün links bedeutet Vorsprung (`−0.024 s`, 24 Millisekunden). Rot rechts bedeutet Rückstand (`+0.054 s`, 54 Millisekunden). |
 | **Tempodelta** | Vergleicht deine Geschwindigkeit an derselben Stelle. Hier bedeutet ein Gewinn höheres Tempo, grün nach rechts. Bei niedrigerem Tempo wächst der Balken rot nach links. Die Skala reicht bis ±20 km/h. |
 | **Sitzungsinfo** | Sitzungsart, Position, Runde des Fahrers, aktuelle, letzte und beste Rundenzeit, Delta, Abstände und Klassement. Bei fester Rundenzahl bedeutet `9/20`, dass der Fahrer in der neunten von zwanzig Runden ist. In der Kompaktansicht ist die einzige Warnung deine [aktive Strafe](#122-die-sitzung-verfolgen) in Orange zwischen den beiden Abständen. Das erweiterte Klassement zeigt aktive Strafen jedes Fahrers und markiert Ausfälle mit einem grauen Kreuz. |
-| **Abstand nach vorn**, **Abstand nach hinten** | Position des Gegners, Entfernung und geschätzter Zeitabstand in Sekunden. Maßgeblich ist zunächst das Klassement. Fehlt ein Nachbar darin, kann die räumliche Nähe entscheiden. |
+| **Abstand nach vorn**, **Abstand nach hinten** | Position des Gegners, Entfernung und Zeitabstand in Sekunden. Maßgeblich ist zunächst das Klassement. Fehlt ein Nachbar darin, kann die räumliche Nähe entscheiden. |
 
 Die Deltabalken brauchen eine vollständige Runde zwischen zwei
 Zieldurchfahrten in der Aufnahme. Ein stehender Start zählt für diese
@@ -1048,9 +1048,15 @@ Suche deine hellblaue Zeile im Klassement. Im Rennen vergleichst du
 laufende Runde, letzte Rundenzeit, Abstand zum Führenden, Abstand zum
 Vordermann und Boxenstopps. Im Training und im Qualifying zählen die
 Bestzeiten. Die [Farben für Positionen und Runden](#122-die-sitzung-verfolgen)
-entsprechen denen im Beobachter. Die Abstandsebenen schätzen Sekunden
-aus Entfernung und Geschwindigkeit. Bei sehr geringem Tempo erscheint
-unter Umständen nur die Entfernung.
+entsprechen denen im Beobachter. Die Sekunden in den Abstandsebenen und
+im Klassement des Rennens geben an, wie lange es her ist, dass das vordere
+Auto dort war, wo das hintere jetzt ist. Ein gleichbleibender Abstand
+zeigt so auf einer Geraden und in einer langsamen Kurve denselben Wert.
+Bleibt das vordere Auto stehen, sinken die Sekunden, je näher das andere
+kommt. Nach einem stehenden Start, beim Verbinden und nach einem Sprung
+in einer Wiederholung erscheinen sie, sobald das hintere Auto dort ist, wo
+das vordere in diesem Moment war. Bis dahin zeigen die Abstandsebenen nur
+die Entfernung.
 
 **Fahrzeug**
 
@@ -2048,18 +2054,18 @@ Studio die Fahrerbestätigung, verschwinden für den entfernten Ingenieur die
 privaten Werte. Beim Fahrerwechsel bleibt die öffentliche Zeitnahme verfügbar.
 
 Der Browser fragt alle 100 ms (10 Hz) nach Aktualisierungen. Reihenfolge,
-Positionswechsel, Geschwindigkeit, Gang, Fahrereingaben, Rundenzeit,
-Reifentemperaturen, Flaggen und Hinweise bleiben live. Die Karte speichert
-den festen Hintergrund zwischen und interpoliert die Positionen auch bei
-unregelmäßigen Updates mit bis zu 30 Bildern/s. Dafür entstehen keine
-zusätzlichen Anfragen an Studio.
+Positionswechsel, Rennabstände (auf die Zehntelsekunde), Geschwindigkeit,
+Gang, Fahrereingaben, Rundenzeit, Reifentemperaturen, Flaggen und Hinweise
+bleiben live. Die Karte speichert den festen Hintergrund zwischen und
+interpoliert die Positionen auch bei unregelmäßigen Updates mit bis zu 30
+Bildern/s. Dafür entstehen keine zusätzlichen Anfragen an Studio.
 
-Abstände, Trends, Kraftstoffstrategie und die Zeit- und
-Geschwindigkeitsdifferenzen zur Bestzeit des beobachteten Fahrers
-erscheinen, sobald sie vorliegen. Danach bleiben sie bis zur nächsten
-Zwischenzeit oder Zieldurchfahrt des Autos stehen. Ohne Zwischenzeiten
-aktualisieren sie sich einmal pro Runde. Gegner- oder Statuswechsel,
-Boxenbesuch und Nachtanken aktualisieren betroffene Werte sofort.
+Trends, Kraftstoffstrategie und die Zeit- und Geschwindigkeitsdifferenzen
+zur Bestzeit des beobachteten Fahrers erscheinen, sobald sie vorliegen.
+Danach bleiben sie bis zur nächsten Zwischenzeit oder Zieldurchfahrt des
+Autos stehen. Ohne Zwischenzeiten aktualisieren sie sich einmal pro
+Runde. Gegner- oder Statuswechsel, Boxenbesuch und Nachtanken
+aktualisieren betroffene Werte sofort.
 
 Im Tab zeigt **Position** den Platz des beobachteten Fahrers und im
 Rennen den Rückstand zur Spitze. **Runde** unterscheidet seine Runde
@@ -2131,10 +2137,10 @@ für Strecke und **Aktionen** und kehre für das Klassement zur **Übersicht** z
   Zwischenzeit mit der besten abgeschlossenen Runde desselben Fahrers.
   Grün bedeutet Vorsprung und Rot Rückstand. Bei Gleichstand oder fehlendem
   Vergleich entfällt der Strich.
-- Im Rennklassement des Beobachters wird der Rückstand zur Spitze oder
-  der Abstand zum Vordermann grün, wenn er schrumpft, und rot, wenn er
-  wächst. Voraussetzung ist derselbe Gegner an zwei aufeinanderfolgenden
-  offiziellen Messpunkten.
+- Im Rennklassement des Beobachters vergleicht die Farbe des Rückstands zur
+  Spitze oder des Abstands zum Vordermann die letzten beiden offiziellen
+  Messpunkte. Grün heißt, dass er geschrumpft ist, und Rot, dass er
+  gewachsen ist. Voraussetzung ist derselbe Gegner an beiden Messpunkten.
 - Im Klassement zeigt ein grüner Pfeil einen Positionsgewinn und ein roter
   einen Verlust für rund 12 s. Im Rennen zeigt eine Zahl mit Vorzeichen
   neben der Position die Nettoänderung seit dem Start. P5 mit `+3` bedeutet

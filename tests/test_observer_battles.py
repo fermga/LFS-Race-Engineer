@@ -75,7 +75,7 @@ def test_duplicate_position_breaks_only_battles_involving_the_ambiguous_place():
     watch.update(state, 0)
     watch.update(state, 2)
     state["rows"][2]["pos"] = 2
-    left = [{"front": 14, "rear": 15, "gap_ms": 500, "change_ms": None}]
+    left = [{"front": 14, "rear": 15, "gap_ms": 500, "gap_s": 0.5, "change_ms": None}]
     assert _battles(watch, state, 2.1) == left
     assert watch.camera_battles(13) == left
 
@@ -91,10 +91,14 @@ def test_short_dips_and_spikes_never_toggle_the_suggestion_or_invent_a_trace():
     assert _battles(watch, state, 2) == []
     assert _battles(watch, state, 3.9) == []
     assert _battles(watch, state, 4) == [
-        {"front": 11, "rear": 12, "gap_ms": 1000, "change_ms": None}
+        {"front": 11, "rear": 12, "gap_ms": 1000, "gap_s": 1.0, "change_ms": None}
     ]
     rear["int_s"] = 1.34
-    assert _battles(watch, state, 4.1)[0]["gap_ms"] == 1340
+    battle = _battles(watch, state, 4.1)[0]
+    assert (battle["gap_ms"], battle["gap_s"]) == (1340, 1.3)
+    rear["int_s"] = 1.37  # not far enough from the tenth on show
+    battle = _battles(watch, state, 5.3)[0]
+    assert (battle["gap_ms"], battle["gap_s"]) == (1370, 1.3)
     rear["int_s"] = 1.3
     assert _battles(watch, state, 5.3)
     rear["int_s"] = 1.4
@@ -117,7 +121,7 @@ def test_trace_uses_the_same_checkpoint_not_the_current_distance_estimate():
     assert _trace(watch, 12) == [[3, 0, 623]]
     rear["checkpoint"] = [4, 1, 295_571]
     assert _battles(watch, state, 2.5) == [
-        {"front": 11, "rear": 12, "gap_ms": 800, "change_ms": -52}
+        {"front": 11, "rear": 12, "gap_ms": 800, "gap_s": 0.8, "change_ms": -52}
     ]
     # Repeated samples add nothing.
     assert _battles(watch, state, 2.6)[0]["change_ms"] == -52
@@ -141,7 +145,8 @@ def test_official_intervals_survive_staggered_lap_and_position_packets_without_g
     front["checkpoint"] = [4, 0, 360_000]
     assert _battles(watch, state, 2.2)[0]["gap_ms"] == 765
     rear["checkpoint"] = [4, 0, 360_540]
-    assert _battles(watch, state, 2.7)[0]["change_ms"] == -225
+    battle = _battles(watch, state, 2.7)[0]
+    assert (battle["gap_s"], battle["change_ms"]) == (0.5, -225)
     rear.update(lap=5, int_ms=540)
     assert _battles(watch, state, 2.8)[0]["gap_ms"] == 540
     assert _trace(watch, 12) == [[4, 2, 765], [4, 0, 540]]
@@ -202,7 +207,7 @@ def test_cars_racing_for_position_a_lap_down_are_eligible_together():
     watch = BattleWatch()
     watch.update(state, 0)
     assert _battles(watch, state, 2) == [
-        {"front": 12, "rear": 13, "gap_ms": 600, "change_ms": None}
+        {"front": 12, "rear": 13, "gap_ms": 600, "gap_s": 0.6, "change_ms": None}
     ]
 
 

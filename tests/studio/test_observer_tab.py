@@ -1078,12 +1078,12 @@ def test_the_page_says_whether_the_car_in_front_comes_closer(tab):
     assert fetch(tab, "/state.json")["me"]["ahead"]["trend_s"] is None
     source.feed(_lap_of_the_observed_car(5, 1.54, 280.0))  # and a lap later
     ahead = fetch(tab, "/state.json")["me"]["ahead"]
-    assert (ahead["name"], ahead["gap_s"], ahead["trend_s"]) == ("AI 10", 1.54, -0.5)
-    # Between timing lines both the interval and the trend stay put.
+    assert (ahead["name"], ahead["gap_s"], ahead["trend_s"]) == ("AI 10", 1.5, -0.5)
+    # Between timing lines the interval is live and the trend stays put.
     source.feed(_lap_of_the_observed_car(5, 1.1, 300.0))
     held = fetch(tab, "/state.json")
-    assert held["me"]["ahead"] == ahead
-    assert held["rows"][held["me"]["row"]]["int_s"] == 1.54
+    assert held["me"]["ahead"] == {**ahead, "gap_s": 1.1}
+    assert held["rows"][held["me"]["row"]]["int_s"] == 1.1
     source._lose_data()
     assert fetch(tab, "/state.json")["me"] is None
     _engineer(tab, _lap_of_the_observed_car(6, 1.0, 370.0))
@@ -1624,6 +1624,9 @@ def test_observer_compares_the_driver_with_the_leader_and_each_lap_with_its_refe
     assert "+0.650" in tab._last.note_text()
     assert "+1.000" in tab._best.note_text()
 
+    driver.update(gap_to_leader_s=None, gap_to_leader_ms=2249)  # a track without a path
+    tab._source.feed(snap)
+    assert tab._position.note_text() == tr("To leader {gap}").format(gap="+2.2 s")
     driver.update(laps_down=1)
     tab._source.feed(snap)
     assert f"+1 {tr('lap')}" in tab._position.note_text()

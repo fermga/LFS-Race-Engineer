@@ -1,4 +1,4 @@
-"""The Observer samples secondary figures without slowing the live channels."""
+"""The Observer shows live gaps, and samples the secondary figures."""
 
 from __future__ import annotations
 
@@ -64,9 +64,9 @@ def _changes(row):
     [
         ((1, 1, 3), (None, None, None), (None, None, None), (None, None)),
         ((1, 2, 2), (None, None, None), (None, None, None), (None, None)),
-        ((2, 3, 4), (None, None, None), (None, 1000, 500), (2, 4)),
-        ((1, 3, 4), (None, 1000, 1500), (None, None, 500), (None, 4)),
-        ((1, 2, 4), (None, 1000, 1500), (None, 1000, None), (1, None)),
+        ((2, 3, 4), (None, None, None), (None, 0.6, 0.5), (2, 4)),
+        ((1, 3, 4), (None, 0.6, 1.1), (None, None, 0.5), (None, 4)),
+        ((1, 2, 4), (None, 0.6, 1.1), (None, 0.6, None), (1, None)),
     ],
 )
 def test_incomplete_classification_only_shows_identifiable_gaps(
@@ -77,9 +77,9 @@ def test_incomplete_classification_only_shows_identifiable_gaps(
     for row, pos in zip(snap["standings"], places, strict=True):
         row["pos"] = pos
     state = _read(watch, snap)
-    assert tuple(r["gap_ms"] for r in state["rows"]) == gaps
-    assert tuple(r["int_ms"] for r in state["rows"]) == intervals
-    assert all(r["gap_s"] is None and r["int_s"] is None for r in state["rows"])
+    assert tuple(r["gap_s"] for r in state["rows"]) == gaps
+    assert tuple(r["int_s"] for r in state["rows"]) == intervals
+    assert all(r["gap_ms"] is None and r["int_ms"] is None for r in state["rows"])
     assert tuple((state["me"][side] or {}).get("pos") for side in ("ahead", "behind")) == neighbours
 
 
@@ -146,7 +146,7 @@ def test_only_secondary_figures_wait_for_a_split():
         fuel_margin_laps=2.06,
     )
     row = snap["standings"][1]
-    row.update(x=10, speed_kmh=154, interval_s=0.45, gap_to_leader_s=0.45, yellow_flag=True)
+    row.update(x=10, speed_kmh=154, interval_s=0.42, gap_to_leader_s=0.42, yellow_flag=True)
     state = _read(watch, snap, 0.1, -0.5)
     me = state["me"]
     assert (me["lap_ms"], me["speed_kmh"], me["gear"]) == (21600, 154, "4")
@@ -158,23 +158,43 @@ def test_only_secondary_figures_wait_for_a_split():
         "fuel_margin_laps",
         "speed_delta_kmh",
         "delta_ms",
-        "ahead",
     ):
         assert me[key] == initial["me"][key]
-    assert state["rows"][1]["gap_s"] == state["rows"][1]["int_s"] == 0.6
+    assert me["ahead"] == {**initial["me"]["ahead"], "gap_s": 0.4}  # the trend waits
+    assert state["rows"][1]["gap_s"] == state["rows"][1]["int_s"] == 0.4
     row.update(current_sectors_ms=[23400], best_lap_sectors_ms=[23000, 24000, 24000])
     split = _read(watch, snap, 0.2, -0.5)
     assert split["me"]["ahead"]["trend_s"] == -0.5
-    assert split["me"]["ahead"]["gap_s"] == 0.45
+    assert split["me"]["ahead"]["gap_s"] == 0.4
     assert split["me"]["delta_ms"] == 400  # timed prefix takes priority
     assert split["me"]["speed_delta_kmh"] == 6
     assert split["me"]["fuel_pct"] == 8.4
-    assert row["interval_s"] == 0.45 and initial["rows"][1]["gap_s"] == 0.6
+    assert row["interval_s"] == 0.42 and initial["rows"][1]["gap_s"] == 0.6
 
 
-def test_race_uses_the_last_common_line_even_when_cars_cross_at_different_times():
+def test_gaps_are_live_to_a_tenth_that_does_not_hop():
+    """Around 0.65 s the plain rounding of every reading goes back and forth."""
+    watch, snap = TimingWatch(), _snap()
+    own = snap["standings"][1]
+    shown = []
+    for i, live in enumerate((0.6, 0.64, 0.66, 0.67, 0.63, 0.66, 0.69, 0.72, 0.64, 0.61, 0.9)):
+        own.update(interval_s=live, gap_to_leader_s=live + 10.0)
+        row = _read(watch, snap, i * 0.1)["rows"][1]
+        assert row["gap_ms"] is row["int_ms"] is None
+        assert row["gap_s"] == pytest.approx(row["int_s"] + 10.0)
+        shown.append(row["int_s"])
+    assert shown == [0.6] * 6 + [0.7] * 3 + [0.6, 0.9]
+    # A gap that is not known leaves nothing on show.
+    own.update(interval_s=None, gap_to_leader_s=None)
+    row = _read(watch, snap, 1.2)["rows"][1]
+    assert row["int_s"] is row["gap_s"] is None
+
+
+def test_without_live_gaps_the_last_common_line_stands_even_when_cars_cross_apart():
     watch, snap = TimingWatch(), _snap()
     front, own, rear = snap["standings"]
+    for row in (own, rear):
+        row.update(interval_s=None, gap_to_leader_s=None)
     front["checkpoint"] = [3, 0, 222208]
     own["checkpoint"] = [3, 0, 222831]
     rear["checkpoint"] = [3, 0, 223482]
@@ -367,22 +387,19 @@ def test_timed_modes_sample_on_personal_splits_without_freezing_the_best_lap_ord
     assert _read(watch, snap)["me"]["delta_ms"] == -225
 
 
-@pytest.mark.parametrize(
-    "line, clock, expected",
-    [((4, 2), 257500, (None, 1500)), ((4, 1), 234500, (0.6, None))],
-)
-def test_a_line_that_the_leader_crossed_a_lap_ago_still_gives_the_exact_gap(line, clock, expected):
-    """Four clocks per car. An older line leaves the estimate from the positions."""
+@pytest.mark.parametrize("line, clock, expected", [((4, 2), 257500, 1500), ((4, 1), 234500, None)])
+def test_a_line_that_the_leader_crossed_a_lap_ago_still_gives_the_gap(line, clock, expected):
+    """Four clocks per car, for when there is no live gap."""
     watch, snap = TimingWatch(), _snap()
     front, own, _ = snap["standings"]
-    own["view"] = False
+    own.update(view=False, interval_s=None, gap_to_leader_s=None)
     for i, point in enumerate(((3, 0), (4, 1), (4, 2), (4, 0), (5, 1), (5, 2))):
         front["checkpoint"] = [*point, 210000 + i * 23000]
         _read(watch, snap, i * 0.1)
     own["checkpoint"] = [*line, clock]
     state = _read(watch, snap, 0.6)
     assert state["me"] is None
-    assert (state["rows"][1]["gap_s"], state["rows"][1]["gap_ms"]) == expected
+    assert (state["rows"][1]["gap_s"], state["rows"][1]["gap_ms"]) == (None, expected)
 
 
 @pytest.mark.parametrize("change", [{"in_pit": True}, {"retired": True}, {"off_path": True}])
@@ -424,6 +441,7 @@ def test_refuelling_missing_values_and_changes_of_car_do_not_wait_for_a_split():
 def test_old_clocks_never_match_across_a_break(break_at):
     watch, snap = TimingWatch(), _snap()
     front, own, _ = snap["standings"]
+    own.update(interval_s=None, gap_to_leader_s=None)
     front.update(checkpoint=[4, 1, 245793])
     _read(watch, snap)
     if break_at == "disconnect":
@@ -439,9 +457,9 @@ def test_old_clocks_never_match_across_a_break(break_at):
         _read(watch, snap)
         front[field] = False
     front.update(checkpoint=[4, 2, 270000])
-    own.update(checkpoint=[4, 1, 246364], interval_s=0.75)
+    own.update(checkpoint=[4, 1, 246364])
     new = _read(watch, snap, 5 if break_at == "pause" else 0.1)
-    assert new["me"]["ahead"]["gap_s"] == 0.75
+    assert new["me"]["ahead"]["gap_s"] is new["me"]["ahead"]["gap_ms"] is None
 
 
 @pytest.mark.parametrize("mode", ["practice", "qualifying", "race"])

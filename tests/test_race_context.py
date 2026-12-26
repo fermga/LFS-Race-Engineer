@@ -20,6 +20,8 @@ from lfs_telemetry.telemetry.protocol.packets import (
     CCI_FIRST,
     CCI_LAG,
     CCI_LAST,
+    CCI_OOB,
+    CCI_RETIRED,
     FLG_BLUE,
     HLVC_GROUND,
     HLVC_WALL,
@@ -940,17 +942,42 @@ def test_observer_grid_is_frozen_at_the_start_and_reset_with_the_session():
     assert grid() == (3, [])
 
 
+def test_the_grid_is_read_once_lfs_has_numbered_the_cars():
+    """What LFS 0.8D sends: the cars drop onto the road, in place 0 for the first second."""
+    dropped = [replace(car(plid), position=0, speed_ms=0.98) for plid in (7, 3)]
+    ctx = feed(RaceContext(), sta(), rst(), InSimMCI(dropped))
+    numbered = [replace(c, position=place, speed_ms=0.02) for place, c in enumerate(dropped, 1)]
+    feed(ctx, InSimMCI(numbered[:1]))  # a large field takes several packets
+    assert not ctx.grid_positions
+    feed(ctx, InSimMCI(numbered[1:]))
+    assert ctx.grid_positions == {7: 1, 3: 2}
+
+
 @pytest.mark.parametrize(
-    "change",
-    [{"lap": 2}, {"speed_ms": 0.1}, {"position": 2}, {"info": CCI_LAG}],
+    "change", [{"position": 2}, {"info": CCI_LAG}, {"info": CCI_OOB}, {"info": CCI_RETIRED}]
 )
-def test_a_late_or_unreliable_grid_is_never_reconstructed_from_current_places(change):
+def test_a_grid_that_is_not_right_yet_is_waited_for(change):
     a = replace(car(1), speed_ms=0)
     b = replace(car(2), speed_ms=0, position=2)
-    stationary = InSimMCI([a, b])
-    ctx = feed(RaceContext(), sta(), rst(), InSimMCI([replace(a, **change), b]), stationary)
+    ctx = feed(RaceContext(), sta(), rst(), InSimMCI([replace(a, **change), b]))
     assert not ctx.grid_positions
-    feed(ctx, rst(), InSimMCI([replace(a, info=CCI_LAST)]), stationary)
+    feed(ctx, InSimMCI([a, b]))
+    assert ctx.grid_positions == {1: 1, 2: 2}
+
+
+def test_a_field_with_a_car_in_the_pits_or_one_too_many_is_not_the_grid():
+    standing = [replace(car(plid), speed_ms=0, position=min(plid, 2)) for plid in (1, 2, 3)]
+    ctx = feed(RaceContext(), sta(), rst(), InSimPitLane(1, PITLANE_ENTER), InSimMCI(standing[:2]))
+    assert not ctx.grid_positions
+    feed(ctx, rst(), InSimMCI(standing))
+    assert not ctx.grid_positions
+
+
+@pytest.mark.parametrize("change", [{"lap": 2}, {"speed_ms": 5.0}])
+def test_the_grid_is_never_taken_from_the_places_after_the_start(change):
+    a = replace(car(1), speed_ms=0)
+    b = replace(car(2), speed_ms=0, position=2)
+    ctx = feed(RaceContext(), sta(), rst(), InSimMCI([replace(a, **change), b]), InSimMCI([a, b]))
     assert not ctx.grid_positions
 
 

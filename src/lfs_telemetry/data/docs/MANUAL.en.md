@@ -961,7 +961,7 @@ the ticked layers, their position, size and opacity.
 | **Delta bar** | Compares your time at this point on the track with your best lap of the capture. Green on the left means you are ahead (`−0.024 s`, 24 milliseconds). Red on the right means you are behind (`+0.054 s`, 54 milliseconds). |
 | **Speed delta** | Compares your speed at the same point. Here a gain means a higher speed, in green to the right. A lower speed extends the bar to the left in red. Its scale is ±20 km/h. |
 | **Session info** | Session type, position, driver's lap, current, last and best lap times, delta, gaps and standings. In a fixed-lap race, `9/20` means the driver is on lap nine of twenty. The only alert in compact view is your [active penalty](#122-following-the-session), in orange between the two gaps. The expanded standings show each driver's active penalty and mark retirements with a grey cross. |
-| **Gap ahead**, **Gap behind** | Rival's position, distance and estimated gap in seconds. These favour the order in the standings. If a neighbour is missing, they can fall back to physical proximity. |
+| **Gap ahead**, **Gap behind** | Rival's position, distance and gap in seconds. These favour the order in the standings. If a neighbour is missing, they can fall back to physical proximity. |
 
 The delta bars need a complete lap between two finish line crossings
 in the capture. A standing start does not count towards this reference.
@@ -976,8 +976,13 @@ Find your light blue row in the standings. In a race, compare the lap
 in progress, last lap time, gap to the leader, interval to the car in
 front and pit stops. Practice and qualifying compare best laps. The
 [position and lap colours](#122-following-the-session) match Observer.
-The gap layers estimate seconds from distance and speed. At very low
-speeds you may see just the distance.
+The seconds in the gap layers and in the race standings tell how long
+ago the car in front passed the place where the one behind is now. A
+steady gap therefore reads the same on a straight and in a slow corner.
+If the car in front stops, the seconds fall as the other one gets near.
+After a standing start, on connecting and after a jump in a replay, they
+appear once the car behind reaches the place where the one in front was
+at that moment. Until then, the gap layers show just the distance.
 
 **Car**
 
@@ -1910,12 +1915,13 @@ Loss of driver verification clears private readings for a remote
 engineer. During a handover public timing remains available.
 
 The browser checks for updates every 100 ms (10 Hz). Race order,
-position changes, speed, gear, driver inputs, lap clock, tyre temperatures,
-flags and alerts stay live. The map caches the fixed background and
-interpolates between positions at up to 30 FPS, even when updates
-arrive unevenly. This adds no requests to Studio.
+position changes, race gaps (to a tenth of a second), speed, gear, driver
+inputs, lap clock, tyre temperatures, flags and alerts stay live. The map
+caches the fixed background and interpolates between positions at up to
+30 FPS, even when updates arrive unevenly. This adds no requests to
+Studio.
 
-Gaps, trends, fuel strategy and the observed driver's time and speed
+Trends, fuel strategy and the observed driver's time and speed
 differences from their best lap appear when first available. They then
 hold until the next split or finish line for that car. On tracks without
 splits they update once a lap. A rival or status change, a pit visit or
@@ -1987,9 +1993,10 @@ and **Actions**, then return to **Overview** for the standings.
   split with the same point on the driver's best completed lap. Green
   means ahead and red means behind. Without a comparable split or when
   the times match, there is no line.
-- In Observer's race standings, a gap to the leader or interval to the
-  car ahead turns green when it shrinks and red when it grows. This
-  requires the same opponent at two consecutive official timing lines.
+- In Observer's race standings, the colour of a gap to the leader or
+  interval to the car ahead compares the last two official timing lines.
+  Green means it has shrunk and red that it has grown. This requires the
+  same opponent at both lines.
 - In the standings, a green arrow shows a gain in position and a red
   one a loss. They remain visible for about 12 s. In a race, a signed
   number beside the position shows the net change since the start.

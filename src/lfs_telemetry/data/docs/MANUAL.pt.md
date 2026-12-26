@@ -1006,7 +1006,7 @@ tamanho e a opacidade de cada uma.
 | **Barra do delta** | Compara o tempo neste ponto da pista com o da sua melhor volta da captura. Verde à esquerda indica que está a ganhar tempo (`−0.024 s`, 24 milésimos). Vermelho à direita indica que está a perder tempo (`+0.054 s`, 54 milésimos). |
 | **Diferença de velocidade** | Compara a velocidade no mesmo ponto. Aqui, uma velocidade superior faz a barra crescer para a direita a verde. Uma velocidade inferior fá-la crescer para a esquerda a vermelho. A escala é de ±20 km/h. |
 | **Informação da sessão** | Tipo de sessão, posição, volta do piloto, tempos da volta atual, anterior e melhor, delta, diferenças e classificação. Numa corrida com número de voltas definido, `9/20` indica a nona volta de vinte. Na vista compacta, o único aviso é a sua [penalização em vigor](#122-acompanhar-a-sessão), a laranja entre as duas diferenças. A classificação alargada mostra as penalizações em vigor de cada piloto e assinala os abandonos com uma cruz cinzenta. |
-| **Diferença à frente**, **Diferença atrás** | Posição do adversário, distância e diferença estimada em segundos. A ordem da classificação tem prioridade. Se faltar uma posição vizinha, podem usar a proximidade em pista. |
+| **Diferença à frente**, **Diferença atrás** | Posição do adversário, distância e diferença em segundos. A ordem da classificação tem prioridade. Se faltar uma posição vizinha, podem usar a proximidade em pista. |
 
 As barras de delta precisam de uma volta completa entre duas passagens pela meta
 na mesma captura. A volta de partida da grelha não serve de referência. Um traço
@@ -1020,8 +1020,13 @@ Na classificação, procure a sua linha a azul-claro. Em corrida, compare a volt
 em curso, o tempo da última volta, a diferença para o líder, o intervalo para o
 adversário da frente e as paragens. Nos treinos e na qualificação compara-se a
 melhor volta. As [cores das posições e dos tempos](#122-acompanhar-a-sessão)
-coincidem com as do Observador. As camadas de diferenças estimam os segundos com
-base na distância e na velocidade. A velocidades muito baixas, pode aparecer
+coincidem com as do Observador. Os segundos nas camadas de diferenças e na
+classificação em corrida indicam há quanto tempo o carro da frente passou pelo
+ponto onde está agora o de trás. Assim, uma diferença constante lê-se da mesma
+forma numa reta e numa curva lenta. Se o carro da frente parar, os segundos
+diminuem à medida que o outro se aproxima. Após uma partida parada, ao ligar e
+depois de um salto numa repetição, aparecem quando o carro de trás chega ao ponto
+onde estava o da frente nesse momento. Até lá, as camadas de diferenças mostram
 apenas a distância.
 
 **Carro**
@@ -1996,18 +2001,19 @@ ver os dados privados. Durante uma troca de piloto, mantém o acesso aos tempos
 públicos.
 
 O navegador consulta o Studio a cada 100 ms (10 Hz). A ordem de corrida, as
-mudanças de posição, a velocidade, a mudança engrenada, os pedais, a direção, o
-cronómetro da volta, a temperatura dos pneus, as bandeiras e os avisos são
-atualizados em direto. O mapa reutiliza o fundo fixo e interpola as posições dos
-carros até 30 fotogramas por segundo (FPS), mesmo quando os dados chegam a
-intervalos irregulares. A interpolação não exige mais consultas ao Studio.
+mudanças de posição, as diferenças de corrida (à décima de segundo), a
+velocidade, a mudança engrenada, os pedais, a direção, o cronómetro da volta, a
+temperatura dos pneus, as bandeiras e os avisos são atualizados em direto. O mapa
+reutiliza o fundo fixo e interpola as posições dos carros até 30 fotogramas por
+segundo (FPS), mesmo quando os dados chegam a intervalos irregulares. A
+interpolação não exige mais consultas ao Studio.
 
-Os intervalos, as tendências, a estratégia de combustível e as diferenças de
-tempo e velocidade face à melhor volta do piloto observado aparecem assim que há
-dados. Os valores mantêm-se até o carro passar pelo ponto de cronometragem
-seguinte ou pela meta. Sem parciais, são atualizados uma vez por volta. As
-mudanças de adversário ou de estado, as entradas nas boxes e os reabastecimentos
-atualizam de imediato os valores afetados.
+As tendências, a estratégia de combustível e as diferenças de tempo e velocidade
+face à melhor volta do piloto observado aparecem assim que há dados. Os valores
+mantêm-se até o carro passar pelo ponto de cronometragem seguinte ou pela meta.
+Sem parciais, são atualizados uma vez por volta. As mudanças de adversário ou de
+estado, as entradas nas boxes e os reabastecimentos atualizam de imediato os
+valores afetados.
 
 No separador, **Posição** indica o lugar do piloto observado entre os
 participantes da sessão e, em corrida, a diferença para o líder. **Volta**
@@ -2078,10 +2084,10 @@ circuito e as **Ações** e volte a **Geral** para ver a classificação.
   com o tempo no mesmo ponto da melhor volta completa do piloto. O traço é verde
   se o piloto ganhar tempo e vermelho se o perder. Se não houver um parcial
   comparável ou se os tempos coincidirem, o traço não aparece.
-- Na classificação da corrida no Observador, a diferença para o líder e o
-  intervalo para o carro da frente aparecem a verde quando diminuem e a vermelho
-  quando aumentam. Cada comparação exige o mesmo adversário em dois pontos
-  oficiais de cronometragem consecutivos.
+- Na classificação da corrida no Observador, a cor da diferença para o líder e
+  do intervalo para o carro da frente compara os dois últimos pontos oficiais de
+  cronometragem. O verde indica que diminuiu e o vermelho que aumentou. O
+  adversário tem de ser o mesmo nos dois pontos.
 - Na tabela, uma seta verde indica que o carro ganhou uma posição e uma seta
   vermelha que perdeu uma posição. As setas ficam visíveis durante cerca de 12 s.
   Em corrida, o número com sinal junto à posição indica a variação líquida desde
