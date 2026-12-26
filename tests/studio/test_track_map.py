@@ -30,7 +30,7 @@ from PySide6.QtWidgets import QApplication
 
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
-from lfs_telemetry.studio.theme import MAP_ARROW_COLORS
+from lfs_telemetry.studio.theme import MAP_ARROW_COLORS, OVERLAY_GUIDE
 from lfs_telemetry.studio.widgets._plot_items import TrackOutlineItem
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
 from lfs_telemetry.studio.widgets.live_modules._example import ExampleSource
@@ -936,13 +936,20 @@ def test_each_zoom_button_says_what_it_does(panel):
 
 
 def _guide_pixels(win) -> int:
-    """How much of the map, under its caption, wears the colour of the theoretical line."""
-    image = win.render_to_image().convertToFormat(QImage.Format.Format_RGB32)
-    rows = np.frombuffer(image.constBits(), dtype=np.uint8).reshape(image.height(), -1, 4)
-    top = int(win._area().top() * image.devicePixelRatio())
-    blue, green, red = (rows[top:, : image.width(), i].astype(int) for i in range(3))
-    # A light cyan that no arrow, timing line or road surface comes near.
-    return int(((red < 170) & (green > 180) & (blue > 200)).sum())
+    """How much of the road wears the colour of the theoretical line.
+
+    Of the road alone: where letters are smoothed in colour, the edge of the P of
+    a pit badge is a light cyan too.
+    """
+    win.render_to_image()
+    if win._road.isNull():
+        return 0
+    road = win._road.convertToFormat(QImage.Format.Format_RGB32)
+    rows = np.frombuffer(road.constBits(), dtype=np.uint8).reshape(road.height(), -1, 4)
+    line = (OVERLAY_GUIDE.blue(), OVERLAY_GUIDE.green(), OVERLAY_GUIDE.red())
+    # No timing line or road surface comes near it.
+    near = np.abs(rows[:, : road.width(), :3].astype(int) - line) < 40
+    return int(near.all(axis=2).sum())
 
 
 def test_the_theoretical_line_is_on_the_road_only_when_asked_for(panel):
