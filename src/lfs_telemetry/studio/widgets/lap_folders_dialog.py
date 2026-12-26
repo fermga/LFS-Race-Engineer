@@ -86,10 +86,6 @@ def _table(*titles: str) -> QTreeWidget:
     table = QTreeWidget()
     table.setHeaderLabels(list(titles))
     table.setAlternatingRowColors(True)
-    # An empty box is as dark as the list in some skins.
-    theme.set_style(
-        table, "QTreeView::indicator:unchecked { border: 1px solid @soft; border-radius: 3px; }"
-    )
     header = table.header()
     header.setStretchLastSection(False)
     header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)

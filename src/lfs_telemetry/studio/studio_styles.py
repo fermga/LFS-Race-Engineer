@@ -82,7 +82,7 @@ def tile_sheet(s: Skin) -> str:
     """
 
 
-def studio_sheet(s: Skin, icons: str) -> str:
+def studio_sheet(s: Skin, icons: str, arrows: str = "") -> str:
     """Rebuild the common rules once per explicit appearance change."""
     r, cr = s.radius, s.corner
     pill = 16 if s.key == "aurora" else cr
@@ -175,6 +175,11 @@ QLineEdit, QComboBox, QAbstractSpinBox {{
     border-radius:{min(cr, 7)}px; padding:3px 6px;
 }}
 QLineEdit:disabled,QComboBox:disabled,QAbstractSpinBox:disabled {{color:{s.soft};background:{s.base};}}
+{arrows}
+QCheckBox::indicator:unchecked, QGroupBox::indicator:unchecked, QAbstractItemView::indicator:unchecked {{
+    background:{s.panel}; border:1px solid {s.soft}; border-radius:3px;
+}}
+QCheckBox::indicator:unchecked:disabled, QGroupBox::indicator:unchecked:disabled {{border-color:{s.line};}}
 QTabBar::tab {{
     color:{s.soft};background:{s.bg};padding:6px 9px;border-bottom:2px solid {s.rule};
 }}

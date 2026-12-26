@@ -613,7 +613,6 @@ class LiveTab(QWidget):
                 color: @hit; font-weight: 600; }
             QPushButton:focus { border-color: @accent; }
             QCheckBox::indicator { width: 16px; height: 16px; }
-            QCheckBox::indicator:unchecked { border: 1px solid @line; border-radius: 4px; background: @panel; }
             QCheckBox::indicator:unchecked:hover { border-color: @accent; }
         """,
         )

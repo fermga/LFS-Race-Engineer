@@ -417,7 +417,8 @@ class StudioCamera(_CameraControls):
             QPushButton:checked {background:@active; color:@hit; border-color:@accent;}
             QPushButton:disabled {background:@strip; color:@soft;}
             QPushButton:hover, QPushButton:focus, QComboBox:focus {border-color:@accent;}
-            """,
+            """
+            + theme.dark_list_arrow(),
         )
         body = QVBoxLayout(self)
         body.setContentsMargins(0, 4, 0, 4)
@@ -462,7 +463,9 @@ class CameraPanel(_CameraControls):
         self.setWindowTitle("LFS Live - camera")
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self.setStyleSheet(_STYLE.replace("__display__", display_family()))
+        self.setStyleSheet(
+            _STYLE.replace("__display__", display_family()) + theme.dark_list_arrow()
+        )
         self._drag: QPoint | None = None
         self._anchor: QPoint | None = None
         self._skin_token: int | None = None
