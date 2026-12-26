@@ -18,6 +18,10 @@ BROADCAST_STYLE = r"""
   main[data-view=broadcast] #board, main[data-view=broadcast].bc-controls #camera-panel,
   main[data-view=broadcast] #map { display:flex; }
   main[data-view=broadcast].bc-controls #board { display:none; }
+  /* Beside the picture, or over it in full screen, the camera controls wait
+     for their button, even if they were floating over the page before. */
+  main:is([data-view=broadcast][data-director=open],[data-fullscreen]):not(.bc-controls) #camera-panel {
+    display:none; }
   main[data-view=broadcast] #map { grid-area:1 / 2; }
   main[data-view=broadcast] #map h2 { padding:7px 10px; }
   main[data-view=broadcast] .legend { padding:5px 9px; font-size:11px; }
@@ -1089,6 +1093,8 @@ function setupBroadcast() {
       setView(returnView);
     } else {
       returnView = workspace.dataset.view;
+      // The camera controls in use move beside the picture and stay on show.
+      if (workspace.dataset.director === "open") controls = true;
       setView("broadcast");
     }
     (reopen.hidden ? enlarge : reopen).focus?.({preventScroll:true});

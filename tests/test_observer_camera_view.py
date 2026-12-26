@@ -241,6 +241,12 @@ def test_director_panel_floats_over_the_page_in_use_and_has_no_tab_of_its_own():
         " #camera-panel"
     )
     assert floating + ":not([hidden]) {\n    display: block; position: fixed;" in PAGE
+    # Docked, it is never on show together with the standings that it replaces.
+    assert (
+        "main:is([data-view=broadcast][data-director=open],[data-fullscreen]):not(.bc-controls)"
+        " #camera-panel {\n    display:none; }" in PAGE
+    )
+    assert "main[data-view=broadcast].bc-controls #board { display:none; }" in PAGE
     # On a phone it is a sheet along the lower edge.
     sheet = PAGE.split("@media (max-width: 700px) {\n    " + floating, 1)[1].split("}", 1)[0]
     assert "bottom: 0;" in sheet and "top: auto;" in sheet and "!important" not in sheet
