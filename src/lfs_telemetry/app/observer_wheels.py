@@ -79,7 +79,8 @@ WHEELS_STYLE = r"""
     .corner { padding-inline: 4px; }
     .wheel-id, .wheel-readings { font-size: 11px; }
   }
-  /* The two pilot lamps of the overlay. Dark, the lens keeps a trace of its colour. */
+  /* The pilot lamps of the overlay: both beside the observed car, the yellow one
+     in the header for everybody. Dark, the lens keeps a trace of its colour. */
   .flag-lamps { display: flex; gap: 6px; }
   .flag-lamp { flex: none; box-sizing: border-box; width: 24px; height: 24px; border-radius: 50%;
     border: 3px solid transparent; box-shadow: 0 0 0 1px #121216;
@@ -89,7 +90,7 @@ WHEELS_STYLE = r"""
   .flag-lamp.yellow { --lens: radial-gradient(circle at 50% 38%, #625517, #2e270b 72%); }
   #driver:not(.offline) .flag-lamp.blue.on { box-shadow: 0 0 0 1px #121216, 0 0 9px 3px #4078ebaa;
     --lens: radial-gradient(circle at 50% 38%, #a7c4ff, #4078eb 42%, #4078eb 58%, #315cb5 75%); }
-  #driver:not(.offline) .flag-lamp.yellow.on { box-shadow: 0 0 0 1px #121216, 0 0 9px 3px #ffdc3caa;
+  :is(.flag,#driver:not(.offline)) .flag-lamp.yellow.on { box-shadow: 0 0 0 1px #121216, 0 0 9px 3px #ffdc3caa;
     --lens: radial-gradient(circle at 50% 38%, #fff3bb, #ffdc3c 42%, #ffdc3c 58%, #c4a92e 75%); }
 """
 
@@ -105,15 +106,16 @@ function signArt(name) {
 const signIcon = name =>
   `<svg class="sign" aria-hidden="true" viewBox="${SIGNS[name].box.join(" ")}">${signArt(name)}</svg>`;
 
-// The flags LFS shows this driver, always in the same place and dark when there is none.
+// Always in the same place, and dark when there is no flag.
+function flagLamp(kind, lit) {
+  const label = esc(say("me_" + kind));
+  return `<span class="flag-lamp ${kind}${lit ? " on" : ""}" role="img" title="${label}"`
+    + ` aria-label="${label}" aria-hidden="${!lit}"></span>`;
+}
+// The flags LFS shows this driver.
 function flagLamps(state, r) {
-  const lamp = (kind, lit) => {
-    const label = esc(say("me_" + kind));
-    return `<span class="flag-lamp ${kind}${lit ? " on" : ""}" role="img" title="${label}"`
-      + ` aria-label="${label}" aria-hidden="${!lit}"></span>`;
-  };
-  return '<div class="flag-lamps">' + lamp("blue", !!r.blue)
-    + lamp("yellow", state.flags?.yellow?.length > 0) + "</div>";
+  return '<div class="flag-lamps">' + flagLamp("blue", !!r.blue)
+    + flagLamp("yellow", state.flags?.yellow?.length > 0) + "</div>";
 }
 
 // The picture is fixed. Keep its tyres and the four readouts across frames

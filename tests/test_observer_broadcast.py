@@ -157,12 +157,12 @@ assert.equal(history.at(0),null);
 """)
 
 
-def test_rewound_race_keeps_sector_colours_without_caching_comparison_graphs():
+def test_rewound_race_keeps_the_sector_colours_of_its_own_moment():
     _run_page_script(r"""
 const assert = require("node:assert/strict");
 const history = timingArchive();
 const car = {plid:3,best_ms:60000,best_lap_sectors_ms:[20000,21000,19000],
-             current_sectors:[{ms:20320}],prior_clocks:[{lap:4}],trace:[[4,0,350],[5,1,145]]};
+             current_sectors:[{ms:20320}]};
 const frame = {live:true,session:{mode:"race",sectors:3,on_air:3},rows:[car]};
 history.push(frame,2);
 history.push({...frame,rows:[{...car,best_ms:59000,best_lap_sectors_ms:[21000,20000,18000]}]},3);
@@ -170,8 +170,7 @@ const past=history.at(2.1), row=past.rows[0];
 assert.equal(markClass(row.current_sectors[0],row,0)," bad");
 assert.equal(progressClass(past,row),"losing");
 assert.equal(progressClass(history.at(3),history.at(3).rows[0]),"gaining");
-assert.ok(!("prior_clocks" in row) && car.prior_clocks.length===1 && !("pastCamera" in past));
-assert.ok(!("trace" in row) && car.trace.length===2);
+assert.ok(row===car && !("pastCamera" in past));
 """)
 
 
@@ -331,7 +330,6 @@ renderLog=()=>{}; draw=()=>{};
 setView=view=>{workspace.dataset.view=view; broadcast.viewChanged()};
 let fitted=0;
 fitBroadcastWindow=()=>active=>{if(active) fitted++};
-$("bc-mini-toggle").checked=true;
 broadcast=setupBroadcast();
 Object.assign(v,{audio:false,audioInterrupted:true,muted:false});
 broadcast.refresh();
@@ -364,19 +362,19 @@ assert.equal($("bc-fit").dataset.screen,"flat");
 assert.equal($("bc-frame").dataset.look,"nineties");
 assert.equal($("bc-frame").dataset.tint,"off");
 fitted=0;
-for(const view of ["overview","map","cards"]){
+for(const view of ["overview","map"]){
   setView(view);
   assert.ok(classes.has("bc-mini"));
   assert.equal($("bc-event-strap").innerHTML,"");
   assert.equal($("history").parentElement,$("map"));
   assert.equal(broadcast.pick(last),last);
 }
-assert.equal(fitted,3);
+assert.equal(fitted,2);
 $("bc-enlarge").onclick();
 assert.equal(workspace.dataset.view,"broadcast");
 assert.equal($("history").parentElement,$("broadcast"));
 assert.ok(!classes.has("bc-mini"));
-assert.equal(fitted,4);
+assert.equal(fitted,3);
 last.rows=[{pos:1,plid:5,name:"<Driver>",name_runs:[[2,"<Driver>"]],last_ms:71220,fastest:true,best_ms:71220}];
 $("bc-on-air-toggle").checked=true;
 last.session.on_air=5;
@@ -441,13 +439,8 @@ assert.equal($("bc-on-air-name").innerHTML,"");
 assert.ok(!$("bc-on-air").hidden); // Reserve the band's space across a camera cut.
 broadcast.access(null,null);
 assert.equal(broadcast.pedalsKey,undefined);
-const fullViewFits=fitted;
-$("bc-mini-toggle").checked=false;
-setView("overview");
-assert.ok(!classes.has("bc-mini") && v.active);
-assert.equal(fitted,fullViewFits);
-$("bc-mini-toggle").checked=true;
 setView("map");
+assert.ok(classes.has("bc-mini") && v.active);
 $("bc-stop").onclick();
 assert.ok(!classes.has("bc-mini") && !v.active);
 assert.equal(made,1);
@@ -789,7 +782,7 @@ last={live:true,me:{row:0},rows:[{name:"Driver",pos:1}],session:{track:"BL1",epo
 lastSeen=Date.now();
 renderLog=()=>{}; draw=()=>{};
 fitBroadcastWindow=()=>()=>{};
-$("bc-mini-toggle").checked=$("bc-record-toggle").checked=true;
+$("bc-record-toggle").checked=true;
 $("bc-event-toggle").checked=true;
 $("bc-style").value="vintage";
 $("bc-tint").checked=$("bc-monitor").checked=true;
@@ -804,7 +797,7 @@ await $("bc-start").handlers.click();
 assert.deepEqual(starts,[[false,false,true]]);
 broadcast.access({director:{target:1}},msg=>posts.push(msg));
 assert.ok($("bc-transport").hidden && $("bc-cam").hidden);
-assert.ok($("bc-layers").hidden && $("bc-graphics").hidden && $("bc-mini-option").hidden);
+assert.ok($("bc-layers").hidden && $("bc-graphics").hidden);
 assert.ok($("bc-on-air").hidden && !$("bc-on-air-name").innerHTML);
 assert.ok($("bc-enlarge").hidden && !$("bc-fullscreen").hidden);
 assert.ok(!$("bc-event-strap").innerHTML);

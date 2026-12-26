@@ -891,9 +891,8 @@ FR: dict[str, str] = {
         "Cloudflare connector (cloudflared.exe cloudflared-windows-amd64.exe)"
     ): "Connecteur Cloudflare (cloudflared.exe cloudflared-windows-amd64.exe)",
     "Get cloudflared": "Télécharger cloudflared",
-    ("Share timing, the map and comparisons. LFS camera access is off by default."): (
-        "Partager les chronos, la carte et les comparaisons. L’accès à la caméra LFS est "
-        "désactivé par défaut."
+    "Share timing, the map and driver tracking. LFS camera access is off by default.": (
+        "Partager les chronos, la carte et le suivi des pilotes. L’accès à la caméra LFS est désactivé par défaut."
     ),
     "Invite my engineer before driving": "Inviter mon ingénieur avant de prendre la piste",
     (
@@ -1304,19 +1303,11 @@ FR: dict[str, str] = {
     "On this computer, use {local}": "Sur cet ordinateur, utilisez {local}",
     "Live timing · LFS Race Engineer": "Chronos en direct · LFS Race Engineer",
     "Classification": "Classement",
-    "Click to locate · Right-click for options": (
-        "Clic pour localiser · Clic droit pour les options"
-    ),
-    "Mark as {side}": "Affecter à {side}",
+    "Click to locate · Right-click to mark": "Clic pour localiser · Clic droit pour marquer",
+    "Tap to locate · Hold to mark": "Toucher pour localiser · Appui long pour marquer",
+    "Mark as {side}": "Marquer comme {side}",
     "Clear {side}": "Effacer {side}",
     "On-track battles": "Luttes en piste",
-    (
-        "Gap to the car ahead. Δ is the change between the last two shared timing points. "
-        "Negative means closing."
-    ): (
-        "Écart avec la voiture devant. Δ indique la variation entre les deux derniers points "
-        "de chronométrage communs. Une valeur négative indique un rapprochement."
-    ),
     "Improving laps": "Tours en amélioration",
     ("Cumulative time at the latest split compared with the same point on the reference lap."): (
         "Temps cumulé au dernier intermédiaire comparé au même point du tour de référence."
@@ -1353,23 +1344,14 @@ FR: dict[str, str] = {
     "is no longer marked by a yellow flag": "n’est plus signalé par un drapeau jaune",
     "takes the chequered flag": "passe sous le drapeau à damier",
     "takes the chequered flag in P{pos}": "passe sous le drapeau à damier en P{pos}",
-    "Highlight driver {side} on the map and in the standings": (
-        "Repérer le pilote {side} sur la carte et dans le classement"
-    ),
     "Grid P{pos}": "Grille P{pos}",
-    "Head to head": "Face-à-face",
     "Overview": "Vue d’ensemble",
     "Driver tracking": "Suivi",
     "Engineer": "Ingénieur",
-    "Track one driver or compare up to four.": "Suivez un pilote ou comparez-en jusqu’à quatre.",
-    "Compact view": "Vue compacte",
-    "Choose up to four drivers from the lists or right-click a driver.": (
-        "Choisissez jusqu’à quatre pilotes dans les listes ou faites un clic droit sur un pilote."
+    "Mark drivers on the map or in {view} to follow them here.": (
+        "Marquez des pilotes sur la carte ou dans {view} pour les suivre ici."
     ),
-    "Right-click a driver on the map, or choose one in {view}, to follow them here.": "Faites un clic droit sur un pilote de la carte, ou choisissez-le dans {view}, pour le suivre ici.",
     "Map": "Carte",
-    "Gap to P{pos}": "Écart avec P{pos}",
-    "Gap at {point}": "Écart à {point}",
     "Drive-through penalty": "Pénalité de passage par la voie des stands",
     "Stop-go penalty": "Pénalité de stop-and-go",
     "Time penalty {time}": "Pénalité de temps {time}",
@@ -1397,7 +1379,6 @@ FR: dict[str, str] = {
     "Battery warning": "Alerte batterie",
     "Low fuel": "Réserve de carburant",
     "Full map": "Carte complète",
-    "Pit stops": "Arrêts aux stands",
     "Observed driver": "Pilote observé",
     "Gap": "Écart",
     "Interval": "Intervalle",
@@ -1427,7 +1408,7 @@ FR: dict[str, str] = {
     "To session best {gap}": "Écart au meilleur temps {gap}",
     "Finish ≈ {margin} laps": "Arrivée (tours) ≈ {margin}",
     "Performance": "Performance",
-    "3-lap avg.": "Moy. 3 tours",
+    "3-lap avg.": "Moy. 3 t.",
     "Air now °C": "Air des pneus °C",
     "Air °C · Δ at line": "Air °C · Δ sur la ligne",
     "Δ at line °C": "Δ sur la ligne °C",
@@ -1437,7 +1418,6 @@ FR: dict[str, str] = {
     "{change} vs ref.": "{change} vs réf.",
     "Previous best": "Record précédent",
     "Sectors (s)": "Secteurs (s)",
-    "Δ S{n} vs best": "Δ S{n} vs record",
     "S{n}": "S{n}",
     "Current lap in bright text, previous lap dimmed": (
         "Tour en cours en clair, tour précédent estompé"
@@ -2716,7 +2696,6 @@ FR: dict[str, str] = {
     "past the limit": "au-delà de la limite",
     "far past the limit": "limite largement dépassée",
     "Layers": "Calques",
-    "Video on other tabs": "Vidéo sur les autres onglets",
     "Enlarge": "Agrandir",
     "Back": "Retour",
     "Full screen": "Plein écran",

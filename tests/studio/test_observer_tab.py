@@ -937,7 +937,6 @@ def test_log_and_race_highlights_survive_browser_refresh_but_reset_with_the_sess
     tab._on_snapshot(snap)
     state = fetch(tab, "/state.json")
     assert state["battles"][0]["change_ms"] == -100
-    assert state["rows"][1]["trace"] == [[3, 1, 810], [3, 2, 710]]
     log = fetch(tab, "/events.json")
     assert log["events"][0]["kind"] == "penalty"
     assert len(log["events"]) == 1
@@ -947,7 +946,7 @@ def test_log_and_race_highlights_survive_browser_refresh_but_reset_with_the_sess
     assert fetch(tab, "/events.json") == log
     tab._on_stale(True)
     paused = fetch(tab, "/state.json")
-    assert not paused["battles"] and "trace" not in paused["rows"][1]
+    assert not paused["battles"]
     assert fetch(tab, "/events.json") == log
     snap["session_generation"] += 1
     tab._on_snapshot(snap)

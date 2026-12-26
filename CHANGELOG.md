@@ -12,15 +12,29 @@ versioning; dates are UTC.
   temperatures fit on one line above and below the car, and **Clutch**,
   **Brake** and **Throttle** are upright bars in the order of the pedals.
 - **Engineer** also gains **Track traffic**, with the cars around the driver on
-  the road, and **Driver tracking**, with the compact cards of the drivers you
-  mark as A, B, C or D. They take the place of **Rivals**. The interval to the
-  cars in front and behind is in the standings of **Overview**, and
-  **Performance** still compares your sectors with theirs.
-- In **Race engineer** the tabs are now **Overview** and **Engineer**. Right-click
-  a driver on the map or in the standings to track them. **Map** stays on
-  phones and tablets, where the other two views have no room for it.
-  **Spectator** keeps all its tabs. The comparison of a card with the observed
-  driver (`Δ Obs`) goes away with the full cards.
+  the road, and **Driver tracking**, with the cards of the drivers you mark as
+  A, B, C or D. They take the place of **Rivals**. The interval to the cars in
+  front and behind is in the standings of **Overview**, and **Performance**
+  still compares your sectors with theirs.
+- **Overview** is now a single Observer page for everybody, with the standings,
+  the drivers you track, the video, the map and **Actions**. **Race engineer**
+  only adds **Engineer**. The **Driver tracking** tab and the option **Video on
+  other tabs** are gone. **Map** stays on phones and other narrow screens. On
+  wider ones, **Enlarge** in the map header opens the large circuit.
+- Right-click a driver in the standings, on the map or on a card to track them
+  as A, B, C or D. On a touchscreen, hold a finger on them. The compact card is
+  the only one now. It repeats the readings of the standings and adds the
+  three-lap average and every sector. In practice and qualifying it compares
+  the lap in progress with the driver's best. The cards stay under the picture
+  in **Monitor**. The differences between two cards and the interval graph are
+  gone.
+- Click a driver to locate them on the map and click again to let go. Letters
+  do not change. If a closer map leaves the car out, a mark at its edge points
+  to it.
+- The Observer header has the yellow pilot lamp of the overlay. It stays in
+  place and lights up while LFS reports a slow or stopped car, beside the names
+  of the drivers involved.
+- Sectors longer than a minute read the same all over the Observer page.
 - **RPM bar** is now **Shift lights**, a row of lamps as on the wheel of a
   single-seater. Five green, five red and five blue ones light up one by one
   as the revs rise. Two orange ones at the end flash from 95 % of your

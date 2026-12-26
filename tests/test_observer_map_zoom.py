@@ -139,8 +139,9 @@ plus.click(); paint();
 const enlarged = xy(8);
 const empty = at(55,40);
 activate({...atCar(8),detail:1});
-activate({...atCar(8),detail:2});
 assert.equal(inspected.id,8);
+activate({...atCar(8),detail:2});  // Two clicks on a car: the second one lets go.
+assert.equal(inspected,null);
 assert.deepEqual(xy(8),enlarged);
 activate({...atCar(8),detail:1});
 activate({...empty,detail:2});

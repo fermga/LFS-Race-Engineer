@@ -38,6 +38,11 @@ def _point(state, lap, sector, *gaps):
         row["checkpoint"] = [lap, sector, elapsed]
 
 
+def _trace(watch, rear):
+    """The last official intervals of a pair, behind the change that it reports."""
+    return [point for key, pair in watch._pairs.items() if key[1] == rear for point in pair.trace]
+
+
 def test_same_lap_replay_rewind_restarts_battle_qualification_and_official_trace():
     state = _race(0.5)
     state["session"].update(replay=True, replay_ms=310000)
@@ -52,7 +57,7 @@ def test_same_lap_replay_rewind_restarts_battle_qualification_and_official_trace
     state["session"]["replay_ms"] = 332000
     assert not watch.update(state, 2.2)
     assert not watch.camera_battles(12)
-    assert state["rows"][1]["trace"] == [[4, 2, 500]]
+    assert _trace(watch, 12) == [[4, 2, 500]]
     state["session"]["replay_ms"] = 334100
     assert watch.update(state, 4.3)[0]["change_ms"] is None
     state["session"]["replay"] = False
@@ -88,7 +93,7 @@ def test_short_dips_and_spikes_never_toggle_the_suggestion_or_invent_a_trace():
     assert watch.update(state, 5.4)
     assert watch.update(state, 6.8)
     assert not watch.update(state, 7)
-    assert "trace" not in rear
+    assert _trace(watch, 12) == []
 
 
 def test_trace_uses_the_same_checkpoint_not_the_current_distance_estimate():
@@ -97,18 +102,16 @@ def test_trace_uses_the_same_checkpoint_not_the_current_distance_estimate():
     _point(state, 3, 0, 623)
     watch = BattleWatch()
     watch.update(state, 0)
-    old = rear["trace"]
-    assert old == [[3, 0, 623]]
+    assert _trace(watch, 12) == [[3, 0, 623]]
     front["checkpoint"] = [4, 1, 295_000]
     rear["int_s"] = 0.8
     assert watch.update(state, 2)[0]["change_ms"] is None
-    assert rear["trace"] == old
+    assert _trace(watch, 12) == [[3, 0, 623]]
     rear["checkpoint"] = [4, 1, 295_571]
     assert watch.update(state, 2.5) == [{"front": 11, "rear": 12, "gap_ms": 800, "change_ms": -52}]
-    # Repeated samples add nothing and old responses are not mutated.
+    # Repeated samples add nothing.
     assert watch.update(state, 2.6)[0]["change_ms"] == -52
-    assert rear["trace"] == [[3, 0, 623], [4, 1, 571]]
-    assert old == [[3, 0, 623]]
+    assert _trace(watch, 12) == [[3, 0, 623], [4, 1, 571]]
     _point(state, 4, 2, 602)
     assert watch.update(state, 3)[0]["change_ms"] == 31
 
@@ -131,7 +134,7 @@ def test_official_intervals_survive_staggered_lap_and_position_packets_without_g
     assert watch.update(state, 2.7)[0]["change_ms"] == -225
     rear.update(lap=5, int_ms=540)
     assert watch.update(state, 2.8)[0]["gap_ms"] == 540
-    assert rear["trace"] == [[4, 2, 765], [4, 0, 540]]
+    assert _trace(watch, 12) == [[4, 2, 765], [4, 0, 540]]
 
 
 def test_points_are_bounded_and_missing_or_reversed_readings_break_the_comparison():
@@ -143,15 +146,14 @@ def test_points_are_bounded_and_missing_or_reversed_readings_break_the_compariso
             _point(state, lap, sector, 690)
             watch.update(state, now)
             now += 1
-    rear = state["rows"][1]
-    assert len(rear["trace"]) == 8
-    assert rear["trace"][0] == [2, 2, 690]
+    assert _trace(watch, 12) == [[4, 2, 690], [4, 0, 690]]
+    assert "trace" not in state["rows"][1]  # no browser needs them
     _point(state, 5, 2, 650)  # S1 was missed
     assert watch.update(state, now)[0]["change_ms"] is None
-    assert rear["trace"] == [[5, 2, 650]]
+    assert _trace(watch, 12) == [[5, 2, 650]]
     _point(state, 5, 0, -100)  # Order at the line was different
     assert watch.update(state, now + 1)[0]["change_ms"] is None
-    assert "trace" not in rear
+    assert _trace(watch, 12) == []
 
 
 def test_a_large_gap_matches_the_front_cars_earlier_crossing():
@@ -161,11 +163,11 @@ def test_a_large_gap_matches_the_front_cars_earlier_crossing():
     front["checkpoint"] = [4, 1, 300_000]
     rear["checkpoint"] = [3, 0, 272_000]
     watch.update(state, 0)
-    assert "trace" not in rear
+    assert _trace(watch, 12) == []
     front["checkpoint"] = [4, 2, 330_000]
     rear["checkpoint"] = [4, 1, 332_000]
     assert watch.update(state, 1) == []
-    assert rear["trace"] == [[4, 1, 32_000]]
+    assert _trace(watch, 12) == [[4, 1, 32_000]]
 
 
 def test_staggered_crossing_cannot_keep_a_battle_alive_on_a_stale_interval():
@@ -180,7 +182,7 @@ def test_staggered_crossing_cannot_keep_a_battle_alive_on_a_stale_interval():
     rear["int_ms"] = None
     assert watch.update(state, 2.4)
     assert not watch.update(state, 3.6)
-    assert rear["trace"] == [[4, 2, 650]]
+    assert _trace(watch, 12) == [[4, 2, 650]]
 
 
 def test_cars_racing_for_position_a_lap_down_are_eligible_together():
@@ -224,11 +226,11 @@ def test_ineligible_pairs_are_immediately_suppressed_and_do_not_reappear_stale(c
     assert watch.update(state, 2)
     rear.update(change)
     assert watch.update(state, 2.1) == []
-    assert "trace" not in rear
+    assert not watch._pairs
     fresh = _race(0.6)
     _point(fresh, 4, 2, 400)
     assert not watch.update(fresh, 2.2)
-    assert fresh["rows"][1]["trace"] == [[4, 2, 400]]
+    assert _trace(watch, 12) == [[4, 2, 400]]
 
 
 @pytest.mark.parametrize(
@@ -260,9 +262,9 @@ def test_session_and_driver_changes_reset_eligibility_and_old_timing(change):
     elif "now" not in change:
         state["session"].update(change)
     assert not watch.update(state, change.get("now", 2.1))
-    assert len(state["rows"][1].get("trace", [])) <= 1
+    assert len(_trace(watch, 12)) <= 1
     if not state["live"] or state["session"]["mode"] != "race":
-        assert "trace" not in state["rows"][1]
+        assert not watch._pairs
 
 
 def test_camera_gets_every_active_battle_without_changing_the_three_web_battles():

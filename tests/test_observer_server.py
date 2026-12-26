@@ -912,22 +912,20 @@ def test_live_sectors_replace_old_cells_and_compare_only_matching_splits():
     _run_page_script(
         r"""
 const assert = require("node:assert/strict");
-T = {h_sector:"S{n}",me_sector_times:"Sectors (s)",driver_split_delta:"Δ S{n} vs best"};
+T = {h_sector:"S{n}",me_sector_times:"Sectors (s)"};
 const s = ms => ({ms,mark:0});
 const a = {plid:1,pos:1,lap:4,sectors:[s(21000),s(32000),s(17000)],current_sectors:[s(20500)]};
 const b = {plid:2,pos:2,lap:4,sectors:[s(21200),s(31500),s(17400)],
   current_sectors:[s(20400),s(30900)],best_lap_sectors_ms:[20700,31000,17000]};
 const state = {live:true,session:{mode:"race",sectors:3,track:"BL1"},rows:[a,b],me:{row:1}};
 assert.deepEqual(sectorComparisons(state,b)[0].delta,[-0.1,null,0.4]);
-assert.deepEqual(comparisonSectors(state,a).map(p=>p.delta),[0.1,0.5,-0.4]);
-assert.deepEqual(comparisonSectors(state,b,a).map(p=>p.delta),[-0.1,-0.5,0.4]);
+assert.deepEqual(driverDeltas(state,a,b),[0.1,0.5,-0.4]);
 const html=sectorTable(state,b);
 assert.match(html,/class="v">20.400/);
 assert.match(html,/class="v">30.900/);
 assert.match(html,/class="v previous-sector">17.400/);
 assert.match(html,/class="good">−0.100<\/td><td>—<\/td><td class="bad previous-sector">\+0.400/);
 assert.doesNotMatch(html,/21.200|31.500|NaN|undefined/);
-assert.match(driverDetails(state,b),/Δ S2 vs best.*−0.400 s/);
 const first={...b,lap:1,sectors:null,current_sectors:[s(19900)]};
 assert.deepEqual(driverDeltas(state,first,{...a,lap:1,sectors:null}),[-0.6,null,null]);
 assert.deepEqual(driverDeltas(state,b,{...a,lap:5}),[-0.6,-1.1,null]);
@@ -1171,8 +1169,9 @@ def test_the_page_covers_timing_fields_and_reports_blue_flags_in_actions():
     assert "blue" in state["rows"][0]
     for kind in ("blue", "blue_clear"):
         assert f'case "{kind}": text = say("log_{kind}")' in PAGE
-    for key in state["rows"][0].keys() - {"blue"}:
-        assert re.search(rf"\b(?:r|c|row)\.{key}\b", PAGE), f"a row: {key}"
+    # The server itself reads the race clock to work out gaps, battles and laps.
+    for key in state["rows"][0].keys() - {"blue", "checkpoint"}:
+        assert re.search(rf"\b(?:r|c|car|row)\.{key}\b", PAGE), f"a row: {key}"
     for key in state["rows"][0]["sectors"][0]:
         assert re.search(rf"\bsector\.{key}\b", PAGE), f"a sector: {key}"
     assert "state.session.sectors" in PAGE
@@ -1306,14 +1305,14 @@ document.documentElement.requestFullscreen = function() { document.fullscreenEle
 document.exitFullscreen = () => { document.fullscreenElement=null; };
 document.addEventListener = (name,fn) => {events[name]=fn;};
 screen.addEventListener = (name,fn) => {events[name]=fn;};
-workspace = {dataset:{view:"cards"}};
+workspace = {dataset:{view:"map"}};
 setupObserverScreen();
 (async () => {
   assert.equal(screen.hidden,false);
   await events.click();
   assert.equal(document.fullscreenElement,document.documentElement);
   assert.equal(screen.getAttribute("aria-pressed"),"true");
-  assert.deepEqual(workspace.dataset,{view:"cards"});
+  assert.deepEqual(workspace.dataset,{view:"map"});
   document.exitFullscreen();
   events.fullscreenchange();
   assert.equal(screen.getAttribute("aria-pressed"),"false");
@@ -1345,35 +1344,31 @@ assert.equal($("rows").writes,0);
     )
 
 
-def test_live_card_speed_changes_without_refreshing_selectors_or_times():
+def test_live_card_speed_changes_without_refreshing_the_name_or_the_times():
     _run_page_script(
         _DRIVER_DOM
         + r"""
 const car = {plid:7,name:"A",speed_kmh:162.8,pos:1};
 const other = {plid:8,name:"A",speed_kmh:245.2,pos:2};
-const speed = $("speed-a"), select = $("pair-a"), body = $("body-a");
+const speed = $("speed-a"), name = $("name-a"), body = $("body-a");
 for (const mode of ["practice","qualifying","race"]) {
   const state = {live:true,session:{mode},rows:[car,other],me:{row:1,speed_kmh:253}};
   followed = driverRef(state,other);
   chooseSide(state,"A",car);
-  chooseSide(state,"B",null);
-  syncComparison(state,car);
-  assert.doesNotMatch(speed.innerHTML,/Δ/);
-  chooseSide(state,"B",other);
-  syncComparison(state,car);
-  assert.match(speed.innerHTML,/163 <small>km\/h.*Δ B.*−82/);
-  const previous = [select.writes,speed.writes,body.writes];
+  drawTracking(state);
+  assert.equal(speed.innerHTML,"163 <small>km/h</small>");
+  const previous = [name.writes,speed.writes,body.writes];
   car.speed_kmh=163.1;
-  syncComparison(state,car);
-  assert.deepEqual([select.writes,speed.writes,body.writes],previous);
+  drawTracking(state);
+  assert.deepEqual([name.writes,speed.writes,body.writes],previous);
   car.speed_kmh=0;
-  syncComparison(state,car);
-  assert.match(speed.innerHTML,/>0 <small>km\/h/);
-  assert.deepEqual([select.writes,body.writes],[previous[0],previous[2]]);
-  assert.match(speedReading({...state,me:null},"A",other),/>245 /);
-  assert.match(speedReading({...state,live:false},"A",other),/>— /);
+  drawTracking(state);
+  assert.equal(speed.innerHTML,"0 <small>km/h</small>");
+  assert.deepEqual([name.writes,body.writes],[previous[0],previous[2]]);
+  assert.match(speedReading({...state,me:null},other),/^245 /);
+  assert.match(speedReading({...state,live:false},other),/^— /);
   for (const speed_kmh of [null,undefined,NaN,-1])
-    assert.match(speedReading(state,"A",{...car,speed_kmh}),/>— /);
+    assert.match(speedReading(state,{...car,speed_kmh}),/^— /);
   car.speed_kmh=162.8;
 }
 """
@@ -1389,7 +1384,7 @@ const own = {name:"A", pos:1, penalty:"DT"};
 const penalised = {plid:5, name:"B", pos:2, penalty:"+45 s"};
 const state = {live:true, session:{mode:"race"}, rows:[own, penalised], me:{row:0}};
 chooseSide(state,"B",penalised);
-const badge=()=>{syncComparison(state,penalised);return $("status-b").innerHTML;};
+const badge=()=>{drawTracking(state);return $("status-b").innerHTML;};
 drawDriver(state);
 assert.match($("driver-times").innerHTML, /aria-label="Drive-through"[^>]*>DT</);
 assert.match(badge(), /aria-label="Time penalty [+]45 s"[^>]*>[+]45 s</);
@@ -1541,13 +1536,13 @@ $("board").querySelector = selector => {
 };
 const window = {addEventListener:name => events.push(name)};
 const matchMedia = () => ({matches:false});
-for (const id of ["rows","map-follow","full-map","picks","log-key","driver-menu","open-driver","views","timing-columns","cards-compact",
-                  "map-zoom-in","map-zoom-out","map-zoom-reset",
-                  ...[..."abcd"].flatMap(k=>["activate-"+k,"pair-"+k]),
-                  "history","bc-start","bc-help","bc-range","bc-stage","broadcast"])
+for (const id of ["rows","map-follow","picks","log-key","driver-menu","views","timing-columns","tracked-cards",
+                  "map-zoom-in","map-zoom-out","map-zoom-reset","map-expand","history","bc-start","bc-help","bc-range","bc-stage","broadcast"])
   $(id).addEventListener = name => events.push(name);
 const canvasEvents = [];
 $("track-map").addEventListener = name => canvasEvents.push(name);
+$("detail").append = () => {};
+$("views").querySelectorAll = () => [];
 let requests = 0, polls = 0, intervals = 0;
 const labels = {lang:"es",title:"Tiempos",h_board:"Posiciones",driver_hint:"Elige un piloto"};
 json = async path => {
@@ -1568,11 +1563,14 @@ tick = async () => { polls++; };
   assert.equal(document.documentElement.lang,"es");
   assert.equal($("h-board").textContent,labels.h_board);
   assert.equal($("board-hint").textContent,labels.driver_hint);
-  assert.deepEqual(events.sort(),["blur",...Array(7).fill("change"),...Array(18).fill("click"),
-    "contextmenu","dblclick","focusin","fullscreenchange","input","keydown","keydown","keydown","pagehide",
-    "pointercancel","pointerdown","pointerdown","pointermove","resize","resize","webkitfullscreenchange"]);
-  assert.deepEqual(canvasEvents.sort(),["click","contextmenu","lostpointercapture","pointercancel","pointerdown",
-    "pointerleave","pointermove","pointerup","touchcancel","touchend","touchmove","touchstart","wheel"]);
+  const count = names => Object.fromEntries([...new Set(names)].sort()
+    .map(name => [name,names.filter(other => other === name).length]));
+  assert.deepEqual(count(events),{blur:1,change:3,click:13,contextmenu:4,dblclick:1,focusin:1,
+    fullscreenchange:1,input:1,keydown:3,pagehide:1,pointercancel:3,pointerdown:4,pointermove:3,
+    pointerup:2,resize:2,touchend:2,webkitfullscreenchange:1});
+  assert.deepEqual(count(canvasEvents),{click:1,contextmenu:2,lostpointercapture:1,pointercancel:2,
+    pointerdown:2,pointerleave:1,pointermove:2,pointerup:2,touchcancel:1,touchend:2,touchmove:1,
+    touchstart:1,wheel:1});
   assert.equal(polls,1);
   assert.equal(intervals,1);
 })().catch(error => { console.error(error); process.exitCode = 1; });
@@ -1636,7 +1634,7 @@ def test_empty_first_poll_and_lost_connection_cannot_leave_live_alerts():
         _DRIVER_DOM
         + _WHEEL_CLOCK
         + r"""
-drawBoard = drawMap = () => {};
+drawBoard = drawMap = syncTabs = () => {};
 state.session.track = null;
 state.flags.yellow = ["Alex"];
 driver.blue = true;
@@ -1765,8 +1763,8 @@ for (const mode of ["race","practice","qualifying"]) {
   const state = {live:true,session:{mode},rows:[car],me:{row:0,warnings:["engine_severe"]}};
   chooseSide(state,"D",car);
   const check = () => {
-    workspace={dataset:{view:"cards"}};
-    syncComparison(state,null);
+    workspace={dataset:{view:"overview"}};
+    drawTracking(state);
     const signals = standingsSignals(state,car);
     assert.equal($("status-d").innerHTML,signals);
     assert.doesNotMatch($("body-d").innerHTML,/row-signals|chip|notice|handover-line|pit-signal|signal-text/);

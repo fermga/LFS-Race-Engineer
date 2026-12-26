@@ -153,9 +153,6 @@ OBSERVER_STYLE = (
     background:linear-gradient(var(--tile),var(--panel));
   }
   :root[data-mode="light"] .state.away { color:#234f91; }
-  :root[data-mode="light"] .flag.green { background:#daf3e7; color:#08643e; }
-  :root[data-mode="light"] .flag.yellow { background:#ffdc3c; color:#181818; }
-  :root[data-mode="light"] .flag.finish { background:#dee5ee; }
   :root[data-mode="light"] .penalty { background:#fff0d6; }
   :root[data-mode="light"] .notice:not(.compare) { background:var(--field); }
   :root[data-mode="light"] .camera-alert[data-kind=incident] { --tone:var(--wall); }

@@ -1,4 +1,4 @@
-"""Session highlights, timing comparisons and event history for the Observer page.
+"""Session highlights, marked drivers, views and event history for the Observer page.
 
 Inline assets ship with the application and require no additional web dependencies.
 """
@@ -76,300 +76,85 @@ HIGHLIGHT_STYLE = (
   :root { --pair-ink: #0b1119; }
   .notice.compare { color: var(--pair-color); background: var(--pair-ink); border-color: currentColor;
     justify-content: center; min-width: 18px; font: 700 12px var(--figures); }
-  .choice, .follow-choice { display: flex; flex: 1; align-items: center; min-width: 0; gap: 5px; }
-  .follow-choice { margin-left: auto; flex: 0 1 300px; margin-block: -5px; }
+  .follow-choice { display: flex; flex: 0 1 300px; align-items: center; min-width: 0; gap: 5px;
+    margin-left: auto; margin-block: -5px; }
   #follow-label { text-transform: none; letter-spacing: normal; color: var(--dim); }
-  #full-map { margin-left: 0; }
-  .choice select, .follow-choice select { flex: 1; width: 0; min-width: 0; color: var(--text);
+  .follow-choice select { flex: 1; width: 0; min-width: 0; color: var(--text);
     background: var(--field); border: 1px solid var(--outline); border-radius: 5px; cursor: pointer;
     font: 600 13px var(--font); padding: 3px 4px; min-height: 28px; text-overflow: ellipsis; }
-  select:is(:hover,:focus-visible) { border-color: var(--pair-color,var(--me)); }
-  .choice:has([aria-pressed=true]) select { border-color: var(--pair-color); }
-  .choice button {
-    background: var(--pair-ink); font: 700 13px var(--figures); color: var(--pair-color);
-    border: 1px solid var(--outline); border-radius: 5px; cursor: pointer; min-width: 28px; height: 28px; }
-  .choice button[aria-pressed=true] { background: var(--pair-color); color: var(--pair-ink); }
-  .choice button:hover:enabled { border-color: var(--pair-color); }
-  .choice button:disabled { opacity: .7; cursor: default; }
-  #detail-body { flex: none; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
-  #detail-body[data-count="1"] { grid-template-columns: minmax(0,1fr); }
-  #detail article { min-width: 0; margin-top: 8px; border-top: 2px solid var(--pair-color);
-    padding-top: 6px; container: card / inline-size; }
-  .card-top, .detail-live { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-  .card-side { color: var(--pair-color); font: 700 15px var(--figures); }
-  .tracked-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-    flex: 1 1 100px; font: 650 15px var(--font); }
-  .card-top span:empty { display: none; }
-  .detail-live b { font: 700 18px var(--figures); }
-  .detail-live small { font: 600 12px var(--font); }
-  .detail-live b small, .crossing, .own-best { color: var(--dim); }
-  .crossing, .own-best { display: flex; flex-wrap: wrap; justify-content: space-between;
-    font-size: 12px; margin-top: 4px; gap: 2px 6px; }
-  .own-best b { color: var(--text); font: 700 13px var(--figures); }
-  .readings { display: grid; gap: 5px; grid-template-columns: repeat(auto-fit,minmax(min(100%,290px),1fr)); }
-  .matchup { table-layout: fixed; font-size: clamp(13px,4cqw,16px); border-top: 1px solid var(--line); }
-  .matchup :is(th,td) { position: static; background: none; border: 0; padding: 1px 3px; }
-  .matchup thead th { color: var(--dim); font-size: 11px; padding-top: 4px; font-weight: 500; text-transform: uppercase; }
-  .matchup th:first-child { width: 48px; text-align: left; padding-left: 0; }
-  .matchup tbody th, .card-top small span, .comparison span, .crossing span span {
-    color: var(--pair-color); font-size: 12px; font-weight: 600; }
-  .matchup tbody tr:first-child th,
-  :is(.card-top small,.comparison,.crossing) span:is(.side-a,.side-b,.side-c,.side-d) {
-    background: var(--pair-ink); border-radius: 3px; padding-inline: 3px; }
-  :root[data-mode="light"] .notice.compare,
-  :root[data-mode="light"] .matchup tbody tr:first-child th,
-  :root[data-mode="light"] :is(.card-top small,.comparison,.crossing) span:is(.side-a,.side-b,.side-c,.side-d) {
-    background: var(--pair-color); color: var(--pair-ink); }
-  .matchup td { font: 650 1em var(--figures); }
-  .matchup tbody tr:first-child td { font-weight: 700; }
-  .matchup .comparison { font-size: .92em; color: var(--dim); }
-  .trace:not(:empty) { display: flex; gap: 2px 8px; align-items: center;
-    border-top: 1px solid var(--line); margin-top: 5px; padding-top: 4px; flex-wrap: wrap;
-    font-size: 12px; color: var(--dim); }
-  .trace svg { height: 29px; width: clamp(78px,27%,150px); color: var(--me); }
-  .trace polyline { stroke-width: 1.8; }
-  .trace circle { fill: currentColor; stroke: var(--panel); stroke-width: 1; }
-  .trace .edge { font: 600 13px var(--figures); color: var(--text); }
-  .trace .end { margin-left: auto; }
-  .offline :is(#highlights,.trace,.crossing) { display:none; }
-  @container card (width < 400px) {
-    .detail-meta { gap: 2px 8px; font-size: 12px; }
-    .trace { justify-content: space-between; }
-    .trace > :first-child { width: 100%; }
-    .trace .end { display: none; }
-  }
-  @container card (width < 315px) {
-    .card-top, .detail-live { gap: 4px; }
-    .matchup :is(th,td) { padding-inline: 1px; }
-    .matchup thead th { font-size: 10px; }
-    .matchup th:first-child { width: 38px; }
-    .matchup .comparison th span { font-size: 11px; }
-    .detail-live small, .detail-live small span { font-size: 11px; }
-    .detail-live b { font-size: 16px; }
-  }
+  select:is(:hover,:focus-visible) { border-color: var(--me); }
   @container map (width < 428px) {
     #map h2 { gap: 5px; padding-inline: 8px; }
     #h-map { display:none; }
     .follow-choice { flex: 1; }
-    #full-map { font-size: 11px; padding-inline: 4px; }
-  }
-  @container board (width < 490px) {
-    .detail-head { gap: 4px; }
-    .choice { gap: 2px; }
-    .choice select { font-size: 12px; padding-inline: 0; }
   }
   @media (pointer:coarse) {
-    .choice select, .choice button, .follow-choice select { min-height: 34px; }
+    .follow-choice select { min-height: 34px; }
   }
-  /* The selector and its live values occupy the same named column, even
-     with empty slots. Keep the native selects mounted across view changes. */
-  #card-heading, #cards-intro, .brief { display: none; }
-  .tracking-grid { display: contents; }
-  main[data-view=overview] #detail { padding: 8px; }
-  main[data-view=overview] #detail :is(.trace,.card-data,.tracked-name,.card-side) { display:none; }
-  main[data-view=overview] .tracking-grid { display: grid; column-gap: 8px;
-    grid-template-columns: repeat(4,minmax(0,1fr)); grid-template-areas: "a b c d" "va vb vc vd"; }
-  main[data-view=overview] :is(.detail-head,#detail-body) { display: contents; }
-  .choice.side-a { grid-area: a; } #card-a { grid-area: va; }
-  .choice.side-b { grid-area: b; } #card-b { grid-area: vb; }
-  .choice.side-c { grid-area: c; } #card-c { grid-area: vc; }
-  .choice.side-d { grid-area: d; } #card-d { grid-area: vd; }
-  main[data-view=cards] .choice, main[data-view=cards] #detail article { grid-area: auto; }
-  main[data-view=overview] .choice { background: var(--tile); padding: 5px;
-    border-radius: 7px 7px 0 0; border-top: 2px solid var(--pair-color); }
-  main[data-view=overview] .choice button { border: 0; min-width: 24px; padding: 2px; font-size: 15px; }
-  main[data-view=overview] .choice button:enabled:hover { box-shadow: inset 0 0 0 1px var(--pair-color); }
-  main[data-view=overview] .choice select { background: var(--panel); border-color: var(--line); }
-  main[data-view=overview] .choice select:is(:hover,:focus-visible) { border-color: var(--pair-color); }
-  main[data-view=overview] #detail article { display: flex; align-items: flex-end; justify-content: space-between;
-    padding: 0 9px 7px; gap: 4px; background: var(--tile); margin: 0; border: 0; border-radius: 0 0 7px 7px; }
-  main[data-view=overview] .card-top { gap: 2px 6px; flex-direction: row-reverse; justify-content: flex-end; }
-  main[data-view=overview] .brief { display: flex; align-items: end; gap: 16px; text-align: right; }
-  main[data-view=overview] .brief .fact { border: 0; padding: 0; }
-  main[data-view=overview] .detail-live b { display: flex; flex-direction: column-reverse; }
-  main[data-view=overview] #detail :is(.detail-live b,.brief .v) { font: 650 clamp(14px,9cqw,18px)/1.2 var(--figures); }
-  main[data-view=overview] #detail :is(.detail-live b small,.brief .k) { font: 600 11px/1.5 var(--font);
-    color: var(--dim); text-transform: uppercase; letter-spacing: .04em; }
-  @container card (width < 290px) {
-    main[data-view=overview] .brief .fact:last-child { display: none; }
-  }
-  @container board (width < 675px) {
-    main[data-view=overview] .tracking-grid { grid-template-columns: repeat(2,minmax(0,1fr));
-      grid-template-areas: "a b" "va vb" "c d" "vc vd"; }
-    main[data-view=overview] .choice:is(.side-c,.side-d) { margin-top: 6px; }
-    main[data-view=overview] .choice { padding: 3px; }
-    main[data-view=overview] #detail article { padding: 0 6px 4px; }
-  }
-  /* Match the number of columns to the usable width beside the standings. */
-  main[data-view=cards] #detail { background: var(--field); padding: clamp(12px,1.35vw,22px); }
-  main[data-view=cards] #card-heading { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
-  #cards-title { margin: 0; font: 700 22px var(--title-font); }
-  #cards-tip { color: var(--dim); font-size: 13px; }
-  #cards-compact { display: inline-flex; align-items: center; flex: none; gap: 7px; margin-left: auto;
-    background: var(--panel); border: 1px solid var(--outline); border-radius: 6px; padding: 6px 10px;
-    font: 600 13px var(--font); color: var(--dim); cursor: pointer; min-height: 34px; }
-  #cards-compact:is(:hover,:focus-visible,[aria-pressed=true]) {
-    color: var(--accent); border-color: var(--accent); }
-  #cards-compact[aria-pressed=true] { background: var(--active); }
-  #cards-compact svg { width: 16px; height: 16px; }
-  main[data-view=cards] #cards-intro { display: flex; flex: 1; }
-  main[data-view=cards] .detail-head { gap: 10px; grid-template-columns: repeat(4,minmax(0,1fr));
-    position: sticky; top: calc(-1 * clamp(12px,1.35vw,22px)); z-index: 1;
-    padding-block: 8px; background: var(--field); }
-  main[data-view=cards] .choice select { min-height: 38px; font-size: 15px; padding-inline: 8px; }
-  main[data-view=cards] .choice button { min-width: 34px; height: 38px; }
-  main[data-view=cards] #detail-body { margin-top: 10px; }
-  main[data-view=cards] #detail article { margin: 0; padding: clamp(12px,1.25vw,22px);
-    background: var(--panel); border-radius: 6px 6px 10px 10px; }
-  :is(main[data-view=cards],.tracking) .card-top { gap: 8px; padding-bottom: 12px; }
-  main[data-view=cards] .detail-live { order: 2; flex: 1 0 100%; }
-  :is(main[data-view=cards],.tracking) .detail-meta { align-content: start; line-height: 1.6;
-    margin: 0 0 13px; gap: 4px 5px; font-size: 13px; }
-  main[data-view=cards] .detail-live b { font-size: 25px; }
-  :is(main[data-view=cards],.tracking) .card-side { display: grid; place-items: center; width: 26px; height: 26px;
-    border-radius: 6px; color: var(--pair-ink); background: var(--pair-color); font-size: 17px; }
-  main[data-view=cards] .tracked-name { font-size: clamp(15px,1vw,18px); }
-  main[data-view=cards] .detail-live { gap: 4px 12px; }
-  main[data-view=cards] .detail-live > small { color: var(--dim); border-left: 1px solid var(--line); padding-left: 9px; }
-  :is(main[data-view=cards],.tracking) .detail-meta > span:not(.row-signals) {
-    color: var(--text); padding: 2px 7px; border-radius: 5px; background: var(--tile); }
-  :is(main[data-view=cards],.tracking) .matchup tbody tr:first-child { background: var(--raised); }
-  :is(main[data-view=cards],.tracking) .matchup tbody tr:first-child th { padding-left: 6px; border-radius: 5px 0 0 5px; }
-  :is(main[data-view=cards],.tracking) .matchup tbody tr:first-child td:last-child { border-radius: 0 5px 5px 0; }
-  main[data-view=cards] .matchup tbody tr.comparison { background: none; }
-  main[data-view=cards] .matchup .comparison + .comparison > * { border-top: 1px solid var(--line); }
-  main[data-view=cards] .readings { gap: 12px; grid-template-columns: minmax(0,1fr); }
-  main[data-view=cards] .matchup { font-size: clamp(15px,4cqw,20px); }
-  main[data-view=cards] .matchup :is(td,th) { padding-block: clamp(3px,.7vh,8px); }
-  main[data-view=cards] .matchup thead th { letter-spacing: .04em; font-size: 12px; }
-  main[data-view=cards] .matchup .comparison { font-size: .85em; }
-  /* Align times and differences whenever four signed splits fit. The
-     switch to two cards at 645px briefly makes each column narrower. */
-  @container board (380px <= width < 645px) or (width >= 765px) {
-    main[data-view=cards] .matchup .comparison { font-size: 1em; }
-    main[data-view=cards] .matchup .comparison td { line-height: 1.04; }
-  }
-  main[data-view=cards] .crossing, main[data-view=cards] .own-best { font-size: 13px; margin-top: 10px; }
-  main[data-view=cards] .trace:not(:empty) { margin-top: 15px; padding-top: 12px; gap: 6px 10px; }
-  main[data-view=cards] .trace > :first-child { color: var(--dim); width: 100%; }
-  main[data-view=cards] .trace svg { flex: 1; height: clamp(42px,6.5vh,80px); }
-  main[data-view=cards] .trace .end { width: 100%; display: block; text-align: right; }
-  main[data-view=cards] .trace .edge { font-size: 16px; }
-  main[data-view=cards] #detail .fact .v { font-size: clamp(17px,3cqw,24px); }
-  main[data-view=cards] .sectors { margin-top: 20px; }
-  main[data-view=cards] .sectors th { padding-block: 12px; }
-  /* Keep timing rows level across cards with different penalties or references. */
-  @supports (grid-template-rows: subgrid) {
-    @container board (width >= 645px) {
-      main[data-view=cards] #detail-body:not([data-count="1"]) { row-gap: 0; }
-      main[data-view=cards] #detail-body:not([data-count="1"]) article {
-        container-type: normal; display: grid; grid-template-columns: minmax(0,1fr);
-        grid-row: span 7; grid-template-rows: subgrid; row-gap: 0;
-        margin-bottom: 14px; align-items: start; }
-      main[data-view=cards] #detail-body:not([data-count="1"]) .card-data {
-        display: grid; grid-template-columns: minmax(0,1fr); grid-row: 2 / 7;
-        grid-template-rows: subgrid; row-gap: 0; }
-      main[data-view=cards] #detail-body:not([data-count="1"]) .matchup {
-        font-size: clamp(14px,var(--table-size,1.8cqw),20px); }
-      main[data-view=cards] #detail-body:not([data-count="1"]) .card-top {
-        container: card / inline-size; }
-      main[data-view=cards] #detail-body:not([data-count="1"]) .readings {
-        grid-row: 2 / 4; grid-template-rows: subgrid; row-gap: 0; align-items: start; }
-      main[data-view=cards] #detail-body:not([data-count="1"]) .matchup + .matchup { margin-top: 12px; }
-      main[data-view=cards] #detail-body:not([data-count="1"]) .own-best { grid-row: 5; }
-      main[data-view=cards] #detail-body:not([data-count="1"]) .trace { grid-row: 7; }
-    }
-  }
-  @container board (width >= 1000px) {
-    main[data-view=cards] #detail-body[data-count="3"] {
-      --table-size: 1.24cqw; grid-template-columns: repeat(3,minmax(0,1fr)); }
-  }
-  @container board (width >= 1340px) {
-    main[data-view=cards] #detail-body[data-count="4"] {
-      --table-size: 1cqw; grid-template-columns: repeat(4,minmax(0,1fr)); }
-  }
-  @container board (width < 860px) {
-    main[data-view=cards] .detail-head { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  }
-  @container board (width < 645px) {
-    main[data-view=cards] #detail-body { grid-template-columns: minmax(0,1fr); }
-    main[data-view=cards] .detail-head { gap: 5px; }
-    main[data-view=cards] .choice button { min-width: 32px; padding: 2px; }
-    main[data-view=cards] .choice select { font-size: 13px; padding-inline: 2px; }
-  }
-  @media (min-width: 1001px) and (max-height: 800px) {
-    main[data-view=cards] #card-heading { margin-bottom: 10px; }
-    main[data-view=cards] #detail-body { margin-top: 10px; }
-    main[data-view=cards] .card-top { padding-bottom: 6px; }
-    main[data-view=cards] .matchup :is(td,th) { padding-block: 4px; }
-    main[data-view=cards] .detail-meta { margin-bottom: 7px; }
-    main[data-view=cards] .trace:not(:empty) { padding-top: 8px; margin-top: 10px; }
-  }
-  @media (max-width: 1000px) {
-    main[data-view=cards] #card-heading { gap: 6px; margin: 0; }
-    #cards-tip { display: none; }
-    #cards-title { font-size: 17px; }
-    #cards-compact { padding-inline: 7px; }
-    main[data-view=cards] .detail-head { top: -12px; }
-    main[data-view=cards] #detail-body { margin-top: 6px; }
-    main[data-view=cards] .matchup :is(td,th) { padding-block: 3px; }
-    main[data-view=cards] .detail-meta { font-size: 13px; margin-bottom: 8px; }
-  }
-  @media (max-width: 1000px) and (max-height: 500px) {
-    main[data-view=cards] .detail-head { position: static; }
-    main[data-view=cards] #detail { padding: 6px 8px; }
-    @container board (width >= 490px) {
-      main[data-view=cards] .detail-head { grid-template-columns: repeat(4,minmax(0,1fr)); padding-block: 4px; }
-      main[data-view=cards] .choice { gap: 3px; }
-      main[data-view=cards] .choice button { min-width: 28px; }
-    }
-    main.bc-ready[data-view=cards] #detail { min-height: min(74dvh,360px); }
-  }
-  @container card (width < 360px) {
-    main[data-view=cards] .matchup { font-size: 14px; }
-    main[data-view=cards] .detail-live b { font-size: 18px; }
-    main[data-view=cards] .card-top { gap: 4px; }
-  }
-  /* The compact view reuses the driver's own rows and timing colours. */
-  main[data-view=cards] #detail-body.compact article { padding: 12px; }
-  :is(#detail-body.compact,.tracking) .card-top { align-items: center; padding-bottom: 7px; }
-  :is(#detail-body.compact,.tracking) .detail-live { flex: 0 0 auto; margin-left: auto; }
-  :is(#detail-body.compact,.tracking) .detail-live b { font-size: 20px; }
-  :is(#detail-body.compact,.tracking) .detail-meta { min-height: 0; margin-bottom: 8px; align-items: center; }
-  :is(#detail-body.compact,.tracking) .row-signals { flex-wrap: wrap; }
-  #detail-body.compact .matchup :is(td,th) { padding-block: 4px; }
-  :is(#detail-body.compact,.tracking) .matchup + .matchup { margin-top: 6px; }
-  :is(#detail-body.compact,.tracking) .readings { gap: 6px; }
-  @container card (width < 320px) {
-    :is(#detail-body.compact,.tracking) .detail-live b { font-size: 16px; }
-    :is(#detail-body.compact,.tracking) .tracked-name { flex-basis: 60px; }
-  }
-  /* The engineer reads those cards beside the observed driver, and the map is in
-     both of the views left: neither needs a tab. A narrow screen shows one thing
-     at a time, so there the map keeps its own. */
-  body:has(main.bc-engineer) #views [data-view=cards] { display: none; }
-  @media (min-width: 1001px) {
-    body:has(main.bc-engineer) #views [data-view=map] { display: none; }
-  }
-  .tracking { grid-area: tracked; container: tracking / inline-size; }
-  .tracking article { min-width: 0; container: card / inline-size; padding: 8px 9px;
-    background: var(--panel); border-top: 2px solid var(--pair-color); border-radius: 6px 6px 8px 8px; }
-  .tracking .matchup :is(td,th) { padding-block: 2px; }
-  .tracking .matchup th:first-child { width: 24px; }
-  #tracked-cards { display: grid; gap: 8px; margin-top: 8px; }
+  /* The drivers marked A to D, on one set of cards: under the standings, below
+     the enlarged picture and beside the car that the engineer observes. Every
+     reading of the standings sits below its name, in groups of three. */
+  #detail, .tracking { container: tracking / inline-size; }
+  #detail { padding: 8px; }
+  .tracking { grid-area: tracked; }
+  .tracking #tracked-cards { margin-top: 8px; }
   #tracking-hint { margin: 7px 0 0; color: var(--dim); font-size: 13px; }
-  @container tracking (width >= 430px) {
+  #tracked-cards { display: grid; gap: 8px; }
+  #tracked-cards article { min-width: 0; container: card / inline-size; padding: 4px 7px 6px;
+    background: var(--tile); border-top: 2px solid var(--pair-color); border-radius: 6px;
+    cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .tracking #tracked-cards article { background: var(--panel); }
+  .card-top { display: flex; align-items: center; gap: 6px; }
+  .card-top > span:empty { display: none; }
+  .card-driver { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; min-height: 28px;
+    padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: inherit;
+    font: 650 clamp(14px,6.8cqw,16px)/1.3 var(--font); }
+  .card-side { display: grid; flex: none; place-items: center; width: 20px; height: 20px; border-radius: 5px;
+    background: var(--pair-color); color: var(--pair-ink); font: 700 14px/1 var(--figures); }
+  .card-driver .tracked-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  @media (hover: hover) {
+    #tracked-cards article:hover .tracked-name { text-decoration: underline; text-underline-offset: 3px; }
+  }
+  .card-speed { flex: none; font: 700 clamp(15px,8cqw,18px)/1.2 var(--figures); white-space: nowrap; }
+  .card-speed small { font: 600 11px var(--font); color: var(--dim); }
+  .card-data { display: grid; gap: 4px 18px; }
+  .card-group { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 4px; }
+  #tracked-cards .fact { min-width: 0; padding: 0; border: 0; }
+  #tracked-cards .k { overflow: hidden; color: var(--dim); font: 600 10px/1.35 var(--font);
+    letter-spacing: 0; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+  #tracked-cards .v { font: 650 clamp(12px,7.4cqw,16px)/1.25 var(--figures); }
+  #tracked-cards .previous-sector:not(.pb,.fastest,.bad) { color: var(--dim); }
+  #tracked-cards .good { color: var(--good); }
+  #tracked-cards .bad { color: var(--bad); }
+  .offline .card-speed { visibility: hidden; }
+  .offline #highlights { display:none; }
+  @container card (width < 196px) {
+    .card-group { column-gap: 3px; }
+    #tracked-cards .k { font-size: 10.5px; text-transform: none; }
+  }
+  @container tracking (width < 360px) {
+    #tracked-cards article { padding-inline: 5px; }
+  }
+  @container card (width >= 560px) {
+    .card-data { grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); }
+  }
+  @container tracking (width >= 320px) {
     #tracked-cards:not([data-count="1"]) { grid-template-columns: repeat(2,minmax(0,1fr)); }
   }
-  @container tracking (width >= 660px) {
+  @container tracking (width >= 515px) {
     #tracked-cards[data-count="3"] { grid-template-columns: repeat(3,minmax(0,1fr)); }
   }
-  @container tracking (width >= 880px) {
+  @container tracking (width >= 690px) {
     #tracked-cards[data-count="4"] { grid-template-columns: repeat(4,minmax(0,1fr)); }
   }
   #board .scroll { min-height: 100px; }
+  /* A narrow board has no room for the hint beside its title. In Overview it
+     takes a line of its own until somebody is marked. */
   @container board (max-width: 485px) {
     #board-hint { display: none; }
+    main[data-view=overview] #board:has(+ #detail[hidden]) h2 { flex-wrap: wrap; row-gap: 3px; }
+    main[data-view=overview] #board:has(+ #detail[hidden]) #board-hint {
+      display: block; order: 1; flex: 1 0 100%; margin: 0; }
   }
   @container board (max-width: 600px) {
     #picks { grid-template-columns: 1fr; gap: 3px; }
@@ -435,7 +220,7 @@ function* battlePairs(state) {
     if (!front || !b.front || !b.rear || driverKey(front) !== b.front ||
         !(front.pos > 0) || rear.pos !== front.pos + 1 || !Number.isFinite(b.gap_ms)) continue;
     const gap = rear.int_s == null ? "+" + (b.gap_ms / 1000).toFixed(3) : "≈ " + (b.gap_ms / 1000).toFixed(2);
-    yield {front,rear,gap,change:b.change_ms};
+    yield {front,rear,gap};
   }
 }
 
@@ -471,39 +256,8 @@ function drawHighlights(state) {
   });
 }
 
-function timingPoint([lap, sector]) {
-  const line = sector ? say("h_sector", {n:sector}) : say("finish");
-  return lapLabel(lap) + " · " + line;
-}
-
-function intervalTrace(state, r) {
-  const data = r.trace;
-  if (!state.live || state.session.mode !== "race" || r.pit || r.finished ||
-      !(r.pos > 1) || !(data?.length >= 2)) return "";
-  const values = data.map(p => p[2]);
-  const low = Math.min(...values), high = Math.max(...values);
-  // A few milliseconds of jitter must not fill the entire chart.
-  const scale = 23 / Math.max(100, high - low);
-  const points = data.map((p,i) => [5 + i * 140 / (data.length - 1), 17 - (p[2] - (high+low)/2)*scale]);
-  const reading = p => (p[2]/1000).toFixed(3) + " s";
-  const captions = data.map(p => timingPoint(p) + " · " + reading(p));
-  const circles = points.map(([x,y],i) =>
-    `<circle cx="${x}" cy="${y}" r="3"><title>${esc(captions[i])}</title></circle>`).join("");
-  const change = (values.at(-1) - values.at(-2)) / 1000;
-  const ahead = state.rows.find(row => row.pos === r.pos-1);
-  const label = esc(say("trace", {pos:r.pos-1}))
-    + (ahead?.name ? " · " + (paintedName(ahead) || esc(ahead.name)) : "");
-  return `<span>${label}</span><span class="edge" title="${esc(captions[0])}">${reading(data[0])}</span>`
-    + `<svg viewBox="0 0 150 34" role="img" aria-label="${esc(captions.join(", "))}">`
-    + `<polyline points="${points.join(" ")}"/>${circles}</svg>`
-    + `<span class="edge" title="${esc(captions.at(-1))}">${reading(data.at(-1))}</span>`
-    + `<span class="end" title="${esc(say("battle_info"))}">${esc(timingPoint(data.at(-1)))} · `
-    + `<b class="${tone(change,true,3)}">Δ ${signed(change,3)} s</b></span>`;
-}
-
 // Tracked entries are independent of the white halo, map camera and local telemetry.
 const slots = Object.fromEntries(comparisonSides.map(key => [key,null]));
-let compactCards = false;
 const sideClass = side => "side-" + side.toLowerCase();
 const sideOf = id => (id && comparisonSides.find(side => slots[side]?.id === id)) || null;
 const cardNode = (kind,side) => $(kind + "-" + side.toLowerCase());
@@ -515,143 +269,96 @@ function chooseSide(state, side, car) {
   slots[side] = car ? driverRef(state,car) : null;
 }
 
-// Only an explicit user gesture moves the card pane. Leave the video, page
-// and standings at their own positions when the chosen card is off-screen.
-function revealTracked(side) {
-  if (workspace?.dataset.view !== "cards" || !slots[side]) return;
-  const pane = $("detail"), card = cardNode("card",side);
-  if (card.hidden || !(pane.scrollHeight > pane.clientHeight)) return;
-  const head = $("slot-selectors");
-  const inset = getComputedStyle(head).position === "sticky" ? head.offsetHeight : 0;
-  const bounds = pane.getBoundingClientRect(), rect = card.getBoundingClientRect();
-  const top = bounds.top + inset + 6;
-  if (rect.top < top || rect.bottom > bounds.bottom) pane.scrollTop += rect.top - top;
-}
-
 function comparisonBadge(id) {
   const side = sideOf(id);
   if (!side) return "";
   return `<span class="notice compare ${sideClass(side)}" title="${esc(say("h_driver"))} ${side}">${side}</span>`;
 }
 
-const references = (side, cars) =>
-  comparisonSides.filter(key => key !== side && cars[key]).map(key => ({key,car:cars[key]}));
-
-function comparedTime(ms, reference) {
-  if (!(ms > 0 && reference > 0)) return "<td>—</td>";
-  const dt = (ms - reference) / 1000;
-  return `<td class="${tone(dt,true,3)}">${signed(dt,3)}</td>`;
-}
-
-function deltaLabel(side,key) {
-  return `<span class="${sideClass(key)}" title="${side} − ${key}">Δ ${key}</span>`;
-}
-
-function comparedReadings(state,side,car,refs) {
-  const fields = ["last_ms","pace_3_ms","best_ms"];
-  const headings = [say("h_last"),say("me_pace"),say("h_best")];
-  const row = (key,cells) => key === side
-    ? `<tr><th scope="row" class="${sideClass(side)}">${side}</th>${cells}</tr>`
-    : `<tr class="comparison"><th scope="row">${deltaLabel(side,key)}</th>${cells}</tr>`;
-  const table = (title,labels,body) =>
-    `<table class="matchup" aria-label="${esc(title)}"><thead><tr><th></th>`
-      + labels.map(h => `<th scope="col">${esc(h)}</th>`).join("") + "</tr></thead><tbody>"
-      + body + "</tbody></table>";
-  const marks = {last_ms:lapClass(car), best_ms:bestClass(car)};
-  const timing = table(say("head_to_head"),headings,
-    row(side,fields.map(f => `<td${marks[f] ? ' class="'+marks[f]+'"' : ""}>${esc(lapTime(car[f]) || "—")}</td>`).join(""))
-    + refs.map(ref => row(ref.key,fields.map(f => comparedTime(car[f],ref.car[f])).join(""))).join(""));
-  const cols = Array.from({length:state.session.sectors || 0}, (_,i) => i);
-  let splits = "";
-  if (cols.length) {
-    // Keep the latest split visible. Each delta uses a shared lap and
-    // sector, which may be older than the reading in the first row.
-    const own = cols.map(i => {
-      const s = sectorOf(car,i);
-      return `<td class="${markClass(s,car,i)}${sectorAge(car,i)}">${s ? (s.ms/1000).toFixed(3) : "—"}</td>`;
-    }).join("");
-    const differences = refs.map(ref => {
-      const parts = comparisonSectors(state,car,ref.car);
-      return row(ref.key,cols.map(i => {
-        if (!parts?.[i]) return "<td>—</td>";
-        const {value,ref:base,delta} = parts[i];
-        const older = value !== sectorOf(car,i) || base !== sectorOf(ref.car,i);
-        const dim = older ? " previous-sector" : sectorAge(car,i) || sectorAge(ref.car,i);
-        const text = (value.ms/1000).toFixed(3) + " − " + (base.ms/1000).toFixed(3) + " s";
-        return `<td title="${text}" class="${tone(delta,true,3)}${dim}">${signed(delta,3)}</td>`;
-      }).join(""));
-    }).join("");
-    splits = table(say("me_sectors"),cols.map(i=>say("h_sector",{n:i+1})),row(side,own)+differences);
-  }
-  const points = refs.map(ref => {
-    const point = commonPoint(state,car,ref.car,refs.length > 1);
-    return point ? `<span>${deltaLabel(side,ref.key)} ${esc(point)}</span>` : "";
-  }).join("");
-  return `<div class="readings">${timing}${splits}</div>`
-    + (points ? `<div class="crossing">${points}</div>` : "");
-}
-
-function speedReading(state, side, car, refs = []) {
-  const kmh = r => state.live && Number.isFinite(r.speed_kmh) && r.speed_kmh >= 0 ? Math.round(r.speed_kmh) : null;
-  const speed = kmh(car);
-  const changes = refs.map(ref => {
-    const other = kmh(ref.car);
-    const diff = speed != null && other != null ? signed(speed-other,0) : "—";
-    return `<small>${deltaLabel(side,ref.key)} ${diff}</small>`;
-  }).join("");
-  return `<b>${speed ?? "—"} <small>km/h</small></b>` + changes;
+function speedReading(state, car) {
+  const known = state.live && Number.isFinite(car.speed_kmh) && car.speed_kmh >= 0;
+  return `${esc(known ? Math.round(car.speed_kmh) : "—")} <small>km/h</small>`;
 }
 const trackedName = (state, car) =>
   (car.pos ? timingPlace(state,car,true) + " " : "") + (paintedName(car) || esc(car.name));
 
-// The same drivers and the same compact cards, on the engineer's own page.
+// Three groups of three: where the driver is, the pace and the sectors. A timed
+// session has no interval on the road, so there the attempt in progress takes
+// its place, against the driver's own best lap.
+function cardReadings(state, r) {
+  const read = timingReadings(state,r), count = state.session.sectors || 0;
+  const race = state.session.mode === "race";
+  const group = facts => '<div class="card-group">' + facts.join("") + "</div>";
+  const fact = (label,[value,mark]) => timingFact(say(label),value,mark);
+  const split = r.current_sectors?.length || 0, gain = split ? splitGain(r,r,count) : null;
+  const attempt = timingFact("Δ" + (split ? " " + say("h_sector",{n:split}) : ""),
+    gain == null ? "" : signed(gain/1000,3), gain == null ? "" : tone(gain,true,0));
+  const place = [fact("h_lap",read.lap), fact(race ? "h_gap" : "h_diff",read.gap),
+    race ? fact("h_int",read.int) : attempt];
+  const pace = [fact("h_last",read.last), timingFact(say("me_pace"),lapTime(r.pace_3_ms)),
+    fact("h_best",read.best)];
+  const sectors = Array.from({length:count}, (_,i) =>
+    timingFact(say("h_sector",{n:i+1}),...sectorReading(r,i)));
+  return group(place) + group(pace) + (count ? group(sectors) : "");
+}
+
+// Replace the readings alone. A button that a redraw took away between the
+// press and the release would lose the click.
 function drawTracking(state) {
   let count = 0;
   for (const side of comparisonSides) {
-    const card = cardNode("tracked",side), car = matchDriverRef(state,slots[side]);
-    updateHidden(card,!car);
-    updateMarkup(card,!car ? "" : `<div class="card-top"><b class="card-side">${side}</b>`
-      + `<span class="tracked-name">${trackedName(state,car)}</span>`
-      + `<span class="detail-live" title="${esc(say("me_speed"))}">${speedReading(state,side,car)}</span></div>`
-      + driverDetails(state,car,side,[],true));
+    const car = matchDriverRef(state,slots[side]);
+    updateHidden(cardNode("card",side),!car);
+    updateMarkup(cardNode("name",side),car ? trackedName(state,car) : "");
+    updateMarkup(cardNode("status",side),car ? standingsSignals(state,car) : "");
+    updateMarkup(cardNode("speed",side),car ? speedReading(state,car) : "");
+    updateMarkup(cardNode("body",side),car ? cardReadings(state,car) : "");
+    pressed(cardNode("driver",side),!!car && slots[side].id === inspected?.id);
     if (car) count++;
   }
   const cards = $("tracked-cards");
   if (cards.dataset.count !== String(count)) cards.dataset.count = String(count);
+  updateHidden($("detail"),!count);
   updateHidden($("tracking-hint"),count > 0);
-}
-
-function commonPoint(state, r, other, compact = false) {
-  const eligible = car => car.checkpoint && !car.pit && !car.events?.retired && !car.events?.off_path;
-  if (!state.live || state.session.mode !== "race" || !eligible(r) || !eligible(other)) return "";
-  const clocks = c => [c.checkpoint,...(c.prior_clocks || []).slice().reverse()];
-  const refs = clocks(other);
-  for (const point of clocks(r)) {
-    const match = refs.find(p => p[0] === point[0] && p[1] === point[1]);
-    if (match) {
-      const mark = compact
-        ? lapLabel(point[0], true) + " " + (point[1] ? "S" + point[1] : say("finish"))
-        : say("common_point", {point:timingPoint(point)});
-      return mark + " · " + signed((point[2]-match[2])/1000,3) + " s";
-    }
-  }
-  return "";
 }
 
 let workspace = null;
 const compactScreen = () => matchMedia("(max-width: 1000px)").matches;
 function mapHidden() {
-  return workspace && (workspace.dataset.fullscreen === "true" || workspace.dataset.view === "cards" ||
+  return workspace && (workspace.dataset.fullscreen === "true" ||
     (compactScreen() && !["map","broadcast"].includes(workspace.dataset.view)));
+}
+// Overview is the same page for everybody: the standings, the marked drivers,
+// the picture and the circuit. The engineer adds the observed car. One thing at
+// a time fits a small screen, and only there does the map need a tab.
+const tabOffered = (view, observed) => view === "driver" ? observed : view !== "map" || compactScreen();
+function syncTabs(observed) {
+  let offered = 0;
+  for (const tab of $("views").querySelectorAll("button")) {
+    const shown = tabOffered(tab.dataset.view,observed);
+    updateHidden(tab,!shown);
+    if (shown) offered++;
+  }
+  updateHidden($("views"),offered < 2);
+}
+// The large map goes back to the view that it was opened from.
+let mapReturn = "overview";
+function showView(view) {
+  const previous = workspace.dataset.view, large = view === "map";
+  if (large && previous !== view) mapReturn = previous;
+  workspace.dataset.view = view;
+  const home = view === "driver" ? $("engineer-tracking") : $("detail"), cards = $("tracked-cards");
+  if (cards.parentElement !== home) home.append(cards);
+  for (const button of $("views").querySelectorAll("button"))
+    pressed(button,button.dataset.view === view);
+  $("map-expand").setAttribute("aria-expanded",String(large));
+  updateText($("map-expand-label"),large ? say("bc_collapse") : say("bc_enlarge"));
 }
 function setView(view) {
   if (!workspace) return;
-  workspace.dataset.view = view;
+  showView(view);
   broadcast?.viewChanged();
-  for (const button of $("views").querySelectorAll("button"))
-    button.setAttribute("aria-pressed", String(button.dataset.view === view));
   workspace.scrollTop = 0;
-  if (view === "cards") $("detail").scrollTop = 0;
   if (last) draw();
 }
 // Preserve native controls and keyboard focus while speeds and times change.
@@ -659,7 +366,7 @@ function setView(view) {
 const selectorRefs = new WeakMap();
 const colourOptions = !!globalThis.CSS?.supports?.("appearance: base-select")
   && CSS.supports("selector(::picker(select))") && CSS.supports("selector(select:open)");
-function syncSelector(state, select, current, others, empty = "—", cars = state.rows) {
+function syncSelector(state, select, current, empty, cars = state.rows) {
   const value = current ? String(current.id) : "";
   if ((colourOptions || document.activeElement === select) && selectorRefs.has(select)
       && (!CSS.supports("selector(select:open)") || select.matches(":open"))) return;
@@ -667,8 +374,7 @@ function syncSelector(state, select, current, others, empty = "—", cars = stat
   // A timing tick replaces every row, but rarely changes the selector.
   // Refresh driver references on a handover even if the labels stay identical.
   const {epoch,track,mode} = state.session;
-  const excluded = (Array.isArray(others) ? others : [others]).filter(Boolean).map(ref => ref.id);
-  const key = JSON.stringify([epoch,track,mode,empty,excluded,
+  const key = JSON.stringify([epoch,track,mode,empty,
     rows.map(({plid,entry_id,handover,pos,name,name_runs}) =>
       [plid,entry_id,handover?.count,pos,name,colourOptions ? name_runs : null])]);
   const saved = selectorRefs.get(select);
@@ -678,7 +384,7 @@ function syncSelector(state, select, current, others, empty = "—", cars = stat
       const id = driverKey(r), pos = r.pos ? "P" + esc(r.pos) + " " : "";
       const name = (colourOptions && paintedName(r)) || esc(r.name);
       const text = colourOptions ? "<span>" + pos + name + "</span>" : pos + name;
-      return `<option value="${id}"${excluded.includes(id) ? " disabled" : ""}>${text}</option>`;
+      return `<option value="${id}">${text}</option>`;
     }).join("");
     updateMarkup(select,options);
     const refs = new Map(rows.map(r => [driverKey(r),driverRef(state,r)]));
@@ -691,10 +397,7 @@ function syncSelector(state, select, current, others, empty = "—", cars = stat
   const caption = select.nextElementSibling;
   if (caption?.classList.contains("driver-caption")) {
     const driver = current && rows.find(row => driverKey(row) === current.id);
-    // Keep timing marks outside the native picker and off the two camera selectors.
-    const card = select.id?.startsWith("pair-");
-    const name = paintedName(driver) || (card && driver ? esc(driver.name) : "");
-    const place = driver?.pos ? (card ? timingPlace(state,driver,true) : "P" + esc(driver.pos)) : "";
+    const name = paintedName(driver), place = driver?.pos ? "P" + esc(driver.pos) : "";
     updateMarkup(caption, name && ((place ? place + " " : "") + name));
   }
 }
@@ -706,49 +409,32 @@ function selectedCar(state,select) {
 function pressed(button,on) {
   if (button.getAttribute("aria-pressed") !== String(on)) button.setAttribute("aria-pressed",String(on));
 }
-function syncComparison(state, picked) {
-  const cars = Object.fromEntries(comparisonSides.map(side => [side,matchDriverRef(state,slots[side])]));
-  const count = comparisonSides.filter(side => cars[side]).length;
-  const active = sideOf(picked && driverKey(picked));
-  const view = workspace?.dataset.view;
-  updateHidden($("detail"),!state.rows.length && view !== "cards");
-  const body = $("detail-body");
-  if (body.dataset.count !== String(count)) body.dataset.count = String(count);
-  const compact = view === "cards" && compactCards;
-  if (body.classList.contains("compact") !== compact) body.classList.toggle("compact",compact);
-  updateHidden($("cards-compact"),!count);
-  updateHidden($("cards-intro"),count > 0);
-  const intro = state.rows.length ? say("card_tip") : say("waiting");
-  updateText($("cards-intro"),intro);
-  const detailed = !workspace || view === "cards";
-  for (const side of comparisonSides) {
-    const car = cars[side];
-    const others = comparisonSides.filter(key => key !== side && cars[key]).map(key => slots[key]);
-    const select = cardNode("pair",side);
-    syncSelector(state,select,slots[side],others,say("h_driver") + " " + side);
-    updateDisabled(select,!state.live);
-    const target = cardNode("activate",side);
-    updateDisabled(target,!car);
-    pressed(target,active === side);
-    updateHidden(cardNode("card",side),!car);
-    if (!car) {
-      for (const id of ["body","speed","trace","status","brief","name"]) updateMarkup(cardNode(id,side),"");
-      continue;
-    }
-    const refs = compact ? [] : references(side,cars);
-    updateMarkup(cardNode("name",side),trackedName(state,car));
-    updateMarkup(cardNode("speed",side),speedReading(state,side,car,detailed ? refs : []));
-    const status = compact ? "" : standingsSignals(state,car);
-    updateMarkup(cardNode("status",side),status);
-    if (!detailed) {
-      const summary = timingFact(say("h_last"), lapTime(car.last_ms), lapClass(car))
-        + timingFact(say("me_pace"), lapTime(car.pace_3_ms));
-      updateMarkup(cardNode("brief",side),summary);
-      continue;
-    }
-    updateMarkup(cardNode("body",side),driverDetails(state,car,side,refs,compact));
-    updateMarkup(cardNode("trace",side),compact ? "" : intervalTrace(state,car));
-  }
+// A finger has no right button. Android sends its own request for a menu, but
+// iOS sends none: holding a driver opens the same options on both.
+const HOLD_MS = 500;
+function onHold(node, open) {
+  let hold = null, opened = false;
+  const cancel = () => { clearTimeout(hold?.timer); hold = null; };
+  node.addEventListener("pointerdown", e => {
+    cancel();
+    opened = false;
+    if (e.pointerType !== "touch" || !e.isPrimary) return;
+    const {clientX,clientY,target} = e;
+    hold = {clientX,clientY,timer:setTimeout(() => {
+      hold = null;
+      opened = true;
+      open({clientX,clientY,target,preventDefault() {}});
+    },HOLD_MS)};
+  });
+  node.addEventListener("pointermove", e => {
+    if (hold && Math.hypot(e.clientX-hold.clientX,e.clientY-hold.clientY) > 10) cancel();
+  });
+  for (const type of ["pointerup","pointercancel","contextmenu"]) node.addEventListener(type,cancel);
+  // Lifting the finger must not also press what is under it.
+  node.addEventListener("touchend", e => {
+    if (opened && e.cancelable) e.preventDefault();
+    opened = false;
+  },{passive:false});
 }
 function setupWorkspace() {
   workspace = document.querySelector("main");
@@ -756,42 +442,33 @@ function setupWorkspace() {
   $("views").setAttribute("aria-label",say("observer"));
   $("view-map").textContent = say("map_view");
   $("overview-text").textContent = say("overview");
-  $("view-cards").textContent = $("cards-title").textContent = $("h-tracking").textContent = say("cards");
+  $("view-driver").textContent = say("engineer");
+  $("h-tracking").textContent = say("cards");
+  $("detail").setAttribute("aria-label",say("cards"));
   $("tracking-hint").textContent = say("tracking_hint",{view:say("overview")});
-  $("cards-tip").textContent = say("card_help");
-  $("cards-compact-label").textContent = say("cards_compact");
-  $("cards-compact").addEventListener("click", () => {
-    compactCards = !compactCards;
-    pressed($("cards-compact"),compactCards);
-    $("detail").scrollTop = 0;
-    if (last) draw();
-  });
-  $("view-driver").textContent = $("open-driver").textContent = say("engineer");
   for (const side of comparisonSides) {
-    const select = cardNode("pair",side), target = cardNode("activate",side);
-    const label = say("h_driver") + " " + side;
-    select.setAttribute("aria-label",label);
-    cardNode("tracked",side).setAttribute("aria-label",label);
-    target.title = say("activate_card",{side});
-    target.setAttribute("aria-label",target.title);
+    cardNode("card",side).setAttribute("aria-label",say("h_driver") + " " + side);
     cardNode("speed",side).title = say("me_speed");
-    select.addEventListener("change", () => {
-      if (!last) return;
-      const state = currentState(), car = selectedCar(state,select);
-      if (state.live && (!select.value || car)) chooseSide(state,side,car);
-      draw();
-      if (car) revealTracked(side);
-    });
-    target.addEventListener("click", () => {
-      if (slots[side]) inspectDriver(slots[side].id);
-      revealTracked(side);
-    });
   }
-  $("open-driver").addEventListener("click", () => setView("driver"));
+  // A card answers like the row of its driver in the standings, anywhere on it.
+  const cards = $("tracked-cards"), sideAt = e => e.target.closest("article")?.dataset.side;
+  const options = e => {
+    const side = sideAt(e);
+    if (slots[side]) openDriverMenu(e,slots[side],cardNode("driver",side));
+  };
+  cards.addEventListener("click", e => {
+    const ref = slots[sideAt(e)];
+    if (ref) toggleDriver(ref.id);
+  });
+  cards.addEventListener("contextmenu",options);
+  onHold(cards,options);
+  $("map-expand").addEventListener("click", () =>
+    setView(workspace.dataset.view === "map" ? mapReturn : "map"));
   $("views").addEventListener("click", e => {
     const button = e.target.closest("button[data-view]");
-    if (button && !button.disabled) setView(button.dataset.view);
+    if (button) setView(button.dataset.view);
   });
+  showView("overview");
 }
 
 function logItem(entry) {
@@ -914,7 +591,7 @@ function setupHighlights() {
   });
   $("picks").addEventListener("click", e => {
     const button = e.target.closest("button[data-driver]");
-    if (last && button) inspectDriver(Number(button.dataset.driver));
+    if (last && button) toggleDriver(Number(button.dataset.driver));
   });
 }
 """

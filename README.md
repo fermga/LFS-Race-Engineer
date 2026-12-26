@@ -409,13 +409,13 @@ settings are temporary. Clear both boxes before launching to leave
 #### Choose what to follow
 
 - **Locate a car.** Click a row or arrow to highlight the driver in the
-  standings and on the map. Press Esc to clear the highlight.
-- **Compare drivers.** Assign up to four drivers, A–D, from the lists or
-  with a right click. In *Spectator* you compare them in
-  [Driver tracking](src/lfs_telemetry/data/docs/MANUAL.en.md#125-driver-tracking). On card A, `Δ B` means A minus B.
-  A positive sector difference means A took longer. Dimmed times belong
+  standings and on the map. Click again or press Esc to clear the highlight.
+- **Track up to four drivers.** Right-click a driver, or hold a finger on a
+  touchscreen, and choose a letter from A to D. A
+  [card](src/lfs_telemetry/data/docs/MANUAL.en.md#125-driver-tracking) under the standings shows
+  their gap, interval, laps and sectors. Dimmed times belong
   to the previous lap. See [sector references](src/lfs_telemetry/data/docs/MANUAL.en.md#124-comparing-sectors-live).
-  In *Race engineer* they appear on compact cards beside the telemetry.
+  In *Race engineer* the same cards also appear beside the telemetry.
 - **Follow a car on the map.** Choose *Follow on map* for a close view
   or *Full map* for the circuit. Zoom with + and −, the wheel or a
   two-finger pinch. Resetting the zoom keeps the same driver in view.

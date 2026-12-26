@@ -156,7 +156,6 @@ def page_strings() -> dict[str, str]:
         "lap_losing": tr("Behind personal best at the last split"),
         "bc_pits": tr("Pit lane"),
         "bc_battle": tr("Battle for P{pos}"),
-        "bc_mini": tr("Video on other tabs"),
         "bc_enlarge": tr("Enlarge"),
         "bc_collapse": tr("Back"),
         "bc_fullscreen": tr("Full screen"),
@@ -248,16 +247,11 @@ def page_strings() -> dict[str, str]:
             "Live video only. This browser could not buffer the last three minutes."
         ),
         "bc_expired": tr("That moment has left the buffer. Back to live."),
-        "driver_hint": tr("Click to locate · Right-click for options"),
+        "driver_hint": tr("Click to locate · Right-click to mark"),
+        "driver_hint_touch": tr("Tap to locate · Hold to mark"),
         "mark_side": tr("Mark as {side}"),
         "clear_side": tr("Clear {side}"),
-        "driver_stops": tr("Pit stops"),
-        "driver_delta": tr("Δ vs best"),
-        "driver_split_delta": tr("Δ S{n} vs best"),
         "battles": tr("On-track battles"),
-        "battle_info": tr(
-            "Gap to the car ahead. Δ is the change between the last two shared timing points. Negative means closing."
-        ),
         "improving": tr("Improving laps"),
         "split_info": tr(
             "Cumulative time at the latest split compared with the same point on the reference lap."
@@ -295,29 +289,20 @@ def page_strings() -> dict[str, str]:
         "log_yellow_clear": tr("is no longer marked by a yellow flag"),
         "log_finish": tr("takes the chequered flag"),
         "log_finish_pos": tr("takes the chequered flag in P{pos}"),
-        "activate_card": tr("Highlight driver {side} on the map and in the standings"),
         "grid": tr("Grid P{pos}"),
-        "head_to_head": tr("Head to head"),
         "overview": tr("Overview"),
         "cards": tr("Driver tracking"),
         "engineer": tr("Engineer"),
-        "card_tip": tr("Track one driver or compare up to four."),
-        "cards_compact": tr("Compact view"),
-        "tracking_hint": tr(
-            "Right-click a driver on the map, or choose one in {view}, to follow them here."
-        ),
+        "tracking_hint": tr("Mark drivers on the map or in {view} to follow them here."),
         "traffic": tr("Track traffic"),
         "traffic_pits": tr("IN THE PITS"),
         "traffic_no_track": tr("Track reference unavailable"),
         "traffic_no_position": tr("Track position unavailable"),
         "traffic_alone": tr("No other cars on track"),
         "traffic_partial": tr("Partial data"),
-        "card_help": tr("Choose up to four drivers from the lists or right-click a driver."),
         "map_view": tr("Map"),
         "observer": tr("Observer"),
-        "trace": tr("Gap to P{pos}"),
         "finish": tr("Finish"),
-        "common_point": tr("Gap at {point}"),
         "penalty_dt": tr("Drive-through penalty"),
         "penalty_sg": tr("Stop-go penalty"),
         "penalty_time": tr("Time penalty {time}"),
@@ -2080,9 +2065,6 @@ class ObserverTab(QWidget):
                 {**row, "move": 0, "speed_kmh": None, "events": {}, "penalty": ""}
                 for row in self._last_state["rows"]
             ]
-            for row in rows:
-                row.pop("trace", None)
-                row.pop("prior_clocks", None)
             self._last_state = {**self._last_state, "live": False, "rows": rows, "battles": []}
             self._events.update(self._last_state, time.monotonic())
             self._server.set_state(self._last_state)

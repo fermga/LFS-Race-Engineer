@@ -4,7 +4,7 @@ BROADCAST_STYLE = r"""
   main:not([data-view=broadcast],.bc-mini) #broadcast { display: none; }
   main[data-view=broadcast] { grid-template-columns: minmax(0,1.9fr) minmax(366px,1fr);
     grid-template-rows: minmax(210px,42fr) minmax(235px,58fr); }
-  main[data-view=broadcast] :is(#driver,#detail) { display:none; }
+  main[data-view=broadcast] #timing { display:contents; }
   main[data-view=broadcast] #board, main[data-view=broadcast] #camera-panel { grid-area: 2 / 2;
     align-self: stretch; }
   main[data-view=broadcast] #board .scroll :is(.hide-narrow,.sec),
@@ -21,6 +21,16 @@ BROADCAST_STYLE = r"""
   main[data-view=broadcast] #map { grid-area:1 / 2; }
   main[data-view=broadcast] #map h2 { padding:7px 10px; }
   main[data-view=broadcast] .legend { padding:5px 9px; font-size:11px; }
+  /* The marked drivers go below the enlarged picture. The list of events gives
+     them its height, so that the picture keeps its own. */
+  @media (min-width:1001px) {
+    main[data-view=broadcast] #detail { grid-area:3 / 1; }
+    main[data-view=broadcast]:has(#detail:not([hidden])) {
+      grid-template-rows:minmax(210px,42fr) minmax(235px,58fr) auto; }
+    main[data-view=broadcast]:has(#detail:not([hidden])) #broadcast { grid-row:1 / 3; }
+    main[data-view=broadcast]:has(#detail:not([hidden])) :is(#board,#camera-panel) { grid-row:2 / 4; }
+    main[data-view=broadcast]:has(#detail:not([hidden])) #broadcast #history { height:92px; }
+  }
   #broadcast { grid-area:1 / 1 / -1 / 2; container:player / inline-size;
     border-radius:var(--radius,12px); --bc-size:var(--control,34px); }
   #broadcast h2 { position:relative; gap:6px; flex-wrap:wrap; padding:8px 10px; }
@@ -30,18 +40,19 @@ BROADCAST_STYLE = r"""
   #bc-mode { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #bc-quality { color:var(--dim); font:550 12px var(--figures); letter-spacing:0; white-space:nowrap; }
   main.bc-mini:not([data-view=driver]) #bc-quality, main[data-fullscreen] #bc-quality { display:none; }
-  #view-broadcast, #view-lfs, #broadcast button, #bc-transport button, #bc-layers summary {
+  #view-broadcast, #view-lfs, #map-expand, #broadcast button, #bc-transport button, #bc-layers summary {
     display:inline-flex; align-items:center; justify-content:center; gap:6px; flex:none;
     border:1px solid var(--line); background:var(--panel); color:var(--text);
     font:600 13px/1.2 var(--font); padding:5px 10px; border-radius:8px;
     min-height:var(--bc-size,var(--control,34px)); cursor:pointer; }
   #view-broadcast { color:var(--me); }
   #view-broadcast.active svg { color:var(--good); }
-  #view-lfs svg, #broadcast button svg, #bc-layers summary svg { color:inherit; width:17px; height:17px; flex:none;
+  #view-lfs svg, #map-expand svg, #broadcast button svg, #bc-layers summary svg { color:inherit; width:17px; height:17px; flex:none;
     stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
   #broadcast :is(button,input,summary,select):focus-visible, #bc-transport :is(button,input):focus-visible,
-  :is(#view-broadcast,#view-lfs):focus-visible { outline:2px solid var(--me); outline-offset:2px; }
-  #view-broadcast:hover, #view-lfs:enabled:hover, #broadcast button:enabled:hover, #bc-transport button:enabled:hover,
+  :is(#view-broadcast,#view-lfs,#map-expand):focus-visible { outline:2px solid var(--me); outline-offset:2px; }
+  #view-broadcast:hover, #view-lfs:enabled:hover, #map-expand:hover,
+  #broadcast button:enabled:hover, #bc-transport button:enabled:hover,
   #bc-layers summary:hover { border-color:var(--accent); background:var(--tile); }
   #broadcast button[aria-pressed=true], #bc-layers[open] summary {
     color:var(--accent); background:var(--active); border-color:var(--accent); }
@@ -89,10 +100,8 @@ BROADCAST_STYLE = r"""
     border-radius:var(--radius,12px); box-shadow:0 12px 30px #0008; }
   #bc-layers label { display:flex; gap:8px; min-height:var(--bc-size); padding:6px 9px;
     align-items:center; cursor:pointer; color:var(--text); border-radius:6px; }
-  #bc-layers input, #bc-mini-toggle, #bc-audio { width:16px; height:16px; margin:0;
+  #bc-layers input, #bc-audio { width:16px; height:16px; margin:0;
     flex:none; accent-color:var(--accent); }
-  #bc-mini-option { display:flex; align-items:center; gap:7px; padding:5px; cursor:pointer;
-    font:600 12px var(--font); text-transform:none; letter-spacing:0; color:var(--text); }
   #bc-layers .bc-group { display:block; font-size:11px; text-transform:uppercase;
     letter-spacing:.06em; padding:8px; color:var(--me); }
   #bc-layers label:has(:disabled) { color:var(--dim); cursor:default; }
@@ -269,8 +278,9 @@ BROADCAST_STYLE = r"""
   #broadcast #session-log .bc-cue { color:var(--me); padding:2px 8px; min-height:26px;
     font:600 12px var(--figures); }
   /* The same stage stays mounted. Only its grid cell changes across workspaces. */
-  #bc-enlarge[aria-expanded=true] .bc-expand, #bc-enlarge[aria-expanded=false] .bc-shrink,
-  main.bc-mini #broadcast :is(#bc-layers,#bc-mini-option,#bc-board,#bc-cam,#bc-transport),
+  :is(#bc-enlarge,#map-expand)[aria-expanded=true] .bc-expand,
+  :is(#bc-enlarge,#map-expand)[aria-expanded=false] .bc-shrink,
+  main.bc-mini #broadcast :is(#bc-layers,#bc-board,#bc-cam,#bc-transport),
   main.bc-mini:not(.bc-engineer) #broadcast :is(#bc-share,#bc-pair),
   main.bc-mini:not(.bc-ready,.bc-engineer) #bc-note { display:none; }
   main.bc-mini #broadcast h2 { gap:5px; padding:5px 8px; }
@@ -278,7 +288,13 @@ BROADCAST_STYLE = r"""
   main.bc-mini .bc-heading { font-size:12px; }
   main.bc-mini #bc-stage { min-height:0; }
   main.bc-engineer #bc-pair { font-variant-numeric:tabular-nums; }
-  #broadcast #bc-enlarge { color:var(--me); }
+  #broadcast #bc-enlarge, #map-expand { color:var(--me); }
+  #map-expand { --bc-size:28px; margin-block:-5px; }
+  @container map-tools (width < 640px) {
+    #map-expand { width:var(--control); padding:4px; }
+    #map-expand-label { position:absolute; width:1px; height:1px; overflow:hidden;
+      clip-path:inset(50%); white-space:nowrap; }
+  }
   #broadcast #bc-fullscreen { width:var(--bc-size); padding:4px; }
   @container player (width < 400px) {
     #broadcast #bc-enlarge span, #broadcast #bc-stop span { position:absolute; width:1px;
@@ -294,26 +310,20 @@ BROADCAST_STYLE = r"""
   @media (min-width:1001px) {
     main.bc-mini:is([data-view=overview],[data-view=driver]) {
       grid-template-rows:minmax(178px,46fr) minmax(295px,54fr); }
-    main.bc-mini[data-view=overview]:not(.no-driver) {
-      grid-template-rows:minmax(168px,42fr) minmax(240px,58fr) auto; }
-    main.bc-mini[data-view=overview] #driver { grid-area:3 / 2; }
-    main.bc-mini[data-view=driver] #driver { grid-row:1 / -1; }
+    main.bc-mini[data-view=overview] #timing, main.bc-mini[data-view=driver] #driver { grid-row:1 / -1; }
     main.bc-engineer.bc-mini[data-view=driver]:not(.bc-ready,.remote-hold) {
       grid-template-columns:minmax(470px,46fr) minmax(0,54fr);
       grid-template-rows:minmax(225px,58fr) minmax(226px,42fr); }
-    main.bc-mini[data-view=overview] #timing { grid-area:1 / 1 / -1 / 2; display:grid;
-      grid-template-rows:minmax(0,1fr) auto; gap:var(--gap); min-height:0; min-width:0; }
     main.bc-mini:is([data-view=overview],[data-view=driver]) #broadcast { grid-area:1 / 2; }
     main.bc-mini:is([data-view=overview],[data-view=driver]) #map { grid-area:2 / 2; }
     main.bc-mini:is([data-view=overview],[data-view=driver]) #map h2 { padding:6px 10px; }
     main.bc-mini:is([data-view=overview],[data-view=driver]) .legend { padding:5px 9px; font-size:11px; }
-    main.bc-mini:is([data-view=map],[data-view=cards]) {
+    main.bc-mini[data-view=map] {
       grid-template-rows:min(35vh,clamp(210px,calc(14.6vw + 36px),298px)) minmax(246px,1fr); }
-    main.bc-ready:is([data-view=map],[data-view=cards]) {
-      grid-template-rows:auto minmax(246px,1fr); }
-    main.bc-mini:is([data-view=map],[data-view=cards]) #broadcast { grid-area:1 / 1; }
-    main.bc-mini:is([data-view=map],[data-view=cards]) #board { grid-area:2 / 1; }
-    main.bc-mini[data-view=map] #map, main.bc-mini[data-view=cards] #detail { grid-row:1 / -1; }
+    main.bc-ready[data-view=map] { grid-template-rows:auto minmax(246px,1fr); }
+    main.bc-mini[data-view=map] #broadcast { grid-area:1 / 1; }
+    main.bc-mini[data-view=map] #timing { grid-area:2 / 1; }
+    main.bc-mini[data-view=map] #map { grid-row:1 / -1; }
   }
   @media (max-width: 1000px) {
     #bc-layers div { max-height:min(56vh,calc(max(190px,56cqw) + 108px)); }
@@ -327,6 +337,7 @@ BROADCAST_STYLE = r"""
     main[data-view=broadcast] #map { order:-1; min-height:285px; }
     main[data-view=broadcast] #board, main[data-view=broadcast] #camera-panel {
       order:-2; flex:none; height:min(440px,65vh); }
+    main[data-view=broadcast] #detail { order:-2; }
     #bc-stage { flex:none; aspect-ratio:16/9; min-height:190px; }
     #broadcast #history { height:120px; }
   }
@@ -364,15 +375,10 @@ BROADCAST_STYLE = r"""
       grid-area:3 / 1; display:flex; flex-direction:column; min-height:0; }
     main.bc-mini[data-view=map]:not(.bc-ready) #session-log { flex:1; min-height:0; }
     main.bc-mini[data-view=map]:not(.bc-ready) #legend span { white-space:normal; }
-    main.bc-mini[data-view=overview]:not(.no-driver,.bc-ready,.remote-hold) {
-      grid-template-rows:minmax(150px,1fr) max-content; }
     main.bc-mini[data-view=overview]:not(.bc-ready,.remote-hold) #timing {
       grid-area:1 / 1 / -1; display:flex; flex-direction:column;
       gap:var(--gap); min-height:0; min-width:0; overflow:auto; }
     main.bc-mini[data-view=overview]:not(.bc-ready) #board { min-height:160px; }
-    main.bc-mini[data-view=overview] #driver { grid-area:2 / 2; }
-    main.bc-mini[data-view=overview] #driver h2 { padding-block:4px; }
-    main.bc-mini[data-view=cards] #detail { grid-area:1 / 1; min-height:0; }
     main.bc-mini #bc-mode { white-space:nowrap; }
     main.bc-mini #bc-sound-label { display:none; }
   }
@@ -407,8 +413,6 @@ BROADCAST_STYLE = r"""
   /* The driver feed lives in the timing views. Only reserve video space after
      the viewer opts in, keeping the start and pairing controls available. */
   main.bc-mini.bc-ready:is([data-view=overview],[data-view=driver]) { grid-template-rows:auto minmax(295px,1fr); }
-  main.bc-mini.bc-ready[data-view=overview]:not(.no-driver) {
-    grid-template-rows:auto minmax(240px,1fr) auto; }
   /* Idle miniatures form a single toolbar. The LAN instructions expand in
      place. Internet privacy and capture audio notices always stay visible. */
   main.bc-mini.bc-ready #broadcast { height:auto; display:flex; flex-flow:row wrap;
@@ -486,7 +490,6 @@ BROADCAST_PANEL = r"""
         <span id="bc-mode"></span>
       </span>
       <span id="bc-quality" hidden></span>
-      <label id="bc-mini-option" hidden><input id="bc-mini-toggle" type="checkbox" checked><span id="bc-mini-label"></span></label>
       <details id="bc-layers" hidden>
         <summary>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>
@@ -678,12 +681,10 @@ function timingArchive() {
   function clear() { frames = []; head = 0; }
   function push(state, time, entries = logEntries) {
     if (time < frames.at(-1)?.time) clear();
-    // Public standings contain no private wheel data. The per-car graph
-    // history is expensive and the broadcast never draws comparison cards.
-    // Keep the best-lap splits in every session so replaying a slower
-    // sector uses exactly the comparison available at the time.
-    const rows = state.rows.map(({prior_clocks,trace,...row}) => row);
-    frames.push({time, state:{...state,rows,pastLog:entries}});
+    // Public standings contain no private wheel data. Keep the best-lap
+    // splits in every session so replaying a slower sector uses exactly
+    // the comparison available at the time.
+    frames.push({time, state:{...state,pastLog:entries}});
     while (head < frames.length && (frames[head].time < time - 182 || frames.length-head > 1900)) head++;
     if (head > 80) { frames = frames.slice(head); head = 0; }
   }
@@ -810,11 +811,10 @@ function setupBroadcast() {
   const board = $("bc-board"), cameras = $("bc-cam"), history = $("history");
   const screen = $("bc-fullscreen"), stage = $("bc-stage");
   const layers = $("bc-layers");
-  const mini = $("bc-mini-toggle");
   const withAudio = $("bc-audio"), sound = $("bc-sound"), help = $("bc-help");
   const quality = receivedQuality($("bc-live"), $("bc-quality"));
   const active = () => workspace.dataset.view === "broadcast";
-  const canStartHere = () => !away && driver !== null && !active() && (driver || mini.checked)
+  const canStartHere = () => !away && driver !== null && !active()
     && (!!last?.live || !!(remote?.engineer && last?.session?.waiting_driver));
   const archive = timingArchive();
   const refreshFrame = fitBroadcastWindow(local);
@@ -902,7 +902,6 @@ function setupBroadcast() {
   $("bc-on-air-label").textContent = say("cam_on_air");
   $("bc-record-label").textContent = say("bc_fastest");
   $("bc-event-label").textContent = say("bc_highlights");
-  $("bc-mini-label").textContent = say("bc_mini");
   $("bc-style-label").textContent = say("bc_style");
   $("bc-tint-label").textContent = say("bc_tint");
   $("bc-monitor-label").textContent = say("bc_monitor");
@@ -922,7 +921,6 @@ function setupBroadcast() {
   }
   style.onchange = tint.onchange = monitor.onchange = applyStyle;
   layers.onchange = refresh;
-  mini.onchange = refresh;
   applyStyle();
   $("bc-audio-label").textContent = say("bc_audio");
   $("bc-audio-hint").textContent = say("bc_audio_hint") + "\n" + say("bc_audio_background");
@@ -1067,7 +1065,6 @@ function setupBroadcast() {
       driver = engineer;
       workspace.classList.toggle("bc-engineer",driver);
       enlarge.hidden = driver;
-      $("bc-mini-option").hidden = driver;
       if (driver) {
         cameras.hidden = board.hidden = bar.hidden = true;
         controls = drawer = false;
@@ -1104,8 +1101,8 @@ function setupBroadcast() {
   }
   function needsLog() {
     const v = video.state();
-    return !driver && v.active && (v.buffering || ((active() || mini.checked) && ($("bc-event-toggle").checked || $("bc-record-toggle").checked
-      || (last?.session?.mode === "race" && $("bc-pits-toggle").checked))));
+    return !driver && v.active && (v.buffering || $("bc-event-toggle").checked || $("bc-record-toggle").checked
+      || (last?.session?.mode === "race" && $("bc-pits-toggle").checked));
   }
   function attachLog(revision, entries) {
     if (!video.state().buffering) return;
@@ -1220,7 +1217,8 @@ function setupBroadcast() {
     if (!away && (active() || canStartHere()) && !v.active && !choosing && !receiving) void checkHost();
     const available = !!windowed();
     if ((driver || !available) && active()) { setView(driver && last?.me ? "driver" : "overview"); return; }
-    reopen.hidden = !!driver || !available || active() || (mini.checked && (canPair || supported));
+    // General already holds the picture where the browser can show one.
+    reopen.hidden = !!driver || !available || active() || canPair || supported;
     reopen.classList.toggle("active",v.active);
     if (!driver) {
       const caption = active() ? say("bc_collapse") : say("bc_enlarge");
@@ -1232,7 +1230,7 @@ function setupBroadcast() {
     // A replay brings its transport into the floating camera panel.
     const onCamera = !driver && !active() && !!workspace.dataset.director && replay() && operator;
     const ready = canStartHere() && available && !v.active && (!startVideo.hidden || !join.hidden);
-    const compact = ready || (!active() && available && v.active && (driver || mini.checked));
+    const compact = ready || (!active() && available && v.active);
     workspace.classList.toggle("bc-mini",compact);
     workspace.classList.toggle("bc-ready",ready);
     const mount = onCamera ? $("camera-panel") : panel;
@@ -1373,7 +1371,7 @@ function setupBroadcast() {
       returnView = workspace.dataset.view;
       setView("broadcast");
     }
-    (active() || mini.checked ? enlarge : reopen).focus?.({preventScroll:true});
+    (reopen.hidden ? enlarge : reopen).focus?.({preventScroll:true});
   };
   function revealPanel(id) {
     if (!full && window.matchMedia?.("(max-width: 1000px)").matches)

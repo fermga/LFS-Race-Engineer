@@ -1,7 +1,7 @@
 """Race battles and per-pair official intervals for the web Observer.
 
 The live distance estimate can pick a close pair before its next split. Only
-two LFS race clocks from the same timing line can add a point to its trace.
+two LFS race clocks from the same timing line can say how the interval changed.
 All viewers share this work, independent of the car selected in each browser.
 """
 
@@ -76,6 +76,7 @@ class _Pair:
     # The front car may have already passed another line when the rear
     # reaches this one. At most four readings, even for long races.
     clocks: dict[int, _Point] = field(default_factory=dict)
+    # The last two official intervals, at consecutive lines: lap, split, milliseconds.
     trace: list[list[int]] = field(default_factory=list)
     close_at: float | None = None
     far_at: float | None = None
@@ -104,8 +105,7 @@ class _Pair:
                 return
             if not _next(last, lap, sector, count):
                 self.trace = []
-        # Do not mutate a trace already published in an earlier state.
-        self.trace = [*self.trace[-7:], [lap, sector, gap]]
+        self.trace = [*self.trace[-1:], [lap, sector, gap]]
 
     @property
     def change(self) -> int | None:
@@ -140,7 +140,7 @@ class _Pair:
 
 
 class BattleWatch:
-    """Attach the last eight common intervals to each following car in a race."""
+    """Find the pairs of cars that race closely, and how each interval changes."""
 
     def __init__(self) -> None:
         self._session: tuple[Any, ...] | None = None
@@ -153,8 +153,6 @@ class BattleWatch:
         """Use monotonic seconds. A negative change_ms means the rear car gained."""
         session = state["session"]
         rows = state["rows"]
-        for row in rows:
-            row.pop("trace", None)
         replay = bool(session.get("replay"))
         identity = (session.get("track"), session.get("epoch"), session.get("laps_total"), replay)
         replay_ms = session.get("replay_ms") if replay else None
@@ -230,8 +228,6 @@ class BattleWatch:
                     pair.close_at = pair.far_at = None
             else:
                 pair.sample(gap, now, weight)
-            if pair.trace:
-                rear["trace"] = pair.trace
             pairs[key] = pair
         self._pairs = pairs
         self._rank(now)
