@@ -607,11 +607,11 @@ The Observer tab connects the following components that run without Qt.
   stationary starting grid supplies `grid_pos` for the net place change.
   The latest race `checkpoint` carries the lap, split number (zero for
   the finish) and elapsed time in milliseconds. Both fields are nullable.
-- `telemetry.observer_battles.BattleWatch` ranks up to three sustained
-  battles for the optional broadcast alert and all of them for the Auto
-  camera. It keeps the last two intervals of each pair to tell whether the
-  gap is closing. Only matching race clocks at consecutive shared timing
-  points count. A change of rival, pit visit or lost timing starts again.
+- `telemetry.observer_battles.BattleWatch` ranks the sustained battles for
+  the camera panel and Auto. It keeps the last two intervals of each pair to
+  tell whether the gap is closing. Only matching race clocks at consecutive
+  shared timing points count. A change of rival, pit visit or lost timing
+  starts again.
 - `telemetry.observer_events.EventWatch` keeps the latest 40 confirmed
   public events received by Observer in memory, newest first. The
   [event fields](../telemetry/README.md#observer-session-log) come from
@@ -673,7 +673,7 @@ The Observer tab connects the following components that run without Qt.
   sound start off. In **Race engineer** the player appears in every view.
   **Engineer** shows a larger picture alongside the telemetry. A single stream
   continues across tabs. Engineers can go directly to **Full screen**
-  from any player. They cannot control the LFS camera or add video layers.
+  from any player. They cannot control the LFS camera.
   Neither mode adds a dedicated video tab.
 - Spectators start video in the compact player of **Overview**. **Enlarge**
   opens the expanded **Monitor**, with the tracked drivers under the picture.
@@ -811,21 +811,16 @@ The Observer tab connects the following components that run without Qt.
   receiver connected, the direct InSim feed defaults to **Cycle**
   (F9 for 12 seconds, F10 for six). A browser window selection alone
   cannot trigger this. Local changes in LFS take precedence.
-- Only **Spectator** offers **Layers**, local to each player.
-  **On camera** starts on. It matches `session["on_air"]` to a single
-  driver in the same live or delayed picture and displays the name
-  above the video without requiring camera control. The standings panel
-  stays outside the picture. Temporary alerts start off.
-  **When it happens** offers separate alerts for session
-  records, battles, pit activity and key incidents. **Actions** stays
-  outside the video. Graphics follow playback. Full screen keeps
-  active layers and shows camera tools only to an authorised operator.
+- Nothing is drawn over the picture of LFS, in any view. The standings and
+  **Actions** stay around it. Full screen shows camera tools only to an
+  authorised operator. The speed in the web camera panel belongs to the car
+  that `session["on_air"]` confirms, never to one still being requested.
 - An MPR uses the replay clock instead of a local buffer. With operator
   access, the same transport appears in **Monitor** and **LFS camera**.
   Playback commands go through `POST /camera` and affect LFS itself, even
   from a LAN operator. Internet guests have no replay controls.
 - `app.observer_highlights` supplies inline styles and scripts for the
-  log, race battles, improving laps, driver cards and views.
+  log, improving laps, driver cards and views.
   Right-click a row, map arrow or card to assign a letter from A to D or
   **Follow on map**. Holding a finger on it opens the same menu.
   Each driver can occupy only one card.

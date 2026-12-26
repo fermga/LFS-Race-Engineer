@@ -867,7 +867,6 @@ FR: dict[str, str] = {
     "Waiting for LFS": "En attente de LFS",
     "Open local controls": "Ouvrir les commandes locales",
     "Hide floating controls": "Masquer les commandes flottantes",
-    "Key events": "Temps forts",
     "Share over the Internet": "Partager sur Internet",
     (
         "Share the link privately. You can authorize two browsers, one at a time. Each has its "
@@ -1091,7 +1090,6 @@ FR: dict[str, str] = {
         "Les chronos en mode Spectateur nécessitent uniquement InSim. Sous Windows, "
         "Observateur → Lancer LFS en spectateur l’active automatiquement."
     ),
-    "When it happens": "Lors d’un événement",
     "Fastest lap": "Meilleur tour",
     "Pole": "Pole",
     "Ahead of personal best at the last split": (
@@ -1358,7 +1356,6 @@ FR: dict[str, str] = {
     "Tap to locate · Hold to mark": "Toucher pour localiser · Appui long pour marquer",
     "Mark as {side}": "Marquer comme {side}",
     "Clear {side}": "Effacer {side}",
-    "On-track battles": "Luttes en piste",
     "Improving laps": "Tours en amélioration",
     ("Cumulative time at the latest split compared with the same point on the reference lap."): (
         "Temps cumulé au dernier intermédiaire comparé au même point du tour de référence."

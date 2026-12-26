@@ -1848,9 +1848,9 @@ Der Player startet wieder stumm. Das funktioniert nur bei einem zuvor
 verbundenen Zuschauer. Der Code bleibt einmalig verwendbar. **Video beenden**
 und Moduswechsel brechen die Wiederherstellung ab.
 
-Bleibt die Zeitnahme aus und das Video läuft weiter, werden Zeitgrafiken
-und Hinweise bis zum Eingang neuer Daten ausgeblendet. Verliert der Browser
-kurz den Kontakt zu Studio, lass den Tab beim Wiederverbinden offen.
+Bleibt die Zeitnahme aus und das Video kommt weiter an, läuft die Wiedergabe
+weiter. Verliert der Browser kurz den Kontakt zu Studio, lass den Tab beim
+Wiederverbinden offen.
 
 Die Zeitnahme funktioniert ohne Code. Für einen anderen Tab, ein anderes
 Gerät, nach Ablauf des Codes oder nach gescheiterter Wiederverbindung
@@ -1932,23 +1932,21 @@ Auflösungen und Bildraten möglich.
 Im Modus **Renningenieur** findest du den Player in jeder Ansicht. Öffne
 **Ingenieur** für ein großes Livebild neben dem
 [Fahrerbereich](#123-bereich-des-beobachteten-fahrers). Du siehst das
-LFS-Fenster des Fahrers ohne zusätzliche Ebenen oder Kamerasteuerung. Die
-Fahrerauswahl für eine Karteikarte oder die Streckenkarte lässt das Bild
-unverändert. **Vollbild** ist direkt in jeder Ansicht verfügbar.
+LFS-Fenster des Fahrers ohne Kamerasteuerung. Die Fahrerauswahl für eine
+Karteikarte oder die Streckenkarte lässt das Bild unverändert. **Vollbild**
+ist direkt in jeder Ansicht verfügbar.
 
 Als **Zuschauer** startest und verfolgst du das Video in der **Übersicht**.
 **Vergrößern** im kompakten Player öffnet **Monitor** mit den für dich
-verfügbaren Ebenen und Wiedergabefunktionen. Die markierten Fahrer bleiben
-unter dem Bild sichtbar. **Zurück** führt mit demselben Stream zur
-vorherigen Ansicht. Im großen Player gelten dieselben Kamera- und
-Wiedergaberechte.
+verfügbaren Wiedergabefunktionen. Die markierten Fahrer bleiben unter dem
+Bild sichtbar. **Zurück** führt mit demselben Stream zur vorherigen Ansicht.
+Im großen Player gelten dieselben Kamera- und Wiedergaberechte.
 
-Klicke im Player auf **Vollbild** oder doppelt auf das Bild. Unterstützt
-der Browser kein natives Vollbild, füllt der Player das Browserfenster.
-Tippe auf das Bild oder bewege den Mauszeiger, um die Steuerung einzublenden.
-Mit **Vollbild beenden** oder Esc kehrst du zurück. Unter **Monitor**
-bleiben aktive Zuschauerebenen sichtbar. Nur Browser mit Kameraberechtigung
-sehen die Kamerawerkzeuge.
+Klicke im Player auf **Vollbild** oder doppelt auf das Bild. Unterstützt der
+Browser kein natives Vollbild, füllt der Player das Browserfenster. Tippe
+auf das Bild oder bewege den Mauszeiger, um die Steuerung einzublenden. Mit
+**Vollbild beenden** oder Esc kehrst du zurück. Nur Browser mit
+Kameraberechtigung sehen die Kamerawerkzeuge.
 
 Erkennt der Beobachter den Spielbereich, schneidet er den Fensterrahmen
 ab. Das Race-Engineer-Overlay des Fahrers bleibt in eigenen Fenstern privat.
@@ -1970,37 +1968,17 @@ Am Ende des Streams versucht Studio, die vorherige Anzeige wiederherzustellen,
 wenn LFS den Wechsel in derselben Sitzung bestätigt. War die ursprüngliche
 Anzeige unbekannt, schließt Studio die von ihm geöffnete.
 
-Als **Zuschauer** ist **Im Bild** standardmäßig aktiv. Bestätigt LFS das
-Fahrzeug im Bild, erscheint im Player oberhalb des Bildes ein Streifen mit
-dem Fahrernamen in seinen LFS-Farben. Das ganze Spiel bleibt sichtbar.
-Auch im LAN oder Internet ist keine Kameraberechtigung nötig. Im Vollbild
-bleibt der Streifen sichtbar. Beim Zurückspulen nennt er den Fahrer des
-jeweiligen Bildes. Öffne zum Ausblenden im großen Player **Ebenen** und
-deaktiviere **Im Bild**. Deine Auswahl gilt nur für deinen Player. Im Modus
-**Renningenieur** bleibt das Bild frei.
-
 Unter **Monitor** steht das [Klassement](#122-die-sitzung-verfolgen)
 neben oder unter dem Video. Wähle bei geöffneter Kamerasteuerung
 **Klassement**, um zur Tabelle zurückzukehren.
-
-Temporäre Hinweise sind anfangs ausgeschaltet. Aktiviere sie einzeln unter
-**Ebenen → Bei Ereignissen**. Der Rekordhinweis meldet eine neue schnellste
-Rennrunde, die Poleposition oder die beste Trainingsrunde. **Wichtige
-Ereignisse** umfasst Führungswechsel, Strafen, Mauerkontakte und starke
-Kollisionen mit Autos oder Objekten. Im Rennen gibt es außerdem
-**Boxengasse** für Einfahrten, Stopps und Ausfahrten sowie **Zweikämpfe**
-für enge Duelle. Ein Hinweis kann ein anderes Auto betreffen. **Auto**
-wählt das Fahrzeug auch bei ausgeschalteten Hinweisen. Das
-[Aktionsprotokoll](#aktionen-lesen) bleibt außerhalb des Bildes.
 
 Hast du das schwebende Kamerafenster geöffnet, kannst du nach der
 Steuerungsfreigabe in Studio **Schwebende Steuerung ausblenden** aktivieren.
 Ein Widerruf stellt die vorherige Sichtbarkeit wieder her.
 
 Das Bild erscheint in einem flachen Monitor, der im Vollbild verschwindet.
-Der Rahmen bewahrt das Seitenverhältnis des Spiels. Unter **Ebenen**
-aktivierte Grafiken bleiben in der kompakten Ansicht und bei zeitversetzter
-Wiedergabe sichtbar.
+Der Rahmen bewahrt das Seitenverhältnis des Spiels. Der Beobachter zeichnet
+nichts über das Bild von LFS.
 
 *Live-Sitzung als Zuschauer.* Mit der Fensterauswahl eines unterstützten
 Browsers am LFS-PC kannst du bis zu drei Minuten Video im Arbeitsspeicher
@@ -2161,12 +2139,10 @@ für Strecke und **Aktionen** und kehre für das Klassement zur **Übersicht** z
 #### Spannende Szenen im Feld finden
 
 - Achte im Rennen im **Klassement** auf kleine Abstände. Die Farbe unter
-  **Intervall** zeigt, ob der Verfolger aufholt oder Zeit verliert.
-  Aktiviere im Modus **Zuschauer** für entsprechende Hinweise unter
-  **Monitor → Ebenen → Bei Ereignissen → Zweikämpfe**. Du findest die
-  Duelle auch im [Kamerafenster](#109-zuschauerkamera). Für einen Hinweis
-  müssen zwei direkt aufeinanderfolgende Fahrer mindestens zwei Sekunden
-  lang höchstens eine Sekunde auseinanderliegen.
+  **Intervall** zeigt, ob der Verfolger aufholt oder Zeit verliert. Im Modus
+  **Zuschauer** führt auch das [Kamerafenster](#109-zuschauerkamera) die
+  Duelle auf. Als Duell zählt, wenn zwei direkt aufeinanderfolgende Fahrer
+  mindestens zwei Sekunden lang höchstens eine Sekunde auseinanderliegen.
 - Im Training und Qualifying vergleicht **Auf Bestzeitkurs** die Zeit bis
   zur letzten Zwischenzeit mit der besten abgeschlossenen Runde desselben
   Fahrers. Im Qualifying haben Fahrer Vorrang, die an diesem Messpunkt

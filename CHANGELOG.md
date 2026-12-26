@@ -135,9 +135,11 @@ versioning; dates are UTC.
   its title and it returns where you left it. On a phone it opens along the
   lower edge. **Monitor** still docks the panel with its own button.
 - The Observer **Monitor** now frames its picture as a flat monitor, which
-  disappears in full screen. The frame keeps the game's aspect ratio and never
-  covers the picture. The **Vintage** and **1990s** styles are gone, with their
-  graphics, video tint and period monitor.
+  disappears in full screen. The frame keeps the game's aspect ratio.
+- Nothing covers the LFS picture in Observer any more. The **Layers** menu of
+  **Monitor** is gone, with the driver's name above the video, the alerts, the
+  **Vintage** and **1990s** styles, the video tint and the period monitor. The
+  camera panel still marks who is on camera and lists the battles.
 - Zoom the overlay **Track map** from the layer itself. Click its magnifier
   over LFS and turn the wheel or use − and +. The closer map follows the
   observed car and Studio remembers the zoom. Until the magnifier is on,

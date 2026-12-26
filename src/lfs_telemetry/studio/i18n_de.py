@@ -781,7 +781,6 @@ DE: dict[str, str] = {
     "Waiting for LFS": "Warte auf LFS",
     "Open local controls": "Lokale Steuerung öffnen",
     "Hide floating controls": "Schwebende Steuerung ausblenden",
-    "Key events": "Wichtige Ereignisse",
     "Share over the Internet": "Über das Internet teilen",
     (
         "Share the link privately. You can authorize two browsers, one at a time. Each has its "
@@ -955,7 +954,6 @@ DE: dict[str, str] = {
         "Die Zeitnahme für Zuschauer erfordert nur InSim. Unter Windows aktiviert „Beobachter → "
         "LFS als Zuschauer starten“ InSim automatisch."
     ),
-    "When it happens": "Bei Ereignissen",
     "Fastest lap": "Schnellste Runde",
     "Pole": "Pole",
     "Ahead of personal best at the last split": "An der letzten Zwischenzeit auf persönlichem Bestzeitkurs",
@@ -1178,7 +1176,6 @@ DE: dict[str, str] = {
     "Tap to locate · Hold to mark": "Tippen zum Finden · Halten zum Markieren",
     "Mark as {side}": "Als {side} markieren",
     "Clear {side}": "{side} entfernen",
-    "On-track battles": "Zweikämpfe",
     "Improving laps": "Auf Bestzeitkurs",
     ("Cumulative time at the latest split compared with the same point on the reference lap."): (
         "Gesamtzeit bis zur letzten Zwischenzeit im Vergleich zur gleichen Stelle der "

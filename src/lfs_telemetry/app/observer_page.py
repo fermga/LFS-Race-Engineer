@@ -923,8 +923,7 @@ __BROADCAST_STYLE__
   }
   /* The selected tab and the live player survive a new grid or a timing outage. */
   main.remote-hold { display:flex; flex-direction:column; }
-  main.remote-hold > :not(#remote-wait,#broadcast), main.remote-hold #history,
-  main.remote-hold #bc-graphics { display:none !important; }
+  main.remote-hold > :not(#remote-wait,#broadcast), main.remote-hold #history { display:none !important; }
   main.remote-hold #broadcast { order:1; min-height:220px; }
   main.remote-hold[data-view=broadcast] #broadcast { flex:1; }
   #remote-wait { margin:auto; padding:24px; font-size:16px; text-align:center; color:var(--me); }
@@ -1635,10 +1634,8 @@ function setupInspection() {
     const button = event.target.closest("button:enabled");
     if (button) applyDriverAction(button.dataset.action);
   });
-  const layers = $("bc-layers");
   const dismissOutside = e => {
     if (driverMenu && !menu.contains(e.target)) closeDriverMenu();
-    if (layers.open && !layers.contains(e.target)) layers.open = false;
   };
   document.addEventListener("pointerdown",dismissOutside);
   document.addEventListener("focusin",dismissOutside);
@@ -1646,11 +1643,6 @@ function setupInspection() {
   window.addEventListener("resize",() => closeDriverMenu());
   document.addEventListener("keydown", event => {
     if (event.key !== "Escape" || event.target?.tagName === "SELECT") return;
-    if (layers.open) {
-      layers.open = false;
-      $("bc-layer-label").focus();
-      return;
-    }
     if (driverMenu) return closeDriverMenu(true);
     if (!inspected) return;
     const button = $("rows").querySelector("tr.selected button");

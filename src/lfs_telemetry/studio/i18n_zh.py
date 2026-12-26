@@ -635,7 +635,6 @@ ZH: dict[str, str] = {
     "Waiting for LFS": "等待 LFS",
     "Open local controls": "打开本机控制页",
     "Hide floating controls": "隐藏浮动控件",
-    "Key events": "关键事件",
     "Share over the Internet": "通过互联网共享",
     (
         "Share the link privately. You can authorize two browsers, one at a time. Each "
@@ -764,7 +763,6 @@ ZH: dict[str, str] = {
         "Spectator timing only needs InSim. On Windows, Observer → Launch LFS for "
         "spectating enables it automatically."
     ): "观赛计时只需 InSim。在 Windows 上，点击“观察台 → 启动 LFS 观赛”即可自动启用。",
-    "When it happens": "事件发生时",
     "Fastest lap": "最快圈",
     "Pole": "杆位",
     "Ahead of personal best at the last split": "上个计时点领先个人最佳",
@@ -933,7 +931,6 @@ ZH: dict[str, str] = {
     "Tap to locate · Hold to mark": "点按定位 · 长按标记",
     "Mark as {side}": "标记为 {side}",
     "Clear {side}": "清除 {side}",
-    "On-track battles": "赛道缠斗",
     "Improving laps": "圈速提升中",
     (
         "Cumulative time at the latest split compared with the same point on the reference lap."

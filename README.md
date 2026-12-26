@@ -486,7 +486,7 @@ Video is optional. On Windows, keep LFS visible in a window or borderless
 full screen. Choose the cockpit when driving. A guest sees everything
 inside the game window, including menus and chat. The driver's separate
 overlay stays private. In *Spectator*, Studio starts *Auto* when sharing
-video. Use *Monitor → Layers* for the driver name and optional alerts.
+video. Observer draws nothing over the picture.
 
 - The [player](src/lfs_telemetry/data/docs/MANUAL.en.md#using-the-player) starts muted. Click *Unmute* to hear
   game audio if shared. This leaves the driver's audio alone. Check the

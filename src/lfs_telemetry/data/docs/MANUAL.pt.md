@@ -1807,10 +1807,9 @@ instantes a voltar e começa sem som. Só é possível recuperar uma ligação j
 estabelecida. O código continua a ser de utilização única. Clicar em
 **Parar vídeo** ou mudar de modo cancela a tentativa de restabelecer a ligação.
 
-Se a cronometragem falhar mas o vídeo continuar a chegar, a imagem mantém-se. Os
-avisos e tempos sobrepostos ficam ocultos até os dados regressarem. Se o
-navegador perder brevemente a comunicação com o Studio, deixe o separador aberto
-enquanto tenta recuperar a ligação.
+Se a cronometragem falhar mas o vídeo continuar a chegar, a imagem mantém-se. Se
+o navegador perder brevemente a comunicação com o Studio, deixe o separador
+aberto enquanto tenta recuperar a ligação.
 
 Para consultar os tempos não precisa de código. Peça outro código para ver o
 vídeo noutro separador ou dispositivo, se o anterior expirar ou se a ligação não
@@ -1892,22 +1891,21 @@ consoante a janela de origem, o equipamento, o navegador, o codificador e a rede
 Em **Engenheiro de pista**, o leitor está disponível em todas as vistas. Abra
 **Engenheiro** para ver a imagem em direto ampliada junto da telemetria do
 [painel do piloto](#123-painel-do-piloto-observado). Vê a mesma janela do LFS
-que o piloto, sem camadas nem controlos de câmara. A seleção de pilotos nas
-fichas ou no mapa não altera essa imagem. Pode passar diretamente para
-**Ecrã inteiro** em qualquer vista.
+que o piloto, sem controlos de câmara. A seleção de pilotos nas fichas ou no
+mapa não altera essa imagem. Pode passar diretamente para **Ecrã inteiro** em
+qualquer vista.
 
 Em **Espectador**, inicie e veja o vídeo em **Geral**. Clique em **Ampliar** no
-leitor compacto para abrir **Monitor** com as camadas e os controlos de
-reprodução disponíveis. Os pilotos que marcou continuam por baixo da imagem.
-Clique em **Voltar** para regressar à vista anterior sem mudar de transmissão.
-Ampliar o leitor mantém as mesmas permissões de câmara e de repetição.
+leitor compacto para abrir **Monitor** com os controlos de reprodução
+disponíveis. Os pilotos que marcou continuam por baixo da imagem. Clique em
+**Voltar** para regressar à vista anterior sem mudar de transmissão. Ampliar o
+leitor mantém as mesmas permissões de câmara e de repetição.
 
 Clique em **Ecrã inteiro** no leitor ou faça duplo clique na imagem. Se o
 navegador não permitir o ecrã inteiro, o leitor ocupa toda a janela. Toque na
 imagem ou mova o ponteiro para ver os comandos. Clique em
-**Sair do ecrã inteiro** ou prima Esc para voltar. Em **Monitor**, as camadas
-de espectador que ativou mantêm-se visíveis. Só o navegador autorizado a mudar de
-câmara mostra os respetivos comandos.
+**Sair do ecrã inteiro** ou prima Esc para voltar. Só o navegador autorizado a
+mudar de câmara mostra os respetivos comandos.
 
 O Observador recorta a moldura da janela quando reconhece a área do jogo. O
 overlay do Race Engineer usa janelas independentes e só o piloto o vê. Os
@@ -1929,34 +1927,17 @@ transmissão, o Studio tenta repor o painel anterior se ainda estiver na mesma
 sessão e o LFS confirmar a alteração. Se desconhecer o painel inicial, fecha o
 que abriu.
 
-Em **Espectador**, a opção **Em imagem** vem ativada. Quando o LFS confirma qual
-é o carro em imagem, uma faixa no leitor mostra o nome do piloto com as suas
-cores do LFS. A faixa fica acima da imagem sem tapar o jogo. Funciona em ecrã
-inteiro, na rede local e pela Internet, sem autorização de controlo da câmara. Ao
-recuar, o nome corresponde ao piloto que aparecia nesse momento. Para ocultar a
-faixa, amplie o leitor, abra **Camadas** e desmarque **Em imagem**. As alterações
-só afetam o seu leitor. **Engenheiro de pista** mantém a imagem sem camadas.
-
 Em **Monitor**, a [classificação](#122-acompanhar-a-sessão) fica ao lado ou
 por baixo do vídeo, sem tapar a imagem. Se os controlos de câmara estiverem
 abertos, clique em **Classificação** para voltar à tabela.
-
-Os avisos temporários vêm desativados. Em **Camadas** → **Quando ocorrer** pode
-ativar cada um separadamente. O aviso de recorde anuncia uma nova volta mais
-rápida da corrida, a pole ou o melhor tempo dos treinos. **Destaques** inclui
-mudanças de líder, penalizações, embates no muro e impactos fortes com carros ou
-objetos. Em corrida, pode também ativar **Boxes** para ver entradas, paragens e
-saídas, e **Lutas em pista** para acompanhar os duelos. Um aviso pode referir-se
-a outro carro. **Auto** escolhe o piloto a seguir mesmo com os avisos
-desativados. A [lista de ações](#consultar-as-ações) fica fora do vídeo.
 
 Se também abriu o painel flutuante, pode marcar **Ocultar controlos flutuantes**
 no Studio depois de autorizar o controlo. Quando retirar a autorização, o painel
 volta ao estado de visibilidade anterior.
 
 A imagem aparece dentro de um monitor plano, que desaparece em ecrã inteiro. A
-moldura respeita as proporções do jogo. As legendas que ativar em **Camadas**
-mantêm-se na vista compacta e em diferido.
+moldura respeita as proporções do jogo. O Observador não desenha nada sobre a
+imagem do LFS.
 
 *Sessão em direto no modo Espectador.* Com o seletor de janelas e um navegador
 compatível no PC do LFS, pode rever até três minutos de vídeo guardados em
@@ -2116,13 +2097,10 @@ circuito e as **Ações** e volte a **Geral** para ver a classificação.
 #### Localizar lutas e melhorias de tempo
 
 - Em corrida, procure intervalos curtos na **Classificação**. A cor de
-  **Intervalo** indica se o perseguidor está a ganhar ou a perder tempo. Para
-  receber avisos de duelos no modo **Espectador**, abra **Monitor** →
-  **Camadas** e ative **Quando ocorrer** → **Lutas em pista**.
-  Também pode localizar as lutas
-  no [painel da câmara](#109-câmara-de-espectador). Para que o Observador detete
-  uma luta, dois pilotos em posições consecutivas têm de se manter separados por
-  um segundo ou menos durante pelo menos dois segundos.
+  **Intervalo** indica se o perseguidor está a ganhar ou a perder tempo. No modo
+  **Espectador**, o [painel da câmara](#109-câmara-de-espectador) também enumera
+  as lutas. Para contar como luta, dois pilotos em posições consecutivas têm de
+  se manter separados por um segundo ou menos durante pelo menos dois segundos.
 - Nos treinos e na qualificação, **Voltas em melhoria** compara o tempo acumulado
   até ao último parcial com o tempo no mesmo ponto da melhor volta completa do
   piloto. Na qualificação, têm prioridade os pilotos que estão a bater o tempo da

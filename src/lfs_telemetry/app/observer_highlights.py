@@ -211,19 +211,6 @@ function pickDriver(r) {
   return `<button type="button" data-driver="${driverKey(r)}" aria-controls="rows track-map" title="${name}">${paintedName(r) || name}</button>`;
 }
 
-// Only report a battle while the two drivers still occupy adjacent places.
-function* battlePairs(state) {
-  if (!state.live || state.session.mode !== "race") return;
-  for (const b of state.battles || []) {
-    const index = state.rows.findIndex(row => driverKey(row) === b.rear);
-    const front = state.rows[index - 1], rear = state.rows[index];
-    if (!front || !b.front || !b.rear || driverKey(front) !== b.front ||
-        !(front.pos > 0) || rear.pos !== front.pos + 1 || !Number.isFinite(b.gap_ms)) continue;
-    const gap = rear.int_s == null ? "+" + (b.gap_ms / 1000).toFixed(3) : "≈ " + (b.gap_ms / 1000).toFixed(2);
-    yield {front,rear,gap};
-  }
-}
-
 function timedPicks(state) {
   return improvingLaps(state).map(({r,pole,pb,n}) => {
     const title = `<small>P${esc(r.pos)}</small>` + pickDriver(r);

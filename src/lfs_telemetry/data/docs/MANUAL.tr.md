@@ -1840,10 +1840,9 @@ kapalı olarak başlar. Bu yalnızca daha önce bağlanmış bir izleyici için
 geçerlidir. Kod yine tek kullanımlıktır. **Videoyu durdur** düğmesi ve mod
 değişiklikleri bu kurtarma işlemini iptal eder.
 
-Zamanlama durur ama video gelmeye devam ederse oynatma sürer. Zamanlama
-grafikleri ve uyarılar, yeni veriler gelene kadar gizli kalır. Tarayıcı
-Studio ile bağlantısını kısa süreliğine kaybederse, yeniden bağlanmayı
-denerken sekmeyi açık bırakın.
+Zamanlama durur ama video gelmeye devam ederse oynatma sürer. Tarayıcı Studio
+ile bağlantısını kısa süreliğine kaybederse, yeniden bağlanmayı denerken
+sekmeyi açık bırakın.
 
 Zamanlama için kod gerekmez. Başka bir sekmede veya başka bir cihazda
 izlemek için ya da kodun süresi dolarsa veya yeniden bağlanma başarısız
@@ -1933,24 +1932,23 @@ yayını sınırlayabilir. Oyun penceresi Full HD olsa bile daha düşük bir
 
 **Yarış mühendisi** modunda oynatıcı her görünümde kullanılabilir.
 [Pilot panelinin](#123-gözlemlenen-pilot-paneli) yanında büyük bir canlı
-görüntü için **Mühendis** görünümünü açın. Pilotun LFS penceresini eklenmiş
-katmanlar veya kamera kontrolleri olmadan görürsünüz. Bir kart veya harita
-için pilot seçmek görüntüyü değiştirmez. Her görünümden doğrudan
-**Tam ekran** moduna geçebilirsiniz.
+görüntü için **Mühendis** görünümünü açın. Pilotun LFS penceresini kamera
+kontrolleri olmadan görürsünüz. Bir kart veya harita için pilot seçmek
+görüntüyü değiştirmez. Her görünümden doğrudan **Tam ekran** moduna
+geçebilirsiniz.
 
 **Seyirci** modunda videoyu **Genel bakış** görünümünde başlatıp izleyin.
 Kompakt oynatıcıdaki **Büyüt** düğmesine tıklayarak **Monitör** görünümünü,
-kullanabildiğiniz katmanlar ve oynatma kontrolleriyle birlikte açın.
-İşaretlediğiniz pilotlar görüntünün altında kalır. Aynı yayında kalarak
-önceki görünümünüze dönmek için **Geri** düğmesine tıklayın. Büyütülmüş
-oynatıcı aynı kamera ve tekrar izinlerini kullanır.
+kullanabildiğiniz oynatma kontrolleriyle birlikte açın. İşaretlediğiniz
+pilotlar görüntünün altında kalır. Aynı yayında kalarak önceki görünümünüze
+dönmek için **Geri** düğmesine tıklayın. Büyütülmüş oynatıcı aynı kamera ve
+tekrar izinlerini kullanır.
 
 Oynatıcıda **Tam ekran** düğmesine tıklayın veya görüntüye çift tıklayın.
 Tarayıcı kendi tam ekran modunu kullanamıyorsa oynatıcı tarayıcı penceresini
 doldurur. Kontrolleri göstermek için görüntüye dokunun veya fare imlecini
 hareket ettirin. Geri dönmek için **Tam ekrandan çık** düğmesini seçin veya
-Esc tuşuna basın. **Monitör** görünümünde etkin seyirci katmanlarınız
-görünür kalır. Kamera araçları yalnızca kamera izni olan bir tarayıcıda
+Esc tuşuna basın. Kamera araçları yalnızca kamera izni olan bir tarayıcıda
 kullanılabilir.
 
 Gözlemci, oyun alanını tanıdığında pencere çerçevesini kırpar. Pilotun
@@ -1972,37 +1970,17 @@ bir düğme seçin. Yayın sona erdiğinde Studio, LFS değişikliği aynı sean
 doğrularsa önceki paneli geri yüklemeye çalışır. Baştaki panel bilinmiyorsa
 kendi açtığı paneli kapatır.
 
-**Seyirci** modunda **Kamerada** katmanı varsayılan olarak açıktır. LFS
-görüntüdeki aracı doğruladığında, oynatıcının içindeki bir bant pilotun
-adını LFS’deki renkleriyle görüntünün yukarısında gösterir; böylece oyunun
-tamamı görünür kalır. Yerel ağda veya internet üzerinden bile kamera izni
-gerekmez. Bant tam ekranda da görünür kalır. Geri sardığınızda o karedeki
-pilotu gösterir. Gizlemek için oynatıcıyı büyütün, **Katmanlar** bölümünü
-açın ve **Kamerada** kutusunun işaretini kaldırın. Seçimleriniz yalnızca
-kendi oynatıcınızı etkiler. **Yarış mühendisi** modu görüntüyü temiz tutar.
-
 **Monitör** görünümünde [sıralama](#122-seansı-takip-etme) videonun
 yanında veya altında görünür. Kamera kontrolleri açıksa tabloya dönmek için
 **Sıralama** öğesini seçin.
-
-Geçici uyarılar varsayılan olarak kapalıdır. **Katmanlar** →
-**Gerçekleştiğinde** bölümünde her uyarıyı ayrı ayrı etkinleştirin. Rekor
-uyarısı; yeni bir en hızlı yarış turunu, pole zamanını veya en iyi antrenman
-turunu duyurur. **Önemli olaylar** uyarısı liderlik değişikliklerini,
-cezaları, duvar temaslarını ve araçlarla veya nesnelerle sert çarpışmaları
-kapsar. Yarışlarda ayrıca pit girişleri, pit stoplar ve pit çıkışları için
-**Pit yolu**, yakın mücadeleler için de **Pistteki mücadeleler** uyarısı
-bulunur. Bir uyarı başka bir araçla ilgili olabilir. Tüm uyarıları kapatmış
-olsanız bile hangi aracın gösterileceğini **Otomatik** modu seçer.
-[Eylemler günlüğü](#olay-günlüğünü-okuma) görüntünün dışında kalır.
 
 Yüzen kamera panelini de açtıysanız, kontrolü verdikten sonra Studio’da
 **Yüzen kontrolleri gizle** kutusunu işaretleyebilirsiniz. Erişimi iptal
 ettiğinizde panel önceki görünürlük durumuna döner.
 
 Görüntü, tam ekranda kaybolan düz bir monitörün içinde yer alır. Çerçeve,
-oyunun en boy oranını korur. **Katmanlar** bölümünde açtığınız grafikler
-kompakt görünümde ve gecikmeli oynatma sırasında da görünür kalır.
+oyunun en boy oranını korur. Gözlemci, LFS görüntüsünün üzerine hiçbir şey
+çizmez.
 
 *Seyirci modunda canlı seans.* Tarayıcının pencere seçicisini LFS’nin
 çalıştığı bilgisayarda desteklenen bir tarayıcıyla kullanırsanız, bellekte
@@ -2164,12 +2142,9 @@ görünümüne dönün.
 
 - Yarışlarda **Sıralama** panelindeki küçük farklara bakın. **Aralık**
   sütununun rengi, takip eden pilotun zaman kazandığını mı yoksa kaybettiğini
-  mi gösterir. **Seyirci** modunda mücadele uyarıları için
-  **Monitör** → **Katmanlar** bölümünü açın ve
-  **Gerçekleştiğinde** → **Pistteki mücadeleler** seçeneğini etkinleştirin.
-  Mücadeleleri [kamera panelinde](#109-seyirci-kamerası) de bulabilirsiniz.
-  Bir mücadele uyarısının tetiklenmesi için art arda sıralardaki pilotlar
-  arasındaki farkın en az iki saniye boyunca bir saniyeyi aşmaması gerekir.
+  mi gösterir. **Seyirci** modunda [kamera paneli](#109-seyirci-kamerası) de
+  mücadeleleri listeler. Art arda sıralardaki iki pilot arasındaki fark en az
+  iki saniye boyunca bir saniyeyi aşmazsa bu bir mücadele sayılır.
 - Antrenman ve sıralama turlarında **İyileşen turlar** şeridi, son ara zamana
   kadar geçen süreyi pilotun tamamladığı en iyi turdaki aynı noktayla
   karşılaştırır. Sıralama turlarında öncelik, o ara zamanda geçici pole

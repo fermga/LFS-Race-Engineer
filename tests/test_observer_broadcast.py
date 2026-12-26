@@ -71,12 +71,12 @@ for (const invalid of ["0,1,-1,0","243,1,1","4000,0,0,0",undefined])
 """)
 
 
-def test_name_strip_tracks_the_edge_of_the_video_in_portrait_and_landscape():
+def test_the_monitor_holds_the_whole_picture_in_portrait_and_landscape():
     _run_page_script(r"""
 const assert = require("node:assert/strict");
 const elements={};
 global.document={getElementById:id=>elements[id] ||= {id,style:{}}};
-const stage=$("bc-fit"), frame=$("bc-frame"), band=$("bc-on-air");
+const stage=$("bc-fit"), frame=$("bc-frame");
 Object.assign($("bc-live"),{hidden:false,videoWidth:1920,videoHeight:1080});
 const fit=fitBroadcastWindow(false);
 for (const [width,height] of [[400,840],[400,620],[896,390],[1920,1040]]) {
@@ -84,8 +84,6 @@ for (const [width,height] of [[400,840],[400,620],[896,390],[1920,1040]]) {
   fit(true,"0,0,0,0",true);
   const w=parseFloat(frame.style.width), h=parseFloat(frame.style.height);
   assert.ok(w<=width+.01 && h<=height+.01 && Math.abs(w/h-16/9)<.001);
-  assert.equal(band.style.width,frame.style.width);
-  assert.equal(parseFloat(band.style.top),Math.max(0,Math.floor((height-h)/2)));
   // The case of the monitor is drawn around a box of the picture's size.
   assert.deepEqual($("bc-case").style,{width:frame.style.width,height:frame.style.height});
 }
@@ -266,65 +264,6 @@ assert.equal(broadcast.cue({at_ms:1500,name:"Driver"}),"");
 """)
 
 
-def test_optional_video_graphics_follow_the_playhead_and_escape_driver_names():
-    _run_page_script(r"""
-const assert = require("node:assert/strict");
-T = {log_leader:"leads",pole:"Pole",bc_fastest:"Fastest lap",me_session_best:"Session best"};
-const driver = {pos:3,name:"<Driver>",speed_kmh:187.7};
-const event = {...driver,at_ms:21000,kind:"leader"};
-const frame = {session:{mode:"race",clock_ms:20999}};
-assert.equal(broadcastHighlight(frame,[event],true),null);
-frame.session.clock_ms=21000;
-assert.ok(broadcastHighlight(frame,[event],true).html.includes("leads"));
-frame.session.clock_ms=27000;
-assert.equal(broadcastHighlight(frame,[event],true),null);
-Object.assign(frame.session,{replay:true,mode:"qualifying",replay_ms:21015});
-const record={...event,kind:"fastest",value:70000};
-for (const [mode,caption] of [["race","Fastest lap"],["qualifying","Pole"],["practice","Session best"]]) {
-  frame.session.mode=mode;
-  const banner=broadcastHighlight(frame,[event,record],true,true,true);
-  assert.equal(banner.kind,"fastest");
-  for (const text of [caption,"1:10.000","&lt;Driver&gt;"]) assert.ok(banner.html.includes(text));
-  assert.equal(broadcastHighlight(frame,[record],true,true,false),null);
-  assert.equal(broadcastHighlight(frame,[{...record,at_ms:15015}],false,false,true),null);
-  assert.equal(broadcastHighlight(frame,[{...record,value:0}],false,false,true),null);
-  assert.equal(broadcastHighlight(frame,[],false,false,true),null);
-}
-assert.equal(broadcastHighlight(frame,[{...event,kind:"contact",impact:"light"}],true),null);
-assert.equal(broadcastHighlight(frame,[{...event,kind:"contact",impact:"strong"}],true).kind,"incident");
-""")
-
-
-def test_spectator_battle_and_timed_pit_alerts_use_the_playhead():
-    _run_page_script(r"""
-const assert = require("node:assert/strict");
-T = {bc_battle:"Fight for P{pos}",log_stop:"stop {number}",
-     log_pit:"enters",log_pit_exit:"leaves",log_leader:"leads"};
-const rows = [
-  {pos:1,plid:1,name:"<Lead>"},
-  {pos:2,plid:2,name:"B",int_ms:126,gap_ms:126},
-  {pos:3,plid:3,name:"C",int_s:1.55,laps_down:1}
-];
-const frame = {live:true,session:{mode:"race",clock_ms:60000,replay:true,replay_ms:1010},rows,
-  battles:[{front:1,rear:2,gap_ms:126},{front:2,rear:3,gap_ms:1550}]};
-assert.match(broadcastBattle(frame,null).html,/&lt;Lead&gt;.*0\.126/);
-assert.ok(broadcastBattle(frame,null).html.includes("Fight for P1"));
-assert.ok(broadcastBattle(frame,rows[2]).html.includes("Fight for P2"));
-assert.equal(broadcastBattle({...frame,rows:rows.slice(2)},null),null);
-const event = {at_ms:1000,kind:"stop",value:2,name:"<Driver>"};
-assert.equal(broadcastHighlight(frame,[event],true),null);
-assert.ok(broadcastHighlight(frame,[event],false,true).html.includes("stop 2"));
-assert.equal(broadcastHighlight(frame,[event,{...event,kind:"leader"}],true,true).kind,"leader");
-for (const kind of ["pit","pit_exit"]) {
-  assert.equal(broadcastHighlight(frame,[{...event,kind}],false,true).kind,"pit");
-}
-for (const time of [999,7000]) {
-  frame.session.replay_ms = time;
-  assert.equal(broadcastHighlight(frame,[event],false,true),null);
-}
-""")
-
-
 def test_compact_views_keep_the_same_stream_and_return_to_live_without_moving_lfs():
     _run_page_script(r"""
 const assert = require("node:assert/strict");
@@ -369,7 +308,6 @@ fitted=0;
 for(const view of ["overview","map"]){
   setView(view);
   assert.ok(classes.has("bc-mini"));
-  assert.equal($("bc-event-strap").innerHTML,"");
   assert.equal($("history").parentElement,$("map"));
   assert.equal(broadcast.pick(last),last);
 }
@@ -380,27 +318,23 @@ assert.equal($("history").parentElement,$("broadcast"));
 assert.ok(!classes.has("bc-mini"));
 assert.equal(fitted,3);
 last.rows=[{pos:1,plid:5,name:"<Driver>",name_runs:[[2,"<Driver>"]],last_ms:71220,fastest:true,best_ms:71220}];
-$("bc-on-air-toggle").checked=true;
 last.session.on_air=5;
 last.fastest={name:"<Driver>",ms:71220};
 last.flags={finish:true,yellow:[]};
 Object.assign(last.session,{clock_ms:80000,laps_total:6,leader_lap:6,cars:1});
 logRevision=last.event_revision=1;
 logEntries=[{kind:"fastest",at_ms:80000,value:71220,name:"<Driver>"}];
-$("bc-record-toggle").checked=true;
 broadcast.sample(last);
 last={...last,session:{...last.session,on_air:7},rows:[...last.rows,{pos:2,plid:7,name:"Current"}]};
 v.delayed=true;
 v.position=v.clock-.3;
 broadcast.refresh();
-assert.equal($("bc-on-air-name").innerHTML,"");
 const empty=broadcast.pick(last);
 assert.equal(empty.live,false);
 assert.deepEqual(empty.rows,[]);
 assert.deepEqual(empty.flags.yellow,[]);
 assert.ok(!empty.flags.finish && !empty.fastest && !empty.session.leader_lap && !empty.session.cars);
 assert.deepEqual(broadcast.entries(),[]);
-assert.equal($("bc-event-strap").innerHTML,"");
 // Scrubbing before the first timing sample hides the standings. It does not
 // mean the selected entry has left the server.
 chooseSide(last,"D",last.rows[0]);
@@ -413,13 +347,9 @@ assert.equal(resolveDriver(recorded),recorded.rows[0]);
 assert.equal(matchDriverRef(recorded,slots.D),recorded.rows[0]);
 assert.equal(resolveDriver({...recorded,rows:[]}),null);
 assert.equal(slots.D,null);
-assert.match($("bc-on-air-name").innerHTML,/class="lfs-ink c2">&lt;Driver&gt;/);
 assert.equal(broadcast.entries()[0].kind,"fastest");
-assert.match($("bc-event-strap").innerHTML,/1:11.220/);
 v.delayed=false;
 broadcast.refresh();
-assert.equal($("bc-on-air-name").innerHTML,"Current");
-assert.match($("bc-event-strap").innerHTML,/&lt;Driver&gt;.*1:11.220/);
 last.rows[1].speed_kmh=141.7;
 broadcast.access({director:{allowed:true,target:5},rows:last.rows},()=>{});
 const revealed=[];
@@ -433,14 +363,11 @@ window.matchMedia=()=>({matches:false});
 $("bc-cam").onclick();
 assert.equal(revealed.length,2);
 assert.equal($("camera-kmh").textContent,"…");
-assert.equal($("bc-on-air-name").innerHTML,"Current");
 broadcast.access({director:{allowed:true,target:7},rows:last.rows},()=>{});
 assert.equal($("camera-kmh").textContent,"142");
 last.session.on_air=null;
 broadcast.refresh();
 assert.equal($("camera-kmh").textContent,"—");
-assert.equal($("bc-on-air-name").innerHTML,"");
-assert.ok(!$("bc-on-air").hidden); // Reserve the band's space across a camera cut.
 broadcast.access(null,null);
 assert.equal(broadcast.pedalsKey,undefined);
 setView("map");
@@ -486,28 +413,6 @@ openPage();
 assert.ok($("bc-help").hidden && $("bc-join").hidden);
 assert.equal($("bc-summary").textContent,"bc_remote_intro");
 assert.equal(joins,0);
-""")
-
-
-def test_escape_closes_layers_without_stealing_it_from_an_open_list():
-    _guest(r"""
-LFS_REMOTE.engineer=false;
-const events={}, layers=$("bc-layers");
-let focused=false;
-window.addEventListener=(type,handler)=>{events[type]=handler;};
-layers.querySelector=selector=>{
-  assert.equal(selector,"summary");
-  return {setAttribute(){},focus(){focused=true;}};
-};
-openPage();
-await $("bc-start").handlers.click();
-connected();
-layers.open=true;
-events.keydown({key:"Escape",target:{tagName:"SELECT"}});
-assert.ok(layers.open && !focused);
-events.keydown({key:"Escape",target:{tagName:"INPUT"}});
-assert.ok(!layers.open && focused && v.active);
-assert.equal(joins,1);
 """)
 
 
@@ -558,7 +463,7 @@ function suspended() {
   assert.ok($("broadcast").hidden && $("view-broadcast").hidden);
   assert.ok($("bc-start").hidden && $("bc-join").hidden && $("bc-share").hidden);
   assert.ok($("bc-stop").hidden && $("bc-sound").hidden && $("bc-fullscreen").hidden);
-  assert.ok($("bc-cam").hidden && $("bc-transport").hidden && $("bc-layers").hidden);
+  assert.ok($("bc-cam").hidden && $("bc-transport").hidden);
   assert.ok(!classes.has("bc-mini") && !classes.has("bc-controls") && !classes.has("bc-ready"));
   assert.ok(!workspace.dataset.fullscreen && !v.active && !viewer.role);
 }
@@ -786,8 +691,6 @@ last={live:true,me:{row:0},rows:[{name:"Driver",pos:1}],session:{track:"BL1",epo
 lastSeen=Date.now();
 renderLog=()=>{}; draw=()=>{};
 fitBroadcastWindow=()=>()=>{};
-$("bc-record-toggle").checked=true;
-$("bc-event-toggle").checked=true;
 $("bc-audio").checked=false;
 broadcast=setupBroadcast();
 broadcast.sample(last);broadcast.refresh();
@@ -799,10 +702,7 @@ await $("bc-start").handlers.click();
 assert.deepEqual(starts,[[false,false,true]]);
 broadcast.access({director:{target:1}},msg=>posts.push(msg));
 assert.ok($("bc-transport").hidden && $("bc-cam").hidden);
-assert.ok($("bc-layers").hidden && $("bc-graphics").hidden);
-assert.ok($("bc-on-air").hidden && !$("bc-on-air-name").innerHTML);
 assert.ok($("bc-enlarge").hidden && !$("bc-fullscreen").hidden);
-assert.ok(!$("bc-event-strap").innerHTML);
 last.session.epoch++;
 broadcast.sample(last);
 workspace.dataset.view="driver";broadcast.viewChanged();
@@ -824,7 +724,7 @@ last.me={row:0};
 broadcast.sample(last);broadcast.refresh();
 assert.equal(workspace.dataset.view,"driver");
 assert.ok(!v.active && !$("bc-start").hidden && !classes.has("bc-controls"));
-assert.ok($("bc-cam").hidden && $("bc-layers").hidden && $("bc-graphics").hidden);
+assert.ok($("bc-cam").hidden);
 assert.ok($("view-broadcast").hidden && $("bc-enlarge").hidden && !posts.length);
 assert.deepEqual(starts,[[false,false,true],[true,false,false]]);
 })().catch(error=>{console.error(error);process.exitCode=1;});

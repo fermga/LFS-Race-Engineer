@@ -116,7 +116,6 @@ fitBroadcastWindow = local => {assert.equal(local,false); return ()=>{};};
 draw = renderLog = ()=>{};
 last = {live:true,rows:[],flags:{yellow:[]},session:{track:"BL1",epoch:2,mode:"race",replay:true}};
 lastSeen = Date.now();
-$("bc-on-air-toggle").checked = true;
 T.bc_remote_ended = "Ended";
 assert.equal(cameraAccess(),null);
 assert.equal(operatorCalls,0);
@@ -173,8 +172,7 @@ assert.equal($("bc-note").textContent,"bc_remote_error");
 assert.ok(!remoteEnded && !$("bc-start").disabled && last.session.waiting_driver);
 await $("bc-start").handlers.click(); connected();
 assert.equal(joins,2);
-assert.ok($("bc-layers").hidden && $("bc-graphics").hidden && $("bc-share").hidden);
-assert.ok($("bc-cam").hidden && $("bc-transport").hidden);
+assert.ok($("bc-share").hidden && $("bc-cam").hidden && $("bc-transport").hidden);
 assert.ok(v.active && v.muted && !$("bc-sound").hidden);
 $("bc-sound").onclick(); assert.ok(!v.muted);
 workspace.dataset.view="map";broadcast.viewChanged();
@@ -191,17 +189,13 @@ def test_spectator_standings_are_outside_the_video():
     assert 'id="bc-board"' in BROADCAST_PANEL
 
 
-def test_guest_spectator_graphics_need_no_camera_grant_or_video_token_for_timing():
+def test_guest_spectator_needs_no_camera_grant_or_video_token_for_timing():
     _guest(r"""
 LFS_REMOTE.engineer=false;
-last.rows=[{plid:1,name:"Car 1"},{plid:2,name:"Car 2"}];
-last.session.on_air=2;
 openPage();
 await $("bc-start").handlers.click(); connected();
 broadcast.access({director:{target:1}},()=>assert.fail("Unexpected camera request"));
 assert.ok($("bc-cam").hidden && $("bc-transport").hidden && !remoteCameraGrant);
-assert.ok(!$("bc-layers").hidden && !$("bc-graphics").hidden);
-assert.equal($("bc-on-air-name").innerHTML,"Car 2");
 let calls = 0;
 globalThis.fetch = async (url,opts)=>{
   assert.equal(url,"state.json");
@@ -215,14 +209,7 @@ globalThis.fetch = async (url,opts)=>{
   return {ok:true,json:async()=>last};
 };
 await json("state.json");
-$("bc-on-air-toggle").checked=false;
-last.session.replay_ms=2500;
-logRevision=last.event_revision=1;
-logEntries=[{kind:"fastest",name:"Car 1",at_ms:2100,value:81234}];
-$("bc-event-toggle").checked=$("bc-record-toggle").checked=true;
 broadcast.refresh();
-assert.ok($("bc-on-air").hidden && !$("bc-on-air-name").innerHTML);
-assert.match($("bc-event-strap").innerHTML,/Car 1/);
 await json("state.json");
 assert.equal(calls,2);
 assert.ok(v.active && joins===1 && !remoteCameraGrant);
@@ -382,9 +369,7 @@ openPage();
 await $("bc-start").handlers.click();connected();
 let expired;
 globalThis.setTimeout=(fn,ms)=>{assert.equal(ms,LOST_MS); expired=fn; return 1;};
-$("bc-graphics").hidden=false;
 broadcast.lost();
-assert.ok($("bc-graphics").hidden);
 expired?.();
 assert.ok(v.active && viewer.connected);
 assert.equal(joins,1);
@@ -475,7 +460,7 @@ assert.equal($("driver-times").innerHTML,"");
 assert.equal($("val-throttle").textContent,"—");
 assert.ok(v.active && classes.has("bc-mini") && classes.has("remote-hold"));
 assert.equal($("bc-label").textContent,"bc_driver_view");
-assert.ok($("bc-layers").hidden && $("bc-graphics").hidden && $("bc-cam").hidden);
+assert.ok($("bc-cam").hidden);
 next={session:{},live:true,flags:{yellow:[]},rows:[{plid:5}],me:{row:0}};
 await tick();
 assert.ok(last.live && v.active && !$("state").hidden);
@@ -553,7 +538,7 @@ assert.equal(notice.textContent,"remote_left");
 """)
 
 
-def test_spectator_miniature_can_follow_events_pits_and_new_records_with_the_map_hidden():
+def test_a_guest_only_fetches_the_event_log_while_it_is_on_show():
     _guest(r"""
 LFS_REMOTE.engineer=false;
 globalThis.matchMedia=()=>({matches:true});
@@ -562,50 +547,21 @@ await $("bc-start").handlers.click(); connected();
 workspace.dataset.view="overview";
 broadcast.viewChanged();
 assert.ok(mapHidden() && classes.has("bc-mini"));
-last.session.replay_ms = 2500;
 let calls = 0;
-const event = {at_ms:2100,kind:"pit",name:"Box"};
 json = async path=>{
   assert.equal(path,"events.json");
   calls++;
-  return {revision:last.event_revision,events:[{...event}]};
+  return {revision:last.event_revision,events:[{at_ms:2100,kind:"pit",name:"Box"}]};
 };
 last.event_revision = 1;
 await syncLog(1);
-assert.equal(calls,0);
-$("bc-pits-toggle").checked=true;
+assert.equal(calls,0);  // Nothing over the picture needs the list.
+workspace.dataset.view="map";
+broadcast.viewChanged();
+assert.ok(!mapHidden());
 await syncLog(1); await syncLog(1);
-broadcast.refresh();
 assert.equal(calls,1);
-assert.match($("bc-event-strap").innerHTML,/Box/);
-$("bc-event-toggle").checked=true;
-event.kind="leader"; event.name="Lead";
-last.event_revision = 2;
-await syncLog(2);
-broadcast.refresh();
-assert.equal(calls,2);
-assert.match($("bc-event-strap").innerHTML,/Lead/);
-// The record has its own opt-in, independent of lead changes and pit notices.
-event.kind="fastest"; event.name="Record"; event.value=81234;
-last.event_revision = 3;
-await syncLog(3);
-broadcast.refresh();
-assert.equal(calls,3);
-assert.equal($("bc-event-strap").innerHTML,"");
-$("bc-event-toggle").checked=$("bc-pits-toggle").checked=false;
-$("bc-record-toggle").checked=true;
-last.event_revision = 4;
-await syncLog(4); await syncLog(4);
-broadcast.refresh();
-assert.equal(calls,4);
-assert.match($("bc-event-strap").innerHTML,/Record/);
-last.session.replay_ms=8100;
-broadcast.refresh();
-assert.equal($("bc-event-strap").innerHTML,"");
-$("bc-record-toggle").checked=false;  // Without any of them nobody needs the list.
-last.event_revision = 5;
-await syncLog(5);
-assert.equal(calls,4);
+assert.equal(logEntries[0].name,"Box");
 """)
 
 

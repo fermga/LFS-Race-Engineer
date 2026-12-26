@@ -45,17 +45,12 @@ assert.deepEqual(improvingLaps({...state,live:false}),[]);
     )
 
 
-def test_estimated_and_measured_battles_are_distinct():
+def test_places_gained_or_lost_need_a_known_grid_position():
     _run_page_script(
         _DRIVER_DOM
         + r"""
 T = {grid:"Grid P{pos}"};
-const a = {pos:4,plid:4,name:"A"}, b = {pos:5,plid:5,name:"B",grid_pos:7,int_s:0.69};
-const state = {live:true,session:{mode:"race"},rows:[a,b],
-               battles:[{front:4,rear:5,gap_ms:690,change_ms:-52}]};
-assert.deepEqual([...battlePairs(state)],[{front:a,rear:b,gap:"≈ 0.69"}]);
-const timed = {...b,int_s:null};
-assert.deepEqual([...battlePairs({...state,rows:[a,timed]})],[{front:a,rear:timed,gap:"+0.690"}]);
+const a = {pos:4,plid:4,name:"A"}, b = {pos:5,plid:5,name:"B",grid_pos:7};
 assert.match(gridDelta(b),/up.*Grid P7.*\+2/);
 assert.match(gridDelta({...b,pos:9}),/down.*−2/);
 assert.equal(gridDelta(a),"");
@@ -85,12 +80,7 @@ document.createElement = () => {
   return el;
 };
 const rows = [1,2,3,4,5].map(i=>({plid:i,pos:i,name:"<"+i+">",int_ms:400}));
-const battles = [
-  {front:2,rear:3,gap_ms:400,change_ms:12},
-  {front:4,rear:5,gap_ms:400,change_ms:null},
-  {front:1,rear:2,gap_ms:400,change_ms:-18}
-];
-const state = {live:true,session:{mode:"race"},rows,battles};
+const state = {live:true,session:{mode:"race"},rows};
 drawBoard(state);
 assert.ok($("highlights").hidden);
 const cell = (i,cls) => boardCars.get(i).cells.find(td=>td.className===cls);
@@ -118,8 +108,6 @@ drawBoard({...state,live:false});
 assert.doesNotMatch(cell(4,"name").firstElementChild.innerHTML,/notice retired/);
 assert.equal(cell(2,"name").firstElementChild,button);
 assert.equal(cell(2,"int").innerHTML,"+0.400");
-assert.equal([...battlePairs({...state,session:{mode:"qualifying"}})].length,0);
-assert.equal([...battlePairs({...state,rows:[rows[0],rows[2]]})].length,0);
 """
     )
 

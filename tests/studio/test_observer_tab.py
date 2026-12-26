@@ -41,7 +41,6 @@ from tests._wire import TINY, read_cstruct
 from tests.studio._live_fixtures import VIEW_PLID, dispose, real_snapshot
 from tests.test_insim_client import IS_ISI
 from tests.test_observer_camera_access import _request
-from tests.test_observer_server import _run_page_script
 
 
 @pytest.fixture(scope="module")
@@ -643,46 +642,6 @@ def test_requested_camera_cut_waits_for_insim_confirmation(replay_tab):
     assert fetch(tab, "/state.json")["session"]["on_air"] == 7
 
 
-def test_spectator_camera_caption_stays_independent_of_driver_and_map_choices():
-    _run_page_script(r"""
-const assert = require("node:assert/strict");
-globalThis.isSecureContext=true;
-globalThis.location={hostname:"127.0.0.1"};
-const elements={};
-global.document={getElementById:id=>elements[id] ||= {
-  id,dataset:{},style:{},classList:{toggle(){},remove(){}},
-  addEventListener(){},setAttribute(){},getAttribute(){},insertBefore(child){child.parentElement=this}
-}};
-global.window={addEventListener(){}};
-workspace=$("workspace"); workspace.dataset.view="broadcast";
-createBroadcastVideo=()=>({state:()=>({active:true,rate:1})});
-fitBroadcastWindow=()=>()=>{};
-const rows=[2,7,4,10].map((plid,i)=>({plid,pos:i+1,name:"Car "+plid}));
-last={live:true,me:null,session:{track:"BL1",mode:"race"},rows}; lastSeen=Date.now();
-broadcast=setupBroadcast();
-broadcast.sample(last);
-$("bc-on-air-toggle").checked=true;
-last.session.on_air=7;
-slots.A={id:2}; slots.B={id:7}; followed={id:4};
-for (const plid of [10,7,4,2,10]) {
-  followed={id:plid};
-  broadcast.refresh();
-  assert.equal(elements["bc-pedals"],undefined);
-  assert.equal($("bc-on-air-name").innerHTML,"Car 7");
-  assert.deepEqual([slots.A.id,slots.B.id,followed.id],[2,7,plid]);
-  followed=null;
-  broadcast.refresh();
-  assert.equal($("bc-on-air-name").innerHTML,"Car 7");
-}
-last.session.on_air=10;
-broadcast.refresh();
-assert.equal($("bc-on-air-name").innerHTML,"Car 10");
-$("bc-on-air-toggle").checked=false;
-broadcast.refresh();
-assert.ok($("bc-on-air").hidden && !$("bc-on-air-name").innerHTML);
-""")
-
-
 def test_spectator_shares_replay_time_but_only_the_private_link_controls_it(replay_tab):
     tab, feed, snap = replay_tab
     state = fetch(tab, "/state.json")
@@ -948,7 +907,7 @@ def test_browser_grant_does_not_restore_a_panel_hidden_for_another_reason(replay
     assert tab._panel.isHidden()
 
 
-def test_log_and_race_highlights_survive_browser_refresh_but_reset_with_the_session(
+def test_log_survives_browser_refresh_but_resets_with_the_session_like_the_battles(
     tab, monkeypatch
 ):
     from types import SimpleNamespace
@@ -967,7 +926,8 @@ def test_log_and_race_highlights_survive_browser_refresh_but_reset_with_the_sess
     b.update(checkpoint=[3, 2, 231_710], penalty=1)
     tab._on_snapshot(snap)
     state = fetch(tab, "/state.json")
-    assert state["battles"][0]["change_ms"] == -100
+    assert tab._battles.camera_battles(None)[0]["change_ms"] == -100
+    assert "battles" not in state  # they are for the camera, no page shows them
     log = fetch(tab, "/events.json")
     assert log["events"][0]["kind"] == "penalty"
     assert len(log["events"]) == 1
@@ -976,13 +936,12 @@ def test_log_and_race_highlights_survive_browser_refresh_but_reset_with_the_sess
     tab._on_snapshot(snap)
     assert fetch(tab, "/events.json") == log
     tab._on_stale(True)
-    paused = fetch(tab, "/state.json")
-    assert not paused["battles"]
+    assert not fetch(tab, "/state.json")["live"]
     assert fetch(tab, "/events.json") == log
     snap["session_generation"] += 1
     tab._on_snapshot(snap)
     assert fetch(tab, "/events.json")["events"] == []
-    assert fetch(tab, "/state.json")["battles"] == []
+    assert tab._battles.camera_battles(None) == []
 
 
 def test_the_page_follows_the_live_snapshot(tab):

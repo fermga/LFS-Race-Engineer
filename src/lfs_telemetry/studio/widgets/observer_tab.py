@@ -148,14 +148,10 @@ def page_strings() -> dict[str, str]:
         "remote_retry": tr("Connection lost. Retrying…"),
         "remote_leave_failed": tr("Could not disconnect. Try again."),
         "remote_left": tr("You’ve disconnected from Observer."),
-        "bc_layers": tr("Layers"),
-        "bc_auto": tr("When it happens"),
         "bc_fastest": tr("Fastest lap"),
         "pole": tr("Pole"),
         "lap_gaining": tr("Ahead of personal best at the last split"),
         "lap_losing": tr("Behind personal best at the last split"),
-        "bc_pits": tr("Pit lane"),
-        "bc_battle": tr("Battle for P{pos}"),
         "bc_enlarge": tr("Enlarge"),
         "bc_collapse": tr("Back"),
         "bc_fullscreen": tr("Full screen"),
@@ -164,7 +160,6 @@ def page_strings() -> dict[str, str]:
         "timing_all": tr("Show all timing columns"),
         "timing_auto": tr("Fit timing columns to the panel"),
         "observer_fullscreen_error": tr("The browser could not switch full screen mode."),
-        "bc_highlights": tr("Key events"),
         "bc_driver_view": tr("Driver view"),
         "bc_driver_intro": tr(
             "Select cockpit view in LFS and choose the game window. Watch live at up to 1080p and 30 fps. Stop video at any time without interrupting telemetry."
@@ -245,7 +240,6 @@ def page_strings() -> dict[str, str]:
         "driver_hint_touch": tr("Tap to locate · Hold to mark"),
         "mark_side": tr("Mark as {side}"),
         "clear_side": tr("Clear {side}"),
-        "battles": tr("On-track battles"),
         "improving": tr("Improving laps"),
         "split_info": tr(
             "Cumulative time at the latest split compared with the same point on the reference lap."
@@ -1993,7 +1987,7 @@ class ObserverTab(QWidget):
                         state["session"]["replay_from_epoch"] = self._replay_from_epoch
                     state["session"]["replay_ms"] = snap.get("spectator_replay_ms")
                     state["session"]["replay_length_ms"] = snap.get("spectator_replay_length_ms")
-            state["battles"] = self._battles.update(state, now)
+            self._battles.update(state, now)
             remote_control = self._remote.camera_operator is not None
             if spectating and self._direct and (self._panel or host_control or self._control_key):
                 options = self._battles.camera_battles(snap.get("camera_target"))
@@ -2064,7 +2058,7 @@ class ObserverTab(QWidget):
                 {**row, "move": 0, "speed_kmh": None, "events": {}, "penalty": ""}
                 for row in self._last_state["rows"]
             ]
-            self._last_state = {**self._last_state, "live": False, "rows": rows, "battles": []}
+            self._last_state = {**self._last_state, "live": False, "rows": rows}
             self._events.update(self._last_state, time.monotonic())
             self._server.set_state(self._last_state)
             self._show_session()

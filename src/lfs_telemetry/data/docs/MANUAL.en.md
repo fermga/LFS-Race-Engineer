@@ -1727,10 +1727,9 @@ reconnect to Studio. Expect a brief pause. The player starts muted again.
 This only works for a previously connected viewer. The code remains
 single-use. **Stop video** and mode changes cancel recovery.
 
-If timing stops but video still arrives, playback continues. Timing
-graphics and alerts stay hidden until fresh data arrives. If the
-browser briefly loses contact with Studio, leave the tab open while
-it tries to reconnect.
+If timing stops but video still arrives, playback continues. If the browser
+briefly loses contact with Studio, leave the tab open while it tries to
+reconnect.
 
 Timing works without a code. You need a new code to watch in another
 tab or on another device, or if the code expires or reconnection fails.
@@ -1810,23 +1809,21 @@ a full HD game window.
 
 In **Race engineer**, the player is available in every view. Open
 **Engineer** for a large live picture alongside the
-[driver panel](#123-observed-driver-panel). You see the driver's LFS window
-without added layers or camera controls. Choosing a driver for a card or the
-map leaves the picture unchanged. You can enter **Full screen** directly
-from each view.
+[driver panel](#123-observed-driver-panel). You see the driver's LFS window,
+without camera controls. Choosing a driver for a card or the map leaves the
+picture unchanged. You can enter **Full screen** directly from each view.
 
 In **Spectator**, start and watch the video in **Overview**. Click
-**Enlarge** in the compact player to open **Monitor** with the layers and
-playback controls available to you. The drivers you marked stay below the
-picture. Click **Back** to return to your previous view on the same stream.
-The expanded player uses the same camera and replay permissions.
+**Enlarge** in the compact player to open **Monitor** with the playback
+controls available to you. The drivers you marked stay below the picture.
+Click **Back** to return to your previous view on the same stream. The
+expanded player uses the same camera and replay permissions.
 
-Click **Full screen** in the player or double-click the picture.
-If the browser cannot use native full screen, the player fills the
-browser window. Tap the picture or move the pointer to reveal the
-controls. Choose **Exit full screen** or press Esc to return.
-In **Monitor**, your active spectator layers stay visible. Camera
-tools are available only in a browser with camera permission.
+Click **Full screen** in the player or double-click the picture. If the
+browser cannot use native full screen, the player fills the browser window.
+Tap the picture or move the pointer to reveal the controls. Choose
+**Exit full screen** or press Esc to return. Camera tools are available only
+in a browser with camera permission.
 
 Observer crops the window frame when it recognises the game area.
 The driver's Race Engineer overlay uses separate windows and stays
@@ -1847,35 +1844,17 @@ Studio tries to restore the previous panel if LFS confirms the change
 in the same session. If the original panel was unknown, it closes
 the one it opened.
 
-In **Spectator**, **On camera** is on by default. Once LFS confirms the car
-in view, a strip inside the player shows the driver's name in their LFS
-colours above the picture, leaving the whole game visible. No camera
-permission is needed, even on the LAN or over the Internet. The strip stays
-visible in full screen. When you rewind, it identifies the driver in that frame.
-To hide it, expand the player, open **Layers** and untick **On camera**.
-Your choices only affect your player. **Race engineer** keeps a clean picture.
-
 In **Monitor**, the [standings](#122-following-the-session) appear
 beside or below the video. If the camera controls are open, select
 **Classification** to return to the table.
-
-Temporary alerts are off by default. In **Layers** → **When it happens**,
-enable each alert separately. The record alert announces a new fastest
-race lap, pole or best practice lap. **Key events** covers lead changes,
-penalties, wall hits and strong impacts with cars or objects.
-Races also offer **Pit lane** for entries,
-stops and exits, and **On-track battles** for close fights. An alert
-can refer to another car. **Auto** chooses which car to show even
-when you have turned off all alerts.
-The [Actions log](#reading-actions) stays outside the picture.
 
 If you also opened the floating camera panel, you can tick
 **Hide floating controls** in Studio after granting control. Revoking
 access restores the previous panel visibility.
 
 The picture sits in a flat monitor, which disappears in full screen. Its
-frame preserves the game's aspect ratio. The graphics you turn on under
-**Layers** stay visible in the compact view and during delayed playback.
+frame preserves the game's aspect ratio. Observer draws nothing over the LFS
+picture.
 
 *Live session in Spectator.* With the browser window picker and a supported
 browser on the LFS PC, you can review up to three minutes of video held in
@@ -2024,11 +2003,9 @@ and **Actions**, then return to **Overview** for the standings.
 
 - In races, look for small gaps in **Classification**. The colour of
   **Interval** shows whether the chasing driver is gaining or losing time.
-  For battle alerts in **Spectator** mode, open **Monitor** → **Layers**
-  and turn on **When it happens** → **On-track battles**.
-  You can also find battles in the [camera panel](#109-spectator-camera).
-  To trigger a battle alert, drivers in consecutive places must
-  stay within a second of each other for at least two seconds.
+  In **Spectator** mode, the [camera panel](#109-spectator-camera) also
+  lists the battles. Two drivers in consecutive places count as a battle
+  once they stay within a second of each other for at least two seconds.
 - In practice and qualifying, **Improving laps** compares elapsed time
   through the latest split with the same point on the driver's best
   completed lap. Qualifying gives priority to drivers ahead of the

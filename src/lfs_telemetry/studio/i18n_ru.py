@@ -748,7 +748,6 @@ RU: dict[str, str] = {
     "Waiting for LFS": "Ожидание LFS",
     "Open local controls": "Открыть управление на этом ПК",
     "Hide floating controls": "Скрыть плавающую панель",
-    "Key events": "Главные события",
     "Share over the Internet": "Поделиться через интернет",
     (
         "Share the link privately. You can authorize two browsers, one at a time. Each has "
@@ -908,7 +907,6 @@ RU: dict[str, str] = {
         "Зрителю для хронометража достаточно InSim. В Windows команда «Наблюдатель → "
         "Запустить LFS для просмотра» включает его автоматически."
     ),
-    "When it happens": "При событии",
     "Fastest lap": "Быстрейший круг",
     "Pole": "Поул",
     "Ahead of personal best at the last split": "Опережает личный рекорд на последней отсечке",
@@ -1136,7 +1134,6 @@ RU: dict[str, str] = {
     "Tap to locate · Hold to mark": "Коснитесь, чтобы найти · Удерживайте, чтобы отметить",
     "Mark as {side}": "Отметить как {side}",
     "Clear {side}": "Снять {side}",
-    "On-track battles": "Борьба на трассе",
     "Improving laps": "С улучшением",
     ("Cumulative time at the latest split compared with the same point on the reference lap."): (
         "Время с начала круга до последней отсечки в сравнении с той же точкой эталонного круга."

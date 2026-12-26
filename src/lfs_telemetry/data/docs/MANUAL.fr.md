@@ -1886,10 +1886,8 @@ pour un spectateur déjà connecté. Le code reste à usage unique.
 **Arrêter la vidéo** et les changements de mode annulent la reprise.
 
 Si le chronométrage s’interrompt mais que la vidéo continue d’arriver, la
-lecture se poursuit. Les incrustations de chronométrage et les alertes
-restent masquées jusqu’à réception de nouvelles données. Si le navigateur
-perd momentanément le contact avec Studio, laissez l’onglet ouvert pendant
-la tentative de reconnexion.
+lecture se poursuit. Si le navigateur perd momentanément le contact avec
+Studio, laissez l’onglet ouvert pendant la tentative de reconnexion.
 
 Le chronométrage fonctionne sans code. Il faut un nouveau code pour regarder
 dans un autre onglet ou sur un autre appareil, si le code expire ou si la
@@ -1981,24 +1979,23 @@ cible même si la fenêtre du jeu est en Full HD.
 En mode **Ingénieur de course**, le lecteur est disponible dans toutes les
 vues. Ouvrez **Ingénieur** pour voir l’image en direct en grand à côté du
 [panneau du pilote](#123-panneau-du-pilote-observé). Vous voyez la fenêtre
-LFS du pilote sans calque ajouté ni commande de caméra. Choisir un pilote
-pour une fiche ou pour la carte ne change pas l’image. Vous pouvez passer
-directement en **Plein écran** depuis chaque vue.
+LFS du pilote, sans commande de caméra. Choisir un pilote pour une fiche ou
+pour la carte ne change pas l’image. Vous pouvez passer directement en
+**Plein écran** depuis chaque vue.
 
 En mode **Spectateur**, lancez et regardez la vidéo dans **Vue d’ensemble**.
 Cliquez sur **Agrandir** dans le lecteur compact pour ouvrir **Moniteur**
-avec les calques et les commandes de lecture auxquels vous avez accès. Les
-pilotes que vous avez marqués restent sous l’image. Cliquez sur **Retour**
-pour retrouver la vue précédente avec le même flux. Le lecteur agrandi
-conserve les mêmes autorisations de caméra et de replay.
+avec les commandes de lecture auxquelles vous avez accès. Les pilotes que
+vous avez marqués restent sous l’image. Cliquez sur **Retour** pour
+retrouver la vue précédente avec le même flux. Le lecteur agrandi conserve
+les mêmes autorisations de caméra et de replay.
 
 Cliquez sur **Plein écran** dans le lecteur ou double-cliquez sur l’image.
 Si le navigateur ne peut pas utiliser le plein écran natif, le lecteur
 remplit sa fenêtre. Touchez l’image ou déplacez le pointeur pour faire
 apparaître les commandes. Choisissez **Quitter le plein écran** ou appuyez
-sur Échap pour revenir. Dans **Moniteur**, vos calques de spectateur actifs
-restent visibles. Les outils de caméra sont disponibles uniquement dans
-un navigateur autorisé à contrôler la caméra.
+sur Échap pour revenir. Les outils de caméra sont disponibles uniquement
+dans un navigateur autorisé à contrôler la caméra.
 
 L’Observateur recadre l’image pour retirer les bordures de la fenêtre
 lorsqu’il reconnaît la zone de jeu. L’overlay Race Engineer du pilote
@@ -2021,30 +2018,9 @@ redonner le contrôle à Studio, choisissez à nouveau une option dans
 panneau précédent si LFS confirme le changement dans la même session. Si le
 panneau initial était inconnu, Studio ferme celui qu’il a ouvert.
 
-En mode **Spectateur**, l’option **À l’écran** est activée par défaut.
-Dès que LFS confirme la voiture filmée, un bandeau dans le lecteur affiche
-le nom du pilote dans ses couleurs LFS au-dessus de l’image, sans masquer
-le jeu. Aucune autorisation de caméra n’est nécessaire, même sur le réseau
-local ou Internet. Le bandeau reste visible en plein écran. Quand vous
-revenez en arrière, il identifie le pilote de l’image affichée.
-Pour le masquer, agrandissez le lecteur, ouvrez **Calques** et décochez
-**À l’écran**. Vos choix s’appliquent uniquement à votre lecteur. Le mode
-**Ingénieur de course** conserve l’image sans incrustation.
-
 Dans **Moniteur**, le [classement](#122-suivre-la-session) apparaît à
 côté ou en dessous de la vidéo. Si les commandes de caméra sont ouvertes,
 sélectionnez **Classement** pour revenir au tableau.
-
-Les alertes temporaires sont désactivées par défaut. Dans **Calques** →
-**Lors d’un événement**, activez chaque alerte séparément. L’alerte de
-record annonce un nouveau meilleur tour en course, une pole ou un meilleur
-tour en essais. **Temps forts** signale les changements de leader, les
-pénalités, les chocs contre un mur et les impacts violents avec des voitures
-ou des objets. En course, **Voie des stands** signale les entrées, les
-arrêts et les sorties, et **Luttes en piste** les duels serrés. Une alerte
-peut concerner une autre voiture. **Auto** choisit quelle voiture montrer
-même si vous avez désactivé toutes les alertes.
-Le [journal des actions](#lire-les-actions) reste en dehors de l’image.
 
 Si vous avez aussi ouvert le panneau flottant de la caméra, vous pouvez
 cocher **Masquer les commandes flottantes** dans Studio après avoir
@@ -2052,8 +2028,8 @@ accordé le contrôle. La révocation de l’accès rétablit la visibilité
 précédente du panneau.
 
 L’image apparaît dans un moniteur plat, qui disparaît en plein écran. Le
-cadre préserve les proportions du jeu. Les éléments graphiques activés dans
-**Calques** restent visibles en vue compacte et en lecture différée.
+cadre préserve les proportions du jeu. L’Observateur ne dessine rien sur
+l’image de LFS.
 
 *Session en direct en mode Spectateur.* Sur le PC de LFS, utilisez le
 sélecteur de fenêtre d’un navigateur compatible pour revoir jusqu’à trois
@@ -2228,14 +2204,12 @@ consulter le classement.
 
 #### Repérer les temps forts du peloton
 
-- En course, recherchez les petits écarts dans **Classement**. La couleur
-  de l’**Intervalle** indique si le poursuivant gagne ou perd du temps.
-  Pour recevoir les alertes de duel en mode **Spectateur**, ouvrez
-  **Moniteur** → **Calques** et activez **Lors d’un événement** →
-  **Luttes en piste**. Le [panneau de caméra](#109-caméra-spectateur) permet aussi
-  de repérer les duels. Pour déclencher une alerte de duel, deux pilotes
-  classés à des positions consécutives doivent rester à moins d’une seconde
-  l’un de l’autre pendant au moins deux secondes.
+- En course, recherchez les petits écarts dans **Classement**. La couleur de
+  l’**Intervalle** indique si le poursuivant gagne ou perd du temps. En mode
+  **Spectateur**, le [panneau de caméra](#109-caméra-spectateur) énumère
+  aussi les duels. Il y a duel lorsque deux pilotes classés à des positions
+  consécutives restent à moins d’une seconde l’un de l’autre pendant au
+  moins deux secondes.
 - En essais et en qualifications, **Tours en amélioration** compare le temps
   cumulé au dernier intermédiaire au temps relevé au même endroit lors du
   meilleur tour complet du pilote. En qualifications, les pilotes en avance

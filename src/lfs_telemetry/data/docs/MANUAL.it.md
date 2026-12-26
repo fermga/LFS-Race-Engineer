@@ -1815,8 +1815,7 @@ connesso. Il codice resta monouso. **Ferma video** e i cambi di modalità
 annullano il recupero.
 
 Se il cronometraggio si interrompe ma il video continua ad arrivare, la
-riproduzione prosegue. Grafica dei tempi e avvisi restano nascosti fino
-all’arrivo di nuovi dati. Se il browser perde brevemente il contatto con Studio,
+riproduzione prosegue. Se il browser perde brevemente il contatto con Studio,
 lascia aperta la scheda mentre tenta di riconnettersi.
 
 Il cronometraggio funziona senza codice. Serve un nuovo codice per guardare in
@@ -1903,23 +1902,23 @@ possono essere inferiori anche con il gioco in Full HD.
 In **Ingegnere di pista** il lettore è disponibile in tutte le viste. Apri
 **Ingegnere** per vedere un’immagine grande in diretta accanto al
 [pannello del pilota](#123-pannello-del-pilota-osservato). Vedi la finestra di
-LFS del pilota senza livelli aggiuntivi o comandi della telecamera. Scegliere
-un pilota per una scheda o la mappa non cambia l’immagine. Puoi attivare
-**Schermo intero** direttamente da ogni vista.
+LFS del pilota, senza comandi della telecamera. Scegliere un pilota per una
+scheda o la mappa non cambia l’immagine. Puoi attivare **Schermo intero**
+direttamente da ogni vista.
 
 In **Spettatore** avvia e guarda il video in **Generale**. Fai clic su
-**Ingrandisci** nel lettore compatto per aprire **Monitor** con i livelli e i
-comandi di riproduzione disponibili. I piloti che hai contrassegnato restano
-sotto l’immagine. Fai clic su **Indietro** per tornare alla vista precedente
+**Ingrandisci** nel lettore compatto per aprire **Monitor** con i comandi di
+riproduzione disponibili. I piloti che hai contrassegnato restano sotto
+l’immagine. Fai clic su **Indietro** per tornare alla vista precedente
 mantenendo la stessa trasmissione. Il lettore ingrandito usa le stesse
 autorizzazioni per telecamera e replay.
 
 Fai clic su **Schermo intero** nel lettore o doppio clic sull’immagine. Se il
 browser non può usare lo schermo intero nativo, il lettore riempie la finestra
 del browser. Tocca l’immagine o sposta il puntatore per mostrare i comandi.
-Scegli **Esci da schermo intero** o premi Esc per tornare indietro. In
-**Monitor** i livelli attivi da spettatore restano visibili. Gli strumenti
-della telecamera sono disponibili solo in un browser autorizzato a controllarla.
+Scegli **Esci da schermo intero** o premi Esc per tornare indietro. Gli
+strumenti della telecamera sono disponibili solo in un browser autorizzato a
+controllarla.
 
 L’Osservatore ritaglia la cornice della finestra quando riconosce l’area del
 gioco. L’overlay di Race Engineer del pilota usa finestre separate e resta
@@ -1942,36 +1941,17 @@ Studio. Alla fine della trasmissione Studio prova a ripristinare il pannello
 precedente se LFS conferma il cambio nella stessa sessione. Se il pannello
 originale era sconosciuto, chiude quello che ha aperto.
 
-In **Spettatore**, **Inquadrato** è attivo per impostazione predefinita. Quando
-LFS conferma l’auto inquadrata, una fascia nel lettore mostra il nome del pilota
-nei suoi colori di LFS sopra l’immagine, lasciando visibile l’intero gioco. Non
-serve l’autorizzazione alla telecamera, neppure sulla LAN o via Internet. La
-fascia resta visibile a schermo intero. Se torni indietro, identifica il pilota
-in quel fotogramma. Per nasconderla, ingrandisci il lettore, apri **Livelli** e
-deseleziona **Inquadrato**. Le scelte riguardano solo il tuo lettore. In
-**Ingegnere di pista** l’immagine resta pulita.
-
 In **Monitor** la [classifica](#122-seguire-la-sessione) compare accanto o
 sotto il video. Se sono aperti i comandi della telecamera, seleziona
 **Classifica** per tornare alla tabella.
-
-Gli avvisi temporanei sono inizialmente disattivati. In **Livelli** →
-**Durante gli eventi** attiva ogni avviso separatamente. L’avviso dei record
-segnala un nuovo giro più veloce in gara, la pole o il miglior giro in prova.
-**Eventi principali** comprende cambi al comando, penalità, urti contro il muro
-e forti impatti con auto o oggetti. In gara trovi anche **Corsia box** per
-ingressi, soste e uscite e **Duelli in pista** per le lotte ravvicinate. Un
-avviso può riguardare un’altra auto. **Auto** sceglie quale auto mostrare anche
-se hai disattivato tutti gli avvisi. Il
-[registro delle azioni](#leggere-le-azioni) rimane fuori dall’immagine.
 
 Se hai aperto anche il pannello mobile della telecamera, puoi spuntare
 **Nascondi comandi mobili** in Studio dopo aver concesso il controllo. Revocare
 l’accesso ripristina la visibilità precedente del pannello.
 
 L’immagine appare dentro un monitor piatto, che scompare a schermo intero. La
-cornice conserva le proporzioni del gioco. La grafica attivata in **Livelli**
-resta visibile nella vista compatta e durante la riproduzione in differita.
+cornice conserva le proporzioni del gioco. L’Osservatore non disegna nulla
+sopra l’immagine di LFS.
 
 *Sessione in diretta da spettatore.* Con il selettore di finestre di un browser
 compatibile sul PC di LFS puoi rivedere fino a tre minuti di video conservati
@@ -2130,12 +2110,11 @@ circuito e le **Azioni**, poi torna a **Generale** per la classifica.
 #### Individuare i momenti salienti in pista
 
 - In gara cerca i distacchi ridotti in **Classifica**. Il colore di
-  **Intervallo** mostra se l’inseguitore guadagna o perde tempo. Per gli avvisi
-  di duello in modalità **Spettatore** apri **Monitor** → **Livelli**
-  e attiva **Durante gli eventi** → **Duelli in pista**. Puoi individuare i duelli
-  anche nel [pannello della telecamera](#109-telecamera-dello-spettatore).
-  L’avviso scatta quando due piloti in posizioni consecutive restano entro un
-  secondo di distacco per almeno due secondi.
+  **Intervallo** mostra se l’inseguitore guadagna o perde tempo. In modalità
+  **Spettatore** anche il
+  [pannello della telecamera](#109-telecamera-dello-spettatore) elenca i
+  duelli. C’è un duello quando due piloti in posizioni consecutive restano
+  entro un secondo di distacco per almeno due secondi.
 - In prova e in qualifica, **Giri in miglioramento** confronta il tempo cumulato
   fino all’ultimo intermedio con lo stesso punto del miglior giro completo del
   pilota. In qualifica hanno la priorità i piloti in vantaggio sul giro della

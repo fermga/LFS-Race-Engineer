@@ -1854,9 +1854,8 @@ ya establecida. El código sigue siendo de un solo uso. **Detener vídeo**
 y los cambios de modo cancelan la reconexión.
 
 Si se interrumpe el cronometraje pero sigue llegando vídeo, la imagen
-continúa y se ocultan los avisos y tiempos superpuestos hasta que vuelvan
-los datos. Si el navegador pierde brevemente la comunicación con Studio,
-deja abierta la pestaña mientras intenta recuperar la conexión.
+continúa. Si el navegador pierde brevemente la comunicación con Studio, deja
+abierta la pestaña mientras intenta recuperar la conexión.
 
 Para ver los tiempos no hace falta código. Necesitas un código nuevo
 para ver el vídeo en otra pestaña u otro dispositivo, si caduca el
@@ -1946,24 +1945,22 @@ la ventana de origen, el equipo, el navegador, el codificador y la red.
 En **Ingeniero de carrera**, el reproductor está disponible en todas las
 vistas. Abre **Ingeniero** para ver el directo en grande junto a la
 telemetría del [panel del piloto](#123-panel-del-piloto-observado). Ves la
-misma ventana de LFS que el piloto, sin capas ni mandos de cámara. Elegir
-pilotos en las fichas o en el mapa no cambia esa imagen. Puedes pasar a
+misma ventana de LFS que el piloto, sin mandos de cámara. Elegir pilotos en
+las fichas o en el mapa no cambia esa imagen. Puedes pasar a
 **Pantalla completa** directamente desde cualquier vista.
 
 En **Espectador**, inicia y mira el vídeo en **General**. Pulsa **Ampliar**
-en el reproductor compacto para abrir **Monitor** con las capas y los mandos
-de reproducción disponibles. Los pilotos que has marcado siguen debajo de la
+en el reproductor compacto para abrir **Monitor** con los mandos de
+reproducción disponibles. Los pilotos que has marcado siguen debajo de la
 imagen. Pulsa **Volver** para regresar a la vista anterior sin cambiar de
 emisión. Al ampliar el reproductor se mantienen los mismos permisos de
 cámara y repetición.
 
-Pulsa **Pantalla completa** en el reproductor o haz doble clic en la
-imagen. Si el navegador no permite la pantalla completa, el reproductor
-ocupa toda la ventana. Toca la imagen o mueve el puntero para ver los
-mandos. Pulsa **Salir de pantalla completa** o Esc para volver.
-En **Monitor** se mantienen visibles las capas de espectador que
-hayas activado. Solo el navegador autorizado para cambiar la cámara
-muestra sus mandos.
+Pulsa **Pantalla completa** en el reproductor o haz doble clic en la imagen.
+Si el navegador no permite la pantalla completa, el reproductor ocupa toda
+la ventana. Toca la imagen o mueve el puntero para ver los mandos. Pulsa
+**Salir de pantalla completa** o Esc para volver. Solo el navegador
+autorizado para cambiar la cámara muestra sus mandos.
 
 El Observador recorta el marco de la ventana cuando reconoce el área de
 juego. El overlay de Race Engineer del piloto usa ventanas independientes
@@ -1985,37 +1982,17 @@ Al acabar la emisión, Studio intenta recuperar el panel anterior si
 sigue en la misma sesión y LFS confirma el cambio. Si desconoce el
 panel de partida, cierra el que abrió.
 
-En **Espectador**, **En cámara** viene activado. Cuando LFS confirma qué
-coche se ve, una franja dentro del reproductor muestra el nombre del piloto
-con sus colores de LFS. Aparece encima de la imagen sin tapar el juego.
-Funciona a pantalla completa, en la red local y por Internet sin permiso
-de cámara. Al rebobinar, el nombre corresponde al piloto de ese momento.
-Para ocultarlo, amplía el reproductor, abre **Capas** y desmarca **En cámara**.
-Tus ajustes solo afectan a tu reproductor. **Ingeniero de carrera** mantiene
-la imagen sin capas.
-
 En **Monitor**, la [clasificación](#122-seguir-la-sesión) aparece
 al lado del vídeo o debajo, sin tapar la imagen. Si tienes abiertos los
 mandos de cámara, pulsa **Posiciones** para volver a la tabla.
-
-Los avisos temporales empiezan desactivados. En **Capas** → **Cuando ocurra**
-puedes activar cada uno por separado. El aviso de récord anuncia una
-nueva vuelta rápida de carrera, pole o mejor vuelta de práctica.
-**Acciones destacadas** incluye cambios de líder, sanciones, choques
-con el muro e impactos fuertes con coches u objetos.
-En carrera también puedes activar **Boxes** para ver entradas, paradas y
-salidas, y **Luchas en pista** para seguir los duelos. Un aviso puede
-referirse a otro coche. **Auto** elige a qué piloto seguir aunque
-tengas los avisos desactivados.
-La [lista de acciones](#consultar-las-acciones) sigue fuera del vídeo.
 
 Si también has abierto el panel flotante, puedes marcar
 **Ocultar controles flotantes** en Studio tras autorizar
 el control. Al retirar el permiso, el panel recupera su visibilidad anterior.
 
 La imagen aparece dentro de un monitor plano, que desaparece a pantalla
-completa. El marco respeta las proporciones del juego. Los rótulos que
-actives en **Capas** se mantienen en la vista compacta y en diferido.
+completa. El marco respeta las proporciones del juego. El Observador no
+dibuja nada encima de la imagen de LFS.
 
 *Sesión en directo en modo Espectador.* Con el selector de ventanas y un
 navegador compatible en el PC de LFS, puedes revisar hasta tres minutos de
@@ -2182,12 +2159,11 @@ la clasificación.
 #### Localizar las luchas y las vueltas en mejora
 
 - En carrera, busca intervalos pequeños en **Posiciones**. El color de
-  **Intervalo** indica si el perseguidor recorta o pierde tiempo.
-  Para recibir avisos de duelos en modo **Espectador**, abre **Monitor** →
-  **Capas** y activa **Cuando ocurra** → **Luchas en pista**.
-  También puedes localizar las luchas en el [panel de cámara](#109-cámara-de-espectador).
-  Para detectar una lucha, dos pilotos en puestos consecutivos deben
-  mantenerse a un segundo o menos durante al menos dos segundos.
+  **Intervalo** indica si el perseguidor recorta o pierde tiempo. En modo
+  **Espectador**, el [panel de cámara](#109-cámara-de-espectador) también
+  enumera las luchas. Para contar como lucha, dos pilotos en puestos
+  consecutivos deben mantenerse a un segundo o menos durante al menos dos
+  segundos.
 - En práctica y clasificación, **Vueltas en mejora** compara el tiempo
   acumulado hasta el último parcial con el del mismo punto de la mejor
   vuelta completa del piloto. En clasificación tienen prioridad quienes

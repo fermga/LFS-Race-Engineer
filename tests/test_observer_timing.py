@@ -46,7 +46,6 @@ def _snap(mode="race"):
 
 def _read(watch, snap, now=0, trend=None):
     state = observer_state(snap, trends={"ahead": trend})
-    state["battles"] = [{"front": 1, "rear": 2, "gap_ms": 600, "change_ms": None}]
     watch.update(state, now)
     return state
 
@@ -167,7 +166,6 @@ def test_only_secondary_figures_wait_for_a_split():
     split = _read(watch, snap, 0.2, -0.5)
     assert split["me"]["ahead"]["trend_s"] == -0.5
     assert split["me"]["ahead"]["gap_s"] == 0.45
-    assert split["battles"][0]["gap_ms"] == 450
     assert split["me"]["delta_ms"] == 400  # timed prefix takes priority
     assert split["me"]["speed_delta_kmh"] == 6
     assert split["me"]["fuel_pct"] == 8.4
@@ -191,7 +189,7 @@ def test_race_uses_the_last_common_line_even_when_cars_cross_at_different_times(
     own["checkpoint"] = [4, 1, 246364]
     second = _read(watch, snap, 0.2)
     assert second["rows"][0]["checkpoint"] == [4, 1, 245793]
-    assert second["me"]["ahead"]["gap_ms"] == second["battles"][0]["gap_ms"] == 571
+    assert second["me"]["ahead"]["gap_ms"] == 571
     assert second["me"]["behind"]["gap_ms"] == 651
     assert _changes(second["rows"][1]) == (-52, -52)
     assert _changes(second["rows"][2]) == (None, None)
