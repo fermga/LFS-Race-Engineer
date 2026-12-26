@@ -718,7 +718,7 @@ class LiveTab(QWidget):
         intro = QHBoxLayout()
         intro.addWidget(self._instructions, 1)
         # A clickable desktop controller, separate from the click-through driving layers.
-        self.spectator_camera = QCheckBox(tr("Spectator camera"))
+        self.spectator_camera = QCheckBox(tr("Director"))
         self.spectator_camera.setToolTip(
             tr(
                 "Open the interactive camera panel over LFS. Join as a spectator with InSim enabled. No capture or browser is needed."

@@ -215,26 +215,34 @@ PAGE = (
   #detail { flex: none; }
   #map { grid-area: 1 / 2; container: map / size; }
   /* LFS camera controls float over the page in use, opened from the header.
-     The Monitor docks the same panel. The map keeps its own target. */
+     The Monitor docks the same panel. The map keeps its own target.
+     Without permission it only explains how to get it, in the Monitor too. */
   main:not([data-director]) #camera-panel { display: none; }
+  main[data-director=locked] :is(.camera-body,#camera-auto),
+  main:not([data-director=locked]) #camera-locked { display: none; }
+  #camera-locked { margin: 0; padding: var(--pad); line-height: 1.5; }
   #camera-panel { align-self: start; max-height: 100%;
     container: camera / inline-size; overflow-y: auto; }
-  main[data-director]:not([data-view=broadcast],[data-fullscreen]) #camera-panel:not([hidden]) {
-    display: block; position: fixed; z-index: 11; right: 14px; top: 112px;
-    width: min(430px,calc(100vw - 28px)); max-height: calc(100dvh - 126px);
+  main[data-director]:not([data-view=broadcast][data-director=open],[data-fullscreen]) #camera-panel:not([hidden]) {
+    display: block; position: fixed; z-index: 11; top: var(--director-y,112px);
+    left: var(--director-x,auto); right: var(--director-right,14px);
+    width: min(430px,calc(100vw - 28px));
+    max-height: calc(100dvh - var(--director-y,112px) - 14px);
     box-shadow: 0 12px 36px #000c; }
-  main[data-director]:not([data-view=broadcast],[data-fullscreen]) #camera-panel h2 {
+  main[data-director]:not([data-view=broadcast][data-director=open],[data-fullscreen]) #camera-panel h2 {
     cursor: grab; touch-action: none; user-select: none; }
   /* On a phone it is a sheet along the lower edge, wherever it was left. */
   @media (max-width: 700px) {
-    main[data-director]:not([data-view=broadcast],[data-fullscreen]) #camera-panel:not([hidden]) {
-      left: 0 !important; right: 0 !important; top: auto !important; bottom: 0;
+    main[data-director]:not([data-view=broadcast][data-director=open],[data-fullscreen]) #camera-panel:not([hidden]) {
+      left: 0; right: 0; top: auto; bottom: 0;
       width: auto; max-height: 64dvh; border-radius: 14px 14px 0 0; }
   }
   #view-lfs { color: var(--me); }
+  #view-lfs[data-state=locked] { color: var(--dim); }
+  #view-lfs:not([data-state=locked]) .lock { display: none; }
   #view-lfs[aria-pressed=true] { border-color: var(--accent); background: var(--active); color: var(--accent); }
-  /* The Monitor has its own button for the same panel. */
-  body:has(main[data-view=broadcast]) #view-lfs { display: none; }
+  /* The Monitor has its own button for the same controls. */
+  body:has(main[data-view=broadcast]) #view-lfs:not([data-state=locked]) { display: none; }
   #camera-panel h2 { padding-block: 9px; }
   #camera-panel button, #camera-driver { border: 1px solid var(--outline); border-radius: 6px;
     background: var(--tile); color: var(--text); font: 600 14px var(--font); padding: 6px 9px;
@@ -921,10 +929,12 @@ __BROADCAST_STYLE__
     #remote-leave { width:var(--control); justify-content:center; }
     #remote-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
   }
+  @media (max-width:480px) {
+    #camera-tab { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  }
   /* The selected tab and the live player survive a new grid or a timing outage. */
   main.remote-hold { display:flex; flex-direction:column; }
-  main.remote-hold > :not(#remote-wait,#broadcast), main.remote-hold #history,
-  main.remote-hold #bc-graphics { display:none !important; }
+  main.remote-hold > :not(#remote-wait,#broadcast), main.remote-hold #history { display:none !important; }
   main.remote-hold #broadcast { order:1; min-height:220px; }
   main.remote-hold[data-view=broadcast] #broadcast { flex:1; }
   #remote-wait { margin:auto; padding:24px; font-size:16px; text-align:center; color:var(--me); }
@@ -954,6 +964,7 @@ __BROADCAST_LAUNCHER__
   <button type="button" aria-pressed="false" aria-controls="camera-panel" id="view-lfs" hidden disabled>
     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="13" height="14" rx="2"/><path d="M15 10l7-4v12l-7-4z"/></svg>
     <span id="camera-tab"></span>
+    <svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
   </button>
   <button type="button" id="remote-leave" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg>
@@ -1057,6 +1068,7 @@ __BROADCAST_PANEL__
     <h2>
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="13" height="14" rx="2"/><path d="M15 10l7-4v12l-7-4z"/></svg>
       <span id="camera-title"></span><button type="button" id="camera-auto" aria-pressed="false" disabled></button></h2>
+    <p id="camera-locked"></p>
     <div class="camera-body">
       <div class="camera-pick">
         <span class="driver-select"><select id="camera-driver" disabled></select><span class="driver-caption" aria-hidden="true"></span></span>
@@ -1128,6 +1140,7 @@ __BROADCAST_PANEL__
   <strong id="menu-driver"></strong>
 __SLOT_ACTIONS__
   <button type="button" data-action="camera"><svg id="menu-icon" aria-hidden="true" viewBox="0 0 24 24"></svg><span id="menu-camera"></span></button>
+  <button type="button" data-action="lfs" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="13" height="14" rx="2"/><path d="M15 10l7-4v12l-7-4z"/></svg><span id="menu-lfs"></span></button>
 </div>
 <script>
 "use strict";
@@ -1494,8 +1507,10 @@ function syncDriverMenu(state) {
   }
   const side = sideOf(driverKey(driver));
   const camera = followable(state,driver) && (followed?.id === driverKey(driver) ? "full" : "zoom");
-  if (driverMenu.side === side && driverMenu.camera === camera) return;
-  Object.assign(driverMenu,{side,camera});
+  // LFS shows the live session. An earlier moment cannot choose its shot.
+  const shot = broadcast?.delayed() ? "" : lfsCamera?.shot(driver) || "";
+  if (driverMenu.side === side && driverMenu.camera === camera && driverMenu.shot === shot) return;
+  Object.assign(driverMenu,{side,camera,shot});
   for (const key of comparisonSides) {
     const label = cardNode("menu",key);
     label.parentElement.disabled = !!side && side !== key;
@@ -1503,6 +1518,10 @@ function syncDriverMenu(state) {
   }
   $("menu-camera").parentElement.disabled = !camera;
   $("menu-camera").textContent = camera === "full" ? say("map_full") : say("map_follow");
+  const focus = $("menu-lfs");
+  focus.parentElement.hidden = !shot;
+  focus.parentElement.disabled = shot !== "cut";
+  focus.textContent = shot === "on" ? say("cam_on_air") : say("cam_focus");
 }
 function openDriverMenu(event,ref,origin) {
   if (!last || !ref) return;
@@ -1523,7 +1542,8 @@ function applyDriverAction(action) {
   const state = currentState(), car = matchDriverRef(state,driverMenu.ref,true);
   closeDriverMenu(true);
   if (!state.live || !car) return;
-  if (action === "camera") {
+  if (action === "lfs") lfsCamera?.cut(car);
+  else if (action === "camera") {
     if (!followable(state,car)) return;
     replaySelection?.picks.delete("followed");
     followed = followed?.id === driverKey(car) ? null : driverRef(state,car);
@@ -1635,10 +1655,8 @@ function setupInspection() {
     const button = event.target.closest("button:enabled");
     if (button) applyDriverAction(button.dataset.action);
   });
-  const layers = $("bc-layers");
   const dismissOutside = e => {
     if (driverMenu && !menu.contains(e.target)) closeDriverMenu();
-    if (layers.open && !layers.contains(e.target)) layers.open = false;
   };
   document.addEventListener("pointerdown",dismissOutside);
   document.addEventListener("focusin",dismissOutside);
@@ -1646,11 +1664,6 @@ function setupInspection() {
   window.addEventListener("resize",() => closeDriverMenu());
   document.addEventListener("keydown", event => {
     if (event.key !== "Escape" || event.target?.tagName === "SELECT") return;
-    if (layers.open) {
-      layers.open = false;
-      $("bc-layer-label").focus();
-      return;
-    }
     if (driverMenu) return closeDriverMenu(true);
     if (!inspected) return;
     const button = $("rows").querySelector("tr.selected button");
@@ -2570,9 +2583,11 @@ function refreshMap(state) {
   }
   // Bridge one late or duplicated snapshot, using only confirmed positions.
   // Longer gaps start from the new reading, as do jumps and session changes.
-  const previous = state.live && mapSample && now - mapSample.time < 3 * POLL_MS
+  // In slow motion each recorded sample lasts longer.
+  const pace = broadcast?.pace?.() || 1;
+  const previous = state.live && mapSample && now - mapSample.time < 3 * POLL_MS / pace
     ? mapAt(now) : null;
-  const motion = mapTransition(previous, state, MAP_BLEND_MS, mapSample?.motion);
+  const motion = mapTransition(previous, state, MAP_BLEND_MS / pace, mapSample?.motion);
   if (!motion) {
     stopMapMotion();
     drawMap(state);
@@ -2892,39 +2907,39 @@ function drawMap(state) {
   if (mapHover) updateMapCursor(canvas, box);
 }
 
-// Remove a local operator link before issuing requests. Internet invitations
-// rely solely on Studio's approval of this browser, never a URL credential.
-function operatorKey(prefix) {
-  const here = globalThis.location;
-  if (!here?.hash?.startsWith(prefix)) return null;
-  const secret = here.hash.slice(prefix.length);
+// Studio can open this page with the key of the camera or of the pits and with
+// a code for its video. Take them out of the address before issuing requests.
+// Internet invitations rely solely on Studio's approval of this browser, never
+// a URL credential.
+function readHandover() {
+  const here = globalThis.location, given = new URLSearchParams(here?.hash?.slice(1) || "");
+  if (!["camera","pits","video"].some(name => given.has(name))) return {};
   try { history.replaceState(null, "", here.href.split("#")[0]); }
-  catch { return null; }
-  return !globalThis.LFS_REMOTE && /^https?:$/.test(here.protocol)
-    && /^[A-Za-z0-9_-]{32,}$/.test(secret) ? secret : null;
+  catch { return {}; }
+  if (globalThis.LFS_REMOTE || !/^https?:$/.test(here.protocol)) return {};
+  const valid = (name,shape) => shape.test(given.get(name) || "") ? given.get(name) : "";
+  const key = /^[A-Za-z0-9_-]{32,}$/;
+  return {camera:valid("camera",key), pits:valid("pits",key), video:valid("video",/^[0-9]{6}$/)};
 }
+const handover = readHandover();
+const onThisPC = () => ["127.0.0.1","localhost","[::1]"].includes(globalThis.location?.hostname);
 let pitGrant = "";
-const pitTimingAccess = (() => {
-  const secret = operatorKey("#pits=");
-  return (path,request)=>{
-    if (!secret || globalThis.LFS_REMOTE || path !== "state.json") return false;
-    request.headers = {Authorization:"Bearer "+secret};
-    return true;
-  };
-})();
+function pitTimingAccess(path, request) {
+  if (!handover.pits || globalThis.LFS_REMOTE || path !== "state.json") return false;
+  request.headers = {Authorization:"Bearer " + handover.pits};
+  return true;
+}
 function disablePits() {
   pitGrant = "";
   syncPits(null);
 }
 let remoteCameraGrant = false;
-function cameraAccess() {
+let lfsCamera = null;  // The controls, once this browser has been allowed to use them.
+function cameraAccess(secret) {
   const remote = globalThis.LFS_REMOTE;
   if (remote && remote.engineer !== false) return null;
-  let secret = null, controller = null, enabled = !remote, generation = 0;
-  if (!remote) {
-    secret = operatorKey("#camera=");
-    if (!secret) return null;
-  }
+  let controller = null, enabled = !remote && !!secret, generation = 0;
+  let desk = null, arriving = enabled;
   async function request(body) {
     const stop = controller = new AbortController(), ticket = generation;
     const timer = setTimeout(() => stop.abort(),remote ? 4000 : 1800);
@@ -2954,17 +2969,17 @@ function cameraAccess() {
     broadcast?.access(null,null);
     controller?.abort();
     // Keep one set of listeners when Studio re-enables camera access.
-    controls?.close();
+    lfsCamera?.disable();
   }
   function suspend() {
     // Keep the permission, but invalidate any click queued behind a poll
     // that no longer confirms the camera or the replay timeline.
     generation++;
     controller?.abort();
-    controls?.disable();
+    lfsCamera?.disable();
     broadcast?.access(null,null);
   }
-  let controls = null, nextPoll = 0, changedUntil = 0, posting = false, reading = null;
+  let nextPoll = 0, changedUntil = 0, posting = false, reading = null;
   function available() {
     return enabled && last && !last.me && !last.session?.driver_away && !last.session?.waiting_driver
       && (!remote || remoteCameraGrant) && Date.now()-lastSeen < LOST_MS;
@@ -2996,28 +3011,116 @@ function cameraAccess() {
       const data = await request();
       if (ticket !== generation) return;
       if (!available() || !data?.director || !Array.isArray(data.rows)) return suspend();
-      controls ??= cameraControls(send);
-      controls.render(data, Date.now() < changedUntil);
+      lfsCamera.render(data, Date.now() < changedUntil);
       broadcast?.access(data,send);
     } catch { if (ticket === generation) suspend(); }
     finally { reading = null; }
   }
   return function syncCamera(state) {
-    if (state?.me || state?.session?.driver_away || state?.session?.waiting_driver) return revoke();
-    if (remote) {
-      if (!remoteCameraGrant || !state) return revoke();
-      enabled = true;
-    } else if (!secret) return;
-    if (!state) return suspend();
+    // An engineer never directs. A grant from before taking that seat ends here.
+    const engineer = !!(state?.me || state?.session?.driver_away || state?.session?.waiting_driver);
+    if (engineer || (remote && (!remoteCameraGrant || !state))) revoke();
+    else if (remote) enabled = true;
+    if (!state) return enabled ? suspend() : undefined;
+    desk ??= directorPanel();
+    if (!enabled) return desk.show(engineer ? "" : "locked");
+    lfsCamera ??= cameraControls(send);
+    desk.show("open");
+    if (arriving) desk.welcome();
+    arriving = false;
     if (reading || posting || Date.now() < nextPoll) return;
     nextPoll = Date.now()+300;
     reading = readCamera();
   };
 }
-const syncCamera = cameraAccess();
+const syncCamera = cameraAccess(handover.camera);
+
+// The button of the header and the panel it floats over the page in use. A
+// browser without permission gets the same button, which says how to get it.
+function directorPanel() {
+  const tab = $("view-lfs"), panel = $("camera-panel"), shut = "observer-director-shut";
+  let state = "", grip = null;
+  $("camera-tab").textContent = $("camera-title").textContent = say("cam_title");
+  $("camera-locked").textContent = globalThis.LFS_REMOTE ? say("cam_locked_guest")
+    : onThisPC() ? say("cam_locked_here") : say("cam_locked_lan");
+  const recall = name => {
+    try { return JSON.parse(localStorage.getItem(name)); } catch { return null; /* private mode */ }
+  };
+  function remember(name, value) {
+    try { localStorage.setItem(name,JSON.stringify(value)); } catch { /* private mode */ }
+  }
+  // It moves by its heading and comes back where it was left. Only the
+  // floating panel reads this place, never the one docked in the Monitor.
+  let place = null;
+  function move(x, y) {
+    place = [Math.max(0,Math.min(innerWidth - (panel.offsetWidth || 0),x)),
+      Math.max(0,Math.min(innerHeight - 48,y))];
+    panel.style.setProperty("--director-x",place[0] + "px");
+    panel.style.setProperty("--director-y",place[1] + "px");
+    panel.style.setProperty("--director-right","auto");
+  }
+  // Until somebody moves it, it opens below the picture, which shows every cut.
+  // On a low screen the alerts scroll before the panel covers that picture.
+  function settle() {
+    if (place || !workspace?.dataset.director) return;
+    const top = tab.getBoundingClientRect().bottom + 8, picture = $("broadcast").getBoundingClientRect();
+    const low = innerHeight - Math.min(panel.scrollHeight,330) - 16;
+    const free = state === "open" ? Math.min(picture.bottom + 8,low) : 0;
+    panel.style.setProperty("--director-y",Math.round(Math.max(top,free)) + "px");
+  }
+  if (globalThis.ResizeObserver) new ResizeObserver(settle).observe($("broadcast"));
+  function float(open) {
+    if (!workspace) return;
+    if (open) {
+      workspace.dataset.director = state;
+      const spot = recall("observer-director") ?? place;
+      if (Array.isArray(spot) && spot.length === 2 && spot.every(Number.isFinite)) move(...spot);
+      settle();
+    } else delete workspace.dataset.director;
+    pressed(tab,!!open);
+  }
+  // A window made smaller would leave it outside. A larger one gives it back its place.
+  globalThis.addEventListener?.("resize",() => { if (workspace?.dataset.director) float(true); });
+  tab.onclick = () => {
+    const open = !workspace?.dataset.director;
+    float(open);
+    if (state === "open") remember(shut,!open);
+  };
+  panel.addEventListener("pointerdown",e => {
+    if (!workspace?.dataset.director || e.target.closest("button") || !e.target.closest("h2")) return;
+    const box = panel.getBoundingClientRect();
+    grip = {id:e.pointerId,x:e.clientX - box.left,y:e.clientY - box.top};
+    panel.setPointerCapture?.(e.pointerId);
+  });
+  panel.addEventListener("pointermove",e => {
+    if (grip?.id === e.pointerId) move(e.clientX - grip.x,e.clientY - grip.y);
+  });
+  panel.addEventListener("pointerup",e => {
+    if (grip?.id !== e.pointerId) return;
+    grip = null;
+    if (place) remember("observer-director",place);
+  });
+  panel.addEventListener("pointercancel",() => { grip = null; });
+  // The states are "" for an engineer, who never directs, "locked" and "open".
+  function show(next) {
+    if (state === next) return;
+    state = next;
+    tab.hidden = tab.disabled = panel.hidden = !next;
+    tab.dataset.state = next;
+    tab.title = say("cam_title") + (next === "locked" ? " · " + say("cam_locked") : "");
+    tab.setAttribute("aria-label",tab.title);
+    if (!next) float(false);
+    else if (workspace?.dataset.director) float(true);
+  }
+  // Studio opened this page to direct. Respect a panel that was left closed.
+  function welcome() {
+    if (recall(shut) !== true) float(true);
+  }
+  return {show,welcome};
+}
 
 function cameraControls(send) {
-  const tab = $("view-lfs"), panel = $("camera-panel"), select = $("camera-driver");
+  const panel = $("camera-panel"), select = $("camera-driver");
   const auto = $("camera-auto"), status = $("camera-status");
   const jumps = [
     {button:$("camera-leader"), label:say("me_leader"), field:"leader"},
@@ -3026,7 +3129,6 @@ function cameraControls(send) {
   ];
   const actions = new WeakMap();
   let roster = null, held = null;
-  $("camera-tab").textContent = $("camera-title").textContent = say("cam_title");
   $("camera-hint").textContent = say("cam_hint");
   auto.hidden = !!globalThis.LFS_REMOTE;
   auto.textContent = say("cam_auto");
@@ -3110,45 +3212,13 @@ function cameraControls(send) {
     updateDisabled(button,!action);
     actions.set(button, action ? JSON.stringify(action) : null);
   }
-  // The floating panel moves by its heading and comes back where it was left.
-  let grip = null;
-  function place(x, y) {
-    const style = panel.style;
-    style.left = Math.max(0,Math.min(innerWidth - (panel.offsetWidth || 0),x)) + "px";
-    style.top = Math.max(0,Math.min(innerHeight - 48,y)) + "px";
-    style.right = "auto";
-  }
-  function float(open) {
-    if (!workspace) return;
-    if (open) {
-      workspace.dataset.director = "open";
-      let spot = null;
-      try { spot = JSON.parse(localStorage.getItem("observer-director")); } catch { /* private mode */ }
-      if (Array.isArray(spot) && spot.every(Number.isFinite)) place(...spot);
-    } else delete workspace.dataset.director;
-    pressed(tab,!!open);
-  }
-  tab.onclick = () => float(!workspace?.dataset.director);
   // Standings and Auto can change between pressing a control and releasing it.
   function remember(e) {
     const button = e.target.closest("button");
     held = {button,body:actions.get(button)};
-    if (button || !workspace?.dataset.director || !e.target.closest("h2")) return;
-    const box = panel.getBoundingClientRect();
-    grip = {id:e.pointerId,x:e.clientX - box.left,y:e.clientY - box.top};
-    panel.setPointerCapture?.(e.pointerId);
   }
   panel.addEventListener("pointerdown",remember);
-  panel.addEventListener("pointermove",e => {
-    if (grip?.id === e.pointerId) place(e.clientX - grip.x,e.clientY - grip.y);
-  });
-  panel.addEventListener("pointerup",e => {
-    if (grip?.id !== e.pointerId) return;
-    grip = null;
-    const spot = [parseFloat(panel.style.left),parseFloat(panel.style.top)];
-    try { localStorage.setItem("observer-director",JSON.stringify(spot)); } catch { /* private mode */ }
-  });
-  panel.addEventListener("pointercancel",() => { held = grip = null; });
+  panel.addEventListener("pointercancel",() => { held = null; });
   panel.addEventListener("keydown",e => {
     if ((e.key !== " " && e.key !== "Enter") || !e.target.closest("button")) return;
     if (e.repeat) e.preventDefault();
@@ -3161,13 +3231,24 @@ function cameraControls(send) {
     if (!body || (e.detail && !start) || (start && (start.button !== button || start.body !== body))) return;
     void send(body, () => actions.get(button) === body);
   });
-  select.addEventListener("change", () => {
-    if (!roster || select.disabled) return;
-    const chosen = selectedCar(roster,select);
+  // The menu of a driver in the standings, a card or the map cuts to that
+  // driver just like the selector. Its row comes from another request.
+  const seat = car => roster && !select.disabled ? roster.rows.find(row =>
+    driverKey(row) === driverKey(car) && stintKey(row) === stintKey(car)) : undefined;
+  function cut(car) {
+    const chosen = seat(car);
     if (!chosen) return;
     const token = roster.session.epoch, plid = chosen.plid, ref = driverRef(roster,chosen);
     void send(JSON.stringify({token,plid,view:255}),
       () => !!roster && !select.disabled && !!matchDriverRef(roster,ref,true));
+  }
+  function shot(car) {
+    const row = seat(car);
+    return !row ? "" : row.plid === roster.target ? "on" : "cut";
+  }
+  select.addEventListener("change", () => {
+    const chosen = roster && selectedCar(roster,select);
+    if (chosen) cut(chosen);
   });
   function disable() {
     roster = held = null;
@@ -3178,16 +3259,10 @@ function cameraControls(send) {
     $("camera-kmh").textContent = "—";
     status.textContent = say("cam_unavailable");
   }
-  function close() {
-    disable();
-    tab.hidden = tab.disabled = panel.hidden = true;
-    float(false);
-  }
   function render({director:d,rows}, changed) {
-    tab.hidden = tab.disabled = panel.hidden = false;
     const token = d.token, active = d.allowed && Number.isInteger(token);
     const target = rows.find(row => row.plid === d.target);
-    roster = {session:{epoch:token}, rows};
+    roster = {session:{epoch:token}, rows, target:d.target};
     syncSelector(roster,select,target && {id:d.target},say("cam_driver"));
     select.disabled = !active;
     $("camera-kmh").textContent = d.pending ? "…" :
@@ -3223,7 +3298,8 @@ function cameraControls(send) {
     else if (!message && !items.length) message = say("cam_empty");
     if (status.textContent !== message) status.textContent = message;
   }
-  return {render,disable,close};
+  disable();  // Until LFS confirms what can be changed.
+  return {render,disable,shot,cut};
 }
 
 let remoteEnded = false, leaving = false, remoteHold = "", retryTimingAt = 0, pollTimer = 0;

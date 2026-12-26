@@ -5,7 +5,7 @@ function createBroadcastVideo(liveVideo, delayVideo, report) {
   const WINDOW_SECONDS = 180;
   const now = () => performance.now() / 1000;
   let capture = null, dvr = null, origin = 0, generation = 0, revision = 0;
-  let requested = false, delayed = false, paused = false;
+  let requested = false, delayed = false, paused = false, rate = 1;
   let audio = null, muted = true, liveOnly = false, receiving = false;
   liveVideo.muted = delayVideo.muted = true;
   liveVideo.playsInline = delayVideo.playsInline = true;
@@ -18,12 +18,27 @@ function createBroadcastVideo(liveVideo, delayVideo, report) {
     // Hidden video elements still play sound. Silence the old source first.
     const [silent, current] = delayed ? [liveVideo,delayVideo] : [delayVideo,liveVideo];
     silent.muted = true;
-    current.muted = muted || paused;
+    // An engine note stretched to a quarter of its speed is only a noise.
+    current.muted = muted || paused || (delayed && rate !== 1);
+  }
+
+  // Only the recording can run slowly. A live picture first falls back to it.
+  function setRate(value) {
+    if (!dvr || ![1,.5,.25].includes(value)) return false;
+    if (!delayed) {
+      if (value === 1) return true;
+      const latest = limits()[1];
+      if (!latest || !seek(latest,false)) return false;
+    }
+    delayVideo.playbackRate = rate = value;
+    setMuted(muted);
+    return true;
   }
 
   function goLive() {
     revision++;
     delayed = paused = false;
+    delayVideo.playbackRate = rate = 1;
     delayVideo.pause();
     delayVideo.hidden = true;
     liveVideo.hidden = !capture;
@@ -81,7 +96,7 @@ function createBroadcastVideo(liveVideo, delayVideo, report) {
     const hasAudio = !!audio && (!receiving || audio.readyState === "live");
     const audioInterrupted = receiving && hasAudio && !!audio.muted;
     return {active:!!capture, audio:hasAudio && !audioInterrupted, audioInterrupted, muted,
-      buffering:!!dvr, delayed, paused, earliest, latest,
+      buffering:!!dvr, delayed, paused, rate, earliest, latest,
       position:delayed ? delayVideo.currentTime : clock, clock};
   }
 
@@ -314,6 +329,6 @@ function createBroadcastVideo(liveVideo, delayVideo, report) {
     }
   }
 
-  return {start,stop,setBuffer,seek,goLive,state,setMuted,receive};
+  return {start,stop,setBuffer,seek,setRate,goLive,state,setMuted,receive};
 }
 """

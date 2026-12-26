@@ -271,6 +271,35 @@ def test_replay_needs_its_own_current_grant_even_with_the_camera_paused(server, 
     assert _request(server, secret, _SEEK)[0] == 403
 
 
+def test_slow_motion_follows_the_same_grant_as_the_rest_of_the_transport(server, monkeypatch):
+    slow = {"token": 31, "speed": 0.5}
+    secret = server.enable_camera()
+    server.set_camera_state(_frame())
+    assert _request(server, secret, slow)[0] == 409  # a live session has none
+    state = dict(_OFF, replay=_REPLAY)
+    server.set_camera_state(state)
+    assert _request(server, command=slow)[0] == 403
+    assert _request(server, secret, dict(slow, token=7))[0] == 409
+    for speed in (0, 2, 0.06, -0.5, True, "0.5", None, [0.5]):
+        assert _request(server, secret, dict(slow, speed=speed))[0] == 400
+    assert _request(server, secret, dict(slow, paused=False))[0] == 400
+    for speed in (0.5, 0.25, 1):
+        command = dict(slow, speed=speed)
+        assert _request(server, secret, command)[0] == 200
+        assert server.take_camera_command(state["director"], replay=_REPLAY) == command
+    # The driver on camera may change. Another replay cancels what was queued.
+    assert _request(server, secret, slow)[0] == 200
+    server.set_camera_state(dict(_frame(), replay=_REPLAY))
+    assert server.take_camera_command(_frame()["director"], replay=_REPLAY) == slow
+    for changed in (dict(_REPLAY, busy=True), dict(_REPLAY, token=32), None):
+        server.set_camera_state(state)
+        assert _request(server, secret, slow)[0] == 200
+        assert server.take_camera_command(state["director"], replay=changed) is None
+        assert _request(server, secret, slow)[0] == 200
+        server.set_camera_state(dict(state, replay=changed))
+        assert server.take_camera_command() is None
+
+
 def test_replay_event_uses_the_log_even_when_the_driver_has_left(server):
     key = server.enable_camera()
     server.set_camera_state(dict(_OFF, replay=_REPLAY))

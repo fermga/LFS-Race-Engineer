@@ -614,7 +614,7 @@ ZH: dict[str, str] = {
     "{gap} s to fastest": "距最快圈 {gap} s",
     "Enable observer page": "启用观察台页面",
     "Spectator": "观众",
-    "LFS camera": "LFS 镜头",
+    "Director": "导播",
     "LFS panel": "LFS 面板",
     "Tyres (F9)": "轮胎 (F9)",
     "Damage (F10)": "损伤 (F10)",
@@ -633,9 +633,10 @@ ZH: dict[str, str] = {
     "Driver behind": "后一名车手",
     "On camera": "当前镜头车手",
     "Waiting for LFS": "等待 LFS",
-    "Open local controls": "打开本机控制页",
+    "Click {button} within five minutes and the video connects by itself. In a page that is already open, enter the code in the {view} panel on Overview.": (
+        "请在五分钟内点击“{button}”，视频会自动连接。如果页面已经打开，请在“概览”的“{view}”面板中输入验证码。"
+    ),
     "Hide floating controls": "隐藏浮动控件",
-    "Key events": "关键事件",
     "Share over the Internet": "通过互联网共享",
     (
         "Share the link privately. You can authorize two browsers, one at a time. Each "
@@ -683,8 +684,10 @@ ZH: dict[str, str] = {
     "Choose cloudflared.exe": "选择 cloudflared.exe",
     "Cloudflare connector (cloudflared.exe cloudflared-windows-amd64.exe)": "Cloudflare 连接器 (cloudflared.exe cloudflared-windows-amd64.exe)",
     "Get cloudflared": "获取 cloudflared",
-    "Share timing, the map and driver tracking. LFS camera access is off by default.": (
-        "共享计时、地图和车手追踪。默认不开放 LFS 镜头控制权。"
+    "Share timing, the map and driver tracking.": "共享计时、地图和车手追踪。",
+    "Only you direct the camera until you allow it.": "在你授权之前，只有你能控制镜头。",
+    "The first device you authorize gets this permission as soon as LFS allows it. You can revoke it at any time.": (
+        "你授权的第一台设备会在 LFS 允许时获得此权限。你可以随时撤销。"
     ),
     "Invite my engineer before driving": "上赛道前邀请我的工程师",
     (
@@ -764,7 +767,6 @@ ZH: dict[str, str] = {
         "Spectator timing only needs InSim. On Windows, Observer → Launch LFS for "
         "spectating enables it automatically."
     ): "观赛计时只需 InSim。在 Windows 上，点击“观察台 → 启动 LFS 观赛”即可自动启用。",
-    "When it happens": "事件发生时",
     "Fastest lap": "最快圈",
     "Pole": "杆位",
     "Ahead of personal best at the last split": "上个计时点领先个人最佳",
@@ -822,15 +824,24 @@ ZH: dict[str, str] = {
     "Forward 10 seconds": "前进 10 秒",
     "Resume playback": "继续播放",
     "Pause playback": "暂停播放",
+    "Slow motion": "慢动作",
     "Playback position": "播放位置",
     "Delayed": "延时",
     "Playing earlier footage. Return to live to control the LFS camera.": "正在播放之前的画面。请返回实时画面再控制 LFS 镜头。",
     "Live": "实时",
     "Return to live": "返回实时画面",
     "Replay the lead-up to this event for {driver}": "回看 {driver} 在此事件发生前的画面",
-    (
-        "To navigate the replay, enable camera control in Studio and open local controls."
-    ): "要控制回放进度，请在 Studio 中启用镜头控制并打开本机控制页。",
+    "Focus in LFS": "在 LFS 中显示",
+    "Permission needed": "需要授权",
+    "To direct from this PC, choose Spectator in Studio with capture stopped and click {button}.": (
+        "要在这台电脑上导播，请停止采集，在 Studio 中选择“观众”，然后点击“{button}”。"
+    ),
+    "To direct from this device, tick {permission} in Studio, click {copy} and open that link here.": (
+        "要在此设备上导播，请在 Studio 中勾选“{permission}”，点击“{copy}”，然后在此打开该链接。"
+    ),
+    "The host can let this device choose the driver and the camera from Studio.": (
+        "主机可以在 Studio 中允许此设备选择车手和镜头。"
+    ),
     "Window sharing is unavailable. Try Chrome or Edge on the PC running LFS.": "无法共享窗口。请在运行 LFS 的电脑上尝试使用 Chrome 或 Edge。",
     "No window was shared.": "未共享任何窗口。",
     "Choose the LFS window instead of a screen or browser tab.": "请选择 LFS 窗口，不能选择整个屏幕或浏览器标签页。",
@@ -843,7 +854,6 @@ ZH: dict[str, str] = {
     "Close camera panel": "关闭镜头面板",
     "Battle for P{pos}": "争夺第 {pos} 名",
     "Pit lane": "维修区通道",
-    "Spectator camera": "观众镜头",
     "Allow camera control": "允许控制镜头",
     "Allow next pit stop instructions (F12)": "允许发送下次进站指令 (F12)",
     "Let this engineer manage my pit stops (F12)": "允许此工程师管理我的进站 (F12)",
@@ -853,26 +863,23 @@ ZH: dict[str, str] = {
     "Driver swap. Your engineer sees public timing only until you return.": "已换手。你接手前，工程师只能看到公开计时。",
     "Driver change": "更换车手",
     "Driver swap · Public timing": "更换车手 · 公开计时",
-    (
-        "Share this link only with your engineer. Anyone with the link can send "
-        "instructions to LFS for your next stop."
-    ): "此链接仅可分享给你的工程师。任何持有链接的人均可向 LFS 发送你的下次进站指令。",
+    "Tick this before you open the page to manage your next stop on this PC. Share the link only with your engineer. Anyone with the link can send instructions to LFS for your next stop.": (
+        "如需在这台电脑上管理下次进站，请先勾选此项再打开页面。链接仅可分享给你的工程师。任何持有链接的人均可向 LFS 发送你的下次进站指令。"
+    ),
     "One device at a time. Changes go directly to LFS.": "仅限一台设备。更改会直接发送到 LFS。",
-    "Open pit controls": "打开进站控制页",
     "Copy pit control link": "复制进站控制链接",
     "Check the full tank capacity before converting percentages to litres.": "将百分比换算为升之前，请确认满油容量。",
     "Full tank for {car}: {litres} L": "{car} 满油容量：{litres} L",
     "Copy control link": "复制控制链接",
-    (
-        "This creates a separate control link. Share it only with someone you trust. Untick "
-        "to revoke it."
-    ): "此选项会创建单独的控制链接。请只将链接分享给你信任的人。取消勾选即可撤销链接。",
+    "Ticked when you open the page on this PC. To direct from another device, share the control link only with someone you trust. Untick to revoke both.": (
+        "在这台电脑上打开页面时会自动勾选。要从其他设备导播，请只将控制链接分享给你信任的人。取消勾选会同时撤销这两种权限。"
+    ),
     "To control the camera, enable the Observer page with capture stopped.": (
         "如需控制镜头，请在停止采集后启用观察台页面。"
     ),
-    (
-        "Open local controls to direct the camera on this PC. Guests need separate permission."
-    ): "打开本机控制页即可在这台电脑上切换镜头。访客需要单独授权。",
+    "Ticked when you open the page on this PC. Guests need separate permission.": (
+        "在这台电脑上打开页面时会自动勾选。访客需要单独授权。"
+    ),
     "Cars": "车辆",
     "Object": "物体",
     "Yellow flag": "黄旗",
@@ -932,7 +939,6 @@ ZH: dict[str, str] = {
     "Tap to locate · Hold to mark": "点按定位 · 长按标记",
     "Mark as {side}": "标记为 {side}",
     "Clear {side}": "清除 {side}",
-    "On-track battles": "赛道缠斗",
     "Improving laps": "圈速提升中",
     (
         "Cumulative time at the latest split compared with the same point on the reference lap."

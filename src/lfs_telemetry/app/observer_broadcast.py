@@ -40,21 +40,20 @@ BROADCAST_STYLE = r"""
   #bc-mode { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #bc-quality { color:var(--dim); font:550 12px var(--figures); letter-spacing:0; white-space:nowrap; }
   main.bc-mini:not([data-view=driver]) #bc-quality, main[data-fullscreen] #bc-quality { display:none; }
-  #view-broadcast, #view-lfs, #map-expand, #broadcast button, #bc-transport button, #bc-layers summary {
+  #view-broadcast, #view-lfs, #map-expand, #broadcast button, #bc-transport button {
     display:inline-flex; align-items:center; justify-content:center; gap:6px; flex:none;
     border:1px solid var(--line); background:var(--panel); color:var(--text);
     font:600 13px/1.2 var(--font); padding:5px 10px; border-radius:8px;
     min-height:var(--bc-size,var(--control,34px)); cursor:pointer; }
   #view-broadcast { color:var(--me); }
   #view-broadcast.active svg { color:var(--good); }
-  #view-lfs svg, #map-expand svg, #broadcast button svg, #bc-layers summary svg { color:inherit; width:17px; height:17px; flex:none;
+  #view-lfs svg, #map-expand svg, #broadcast button svg { color:inherit; width:17px; height:17px; flex:none;
     stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
-  #broadcast :is(button,input,summary,select):focus-visible, #bc-transport :is(button,input):focus-visible,
+  #broadcast :is(button,input,select):focus-visible, #bc-transport :is(button,input):focus-visible,
   :is(#view-broadcast,#view-lfs,#map-expand):focus-visible { outline:2px solid var(--me); outline-offset:2px; }
   #view-broadcast:hover, #view-lfs:enabled:hover, #map-expand:hover,
-  #broadcast button:enabled:hover, #bc-transport button:enabled:hover,
-  #bc-layers summary:hover { border-color:var(--accent); background:var(--tile); }
-  #broadcast button[aria-pressed=true], #bc-layers[open] summary {
+  #broadcast button:enabled:hover, #bc-transport button:enabled:hover { border-color:var(--accent); background:var(--tile); }
+  #broadcast button[aria-pressed=true] {
     color:var(--accent); background:var(--active); border-color:var(--accent); }
   #broadcast button:disabled, #bc-transport button:disabled { opacity:.55; cursor:default; }
   #broadcast #bc-sound { padding:5px 8px; }
@@ -66,63 +65,18 @@ BROADCAST_STYLE = r"""
   @container player (width < 490px) {
     #broadcast h2:has(#bc-sound:not([hidden])) #bc-mode { display:none; }
     #broadcast #bc-stop { padding-inline:7px; }
+    /* In Monitor, a phone keeps the received quality and every button in one row. */
+    main:not(.bc-mini,[data-fullscreen]) #broadcast h2:has(#bc-sound:not([hidden])) { gap:4px; }
+    main:not(.bc-mini,[data-fullscreen]) #broadcast h2:has(#bc-sound:not([hidden])) .bc-heading { display:none; }
+    main:not(.bc-mini,[data-fullscreen]) #bc-quality { margin-right:auto; font-size:11px; }
   }
-  #bc-stage { flex:1; position:relative; min-height:145px; background:#090e13; overflow:hidden;
-    --caption-height:clamp(24px,3.55vh,40px); }
-  /* The caption and event graphics are on dark video in every Studio skin. */
-  #bc-on-air, #bc-graphics { --me:#6dceff; --purple:#d3a6ff; }
-  main.bc-mini:not([data-fullscreen]) #bc-stage { --caption-height:23px; }
-  /* Use a separate line inside the player, never a layer over LFS pixels.
-     The video fitter uses the remaining box, including in full screen. */
-  #bc-on-air { position:absolute; inset:0 0 auto; height:var(--caption-height); margin-inline:auto; max-width:100%;
-    box-sizing:border-box; display:flex; align-items:center; justify-content:center;
-    gap:.55em; padding:0 .6em; background:#111c28; color:#f3f7fa;
-    font:700 clamp(12px,calc(var(--caption-height)*.56),22px)/1.15 var(--font); }
-  #bc-on-air svg { flex:none; width:1.12em; height:1.12em; fill:var(--me); }
-  #bc-on-air-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  #bc-on-air:has(#bc-on-air-name:empty) { visibility:hidden; }
-  #bc-on-air:not([hidden]) + #bc-fit { margin-top:calc(var(--caption-height) + 1px); }
+  #bc-stage { flex:1; position:relative; min-height:145px; background:#090e13; overflow:hidden; }
   #bc-fit { position:absolute; inset:0; pointer-events:none; }
   #bc-frame, #bc-case { position:absolute; inset:0; margin:auto; }
-  #bc-frame { overflow:hidden; container:picture / size; box-shadow:0 0 0 1px #000; }
+  #bc-frame { overflow:hidden; box-shadow:0 0 0 1px #000; }
   #bc-case:has(+ #bc-frame[hidden]) { display:none; }
   #bc-frame video { width:100%; height:100%; position:absolute; left:0; top:0; object-fit:fill; }
-  #bc-layers { font:600 13px var(--font); text-transform:none; letter-spacing:0; }
-  #bc-layers summary { list-style:none; }
-  #bc-layers summary::-webkit-details-marker { display:none; }
-  #bc-layers div { z-index:4; position:absolute; right:6px; top:calc(100% + 4px);
-    width:min(298px,calc(100% - 12px)); max-height:min(56vh,440px); overflow:auto;
-    padding:6px; background:var(--panel); border:1px solid var(--line);
-    border-radius:var(--radius,12px); box-shadow:0 12px 30px #0008; }
-  #bc-layers label { display:flex; gap:8px; min-height:var(--bc-size); padding:6px 9px;
-    align-items:center; cursor:pointer; color:var(--text); border-radius:6px; }
-  #bc-layers input, #bc-audio { width:16px; height:16px; margin:0;
-    flex:none; accent-color:var(--accent); }
-  #bc-layers .bc-group { display:block; font-size:11px; text-transform:uppercase;
-    letter-spacing:.06em; padding:8px; color:var(--me); }
-  #bc-layers label:has(:disabled) { color:var(--dim); cursor:default; }
-  #bc-layers label:is(:hover,:focus-within) { background:var(--tile); }
-  #bc-auto-label { border-top:1px solid var(--line); margin-top:4px; }
-  /* Keep the native mirror and timing above the graphics. F9/F10 sit in
-     both lower corners or beside the rev counter in chase view. */
-  #bc-graphics { position:absolute; inset:13% 2% 33%; pointer-events:none; display:flex;
-    flex-direction:column; align-items:flex-start; }
-  #bc-event-strap { margin-top:auto; flex:none; display:flex; align-items:center; background:#0b141fee;
-    font:600 clamp(10px,1.24cqw,20px)/1.25 var(--font); border-left:.26em solid var(--purple);
-    max-width:76%; overflow:hidden; border-radius:.25em; color:white; box-shadow:0 2px 6px #0005; }
-  #bc-event-strap:empty { display:none; }
-  #bc-event-strap > * { padding:.28em .55em; white-space:nowrap; }
-  #bc-event-strap b { overflow:hidden; text-overflow:ellipsis; }
-  #bc-event-strap > strong { background:var(--me); color:#101821; }
-  #bc-event-strap > span { border-left:1px solid #52616e; }
-  #bc-event-strap[data-kind=fastest] strong { background:var(--purple); color:#151120; }
-  #bc-event-strap[data-kind=fastest] span { font-family:var(--figures); font-weight:700; }
-  #bc-event-strap[data-kind=leader] { border-color:var(--me); }
-  #bc-event-strap[data-kind=incident] { border-color:#ff8c9c; }
-  #bc-event-strap[data-kind=penalty] { border-color:#ffb75c; }
-  #bc-event-strap[data-kind=pit] { border-color:#6ecbff; }
-  #bc-event-strap[data-kind=battle] { border-color:#ffd665; }
-  #bc-event-strap[data-kind=battle] > strong { background:#ffd665; color:#101821; }
+  #bc-audio { width:16px; height:16px; margin:0; flex:none; accent-color:var(--accent); }
   /* The monitor takes its space outside the picture, never over it, so that the
      game keeps its proportions. --rim is the case around the picture and --chin
      its deeper lower edge, with the power light. */
@@ -139,17 +93,6 @@ BROADCAST_STYLE = r"""
   #bc-case::after { left:50%; bottom:calc(-.5 * var(--chin) - 2px);
     width:4px; height:4px; margin-left:-2px; border-radius:50%; background:#5fe891;
     box-shadow:0 0 5px 1px #5fe89188; }
-  @container picture (width < 850px) {
-    #bc-event-strap { max-width:88%; }
-  }
-  @container picture (width < 520px) {
-    #bc-event-strap { max-width:100%; }
-    #bc-event-strap > * { padding:.24em .36em; }
-    #bc-event-strap:not([data-kind=battle],[data-kind=fastest]) > span { white-space:normal; }
-  }
-  @container picture (height < 212px) {
-    #bc-event-strap { font-size:9px; }
-  }
   #bc-intro { height:100%; display:flex; align-items:center; flex-direction:column;
     justify-content:safe center; overflow:auto; gap:12px; color:var(--dim); text-align:center;
     padding:var(--pad,14px); background:linear-gradient(160deg,var(--panel),var(--bg)); }
@@ -180,6 +123,8 @@ BROADCAST_STYLE = r"""
     align-items:center; gap:6px 12px; padding:8px 10px; background:var(--tile); border-top:1px solid var(--line); }
   #bc-transport .bc-keys { display:flex; gap:4px; }
   #bc-transport button { min-width:39px; font:650 14px var(--figures); }
+  #bc-transport #bc-rate[aria-pressed=true] { color:var(--ink-on-accent);
+    background:var(--solid,var(--accent)); border-color:var(--solid,var(--accent)); }
   #bc-range { width:100%; accent-color:var(--accent); cursor:pointer; margin:0; min-height:26px; }
   #bc-range:disabled { cursor:default; }
   #bc-times { display:flex; gap:10px; align-items:center; white-space:nowrap; }
@@ -200,7 +145,7 @@ BROADCAST_STYLE = r"""
   /* The same stage stays mounted. Only its grid cell changes across workspaces. */
   :is(#bc-enlarge,#map-expand)[aria-expanded=true] .bc-expand,
   :is(#bc-enlarge,#map-expand)[aria-expanded=false] .bc-shrink,
-  main.bc-mini #broadcast :is(#bc-layers,#bc-board,#bc-cam,#bc-transport),
+  main.bc-mini #broadcast :is(#bc-board,#bc-cam,#bc-transport),
   main.bc-mini:not(.bc-engineer) #broadcast :is(#bc-share,#bc-pair),
   main.bc-mini:not(.bc-ready,.bc-engineer) #bc-note { display:none; }
   main.bc-mini #broadcast h2 { gap:5px; padding:5px 8px; }
@@ -220,11 +165,6 @@ BROADCAST_STYLE = r"""
     #broadcast #bc-enlarge span, #broadcast #bc-stop span { position:absolute; width:1px;
       height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
     #broadcast :is(#bc-enlarge,#bc-stop) { width:var(--bc-size); padding:4px; }
-  }
-  @container player (width < 350px) {
-    #bc-layers #bc-layer-label { position:absolute; width:1px; height:1px; overflow:hidden;
-      clip-path:inset(50%); white-space:nowrap; }
-    #bc-layers summary { width:var(--bc-size); padding:4px; }
   }
   #bc-fullscreen[aria-pressed=false] .bc-shrink, #bc-fullscreen[aria-pressed=true] .bc-expand { display:none; }
   @media (min-width:1001px) {
@@ -246,7 +186,6 @@ BROADCAST_STYLE = r"""
     main.bc-mini[data-view=map] #map { grid-row:1 / -1; }
   }
   @media (max-width: 1000px) {
-    #bc-layers div { max-height:min(56vh,calc(max(190px,56cqw) + 108px)); }
     main.bc-mini #broadcast { order:-3; flex:none; height:clamp(150px,31vh,300px); }
     main.bc-mini #bc-stage { aspect-ratio:auto; flex:1; }
     main.bc-mini:not(.bc-ready,.remote-hold,[data-fullscreen]) #broadcast {
@@ -271,17 +210,13 @@ BROADCAST_STYLE = r"""
       grid-template-columns:minmax(0,1fr) var(--tools); }
     main[data-view=broadcast]:not([data-fullscreen]) #bc-stage:has(#bc-intro[hidden]) {
       grid-area:1 / 1; aspect-ratio:auto;
-      min-height:min(100cqh - 2px,(100cqw - var(--tools)) * .5625 + var(--caption-height) + 1px); }
+      min-height:min(100cqh - 2px,(100cqw - var(--tools)) * .5625 + 19px); }
     main[data-view=broadcast]:not([data-fullscreen]) #broadcast h2:has(#bc-sound:not([hidden])) {
       grid-area:1 / 2; position:static; align-content:center; justify-content:space-between;
       gap:4px; padding:5px 7px; }
-    main[data-view=broadcast] #broadcast:has(#bc-intro[hidden]) :is(#bc-enlarge,#bc-stop),
-    main[data-view=broadcast] #bc-layers summary { width:var(--bc-size); padding:4px; }
-    main[data-view=broadcast] #broadcast:has(#bc-intro[hidden]) :is(#bc-enlarge,#bc-stop) span,
-    main[data-view=broadcast] #bc-layer-label {
+    main[data-view=broadcast] #broadcast:has(#bc-intro[hidden]) :is(#bc-enlarge,#bc-stop) { width:var(--bc-size); padding:4px; }
+    main[data-view=broadcast] #broadcast:has(#bc-intro[hidden]) :is(#bc-enlarge,#bc-stop) span {
       position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-    main[data-view=broadcast] #bc-layers div { top:6px; right:calc(var(--tools) + 6px);
-      width:min(298px,calc(100% - var(--tools) - 12px)); max-height:calc(100cqh - 14px); }
     main[data-view=broadcast] #broadcast > :is(#bc-transport,#bc-note,#history) { grid-column:1 / -1; }
     main.bc-mini:not(.bc-ready,.remote-hold,[data-fullscreen]) {
       display:grid; grid-template-columns:minmax(0,52fr) minmax(0,48fr); grid-template-rows:minmax(0,1fr); }
@@ -364,7 +299,6 @@ BROADCAST_STYLE = r"""
   }
   @media (pointer:coarse) {
     #broadcast { --bc-size:38px; }
-    #bc-layers label { min-height:42px; }
   }
   /* The entire player and its authorised controls stay together, even on
      phones where only a bare video element can enter native full screen. */
@@ -410,20 +344,6 @@ BROADCAST_PANEL = r"""
         <span id="bc-mode"></span>
       </span>
       <span id="bc-quality" hidden></span>
-      <details id="bc-layers" hidden>
-        <summary>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>
-          <span id="bc-layer-label"></span>
-        </summary>
-        <div>
-          <label><input id="bc-on-air-toggle" type="checkbox" checked><span id="bc-on-air-label"></span></label>
-          <span class="bc-group" id="bc-auto-label"></span>
-          <label><input id="bc-record-toggle" type="checkbox"><span id="bc-record-label"></span></label>
-          <label><input id="bc-event-toggle" type="checkbox"><span id="bc-event-label"></span></label>
-          <label id="bc-battle-option" hidden><input id="bc-battle-toggle" type="checkbox"><span id="bc-battle-label"></span></label>
-          <label id="bc-pits-option" hidden><input id="bc-pits-toggle" type="checkbox"><span id="bc-pits-label"></span></label>
-        </div>
-      </details>
       <button type="button" id="bc-board" aria-pressed="true" hidden></button>
       <button type="button" id="bc-cam" aria-pressed="false" aria-controls="camera-panel" hidden></button>
       <output id="bc-pair" hidden></output>
@@ -450,18 +370,11 @@ BROADCAST_PANEL = r"""
       </button>
     </h2>
     <div id="bc-stage">
-      <div id="bc-on-air" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M18 10l5-4v12l-5-4z"/></svg>
-        <span id="bc-on-air-name" dir="auto"></span>
-      </div>
       <div id="bc-fit">
         <div id="bc-case" aria-hidden="true"></div>
         <div id="bc-frame" hidden>
           <video id="bc-live" muted playsinline disablepictureinpicture hidden></video>
           <video id="bc-delay" muted playsinline disablepictureinpicture hidden></video>
-          <div id="bc-graphics" hidden>
-            <div id="bc-event-strap"></div>
-          </div>
         </div>
       </div>
       <div id="bc-intro">
@@ -490,6 +403,7 @@ BROADCAST_PANEL = r"""
         <button type="button" id="bc-back">−10</button>
         <button type="button" id="bc-play">Ⅱ</button>
         <button type="button" id="bc-forward">+10</button>
+        <button type="button" id="bc-rate" aria-pressed="false">1×</button>
       </div>
       <input id="bc-range" type="range" min="0" max="0" value="0" step="0.1">
       <div id="bc-times"><output id="bc-clock"></output><button type="button" id="bc-now"></button></div>
@@ -545,11 +459,6 @@ function fitBroadcastWindow(local = true) {
     frame.style.height = v.height * scale + "px";
     // The case of the monitor is drawn around a box of the same size.
     Object.assign($("bc-case").style,{width:frame.style.width,height:frame.style.height});
-    // Keep the caption attached to the picture even on a portrait phone
-    // with letterboxing. No per-frame measurement of the caption or text.
-    const band = $("bc-on-air");
-    band.style.top = Math.max(0, Math.floor((height-v.height*scale)/2)) + "px";
-    band.style.width = frame.style.width;
     vid.style.width = w * scale + "px"; vid.style.height = h * scale + "px";
     vid.style.left = -v.x * scale + "px"; vid.style.top = -v.y * scale + "px";
   }
@@ -624,59 +533,6 @@ function timingArchive() {
 }
 
 let broadcast = null;
-// The playhead, not wall time, determines the page and the alert. A pause,
-// rewind or delay must show only information known at that moment.
-function broadcastClock(frame) {
-  const s = frame.session;
-  return s.replay ? s.replay_ms : s.clock_ms;
-}
-function broadcastHighlight(frame, entries, keyEvents, pits, records) {
-  const s = frame.session, now = broadcastClock(frame);
-  if (!Number.isFinite(now) || (!keyEvents && !pits && !records)) return null;
-  let pit = null, action = null;
-  for (const e of entries) {
-    if (!Number.isFinite(e.at_ms) || e.at_ms > now || now-e.at_ms >= 6000) continue;
-    const name = "<b>" + (paintedName(e) || esc(e.name)) + "</b>";
-    const event = (kind,text) => ({kind,html:name+"<span>"+esc(text)+"</span>"});
-    if (e.kind === "fastest") {
-      // The public event feed confirms a new completed lap. Merely
-      // connecting, passing a fast split or reading P1 is not an event.
-      if (records && Number.isFinite(e.value) && e.value > 0) {
-        return {kind:"fastest",html:"<strong>"+esc(recordLabel(s.mode))+"</strong>"
-          +name+"<span>"+esc(lapTime(e.value))+"</span>"};
-      }
-      continue;
-    }
-    if (pits && !pit && s.mode === "race" && ["pit","pit_exit","stop"].includes(e.kind)) {
-      pit = event("pit",e.kind === "stop" ? say("log_stop",{number:e.value})
-        : e.kind === "pit" ? say("log_pit") : say("log_pit_exit"));
-    }
-    if (!keyEvents || action) continue;
-    if (e.kind === "leader" && s.mode === "race") action = event("leader",say("log_leader"));
-    else if (e.kind === "penalty") action = event("penalty",say("log_penalty",{penalty:e.value}));
-    else if (e.kind === "wall" || (["contact","object"].includes(e.kind) && e.impact === "strong"))
-      action = event("incident",e.kind === "wall" ? say("log_wall")
-        : e.kind === "contact" ? say("log_contact") : say("log_object"));
-  }
-  return action || pit;
-}
-
-function broadcastBattle(frame, onAir) {
-  let pick = null;
-  for (const pair of battlePairs(frame)) {
-    if (!pick) pick = pair;
-    if (!onAir || pair.front.plid === onAir.plid || pair.rear.plid === onAir.plid) {
-      pick = pair;
-      break;
-    }
-  }
-  if (!pick) return null;
-  const {front,rear,gap} = pick;
-  const name = r => "<b>"+(paintedName(r) || esc(r.name))+"</b>";
-  return {kind:"battle",html:"<strong>"+esc(say("bc_battle",{pos:front.pos}))+"</strong>"
-    + name(front)+"<span>"+esc(gap)+" s</span>"+name(rear)};
-}
-
 // Measure the remote picture actually presented by this browser. Decoded
 // dimensions and frame counters are independent of the player's CSS size.
 function receivedQuality(player, output) {
@@ -711,7 +567,7 @@ function setupBroadcast() {
     $("view-broadcast").hidden = $("broadcast").hidden = true;
     return null;
   }
-  const local = !remote && globalThis.isSecureContext && ["127.0.0.1","localhost","[::1]"].includes(location.hostname);
+  const local = !remote && globalThis.isSecureContext && onThisPC();
   const supported = local && !!navigator.mediaDevices?.getDisplayMedia;
   const canPair = !!globalThis.RTCPeerConnection;
   let firstSample = true, away = false, rejoin = false, viewerEndedAt = -Infinity;
@@ -721,7 +577,6 @@ function setupBroadcast() {
   const clock = $("bc-clock"), play = $("bc-play"), startVideo = $("bc-start");
   const board = $("bc-board"), cameras = $("bc-cam"), history = $("history");
   const screen = $("bc-fullscreen"), stage = $("bc-stage");
-  const layers = $("bc-layers");
   const withAudio = $("bc-audio"), sound = $("bc-sound"), help = $("bc-help");
   const quality = receivedQuality($("bc-live"), $("bc-quality"));
   const active = () => workspace.dataset.view === "broadcast";
@@ -805,15 +660,6 @@ function setupBroadcast() {
     if (button.title !== text) { button.title = text; button.setAttribute("aria-label",text); }
   }
   describeView();
-  $("bc-layer-label").textContent = say("bc_layers");
-  layers.querySelector?.("summary")?.setAttribute("title",say("bc_layers"));
-  $("bc-auto-label").textContent = say("bc_auto");
-  $("bc-battle-label").textContent = say("battles");
-  $("bc-pits-label").textContent = say("bc_pits");
-  $("bc-on-air-label").textContent = say("cam_on_air");
-  $("bc-record-label").textContent = say("bc_fastest");
-  $("bc-event-label").textContent = say("bc_highlights");
-  layers.onchange = refresh;
   $("bc-audio-label").textContent = say("bc_audio");
   $("bc-audio-hint").textContent = say("bc_audio_hint") + "\n" + say("bc_audio_background");
   $("bc-connect").textContent = say("bc_connect");
@@ -840,7 +686,7 @@ function setupBroadcast() {
   label(screen,say("bc_fullscreen"));
 
   // Keep the video mounted. Fullscreen on a bare <video> would drop the
-  // graphics and the existing permission-checked LFS camera controls.
+  // existing permission-checked LFS camera controls.
   function wake() {
     clearTimeout(idleTimer);
     workspace.classList.remove("bc-idle");
@@ -862,7 +708,6 @@ function setupBroadcast() {
     full = on;
     drawer = false;
     if (full) {
-      layers.open = false;
       stopMapMotion();
       workspace.dataset.fullscreen = "true";
     } else delete workspace.dataset.fullscreen;
@@ -891,11 +736,6 @@ function setupBroadcast() {
   window.addEventListener("fullscreenchange",screenChanged);
   window.addEventListener("webkitfullscreenchange",screenChanged);
   window.addEventListener("keydown",event => {
-    if (!full && layers.open && event.key === "Escape" && event.target?.tagName !== "SELECT") {
-      layers.open = false;
-      layers.querySelector?.("summary")?.focus({preventScroll:true});
-      return;
-    }
     if (!full) return;
     wake();
     if (event.key === "Escape" && event.target?.tagName !== "SELECT") {
@@ -909,7 +749,6 @@ function setupBroadcast() {
 
   function clearVideo() {
     fullscreen(false);
-    showSubject(null);
     clearTimeout(lostTimer); lostTimer = 0;
     video.stop(); archive.clear(); preview = null; logStamp = "";
     code.value = ""; peer.stop();
@@ -921,8 +760,6 @@ function setupBroadcast() {
     clearVideo();
   }
   function lost() {
-    $("bc-graphics").hidden = true;
-    showSubject(null);
     // Timing and video have independent heartbeats. A delayed timing response
     // must not revoke a working peer or force another one-use code.
     if (lostTimer || peer.state().connected) return;
@@ -962,10 +799,7 @@ function setupBroadcast() {
         controls = drawer = false;
         operator = post = null;
       }
-      layers.open = false;
       help.setAttribute("aria-expanded","false");
-      showSubject(null);
-      $("bc-graphics").hidden = layers.hidden = true;
       describeView();
     }
     if (away) return;
@@ -974,7 +808,10 @@ function setupBroadcast() {
       void peer.join();
     } else if (firstSample && (frame.live || (remote && s.waiting_driver))) {
       firstSample = false;
-      if (canPair) void peer.resume?.();
+      // Studio already gave its one-use code when it opened this page.
+      const invited = handover.video;
+      handover.video = "";
+      if (canPair) void (invited ? peer.join(invited) : peer.resume?.());
     }
     const id = JSON.stringify([s.track,s.epoch,s.mode,!!s.replay]);
     // An MPR can be identified before its first grid. Retire the live
@@ -990,10 +827,10 @@ function setupBroadcast() {
     if (!driver && v.buffering && !s.replay)
       archive.push(frame,v.clock,frame.event_revision === logRevision ? logEntries : []);
   }
+  // Only a recording pairs each picture with the events known at that moment.
   function needsLog() {
     const v = video.state();
-    return !driver && v.active && (v.buffering || $("bc-event-toggle").checked || $("bc-record-toggle").checked
-      || (last?.session?.mode === "race" && $("bc-pits-toggle").checked));
+    return !driver && v.active && v.buffering;
   }
   function attachLog(revision, entries) {
     if (!video.state().buffering) return;
@@ -1008,7 +845,7 @@ function setupBroadcast() {
     if (past) return past;
     // Keep only the circuit and session identity until recorded timing is available.
     const {track,mode,epoch,sectors,split_lines} = frame.session;
-    return {missingTiming:true,live:false,me:null,rows:[],battles:[],fastest:null,flags:{finish:false,yellow:[]},
+    return {missingTiming:true,live:false,me:null,rows:[],fastest:null,flags:{finish:false,yellow:[]},
       session:{track,mode,epoch,sectors,split_lines,cars:0,leader_lap:0,laps_total:null,clock_ms:null}};
   }
   function timing(v=video.state()) {
@@ -1017,10 +854,27 @@ function setupBroadcast() {
       const ms = s.replay_ms ?? remoteTime()?.position_ms;
       const length = s.replay_length_ms ?? remoteTime()?.length_ms;
       return {min:0,max:(length || 0)/1000,now:(ms || 0)/1000, paused:!!s.paused,
+        rate:Number(remoteTime()?.speed) || 1,
         ready:canEdit() && !remoteTime().busy && !!length && Number.isFinite(ms) && performance.now() >= busyUntil};
     }
     return {min:v.earliest,max:v.latest,now:v.delayed ? v.position : v.latest,paused:v.paused,
-      ready:v.buffering && v.latest > v.earliest};
+      rate:v.rate,ready:v.buffering && v.latest > v.earliest};
+  }
+  // LFS slows a multiplayer replay down for everybody watching. During a
+  // live session only this browser's recording does, and it falls behind.
+  function slower() {
+    const t = timing();
+    if (!t.ready) return;
+    const speed = t.rate > .75 ? .5 : t.rate > .375 ? .25 : 1;
+    if (replay()) {
+      const token = remoteTime().token;
+      busyUntil = performance.now() + 550;
+      void post(JSON.stringify({token,speed}), () => canEdit() && token === remoteTime().token);
+    } else {
+      if (!video.state().delayed) stopMapMotion();
+      video.setRate(speed);
+    }
+    refresh();
   }
   function change(time, pause, event = null) {
     const t = timing();
@@ -1044,7 +898,6 @@ function setupBroadcast() {
   function viewChanged() {
     checkAt = 0;
     preview = null;
-    layers.open = false;
     if (!active() && video.state().delayed) video.goLive();
     const parent = active() ? panel : $("map");
     if (history.parentElement !== parent) parent.append(history);
@@ -1058,46 +911,16 @@ function setupBroadcast() {
     if (!data) { controls = false; preview = null; }
     refresh();
   }
-  function showSubject(subject,enabled=false) {
-    const band = $("bc-on-air");
-    const name = enabled && subject?.name ? paintedName(subject) || esc(subject.name) : "";
-    updateMarkup($("bc-on-air-name"),name);
-    // Keep the space through a pending cut so the video never jumps
-    // between sizes or shows the previous driver's name on the new car.
-    if (!enabled || name) updateHidden(band,!name);
-  }
-  function captions(v,picture) {
-    // The engineer sees a clean feed even if the same tab had spectator graphics enabled.
-    $("bc-graphics").hidden = layers.hidden = !v.active || !!driver || !!last?.me;
-    if (layers.hidden) {
-      showSubject(null);
-      layers.open = false;
-      return;
-    }
-    const s = picture.session;
-    const race = s.mode === "race";
-    $("bc-battle-option").hidden = $("bc-pits-option").hidden = !race;
-    updateText($("bc-record-label"),recordLabel(s.mode));
-    const visible = picture.live && Date.now()-lastSeen < LOST_MS;
-    // Both the ID and the name come from the same timing sample, also
-    // when rewound. Tracked drivers, map focus and pending cuts never supply a name.
-    const onAir = visible && Number.isInteger(s.on_air)
-      ? picture.rows.find(row => row.plid === s.on_air) : null;
-    showSubject(onAir,$("bc-on-air-toggle").checked);
-    // The operator roster refreshes less often. Never put the new car's
-    // speed next to the previous name during a cut.
-    if ((full ? drawer : controls) && !v.delayed && operator) {
-      const d = operator.director, changing = d?.pending || (onAir && d?.target !== onAir.plid);
-      updateText($("camera-kmh"),changing ? "…" :
-        Number.isFinite(onAir?.speed_kmh) ? String(Math.round(onAir.speed_kmh)) : "—");
-    }
-    const entries = v.delayed ? picture.pastLog || [] : picture.event_revision === logRevision ? logEntries : [];
-    const highlight = visible && (broadcastHighlight(picture,entries,$("bc-event-toggle").checked,
-      race && $("bc-pits-toggle").checked,$("bc-record-toggle").checked)
-      || (race && $("bc-battle-toggle").checked && broadcastBattle(picture,onAir)));
-    const banner = $("bc-event-strap");
-    if (highlight && banner.dataset.kind !== highlight.kind) banner.dataset.kind = highlight.kind;
-    updateMarkup(banner,highlight?.html || "");
+  // The operator roster refreshes less often than timing. Never put the new
+  // car's speed next to the previous name during a cut.
+  function showSpeed(v,picture) {
+    if (!(full ? drawer : controls) || v.delayed || !operator) return;
+    const d = operator.director, target = picture.session.on_air;
+    const car = picture.live && Date.now()-lastSeen < LOST_MS && Number.isInteger(target)
+      ? picture.rows.find(row => row.plid === target) : null;
+    const changing = d?.pending || (car && d?.target !== car.plid);
+    updateText($("camera-kmh"),changing ? "…" :
+      Number.isFinite(car?.speed_kmh) ? String(Math.round(car.speed_kmh)) : "—");
   }
   function refresh() {
     const v = video.state();
@@ -1148,7 +971,7 @@ function setupBroadcast() {
         : v.muted ? say("bc_unmute") : say("bc_mute"));
       updateText($("bc-sound-label"),v.audioInterrupted ? say("bc_audio_interrupted")
         : !v.audio ? say("bc_no_audio") : v.muted ? say("bc_muted") : say("bc_audible"));
-      captions(v,picture);
+      showSpeed(v,picture);
       refreshFrame(v.active,p.insets,receiving);
       // The picture can be an MPR even for a guest without replay transport.
       updateText($("bc-mode"),driver || ready ? $("bc-label").textContent
@@ -1156,7 +979,7 @@ function setupBroadcast() {
         : compact ? say("bc_live") : $("bc-label").textContent);
       const msg = message || (p.role === "viewer" && !p.connected ? say("bc_connecting")
         : p.code ? say("bc_pair_hint") : v.delayed ? say("bc_delay_hint")
-        : active() && local && replay() && !operator ? say("bc_permission") : "");
+        : active() && local && replay() && !operator ? say("cam_locked_here") : "");
       if (note.textContent !== msg) note.textContent = msg;
     }
     if (!active() && !onCamera) { workspace.classList.remove("bc-controls"); return; }
@@ -1183,6 +1006,12 @@ function setupBroadcast() {
     updateDisabled($("bc-back"),!t.ready || selected <= t.min);
     updateText(play,t.paused ? "▶" : "Ⅱ");
     label(play,t.paused ? say("bc_resume") : say("bc_pause"));
+    // LFS can also run a replay at a speed that this button does not offer.
+    const pace = $("bc-rate"), speed = ({.5:"½",.25:"¼"}[t.rate] ?? String(+t.rate.toFixed(2))) + "×";
+    updateText(pace,speed);
+    label(pace,say("bc_slow") + " · " + speed);
+    pressed(pace,t.rate < 1);
+    updateDisabled(pace,!t.ready);
     updateHidden($("bc-now"),replay());
     updateDisabled($("bc-now"),!v.delayed);
     if (active()) {
@@ -1279,6 +1108,7 @@ function setupBroadcast() {
   $("bc-back").onclick = () => { const t=timing(); change(t.now-10,t.paused); };
   $("bc-forward").onclick = () => { const t=timing(); change(t.now+10,t.paused); };
   play.onclick = () => change(null,!timing().paused);
+  $("bc-rate").onclick = slower;
   $("bc-now").onclick = () => { video.goLive(); stopMapMotion(); refresh(); draw(); };
   slider.addEventListener("input", () => {
     preview = {time:Number(slider.value),token:remoteTime()?.token,session}; refresh();
@@ -1298,6 +1128,8 @@ function setupBroadcast() {
       const v = video.state();
       return v.delayed ? (pick(last,v)?.pastLog || []) : logEntries;
     },
-    delayed:() => active() && video.state().delayed};
+    delayed:() => active() && video.state().delayed,
+    // The cars on the map keep the pace of the recorded picture.
+    pace:() => active() ? video.state().rate : 1};
 }
 """

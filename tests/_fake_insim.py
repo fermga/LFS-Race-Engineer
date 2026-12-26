@@ -54,13 +54,14 @@ def is_sta(
     race_in_prog: int = 1,
     flags: int = 1,  # ISS_GAME
     in_game_cam: int = 3,  # VIEW_DRIVER
+    replay_speed: float = 1.0,
 ):
     return insim_packet(
         ("byte", "Size", 28 // 4),
         ("byte", "Type", ISP["ISP_STA"]),
         ("byte", "ReqI", req_i),
         ("byte", "Zero", 0),
-        ("float", "ReplaySpeed", 1.0),
+        ("float", "ReplaySpeed", replay_speed),
         ("word", "Flags", flags),
         ("byte", "InGameCam", in_game_cam),
         ("byte", "ViewPLID", view_plid),

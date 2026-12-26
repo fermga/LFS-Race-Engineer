@@ -568,12 +568,12 @@ def test_the_page_has_a_text_for_everything_it_says():
     assert strings - said == set(), "a text is given that the page never says"
 
 
-def _run_page_script(checks: str) -> None:
+def _run_page_script(checks: str, setup: str = "") -> None:
     node = shutil.which("node")
     if not node:
         pytest.skip("Node.js is optional for testing the embedded page")
     script = PAGE.split("<script>", 1)[1].split("start();", 1)[0]
-    subprocess.run([node, "-"], input=(script + checks).encode(), timeout=10, check=True)
+    subprocess.run([node, "-"], input=(setup + script + checks).encode(), timeout=10, check=True)
 
 
 def test_map_palette_matches_overlay_even_with_flags_pits_and_fastest_lap():
@@ -1038,6 +1038,7 @@ const assert = require("node:assert/strict");
 let now = 10000, name = "BL1", attempts = 0;
 Date.now = () => now;
 draw = drawMap = () => {};
+directorPanel = () => ({show(){}});
 json = async path => {
   if (path === "state.json") return {session:{track:name},rows:[],flags:{yellow:[]}};
   attempts++;
@@ -1081,6 +1082,7 @@ def test_a_slow_map_does_not_block_timing_or_replace_the_next_track():
 const assert = require("node:assert/strict");
 let name = "BL1", finish, states = 0, requests = 0;
 draw = drawMap = () => {};
+directorPanel = () => ({show(){}});
 json = async path => {
   if (path === "state.json") { states++; return {session:{track:name},rows:[],flags:{yellow:[]}}; }
   requests++;
@@ -1572,6 +1574,7 @@ def test_empty_first_poll_and_lost_connection_cannot_leave_live_alerts():
         + _WHEEL_CLOCK
         + r"""
 drawBoard = drawMap = syncTabs = () => {};
+directorPanel = () => ({show(){}});
 state.session.track = null;
 state.flags.yellow = ["Alex"];
 driver.blue = true;

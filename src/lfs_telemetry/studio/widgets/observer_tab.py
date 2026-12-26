@@ -148,14 +148,10 @@ def page_strings() -> dict[str, str]:
         "remote_retry": tr("Connection lost. Retrying…"),
         "remote_leave_failed": tr("Could not disconnect. Try again."),
         "remote_left": tr("You’ve disconnected from Observer."),
-        "bc_layers": tr("Layers"),
-        "bc_auto": tr("When it happens"),
         "bc_fastest": tr("Fastest lap"),
         "pole": tr("Pole"),
         "lap_gaining": tr("Ahead of personal best at the last split"),
         "lap_losing": tr("Behind personal best at the last split"),
-        "bc_pits": tr("Pit lane"),
-        "bc_battle": tr("Battle for P{pos}"),
         "bc_enlarge": tr("Enlarge"),
         "bc_collapse": tr("Back"),
         "bc_fullscreen": tr("Full screen"),
@@ -164,7 +160,6 @@ def page_strings() -> dict[str, str]:
         "timing_all": tr("Show all timing columns"),
         "timing_auto": tr("Fit timing columns to the panel"),
         "observer_fullscreen_error": tr("The browser could not switch full screen mode."),
-        "bc_highlights": tr("Key events"),
         "bc_driver_view": tr("Driver view"),
         "bc_driver_intro": tr(
             "Select cockpit view in LFS and choose the game window. Watch live at up to 1080p and 30 fps. Stop video at any time without interrupting telemetry."
@@ -220,15 +215,13 @@ def page_strings() -> dict[str, str]:
         "bc_forward": tr("Forward 10 seconds"),
         "bc_resume": tr("Resume playback"),
         "bc_pause": tr("Pause playback"),
+        "bc_slow": tr("Slow motion"),
         "bc_timeline": tr("Playback position"),
         "bc_delay": tr("Delayed"),
         "bc_delay_hint": tr("Playing earlier footage. Return to live to control the LFS camera."),
         "bc_live": tr("Live"),
         "bc_return": tr("Return to live"),
         "bc_jump": tr("Replay the lead-up to this event for {driver}"),
-        "bc_permission": tr(
-            "To navigate the replay, enable camera control in Studio and open local controls."
-        ),
         "bc_unsupported": tr(
             "Window sharing is unavailable. Try Chrome or Edge on the PC running LFS."
         ),
@@ -244,7 +237,6 @@ def page_strings() -> dict[str, str]:
         "driver_hint_touch": tr("Tap to locate · Hold to mark"),
         "mark_side": tr("Mark as {side}"),
         "clear_side": tr("Clear {side}"),
-        "battles": tr("On-track battles"),
         "improving": tr("Improving laps"),
         "split_info": tr(
             "Cumulative time at the latest split compared with the same point on the reference lap."
@@ -308,7 +300,7 @@ def page_strings() -> dict[str, str]:
         "map_zoom_reset": tr("Reset zoom"),
         "map_follow": tr("Follow on map"),
         "map_following": tr("Followed on map"),
-        "cam_title": tr("LFS camera"),
+        "cam_title": tr("Director"),
         "cam_auto": tr("Auto"),
         "cam_driver": tr("Choose a driver"),
         "cam_ahead": tr("Driver ahead"),
@@ -325,6 +317,17 @@ def page_strings() -> dict[str, str]:
         "cam_hud_off": tr("Off"),
         "cam_watch": tr("Watch"),
         "cam_empty": tr("No active alerts"),
+        "cam_focus": tr("Focus in LFS"),
+        "cam_locked": tr("Permission needed"),
+        "cam_locked_here": tr(
+            "To direct from this PC, choose Spectator in Studio with capture stopped and click {button}."
+        ).format(button=tr("Open in browser")),
+        "cam_locked_lan": tr(
+            "To direct from this device, tick {permission} in Studio, click {copy} and open that link here."
+        ).format(permission=tr("Allow camera control"), copy=tr("Copy control link")),
+        "cam_locked_guest": tr(
+            "The host can let this device choose the driver and the camera from Studio."
+        ),
         "cam_unavailable": tr("Camera control unavailable"),
         "cam_changed": tr("The camera or alert has changed. Choose again."),
         "cam_hint": tr(
@@ -776,16 +779,11 @@ class ObserverTab(QWidget):
         self._control_hint = caption("")
         self._control_hint.setContentsMargins(2, 0, 0, 0)
         controls.addWidget(self._control_hint)
-        self._control_links = QHBoxLayout()
-        self._control_open = QPushButton(tr("Open local controls"))
-        self._control_open.clicked.connect(self._open_control)
         self._control_copy = QPushButton(tr("Copy control link"))
         self._control_copy.clicked.connect(self._copy_control)
-        for button in (self._control_open, self._control_copy):
-            button.setCursor(Qt.CursorShape.PointingHandCursor)
-            button.hide()
-            self._control_links.addWidget(button)
-        controls.addLayout(self._control_links)
+        self._control_copy.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._control_copy.hide()
+        controls.addWidget(self._control_copy, alignment=Qt.AlignmentFlag.AlignLeft)
         self._hide_floating = ObserverCheckBox(tr("Hide floating controls"))
         self._hide_floating.setCursor(Qt.CursorShape.PointingHandCursor)
         theme.set_style(self._hide_floating, "color: @soft;")
@@ -797,7 +795,8 @@ class ObserverTab(QWidget):
         self._pit_control = ObserverCheckBox(tr("Allow next pit stop instructions (F12)"))
         self._pit_control.setToolTip(
             tr(
-                "Share this link only with your engineer. Anyone with the link can send "
+                "Tick this before you open the page to manage your next stop on this PC. "
+                "Share the link only with your engineer. Anyone with the link can send "
                 "instructions to LFS for your next stop."
             )
         )
@@ -807,15 +806,11 @@ class ObserverTab(QWidget):
         self._pit_control.setAccessibleDescription(self._pit_hint.text())
         self._pit_hint.hide()
         controls.addWidget(self._pit_hint)
-        self._pit_open = QPushButton(tr("Open pit controls"))
-        self._pit_open.clicked.connect(self._open_pits)
         self._pit_copy = QPushButton(tr("Copy pit control link"))
         self._pit_copy.clicked.connect(self._copy_pits)
-        pit_buttons = self._pit_links = QHBoxLayout()
-        for button in (self._pit_open, self._pit_copy):
-            button.hide()
-            pit_buttons.addWidget(button)
-        controls.addLayout(pit_buttons)
+        self._pit_copy.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._pit_copy.hide()
+        controls.addWidget(self._pit_copy, alignment=Qt.AlignmentFlag.AlignLeft)
         self._pit_control.toggled.connect(self._set_local_pits)
         self._tank_confirm = ObserverCheckBox()
         self._tank_confirm.hide()
@@ -1099,9 +1094,8 @@ class ObserverTab(QWidget):
             self._hidden_panel = None
 
     def _permission(self, granted: bool) -> None:
-        """Only this local checkbox can grant a non-persistent operator link."""
+        """Only Studio grants a non-persistent operator link: this box, or opening the page."""
         self._replay_focus = None
-        self._control_open.setVisible(granted)
         self._control_copy.setVisible(granted and not self._remote.active)
         self._hide_floating.setEnabled(granted and self._panel is not None)
         self._hide_floating.setVisible(granted and self._panel is not None)
@@ -1120,6 +1114,7 @@ class ObserverTab(QWidget):
             self._operator_hud = False
             if self._direct:
                 self._direct.cancel_replay()
+                self._direct.release_speed()
             if self._operator_cut:
                 self._camera.stop(self._direct)
                 self._operator_cut = False
@@ -1174,27 +1169,19 @@ class ObserverTab(QWidget):
         elif not available:
             hint = tr("Available when LFS allows spectator cameras and capture is off.")
         elif self._remote.active:
-            hint = tr(
-                "Open local controls to direct the camera on this PC. Guests need separate permission."
-            )
+            hint = tr("Ticked when you open the page on this PC. Guests need separate permission.")
         else:
             hint = tr(
-                "This creates a separate control link. Share it only with someone you trust. Untick to revoke it."
+                "Ticked when you open the page on this PC. To direct from another device, share the control link only with someone you trust. Untick to revoke both."
             )
         if self._control_hint.text() != hint:
             self._control_hint.setText(hint)
             self._control.setAccessibleDescription(hint)
 
-    def _control_url(self, *, local: bool = False) -> str:
-        if self._remote.active and not local:
+    def _control_url(self) -> str:
+        if self._remote.active or not self._control_key or not self._shown_addresses:
             return ""
-        if not self._control_key or not self._control.isChecked() or not self._shown_addresses:
-            return ""
-        port = self._server.port()
-        if port is None:
-            return ""
-        address = f"http://127.0.0.1:{port}/" if local else self._shown_addresses[0]
-        return address + "#camera=" + self._control_key
+        return self._shown_addresses[0] + "#camera=" + self._control_key
 
     def _set_local_pits(self, checked: bool) -> None:
         if checked:
@@ -1203,20 +1190,13 @@ class ObserverTab(QWidget):
                 return
         else:
             self._server.pits.revoke(LOCAL_OPERATOR)
-        self._pit_open.setVisible(checked)
         self._pit_copy.setVisible(checked)
 
-    def _pit_url(self, *, local: bool = False) -> str:
+    def _pit_url(self) -> str:
         key = self._server.pits.grant(LOCAL_OPERATOR)
-        port = self._server.port()
-        if not key or not port or self._remote.active or not self._shown_addresses:
+        if not key or self._remote.active or not self._shown_addresses:
             return ""
-        base = f"http://127.0.0.1:{port}/" if local else self._shown_addresses[0]
-        return base + "#pits=" + key
-
-    def _open_pits(self) -> None:
-        if url := self._pit_url(local=True):
-            QDesktopServices.openUrl(QUrl(url))
+        return self._shown_addresses[0] + "#pits=" + key
 
     def _copy_pits(self) -> None:
         if url := self._pit_url():
@@ -1304,12 +1284,6 @@ class ObserverTab(QWidget):
         self._permissions_title.setVisible(local_pits or tank is not None)
         if not self._server.pits.grant(LOCAL_OPERATOR):
             self._pit_control.setChecked(False)
-
-    def _open_control(self) -> None:
-        # A browser can capture a local screen on loopback even when the
-        # sharing address on the LAN is not a secure context.
-        if url := self._control_url(local=True):
-            QDesktopServices.openUrl(QUrl(url))
 
     def _copy_control(self) -> None:
         if url := self._control_url():
@@ -1506,13 +1480,16 @@ class ObserverTab(QWidget):
         self._video_audio.setEnabled(not active and not self._relay_driver)
         if active:
             view = tr("Driver view") if self._engineer.isChecked() else tr("Monitor")
-            hint = (
-                tr(
+            if not code:
+                hint = tr("One device paired. To switch devices, stop video and share again.")
+            elif self._server.on_lan():
+                hint = tr(
                     "Open the address above on one device. In the {view} panel on Overview, enter the code and press Connect within five minutes."
                 ).format(view=view)
-                if code
-                else tr("One device paired. To switch devices, stop video and share again.")
-            )
+            else:
+                hint = tr(
+                    "Click {button} within five minutes and the video connects by itself. In a page that is already open, enter the code in the {view} panel on Overview."
+                ).format(button=tr("Open in browser"), view=view)
             if not self._video_timer.isActive():
                 self._video_timer.start()
         else:
@@ -1701,12 +1678,7 @@ class ObserverTab(QWidget):
         column_width = min(width, 1084) - 2 * side - 46
         if width >= 820:
             column_width //= 2
-        for buttons in (
-            self._control_links,
-            self._pit_links,
-            self._video_controls,
-            self._address_actions,
-        ):
+        for buttons in (self._video_controls, self._address_actions):
             needed = sum(
                 widget.sizeHint().width()
                 for i in range(buttons.count())
@@ -1722,9 +1694,24 @@ class ObserverTab(QWidget):
         self._show_session()
 
     def _open_page(self) -> None:
+        """Open the page on this PC with everything this PC may already use.
+
+        The keys go in the fragment of the address, which a browser never sends.
+        Loopback also lets it capture the game window where a LAN address cannot.
+        """
         addresses = self.addresses()
-        if addresses:
-            QDesktopServices.openUrl(QUrl(addresses[0]))
+        if not addresses:
+            return
+        given = {"pits": self._server.pits.grant(LOCAL_OPERATOR)}
+        self._sync_permission()
+        if self._control.isEnabled():
+            self._control.setChecked(True)
+            given["camera"] = self._control_key
+        if not self._server.on_lan():
+            # On a network the one-use code may be meant for another device.
+            given["video"] = self._server.game_video_status()[1]
+        keys = "&".join(f"{name}={value}" for name, value in given.items() if value)
+        QDesktopServices.openUrl(QUrl(addresses[0] + (f"#{keys}" if keys else "")))
 
     def _on_snapshot(self, snap: object) -> None:
         # An empty snapshot is the reader saying the data stopped: the page
@@ -1820,6 +1807,10 @@ class ObserverTab(QWidget):
             cmd = self._server.take_camera_command(self._camera.status(), replay=replay)
         else:
             return
+        if cmd and "speed" in cmd:
+            # Slow motion does not compete with a camera cut that is on its way.
+            feed.request_speed(cmd["token"], cmd["speed"])
+            cmd = None
         if cmd or operator:
             self._replay_focus = None
         else:
@@ -1987,7 +1978,7 @@ class ObserverTab(QWidget):
                         state["session"]["replay_from_epoch"] = self._replay_from_epoch
                     state["session"]["replay_ms"] = snap.get("spectator_replay_ms")
                     state["session"]["replay_length_ms"] = snap.get("spectator_replay_length_ms")
-            state["battles"] = self._battles.update(state, now)
+            self._battles.update(state, now)
             remote_control = self._remote.camera_operator is not None
             if spectating and self._direct and (self._panel or host_control or self._control_key):
                 options = self._battles.camera_battles(snap.get("camera_target"))
@@ -2058,7 +2049,7 @@ class ObserverTab(QWidget):
                 {**row, "move": 0, "speed_kmh": None, "events": {}, "penalty": ""}
                 for row in self._last_state["rows"]
             ]
-            self._last_state = {**self._last_state, "live": False, "rows": rows, "battles": []}
+            self._last_state = {**self._last_state, "live": False, "rows": rows}
             self._events.update(self._last_state, time.monotonic())
             self._server.set_state(self._last_state)
             self._show_session()

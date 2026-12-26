@@ -80,7 +80,7 @@ print(round(float(longitudinal), 3), round(float(lateral), 3))  # 5.0 0.0
 | `track_traffic` | the nearest cars along the track on each side of the observed driver, shared by the overlay and the engineer's view |
 | `car_alerts` | validates public driver events and decodes the observed car's dashboard warnings for Observer |
 | `observer_feed` | builds the Observer page data from live snapshots, including standings, position changes, gap trends, sector references, tyre events and fuel estimates. Also supplies the circuit outline for both maps |
-| `observer_battles` | ranks sustained battles for the standings and tracks each chasing driver's gap at shared timing points |
+| `observer_battles` | ranks sustained battles for the spectator camera and tracks each chasing driver's gap at shared timing points |
 | `observer_events` | records confirmed public changes in the [Observer session log](#observer-session-log) |
 | `observer_stop` | checks the local driver's completed stop and saves available estimates of range at pit exit and finish margin |
 | `observer_timing` | holds Observer gaps, trends, fuel strategy and personal deltas between timing points. Each pair of drivers uses its latest shared crossing for the race gap |

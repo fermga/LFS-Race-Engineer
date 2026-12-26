@@ -57,6 +57,11 @@ versioning; dates are UTC.
 - The Observer header has the yellow pilot lamp of the overlay. It stays in
   place and lights up while LFS reports a slow or stopped car, beside the names
   of the drivers involved.
+- **Slow motion** joins the playback buttons of **Monitor**. It goes from 1× to
+  ½×, ¼× and back. During a live session it slows down the recorded video in
+  your browser alone, and the map, the standings and **Actions** keep its pace.
+  In a multiplayer replay it slows LFS down for everybody watching. The replay
+  returns to normal speed once you revoke camera control or close Studio.
 - Sectors longer than a minute read the same all over the Observer page.
 - **RPM bar** is now **Shift lights**, a row of lamps as on the wheel of a
   single-seater. Five green, five red and five blue ones light up one by one
@@ -125,14 +130,29 @@ versioning; dates are UTC.
 - The floating lap list waits longer before it closes and stays open
   while the pointer is near it or its button. It used to close on the
   way from **Choose laps** to the first lap.
-- The Observer page no longer has an **LFS camera** tab. A button at the
-  top opens the same controls as a panel over the page in use. Drag it by
-  its title and it returns where you left it. On a phone it opens along the
-  lower edge. **Monitor** still docks the panel with its own button.
+- **Director** is the new name of the controls that choose what LFS shows, in
+  the overlay, in Studio and in Observer. They were **Spectator camera** in one
+  place and **LFS camera** in the others. Their Observer tab is gone. A button
+  at the top opens them as a panel over the page in use, below the picture.
+  Drag it by its title and it returns where you left it. On a phone it opens
+  along the lower edge. **Monitor** still docks the panel with its own button.
+- **Open in browser** brings everything this PC may already do. In
+  **Spectator** the page opens with **Director** ready to use. With local
+  network access off, the video you share connects without typing its code. If
+  you allowed instructions for your next stop, they are there too. **Open
+  local controls** and **Open pit controls** are gone. In a browser without
+  permission the button has a padlock, and clicking it says how to get one.
+- Choose **Focus in LFS** in the menu of a driver to put them on camera from
+  the standings, the map or a card.
+- Decide what your guest may do before you create an Internet link. Tick the
+  camera, or the pit stops for an engineer, and the first device you authorise
+  gets that permission as soon as LFS allows it.
 - The Observer **Monitor** now frames its picture as a flat monitor, which
-  disappears in full screen. The frame keeps the game's aspect ratio and never
-  covers the picture. The **Vintage** and **1990s** styles are gone, with their
-  graphics, video tint and period monitor.
+  disappears in full screen. The frame keeps the game's aspect ratio.
+- Nothing covers the LFS picture in Observer any more. The **Layers** menu of
+  **Monitor** is gone, with the driver's name above the video, the alerts, the
+  **Vintage** and **1990s** styles, the video tint and the period monitor. The
+  camera panel still marks who is on camera and lists the battles.
 - Zoom the overlay **Track map** from the layer itself. Click its magnifier
   over LFS and turn the wheel or use − and +. The closer map follows the
   observed car and Studio remembers the zoom. Until the magnifier is on,

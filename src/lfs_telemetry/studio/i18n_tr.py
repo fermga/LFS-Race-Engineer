@@ -491,7 +491,7 @@ TR: dict[str, str] = {
     "{gap} s to fastest": "En hızlı tura {gap} s",
     "Enable observer page": "Gözlemci sayfasını etkinleştir",
     "Spectator": "Seyirci",
-    "LFS camera": "LFS kamerası",
+    "Director": "Reji",
     "LFS panel": "LFS paneli",
     "Tyres (F9)": "Lastikler (F9)",
     "Damage (F10)": "Hasar (F10)",
@@ -510,9 +510,10 @@ TR: dict[str, str] = {
     "Driver behind": "Arkadaki pilot",
     "On camera": "Kamerada",
     "Waiting for LFS": "LFS bekleniyor",
-    "Open local controls": "Yerel kontrolleri aç",
+    "Click {button} within five minutes and the video connects by itself. In a page that is already open, enter the code in the {view} panel on Overview.": (
+        "Beş dakika içinde “{button}” düğmesine basın, video kendiliğinden bağlanır. Sayfa zaten açıksa kodu “Genel bakış” sekmesindeki “{view}” paneline girin."
+    ),
     "Hide floating controls": "Yüzen kontrolleri gizle",
-    "Key events": "Önemli olaylar",
     "Share over the Internet": "İnternet üzerinden paylaş",
     "Share the link privately. You can authorize two browsers, one at a time. Each has its own code and a 10-minute window to join.": "Bağlantıyı özel olarak paylaşın. İki tarayıcıyı birer birer yetkilendirebilirsiniz. Her birinin kendi kodu ve katılmak için 10 dakikası vardır.",
     "Add device": "Cihaz ekle",
@@ -547,8 +548,14 @@ TR: dict[str, str] = {
     "Choose cloudflared.exe": "cloudflared.exe dosyasını seç",
     "Cloudflare connector (cloudflared.exe cloudflared-windows-amd64.exe)": "Cloudflare bağlayıcısı (cloudflared.exe cloudflared-windows-amd64.exe)",
     "Get cloudflared": "cloudflared indir",
-    "Share timing, the map and driver tracking. LFS camera access is off by default.": (
-        "Zamanlamayı, haritayı ve pilot takibini paylaşın. LFS kamera erişimi varsayılan olarak kapalıdır."
+    "Share timing, the map and driver tracking.": (
+        "Zamanlamayı, haritayı ve pilot takibini paylaşın."
+    ),
+    "Only you direct the camera until you allow it.": (
+        "Siz izin verene kadar kamerayı yalnızca siz yönetirsiniz."
+    ),
+    "The first device you authorize gets this permission as soon as LFS allows it. You can revoke it at any time.": (
+        "Yetkilendirdiğiniz ilk cihaz, LFS izin verdiği anda bu izni alır. İzni istediğiniz zaman geri alabilirsiniz."
     ),
     "Invite my engineer before driving": "Sürüşten önce mühendisimi davet et",
     "Your engineer sees fuel, tyres and driver inputs while you drive. Restarting a race keeps the link active. Closing Studio ends it.": "Mühendisiniz siz sürerken yakıtı, lastikleri ve pilot girdilerini görür. Yarış yeniden başlatılırsa bağlantı etkin kalır. Studio kapatıldığında bağlantı sona erer.",
@@ -610,7 +617,6 @@ TR: dict[str, str] = {
     "Check the pending setting in cfg.txt before restarting LFS.": "LFS’yi yeniden başlatmadan önce cfg.txt dosyasındaki bekleyen ayarı kontrol edin.",
     "Driver inputs": "Pilot girdileri",
     "Spectator timing only needs InSim. On Windows, Observer → Launch LFS for spectating enables it automatically.": "Seyirci olarak zamanlamayı izlemek için yalnızca InSim gerekir. Windows’ta Gözlemci → LFS’yi seyirci olarak başlat seçeneği InSim’i otomatik olarak etkinleştirir.",
-    "When it happens": "Gerçekleştiğinde",
     "Fastest lap": "En hızlı tur",
     "Pole": "Pole",
     "Ahead of personal best at the last split": "Son ara zamanda kişisel en iyinin önünde",
@@ -649,13 +655,24 @@ TR: dict[str, str] = {
     "Forward 10 seconds": "10 saniye ileri",
     "Resume playback": "Oynatmayı sürdür",
     "Pause playback": "Oynatmayı duraklat",
+    "Slow motion": "Ağır çekim",
     "Playback position": "Oynatma konumu",
     "Delayed": "Gecikmeli",
     "Playing earlier footage. Return to live to control the LFS camera.": "Önceki görüntüler oynatılıyor. LFS kamerasını kontrol etmek için canlıya dönün.",
     "Live": "Canlı",
     "Return to live": "Canlıya dön",
     "Replay the lead-up to this event for {driver}": "{driver} için bu olayın öncesini tekrar oynat",
-    "To navigate the replay, enable camera control in Studio and open local controls.": "Tekrarda gezinmek için Studio’da kamera kontrolünü etkinleştirin ve yerel kontrolleri açın.",
+    "Focus in LFS": "LFS’de göster",
+    "Permission needed": "İzin gerekiyor",
+    "To direct from this PC, choose Spectator in Studio with capture stopped and click {button}.": (
+        "Bu bilgisayardan reji yapmak için kaydı durdurun, Studio’da “Seyirci” seçeneğini belirleyin ve “{button}” düğmesine basın."
+    ),
+    "To direct from this device, tick {permission} in Studio, click {copy} and open that link here.": (
+        "Bu cihazdan reji yapmak için Studio’da “{permission}” kutusunu işaretleyin, “{copy}” düğmesine basın ve bağlantıyı burada açın."
+    ),
+    "The host can let this device choose the driver and the camera from Studio.": (
+        "Ev sahibi, Studio’dan bu cihazın pilotu ve kamerayı seçmesine izin verebilir."
+    ),
     "Window sharing is unavailable. Try Chrome or Edge on the PC running LFS.": "Pencere paylaşımı kullanılamıyor. LFS’nin çalıştığı bilgisayarda Chrome veya Edge kullanmayı deneyin.",
     "No window was shared.": "Hiçbir pencere paylaşılmadı.",
     "Choose the LFS window instead of a screen or browser tab.": "Ekran veya tarayıcı sekmesi yerine LFS penceresini seçin.",
@@ -668,7 +685,6 @@ TR: dict[str, str] = {
     "Close camera panel": "Kamera panelini kapat",
     "Battle for P{pos}": "P{pos} mücadelesi",
     "Pit lane": "Pit yolu",
-    "Spectator camera": "Seyirci kamerası",
     "Allow camera control": "Kamera kontrolüne izin ver",
     "Allow next pit stop instructions (F12)": "Sonraki pit stop için talimatlara izin ver (F12)",
     "Let this engineer manage my pit stops (F12)": "Bu mühendisin pit stoplarımı yönetmesine izin ver (F12)",
@@ -676,16 +692,21 @@ TR: dict[str, str] = {
     "Driver swap. Your engineer sees public timing only until you return.": "Pilot değişimi. Siz dönene kadar mühendisiniz yalnızca herkese açık zamanlamayı görür.",
     "Driver change": "Pilot değişimi",
     "Driver swap · Public timing": "Pilot değişimi · Herkese açık zamanlama",
-    "Share this link only with your engineer. Anyone with the link can send instructions to LFS for your next stop.": "Bu bağlantıyı yalnızca mühendisinizle paylaşın. Bağlantıya sahip olan herkes sonraki pit stopunuz için LFS’ye talimat gönderebilir.",
+    "Tick this before you open the page to manage your next stop on this PC. Share the link only with your engineer. Anyone with the link can send instructions to LFS for your next stop.": (
+        "Sonraki pit stopunuzu bu bilgisayarda yönetmek için sayfayı açmadan önce bu kutuyu işaretleyin. Bağlantıyı yalnızca mühendisinizle paylaşın. Bağlantıya sahip olan herkes sonraki pit stopunuz için LFS’ye talimat gönderebilir."
+    ),
     "One device at a time. Changes go directly to LFS.": "Aynı anda yalnızca bir cihaz. Değişiklikler doğrudan LFS’ye gönderilir.",
-    "Open pit controls": "Pit kontrollerini aç",
     "Copy pit control link": "Pit kontrol bağlantısını kopyala",
     "Check the full tank capacity before converting percentages to litres.": "Yüzdeleri litreye çevirmeden önce dolu depo kapasitesini kontrol edin.",
     "Full tank for {car}: {litres} L": "{car} için dolu depo: {litres} L",
     "Copy control link": "Kontrol bağlantısını kopyala",
-    "This creates a separate control link. Share it only with someone you trust. Untick to revoke it.": "Bu seçenek ayrı bir kontrol bağlantısı oluşturur. Yalnızca güvendiğiniz biriyle paylaşın. İptal etmek için işareti kaldırın.",
+    "Ticked when you open the page on this PC. To direct from another device, share the control link only with someone you trust. Untick to revoke both.": (
+        "Sayfayı bu bilgisayarda açtığınızda işaretlenir. Başka bir cihazdan reji yapmak için kontrol bağlantısını yalnızca güvendiğiniz biriyle paylaşın. İki erişimi de iptal etmek için işareti kaldırın."
+    ),
     "To control the camera, enable the Observer page with capture stopped.": "Kamerayı kontrol etmek için kayıt durdurulmuşken Gözlemci sayfasını etkinleştirin.",
-    "Open local controls to direct the camera on this PC. Guests need separate permission.": "Kamerayı bu bilgisayardan yönetmek için yerel kontrolleri açın. Konuklar için ayrı izin gerekir.",
+    "Ticked when you open the page on this PC. Guests need separate permission.": (
+        "Sayfayı bu bilgisayarda açtığınızda işaretlenir. Konuklar için ayrı izin gerekir."
+    ),
     "Cars": "Araçlar",
     "Object": "Nesne",
     "Yellow flag": "Sarı bayrak",
@@ -730,7 +751,6 @@ TR: dict[str, str] = {
     "Tap to locate · Hold to mark": "Bulmak için dokunun · İşaretlemek için basılı tutun",
     "Mark as {side}": "{side} olarak işaretle",
     "Clear {side}": "{side} işaretini kaldır",
-    "On-track battles": "Pistteki mücadeleler",
     "Improving laps": "İyileşen turlar",
     "Cumulative time at the latest split compared with the same point on the reference lap.": "Son ara zamandaki kümülatif sürenin, referans turdaki aynı noktayla karşılaştırması.",
     "vs pole": "pole turuna göre",

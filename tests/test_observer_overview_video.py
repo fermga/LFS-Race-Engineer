@@ -1,5 +1,8 @@
 """One opt-in player follows the spectator or engineer across views."""
 
+from html.parser import HTMLParser
+
+from lfs_telemetry.app.observer_broadcast import BROADCAST_PANEL
 from lfs_telemetry.app.observer_page import PAGE
 from tests.test_observer_remote_page import _guest
 from tests.test_observer_server import _run_page_script
@@ -11,18 +14,46 @@ def test_broadcast_is_not_a_navigation_tab_and_there_is_one_live_player():
     assert PAGE.count('id="view-broadcast"') == PAGE.count('id="bc-live"') == 1
 
 
-def test_spectator_graphics_keep_alerts_and_leave_standings_outside_the_video():
-    for layer in ("on-air", "event", "record", "battle", "pits"):
-        assert PAGE.count(f'id="bc-{layer}-toggle"') == 1
-    assert PAGE.count('id="bc-event-strap"') == 1
+class _Outline(HTMLParser):
+    """What is directly inside each element of the player, by id, and the words in it."""
+
+    def __init__(self, markup):
+        super().__init__()
+        self.inside, self.words, self._open = {}, {}, [""]
+        self.feed(markup)
+
+    def handle_starttag(self, tag, attrs):
+        name = dict(attrs).get("id") or tag
+        self.inside.setdefault(self._open[-1], []).append(name)
+        if tag != "input":  # it has no end tag
+            self._open.append(name)
+
+    def handle_startendtag(self, tag, attrs):
+        """The strokes of a drawing hold nothing."""
+
+    def handle_endtag(self, tag):
+        self._open.pop()
+
+    def handle_data(self, data):
+        if data.strip():
+            self.words.setdefault(self._open[-1], []).append(data.strip())
+
+
+def test_nothing_is_drawn_over_the_picture_of_lfs():
+    """Standings, events, camera and pedals have places of their own around the video."""
+    player = _Outline(BROADCAST_PANEL)
+    # The invitation to start is the only neighbour of the picture, and it goes with the video.
+    assert player.inside["bc-stage"] == ["bc-fit", "bc-intro"]
+    assert player.inside["bc-fit"] == ["bc-case", "bc-frame"]
+    assert player.inside["bc-frame"] == ["bc-live", "bc-delay"]
+    for place in ("bc-stage", "bc-fit", "bc-case", "bc-frame", "bc-live", "bc-delay"):
+        assert place not in player.words
+    assert not {"bc-case", "bc-live", "bc-delay"} & player.inside.keys()
+    for old in ("layers", "graphics", "on-air", "event", "record", "battle", "pits", "session"):
+        assert f"bc-{old}" not in PAGE
+    for old in ("pedals", "driver", "tower", "fastest", "fixed-label"):
+        assert f'id="bc-{old}' not in PAGE
     assert PAGE.count('id="bc-board"') == 1
-    assert "bc-session-" not in PAGE
-    assert "broadcastSession" not in PAGE
-    assert "bc-fixed-label" not in PAGE
-    for old in ("pedals", "driver", "tower", "fastest"):
-        assert f'id="bc-{old}-toggle"' not in PAGE
-    for old in ("pedals", "driver-strap", "driver-option", "tower", "fastest-strap"):
-        assert f'id="bc-{old}"' not in PAGE
     assert "X-LFS-Pedals" not in PAGE
     for control in ("throttle", "brake", "clutch"):
         assert PAGE.count(f'id="input-{control}"') == 1
@@ -142,7 +173,7 @@ assert.ok($("bc-start").disabled && !$("bc-stop").hidden);
 assert.equal($("bc-note").textContent,"bc_connecting");
 connected();
 assert.ok(v.active && classes.has("bc-mini") && !classes.has("bc-ready") && !mapHidden());
-assert.ok(!$("bc-graphics").hidden && $("bc-intro").hidden);
+assert.ok($("bc-intro").hidden);
 // The camera is no page of its own: with the grant, the Monitor offers its controls
 // from whichever timing page it was enlarged.
 for(const [view,granted] of [["overview",false],["map",false],["overview",true]]){
@@ -253,7 +284,7 @@ for(const view of ["driver","map","overview"]) {
   assert.ok(classes.has("bc-mini") && !classes.has("bc-ready"));
   assert.ok($("view-broadcast").hidden && !$("broadcast").hidden && $("bc-intro").hidden);
   assert.ok($("bc-enlarge").hidden && !$("bc-fullscreen").hidden);
-  assert.ok(v.active && $("bc-layers").hidden && $("bc-graphics").hidden);
+  assert.ok(v.active);
   assert.ok($("bc-cam").hidden && $("bc-transport").hidden && !classes.has("bc-controls"));
   assert.equal($("bc-mode").textContent,"bc_driver_view");
   assert.equal($("bc-label").textContent,"bc_driver_view");
@@ -265,7 +296,7 @@ for(const view of ["driver","map","overview"]) {
 assert.deepEqual([players,joins,received],[1,1,1]);
 last={live:false,session:{waiting_driver:true},rows:[]};
 broadcast.sample(last);broadcast.refresh();
-assert.ok(v.active && classes.has("bc-mini") && $("bc-graphics").hidden);
+assert.ok(v.active && classes.has("bc-mini"));
 assert.deepEqual([players,joins,received],[1,1,1]);
 """)
 
@@ -295,7 +326,7 @@ for (const view of ["map","overview","driver"]) {
 """)
 
 
-def test_local_engineer_can_start_in_driver_tab_without_buffering_or_spectator_layers():
+def test_local_engineer_can_start_in_driver_tab_without_buffering():
     _guest(r"""
 delete globalThis.LFS_REMOTE;
 workspace.dataset.view="driver";
@@ -316,7 +347,7 @@ await $("bc-start").handlers.click();
 assert.deepEqual(starts,[[false,false,true]]);
 workspace.dataset.view="overview";
 broadcast.viewChanged();
-assert.ok(v.active && $("bc-graphics").hidden && $("bc-layers").hidden);
+assert.ok(v.active);
 assert.equal($("bc-mode").textContent,"bc_driver_view");
 assert.equal(starts.length,1);
 """)
@@ -344,7 +375,7 @@ $("bc-join").onsubmit({preventDefault(){}});
 assert.equal($("bc-code").value,"");
 connected();
 setView("driver");
-assert.ok(v.active && classes.has("bc-mini") && $("bc-layers").hidden);
+assert.ok(v.active && classes.has("bc-mini"));
 assert.equal(joins,1);
 """)
 

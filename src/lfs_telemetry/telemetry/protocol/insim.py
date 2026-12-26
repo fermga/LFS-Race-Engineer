@@ -113,6 +113,7 @@ from .packets import (
     PITLANE_EXIT,
     PTYPE_AI,
     PTYPE_REMOTE,
+    REPLAY_SPEEDS,
     SPECTATOR_HUD_MODES,
     TINY_CLOSE,
     TINY_CLR,
@@ -198,6 +199,7 @@ _VERIFY_MPR = 3
 _VERIFY_MENU = 4
 _PLAYBACK_VERIFY_S = 0.5
 _PLAYBACK_TIMEOUT_S = 90.0  # a backward search may replay the whole race
+_SPEED_SETTLES_S = 0.25  # an IS_STA this close to /rt may predate it
 _PIT_VERIFY_S = 2.0
 _PIT_REPLY_S = 0.35
 _PIT_FENCE = 73
@@ -453,6 +455,7 @@ class RaceContext:
     # ...) and the camera selected in game (VIEW_*).
     state_flags: int | None = None
     in_game_cam: int | None = None
+    replay_speed: float = 1.0  # also from IS_STA; 1.0 outside a replay
     # Session facts from IS_RST. The client asks for one at connect (TINY_RST),
     # so they are known without waiting for the next race start.
     host_flags: int | None = None  # HOSTF_* race rules
@@ -801,6 +804,7 @@ class RaceContext:
         self.wind = packet.wind
         self.state_flags = packet.flags
         self.in_game_cam = packet.in_game_cam
+        self.replay_speed = packet.replay_speed
         self._reported_view_id = packet.view_plid if packet.num_players else None
         self._reported_players = packet.num_players
         self._state_at = time.monotonic()
@@ -1720,6 +1724,7 @@ class SpectatorReplay:
     length_ms: int
     paused: bool
     busy: bool
+    speed: float = 1.0
 
     def accepts(self, token: int, position_ms: int | None, paused: bool) -> bool:
         return (
@@ -1739,6 +1744,11 @@ _STATUS_PANELS = {
     NRM_NORMAL: struct.pack("<4B64s", 17, ISP_MST, 0, 0, b"/status none"),
     NRM_WHEEL_TEMPS: struct.pack("<4B64s", 17, ISP_MST, 0, 0, b"/status F9"),
     NRM_WHEEL_DAMAGE: struct.pack("<4B64s", 17, ISP_MST, 0, 0, b"/status F10"),
+}
+# /rt multiplies the clock of a replay, like F2 and F3 do inside LFS.
+_REPLAY_SPEED = {
+    speed: struct.pack("<4B64s", 17, ISP_MST, 0, 0, f"/rt {speed:g}".encode("ascii"))
+    for speed in REPLAY_SPEEDS
 }
 _SHOW_2D = struct.pack("<4BHBB", 2, ISP_SFP, 0, 0, ISS_SHOW_2D, 1, 0)
 _HIDE_2D = struct.pack("<4BHBB", 2, ISP_SFP, 0, 0, ISS_SHOW_2D, 0, 0)
@@ -1888,6 +1898,8 @@ class InSimClient:
         # IS_RIP confirms that a requested camera cut may follow this seek.
         self.confirmed_seek_ms: int | None = None
         self._playback_ids = itertools.cycle(range(_VERIFY_MENU + 1, 256))
+        self._slowed: float | None = None  # a speed other than 1 set from here
+        self._speed_at = 0.0
         self._skin_token = 0
         self._skin_status = ""
         self._skin_sent_at = 0.0
@@ -1946,6 +1958,8 @@ class InSimClient:
         self._replay_token = 0
         self._playback = None
         self.confirmed_seek_ms = None
+        self._slowed = None
+        self._speed_at = 0.0
         self._skin_status = ""
         self._skin_reload = None
         self._skin_rip = None
@@ -1995,8 +2009,55 @@ class InSimClient:
         if not busy and (now - self._replay_at > 1.5 or bool(flags & ISS_PAUSED) != replay.paused):
             return None
         return SpectatorReplay(
-            self._replay_token, replay.position_ms, replay.length_ms, replay.paused, busy
+            self._replay_token,
+            replay.position_ms,
+            replay.length_ms,
+            replay.paused,
+            busy,
+            self.context.replay_speed,
         )
+
+    def set_replay_speed(self, token: int, speed: float) -> bool:
+        """Send one fixed command. IS_STA reports the speed that LFS is using."""
+        now, writer = time.monotonic(), self._writer
+        controls = self.replay_controls(now)
+        if (
+            writer is None
+            or controls is None
+            or controls.busy
+            or type(token) is not int
+            or controls.token != token
+            or speed not in _REPLAY_SPEED
+        ):
+            return False
+        writer.write(_REPLAY_SPEED[speed])
+        writer.write(build_tiny_packet(TINY_SST, req_i=_REQ_I))
+        self._slowed = None if speed == 1.0 else speed
+        self._speed_at = now
+        return True
+
+    def release_replay_speed(self) -> None:
+        """Do not leave the game in slow motion once nobody here controls it.
+
+        A speed chosen inside LFS in the meantime belongs to the user.
+        """
+        slowed, self._slowed = self._slowed, None
+        writer, reported_at = self._writer, self.context._state_at
+        if (
+            slowed is None
+            or writer is None
+            or self.replay_ms is None
+            or not _local_peer(writer)
+            or (
+                self.context.replay_speed != slowed
+                and reported_at is not None
+                and reported_at > self._speed_at + _SPEED_SETTLES_S
+            )
+        ):
+            return
+        writer.write(_REPLAY_SPEED[1.0])
+        writer.write(build_tiny_packet(TINY_SST, req_i=_REQ_I))
+        self._speed_at = time.monotonic()
 
     def request_replay(
         self,
@@ -2276,6 +2337,12 @@ class InSimClient:
         self._spectator_mode = mode
         self._spectator_poll_at = now + (0.5 if self.replay_ms is not None else 2.0)
         writer.write(build_tiny_packet(TINY_RIP, req_i=_REQ_I))
+        # The answer sent along with /rt can still describe the frame before it.
+        reported_at = self.context._state_at
+        if self._speed_at and (
+            reported_at is None or reported_at <= self._speed_at + _SPEED_SETTLES_S
+        ):
+            writer.write(build_tiny_packet(TINY_SST, req_i=_REQ_I))
         if mode & ISS_PAUSED and mode & ISS_GAME:
             writer.write(build_tiny_packet(TINY_MCI, req_i=_REQ_I))
 

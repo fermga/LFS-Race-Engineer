@@ -48,7 +48,7 @@ from typing import Any
 from ..app_paths import data_dir
 from ..appearance import CUSTOM_SKIN, SKINS, Skin
 from ..telemetry.observer_feed import observer_state
-from ..telemetry.protocol.packets import SPECTATOR_HUD_MODES, SPECTATOR_VIEWS
+from ..telemetry.protocol.packets import REPLAY_SPEEDS, SPECTATOR_HUD_MODES, SPECTATOR_VIEWS
 from .observer_appearance import custom_appearance, custom_style
 from .observer_page import PAGE
 from .observer_pit_access import LOCAL_OPERATOR, PIT_BODY_LIMIT, PitAccess
@@ -312,6 +312,9 @@ def _command(cmd: dict[str, Any]) -> dict[str, Any] | None:
         ):
             return None
         return cmd
+    if set(cmd) == {"token", "speed"}:
+        speed = cmd["speed"]
+        return cmd if type(speed) in (int, float) and speed in REPLAY_SPEEDS else None
     if type(cmd.get("plid")) is not int or not 0 < cmd["plid"] < 255:
         return None
     if (
@@ -324,12 +327,17 @@ def _command(cmd: dict[str, Any]) -> dict[str, Any] | None:
     return cmd
 
 
+def _plays(cmd: dict[str, Any]) -> bool:
+    """Transport of a multiplayer replay, as opposed to a camera or panel choice."""
+    return "position_ms" in cmd or "speed" in cmd
+
+
 def _can_play(replay: dict[str, Any] | None, cmd: dict[str, Any]) -> bool:
     """A paused MPR has its own token, even with no selectable camera."""
     if not replay or replay.get("busy") is not False:
         return False
     length = replay.get("length_ms")
-    position = cmd["position_ms"]
+    position = cmd.get("position_ms")
     token = replay.get("token")
     return (
         type(token) is int
@@ -357,7 +365,7 @@ class _CameraAccess:
 
     def discard(self, *, camera_only: bool = False) -> None:
         """Cancel the queued request and any POST still reading its body."""
-        if not camera_only or (self.pending and "position_ms" not in self.pending[1]):
+        if not camera_only or (self.pending and not _plays(self.pending[1])):
             self.pending = None
         self.revision += 1
         if not camera_only:
@@ -396,7 +404,7 @@ class _CameraAccess:
     ) -> bool:
         if time.monotonic() >= self.expires:
             return False
-        if "position_ms" in cmd:
+        if _plays(cmd):
             return _can_play(self.replay, cmd) and (
                 (current is None and replay is None) or _can_play(replay, cmd)
             )
@@ -421,7 +429,7 @@ class _CameraAccess:
 
     def queue(self, cmd: dict[str, Any], revision: int, expires: float) -> bool:
         """Check the revision captured before reading the HTTP body."""
-        expected = self.replay_revision if "position_ms" in cmd else self.revision
+        expected = self.replay_revision if _plays(cmd) else self.revision
         if expected != revision or time.monotonic() >= expires or not self.accepts(cmd):
             return False
         self.pending = expires, cmd
@@ -957,7 +965,7 @@ class ObserverServer:
                     if owner._camera is not camera:
                         status = HTTPStatus.FORBIDDEN
                     elif not camera.queue(
-                        cmd, replay_revision if "position_ms" in cmd else revision, expires
+                        cmd, replay_revision if _plays(cmd) else revision, expires
                     ):
                         status = HTTPStatus.CONFLICT
                     else:

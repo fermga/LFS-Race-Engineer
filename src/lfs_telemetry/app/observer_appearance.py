@@ -169,8 +169,7 @@ OBSERVER_STYLE = (
   :root[data-mode="light"] .wheels .down { color:#1b5b95; }
   :root[data-mode="light"] #driver-menu b { background:#15202e; border-radius:4px; }
   :root[data-mode="light"] .legend { background:#121c28; color:#d5e0ed; }
-  /* The same LFS hues on light surfaces, without badges behind driver names.
-     The on-air label is always over video and keeps the original LFS palette. */
+  /* The same LFS hues on light surfaces, without badges behind driver names. */
   .lfs-ink.c0 { --day-ink:#111318; }
   .lfs-ink.c1 { --day-ink:#a31b2c; }
   .lfs-ink.c2 { --day-ink:#006135; }
@@ -179,7 +178,7 @@ OBSERVER_STYLE = (
   .lfs-ink.c5 { --day-ink:#901c8e; }
   .lfs-ink.c6 { --day-ink:#005e6f; }
   .lfs-ink.c7 { --day-ink:#4e5867; }
-  :root[data-mode="light"] .lfs-ink:not(#bc-on-air *,#bc-graphics *) {
+  :root[data-mode="light"] .lfs-ink {
     color:var(--day-ink); text-shadow:none;
   }
 """
