@@ -428,7 +428,7 @@ def test_the_style_sheet_gives_the_dock_buttons_light_icons(qapp):
 def test_the_icons_live_in_the_user_cache_and_are_written_once():
     files = theme.dock_icon_files()
 
-    assert sorted(files) == ["close", "float"]
+    assert sorted(files) == ["close", "down", "float", "up"]
     for path in files.values():
         assert path.parent == user_dirs.cache_dir() / "theme"
     stamps = {name: path.stat().st_mtime_ns for name, path in files.items()}
@@ -450,6 +450,7 @@ def test_without_a_writable_cache_the_style_keeps_its_own_icons(monkeypatch):
     monkeypatch.setattr(Path, "write_bytes", refuse)
 
     assert theme.dock_icon_files() == {}
+    assert theme.dark_list_arrow() == ""
     sheet = theme.style_sheet()
     assert "titlebar-close-icon" not in sheet and "titlebar-normal-icon" not in sheet
     assert "QDockWidget::title" in sheet, "the rest of the theme is there"

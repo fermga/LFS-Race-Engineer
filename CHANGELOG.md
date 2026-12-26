@@ -25,7 +25,9 @@ versioning; dates are UTC.
   already in it.
 - `lfs-telemetry capture` accepts `--lap-folders` to arrange lap files as Studio
   does.
-- The title of the floating lap list is readable again in dark skins.
+- Empty check boxes stand out in every dark skin, number fields show their two
+  arrows in all skins and drop-down lists have a clean one. The title of the
+  floating lap list is readable again in dark skins.
 - The **Engineer** view of Observer now speaks the language of the overlay.
   Its car has the four tyres that empty as they lose grip and light up with
   the same signs, and two lamps beside the speed show the blue and yellow

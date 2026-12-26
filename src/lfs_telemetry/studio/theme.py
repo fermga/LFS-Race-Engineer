@@ -354,7 +354,7 @@ def _apply_skin(skin: Skin) -> None:
         from .studio_styles import application_palette, studio_sheet
 
         app.setPalette(application_palette(skin))
-        app.setStyleSheet(studio_sheet(skin, _studio_icons(user_dirs.data_dir(), skin.light)))
+        app.setStyleSheet(studio_sheet(skin, *_studio_icons(user_dirs.data_dir(), skin.light)))
     for widget, template in list(_local_styles.items()):
         if isValid(widget):
             widget.setStyleSheet(_resolve(template))
@@ -437,22 +437,23 @@ def apply_dark_palette(app: QApplication) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Dock title-bar buttons
+# Dock title-bar buttons and the arrows of fields
 # ---------------------------------------------------------------------------
 #
 # The close and float glyphs Qt draws on a dock title bar are dark grey:
 # on this theme they cannot be seen (which is why they used to be blanked
 # out altogether, leaving two invisible buttons). A style sheet takes an
 # icon only from a file, so light glyphs are drawn once into the user's
-# cache folder and the style sheet points at them.
+# cache folder and the style sheet points at them. A number or a list whose
+# border comes from a style sheet needs its arrows from a file too.
 
 # Drawn at twice the 16 px they are shown at, for high-DPI screens.
 _DOCK_ICON_PX = 32
-DOCK_ICON_NAMES: tuple[str, ...] = ("close", "float")
+DOCK_ICON_NAMES: tuple[str, ...] = ("close", "float", "up", "down")
 
 
 def _draw_dock_icon(name: str, light: bool = False) -> QImage:
-    """The ``close`` cross or the ``float`` pair of windows, in the text colour."""
+    """The ``close`` cross, the ``float`` pair of windows or an arrow, in the text colour."""
     image = QImage(_DOCK_ICON_PX, _DOCK_ICON_PX, QImage.Format.Format_ARGB32_Premultiplied)
     image.fill(Qt.GlobalColor.transparent)
     painter = QPainter(image)
@@ -465,6 +466,9 @@ def _draw_dock_icon(name: str, light: bool = False) -> QImage:
     if name == "close":
         painter.drawLine(QPointF(9.0, 9.0), QPointF(23.0, 23.0))
         painter.drawLine(QPointF(23.0, 9.0), QPointF(9.0, 23.0))
+    elif name in ("up", "down"):
+        ends, tip = (20.0, 12.0) if name == "up" else (12.0, 20.0)
+        painter.drawPolyline([QPointF(8.0, ends), QPointF(16.0, tip), QPointF(24.0, ends)])
     else:
         # A window in front of another one: "take this panel out".
         painter.drawRect(QRectF(13.0, 7.0, 12.0, 12.0))
@@ -484,7 +488,7 @@ def _png_bytes(image: QImage) -> bytes:
 
 
 def dock_icon_files(light: bool = False) -> dict[str, Path]:
-    """Write the dock title-bar icons and return ``{name: file}``.
+    """Write the icons of :data:`DOCK_ICON_NAMES` and return ``{name: file}``.
 
     The files live in ``<cache>/theme`` and are rewritten only when their
     content changes. Needs a ``QGuiApplication``. Returns an empty dict
@@ -502,7 +506,7 @@ def dock_icon_files(light: bool = False) -> dict[str, Path]:
                 path.write_bytes(data)
             files[name] = path
     except OSError:
-        LOG.warning("the dock title-bar icons could not be written", exc_info=True)
+        LOG.warning("the icons of the theme could not be written", exc_info=True)
         return {}
     return files
 
@@ -516,9 +520,9 @@ def _qss_url(path: Path) -> str | None:
 
 
 @lru_cache(maxsize=2)
-def _studio_icons(profile: Path, light: bool) -> str:
+def _studio_icons(profile: Path, light: bool) -> tuple[str, str]:
     """Keep the two icon sets separate for each active Studio profile."""
-    return _icons_qss(light)
+    return _icons_qss(light), _arrows_qss(light)
 
 
 def _icons_qss(light: bool = False) -> str:
@@ -528,6 +532,21 @@ def _icons_qss(light: bool = False) -> str:
     if not close or not floating:
         return ""
     return _DOCK_ICON_RULES.format(close=close, floating=floating)
+
+
+def _arrows_qss(light: bool) -> str:
+    files = dock_icon_files(light)
+    up, down = (_qss_url(files[name]) if name in files else None for name in ("up", "down"))
+    if not up or not down:
+        return ""
+    return _ARROW_RULES.replace("{up}", up).replace("{down}", down)
+
+
+def dark_list_arrow() -> str:
+    """The rule that keeps the arrow of a ``QComboBox`` in sight if it is dark in every skin."""
+    down = dock_icon_files().get("down")
+    url = _qss_url(down) if down else None
+    return f"QComboBox::down-arrow {{ image: {url}; }}" if url else ""
 
 
 def style_sheet() -> str:
@@ -543,6 +562,20 @@ def style_sheet() -> str:
 # files or drops the lines.
 _DOCK_ICON_RULES = """    titlebar-close-icon: {close};
     titlebar-normal-icon: {floating};
+"""
+
+_ARROW_RULES = """
+QAbstractSpinBox::up-button, QAbstractSpinBox::down-button, QComboBox::drop-down {
+    subcontrol-origin: border; width: 18px; border: 0; background: transparent;
+}
+QAbstractSpinBox::up-button { subcontrol-position: top right; }
+QAbstractSpinBox::down-button { subcontrol-position: bottom right; }
+QComboBox::drop-down { subcontrol-position: center right; }
+QAbstractSpinBox::up-arrow, QAbstractSpinBox::down-arrow, QComboBox::down-arrow {
+    width: 10px; height: 10px;
+}
+QAbstractSpinBox::up-arrow { image: {up}; }
+QAbstractSpinBox::down-arrow, QComboBox::down-arrow { image: {down}; }
 """
 
 _QSS = (
@@ -686,6 +719,7 @@ __all__ = [
     "colour_ramp",
     "configure_pyqtgraph",
     "current_skin",
+    "dark_list_arrow",
     "dock_icon_files",
     "install_studio_skin",
     "map_trace_color",

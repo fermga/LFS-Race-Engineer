@@ -15,14 +15,23 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
+from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QImage
+from PySide6.QtWidgets import QCheckBox, QComboBox, QSpinBox, QTreeWidget, QTreeWidgetItem, QWidget
 
-from lfs_telemetry.appearance import CUSTOM_SKIN, custom_skin, custom_values, dump_custom
+from lfs_telemetry.appearance import (
+    CUSTOM_SKIN,
+    contrast,
+    custom_skin,
+    custom_values,
+    dump_custom,
+)
 from lfs_telemetry.lfs_paths import settings
 from lfs_telemetry.studio import theme
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.skins import CLASSIC, DEFAULT_SKIN, SKIN_NAMES, SKINS
+from lfs_telemetry.studio.widgets.camera_panel import StudioCamera
 from lfs_telemetry.studio.widgets.track_map_dock import TrackMapDock
 from tests.studio._dock_fixtures import StubLoader, deliver, make_lap, make_track
 from tests.studio._workbook_fixtures import dispose
@@ -68,6 +77,63 @@ def test_the_text_colour_of_active_buttons_is_only_used_on_their_background():
             if isinstance(node, ast.Constant) and isinstance(node.value, str):
                 for rule in re.split("[{}]", node.value):
                     assert "@hit" not in rule or "@active" in rule, f"{path.name}: {rule.strip()}"
+
+
+def _stands_out(widget: QWidget, area: QRect, ground: str) -> bool:
+    """Whether something in ``area`` of ``widget`` can be told from ``ground``."""
+    picture = widget.grab(area).toImage()
+    return any(
+        contrast(picture.pixelColor(x, y).name(), ground) >= 3
+        for x in range(picture.width())
+        for y in range(picture.height())
+    )
+
+
+def test_an_empty_check_box_can_be_seen_in_every_skin():
+    """Qt outlines it in a darker tone of the window, which a dark skin hides."""
+    create_app([])
+    box = QCheckBox()
+    tree = QTreeWidget()
+    tree.setHeaderHidden(True)
+    row = QTreeWidgetItem([""])
+    row.setCheckState(0, Qt.CheckState.Unchecked)
+    tree.addTopLevelItem(row)
+
+    for (key, light), skin in SKINS.items():
+        theme.set_skin(key, light)
+        assert _stands_out(box, box.rect(), skin.bg), (key, light)
+        assert _stands_out(tree.viewport(), tree.visualItemRect(row), skin.panel), (key, light)
+    dispose(box)
+    dispose(tree)
+
+
+def test_numbers_and_lists_show_their_arrows_in_every_skin():
+    """A style sheet that gives a field its border takes away the arrows of Qt."""
+    create_app([])
+    number, choice = QSpinBox(), QComboBox()
+    camera = StudioCamera()
+    drivers = camera.findChild(QComboBox)
+
+    def inside(field: QWidget, top: float, bottom: float) -> QRect:
+        """The part of ``field`` for an arrow, without its border."""
+        height = field.height()
+        return QRect(
+            field.width() - 17, int(height * top) + 3, 14, int(height * (bottom - top)) - 6
+        )
+
+    camera.resize(320, 240)
+    camera.grab()  # lays its fields out
+    for field in (number, choice):
+        field.resize(120, 30)
+
+    for (key, light), skin in SKINS.items():
+        theme.set_skin(key, light)
+        assert _stands_out(number, inside(number, 0, 0.5), skin.panel), (key, light)
+        assert _stands_out(number, inside(number, 0.5, 1), skin.panel), (key, light)
+        assert _stands_out(choice, inside(choice, 0, 1), skin.panel), (key, light)
+        assert _stands_out(drivers, inside(drivers, 0, 1), "#10161e"), (key, light)
+    for widget in (number, choice, camera):
+        dispose(widget)
 
 
 def test_unknown_skin_falls_back_without_resetting_light_mode(monkeypatch):
