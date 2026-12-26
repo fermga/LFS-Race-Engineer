@@ -343,9 +343,13 @@ class CaptureSettingsDialog(QDialog):
         self._share_notice.setWordWrap(True)
         self._share_notice.setTextFormat(Qt.TextFormat.PlainText)
         share = QGroupBox(tr("Share with other programs"), self)
-        share_form = QFormLayout(share)
+        # The text goes above the form, not in it: when a row appears, QFormLayout
+        # can give a wrapped text the height of another width and cut its last line.
+        share_rows = QVBoxLayout(share)
+        share_rows.addWidget(share_info)
+        share_form = QFormLayout()
+        share_rows.addLayout(share_form)
         share_form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
-        share_form.addRow(share_info)
         share_form.addRow("", self._share_crew_chief)
         share_form.addRow(self._crew_chief_row)
         share_form.addRow("", self._share_simhub)
