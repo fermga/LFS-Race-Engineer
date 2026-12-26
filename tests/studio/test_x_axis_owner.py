@@ -114,7 +114,7 @@ def window_with(qapp, tmp_path: Path, monkeypatch):
     yield build
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Discard)
     for win in built:
-        win.close()
+        dispose(win)
 
 
 @pytest.mark.parametrize("saved", ["time", "distance", None])

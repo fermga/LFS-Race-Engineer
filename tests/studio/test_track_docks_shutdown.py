@@ -85,6 +85,7 @@ def test_closing_the_window_stops_the_replay_and_the_background_work(
     assert map_dock._jobs.pending == 0 and elevation_dock._jobs.pending == 0
     # It is the window that did it: the docks themselves were never told.
     assert child_close_events == []
+    dispose(win)
 
 
 def test_a_refused_close_shuts_nothing_down(qapp, tmp_path, monkeypatch):
@@ -104,7 +105,7 @@ def test_a_refused_close_shuts_nothing_down(qapp, tmp_path, monkeypatch):
         monkeypatch.setattr(
             QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Discard
         )
-        win.close()
+        dispose(win)
 
 
 def test_map_shutdown_is_final_and_can_be_repeated(qapp, track):

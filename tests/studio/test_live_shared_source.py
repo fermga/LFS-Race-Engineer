@@ -55,7 +55,7 @@ def window(qapp, tmp_path: Path):
     try:
         yield win
     finally:
-        win.close()
+        dispose(win)
 
 
 def _publish(path: Path, n: int) -> dict:

@@ -178,14 +178,20 @@ def _no_crew_chief_here(monkeypatch: pytest.MonkeyPatch):
 
 
 @pytest.fixture(autouse=True)
-def _garbage_collected_in_this_thread():
-    """Collect garbage after each test once Studio's application exists.
+def _work_of_the_event_loop():
+    """Do after each test what Studio leaves for its event loop, which a test
+    run does not have.
 
-    From then on the automatic collector is off and Studio collects from a
-    timer of the GUI thread (``studio.app.GuiThreadCollector``, which says
-    why). A test run has no event loop to fire that timer.
+    A widget that is deleted "later" would stay until the process ends, and a
+    change of skin restyles every widget there is: many minutes in a complete
+    run. Garbage is collected here too because, once Studio's application
+    exists, the automatic collector is off and Studio collects from a timer of
+    the GUI thread (``studio.app.GuiThreadCollector``, which says why).
     """
     yield
     studio_app = sys.modules.get("lfs_telemetry.studio.app")
     if studio_app is not None:
+        from PySide6.QtCore import QCoreApplication, QEvent
+
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
         studio_app.collect_due_garbage()

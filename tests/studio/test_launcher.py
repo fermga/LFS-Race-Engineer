@@ -16,6 +16,7 @@ from lfs_telemetry.studio.__main__ import resolve_workspace
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.main_window import MainWindow
 from lfs_telemetry.telemetry.replay import SCHEMA_HEADER
+from tests.studio._workbook_fixtures import dispose
 
 _CAPTURE = (
     f"{SCHEMA_HEADER}\n"
@@ -230,7 +231,7 @@ def test_changing_workspace_is_remembered(qapp, tmp_path: Path):
         win.set_workspace(second)
         assert lfs_paths.settings().value(lfs_paths.KEY_LAST_WORKSPACE, "", type=str) == str(second)
     finally:
-        win.close()
+        dispose(win)
 
 
 def test_open_capture_selects_the_row(qapp, tmp_path: Path):
@@ -246,7 +247,7 @@ def test_open_capture_selects_the_row(qapp, tmp_path: Path):
         assert win._captures.selected_paths() == [two]
         assert win.open_capture(ws / "missing.csv") is False
     finally:
-        win.close()
+        dispose(win)
 
 
 def test_installer_and_application_agree_on_the_mutex_name():

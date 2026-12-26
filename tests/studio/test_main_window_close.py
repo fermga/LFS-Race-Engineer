@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QMessageBox
 
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.main_window import MainWindow
+from tests.studio._workbook_fixtures import dispose
 
 
 @pytest.fixture(scope="module")
@@ -30,7 +31,7 @@ def window(qapp, tmp_path: Path, monkeypatch):
     yield win
     # Make sure the window really goes away whatever the test left behind.
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Discard)
-    win.close()
+    dispose(win)
 
 
 def _answer(monkeypatch, button):
@@ -86,4 +87,4 @@ def test_window_opens_with_a_foreign_csv_in_the_workspace(qapp, tmp_path: Path):
     try:
         assert win.centralWidget() is not None
     finally:
-        win.close()
+        dispose(win)
