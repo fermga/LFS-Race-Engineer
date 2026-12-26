@@ -41,6 +41,8 @@ from tests._wire import TINY, read_cstruct
 from tests.studio._live_fixtures import VIEW_PLID, dispose, real_snapshot
 from tests.test_insim_client import IS_ISI
 from tests.test_observer_camera_access import _request
+from tests.test_observer_camera_view import _CAMERA_DOM
+from tests.test_observer_server import _run_page_script
 
 
 @pytest.fixture(scope="module")
@@ -623,6 +625,41 @@ def test_revoking_the_camera_link_drops_only_browser_panel_choices(replay_tab):
     feed.request_hud.assert_called_with(12, "tyres")
     tab._control.click()
     feed.clear_hud_choice.assert_called_once()
+
+
+def test_the_menu_of_each_driver_finds_them_among_the_cars_of_the_camera(replay_tab):
+    """The page gets the timing and the camera controls apart, and matches both."""
+    tab, _feed, snap = replay_tab
+    snap.update(
+        spectator_paused=False,
+        camera_allowed=True,
+        camera_token=12,
+        camera_target=VIEW_PLID,
+        camera_view=VIEW_CAM,
+    )
+    snap["camera_replay"]["paused"] = False
+    for number, row in enumerate(snap["standings"]):
+        row["entry_id"] = 900 + number  # as in any session of LFS
+    snap["standings"][1]["handover"] = {"count": 1, "previous": "Somebody", "lap": 1}
+    tab._publish(snap)
+    tab._control.click()
+    tab._publish(snap)
+    timing = fetch(tab, "/state.json")
+    camera = json.loads(_request(tab._server, tab._control_key)[1])
+    _run_page_script(
+        _CAMERA_DOM
+        + f"const timing = {json.dumps(timing)}, camera = {json.dumps(camera)};"
+        + r"""
+controls.render(camera,false);
+assert.ok(timing.rows.length > 3 && timing.rows.every(row => row.entry_id));
+assert.deepEqual(timing.rows.map(controls.shot),
+  timing.rows.map(row => row.plid === camera.director.target ? "on" : "cut"));
+// Whoever drove that car before, or has its number later, is not that driver.
+const relay = timing.rows.find(row => row.handover);
+assert.equal(controls.shot({...relay,handover:undefined}),"");
+assert.equal(controls.shot({...timing.rows[0],entry_id:950}),"");
+"""
+    )
 
 
 def test_requested_camera_cut_waits_for_insim_confirmation(replay_tab):
