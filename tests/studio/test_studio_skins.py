@@ -79,6 +79,31 @@ def test_the_text_colour_of_active_buttons_is_only_used_on_their_background():
                     assert "@hit" not in rule or "@active" in rule, f"{path.name}: {rule.strip()}"
 
 
+def _in_a_fresh_process(check: str, *arguments: str) -> None:
+    """Run ``check`` of this module with a QApplication of its own.
+
+    A change of skin restyles every window the tests before it left alive:
+    for the whole catalogue, many minutes at the end of a complete run.
+    """
+    root = Path(__file__).resolve().parents[2]
+    env = os.environ.copy()
+    env["QT_QPA_PLATFORM"] = "offscreen"
+    env["PYTHONPATH"] = os.pathsep.join([str(root / "src"), env.get("PYTHONPATH", "")]).rstrip(
+        os.pathsep
+    )
+    done = subprocess.run(
+        [sys.executable, "-m", "tests.studio.test_studio_skins", check, *arguments],
+        cwd=root,
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=60,
+    )
+    assert done.returncode == 0, done.stderr
+
+
 def _stands_out(widget: QWidget, area: QRect, ground: str) -> bool:
     """Whether something in ``area`` of ``widget`` can be told from ``ground``."""
     picture = widget.grab(area).toImage()
@@ -91,6 +116,10 @@ def _stands_out(widget: QWidget, area: QRect, ground: str) -> bool:
 
 def test_an_empty_check_box_can_be_seen_in_every_skin():
     """Qt outlines it in a darker tone of the window, which a dark skin hides."""
+    _in_a_fresh_process("_look_at_empty_boxes")
+
+
+def _look_at_empty_boxes() -> None:
     create_app([])
     box = QCheckBox()
     tree = QTreeWidget()
@@ -109,6 +138,10 @@ def test_an_empty_check_box_can_be_seen_in_every_skin():
 
 def test_numbers_and_lists_show_their_arrows_in_every_skin():
     """A style sheet that gives a field its border takes away the arrows of Qt."""
+    _in_a_fresh_process("_look_at_arrows")
+
+
+def _look_at_arrows() -> None:
     create_app([])
     number, choice = QSpinBox(), QComboBox()
     camera = StudioCamera()
@@ -169,26 +202,12 @@ def test_saved_custom_skin_is_restored_and_an_unreadable_one_keeps_the_mode(monk
 
 
 def test_changing_skin_does_not_tint_or_zoom_the_track_map(tmp_path):
-    # A global palette switch would repaint every window retained by the test
-    # runner 24 times. Use a fresh offscreen QApplication with only the map.
-    root = Path(__file__).resolve().parents[2]
-    env = os.environ.copy()
-    env["QT_QPA_PLATFORM"] = "offscreen"
-    env["PYTHONPATH"] = os.pathsep.join([str(root / "src"), env.get("PYTHONPATH", "")]).rstrip(
-        os.pathsep
-    )
-    subprocess.run(
-        [sys.executable, "-m", "tests.studio.test_studio_skins", str(tmp_path)],
-        cwd=root,
-        env=env,
-        check=True,
-        timeout=60,
-    )
+    _in_a_fresh_process("_compare_maps", str(tmp_path))
 
 
-def _compare_maps(tmp_path: Path) -> None:
-    app = create_app([sys.argv[0]])
-    track = make_track(tmp_path, "RO1")
+def _compare_maps(folder: str) -> None:
+    app = create_app([])
+    track = make_track(Path(folder), "RO1")
     laps = [make_lap(track), make_lap(track, "lap02.csv", speed_ms=35)]
     bus, loader = SignalBus(), StubLoader()
     dock = TrackMapDock(loader, bus)
@@ -215,4 +234,4 @@ def _compare_maps(tmp_path: Path) -> None:
 
 
 if __name__ == "__main__":
-    _compare_maps(Path(sys.argv[1]))
+    globals()[sys.argv[1]](*sys.argv[2:])
