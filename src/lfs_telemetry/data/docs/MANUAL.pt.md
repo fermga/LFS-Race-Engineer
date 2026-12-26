@@ -2569,12 +2569,6 @@ para a ocultar ou **Live for Speed** para repor o logótipo original.
 No Windows, o Studio reproduz um som breve ao iniciar. Para o desativar,
 desmarque **Personalização → Som de arranque**.
 
-No Windows, ative **Personalização → Som dos botões** para ouvir um clique
-ao premir um botão ou escolher uma opção de menu no Studio. O Observador
-tem um controlo **Som dos botões** independente no cabeçalho, junto a
-**Ecrã inteiro**. Ambas as opções vêm desativadas. Cada navegador guarda
-a sua escolha.
-
 ### 14.4. Configurar LFS…
 
 Clique em **Configurar LFS…** junto a **Personalização** para verificar a

@@ -28,10 +28,8 @@ a tab of its own.
 
 from __future__ import annotations
 
-import base64
 import json
 
-from ..app_paths import data_dir
 from ..appearance import SKINS
 from ..telemetry.map_markers import MAP_ARROW_HEX, MAP_PODIUM_HEX
 from ..telemetry.map_style import MAP_STYLE
@@ -43,15 +41,6 @@ from .observer_pits import PITS_JS, PITS_PANEL, PITS_STYLE
 from .observer_radar import RADAR_JS, RADAR_PANEL, RADAR_STYLE
 from .observer_video import VIDEO_JS
 from .observer_wheels import WHEELS_JS, WHEELS_STYLE
-
-
-def _click_sample() -> str:
-    """Keep local and remote controls self-contained, including the optional sound."""
-    try:
-        sample = (data_dir() / "branding" / "click.wav").read_bytes()
-    except OSError:
-        return ""
-    return base64.b64encode(sample).decode("ascii")
 
 
 def _per_slot(template: str) -> str:
@@ -154,12 +143,11 @@ PAGE = (
   #views button[aria-pressed=true] { color: var(--accent); background: #6dceff0d;
     box-shadow: inset 0 -3px var(--accent); }
   #views svg { width: 19px; height: 19px; }
-  #observer-screen, #observer-clicks { cursor: pointer; width: var(--control); height: var(--control);
+  #observer-screen { cursor: pointer; width: var(--control); height: var(--control);
     display: grid; place-items: center; color: var(--text); background: transparent;
     border-radius: 7px; border: 1px solid var(--outline); }
-  :is(#observer-screen,#observer-clicks):is(:hover,[aria-pressed=true]) {
+  #observer-screen:is(:hover,[aria-pressed=true]) {
     color: var(--accent); border-color: var(--accent); background: var(--active); }
-  #observer-clicks[aria-pressed=false] .waves, #observer-clicks[aria-pressed=true] .muted { display:none; }
   #observer-screen[aria-pressed=true] .expand, #observer-screen[aria-pressed=false] .shrink { display:none; }
   #screen-error { position: absolute; top: 100%; right: 8px; max-width: calc(100% - 16px);
     padding: 10px 14px; color: var(--text); background: var(--raised); border-radius: 7px;
@@ -972,13 +960,6 @@ __BROADCAST_LAUNCHER__
     <span id="remote-label"></span>
   </button>
   <span id="remote-error" role="alert" hidden></span>
-  <button type="button" id="observer-clicks" aria-pressed="false" hidden>
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M3 4l5 16 3-6 6-3zM11 14l6 6"/>
-      <path class="waves" d="M13 6a5 5 0 0 1 5 5M13 2a9 9 0 0 1 9 9"/>
-      <path class="muted" d="M16 3l5 5m0-5-5 5"/>
-    </svg>
-  </button>
   <button type="button" id="observer-screen" aria-pressed="false" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path class="expand" d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/>
@@ -3518,50 +3499,6 @@ function setupTimingColumns() {
   button.addEventListener("click", () => { all = !all; sync(); });
   sync();
 }
-// Local feedback only. Decode once on a user gesture and play directly to
-// this browser's speakers, independently of the broadcast media tracks.
-function setupButtonClicks() {
-  const Context = window.AudioContext || window.webkitAudioContext;
-  const toggle = $("observer-clicks"), sample = "__CLICK_SAMPLE__";
-  if (!Context || !sample || !toggle) return;
-  const key = "lfs-re.observer.clicks";
-  let enabled = false, audio, clip, sequence = 0;
-  try { enabled = localStorage.getItem(key) === "1"; } catch {}
-  toggle.title = say("observer_clicks");
-  toggle.setAttribute("aria-label", toggle.title);
-  pressed(toggle,enabled);
-  toggle.hidden = false;
-  // Capture before the action can disable or remove its own button. A
-  // single trusted click covers mouse, touch and keyboard activation.
-  document.addEventListener("click", async event => {
-    if (!event.isTrusted || event.button !== 0) return;
-    const button = event.target.closest?.("button:enabled");
-    if (!button || button.getAttribute("aria-disabled") === "true") return;
-    const request = ++sequence;
-    if (button === toggle) {
-      enabled = !enabled;
-      pressed(toggle,enabled);
-      try { localStorage.setItem(key, enabled ? "1" : "0"); } catch {}
-      if (!enabled && audio) {
-        const previous = audio;
-        audio = null;
-        try { await previous.close(); } catch {}
-        return;
-      }
-    }
-    if (!enabled) return;
-    try {
-      audio ??= new Context();
-      clip ??= audio.decodeAudioData(Uint8Array.from(atob(sample), c => c.charCodeAt(0)).buffer);
-      const [buffer] = await Promise.all([clip, audio.state === "running" || audio.resume()]);
-      if (request !== sequence || audio.state !== "running") return;
-      const source = audio.createBufferSource();
-      source.buffer = buffer;
-      source.connect(audio.destination);
-      source.start(0);
-    } catch { /* A blocked sound must never block the control. */ }
-  }, true);
-}
 // Full screen for the entire timing workspace is independent of the video player.
 // Keep a single document and live connection across tab changes and browser Esc.
 function setupObserverScreen() {
@@ -3635,7 +3572,6 @@ async function start() {
   setupHighlights();
   setupWorkspace();
   setupRemoteLeave();
-  setupButtonClicks();
   setupObserverScreen();
   setupTimingColumns();
   broadcast = setupBroadcast();
@@ -3648,7 +3584,6 @@ start();
 </html>
 """.replace("__MAP_ARROW_HEX__", json.dumps(MAP_ARROW_HEX))
     .replace("__MAP_PODIUM_HEX__", json.dumps(MAP_PODIUM_HEX))
-    .replace("__CLICK_SAMPLE__", _click_sample())
     .replace("__SLOT_CARDS__", _CARDS)
     .replace("__SLOT_ACTIONS__", _ACTIONS)
     .replace("__MAP_STYLE__", json.dumps(MAP_STYLE))

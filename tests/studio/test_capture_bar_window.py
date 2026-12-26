@@ -413,14 +413,6 @@ def test_building_a_window_opens_no_connection(qapp, window):
 def test_the_launcher_starts_the_link(monkeypatch, tmp_path):
     done: list[str] = []
 
-    class Splash:
-        def show(self) -> None:
-            done.append("splash")
-
-        def reveal(self, window) -> None:
-            assert isinstance(window, Window)
-            done.append("animation")
-
     class Window:
         def __init__(self, workspace: Path) -> None:
             done.append("built")
@@ -432,18 +424,15 @@ def test_the_launcher_starts_the_link(monkeypatch, tmp_path):
             done.append("link started")
 
     class App:
-        def processEvents(self) -> None:
-            done.append("painted")
-
         def exec(self) -> int:
             done.append("running")
             return 0
 
     from lfs_telemetry import logging_setup
     from lfs_telemetry.studio import app as studio_app
-    from lfs_telemetry.studio import main_window, startup_splash
+    from lfs_telemetry.studio import main_window, startup_sound
 
-    monkeypatch.setattr(startup_splash, "StartupSplash", Splash)
+    monkeypatch.setattr(startup_sound, "play", lambda: done.append("sound"))
     monkeypatch.setattr(main_window, "MainWindow", Window)
     monkeypatch.setattr(studio_app, "create_app", lambda _argv: App())
     monkeypatch.setattr(logging_setup, "configure_logging", lambda *_a, **_k: tmp_path / "log")
@@ -451,7 +440,7 @@ def test_the_launcher_starts_the_link(monkeypatch, tmp_path):
     monkeypatch.setattr(launcher, "_hold_app_mutex", lambda: None)
 
     assert launcher.main([str(tmp_path)]) == 0
-    assert done == ["splash", "painted", "built", "shown", "link started", "animation", "running"]
+    assert done == ["built", "shown", "link started", "sound", "running"]
 
 
 async def _until_the_bar_says(bar: CaptureBar, wanted: str) -> None:

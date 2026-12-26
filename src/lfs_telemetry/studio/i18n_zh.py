@@ -274,7 +274,6 @@ ZH: dict[str, str] = {
     "Dark mode": "深色模式",
     "Light mode": "浅色模式",
     "Startup sound": "启动音效",
-    "Button clicks": "按钮音效",
     "Custom image": "自定义图片",
     "No image": "不显示图片",
     "Choose image…": "选择图片…",

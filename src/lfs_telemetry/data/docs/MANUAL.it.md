@@ -2569,12 +2569,6 @@ il logo originale.
 Su Windows, Studio riproduce un breve suono all’avvio. Per disattivarlo,
 deseleziona **Personalizzazione → Suono di avvio**.
 
-Su Windows, attiva **Personalizzazione → Clic sui pulsanti** per sentire
-un clic quando premi un pulsante o scegli una voce di menu in Studio.
-L’Osservatore ha un comando **Clic sui pulsanti** indipendente nella barra
-in alto, accanto a **Schermo intero**. Entrambe le opzioni sono disattivate
-per impostazione predefinita. Ogni browser ricorda la propria scelta.
-
 ### 14.4. Configura LFS…
 
 Seleziona **Configura LFS…** accanto a **Personalizzazione** per verificare

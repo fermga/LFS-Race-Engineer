@@ -1229,69 +1229,6 @@ const lit = id => {
 """
 
 
-def test_observer_button_clicks_are_local_opt_in_and_only_follow_real_activations():
-    _run_page_script(
-        _DRIVER_DOM
-        + r"""
-const toggle = $("observer-clicks"), control = $("some-button");
-let click, preference, contexts = 0, decoded = 0, played = 0, closed = 0;
-const localStorage = {getItem: () => preference, setItem: (k,v) => { preference = v; }};
-globalThis.window = {AudioContext: class {
-  constructor() { contexts++; this.state = "suspended"; this.destination = {}; }
-  async decodeAudioData(bytes) {
-    decoded++;
-    assert.equal(Buffer.from(bytes).subarray(0,4).toString(),"RIFF");
-    return {};
-  }
-  async resume() { this.state = "running"; }
-  async close() { closed++; }
-  createBufferSource() {
-    const destination = this.destination;
-    return {connect(to) { assert.equal(to,destination); }, start() { played++; }};
-  }
-}};
-document.addEventListener = (name, fn, capture) => {
-  assert.equal(name,"click"); assert.equal(capture,true); click = fn;
-};
-const activate = (button, isTrusted=true) =>
-    click({isTrusted,button:0,target:{closest: selector => selector==="button:enabled" ? button : null}});
-(async () => {
-  T = {observer_clicks:"Button clicks"};
-  setupButtonClicks();
-  assert.equal(toggle.title,T.observer_clicks);
-  assert.equal(toggle.getAttribute("aria-pressed"),"false");
-  await activate(control);
-  await activate(toggle,false);
-  assert.equal(contexts,0);
-  await activate(toggle);
-  assert.equal(preference,"1");
-  await activate(null);
-  await activate(control,false);
-  control.setAttribute("aria-disabled","true");
-  await activate(control);
-  control.setAttribute("aria-disabled","false");
-  await activate(control);
-  assert.deepEqual([contexts, decoded, played],[1,1,2]);
-  setupButtonClicks();  // Simulate a fresh page on the same origin.
-  assert.equal(toggle.getAttribute("aria-pressed"),"true");
-  assert.equal(contexts,1);
-  await activate(control);
-  assert.deepEqual([contexts, decoded, played],[2,2,3]);
-  await activate(toggle);
-  await activate(control);
-  assert.deepEqual([preference, played, closed],["0",3,1]);
-  // Storage and autoplay can both be restricted in a private browser.
-  localStorage.getItem = localStorage.setItem = () => { throw Error("blocked"); };
-  window.AudioContext.prototype.resume = async () => { throw Error("blocked"); };
-  setupButtonClicks();
-  await activate(toggle);
-  assert.equal(toggle.getAttribute("aria-pressed"),"true");
-  assert.equal(played,3);
-})();
-"""
-    )
-
-
 def test_observer_full_screen_keeps_the_workspace_and_respects_browser_exit():
     _run_page_script(
         _DRIVER_DOM

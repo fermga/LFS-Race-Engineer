@@ -610,27 +610,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
     workspace, capture_file = selected
     log.info("workspace: %s (log file: %s)", workspace, log_path)
-    from lfs_telemetry.studio.startup_splash import StartupSplash
+    from lfs_telemetry.studio import startup_sound
+    from lfs_telemetry.studio.main_window import MainWindow
 
-    splash = StartupSplash()
-    splash.show()
-    app.processEvents()
-    try:
-        from lfs_telemetry.studio import button_sound
-        from lfs_telemetry.studio.main_window import MainWindow
-
-        window = MainWindow(workspace)
-        button_sound.install(window)
-        window.show()
-    except Exception:
-        splash.close()
-        raise
+    window = MainWindow(workspace)
+    window.show()
     # Only here: a window built by a test or by the self-test never looks
     # for LFS (see ``MainWindow.start_lfs_link``).
     window.start_lfs_link()
     if capture_file is not None:
         window.open_capture(capture_file)
-    splash.reveal(window)
+    startup_sound.play()
     return app.exec()
 
 

@@ -2625,13 +2625,6 @@ için **Görüntü yok** öğesini, varsayılan logoyu geri yüklemek için
 Windows’ta Studio, açılışta kısa bir ses çalar. Bunu kapatmak için
 **Kişiselleştirme → Başlangıç sesi** seçeneğinin işaretini kaldırın.
 
-Windows’ta, Studio’da bir düğmeye bastığınızda veya bir menü öğesi
-seçtiğinizde tıklama sesi duymak için
-**Kişiselleştirme → Düğme tıklama sesi** seçeneğini açın. Gözlemci’nin sayfa
-başlığında, **Tam ekran** düğmesinin yanında kendi **Düğme tıklama sesi**
-anahtarı bulunur. Her iki seçenek de varsayılan olarak kapalıdır. Her
-tarayıcı kendi ayarını hatırlar.
-
 ### 14.4. LFS’yi yapılandır…
 
 InSim bağlantısını kontrol etmek ve sohbet komutunu kopyalamak için

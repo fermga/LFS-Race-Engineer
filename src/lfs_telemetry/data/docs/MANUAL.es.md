@@ -2635,11 +2635,6 @@ ocultarla o **Live for Speed** para recuperar el logotipo original.
 En Windows, Studio reproduce un sonido breve al iniciarse. Para silenciarlo,
 desmarca **Personalización → Sonido de inicio**.
 
-En Windows, activa **Personalización → Clic en botones** para oír un clic
-al pulsar botones y opciones de menú de Studio. El Observador tiene su propio
-control **Clic en botones** en la cabecera, junto a **Pantalla completa**.
-Ambas opciones vienen desactivadas. Cada navegador recuerda su elección.
-
 ### 14.4. Configurar LFS…
 
 Pulsa **Configurar LFS…**, junto a **Personalización**, para comprobar

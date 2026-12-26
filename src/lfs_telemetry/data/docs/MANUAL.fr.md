@@ -2700,11 +2700,6 @@ pour rétablir le logo d’origine.
 Sous Windows, Studio joue un son bref au démarrage. Pour le désactiver,
 décochez **Personnalisation → Son au démarrage**.
 
-Sous Windows, activez **Personnalisation → Clic des boutons** pour entendre
-un clic sur les boutons et les menus de Studio. L’Observateur a son propre
-réglage **Clic des boutons** dans l’en-tête, à côté de **Plein écran**.
-Les deux options sont désactivées par défaut. Chaque navigateur mémorise son réglage.
-
 ### 14.4. Configurer LFS…
 
 Cliquez sur **Configurer LFS…** à côté de **Personnalisation** pour

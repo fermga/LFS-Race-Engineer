@@ -49,6 +49,8 @@ import Qt; the capture itself runs in another process.
    `MainWindow.start_lfs_link` (only here does the window start looking
    for LFS: one built by a test or by `--self-test` opens no connection)
    and `MainWindow.open_capture` if a file was given.
+7. `startup_sound.play`: a short sound, on Windows only and unless
+   **Personalization → Startup sound** is off.
 
 ## 2. The main window
 
