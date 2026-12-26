@@ -22,6 +22,7 @@ from lfs_telemetry.studio.widgets import raf_import_dialog
 from lfs_telemetry.studio.widgets.raf_import_dialog import RafImportJob
 from lfs_telemetry.telemetry.raf import STAGE_WRITE
 from tests.raf_builders import synthetic_lap
+from tests.studio._workbook_fixtures import dispose
 
 
 @pytest.fixture(scope="module")
@@ -158,7 +159,7 @@ def test_the_menu_reports_a_file_that_is_not_a_raf(qapp, tmp_path, messages, mon
         assert [kind for kind, _text in messages] == ["warning"]
         assert list(workspace.iterdir()) == []
     finally:
-        win.close()
+        dispose(win)
 
 
 def test_a_file_without_a_whole_lap_is_reported(qapp, tmp_path, messages):
@@ -203,4 +204,4 @@ def test_menu_action_imports_into_the_workspace_and_refreshes_the_captures(
         monkeypatch.setattr(
             QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Discard
         )
-        win.close()
+        dispose(win)

@@ -1666,3 +1666,4 @@ def test_the_window_has_the_tab_and_stops_it_on_closing(qapp, tmp_path):
     finally:
         window.close()
     assert not observer.is_serving()
+    dispose(window)
