@@ -15,6 +15,7 @@ from lfs_telemetry.telemetry.protocol.packets import ISS_GAME, ISS_PAUSED, build
 from tests._fake_insim import FakeInSim, is_mci, is_npl, is_pll, is_plp, is_sta, until
 from tests._wire import ISP
 from tests.studio import test_observer_tab as observer_fixtures
+from tests.studio._workbook_fixtures import dispose
 from tests.test_observer_camera_access import _request
 
 _own_settings_and_port = observer_fixtures._own_settings_and_port
@@ -493,7 +494,7 @@ def test_studio_overlay_checkbox_and_panel_close_are_independent_of_serving(
         checkbox.click()
         assert observer._panel is None and observer.is_serving()
     finally:
-        window.close()
+        dispose(window)
 
 
 async def test_only_opening_camera_controls_requests_tv_once_for_the_existing_driver(tab, qapp):

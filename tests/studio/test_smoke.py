@@ -26,6 +26,7 @@ from lfs_telemetry.studio.models import (  # noqa: E402
     ChannelTreeModel,
 )
 from lfs_telemetry.studio.signals import SignalBus  # noqa: E402
+from tests.studio._workbook_fixtures import dispose  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -78,7 +79,7 @@ def test_main_window_constructs(qapp, tmp_path: Path):
         assert win.windowTitle().startswith("LFS Race Engineer")
         assert win.centralWidget() is not None
     finally:
-        win.close()
+        dispose(win)
 
 
 def test_main_window_with_synthetic_capture(qapp, tmp_path: Path):
@@ -102,4 +103,4 @@ def test_main_window_with_synthetic_capture(qapp, tmp_path: Path):
         model = dock._model  # internal but stable
         assert model.rowCount() == 1
     finally:
-        win.close()
+        dispose(win)

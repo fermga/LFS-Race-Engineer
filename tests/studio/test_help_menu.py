@@ -17,6 +17,7 @@ from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.main_window import MainWindow
 from lfs_telemetry.studio.widgets.manual_dialog import ManualDialog
+from tests.studio._workbook_fixtures import dispose
 
 
 @pytest.fixture(scope="module")
@@ -35,7 +36,7 @@ def test_help_menu_offers_the_user_manual(qapp, tmp_path: Path):
         ]
         assert tr("User manual…") in texts
     finally:
-        win.close()
+        dispose(win)
 
 
 def test_manual_dialog_shows_the_bundled_manual(qapp):
@@ -45,7 +46,7 @@ def test_manual_dialog_shows_the_bundled_manual(qapp):
         assert browser is not None
         assert len(browser.toPlainText()) > 1000, "the manual text was not found or is empty"
     finally:
-        dlg.close()
+        dispose(dlg)
 
 
 @pytest.mark.parametrize(
@@ -84,4 +85,4 @@ def test_contents_and_return_links_work_in_the_offline_manual(
         assert 0 < bar.value() < position
         assert browser.toPlainText() == original
     finally:
-        dialog.close()
+        dispose(dialog)

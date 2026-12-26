@@ -121,6 +121,7 @@ def test_closing_the_window_stops_the_timers_and_the_vr_session(qapp, tmp_path: 
     assert not openvr.session_open
     assert openvr.overlay.created == {}, "no overlay is left behind in SteamVR"
     assert not module_window.isVisible()
+    dispose(win)
 
 
 def test_shutdown_can_be_called_twice(qapp, openvr):
