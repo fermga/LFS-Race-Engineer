@@ -2593,6 +2593,25 @@ roda do rato, com dois dedos ou com + e −. Com o zoom aplicado, arraste
 com o rato para se deslocar ao longo da volta. **Repor zoom** ou um duplo clique
 voltam a mostrar a volta inteira.
 
+A segunda lista pendente oferece também **Outros carros**: a melhor volta
+de cada um dos outros carros da sessão em curso, a mais rápida primeiro,
+com quem a fez. Escolha uma para pôr a volta do seu piloto ao lado dela. O
+LFS diz onde está cada carro dez vezes por segundo, e nada dos seus
+pedais. Por isso essa volta tem o tempo ao longo da volta, a velocidade e
+a trajetória no mapa, e **Acelerador e travão**, **Direção** e
+**Mudança** mostram só o seu piloto. Em **Curva a curva**,
+**Abranda [m antes]** ocupa o lugar de **Trava [m antes]**: onde cada um
+dos dois começou a perder velocidade antes do vértice, que é onde um
+piloto levanta o pé quando o faz antes de travar. Os tempos por volta são
+os do LFS, e o tempo de cada curva é dado ao centésimo de segundo.
+
+A volta de outro carro conta quando o LFS a cronometrou, e só se o carro a
+fez de meta a meta sem passar pelas boxes, sem um reinício e sem uma falha
+nas suas posições. As voltas são as desta sessão: um reinício esquece-as.
+São oferecidas nos circuitos de que a aplicação tem tabela, assim que o
+seu piloto tem uma volta com que as comparar. Em linha, a posição de um
+carro com atraso é menos exata, e a sua volta também.
+
 [Voltar ao índice](#índice)
 
 ## 13. Mapa e altimetria

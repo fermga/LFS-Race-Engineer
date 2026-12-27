@@ -756,6 +756,11 @@ FR: dict[str, str] = {
     "Lowest [km/h]": "Mini [km/h]",
     "Out [km/h]": "Sortie [km/h]",
     "Brakes [m before]": "Frein [m avant]",
+    "Slows [m before]": "Ralentit [m avant]",
+    "Of another car only its positions are known: no pedals, steering or gear.": (
+        "D’une autre voiture, seules les positions sont connues : ni pédales, ni volant, "
+        "ni rapport."
+    ),
     "Full throttle [m after]": "Plein gaz [m après]",
     "same metre": "au même endroit",
     "{n} m earlier": "{n} m plus tôt",

@@ -2628,6 +2628,25 @@ parmakla veya + ve − düğmeleriyle yakınlaştırın. Yakınlaştırdıktan s
 boyunca ilerlemek için fareyle sürükleyin. **Yakınlaştırmayı sıfırla** düğmesi veya
 çift tıklama turun tamamını yeniden gösterir.
 
+İkinci açılır liste ayrıca **Diğer araçlar** bölümünü sunar: süren
+oturumdaki diğer her aracın en iyi turu, en hızlısı başta, turu kimin
+attığıyla birlikte. Pilotunuzun turunu yanına koymak için birini seçin.
+LFS her aracın nerede olduğunu saniyede on kez bildirir, pedallarıyla
+ilgili hiçbir şey bildirmez. Bu yüzden o turda tur boyunca zaman, hız ve
+haritadaki çizgi vardır; **Gaz ve fren**, **Direksiyon** ve **Vites**
+yalnızca pilotunuzu gösterir. **Viraj viraj** tablosunda
+**Yavaşlama [m önce]**, **Frenleme [m önce]** sütununun yerini alır:
+ikisinden her birinin apeksten önce hız kaybetmeye başladığı yer, yani bir
+pilotun frenden önce gazı bıraktığı nokta. Tur süreleri LFS’nin verdiği
+sürelerdir; her virajın süresi saniyenin yüzde biri hassasiyetle verilir.
+
+Başka bir aracın turu, LFS onu ölçtüğünde ve yalnızca araç turu çizgiden
+çizgiye pite girmeden, sıfırlanmadan ve konumlarında boşluk olmadan
+attıysa sayılır. Turlar bu oturuma aittir: yeniden başlatma onları unutur.
+Uygulamanın tablosu bulunan pistlerde, pilotunuzun karşılaştırılacak bir
+turu olur olmaz sunulurlar. Çevrimiçi oyunda gecikmeli bir aracın konumu
+daha az kesindir; turu da öyle.
+
 [Bölümlere dön](#bölümler)
 
 ## 13. Pist haritası ve yükselti

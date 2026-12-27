@@ -13,17 +13,25 @@ import pandas as pd
 import pytest
 
 from lfs_telemetry.telemetry import LapTelemetry
+from lfs_telemetry.telemetry.car_laps import CarLap
 from lfs_telemetry.telemetry.comparison import LapComparison
-from lfs_telemetry.telemetry.corner_report import corner_figures, zone_times, zones
+from lfs_telemetry.telemetry.corner_report import (
+    corner_figures,
+    slowing_points,
+    zone_times,
+    zones,
+)
 from lfs_telemetry.telemetry.corners import corners_of
 from lfs_telemetry.telemetry.session_laps import (
     MAX_POINTS,
+    SAME_LENGTH_M,
     STEP_M,
     SessionLaps,
     _listed,
     digest_lap,
     lap_grid,
     official_sectors_ms,
+    rival_document,
     stint_figures,
 )
 from lfs_telemetry.telemetry.stint import StintTelemetry
@@ -658,3 +666,123 @@ def test_the_worst_tyre_goes_to_the_page_with_the_other_channels():
     assert {band for band in tyre if band is not None} == set(np.unique(bands[np.isfinite(bands)]))
     assert all(band is None or type(band) is int for band in tyre)
     assert "tyre" not in digest_lap(_lap(), ()).traces
+
+
+# ---------------------------------------------------------------------------
+# The best lap of another car, known by the places it was seen at
+# ---------------------------------------------------------------------------
+
+
+def _seen(document: dict, *, driver: str = "Ana", number: int = 5) -> CarLap:
+    """A car seen at every place of the lap of ``document``, at the moment the lap was there."""
+    traces = document["traces"]
+    return CarLap(
+        number=number,
+        time_ms=document["time_ms"],
+        driver=driver,
+        along_m=lap_grid(document["length_m"]),
+        clock_s=np.array(traces["t"], dtype=float) / 1000.0,
+        kmh=np.array(traces["speed"], dtype=float),
+        x=np.array(traces["x"], dtype=float),
+        y=np.array(traces["y"], dtype=float),
+    )
+
+
+def test_a_corner_says_where_the_lap_began_to_slow_down_by_its_speed_alone():
+    lap = _lap()
+    digest = digest_lap(lap, CORNERS)
+    grid = lap_grid(digest.length_m)
+    places = slowing_points(grid, np.array(digest.traces["speed"]), CORNERS)
+    # The lap is quickest at 83 m and at 417 m, and half a km/h slower some 7 m after each.
+    assert places[0] == pytest.approx(90.0, abs=2.5) and places[1] == pytest.approx(424.0, abs=2.5)
+    for corner, figures, place in zip(CORNERS, digest.corners, places, strict=True):
+        assert figures["slows_m"] == round(corner.apex_m - place, 1)
+    # It is not where the brake went on, which this lap never touches.
+    assert all(figures["brake_m"] is None for figures in digest.corners)
+    # A lap that hardly slows down for a corner did not slow down for it.
+    steady = as_lap(_reported(flying_lap(speed=lambda at: 40.0 - at / 500.0)), name="s_lap02.csv")
+    flat = digest_lap(steady, CORNERS)
+    assert [figures["slows_m"] for figures in flat.corners] == [None, None]
+
+
+def test_a_car_seen_at_the_places_of_a_lap_gives_that_lap_back():
+    session = SessionLaps()
+    _lap_id, own = session.add(_sample(1))
+    corners = session._corners
+    rival = rival_document(_seen(own), corners, own["length_m"])
+    assert set(rival) == {"lap", "time_ms", "driver", "length_m", "points", "traces", "corners"}
+    assert (rival["lap"], rival["driver"]) == (5, "Ana")
+    assert all(rival[key] == own[key] for key in ("time_ms", "length_m", "points"))
+    # The lap clock, the speed and the path, read at the same places; nothing else.
+    assert set(rival["traces"]) == {"t", "speed", "x", "y"}
+    for name in ("t", "speed", "x", "y"):
+        assert rival["traces"][name] == own["traces"][name], name
+    # Every corner of the track, with what the places tell of it.
+    assert len(rival["corners"]) == len(own["corners"]) == len(corners) > 3
+    for theirs, mine in zip(rival["corners"], own["corners"], strict=True):
+        assert set(theirs) == {"n", "entry_kmh", "min_kmh", "exit_kmh", "slows_m", "time_ms"}
+        assert theirs["n"] == mine["n"]
+        assert theirs["time_ms"] == pytest.approx(mine["time_ms"], abs=1.5)
+        for speed in ("entry_kmh", "min_kmh", "exit_kmh"):
+            assert theirs[speed] == pytest.approx(mine[speed], abs=1.0), speed
+        assert theirs["slows_m"] == mine["slows_m"]
+    assert any(figures["slows_m"] is not None for figures in rival["corners"])
+    # It goes to the page as it is.
+    assert json.loads(json.dumps(rival, allow_nan=False)) == rival
+
+
+def test_a_lap_seen_ten_times_a_second_is_read_between_its_places():
+    session = SessionLaps()
+    _lap_id, own = session.add(_sample(1))
+    seen = _seen(own)
+    # Ten places a second, the first before the line and the last after the next crossing.
+    clock = np.arange(-0.04, seen.clock_s[-1] + 0.1, 0.1)
+    along = np.interp(clock, seen.clock_s, seen.along_m)
+    along[0] = clock[0] * seen.kmh[0] / 3.6
+    along[-1] = seen.along_m[-1] + (clock[-1] - seen.clock_s[-1]) * seen.kmh[-1] / 3.6
+    sparse = seen._replace(
+        along_m=along,
+        clock_s=clock,
+        kmh=np.interp(clock, seen.clock_s, seen.kmh),
+        x=np.interp(clock, seen.clock_s, seen.x),
+        y=np.interp(clock, seen.clock_s, seen.y),
+    )
+    rival = rival_document(sparse, session._corners, own["length_m"])
+    assert rival["traces"]["t"][0] == 0
+    assert rival["traces"]["t"][-1] == pytest.approx(own["traces"]["t"][-1], abs=1)
+    assert rival["points"] == own["points"] == len(rival["traces"]["x"])
+    for theirs, mine in zip(rival["corners"], own["corners"], strict=True):
+        assert theirs["time_ms"] == pytest.approx(mine["time_ms"], abs=8.0)
+        assert theirs["min_kmh"] == pytest.approx(mine["min_kmh"], abs=1.5)
+    # The slowest speed of a corner is the slowest of the places inside it and of its two ends.
+    first = session._corners[0]
+    inside = (sparse.along_m >= first.start_m) & (sparse.along_m <= first.end_m)
+    ends = np.interp([first.start_m, first.end_m], sparse.along_m, sparse.kmh)
+    assert rival["corners"][0]["min_kmh"] == round(min(sparse.kmh[inside].min(), *ends), 1)
+    short = Corner(9, first.apex_m, first.apex_m + 0.5, first.apex_m + 1.0)  # no place falls in it
+    lone = rival_document(sparse, [short], own["length_m"])["corners"][0]
+    assert lone["min_kmh"] == min(lone["entry_kmh"], lone["exit_kmh"])
+
+
+def test_the_session_reduces_the_lap_of_another_car_along_its_own_length_and_corners():
+    session = SessionLaps()
+    lap = _sample(1)
+    seen = _seen(digest_lap(lap, corners_of(lap)).document())
+    length = float(lap.axis.track_length_m)
+    # Without a lap of the driver there is nothing to compare it with.
+    assert session.rival(seen, length) is None
+    _lap_id, own = session.add(lap)
+    rival = session.rival(seen, length)
+    assert rival == rival_document(seen, session._corners, length)
+    assert rival["length_m"] == own["length_m"] and rival["points"] == own["points"]
+    assert [corner["n"] for corner in rival["corners"]] == [
+        corner["n"] for corner in session.listing()["corners"]
+    ]
+    # A car that was followed along a lap of another length was on another track: the
+    # table of a track and the laps driven on it agree to less than a metre.
+    assert session.rival(seen, length + SAME_LENGTH_M - 0.01) == rival
+    assert session.rival(seen, length - SAME_LENGTH_M + 0.01) == rival
+    assert session.rival(seen, length + SAME_LENGTH_M + 0.01) is None
+    assert session.rival(seen, length - SAME_LENGTH_M - 0.01) is None
+    # The corners in any order: they are gone through in the order driven.
+    assert rival_document(seen, list(reversed(session._corners)), length) == rival

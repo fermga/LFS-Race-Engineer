@@ -658,6 +658,10 @@ IT: dict[str, str] = {
     "Lowest [km/h]": "Min. [km/h]",
     "Out [km/h]": "Usc. [km/h]",
     "Brakes [m before]": "Freno [m prima]",
+    "Slows [m before]": "Rallenta [m prima]",
+    "Of another car only its positions are known: no pedals, steering or gear.": (
+        "Di un’altra auto si conoscono solo le posizioni: niente pedali, sterzo né marcia."
+    ),
     "Full throttle [m after]": "Pieno gas [m dopo]",
     "same metre": "stesso punto",
     "{n} m earlier": "{n} m prima",

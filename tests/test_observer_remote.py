@@ -1056,12 +1056,18 @@ def test_same_ip_video_streams_are_isolated_and_only_the_last_exit_ends_the_link
     assert not room.share.spectator_streaming
 
 
-_LAPS = {"revision": 9, "laps": [{"id": 4, "stint": 1, "lap": 2, "time_ms": 81234}]}
+_LAPS = {
+    "revision": 9,
+    "laps": [{"id": 4, "stint": 1, "lap": 2, "time_ms": 81234}],
+    "rivals": [{"id": "r12", "driver": "Ana", "lap": 5, "time_ms": 80120}],
+}
 _ONE_LAP = {"id": 4, "lap": 2, "traces": {"t": [0, 40, 81]}}
+_THEIR_LAP = {"id": "r12", "lap": 5, "driver": "Ana", "traces": {"t": [0, 40, 80]}}
 
 
 def _serve_laps(room):
     room.source.set_lap(4, _ONE_LAP)
+    room.source.set_lap("r12", _THEIR_LAP)
     room.source.set_laps(_LAPS)
 
 
@@ -1071,7 +1077,7 @@ def test_an_engineer_reads_the_laps_only_once_the_host_lets_that_device(invite):
     first, second = _two_devices(room)
     _serve_laps(room)
     for cookie in (first, second):
-        for path in ("laps.json", "laps/4.json"):
+        for path in ("laps.json", "laps/4.json", "laps/r12.json"):
             assert room.call(path, cookie=cookie)[0] == 403
         # A refusal is not the end of the invitation.
         status, headers, _ = room.call("state.json", cookie=cookie)
@@ -1084,15 +1090,28 @@ def test_an_engineer_reads_the_laps_only_once_the_host_lets_that_device(invite):
     assert status == 200 and json.loads(body) == _LAPS
     assert headers["content-type"].startswith("application/json")
     assert json.loads(room.call("laps/4.json", cookie=first)[2]) == _ONE_LAP
+    # The best lap of another car is what his is compared with: it comes with the same leave.
+    assert json.loads(room.call("laps/r12.json", cookie=first)[2]) == _THEIR_LAP
     assert room.call("state.json", cookie=first)[1]["x-lfs-laps"] == "1"
     # A lap that is not there is no reason to end the share, and nothing else is a lap.
-    for path in ("laps/5.json", "laps/0.json", "laps/x.json", "laps/4", "laps/", "laps/4.json/x"):
+    for path in (
+        "laps/5.json",
+        "laps/0.json",
+        "laps/x.json",
+        "laps/4",
+        "laps/",
+        "laps/4.json/x",
+        "laps/r13.json",
+        "laps/r0.json",
+        "laps/r12",
+    ):
         assert room.call(path, cookie=first)[0] == 404, path
     assert room.call("state.json", cookie=first)[0] == 200
     # The other device was not let, and a browser without its cookie is nobody.
     assert room.call("laps.json", cookie=second)[0] == 403
     assert "x-lfs-laps" not in room.call("state.json", cookie=second)[1]
     assert room.call("laps.json")[0] == 403 and room.call("laps/4.json")[0] == 403
+    assert room.call("laps/r12.json", cookie=second)[0] == room.call("laps/r12.json")[0] == 403
 
     # Both can read, each by its own permission, and each loses it alone.
     assert share.set_laps(2, True)

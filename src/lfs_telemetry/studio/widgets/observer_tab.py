@@ -495,6 +495,11 @@ def page_strings() -> dict[str, str]:
         "laps_low_kmh": tr("Lowest [km/h]"),
         "laps_out_kmh": tr("Out [km/h]"),
         "laps_brakes": tr("Brakes [m before]"),
+        "laps_slows": tr("Slows [m before]"),
+        "laps_rivals": tr("Other cars"),
+        "laps_rival_note": tr(
+            "Of another car only its positions are known: no pedals, steering or gear."
+        ),
         "laps_floored": tr("Full throttle [m after]"),
         "laps_limit": tr("Past the limit [s]"),
         "laps_past_lock": tr("lock {seconds}"),
@@ -1388,11 +1393,13 @@ class ObserverTab(QWidget):
         if not self._server.pits.grant(LOCAL_OPERATOR):
             self._pit_control.setChecked(False)
 
-    def _feed_laps(self, state: dict[str, Any]) -> None:
+    def _feed_laps(self, snap: dict[str, Any], state: dict[str, Any]) -> None:
         """Hand the engineer's page the laps of the capture as their files are written.
 
         They are the telemetry of the verified local driver: nothing is taken in for
-        anybody else, and :meth:`_revoke_engineer` forgets them with the pedals.
+        anybody else, and :meth:`_revoke_engineer` forgets them with the pedals. The
+        snapshot goes with them: where it says the other cars are is what the best
+        lap of each is made of, for the page to compare a lap of the driver with.
         """
         me = state["me"]
         if not me or not self._owner or self._direct:
@@ -1400,6 +1407,7 @@ class ObserverTab(QWidget):
             return
         if self._runner.running:
             self._laps.offer(self._runner.last_lap_file)
+            self._laps.watch(snap)
         me["laps"] = self._laps.revision
 
     def _copy_control(self) -> None:
@@ -2101,7 +2109,7 @@ class ObserverTab(QWidget):
                     state["me"]["line"] = {"lap": lap, "last": last}
                 self._engineer_radar(snap, state)
                 self._publish_pits(snap, state)
-                self._feed_laps(state)
+                self._feed_laps(snap, state)
             if self._direct and self._connected:
                 state["session"]["replay"] = bool(snap.get("spectator_replay"))
                 state["session"]["paused"] = bool(snap.get("spectator_paused"))

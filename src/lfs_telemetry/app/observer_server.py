@@ -87,7 +87,11 @@ LAPS_PATH = "/laps.json"
 HEADER_PATH = "/header.png"
 HEADER_MAX_BYTES = 512 * 1024
 _PNG = b"\x89PNG\r\n\x1a\n"
-_LAP_PATH = re.compile(r"/laps/[1-9][0-9]{0,8}\.json")
+#: A lap of the driver by its number in the list, or the best lap of another car by
+#: the number LFS knows the car by, after an "r".
+_LAP_NAME = r"/laps/(?:[1-9][0-9]{0,8}|r[1-9][0-9]{0,2})\.json"
+_LAP_PATH = re.compile(_LAP_NAME)
+_RIVAL_PATH = re.compile(r"/laps/(r[1-9][0-9]{0,2})\.json")
 _TIMING_DOCUMENTS = ("state.json", "events.json", "track.json", "strings.json", "laps.json")
 
 
@@ -99,7 +103,7 @@ def is_laps_path(path: str) -> bool:
 def _compressible(path: str) -> bool:
     """The read-only documents of the timing, whatever the tunnel puts before them."""
     return path.rsplit("/", 1)[-1] in _TIMING_DOCUMENTS or (
-        re.search(r"/laps/[1-9][0-9]{0,8}\.json$", path) is not None
+        re.search(_LAP_NAME + "$", path) is not None
     )
 
 
@@ -709,25 +713,41 @@ class ObserverServer:
         """The texts of the page, by key, in the language to show."""
         self._put("/strings.json", strings)
 
-    def set_lap(self, lap_id: int, document: dict[str, Any]) -> None:
+    def set_lap(self, lap_id: int | str, document: dict[str, Any]) -> None:
         """One lap of the session whole, for the engineer's page to compare with another.
 
-        It is the telemetry of the verified driver: like the list of :meth:`set_laps`,
-        it is only taken while the picture served is the engineer's.
+        A lap of the driver by its number, or the best lap of another car by the
+        name the list gives it (``r`` and the number of the car). It is the
+        telemetry of the verified driver, or what is compared with it: like the
+        list of :meth:`set_laps`, it is only taken while the picture served is
+        the engineer's.
         """
+        path = f"/laps/{lap_id}.json"
+        if _LAP_PATH.fullmatch(path) is None:
+            return
         body = _encode_timing(document)
         with self._lock:
             if self._engineer:
-                self._documents[f"/laps/{int(lap_id)}.json"] = body
+                self._documents[path] = body
 
     def set_laps(self, listing: dict[str, Any] | None) -> None:
-        """The list of the laps of the session. ``None``: there are none, forget every lap."""
+        """The list of the laps of the session. ``None``: there are none, forget every lap.
+
+        The best lap of another car is kept while the list names it among its
+        ``rivals``: one that it names no more is forgotten here.
+        """
         body = None if listing is None else _encode_timing(listing)
+        rivals = (listing or {}).get("rivals")
+        named = {row.get("id") for row in (rivals if isinstance(rivals, list) else ())}
         with self._lock:
             if body is None or not self._engineer:
                 self._forget_laps()
-            else:
-                self._documents[LAPS_PATH] = body
+                return
+            self._documents[LAPS_PATH] = body
+            for path in list(self._documents):
+                rival = _RIVAL_PATH.fullmatch(path)
+                if rival is not None and rival[1] not in named:
+                    del self._documents[path]
 
     def _forget_laps(self) -> None:
         """Called with the lock held."""

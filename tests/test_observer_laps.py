@@ -143,3 +143,85 @@ def test_a_remote_guest_gets_the_laps_only_with_their_own_permission(server):
         assert server.remote_document(session, path, laps=True) is None
     assert server.remote_document(object(), LAPS_PATH, laps=True) is None
     assert server.remote_document(session, "/state.json", laps=True) is not None
+
+
+# ---------------------------------------------------------------------------
+# The best lap of another car, which the list names among its rivals
+# ---------------------------------------------------------------------------
+
+_RIVAL = {**_LAP, "id": "r12", "lap": 5, "driver": "Ana"}
+_WITH_RIVAL = {**_LIST, "rivals": [{"id": "r12", "driver": "Ana", "lap": 5, "time_ms": 77000}]}
+
+
+def _rival(server: ObserverServer) -> None:
+    server.set_lap("r12", _RIVAL)
+    server.set_laps(_WITH_RIVAL)
+
+
+def test_the_best_lap_of_another_car_is_read_by_the_name_the_list_gives_it(server):
+    server.set_state(_ENGINEER)
+    _laps(server)
+    _rival(server)
+    assert is_laps_path("/laps/r12.json") and is_laps_path("/laps/r255.json")
+    status, headers, body = read(server, "/laps/r12.json", "gzip")
+    assert status == 200 and headers["content-encoding"] == "gzip"
+    assert json.loads(gzip.decompress(body)) == _RIVAL
+    assert json.loads(read(server, "/laps.json")[2]) == _WITH_RIVAL
+    # A car that betters its lap goes on by the same name.
+    server.set_lap("r12", {**_RIVAL, "lap": 6})
+    assert json.loads(read(server, "/laps/r12.json")[2])["lap"] == 6
+    # A remote guest reads it with the permission of the laps, and not without.
+    session = server.remote_session(True)
+    assert server.remote_document(session, "/laps/r12.json") is None
+    assert json.loads(server.remote_document(session, "/laps/r12.json", laps=True))["id"] == "r12"
+
+
+@pytest.mark.parametrize(
+    "listing", [{**_WITH_RIVAL, "rivals": []}, _LIST, {**_LIST, "rivals": None}, None]
+)
+def test_a_list_that_names_another_car_no_more_forgets_its_lap(server, listing):
+    server.set_state(_ENGINEER)
+    _laps(server)
+    _rival(server)
+    server.set_lap("r30", {**_RIVAL, "id": "r30"})
+    server.set_laps({**_WITH_RIVAL, "rivals": [*_WITH_RIVAL["rivals"], {"id": "r30"}]})
+    assert read(server, "/laps/r12.json")[0] == read(server, "/laps/r30.json")[0] == 200
+    server.set_laps(listing)
+    assert read(server, "/laps/r12.json")[0] == read(server, "/laps/r30.json")[0] == 404
+    # The laps of the driver stay for as long as there is a list.
+    assert read(server, "/laps/3.json")[0] == (404 if listing is None else 200)
+    # One of the two is still named: only the other goes.
+    server.set_state(_ENGINEER)
+    _laps(server)
+    _rival(server)
+    server.set_lap("r30", {**_RIVAL, "id": "r30"})
+    server.set_laps({**_WITH_RIVAL, "rivals": [{"id": "r30"}]})
+    assert read(server, "/laps/r12.json")[0] == 404 and read(server, "/laps/r30.json")[0] == 200
+
+
+@pytest.mark.parametrize(
+    "name", ["x", "r", "r0", "r07", "r1234", "R7", "rr7", "7r", "../state", "3/x", "", 0, -3, "03"]
+)
+def test_a_lap_under_a_name_that_is_no_lap_is_not_taken(server, name):
+    server.set_state(_ENGINEER)
+    _laps(server)
+    before = json.loads(read(server, "/state.json")[2])
+    server.set_lap(name, _RIVAL)
+    path = f"/laps/{name}.json"
+    assert not is_laps_path(path)
+    assert read(server, path)[0] == 404
+    assert json.loads(read(server, "/state.json")[2]) == before
+
+
+def test_the_best_lap_of_another_car_is_kept_only_for_the_engineer(server):
+    for state in (None, _PUBLIC):
+        if state is not None:
+            server.set_state(state)
+        _rival(server)
+        assert read(server, "/laps/r12.json")[0] == 404
+    server.set_state(_ENGINEER)
+    _rival(server)
+    assert read(server, "/laps/r12.json")[0] == 200
+    # The picture goes back to everybody's: it goes with the laps of the driver.
+    server.set_state(_PUBLIC)
+    assert read(server, "/laps/r12.json")[0] == 404

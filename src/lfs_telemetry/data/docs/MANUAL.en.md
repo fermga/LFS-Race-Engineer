@@ -2468,6 +2468,25 @@ Zoom with the mouse wheel, with two fingers or with + and −. Once zoomed
 in, drag with the mouse to move along the lap. **Reset zoom** or a
 double-click shows the whole lap again.
 
+The second box also offers **Other cars**: the best lap of each of the
+other cars of the session under way, the quickest first, with who drove
+it. Choose one to set your driver's lap beside it. LFS tells where every
+car is ten times a second, and nothing of its pedals. So that lap has the
+time along the lap, the speed and the line on the map, and
+**Throttle and brake**, **Steering** and **Gear** show your driver alone.
+In **Corner by corner**, **Slows [m before]** takes the place of
+**Brakes [m before]**: where each of the two began to lose speed before
+the apex, which is where a driver lifts when he lifts before he brakes.
+The lap times are those of LFS, and the time through each corner is given
+to the hundredth of a second.
+
+The lap of another car counts once LFS has timed it, and only when the
+car drove it from the line to the line without a visit to the pits, a
+reset or a gap in its positions. The laps are those of this session: a
+restart forgets them. They are offered on the circuits the application
+has a table of, once your driver has a lap to compare them with. Online,
+the place of a car that lags is less exact, and so is its lap.
+
 [Back to contents](#contents)
 
 ## 13. Track map and elevation

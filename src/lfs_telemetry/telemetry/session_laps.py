@@ -13,6 +13,12 @@ lap is read once, when it has been written, and reduced here to a
   lap clock, speed, pedals, steering, gear, the path driven and what the
   worst tyre was doing.
 
+The best lap of another car, which is known only by the places it was seen
+at (:mod:`.car_laps`), is reduced to the same document with what those
+tell (:func:`rival_document`): the lap clock, the speed and the path, and
+its corners without the pedals. A lap of the driver is compared with it
+as with one of his own.
+
 Everything in a digest belongs to one lap. What takes two laps (the time
 gained along the lap, corner by corner) is a subtraction of two digests,
 which the page does: any two laps of the session can be compared without
@@ -50,8 +56,16 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from .car_laps import CarLap
 from .catalog import _LAP_SUFFIX, chronological
-from .corner_report import CornerFigures, CornerLike, corner_table, zone_times, zones
+from .corner_report import (
+    CornerFigures,
+    CornerLike,
+    corner_table,
+    slowing_points,
+    zone_times,
+    zones,
+)
 from .corners import Corner, corners_of
 from .lap import LAP_TIME_OFFICIAL, LapTelemetry, _last_positive
 from .lap_averages import stint_lap_numbers
@@ -66,11 +80,15 @@ __all__ = [
     "digest_lap",
     "lap_grid",
     "official_sectors_ms",
+    "rival_document",
     "stint_figures",
 ]
 
 #: Metres between two points of the channels of a digest ...
 STEP_M = 2.0
+#: The lap of the table of a track and the one the laps of a session are read
+#: along are the same length to this (m), or the track is another.
+SAME_LENGTH_M = 0.5
 #: ... and the most points a lap gets: a longer lap is cut in longer steps.
 MAX_POINTS = 2000
 
@@ -303,7 +321,24 @@ def _traces(lap: LapTelemetry, grid: np.ndarray, trace: LapTrace) -> dict[str, l
     return out
 
 
-def _corner(corner: CornerLike, figures: CornerFigures | None) -> dict[str, Any] | None:
+def _slowing(
+    grid: np.ndarray, traces: dict[str, list[Any]], corners: Sequence[CornerLike]
+) -> list[float | None]:
+    """Where the lap of ``traces`` began to slow down for each corner, by its speed alone."""
+    speed = traces.get("speed")
+    if speed is None:
+        return [None] * len(corners)
+    kmh = np.array([math.nan if value is None else value for value in speed], dtype=float)
+    return slowing_points(grid, kmh, corners)
+
+
+def _before_apex(corner: CornerLike, place_m: float | None) -> float | None:
+    return None if place_m is None else round(corner.apex_m - place_m, 1)
+
+
+def _corner(
+    corner: CornerLike, figures: CornerFigures | None, slows_at_m: float | None
+) -> dict[str, Any] | None:
     if figures is None:
         return None
     brake, floored = figures.brake_from_m, figures.full_throttle_from_m
@@ -314,8 +349,11 @@ def _corner(corner: CornerLike, figures: CornerFigures | None) -> dict[str, Any]
         "exit_kmh": round(figures.exit_kmh, 1),
         # As the corner table of Studio reads them: metres before the apex
         # and metres after it.
-        "brake_m": None if brake is None else round(corner.apex_m - brake, 1),
+        "brake_m": _before_apex(corner, brake),
         "floored_m": None if floored is None else round(floored - corner.apex_m, 1),
+        # Where the speed began to fall, pedal or not: what can be set
+        # beside a car of which only the speed is known.
+        "slows_m": _before_apex(corner, slows_at_m),
         "locked_s": round(figures.locked_s, 2),
         "spinning_s": round(figures.spinning_s, 2),
         "sliding_front_s": round(figures.sliding_front_s, 2),
@@ -357,6 +395,8 @@ def digest_lap(
     ordered = sorted(corners, key=lambda corner: corner.start_m)
     rows = corner_table([lap], ordered)
     over_zones = zone_times(lap, zones(ordered, float(length)))
+    traces = _traces(lap, grid, trace)
+    slows = _slowing(grid, traces, ordered)
     return LapDigest(
         lap=facts.lap_index,
         time_ms=round(facts.lap_time_s * 1000.0),
@@ -371,13 +411,64 @@ def digest_lap(
         top_kmh=_finite(summary.get("top_speed_kmh")),
         length_m=float(length),
         speed_scale=_speed_scale(lap, trace),
-        traces=_traces(lap, grid, trace),
-        corners=tuple(_corner(corner, row[0]) for corner, row in zip(ordered, rows, strict=True)),
+        traces=traces,
+        corners=tuple(
+            _corner(corner, row[0], slows_at)
+            for corner, row, slows_at in zip(ordered, rows, slows, strict=True)
+        ),
         zones_s=tuple(
             round(float(seconds), 3) if math.isfinite(seconds) else None for seconds in over_zones
         ),
         order=(lap.source_path, lap.written_at, facts.start_time_ms, facts.lap_index),
     )
+
+
+def rival_document(lap: CarLap, corners: Sequence[CornerLike], length_m: float) -> dict[str, Any]:
+    """A lap of another car as the document of a lap, with what its places tell.
+
+    The page compares a lap of the driver with it as it compares two of
+    his: read at the same places (:func:`lap_grid` of ``length_m``, the
+    length the laps of the session are read along) and in the same
+    ``corners``. It has the lap clock, the speed and the path driven, and
+    of each corner its time, its speeds and where the car began to slow
+    down for it (``slows_m``, as in a lap of the driver). Nothing of the
+    pedals, the steering, the gear or the tyres: LFS says them of no car
+    but the one that is watched.
+    """
+    grid = lap_grid(length_m)
+    along = lap.along_m
+    kmh = np.interp(grid, along, lap.kmh)
+    ordered = sorted(corners, key=lambda corner: corner.start_m)
+    rows: list[dict[str, Any]] = []
+    for corner, slows_at in zip(ordered, slowing_points(grid, kmh, ordered), strict=True):
+        edges = [corner.start_m, corner.end_m]
+        into, out = (float(v) for v in np.interp(edges, along, lap.clock_s))
+        entry, leaving = (float(v) for v in np.interp(edges, along, lap.kmh))
+        inside = lap.kmh[(along >= corner.start_m) & (along <= corner.end_m)]
+        rows.append(
+            {
+                "n": corner.number,
+                "entry_kmh": round(entry, 1),
+                "min_kmh": round(min(entry, leaving, *inside.tolist()), 1),
+                "exit_kmh": round(leaving, 1),
+                "slows_m": _before_apex(corner, slows_at),
+                "time_ms": round((out - into) * 1000.0),
+            }
+        )
+    return {
+        "lap": lap.number,
+        "time_ms": lap.time_ms,
+        "driver": lap.driver,
+        "length_m": round(length_m, 2),
+        "points": int(grid.size),
+        "traces": {
+            "t": _listed(np.interp(grid, along, lap.clock_s) * 1000.0, 0),
+            "speed": _listed(kmh, 1),
+            "x": _listed(np.interp(grid, along, lap.x), 1),
+            "y": _listed(np.interp(grid, along, lap.y), 1),
+        },
+        "corners": rows,
+    }
 
 
 def _road_axis(lap: LapTelemetry) -> TrackAxis | None:
@@ -506,6 +597,20 @@ class SessionLaps:
     @property
     def car(self) -> str | None:
         return self._key[1] if self._key else None
+
+    def rival(self, lap: CarLap, lap_m: float) -> dict[str, Any] | None:
+        """``lap`` of another car as a document to compare the laps here with.
+
+        :func:`rival_document` with the corners and the length of these
+        laps. ``lap_m`` is how long the lap was that the car was followed
+        along (the table of its track). ``None`` while there is no lap to
+        compare it with, and when these are read along another length: they
+        are not laps of that track.
+        """
+        length = self._length_m
+        if length is None or abs(lap_m - length) > SAME_LENGTH_M:
+            return None
+        return rival_document(lap, self._corners, length)
 
     def accepts(self, lap: LapTelemetry) -> bool:
         """``lap`` was driven with the car and on the track of the laps here (or is the first)."""
