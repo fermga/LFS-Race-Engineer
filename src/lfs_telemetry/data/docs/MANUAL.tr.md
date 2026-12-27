@@ -1377,7 +1377,7 @@ kilitliyken de tıklanabilir kalır.
   **Otomatik** modunu kapatır.
 - **Otomatik** modu, ekrandaki aracı neden gösterdiğini uyarıların altında
   söyler: bir mücadele, iyileşen bir tur, bir temas, lider. Bir mücadele
-  sürdükçe onu sekizer saniyelik sıralarla seçtiğiniz görünümden ve bir
+  sürdükçe onu altışar saniyelik sıralarla seçtiğiniz görünümden ve bir
   başkasından gösterir: pist kameraları ve rakibi önünde olan arkadaki
   aracın kokpiti. Mücadele bitince görünümünüze döner.
 

@@ -1308,7 +1308,7 @@ heading. It remains clickable when driving layers are locked.
   Changing the driver or view manually turns off **Auto**.
 - Auto says under the alerts why it shows the car on air: a battle, a lap
   that improves, a contact, the leader. While a battle goes on, Auto shows
-  it in turns of eight seconds from the view you chose and from another one:
+  it in turns of six seconds from the view you chose and from another one:
   the trackside cameras and the cockpit of the car behind, which has its
   rival in front. When the battle is over it returns to your view.
 

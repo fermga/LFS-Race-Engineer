@@ -1391,7 +1391,7 @@ capas de pilotaje.
   **Auto**.
 - Auto dice debajo de los avisos por qué enseña el coche que está en
   pantalla: una lucha, una vuelta que mejora, un golpe, el líder. Mientras
-  dura una lucha, Auto la enseña por turnos de ocho segundos desde la vista
+  dura una lucha, Auto la enseña por turnos de seis segundos desde la vista
   que elegiste y desde otra: las cámaras de pista y la cabina del coche que
   va detrás, que tiene a su rival delante. Cuando la lucha acaba, vuelve a
   tu vista.

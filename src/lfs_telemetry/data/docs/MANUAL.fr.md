@@ -1404,7 +1404,7 @@ les calques de pilotage sont verrouillés.
   Changer manuellement de pilote ou de vue désactive **Auto**.
 - Auto indique sous les alertes pourquoi il montre la voiture à l’écran :
   une lutte, un tour en amélioration, un contact, le leader. Tant qu’une
-  lutte dure, Auto la montre par tranches de huit secondes depuis la vue que
+  lutte dure, Auto la montre par tranches de six secondes depuis la vue que
   vous avez choisie et depuis une autre : les caméras de piste et le cockpit
   de la voiture qui suit, qui a sa rivale devant elle. Quand la lutte est
   terminée, il revient à votre vue.

@@ -1361,7 +1361,7 @@ bloccati.
   Cambiare manualmente pilota o visuale disattiva **Auto**.
 - Auto dice sotto gli avvisi perché mostra l’auto in onda: una lotta, un
   giro in miglioramento, un contatto, il leader. Finché una lotta continua,
-  Auto la mostra a turni di otto secondi dalla vista che hai scelto e da
+  Auto la mostra a turni di sei secondi dalla vista che hai scelto e da
   un’altra: le telecamere di pista e l’abitacolo dell’auto che segue, che ha
   il rivale davanti. Quando la lotta finisce torna alla tua vista.
 

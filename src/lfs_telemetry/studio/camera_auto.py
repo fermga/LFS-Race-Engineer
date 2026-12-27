@@ -39,7 +39,7 @@ _MIN_SHOT_S = {
 }
 _ROTATE = ("quiet", "first", "battle")
 #: Seconds a battle is seen from each of its two views, one after the other.
-BATTLE_VIEW_S = 8.0
+BATTLE_VIEW_S = 6.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -362,5 +362,7 @@ class ShotPlanner:
             return age < 3
         if shot.kind == "battle":
             active = any(s.kind == "battle" and s.target == shot.target for s in self._options)
-            return age < (10 if active else 9)
+            # A shot that is not urgent waits for both views of a battle that goes on
+            # to have had their turn: the second one would be a glimpse before the cut.
+            return age < (2 * BATTLE_VIEW_S if active else 9)
         return age < _MIN_SHOT_S.get(shot.kind, 9)
