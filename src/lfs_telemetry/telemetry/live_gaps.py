@@ -13,6 +13,7 @@ Pure logic (no I/O, no asyncio); easy to unit-test.
 
 from __future__ import annotations
 
+import math
 from array import array
 from collections.abc import Collection, Sequence
 from statistics import fmean
@@ -29,7 +30,9 @@ MAX_SPEED_MS = 120.0
 NODE_SLACK_M = 25.0
 #: A car without a valid position for longer than this (s) starts again.
 SILENCE_S = 5.0
-#: Below these speeds (m/s) a car is standing still, and in trouble.
+#: Below these speeds (m/s) a car is standing still, and in trouble. In
+#: trouble is a car that had got going: one that moves off from the grid or
+#: from its garage is as slow, and nothing is wrong with it.
 STANDING_MS = 0.5
 CRAWL_MS = 5.0
 #: The gap is no longer than the car behind needs to get to the other one,
@@ -53,14 +56,15 @@ class _Trail:
     is ``size`` less.
     """
 
-    __slots__ = ("_times", "count", "first", "size", "trouble", "when")
+    __slots__ = ("_times", "count", "first", "rolling", "size", "trouble", "when")
 
     def __init__(self, node: int, when: float, size: int) -> None:
         self.size = size
         self.count = node
         # When it reached the node it is first seen at is not known.
         self.first = node + 1
-        self.trouble = -1  # where it was last seen crawling
+        self.rolling = False  # it has been at speed since it was first seen
+        self.trouble = -1  # where it was last seen crawling, after that
         self.when = when
         self._times = array("d", bytes(8 * 2 * size))
 
@@ -141,7 +145,9 @@ class PassageBook:
             trail = self._trails.get(plid)
             if trail is None or (when > trail.when and not self._drive(trail, car.node, when)):
                 trail = self._trails[plid] = _Trail(car.node, when, size)
-            if car.speed_ms < CRAWL_MS:
+            if car.speed_ms >= CRAWL_MS:
+                trail.rolling = True
+            elif trail.rolling:
                 trail.trouble = trail.count
         for plid in self._trails.keys() - {car.player_id for car in cars}:
             del self._trails[plid]
@@ -206,6 +212,10 @@ class PassageBook:
             return min(passage, REACH_FACTOR * reach + REACH_SLACK_S)
         fastest = max(front.speed_ms, rear.speed_ms)
         if ahead.trouble >= ahead.count - steps and fastest > STANDING_MS:
+            if not steps:
+                # Two cars in one node are 0 m apart by their nodes: they
+                # say themselves how far it is from one to the other.
+                gap_m = max(gap_m, math.hypot(front.x_m - rear.x_m, front.y_m - rear.y_m))
             return min(passage, gap_m / fastest)
         return passage
 
