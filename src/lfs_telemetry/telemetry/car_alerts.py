@@ -11,6 +11,7 @@ from .protocol.packets import (
     DL_FUELWARN,
     DL_OILWARN,
     DL_PITSPEED,
+    DL_SHIFT,
     DLF_ENGINE_SEVERE,
 )
 
@@ -28,6 +29,11 @@ def _is_show_lights(bits: Any) -> bool:
 def pit_limiter_on(bits: Any) -> bool | None:
     """Whether ShowLights has the pit limiter lamp on; ``None`` without a reading."""
     return bool(bits & DL_PITSPEED) if _is_show_lights(bits) else None
+
+
+def shift_lamp_on(bits: Any) -> bool | None:
+    """Whether ShowLights has the shift lamp of the car on; ``None`` without a reading."""
+    return bool(bits & DL_SHIFT) if _is_show_lights(bits) else None
 
 
 def dashboard_warnings(bits: Any) -> list[str]:

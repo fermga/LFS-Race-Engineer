@@ -1061,7 +1061,7 @@ fark katmanları yalnızca mesafeyi gösterir.
 | Katman | Nasıl okunur |
 | --- | --- |
 | **Vites** | İleri vitesler beyaz, boş vites (`N`) açık mavi ve geri vites (`R`) sarı renkte gösterilir. |
-| **Vites ışıkları** | Tek koltuklu yarış araçlarının direksiyonundaki gibi yan yana on beş ışık ve altında sayı. Ayarlanan devir sınırının %60’ından itibaren birer birer yanarlar: beş yeşil, beş kırmızı ve %84’ten itibaren beş mavi. %95’te sıranın sonundaki iki turuncu ışık yanıp sönmeye başlar: vites büyütme zamanı. Devir sınırında on beş ışığın tümü maviye döner. |
+| **Vites ışıkları** | Tek koltuklu yarış araçlarının direksiyonundaki gibi yan yana on beş ışık ve altında sayı. Ayarlanan devir sınırının %60’ından itibaren birer birer yanarlar: beş yeşil, beş kırmızı ve %84’ten itibaren beş mavi. %95’te sıranın sonundaki iki turuncu ışık yanıp sönmeye başlar: vites büyütme zamanı. Devir sınırında on beş ışığın tümü maviye döner. LFS bir aracın devir sınırını bildirmez, ama aracın kendi vites lambasını yakar. Bu lamba yandığında sıradaki ışıkların hiçbiri yanmıyorsa devir sınırı o araç için fazla yüksektir ve sıra, siz değiştirene kadar **Studio’da devir sınırını düşürün** yazısını gösterir. |
 | **Devir saati** | Bin rpm cinsinden numaralandırılmış, ibreli yuvarlak kadran ve altında tam değer. Sarı ve kırmızı, ayarlanan devir sınırının %84’ünde ve %95’inde, **Vites ışıkları** katmanındaki mavi ve turuncu ışıkların yandığı yerde başlar. |
 | **Hız** | Hız, km/h cinsinden. Duran bir araç geçerli bir `0` okuması verebilir. |
 | **Hız göstergesi** | km/h cinsinden, ibreli yuvarlak kadran ve altında tam değer. Ölçeğin sonu aşılırsa ibre orada kalır, sayı artmaya devam eder. |

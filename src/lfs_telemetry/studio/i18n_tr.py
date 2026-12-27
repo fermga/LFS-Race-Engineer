@@ -1331,6 +1331,7 @@ TR: dict[str, str] = {
     "Delta lights": "Delta ışıkları",
     "Delta dial": "Delta kadranı",
     "Delta": "Delta",
+    "Lower the rev limit in Studio": "Studio’da devir sınırını düşürün",
     "Rev limit:": "Devir sınırı:",
     "Full scale:": "Tam ölçek:",
     "G-meter": "G ölçer",

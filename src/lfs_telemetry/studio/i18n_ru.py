@@ -2221,6 +2221,7 @@ RU: dict[str, str] = {
     "Delta lights": "Индикатор дельты",
     "Delta dial": "Стрелка дельты",
     "Delta": "Дельта",
+    "Lower the rev limit in Studio": "Уменьшите предельные обороты в Studio",
     "Rev limit:": "Предельные обороты:",
     "Full scale:": "Предел шкалы:",
     "G-meter": "Индикатор перегрузок",

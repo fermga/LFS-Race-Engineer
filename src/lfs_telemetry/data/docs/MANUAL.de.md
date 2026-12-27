@@ -1073,7 +1073,7 @@ die Entfernung.
 | Ebene | Anzeige |
 | --- | --- |
 | **Gang** | Vorwärtsgänge weiß, Leerlauf (`N`) hellblau und Rückwärtsgang (`R`) gelb. |
-| **Schaltlichter** | Fünfzehn Lichter in einer Reihe wie am Lenkrad eines Formelwagens, darunter die Drehzahl. Sie gehen ab 60 % der eingestellten Drehzahlgrenze nacheinander an: fünf grüne, fünf rote und fünf blaue, die blauen ab 84 %. Ab 95 % blinken am Ende zwei orangefarbene: Zeit zum Hochschalten. An der Drehzahlgrenze werden alle fünfzehn blau. |
+| **Schaltlichter** | Fünfzehn Lichter in einer Reihe wie am Lenkrad eines Formelwagens, darunter die Drehzahl. Sie gehen ab 60 % der eingestellten Drehzahlgrenze nacheinander an: fünf grüne, fünf rote und fünf blaue, die blauen ab 84 %. Ab 95 % blinken am Ende zwei orangefarbene: Zeit zum Hochschalten. An der Drehzahlgrenze werden alle fünfzehn blau. LFS nennt die Drehzahlgrenze eines Autos nicht, schaltet aber dessen eigene Schaltlampe ein. Leuchtet sie, während in der Reihe kein einziges Licht an ist, ist die Drehzahlgrenze für dieses Auto zu hoch, und die Reihe zeigt **Senke die Drehzahlgrenze in Studio**, bis du sie änderst. |
 | **Drehzahlmesser** | Rundinstrument mit Zeiger, beziffert in Tausend U/min, darunter der genaue Wert. Gelb und Rot beginnen bei 84 % und 95 % der eingestellten Drehzahlgrenze, dort, wo die blauen und die orangefarbenen **Schaltlichter** angehen. |
 | **Geschwindigkeit** | Geschwindigkeit in km/h. Für ein stehendes Fahrzeug kann `0` ein gültiger Messwert sein. |
 | **Tachometer** | Rundinstrument mit Zeiger in km/h, darunter der genaue Wert. Jenseits des Skalenendes bleibt der Zeiger dort stehen und die Zahl steigt weiter. |

@@ -159,7 +159,7 @@ def test_yellow_and_red_start_where_the_blue_and_orange_lamps_come_on(source, ma
         for win in (dial, lights):
             win.render_to_image()
         _text, _place, warning = dial._build_view()
-        figure, lit, end = lights._build_view()
+        figure, lit, end, _too_high = lights._build_view()
         assert (warning, figure) == (stage, dial._build_view()[0])
         assert (lit > 10, end) == (stage >= 1, stage == 2)
     scale = dial._scale()

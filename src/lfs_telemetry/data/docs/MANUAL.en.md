@@ -998,7 +998,7 @@ at that moment. Until then, the gap layers show just the distance.
 | Layer | Reading |
 | --- | --- |
 | **Gear** | Forward gears in white, neutral (`N`) in light blue and reverse (`R`) in yellow. |
-| **Shift lights** | Fifteen lamps in a row, as on the wheel of a single-seater, and the figure below. They light up one by one from 60 % of the configured rev limit: five green, five red and five blue, the blue ones from 84 %. At 95 %, two orange lamps at the end start to flash: change up. At the limit the fifteen turn blue. |
+| **Shift lights** | Fifteen lamps in a row, as on the wheel of a single-seater, and the figure below. They light up one by one from 60 % of the configured rev limit: five green, five red and five blue, the blue ones from 84 %. At 95 %, two orange lamps at the end start to flash: change up. At the limit the fifteen turn blue. LFS does not tell the rev limit of a car, but it does light the car's own shift lamp. If it lights that lamp while not one lamp of the row is lit, the limit is too high for that car, and the row shows **Lower the rev limit in Studio** until you change it. |
 | **Rev counter** | Round dial with a needle, numbered in thousands of rpm, and the exact figure below it. Yellow and red start at 84 % and 95 % of the configured rev limit, where the blue and the orange **Shift lights** come on. |
 | **Speed** | Speed in km/h. A stationary car can give a valid reading of `0`. |
 | **Speedometer** | Round dial with a needle, in km/h, and the exact figure below it. Past the end of the scale the needle waits there and the figure keeps rising. |

@@ -404,7 +404,7 @@ def test_modules_show_dashes_once_the_data_are_stale(qapp, clock):
         assert windows["speed"]._value_text() == fmt.NO_VALUE
         assert windows["gear"]._build_view() == fmt.NO_VALUE
         assert windows["fuel"]._value_text() == fmt.NO_VALUE
-        assert windows["rpm"]._build_view() == (fmt.NO_VALUE, 0, False)
+        assert windows["rpm"]._build_view() == (fmt.NO_VALUE, 0, False, False)
         assert windows["gap"]._build_view() == (tr("AHEAD"), fmt.NO_VALUE, "", False)
         assert windows["session"]._build_view() == build_session_view({})
         assert windows["session"]._build_view().rows == ()

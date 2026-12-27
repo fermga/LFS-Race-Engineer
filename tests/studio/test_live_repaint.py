@@ -125,7 +125,7 @@ def test_a_setting_or_a_resize_changes_the_picture(qapp, overlay):
     qapp.processEvents()
     assert rpm.paint_count == before[0] + 1
     assert rpm.content_revision > before[1]
-    assert rpm._build_view() == ("4100", 10, False)
+    assert rpm._build_view() == ("4100", 10, False, False)
 
     revision = rpm.content_revision
     rpm.resize(rpm.width() + 40, rpm.height())
