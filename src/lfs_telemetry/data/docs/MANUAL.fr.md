@@ -2400,6 +2400,14 @@ aérienne sous les voitures avec une opacité de 68 %, sans bords de piste,
 secteurs ni numéros de virage. Une voiture qui quitte ces routes reste sur
 la carte. La carte de **Tours** affiche la même image sous les tours.
 
+Sur une piste sans tracé propre, la carte apprend par où passent les
+voitures. Une bande claire apparaît là où elles ont roulé et se complète
+pendant les premiers tours : le parcours d’une configuration ouverte ou
+d’un tracé de cônes se voit ainsi sans carte de piste. Elle dépend du
+calque **Bords de piste**. La page la garde pour la session affichée et
+nulle part ailleurs : une page ouverte plus tard repart de zéro, et une
+nouvelle session recommence.
+
 Avec **Calques**, dans l’en-tête de la carte, choisissez ce que la carte
 trace du circuit. Ce sont les
 [calques de la carte de l’analyse](#1312-calques-et-calibrage) :

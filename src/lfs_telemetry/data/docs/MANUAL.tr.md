@@ -2314,6 +2314,14 @@ araçların altında %68 opaklıkla gösterir; pist kenarları, sektörler ve
 viraj numaraları çizilmez. Bu yolların dışına çıkan bir araç haritada
 kalır. **Turlar** haritası aynı görüntüyü turların altında gösterir.
 
+Kendine ait bir pist çizgisi olmayan bir pistte harita, araçların
+nereden geçtiğini öğrenir. Geçtikleri yerde açık renkli bir bant belirir
+ve ilk turlarda tamamlanır: böylece açık bir düzenin veya konilerle
+kurulan bir parkurun güzergâhı pist haritası olmadan da görünür.
+**Pist kenarları** katmanına bağlıdır. Sayfa onu ekrandaki oturum için
+saklar, başka hiçbir yerde saklamaz: daha sonra açılan bir sayfa sıfırdan
+başlar, yeni bir oturum da yeniden başlar.
+
 Haritanın pistten neleri çizeceğini harita başlığındaki **Katmanlar** ile
 seçin. Bunlar
 [Analiz haritasının katmanlarıdır](#1312-katmanlar-ve-kalibrasyon):

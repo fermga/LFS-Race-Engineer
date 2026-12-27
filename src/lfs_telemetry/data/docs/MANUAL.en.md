@@ -2166,6 +2166,13 @@ under the cars at 68% opacity, without track edges, sector lines or corner
 numbers. A car that leaves those roads stays on the map. The map of
 **Laps** shows the same picture under the laps.
 
+On a track without a road of its own, the map learns where the cars
+drive. A light band appears where they have been and fills in over the
+first laps, so the course of an open configuration or of a layout of
+cones shows without a track map. It goes with the **Track edges** layer.
+The page keeps it for the session on screen and nowhere else: a page
+opened later starts from nothing, and a new session starts again.
+
 Use **Layers** in the map header to choose what the map draws of the
 circuit. They are the
 [layers of the Analysis map](#1312-layers-and-calibration):

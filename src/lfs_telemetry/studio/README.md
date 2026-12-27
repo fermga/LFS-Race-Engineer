@@ -723,6 +723,13 @@ The Observer tab connects the following components that run without Qt.
   roads of the environment and the same image placement. The page keeps
   it apart from a circuit (`venue`) and draws the picture alone under
   the cars and under the laps.
+- On a track that Studio has no road of (an answer to `track.json`
+  without `xy`), the page learns one from where the cars drive
+  (`learnRoad`, with every `state.json`): one stretch for each square of
+  4 m that a car comes into first, drawn as a band 8 m wide with the
+  layer of the edges (`app.observer_page.DRIVEN_ROAD`). It is kept by
+  the page alone, for the track and the session on screen, and is never
+  sent anywhere.
 - `lfs_telemetry.app.observer_page` is a self-contained HTML page. It
   requests `strings.json` on startup, `track.json` on a track change
   and `state.json` every 100 ms (10 Hz). When `event_revision` changes,

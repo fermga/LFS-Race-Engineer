@@ -2282,6 +2282,14 @@ le auto con opacità del 68 %, senza bordi della pista, settori né numeri
 delle curve. Un’auto che esce da quelle strade resta sulla mappa. La mappa
 di **Giri** mostra la stessa immagine sotto i giri.
 
+Su una pista senza un tracciato proprio, la mappa impara dove passano le
+auto. Dove hanno girato compare una fascia chiara, che si completa nei
+primi giri: così il percorso di una configurazione aperta o di un
+tracciato di coni si vede anche senza mappa della pista. Dipende dal
+livello **Bordi della pista**. La pagina la conserva per la sessione
+mostrata e in nessun altro posto: una pagina aperta più tardi parte da
+zero, e una nuova sessione ricomincia.
+
 Con **Livelli**, nell’intestazione della mappa, scegli che cosa la mappa
 disegna del circuito. Sono i
 [livelli della mappa dell’analisi](#1312-livelli-e-calibrazione):

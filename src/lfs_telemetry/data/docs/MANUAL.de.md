@@ -2326,6 +2326,14 @@ Fahrzeugen mit 68 % Deckkraft, ohne Streckenränder, Sektoren oder
 Kurvennummern. Ein Fahrzeug, das diese Straßen verlässt, bleibt auf der
 Karte. Die Karte von **Runden** zeigt dasselbe Bild unter den Runden.
 
+Auf einer Strecke ohne eigenen Streckenverlauf lernt die Karte, wo die
+Fahrzeuge fahren. Wo sie gefahren sind, erscheint ein helles Band, das
+sich in den ersten Runden schließt. So ist der Kurs einer offenen
+Konfiguration oder eines Hütchenkurses auch ohne Streckenkarte zu sehen.
+Es gehört zur Ebene **Streckenränder**. Die Seite behält es für die
+angezeigte Sitzung und sonst nirgends: Eine später geöffnete Seite beginnt
+bei null, und eine neue Sitzung beginnt von vorn.
+
 Mit **Ebenen** in der Kopfzeile der Karte wählst du, was die Karte von der
 Strecke zeichnet. Es sind die
 [Ebenen der Analysekarte](#1312-ebenen-und-kalibrierung): **Luftbild**,

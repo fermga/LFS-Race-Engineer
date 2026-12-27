@@ -79,6 +79,11 @@ versioning; dates are UTC.
   picture of its environment under the cars and under the laps. LFS gives those
   configurations no road of their own, so the map showed the cars on a blank
   background. It opens on the roads of the environment.
+- On a track without a road of its own, the map of **Session** learns where
+  the cars drive: a light band appears where they have been and fills in over
+  the first laps. The course of an open configuration or of a layout of cones
+  then shows without a track map. The band goes with the **Track edges** layer
+  and belongs to the session on screen.
 - The image of the menu bar of Studio (**Personalization → Custom image**) is
   shown in the header of the Observer pages as well. Anyone who can open the
   page sees it, guests over the Internet included.

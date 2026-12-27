@@ -204,3 +204,27 @@ globalThis.fetch = async (path,options) => {
 })().catch(error=>{console.error(error);process.exitCode=1;});
 """
     )
+
+
+def test_every_picture_of_the_timing_teaches_the_map_where_the_cars_drive():
+    _run_page_script(
+        _DRIVER_DOM
+        + r"""
+const incoming = {live:true,session:{mode:"race",track:"LA1",epoch:3},
+  rows:[{plid:1,entry_id:10,name:"Driver",lap:8,x:10,y:10}],flags:{yellow:[]},me:null};
+json = async () => incoming;
+drawBoard = refreshMap = updateTrack = () => {};
+global.Path2D = class { moveTo(){} lineTo(){} };
+workspace = element("main");
+$("views").querySelectorAll = () => [];
+$("detail").append = () => {};
+(async () => {
+  roadless = true;
+  await tick();
+  assert.deepEqual([driven.track,driven.epoch,driven.count],["LA1",3,0]);
+  incoming.rows[0].x = 14;
+  await tick();
+  assert.equal(driven.count,1);
+})().catch(error=>{console.error(error);process.exitCode=1;});
+"""
+    )

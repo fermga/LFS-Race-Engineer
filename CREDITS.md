@@ -32,11 +32,13 @@ their respective licences.
   MoTeC retains its rights to its software. This project includes no
   MoTeC code, binaries, assets or workbook files.
 - [LFS Interface System](https://github.com/iznoguuud/lfs) by iznoguuud
-  (MIT) prompted the comparison of the driver with another car, corner by
-  corner, from nothing but the positions that InSim reports of every car:
-  the best lap of each other car in the **Laps** view of Observer. It was
-  written anew in Python from that idea and the InSim documentation. No
-  code from that project ships with this one.
+  (MIT) prompted two things that Observer does from nothing but the
+  positions that InSim reports of every car: the comparison of the driver
+  with another car, corner by corner, with the best lap of each other car
+  in the **Laps** view; and the road that the map learns from where the
+  cars drive on a track that LFS gives no road of. Both were written anew
+  in Python from those ideas and the InSim documentation. No code from
+  that project ships with this one.
 - The [LiveKit client](https://github.com/livekit/client-sdk-js) and
   [aiortc](https://github.com/aiortc/aiortc) were references when
   reviewing Observer reconnections and video delivery. The Windows

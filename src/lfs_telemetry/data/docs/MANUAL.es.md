@@ -2337,6 +2337,14 @@ bajo los coches al 68 % de opacidad, sin bordes de pista, sectores ni
 números de curva. Un coche que se sale de esas carreteras sigue en el
 mapa. El mapa de **Vueltas** muestra la misma imagen bajo las vueltas.
 
+En una pista sin trazado propio, el mapa aprende por dónde pasan los
+coches. Aparece una banda clara por donde han rodado, que se completa en
+las primeras vueltas, de modo que el recorrido de una configuración
+abierta o de un trazado de conos se ve sin mapa de pista. Va con la capa
+**Bordes de la pista**. La página la guarda para la sesión en pantalla y
+en ningún otro sitio: una página abierta más tarde empieza de cero, y una
+sesión nueva empieza otra vez.
+
 Con **Capas**, en la cabecera del mapa, eliges qué dibuja el mapa del
 circuito. Son las
 [capas del mapa de Análisis](#1312-capas-y-calibración):
