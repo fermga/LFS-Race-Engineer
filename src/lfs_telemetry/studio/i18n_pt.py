@@ -822,9 +822,7 @@ PT: dict[str, str] = {
     "takes the chequered flag": "recebe a bandeira de xadrez",
     "takes the chequered flag in P{pos}": "recebe a bandeira de xadrez em P{pos}",
     "Grid P{pos}": "Grelha P{pos}",
-    "Overview": "Geral",
     "Driver tracking": "Acompanhamento",
-    "Engineer": "Engenheiro",
     "Mark drivers on the map or in {view} to follow them here.": (
         "Marque pilotos no mapa ou em {view} para os acompanhar aqui."
     ),
@@ -1303,8 +1301,6 @@ PT: dict[str, str] = {
     "Show {layer}": "Mostrar {layer}",
     "Preview with sample data": "Pré-visualização com dados de exemplo",
     "Background opacity": "Opacidade do fundo",
-    "Show the Studio circuit image": "Mostrar imagem do circuito do Studio",
-    "Hide the Studio circuit image": "Ocultar imagem do circuito do Studio",
     "Circuit image unavailable. Click to retry.": "Imagem do circuito indisponível. Clique para tentar novamente.",
     "Original size": "Tamanho original",
     "Display and VR": "Ecrã e RV",
@@ -1581,6 +1577,21 @@ PT: dict[str, str] = {
     "Pace": "Ritmo",
     "Trend": "Tendência",
     "No whole laps yet": "Ainda sem voltas completas",
+    "Each lap appears here as it ends.": "Cada volta aparece aqui assim que termina.",
+    "{laps} left": "restam {laps}",
+    "Stint {n}": "Série {n}",
+    "Start": "Partida",
+    "Air inside at the end of the lap, °C": "Ar interior no fim da volta, °C",
+    "Follow the newest lap": "Seguir a volta mais recente",
+    "Reference lap": "Volta de referência",
+    "Lap to compare": "Volta a comparar",
+    "Another whole lap is needed to compare two.": (
+        "É necessária outra volta completa para comparar duas."
+    ),
+    "Let this engineer see my laps": "Permitir a este engenheiro ver as minhas voltas",
+    "The laps of this session as you drive them, to compare two of them. The page cannot save them.": (
+        "As voltas desta sessão à medida que são concluídas, para comparar duas. A página não as pode guardar."
+    ),
     "Fuel laps left": "Autonomia em voltas",
     "Timing": "Tempos",
     "Gaps to rivals": "Diferenças para rivais",

@@ -33,8 +33,8 @@ language. **F1** opens the channel guide with units and reading tips.
 Open [Personalization](src/lfs_telemetry/data/docs/MANUAL.en.md#143-personalization)
 to choose one of thirteen Studio skins, switch between light and dark modes
 or replace the Live for Speed logo on the menu bar with your own image.
-Observer picks up skin and mode changes without a refresh. Your image
-stays in Studio.
+Observer picks up skin and mode changes without a refresh, and shows the
+image of the menu bar in its header to anyone who opens the page.
 
 ## Contents
 
@@ -114,10 +114,11 @@ are outside the scope of the map.
 
 Where available, the calibrated aerial picture starts at 35% opacity.
 Observer raises it to 68% while following a car to show nearby pavement.
-Use *Layers → Aerial picture* in Analysis or the picture button under
-*Map* in Observer to hide or restore it. LA has no picture, and KY8 and
+Use *Layers → Aerial picture* in Analysis or on any Observer map to hide
+or restore it. LA has no picture, and KY8 and
 KY8R have partial coverage. The map still works if the picture fails to load.
-Observer shares only the bundled picture. Private images stay on your PC.
+Observer shares only the bundled picture. Your own circuit pictures stay
+on your PC.
 
 ## Install and run
 
@@ -409,7 +410,7 @@ settings are temporary. Clear both boxes before launching to leave
 | Mode | When to use it | What you need |
 | --- | --- | --- |
 | [Spectator](src/lfs_telemetry/data/docs/MANUAL.en.md#spectator) | Public timing, standings and map for live sessions and multiplayer replays. You can also use this mode while driving. | InSim only. Leave capture off to use the spectator camera controls. |
-| [Race engineer](src/lfs_telemetry/data/docs/MANUAL.en.md#race-engineer) | Your own live telemetry on a dashboard with the instruments of the overlay: dials, pedals, grip, tyre temperatures, fuel, track traffic, radar, theoretical line and pace. It adds the gaps in a race and the drivers you track. | Start capture on the driver's PC. Overlay-only mode works. Select this mode once Studio identifies the local human driver on track. |
+| [Race engineer](src/lfs_telemetry/data/docs/MANUAL.en.md#race-engineer) | Your own live telemetry on a dashboard with the instruments of the overlay: dials, pedals, grip, tyre temperatures, fuel, track traffic, radar, theoretical line and pace. It adds the gaps in a race and the drivers you track. A second view, *Laps*, lists [the laps of the session](src/lfs_telemetry/data/docs/MANUAL.en.md#126-laps-of-the-session) and compares two of them on the map, on the charts and corner by corner. The page only shows them: it has no way to save a lap. | Start capture on the driver's PC. Overlay-only mode works. Select this mode once Studio identifies the local human driver on track. |
 
 #### Choose what to follow
 
@@ -442,19 +443,22 @@ connects by itself there. For another device, choose one of the following.
 
 | Connection | Where the code appears | Who enters it |
 | --- | --- | --- |
-| [Local network](src/lfs_telemetry/data/docs/MANUAL.en.md#sharing-the-page) | No code for timing. For [local video](src/lfs_telemetry/data/docs/MANUAL.en.md#sharing-live-video), click *Share LFS video* in Studio to display six digits. | The viewer enters the code under *Overview → Connect* in their browser within five minutes. It works once for one viewer. |
+| [Local network](src/lfs_telemetry/data/docs/MANUAL.en.md#sharing-the-page) | No code for timing. For [local video](src/lfs_telemetry/data/docs/MANUAL.en.md#sharing-live-video), click *Share LFS video* in Studio to display six digits. | The viewer enters the code under *Session → Connect* in their browser within five minutes. It works once for one viewer. |
 | [Internet invitation](src/lfs_telemetry/data/docs/MANUAL.en.md#sharing-over-the-internet) | The guest opens your private link and clicks *Request access*. Their browser displays six digits. | The guest tells you the code. You enter it in Studio and click *Authorize* within two minutes, before the link expires. |
 
 **On a trusted local network**, tick *Allow access from my local network*
 and open the network address shown by Studio on the other device.
 `127.0.0.1` works only on the host. Anyone who can reach the local page
-can read the data you share, including engineer telemetry. The page uses
+can read the data you share, including engineer telemetry and laps. The
+page uses
 unencrypted HTTP. Turn off LAN access when finished. Studio remembers it.
 
 **Over the Internet on Windows**, stop local video and disable LAN access. Open *Share
 over the Internet*, select the official `cloudflared` executable and
 choose whether to include live video and game audio. You can invite
-an engineer from the garage while capture and InSim are active.
+an engineer from the garage while capture and InSim are active. An
+engineer sees your laps only while you tick
+*Let this engineer see my laps* for that device.
 
 1. Click *Create private link*. Wait for the address in step 2. Send it
    privately to the guest. The link expires after ten minutes without
@@ -497,7 +501,7 @@ video. Observer draws nothing over the picture.
 
 - The [player](src/lfs_telemetry/data/docs/MANUAL.en.md#using-the-player) starts muted. Click *Unmute* to hear
   game audio if shared. This leaves the driver's audio alone. Check the
-  incoming resolution under *Enlarge* in *Spectator* or *Engineer* in
+  incoming resolution under *Enlarge* in *Spectator* or *Driver* in
   *Race engineer*. The target is up to 1080p at 30 fps. Studio can reduce
   quality under load. *Stop video* keeps timing and telemetry running.
 - To review up to three minutes of a **live session** on the LFS PC,

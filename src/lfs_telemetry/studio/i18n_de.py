@@ -1221,9 +1221,7 @@ DE: dict[str, str] = {
     "takes the chequered flag": "wird abgewinkt",
     "takes the chequered flag in P{pos}": "wird auf P{pos} abgewinkt",
     "Grid P{pos}": "Startplatz P{pos}",
-    "Overview": "Übersicht",
     "Driver tracking": "Fahrerverfolgung",
-    "Engineer": "Ingenieur",
     "Mark drivers on the map or in {view} to follow them here.": (
         "Markiere Fahrer auf der Karte oder unter {view}, um sie hier zu verfolgen."
     ),
@@ -2174,8 +2172,6 @@ DE: dict[str, str] = {
     "Show {layer}": "{layer} anzeigen",
     "Preview with sample data": "Vorschau mit Beispieldaten",
     "Background opacity": "Hintergrunddeckkraft",
-    "Show the Studio circuit image": "Streckenbild aus Studio anzeigen",
-    "Hide the Studio circuit image": "Streckenbild aus Studio ausblenden",
     "Circuit image unavailable. Click to retry.": "Streckenbild nicht verfügbar. Zum erneuten Laden klicken.",
     "Original size": "Originalgröße",
     "Display and VR": "Anzeige und VR",
@@ -2567,6 +2563,21 @@ DE: dict[str, str] = {
     "Pace": "Rundentempo",
     "Trend": "Trend",
     "No whole laps yet": "Noch keine ganze Runde",
+    "Each lap appears here as it ends.": "Jede Runde erscheint hier, sobald sie beendet ist.",
+    "{laps} left": "noch {laps}",
+    "Stint {n}": "Stint {n}",
+    "Start": "Start",
+    "Air inside at the end of the lap, °C": "Luft im Reifen am Rundenende, °C",
+    "Follow the newest lap": "Der neuesten Runde folgen",
+    "Reference lap": "Referenzrunde",
+    "Lap to compare": "Vergleichsrunde",
+    "Another whole lap is needed to compare two.": (
+        "Zum Vergleichen fehlt noch eine weitere ganze Runde."
+    ),
+    "Let this engineer see my laps": "Dieser Ingenieur darf meine Runden sehen",
+    "The laps of this session as you drive them, to compare two of them. The page cannot save them.": (
+        "Die Runden dieser Sitzung, sobald sie gefahren sind, um zwei davon zu vergleichen. Die Seite kann sie nicht speichern."
+    ),
     "Fuel laps left": "Reichweite in Runden",
     "Timing": "Zeitnahme",
     "Gaps to rivals": "Abstände zu Gegnern",

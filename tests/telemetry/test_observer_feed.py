@@ -1394,6 +1394,32 @@ def test_an_outline_brings_the_theoretical_line_when_asked_for():
         assert "line" not in track_outline(track, line=True), track
 
 
+def test_an_outline_says_where_the_number_of_each_corner_goes():
+    """Beside the road on the outside of the bend, as the map of Analysis writes them."""
+    import json
+    import math
+
+    from lfs_telemetry.telemetry.corners import track_corners
+    from lfs_telemetry.telemetry.track.loader import cached_track_geometry
+    from lfs_telemetry.telemetry.track_map import TrackAxis
+
+    outline = track_outline("BL1")
+    corners = track_corners("BL1")
+    axis = TrackAxis.from_geometry(cached_track_geometry("BL1"))
+    assert corners and len(outline["corners"]) == len(corners)
+    low_x, low_y, high_x, high_y = outline["bounds"]
+    for corner, (number, x, y, east, north) in zip(corners, outline["corners"], strict=True):
+        place = axis.outside(corner.apex_m, corner.kind)
+        assert number == corner.number
+        assert (x, y) == pytest.approx(place[:2], abs=0.051)
+        assert (east, north) == pytest.approx(place[2:], abs=0.00051)
+        assert math.hypot(east, north) == pytest.approx(1.0, abs=0.002)
+        assert low_x <= x <= high_x and low_y <= y <= high_y
+    assert [number for number, *_place in outline["corners"]] == list(range(1, len(corners) + 1))
+    assert json.loads(json.dumps(outline["corners"])) == outline["corners"]
+    assert track_corners(None) is None and track_corners("no such track") is None
+
+
 @pytest.mark.parametrize("track", [None, "", "ZZ9"])
 def test_no_outline_for_a_track_the_application_has_no_table_of(track):
     assert track_outline(track) is None

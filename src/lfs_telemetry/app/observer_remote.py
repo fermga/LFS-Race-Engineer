@@ -31,6 +31,8 @@ from .observer_server import (
     _HTML,
     _JSON,
     _SIGNAL_LIMIT,
+    HEADER_PATH,
+    LAPS_PATH,
     TYPEFACES,
     ObserverServer,
     _CameraAccess,
@@ -94,6 +96,8 @@ class _Device:
     identity: object = field(default_factory=object, init=False)
     last_request: float = -math.inf
     delivery: _Delivery | None = None
+    #: The host lets this engineer see the laps of the session.
+    laps: bool = False
 
 
 class RemoteShare:
@@ -312,6 +316,29 @@ class RemoteShare:
                 self._source.pits.revoke(device)
                 return False
             return bool(self._source.pits.allow(device))
+
+    def set_laps(self, number: int, enabled: bool, *, expected: object | None = None) -> bool:
+        """Only the host can let an already paired engineer see the laps of the session.
+
+        It is a permission to read, so both devices can have it, and it stays with a
+        device through a driver swap: the laps themselves are not served meanwhile.
+        """
+        with self._lock:
+            device = self._devices.get(number)
+            if (
+                device is None
+                or (expected is not None and device.identity is not expected)
+                or not self._engineer
+                or not self._active()
+            ):
+                return False
+            device.laps = bool(enabled)
+            return device.laps
+
+    def laps_allowed(self, number: int) -> bool:
+        with self._lock:
+            device = self._devices.get(number)
+            return bool(device and device.laps)
 
     def pit_operator(self) -> int:
         with self._lock:
@@ -543,6 +570,7 @@ class RemoteShare:
                 cookie: str = "",
                 camera: bool = False,
                 pits: str = "",
+                laps: bool = False,
                 environment: str = "",
             ) -> None:
                 body = self._document_headers(status, body, kind)
@@ -553,6 +581,8 @@ class RemoteShare:
                     self.send_header("X-LFS-Camera", "1")
                 if pits:
                     self.send_header("X-LFS-Pits", pits)
+                if laps:
+                    self.send_header("X-LFS-Laps", "1")
                 self.send_header("Referrer-Policy", "no-referrer")
                 self.send_header("X-Content-Type-Options", "nosniff")
                 self.send_header("X-Frame-Options", "DENY")
@@ -636,6 +666,20 @@ class RemoteShare:
                         self._reply(403, device_notice(full), _HTML)
                 elif path == "/":
                     self._reply(200, share._source.themed_page(share._page), _HTML)
+                elif path == LAPS_PATH or path.startswith("/laps/"):
+                    with share._lock:
+                        allowed = (
+                            share._engineer
+                            and not share._driver_away
+                            and device.laps
+                            and share._devices.get(device.number) is device
+                        )
+                    if not allowed:
+                        self._reply()
+                        return
+                    body = share._source.remote_document(share._session, path, laps=True)
+                    # No such lap, or none yet: that is not the end of the invitation.
+                    self._reply(404 if body is None else 200, body or b"{}")
                 elif font := typeface(path):
                     self._reply(200, font, "font/ttf")
                 elif path == "/circuit.webp":
@@ -650,6 +694,17 @@ class RemoteShare:
                         self._reply(404)
                     else:
                         self._reply(200, image[0], "image/webp", environment=image[1])
+                elif path == HEADER_PATH:
+                    header = share._source.header_image()
+                    with share._lock:
+                        current = share._devices.get(device.number) is device
+                    if not current or not share._active():
+                        self._reply()
+                    elif header is None:
+                        # No image is not the end of the invitation.
+                        self._reply(404)
+                    else:
+                        self._reply(200, header, "image/png")
                 elif path == "/camera.json":
                     with share._lock:
                         camera = share._camera_locked(device)
@@ -676,7 +731,13 @@ class RemoteShare:
                         if share._engineer and path == "/state.json"
                         else ""
                     )
-                    self._reply(200, body, camera=control, pits=grant_key)
+                    reads_laps = (
+                        share._engineer
+                        and path == "/state.json"
+                        and device.laps
+                        and not share._driver_away
+                    )
+                    self._reply(200, body, camera=control, pits=grant_key, laps=reads_laps)
 
             def do_POST(self) -> None:
                 grant = self._check()

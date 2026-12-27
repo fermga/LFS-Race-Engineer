@@ -2,9 +2,22 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QFile, QIODevice, QSaveFile, QSize, QStandardPaths, Qt
+from PySide6.QtCore import (
+    QBuffer,
+    QByteArray,
+    QEvent,
+    QFile,
+    QIODevice,
+    QObject,
+    QSaveFile,
+    QSize,
+    QStandardPaths,
+    Qt,
+    Signal,
+)
 from PySide6.QtGui import (
     QAction,
     QActionGroup,
@@ -40,6 +53,55 @@ _HEADER_SIZE = QSize(136, 32)
 _PIXEL_RATIO = 4
 _MAX_BYTES = 8_000_000
 _MAX_PIXELS = 25_000_000
+
+
+class _Shared(QObject):
+    """The image of the menu bar, for whoever shows it elsewhere: the pages of Observer."""
+
+    changed = Signal()
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.png: bytes | None = None
+
+
+_shared: _Shared | None = None
+
+
+def _sharing() -> _Shared:
+    global _shared
+    if _shared is None:
+        _shared = _Shared()
+    return _shared
+
+
+def header_image_png() -> bytes | None:
+    """The image shown in the menu bar, as a PNG; ``None`` while there is none.
+
+    The pixels alone and no larger than the header shows them: what
+    :func:`_read_image` keeps of a file, with none of its metadata.
+    """
+    return _sharing().png
+
+
+def on_header_image_change(slot: Callable[[], None]) -> None:
+    """Connect a QObject's bound method. Qt disconnects it when destroyed."""
+    _sharing().changed.connect(slot)
+
+
+def _share_image(image: QImage | None) -> None:
+    png: bytes | None = None
+    if image is not None:
+        data = QByteArray()
+        buffer = QBuffer(data)
+        if buffer.open(QIODevice.OpenModeFlag.WriteOnly) and QImageWriter(buffer, b"png").write(
+            image
+        ):
+            png = bytes(data.data())
+    shared = _sharing()
+    if png != shared.png:
+        shared.png = png
+        shared.changed.emit()
 
 
 def _read_image(path: Path) -> QImage:
@@ -297,6 +359,7 @@ class PersonalizationMenu(QMenu):
                 mode = "none"
         self._image_mode = mode
         self._check_image()
+        _share_image(image)
         if image is None:
             self._header.clear()
             self._header.hide()

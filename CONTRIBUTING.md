@@ -83,6 +83,16 @@ is set in `[tool.coverage.report]` in `pyproject.toml`.
   wrong origins, expiry, mode changes and immediate rejection of pending
   commands on revocation without ending timing or video. Keep invitation
   URLs, guest codes, cookies and WebRTC descriptions out of logs.
+- **The laps of the session are private telemetry.** Serve the list and
+  each lap only in *Race engineer*, for the verified local driver, and
+  forget them when the driver, the car, the track or the mode changes.
+  An Internet guest reads them only while the host ticks that device's
+  own box, which is a permission to read and nothing else. The page shows
+  the laps and keeps them in memory: never add a way to save one or to
+  store it in the browser.
+- **The header image goes to everyone who opens the page.** Serve only the
+  small copy that the menu bar shows, as a PNG with none of the metadata of
+  the file the user chose, and say in the manuals that guests see it.
 - **A fix comes with a test that fails without it.** Build the bytes or
   frame in the test so it runs without LFS or a real capture.
 - **The documents are tested too.** `tests/test_docs.py` runs the

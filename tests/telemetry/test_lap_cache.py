@@ -340,3 +340,25 @@ def test_an_edited_lap_is_not_written_back_under_the_files_key(tmp_path):
 
     fresh = LapTelemetry.from_csv(csv)
     assert float(fresh.raw["speed_ms"].iloc[0]) == 30.0
+
+
+def test_a_lap_read_without_the_cache_neither_uses_it_nor_adds_to_it(tmp_path, count_enrich):
+    """The reader that goes through every lap of a race must not fill the cache with them."""
+    from lfs_telemetry.telemetry.lap import LapTelemetry
+
+    csv = tmp_path / "lap.csv"
+    csv.write_text(_LAP_CSV)
+
+    passing = LapTelemetry.from_csv(csv, cache=False)
+    enriched = passing.enriched
+    assert count_enrich["n"] == 1
+    assert lap_cache.total_bytes() == 0 and lap_cache.load(csv) is None
+
+    kept = LapTelemetry.from_csv(csv)
+    pd.testing.assert_frame_equal(kept.enriched, enriched)
+    assert count_enrich["n"] == 2 and lap_cache.load(csv) is not None
+
+    # A warm entry is not read either: the file is, and the entry stays as it was.
+    again = LapTelemetry.from_csv(csv, cache=False)
+    pd.testing.assert_frame_equal(again.enriched, enriched)
+    assert count_enrich["n"] == 3

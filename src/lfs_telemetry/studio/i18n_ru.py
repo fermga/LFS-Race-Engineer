@@ -1174,9 +1174,7 @@ RU: dict[str, str] = {
     "takes the chequered flag": "финиширует",
     "takes the chequered flag in P{pos}": "финиширует на P{pos}",
     "Grid P{pos}": "На старте P{pos}",
-    "Overview": "Обзор",
     "Driver tracking": "Пилоты",
-    "Engineer": "Инженер",
     "Mark drivers on the map or in {view} to follow them here.": (
         "Отметьте пилотов на карте или в разделе «{view}», чтобы следить за ними здесь."
     ),
@@ -2125,8 +2123,6 @@ RU: dict[str, str] = {
     "Show {layer}": "Показать {layer}",
     "Preview with sample data": "Предпросмотр на примере",
     "Background opacity": "Непрозрачность фона",
-    "Show the Studio circuit image": "Показать изображение трассы из Studio",
-    "Hide the Studio circuit image": "Скрыть изображение трассы из Studio",
     "Circuit image unavailable. Click to retry.": "Изображение трассы недоступно. Нажмите для повторной попытки.",
     "Original size": "Исходный размер",
     "Display and VR": "Экран и VR",
@@ -2506,6 +2502,21 @@ RU: dict[str, str] = {
     "Pace": "Темп кругов",
     "Trend": "Динамика",
     "No whole laps yet": "Полных кругов пока нет",
+    "Each lap appears here as it ends.": "Каждый круг появляется здесь сразу после завершения.",
+    "{laps} left": "осталось {laps}",
+    "Stint {n}": "Стинт {n}",
+    "Start": "Старт",
+    "Air inside at the end of the lap, °C": "Воздух в шине в конце круга, °C",
+    "Follow the newest lap": "Следить за последним кругом",
+    "Reference lap": "Эталонный круг",
+    "Lap to compare": "Сравниваемый круг",
+    "Another whole lap is needed to compare two.": (
+        "Чтобы сравнить два круга, нужен ещё один полный круг."
+    ),
+    "Let this engineer see my laps": "Разрешить инженеру видеть мои круги",
+    "The laps of this session as you drive them, to compare two of them. The page cannot save them.": (
+        "Круги этой сессии по мере их завершения, чтобы сравнить два из них. Страница не может их сохранить."
+    ),
     "Fuel laps left": "Остаток в кругах",
     "Timing": "Хронометраж",
     "Gaps to rivals": "Разрывы с соперниками",

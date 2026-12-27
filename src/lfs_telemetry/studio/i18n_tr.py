@@ -787,9 +787,7 @@ TR: dict[str, str] = {
     "takes the chequered flag": "damalı bayrağı gördü",
     "takes the chequered flag in P{pos}": "damalı bayrağı P{pos} olarak gördü",
     "Grid P{pos}": "Kalkış P{pos}",
-    "Overview": "Genel bakış",
     "Driver tracking": "Pilot takibi",
-    "Engineer": "Mühendis",
     "Mark drivers on the map or in {view} to follow them here.": (
         "Pilotları burada takip etmek için haritada veya “{view}” görünümünde işaretleyin."
     ),
@@ -1254,8 +1252,6 @@ TR: dict[str, str] = {
     "Show {layer}": "{layer} katmanını göster",
     "Preview with sample data": "Örnek verilerle önizleme",
     "Background opacity": "Arka plan opaklığı",
-    "Show the Studio circuit image": "Studio pist görüntüsünü göster",
-    "Hide the Studio circuit image": "Studio pist görüntüsünü gizle",
     "Circuit image unavailable. Click to retry.": "Pist görüntüsü kullanılamıyor. Yeniden denemek için tıklayın.",
     "Original size": "Orijinal boyut",
     "Display and VR": "Ekran ve VR",
@@ -1525,6 +1521,21 @@ TR: dict[str, str] = {
     "Pace": "Tempo",
     "Trend": "Eğilim",
     "No whole laps yet": "Henüz tam tur yok",
+    "Each lap appears here as it ends.": "Her tur bittiği anda burada görünür.",
+    "{laps} left": "{laps} kaldı",
+    "Stint {n}": "Stint {n}",
+    "Start": "Start",
+    "Air inside at the end of the lap, °C": "Tur sonunda lastik içi hava, °C",
+    "Follow the newest lap": "En yeni turu izle",
+    "Reference lap": "Referans tur",
+    "Lap to compare": "Karşılaştırılacak tur",
+    "Another whole lap is needed to compare two.": (
+        "İki turu karşılaştırmak için bir tam tur daha gerekli."
+    ),
+    "Let this engineer see my laps": "Bu mühendisin turlarımı görmesine izin ver",
+    "The laps of this session as you drive them, to compare two of them. The page cannot save them.": (
+        "Bu seansın turları, tamamlandıkça, ikisini karşılaştırmak için. Sayfa bunları kaydedemez."
+    ),
     "Fuel laps left": "Yakıtın yeteceği tur",
     "Timing": "Zamanlama",
     "Gaps to rivals": "Rakiplerle fark",

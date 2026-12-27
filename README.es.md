@@ -36,8 +36,9 @@ En [Personalización](src/lfs_telemetry/data/docs/MANUAL.es.md#143-personalizaci
 puedes elegir entre trece skins para Studio, alternar entre el modo claro
 y el oscuro o sustituir el logotipo de Live for Speed de la barra de
 menús por tu propia imagen.
-El Observador refleja los cambios de skin y modo sin recargar la página.
-La imagen personalizada se queda en Studio.
+El Observador refleja los cambios de skin y modo sin recargar la página,
+y enseña en su cabecera la imagen de la barra de menús a cualquiera que
+abra la página.
 
 ## Índice
 
@@ -122,11 +123,11 @@ exactitud los pianos ni los límites de colisión.
 La imagen aérea calibrada se muestra por defecto al 35 % de opacidad
 cuando está disponible. Al seguir un coche en Observador, la opacidad sube
 al 68 % para distinguir el asfalto cercano. Para ocultarla o recuperarla, usa *Capas →
-Imagen aérea* en Análisis o el botón de imagen bajo *Mapa* en
-Observador. LA carece de imagen y en KY8 y KY8R solo cubre parte del
+Imagen aérea* en Análisis o en cualquier mapa de Observador. LA carece de
+imagen y en KY8 y KY8R solo cubre parte del
 trazado. Si la imagen no carga, el mapa sigue funcionando. Observador
-solo comparte la imagen incluida con la aplicación. Las imágenes
-privadas se quedan en tu PC.
+solo comparte la imagen incluida con la aplicación. Tus propias imágenes
+de circuitos se quedan en tu PC.
 
 ## Instalar y abrir la aplicación
 
@@ -437,7 +438,7 @@ el juego si quieres dejar `cfg.txt` intacto.
 | Modo | Para qué sirve | Qué necesitas |
 | --- | --- | --- |
 | [Espectador](src/lfs_telemetry/data/docs/MANUAL.es.md#espectador) | Tiempos públicos, clasificación y mapa en directo o en repeticiones multijugador. También puedes usarlo mientras pilotas. | Basta con InSim. Para controlar la cámara como espectador, deja la captura parada. |
-| [Ingeniero de carrera](src/lfs_telemetry/data/docs/MANUAL.es.md#ingeniero-de-carrera) | Telemetría de tu coche en directo en un cuadro de mandos con los instrumentos del overlay: esferas, pedales, agarre, temperatura de los neumáticos, combustible, tráfico en pista, radar, trazada teórica y ritmo. Añade las diferencias en carrera y los pilotos que sigues. | Inicia la captura en el PC del piloto. También sirve el modo de solo overlay. Elige este modo cuando Studio identifique al piloto local en pista. |
+| [Ingeniero de carrera](src/lfs_telemetry/data/docs/MANUAL.es.md#ingeniero-de-carrera) | Telemetría de tu coche en directo en un cuadro de mandos con los instrumentos del overlay: esferas, pedales, agarre, temperatura de los neumáticos, combustible, tráfico en pista, radar, trazada teórica y ritmo. Añade las diferencias en carrera y los pilotos que sigues. Una segunda vista, *Vueltas*, lista [las vueltas de la sesión](src/lfs_telemetry/data/docs/MANUAL.es.md#126-vueltas-de-la-sesión) y compara dos de ellas en el mapa, en las gráficas y curva a curva. La página solo las enseña: no tiene forma de guardar una vuelta. | Inicia la captura en el PC del piloto. También sirve el modo de solo overlay. Elige este modo cuando Studio identifique al piloto local en pista. |
 
 #### Elegir a quién seguir
 
@@ -473,21 +474,23 @@ en un sitio distinto según la conexión.**
 
 | Conexión | Dónde aparece el código | Quién lo introduce |
 | --- | --- | --- |
-| [Red local](src/lfs_telemetry/data/docs/MANUAL.es.md#compartir-la-página) | Los tiempos se ven sin código. Para el [vídeo local](src/lfs_telemetry/data/docs/MANUAL.es.md#compartir-vídeo-en-directo), pulsa *Compartir vídeo de LFS* en Studio y verás seis cifras. | El espectador las introduce en su navegador, en *General → Conectar*. Tiene cinco minutos. El código sirve una vez para un dispositivo. |
+| [Red local](src/lfs_telemetry/data/docs/MANUAL.es.md#compartir-la-página) | Los tiempos se ven sin código. Para el [vídeo local](src/lfs_telemetry/data/docs/MANUAL.es.md#compartir-vídeo-en-directo), pulsa *Compartir vídeo de LFS* en Studio y verás seis cifras. | El espectador las introduce en su navegador, en *Sesión → Conectar*. Tiene cinco minutos. El código sirve una vez para un dispositivo. |
 | [Invitación por Internet](src/lfs_telemetry/data/docs/MANUAL.es.md#compartir-por-internet) | El invitado abre tu enlace privado y pulsa *Solicitar acceso*. Su navegador muestra seis cifras. | El invitado te dice las cifras. Tú las introduces en Studio y pulsas *Autorizar* en un máximo de dos minutos, antes de que caduque el enlace. |
 
 **En una red local de confianza**, marca *Permitir el acceso desde mi red
 local* y abre en el otro dispositivo la dirección de red que muestra Studio.
 `127.0.0.1` solo funciona en el PC anfitrión. Cualquiera que pueda abrir
-la página local puede consultar los datos que compartas, incluida la
-telemetría del ingeniero. La página usa HTTP sin cifrar. Desactiva el
+la página local puede consultar los datos que compartas, incluidas la
+telemetría del ingeniero y las vueltas. La página usa HTTP sin cifrar.
+Desactiva el
 acceso al terminar. Studio recuerda esta opción.
 
 **Por Internet desde Windows**, detén el vídeo local y desmarca el acceso por red local.
 Abre *Compartir por Internet*, elige el ejecutable oficial de `cloudflared`
 y decide si quieres incluir el vídeo en directo y el sonido del juego.
 Con la captura activa e InSim conectado puedes invitar a tu ingeniero
-desde el garaje.
+desde el garaje. Un ingeniero solo ve tus vueltas mientras mantengas
+marcada *Permitir que este ingeniero vea mis vueltas* para ese dispositivo.
 
 1. Pulsa *Crear enlace privado*. Espera a que aparezca la dirección en
    el paso 2 y envíala por mensaje privado. El enlace caduca a los diez
@@ -538,7 +541,7 @@ puedes elegir el rótulo del piloto y los avisos temporales.
 - El [reproductor](src/lfs_telemetry/data/docs/MANUAL.es.md#usar-el-reproductor) empieza silenciado. Pulsa
   *Activar sonido* si se comparte el audio. El piloto seguirá oyendo el
   juego. Consulta la resolución recibida en *Ampliar* si eres espectador o
-  en *Ingeniero* si ayudas al piloto. El objetivo es hasta 1080p a 30 FPS.
+  en *Piloto* si ayudas al piloto. El objetivo es hasta 1080p a 30 FPS.
   Studio puede reducir la calidad según la carga. *Detener vídeo* mantiene
   los tiempos y la telemetría.
 - Para revisar hasta tres minutos de una **sesión en directo** en el PC

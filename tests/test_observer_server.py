@@ -572,6 +572,10 @@ def test_the_page_has_a_text_for_everything_it_says():
         "me_": "lock spin slide blue yellow ahead behind front rear left right "
         "clutch brake throttle steer",
         "traffic_": "pits no_track no_position alone partial",
+        "map_layer_": "picture edges corners sectors line",
+        "laps_paint_": "lap delta speed pedals tyres",
+        "laps_legend_": "delta speed pedals",
+        "laps_band_": "1 2 3 4",
     }.items():
         assert prefix in said
         said.remove(prefix)
@@ -1519,10 +1523,19 @@ $("board").querySelector = selector => {
 const window = {addEventListener:name => events.push(name)};
 const matchMedia = () => ({matches:false});
 for (const id of ["rows","map-follow","picks","log-key","driver-menu","views","timing-columns","tracked-cards",
-                  "map-zoom-in","map-zoom-out","map-zoom-reset","map-expand","history","bc-start","bc-help","bc-range","bc-stage","broadcast"])
+                  "map-zoom-in","map-zoom-out","map-zoom-reset","map-expand","history","bc-start","bc-help","bc-range","bc-stage","broadcast",
+                  "map-layers",...LAYERS.names.map(name => "map-layer-"+name)])
   $(id).addEventListener = name => events.push(name);
 const canvasEvents = [];
 $("track-map").addEventListener = name => canvasEvents.push(name);
+// The laps of the engineer: their lists, their charts and their map.
+const lapsEvents = [], lapsMapEvents = [];
+for (const id of ["laps-reference","laps-compared","laps-follow","laps-list","laps-charts","laps-paint","laps-corners",
+                  "laps-layers","laps-zoom-in","laps-zoom-out","laps-zoom-reset",
+                  "laps-span-in","laps-span-out","laps-span-all",
+                  ...LAYERS.names.map(name => "laps-layer-"+name)])
+  $(id).addEventListener = name => lapsEvents.push(name);
+$("laps-map").addEventListener = name => lapsMapEvents.push(name);
 $("detail").append = () => {};
 $("views").querySelectorAll = () => [];
 let requests = 0, polls = 0, intervals = 0;
@@ -1547,9 +1560,13 @@ tick = async () => { polls++; };
   assert.equal($("board-hint").textContent,labels.driver_hint);
   const count = names => Object.fromEntries([...new Set(names)].sort()
     .map(name => [name,names.filter(other => other === name).length]));
-  assert.deepEqual(count(events),{blur:1,change:3,click:13,contextmenu:4,dblclick:1,focusin:1,
-    fullscreenchange:1,input:1,keydown:3,pagehide:1,pointercancel:3,pointerdown:4,pointermove:3,
+  assert.deepEqual(count(events),{blur:1,change:8,click:13,contextmenu:4,dblclick:1,focusin:1,
+    fullscreenchange:1,input:1,keydown:4,pagehide:1,pointercancel:3,pointerdown:6,pointermove:3,
     pointerup:2,resize:2,touchend:2,webkitfullscreenchange:1});
+  assert.deepEqual(count(lapsEvents),{change:9,click:8,dblclick:1,keydown:2,pointercancel:1,pointerdown:1,
+    pointerleave:1,pointermove:1,pointerup:1,touchcancel:1,touchend:1,touchmove:1,touchstart:1,wheel:1});
+  assert.deepEqual(count(lapsMapEvents),{dblclick:1,lostpointercapture:1,pointercancel:1,pointerdown:1,
+    pointermove:1,pointerup:1,touchcancel:1,touchend:1,touchmove:1,touchstart:1,wheel:1});
   assert.deepEqual(count(canvasEvents),{click:1,contextmenu:2,lostpointercapture:1,pointercancel:2,
     pointerdown:2,pointerleave:1,pointermove:2,pointerup:2,touchcancel:1,touchend:2,touchmove:1,
     touchstart:1,wheel:1});

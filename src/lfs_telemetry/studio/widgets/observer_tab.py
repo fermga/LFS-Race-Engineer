@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
 
 from ...app.observer_car import exported_fuel, local_driver
 from ...app.observer_gauges import dash_config
+from ...app.observer_laps_feed import LapsFeed
 from ...app.observer_pit_access import LOCAL_OPERATOR, PitTarget
 from ...app.observer_pits import pit_strings
 from ...app.observer_server import DEFAULT_PORT, ObserverServer, lan_addresses
@@ -72,6 +73,7 @@ from ._tiles import TileRow
 from ._type import FONT_FAMILY
 from .camera_panel import CameraPanel, StudioCamera
 from .live_data_source import shared_live_source
+from .personalization import header_image_png, on_header_image_change
 from .remote_invitation import RemoteInvitation
 from .replay_launcher import SpectatorLauncher
 
@@ -280,9 +282,9 @@ def page_strings() -> dict[str, str]:
         "log_finish": tr("takes the chequered flag"),
         "log_finish_pos": tr("takes the chequered flag in P{pos}"),
         "grid": tr("Grid P{pos}"),
-        "overview": tr("Overview"),
+        "overview": tr("Session"),
         "cards": tr("Driver tracking"),
-        "engineer": tr("Engineer"),
+        "engineer": tr("Driver"),
         "tracking_hint": tr("Mark drivers on the map or in {view} to follow them here."),
         "traffic": tr("Track traffic"),
         "traffic_pits": tr("IN THE PITS"),
@@ -297,9 +299,13 @@ def page_strings() -> dict[str, str]:
         "penalty_sg": tr("Stop-go penalty"),
         "penalty_time": tr("Time penalty {time}"),
         "h_map": tr("Track"),
-        "map_photo": tr("Show the Studio circuit image"),
-        "map_photo_hide": tr("Hide the Studio circuit image"),
         "map_photo_retry": tr("Circuit image unavailable. Click to retry."),
+        "map_layers": tr("Layers"),
+        "map_layer_picture": tr("Aerial picture"),
+        "map_layer_edges": tr("Track edges"),
+        "map_layer_corners": tr("Corner numbers"),
+        "map_layer_sectors": tr("Finish line and sectors"),
+        "map_layer_line": tr("Theoretical line"),
         "map_line": tr("Theoretical line"),
         "map_line_hint": tr(
             "Draw a geometric estimate of the line through the circuit. It does not account for the car or the driver. Zoom the map to see where it runs on the road."
@@ -446,6 +452,60 @@ def page_strings() -> dict[str, str]:
         "me_delta_sub": tr("against the best"),
         "me_sectors": tr("Current lap in bright text, previous lap dimmed"),
         "me_fuel": tr("Fuel"),
+        # The laps of the session, for the engineer.
+        "laps": tr("Laps"),
+        "laps_none": tr("No whole laps yet"),
+        "laps_soon": tr("Each lap appears here as it ends."),
+        "laps_best": tr("Best lap"),
+        "laps_mean": tr("Mean lap"),
+        "laps_theoretical": tr("Theoretical best"),
+        "laps_fuel": tr("Fuel per lap"),
+        "laps_range": tr("{laps} left"),
+        "laps_time": tr("Time"),
+        "laps_fuel_pct": tr("Fuel %"),
+        "laps_stint": tr("Stint {n}"),
+        "laps_start": tr("Start"),
+        "laps_pit": tr("Pits"),
+        "laps_tyres": tr("Tyres"),
+        "laps_tyres_note": tr("Air inside at the end of the lap, °C"),
+        "laps_follow": tr("Follow the newest lap"),
+        "laps_ref": tr(" (ref)"),
+        "laps_paint": tr("Colour by"),
+        "laps_paint_lap": tr("Lap"),
+        "laps_paint_delta": tr("Time gained / lost"),
+        "laps_paint_speed": tr("Speed"),
+        "laps_paint_pedals": tr("Throttle / brake"),
+        "laps_paint_tyres": tr("Tyre state"),
+        "laps_paint_missing": tr("not in this capture"),
+        "laps_legend_delta": tr("Time gained (−) / lost (+)"),
+        "laps_legend_speed": tr("Speed"),
+        "laps_legend_pedals": tr("Brake (−) / throttle (+)"),
+        "laps_legend_tyres": tr("Tyres: the worst wheel"),
+        "laps_band_1": tr("grip in hand"),
+        "laps_band_2": tr("near the limit"),
+        "laps_band_3": tr("past the limit"),
+        "laps_band_4": tr("far past the limit"),
+        "laps_corners": tr("Corner by corner"),
+        "laps_reference": tr("Reference lap"),
+        "laps_compared": tr("Lap to compare"),
+        "laps_spread": tr("Consistency"),
+        "laps_one": tr("Another whole lap is needed to compare two."),
+        "laps_loading": tr("Loading {name}…"),
+        "laps_corner": tr("Corner"),
+        "laps_low_kmh": tr("Lowest [km/h]"),
+        "laps_out_kmh": tr("Out [km/h]"),
+        "laps_brakes": tr("Brakes [m before]"),
+        "laps_floored": tr("Full throttle [m after]"),
+        "laps_limit": tr("Past the limit [s]"),
+        "laps_lost": tr("Δ ref [s]"),
+        "laps_straights": tr("Straights"),
+        "laps_delta": tr("Δ time"),
+        "laps_speed": tr("Speed"),
+        "laps_pedals": tr("Throttle and brake"),
+        "laps_throttle": tr("Throttle"),
+        "laps_brake": tr("Brake"),
+        "laps_steering": tr("Steering"),
+        "laps_gear": tr("Gear"),
         "lg_first": tr("First place"),
         "lg_second": tr("Second place"),
         "lg_third": tr("Third place"),
@@ -509,8 +569,13 @@ class ObserverTab(QWidget):
         self._runner = runner
         self._source = shared_live_source(runner)
         self._server = ObserverServer()
+        # The laps of the capture, for the engineer's page: read on a thread of their own.
+        self._laps = LapsFeed(self._server)
         self._apply_appearance()
         theme.on_skin_change(self._apply_appearance)
+        # The image of the menu bar goes in the header of the pages too.
+        self._share_header_image()
+        on_header_image_change(self._share_header_image)
         self._direct: SpectatorFeed | None = None
         # Serving the page must leave the current LFS shot untouched.
         self._camera = CameraDirector(initial_tv=False)
@@ -904,6 +969,13 @@ class ObserverTab(QWidget):
     # What the tab says (read by the tests)
     # ------------------------------------------------------------------
 
+    def _share_header_image(self) -> None:
+        try:
+            self._server.set_header_image(header_image_png())
+        except ValueError:
+            LOG.warning("observer: the image of the menu bar cannot be shared")
+            self._server.set_header_image(None)
+
     def _apply_appearance(self) -> None:
         skin = theme.current_skin()
         if skin.key in theme.SKIN_NAMES:
@@ -951,6 +1023,7 @@ class ObserverTab(QWidget):
     def _revoke_engineer(self, *, suspend: bool = False) -> None:
         """Drop private readings before rendering the next public frame."""
         self._clear_pits(suspend=suspend)
+        self._laps.reset()
         if suspend:
             self._remote.set_driver_away(True)
         else:
@@ -1310,6 +1383,20 @@ class ObserverTab(QWidget):
         self._permissions_title.setVisible(local_pits or tank is not None)
         if not self._server.pits.grant(LOCAL_OPERATOR):
             self._pit_control.setChecked(False)
+
+    def _feed_laps(self, state: dict[str, Any]) -> None:
+        """Hand the engineer's page the laps of the capture as their files are written.
+
+        They are the telemetry of the verified local driver: nothing is taken in for
+        anybody else, and :meth:`_revoke_engineer` forgets them with the pedals.
+        """
+        me = state["me"]
+        if not me or not self._owner or self._direct:
+            self._laps.reset()
+            return
+        if self._runner.running:
+            self._laps.offer(self._runner.last_lap_file)
+        me["laps"] = self._laps.revision
 
     def _copy_control(self) -> None:
         if url := self._control_url():
@@ -2010,6 +2097,7 @@ class ObserverTab(QWidget):
                     state["me"]["line"] = {"lap": lap, "last": last}
                 self._engineer_radar(snap, state)
                 self._publish_pits(snap, state)
+                self._feed_laps(state)
             if self._direct and self._connected:
                 state["session"]["replay"] = bool(snap.get("spectator_replay"))
                 state["session"]["paused"] = bool(snap.get("spectator_paused"))
@@ -2097,6 +2185,7 @@ class ObserverTab(QWidget):
     def shutdown(self) -> None:
         """Stop the server and its thread (the window is closing)."""
         self._target = None
+        self._laps.close()
         self._remote.stop()
         if self._panel:
             self.set_camera_overlay(False)

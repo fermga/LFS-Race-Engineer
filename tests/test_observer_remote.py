@@ -1054,3 +1054,99 @@ def test_same_ip_video_streams_are_isolated_and_only_the_last_exit_ends_the_link
     senders[live].close.assert_called_once_with()
     assert room.share.status() == ("", "left", False)
     assert not room.share.spectator_streaming
+
+
+_LAPS = {"revision": 9, "laps": [{"id": 4, "stint": 1, "lap": 2, "time_ms": 81234}]}
+_ONE_LAP = {"id": 4, "lap": 2, "traces": {"t": [0, 40, 81]}}
+
+
+def _serve_laps(room):
+    room.source.set_lap(4, _ONE_LAP)
+    room.source.set_laps(_LAPS)
+
+
+def test_an_engineer_reads_the_laps_only_once_the_host_lets_that_device(invite):
+    room = invite(engineer=True)
+    share = room.share
+    first, second = _two_devices(room)
+    _serve_laps(room)
+    for cookie in (first, second):
+        for path in ("laps.json", "laps/4.json"):
+            assert room.call(path, cookie=cookie)[0] == 403
+        # A refusal is not the end of the invitation.
+        status, headers, _ = room.call("state.json", cookie=cookie)
+        assert status == 200 and "x-lfs-laps" not in headers
+    assert not share.laps_allowed(1) and not share.laps_allowed(2)
+
+    assert share.set_laps(1, True)
+    assert share.laps_allowed(1) and not share.laps_allowed(2)
+    status, headers, body = room.call("laps.json", cookie=first)
+    assert status == 200 and json.loads(body) == _LAPS
+    assert headers["content-type"].startswith("application/json")
+    assert json.loads(room.call("laps/4.json", cookie=first)[2]) == _ONE_LAP
+    assert room.call("state.json", cookie=first)[1]["x-lfs-laps"] == "1"
+    # A lap that is not there is no reason to end the share, and nothing else is a lap.
+    for path in ("laps/5.json", "laps/0.json", "laps/x.json", "laps/4", "laps/", "laps/4.json/x"):
+        assert room.call(path, cookie=first)[0] == 404, path
+    assert room.call("state.json", cookie=first)[0] == 200
+    # The other device was not let, and a browser without its cookie is nobody.
+    assert room.call("laps.json", cookie=second)[0] == 403
+    assert "x-lfs-laps" not in room.call("state.json", cookie=second)[1]
+    assert room.call("laps.json")[0] == 403 and room.call("laps/4.json")[0] == 403
+
+    # Both can read, each by its own permission, and each loses it alone.
+    assert share.set_laps(2, True)
+    assert room.call("laps/4.json", cookie=second)[0] == 200
+    assert not share.set_laps(1, False) and not share.laps_allowed(1)
+    assert room.call("laps.json", cookie=first)[0] == 403
+    assert "x-lfs-laps" not in room.call("state.json", cookie=first)[1]
+    assert room.call("laps.json", cookie=second)[0] == 200
+
+
+def test_the_laps_permission_is_of_one_paired_device_and_of_engineers_only(invite):
+    room = invite(engineer=True)
+    share = room.share
+    assert not share.set_laps(1, True)  # nobody is paired yet
+    first, second = _two_devices(room)
+    owner = share.pit_device(1)
+    assert not share.set_laps(1, True, expected=object())
+    assert not share.set_laps(3, True)
+    assert share.set_laps(1, True, expected=owner)
+    _serve_laps(room)
+    assert room.call("laps.json", cookie=first)[0] == 200
+    # Whoever takes that place later starts without it.
+    assert share.disconnect(1) and share.add_device()
+    replacement = room.approve()
+    assert not share.laps_allowed(1)
+    assert room.call("laps.json", cookie=replacement)[0] == 403
+    assert room.call("laps.json", cookie=first)[0] == 403
+    assert not share.set_laps(1, True, expected=owner)
+    assert room.call("laps.json", cookie=second)[0] == 403
+
+
+def test_a_spectator_guest_never_gets_the_laps(invite):
+    room = invite()
+    cookie = room.approve()
+    assert not room.share.set_laps(1, True) and not room.share.laps_allowed(1)
+    room.source.set_lap(4, _ONE_LAP)
+    room.source.set_laps(_LAPS)
+    for path in ("laps.json", "laps/4.json"):
+        assert room.call(path, cookie=cookie)[0] == 403
+    assert "x-lfs-laps" not in room.call("state.json", cookie=cookie)[1]
+
+
+def test_during_a_driver_swap_the_laps_wait_and_come_back_to_the_same_device(invite):
+    room = invite(engineer=True)
+    share = room.share
+    first, second = _two_devices(room)
+    _serve_laps(room)
+    assert share.set_laps(1, True)
+    share.set_driver_away(True)
+    assert room.call("laps.json", cookie=first)[0] == 403
+    status, headers, _ = room.call("state.json", cookie=first)
+    assert status == 200 and "x-lfs-laps" not in headers
+    assert share.laps_allowed(1)  # the host can still take it away meanwhile
+    share.set_driver_away(False)
+    assert room.call("laps.json", cookie=first)[0] == 200
+    assert room.call("state.json", cookie=first)[1]["x-lfs-laps"] == "1"
+    assert room.call("laps.json", cookie=second)[0] == 403

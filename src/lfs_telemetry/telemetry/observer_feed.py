@@ -900,8 +900,11 @@ def track_outline(track: str | None, *, line: bool = False) -> dict[str, Any] | 
     needed). ``xy`` are points in metres of the LFS world, the frame the
     cars' positions are in, starting at the finish on closed circuits. ``bounds``
     are ``[x_min, y_min, x_max, y_max]`` with room for the road. ``line``
-    adds the theoretical line of a closed circuit. ``None`` for a track the
-    application has no table of.
+    adds the theoretical line of a closed circuit. ``corners`` says where
+    a map writes the number of each bend, as the map of Analysis does:
+    ``[number, x, y, east, north]``, a point at the edge of the road on
+    the outside of the bend and the direction that leaves it there.
+    ``None`` for a track the application has no table of.
     """
     if not track:
         return None
@@ -938,6 +941,9 @@ def track_outline(track: str | None, *, line: bool = False) -> dict[str, Any] | 
     }
     if edges is not None:
         result["edges"] = edges.reshape(-1, 4).round(2).tolist()
+        numbers = _corner_numbers(str(track), geometry)
+        if numbers:
+            result["corners"] = numbers
     if line and (smoothest := cached_theoretical_line(str(track))) is not None:
         result["line"] = smoothest.round(2).tolist()
     if pits:
@@ -948,6 +954,23 @@ def track_outline(track: str | None, *, line: bool = False) -> dict[str, Any] | 
             finish // step if finish is not None and finish % step == 0 else None
         )
     return result
+
+
+def _corner_numbers(track: str, geometry: Any) -> list[list[float]]:
+    """Where the number of each bend of ``track`` goes on a map (see :func:`track_outline`)."""
+    from .corners import track_corners
+    from .track_map import TrackAxis
+
+    axis = TrackAxis.from_geometry(geometry)
+    numbers = []
+    for corner in track_corners(track) or ():
+        place = axis.outside(corner.apex_m, corner.kind)
+        if place is not None:
+            x, y, east, north = place
+            numbers.append(
+                [corner.number, round(x, 1), round(y, 1), round(east, 3), round(north, 3)]
+            )
+    return numbers
 
 
 __all__ = [

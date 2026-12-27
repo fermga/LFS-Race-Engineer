@@ -56,6 +56,7 @@ class _Runner:
     def __init__(self) -> None:
         self.live_file = ""
         self.running = False
+        self.last_lap_file: str | None = None
 
     def status(self) -> dict:
         return {"running": bool(self.live_file), "live_file": self.live_file}
@@ -63,6 +64,10 @@ class _Runner:
 
 @pytest.fixture(autouse=True)
 def _own_settings_and_port(monkeypatch):
+    from lfs_telemetry.studio.widgets import personalization
+
+    # The image of the menu bar is the one of the window that is open: none here.
+    personalization._share_image(None)
     keys = (KEY_SERVE, KEY_LAN)
     for key in keys:
         app_settings().remove(key)
@@ -167,6 +172,37 @@ def test_changing_studio_skin_updates_the_open_observer_without_restarting(tab):
         theme._apply_skin(original)
 
 
+def test_the_image_of_the_menu_bar_goes_to_the_pages_and_follows_its_changes(tab):
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QImage
+
+    from lfs_telemetry.studio.widgets import personalization
+
+    try:
+        personalization._share_image(None)
+        assert tab._server.header_image() is None
+        picture = QImage(40, 20, QImage.Format.Format_ARGB32)
+        picture.fill(Qt.GlobalColor.green)
+        personalization._share_image(picture)
+        png = personalization.header_image_png()
+        assert png and tab._server.header_image() == png
+        tab._serve.click()
+        tab._server.set_appearance("engineer", False)
+        assert fetch(tab, "/state.json")["appearance"]["image"]
+        # A tab made while there is an image shares it from the start.
+        other = ObserverTab(_Runner(), SignalBus())
+        try:
+            assert other._server.header_image() == png
+        finally:
+            other.shutdown()
+            dispose(other)
+        personalization._share_image(None)
+        assert tab._server.header_image() is None
+        assert "image" not in fetch(tab, "/state.json")["appearance"]
+    finally:
+        personalization._share_image(None)
+
+
 def test_nothing_is_served_until_asked(tab):
     assert not tab.is_serving()
     assert tab.addresses() == []
@@ -239,6 +275,80 @@ def test_pit_link_and_tank_confirmation_belong_to_one_verified_session(tab, monk
     assert not tab._pit_url() and not tab._tank_confirm.isChecked()
     assert not tab._pit_control.isChecked()
     assert fetch(tab, "/state.json")["me"] is None
+
+
+class _NotedFeed:
+    """Stands in for the reader of the laps: notes what the tab hands it."""
+
+    def __init__(self) -> None:
+        self.offered: list[str] = []
+        self.resets = 0
+        self.closed = 0
+        self.revision = 0
+
+    def offer(self, path: str) -> None:
+        self.offered.append(path)
+        self.revision = 40 + len(self.offered)
+
+    def reset(self) -> None:
+        self.resets += 1
+        self.revision = 0
+
+    def close(self) -> None:
+        self.closed += 1
+
+
+def test_the_laps_of_the_capture_go_to_the_page_of_the_verified_driver_alone(tab):
+    feed = tab._laps = _NotedFeed()
+    tab._runner.running = True
+    tab._runner.last_lap_file = "stint/a_lap01.csv"
+    tab.set_insim_target("127.0.0.1", 29999)
+    tab._serve.click()
+    snap = _driver(session_generation=1, session_mode="race", track="SO4", view_car_id="XFG")
+    # A spectator's page gets nothing of them.
+    tab._source.feed(deepcopy(snap))
+    assert fetch(tab, "/state.json")["me"] is None
+    assert feed.offered == [] and feed.resets > 0
+    # The engineer's page is told which list of laps there is, and the reader the newest file.
+    _engineer(tab, snap)
+    assert feed.offered and set(feed.offered) == {"stint/a_lap01.csv"}
+    assert fetch(tab, "/state.json")["me"]["laps"] == feed.revision > 40
+    tab._runner.last_lap_file = "stint/a_lap02.csv"
+    tab._source.feed(deepcopy(snap))
+    assert feed.offered[-1] == "stint/a_lap02.csv"
+    # With the capture stopped nothing new is read, and what was read is still offered.
+    tab._runner.running = False
+    seen, revision = len(feed.offered), feed.revision
+    tab._source.feed(deepcopy(snap))
+    assert len(feed.offered) == seen and fetch(tab, "/state.json")["me"]["laps"] == revision
+    # Another session, or a driver who is no longer the one verified: the laps are forgotten.
+    resets = feed.resets
+    tab._source.feed({**snap, "session_generation": 2})
+    assert fetch(tab, "/state.json")["me"] is None
+    assert feed.resets > resets and feed.revision == 0
+    # The reader takes nothing in without a verified driver, whoever calls it.
+    tab._owner = None
+    told: dict = {"me": {"row": 0}}
+    resets = feed.resets
+    tab._feed_laps(told)
+    assert feed.resets == resets + 1 and "laps" not in told["me"]
+    # Closing the tab stops the reader.
+    assert feed.closed == 0
+    tab.shutdown()
+    assert feed.closed == 1
+
+
+def test_the_newest_lap_file_is_the_one_the_capture_last_said():
+    from lfs_telemetry.app.capture_runner import CaptureProgress, CaptureRunner
+
+    runner = CaptureRunner()
+    assert runner.last_lap_file == ""
+    progress = CaptureProgress()
+    for path in ("laps/a_lap01.csv", "laps/a_lap02.csv"):
+        progress.apply({"event": "lap_written", "data": {"path": path, "complete": True}})
+        assert progress.last_lap_file == path
+    runner._progress = progress
+    assert runner.last_lap_file == "laps/a_lap02.csv"
 
 
 @pytest.mark.parametrize("reason", ["duplicate", "ai", "retired", "replay"])
@@ -1237,6 +1347,9 @@ class _NotedServer:
         self.pits = PitAccess()
         self._port: int | None = None
         self._lan = False
+
+    def set_header_image(self, png: bytes | None) -> None:
+        self.header = png
 
     def start(self, port: int = 0, *, lan: bool = False) -> int:
         type(self).started.append((port, lan))

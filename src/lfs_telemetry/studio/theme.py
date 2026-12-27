@@ -24,9 +24,18 @@ from shiboken6 import isValid
 from .. import user_dirs
 from ..appearance import CUSTOM_SKIN, custom_skin, dump_custom, parse_custom
 from ..lfs_paths import settings, settings_bool
+from ..telemetry import map_style
 from ..telemetry.constants import WHEEL_ORDER_CANON
 from ..telemetry.map_markers import MAP_ARROW_HEX, MAP_PODIUM_HEX
-from ..telemetry.map_style import MAP_RGBA, MAP_STYLE
+from ..telemetry.map_style import (
+    MAP_GAIN_COLOR,
+    MAP_LEVEL_COLOR,
+    MAP_LOSS_COLOR,
+    MAP_RGBA,
+    MAP_SPEED_COLORS,
+    MAP_STYLE,
+    MAP_TYRE_BAND_COLORS,
+)
 from .skins import CLASSIC, DEFAULT_SKIN, SKIN_NAMES, SKINS, Skin, skin_colors
 
 LOG = logging.getLogger(__name__)
@@ -155,8 +164,8 @@ MAP_BACKGROUND_COLOR = str(MAP_STYLE["background"])
 MAP_PICTURE_OPACITY = float(MAP_STYLE["pictureOpacity"])
 MAP_TARMAC_COLOR = QColor(*MAP_RGBA["tarmac"])
 MAP_EDGE_COLOR = QColor(*MAP_RGBA["edge"])
-MAP_NEUTRAL_LAP_COLOR = QColor(205, 212, 220, 150)  # laps under the painted one
-MAP_CASING_COLOR = QColor(8, 10, 12, 215)  # dark rim of the painted line
+MAP_NEUTRAL_LAP_COLOR = QColor(*MAP_RGBA["neutralLap"])  # laps under the painted one
+MAP_CASING_COLOR = QColor(*MAP_RGBA["casing"])  # dark rim of the painted line
 MAP_REFERENCE_LINE_COLOR = str(MAP_STYLE["line"])  # theoretical line of the track (dashed)
 MAP_FINISH_COLOR = str(MAP_STYLE["finish"])
 MAP_SECTOR_COLOR = str(MAP_STYLE["sector"])
@@ -164,25 +173,10 @@ MAP_LABEL_BG_COLOR = QColor(*MAP_RGBA["labelBackground"])
 MAP_LABEL_BORDER_COLOR = QColor(*MAP_RGBA["labelBorder"])
 MAP_LABEL_TEXT_COLOR = str(MAP_STYLE["labelText"])
 
-# Colour scales of the painted line. Readable without telling red from
-# green: the two poles differ in lightness too (checked with simulated
-# deuteranopia and protanopia: every pair is more than 14 apart in OKLab
-# x 100), and the middle is a neutral grey.
-MAP_GAIN_COLOR = "#78e6b0"  # gaining time, throttle: light green
-MAP_LEVEL_COLOR = "#9aa1ab"  # neither: neutral grey
-MAP_LOSS_COLOR = "#d93a45"  # losing time, brake: darker red
-# Speed: one hue, darker where slow and lighter where fast.
-MAP_SPEED_COLORS: tuple[str, ...] = ("#2370cd", "#519ced", "#9dc8f7", "#f0f7ff")
-
-# The four bands of a tyre, as the grip panel of the overlay paints them
-# (``live_modules/tyre_risk.py`` has the same values): grip in hand, near
-# the limit, past it, far past it.
-TYRE_BAND_COLORS: tuple[QColor, ...] = (
-    QColor(120, 230, 140),
-    QColor(255, 220, 60),
-    QColor(255, 150, 50),
-    QColor(255, 80, 80),
-)
+# The colour scales of the painted line (MAP_GAIN_COLOR, MAP_LEVEL_COLOR,
+# MAP_LOSS_COLOR, MAP_SPEED_COLORS) and the four bands of a tyre are in
+# ``telemetry/map_style.py``, where the page of Observer finds them too.
+TYRE_BAND_COLORS: tuple[QColor, ...] = tuple(QColor(band) for band in MAP_TYRE_BAND_COLORS)
 
 ELEVATION_LINE_COLOR = "#d8dde3"  # the profile of the track
 ELEVATION_FILL_COLOR = QColor(216, 221, 227, 34)  # soft fill under it
@@ -202,23 +196,7 @@ def colour_ramp(stops: tuple[str, ...], count: int) -> list[QColor]:
     The colours of a scale that is quantised: the painted line of the map
     is drawn with one path per colour, not one per sample.
     """
-    anchors = [QColor(stop) for stop in stops]
-    if count <= 1 or len(anchors) == 1:
-        return [QColor(anchors[0]) for _ in range(max(count, 1))]
-    ramp = []
-    for index in range(count):
-        at = index / (count - 1) * (len(anchors) - 1)
-        low = min(int(at), len(anchors) - 2)
-        share = at - low
-        a, b = anchors[low], anchors[low + 1]
-        ramp.append(
-            QColor(
-                round(a.red() + (b.red() - a.red()) * share),
-                round(a.green() + (b.green() - a.green()) * share),
-                round(a.blue() + (b.blue() - a.blue()) * share),
-            )
-        )
-    return ramp
+    return [QColor(colour) for colour in map_style.colour_ramp(stops, count)]
 
 
 # UI wheel order (driver's perspective, front row then rear row): the

@@ -313,13 +313,14 @@ function drawTracking(state) {
 let workspace = null;
 const compactScreen = () => matchMedia("(max-width: 1000px)").matches;
 function mapHidden() {
-  return workspace && (workspace.dataset.fullscreen === "true" ||
+  return workspace && (workspace.dataset.fullscreen === "true" || workspace.dataset.view === "laps" ||
     (compactScreen() && !["map","broadcast"].includes(workspace.dataset.view)));
 }
 // Overview is the same page for everybody: the standings, the marked drivers,
 // the picture and the circuit. The engineer adds the observed car. One thing at
 // a time fits a small screen, and only there does the map need a tab.
-const tabOffered = (view, observed) => view === "driver" ? observed : view !== "map" || compactScreen();
+const tabOffered = (view, observed) => view === "driver" ? observed
+  : view === "laps" ? lapsOffered(observed) : view !== "map" || compactScreen();
 function syncTabs(observed) {
   let offered = 0;
   for (const tab of $("views").querySelectorAll("button")) {

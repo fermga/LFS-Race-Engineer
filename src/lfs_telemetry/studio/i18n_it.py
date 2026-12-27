@@ -1175,9 +1175,7 @@ IT: dict[str, str] = {
     "takes the chequered flag": "prende la bandiera a scacchi",
     "takes the chequered flag in P{pos}": "prende la bandiera a scacchi in P{pos}",
     "Grid P{pos}": "Griglia P{pos}",
-    "Overview": "Generale",
     "Driver tracking": "Piloti seguiti",
-    "Engineer": "Ingegnere",
     "Mark drivers on the map or in {view} to follow them here.": (
         "Contrassegna i piloti sulla mappa o in {view} per seguirli qui."
     ),
@@ -2116,8 +2114,6 @@ IT: dict[str, str] = {
     "Show {layer}": "Mostra {layer}",
     "Preview with sample data": "Anteprima con dati di esempio",
     "Background opacity": "Opacità dello sfondo",
-    "Show the Studio circuit image": "Mostra immagine del circuito di Studio",
-    "Hide the Studio circuit image": "Nascondi immagine del circuito di Studio",
     "Circuit image unavailable. Click to retry.": "Immagine del circuito non disponibile. Fai clic per riprovare.",
     "Original size": "Dimensioni originali",
     "Display and VR": "Schermo e VR",
@@ -2511,6 +2507,21 @@ IT: dict[str, str] = {
     "Pace": "Passo",
     "Trend": "Andamento",
     "No whole laps yet": "Ancora nessun giro intero",
+    "Each lap appears here as it ends.": "Ogni giro compare qui appena termina.",
+    "{laps} left": "restano {laps}",
+    "Stint {n}": "Stint {n}",
+    "Start": "Partenza",
+    "Air inside at the end of the lap, °C": "Aria interna a fine giro, °C",
+    "Follow the newest lap": "Segui l’ultimo giro",
+    "Reference lap": "Giro di riferimento",
+    "Lap to compare": "Giro da confrontare",
+    "Another whole lap is needed to compare two.": (
+        "Serve un altro giro intero per confrontarne due."
+    ),
+    "Let this engineer see my laps": "Consenti a questo ingegnere di vedere i miei giri",
+    "The laps of this session as you drive them, to compare two of them. The page cannot save them.": (
+        "I giri di questa sessione man mano che vengono completati, per confrontarne due. La pagina non può salvarli."
+    ),
     "Fuel laps left": "Giri di autonomia",
     "Timing": "Tempi",
     "Gaps to rivals": "Distacchi dai rivali",

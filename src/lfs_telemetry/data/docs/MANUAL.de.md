@@ -17,7 +17,7 @@ F. Martinez Gamo (wuu in LFS, naiqun bei CESAV) entwickelte LFS Race Engineer. D
 | Erste Schritte | [1. Installation](#1-installation-und-updates) · [2. LFS verbinden](#2-lfs-verbinden) · [3. Fenster und Tasten](#3-orientierung-in-studio) · [4. Runden auswählen](#4-runden-auswählen-und-eine-referenz-festlegen) |
 | Vergleichen | [5. Analyse und Kanäle](#5-analyse-und-telemetriekanäle) · [6. Dämpfer](#6-dämpfer) · [7. Sektoren](#7-sektoren) · [8. Stint](#8-stint) |
 | Live | [9. Aufnahme](#9-eine-sitzung-aufnehmen) · [10. Overlay](#10-der-tab-overlay) · [11. VR](#11-vr-spiegelung) · [12. Beobachter](#12-der-tab-beobachter) |
-| Auf der Strecke | [Verkehr und Radar](#107-direkte-gegner-und-verkehr-unterscheiden) · [Live-Karte und Farben](#108-live-karte-und-farben) · [Fahreranzeige](#123-bereich-des-beobachteten-fahrers) · [Sektoren vergleichen](#124-sektoren-live-vergleichen) |
+| Auf der Strecke | [Verkehr und Radar](#107-direkte-gegner-und-verkehr-unterscheiden) · [Live-Karte und Farben](#108-live-karte-und-farben) · [Fahreranzeige](#123-bereich-des-beobachteten-fahrers) · [Sektoren vergleichen](#124-sektoren-live-vergleichen) · [Runden der Sitzung](#126-runden-der-sitzung) |
 | Nachschlagen | [13. Karte und Höhenprofil](#13-streckenkarte-und-höhenprofil) · [14. Menüs und RAF](#14-menüs-und-import-aus-wiederholungen) · [15. Fahrzeugdaten](#15-fahrzeugdaten) · [16. Dateien und Sicherungen](#16-dateien-und-sicherungen) |
 | Freigabe | [Die Seite teilen](#die-seite-teilen) · [Live-Video teilen](#live-video-teilen) · [Freigabe über das Internet](#freigabe-über-das-internet) · [Kamerasteuerung freigeben](#kamerasteuerung-freigeben) · [Nächster Stopp (F12)](#nächster-stopp-f12) |
 | Hilfe | [17. Beispiele](#17-drei-praxisbeispiele) · [18. Fehlerbehebung](#18-fehlerbehebung) · [19. Grenzen](#19-ergebnisse-einordnen) |
@@ -1146,7 +1146,7 @@ die ursprüngliche Größe wieder her.
 | **Sitzungsinfo** | **Kompaktansicht** | Blendet das Klassement aus und behält Fahrerdaten und Namen des Führenden. Ein Doppelklick auf das entsperrte Fenster wechselt ebenfalls das Layout. |
 
 Die Rundinstrumente, das Radar und die Leuchte des Boxenlimiters in der
-Ansicht **Ingenieur** des Beobachters richten sich nach denselben
+Ansicht **Fahrer** des Beobachters richten sich nach denselben
 Einstellungen.
 
 ### 10.4. LFS im Vollbild
@@ -1558,7 +1558,7 @@ Runde und jedem Ereignis.
    bestätigt, dass die Aufnahme Daten vom menschlichen Fahrer an diesem PC
    empfängt. Die Option ist für Zuschauer, KI-Fahrzeuge und Wiederholungen
    sowie bei einer auf einen anderen Teilnehmer gerichteten LFS-Kamera gesperrt.
-3. Öffne im Browser **Ingenieur**, um neben der Fahrertelemetrie das
+3. Öffne im Browser **Fahrer**, um neben der Fahrertelemetrie das
    [optionale Video](#übertragung-auf-dem-lfs-pc) zu sehen. Es ist anfangs
    ausgeschaltet. Du kannst es [mit einem weiteren Gerät teilen](#live-video-teilen).
 
@@ -1596,7 +1596,7 @@ ist optional.
    Außerhalb eines Rennens ist jeder Stopp einzeln freizugeben. Das Häkchen
    kannst du auch [vor dem Erstellen des Links](#freigabe-über-das-internet)
    setzen.
-3. Öffne im Browser den Tab **Ingenieur** und wähle neben **Beobachteter Fahrer**
+3. Öffne im Browser den Tab **Fahrer** und wähle neben **Beobachteter Fahrer**
    die Option **Nächster Stopp**. Sie erscheint bei vorhandener Berechtigung,
    sobald das Auto Anweisungen empfangen kann. Das Öffnen sendet noch keinen
    Auftrag. Gib unter **Zielreichweite (Runden)** mit höchstens einer
@@ -1654,7 +1654,7 @@ zurückgesetzt, die Tank- und Verschleißvorgaben bleiben bestehen. Prüfe die
 Reparaturauswahl in F12. Bereits übermittelte Anweisungen bleiben nach
 Entzug des Zugriffs im Spiel erhalten.
 
-**Letzter Stopp** ist unter **Ingenieur** auch ohne F12-Steuerung verfügbar.
+**Letzter Stopp** ist unter **Fahrer** auch ohne F12-Steuerung verfügbar.
 Sobald LFS den Abschluss meldet, siehst du die Standzeit. Mit Servicedaten
 erscheinen außerdem Stoppnummer, absolvierte Runden, gewechselte oder
 beibehaltene Reifen pro Rad, Tankvorgang, Reparaturen und Setupänderungen.
@@ -1680,8 +1680,9 @@ Studio behält die Netzwerkeinstellung nach einem Neustart bei.
 
 Die lokale Seite verwendet HTTP ohne Passwort. Bei aktiviertem LAN-Zugriff
 kann jedes Gerät, das Adresse und Port erreicht, die Sitzung sehen, im Modus
-**Renningenieur** auch die Telemetrie des Fahrers. Der Videocode schützt
-nur den Stream. Studio versucht zuerst Port 8765. Ist er belegt, wählt
+**Renningenieur** auch die Telemetrie und die Runden des Fahrers. Der
+Videocode schützt nur den Stream. Studio versucht zuerst Port 8765. Ist er
+belegt, wählt
 Studio einen freien Port und fügt ihn der Adresse hinzu. Kopiere den Link
 bei Änderungen erneut.
 
@@ -1747,7 +1748,7 @@ einem Fahrzeug auf der Karte folgen.
    Schritt 6 und 7 mit dem eigenen Code des zweiten Browsers, auch bei
    gleicher IP-Adresse. Studio zeigt **Gerät 1** und **Gerät 2** in der
    Reihenfolge der Freigabe an.
-9. Bei Videofreigabe kann jeder Gast unter **Übersicht** auf
+9. Bei Videofreigabe kann jeder Gast unter **Sitzung** auf
    **Live ansehen** drücken. Studio beginnt mit der Erfassung des
    Spielfensters, sobald sich der erste Zuschauer verbindet. Der Player
    startet stumm. Wähle bei verfügbarem Spielton **Ton ein**. Das
@@ -1794,6 +1795,12 @@ nur für die aktuelle Einladung im Modus **Zuschauer**.
 Internetgäste haben keinen Zugriff auf **Auto**, die Wiedergabesteuerung
 von LFS (Pause, Zurück- oder Vorspulen) oder das Abrufen von Skins.
 
+*Einem Ingenieur deine Runden zeigen.* Aktiviere im Modus **Renningenieur**
+in der Zeile des autorisierten Geräts
+**Dieser Ingenieur darf meine Runden sehen**. Dieser Browser erhält dann
+die Ansicht [Runden](#126-runden-der-sitzung). Jedes Gerät hat sein eigenes
+Kästchen. Deaktiviere es, um die Runden wieder zu entziehen.
+
 *Zwischen Rennen.* Dein Ingenieur bleibt bei Boxenstopps, Rennneustarts
 und Sitzungswechseln gekoppelt. Kann die Aufnahme den lokalen Fahrer nicht
 bestätigen, erscheint anstelle der privaten Werte **Warte auf Fahrer**.
@@ -1813,11 +1820,12 @@ für alle. Die Freigabe endet auch bei manuellem Wechsel des Modus oder
 Netzwerkzugriffs, Abschalten der Beobachterseite, Beenden von Studio oder
 Verlust des Tunnels. Erstelle zum Ändern der Videorechte einen neuen Link.
 
-Cloudflare verarbeitet Seite, Streckenbild, Sitzungsdaten, freigegebene
-Fahrertelemetrie, zulässige Kamerawahl und die beim Videostart ausgetauschten
-Verbindungsangaben. Der temporäre Dienst Quick Tunnel ist für Tests gedacht
-und hat keine Verfügbarkeitsgarantie. Teile nur Daten, die du über diesen
-Dienst übertragen möchtest.
+Cloudflare verarbeitet Seite, Bild der Kopfzeile, Streckenbild,
+Sitzungsdaten, freigegebene Fahrertelemetrie und Runden, zulässige
+Kamerawahl und die beim Videostart ausgetauschten Verbindungsangaben. Der
+temporäre Dienst Quick Tunnel ist für Tests gedacht und hat keine
+Verfügbarkeitsgarantie. Teile nur Daten, die du über diesen Dienst
+übertragen möchtest.
 
 Zwei Zuschauer nutzen dieselbe Windows-Bilderfassung. Der Spiel-PC kodiert
 und sendet an jeden verbundenen Zuschauer einen eigenen WebRTC-Stream. Plane
@@ -1905,7 +1913,7 @@ Interneteinladung siehe [Freigabe über das Internet](#freigabe-über-das-intern
    **Im Browser öffnen** die Adresse `127.0.0.1`. Ist der lokale
    Netzwerkzugriff ausgeschaltet, verbindet sich das Video von selbst. Öffne
    auf einem anderen Gerät die in Studio angezeigte normale Netzwerkadresse.
-4. Unter **Übersicht** findest du den Player. Ist er noch nicht verbunden,
+4. Unter **Sitzung** findest du den Player. Ist er noch nicht verbunden,
    gib den Code ein und tippe auf **Verbinden**. Die Frist von fünf Minuten
    gilt nur für den Verbindungsaufbau. Der Player startet stumm. Tippe auf
    **Ton ein**, um das Spiel zu hören.
@@ -1991,20 +1999,20 @@ kannst du sie weiterhin neu laden.
 
 Zur Qualitätskontrolle am Empfangsgerät im LAN oder Internet wähle unter
 **Zuschauer** die Option **Vergrößern** oder öffne im Modus **Renningenieur**
-den Tab **Ingenieur**. Der Player zeigt die empfangene Auflösung an.
+den Tab **Fahrer**. Der Player zeigt die empfangene Auflösung an.
 Wenn unterstützt, erscheint nach einigen Sekunden die ungefähre Bildrate.
 Quellfenster, Rechner, Browser, Encoder und Netz können die Übertragung
 begrenzen. Selbst bei einem Full-HD-Spielfenster sind niedrigere
 Auflösungen und Bildraten möglich.
 
 Im Modus **Renningenieur** findest du den Player in jeder Ansicht. Öffne
-**Ingenieur** für ein großes Livebild neben dem
+**Fahrer** für ein großes Livebild neben dem
 [Fahrerbereich](#123-bereich-des-beobachteten-fahrers). Du siehst das
 LFS-Fenster des Fahrers ohne Kamerasteuerung. Die Fahrerauswahl für eine
 Karteikarte oder die Streckenkarte lässt das Bild unverändert. **Vollbild**
 ist direkt in jeder Ansicht verfügbar.
 
-Als **Zuschauer** startest und verfolgst du das Video in der **Übersicht**.
+Als **Zuschauer** startest und verfolgst du das Video in der **Sitzung**.
 **Vergrößern** im kompakten Player öffnet **Monitor** mit den für dich
 verfügbaren Wiedergabefunktionen. Die markierten Fahrer bleiben unter dem
 Bild sichtbar. **Zurück** führt mit demselben Stream zur vorherigen Ansicht.
@@ -2095,7 +2103,7 @@ Der Browser fragt alle 100 ms (10 Hz) nach Aktualisierungen. Reihenfolge,
 Positionswechsel, Rennabstände (auf die Zehntelsekunde), Geschwindigkeit,
 Gang, Fahrereingaben, der Vergleich mit der besten Runde, Rundenzeit,
 Reifentemperaturen, Flaggen und Hinweise bleiben live. Die Karten und die
-Instrumente der Ansicht **Ingenieur** bewegen sich zwischen den
+Instrumente der Ansicht **Fahrer** bewegen sich zwischen den
 Aktualisierungen flüssig, meist mit 60 Bildern pro Sekunde, auch wenn diese
 unregelmäßig eintreffen. Was du siehst, ist um einen Sekundenbruchteil
 verzögert. Dafür entstehen keine zusätzlichen Anfragen an Studio.
@@ -2112,14 +2120,15 @@ von der des Führenden und zeigt Boxenaufenthalt oder Zielankunft.
 **Letzte Runde** vergleicht mit der persönlichen Bestzeit, **Beste Runde**
 mit der schnellsten Runde der Sitzung.
 
-Die **Übersicht** ist für alle dieselbe Seite. **Renningenieur** ergänzt
-eine weitere Ansicht, **Ingenieur**. Beim Wechsel bleiben deine Auswahl und
-das auf der Karte verfolgte Auto erhalten.
+Die **Sitzung** ist für alle dieselbe Seite. **Renningenieur** ergänzt
+zwei Ansichten, **Fahrer** und **Runden**. Beim Wechsel bleiben deine
+Auswahl und das auf der Karte verfolgte Auto erhalten.
 
 | Ansicht | Funktionen |
 | --- | --- |
-| **Übersicht** | Verfolge auf einer einzigen Seite das Klassement, die markierten Fahrer, das Video, die Karte und **Aktionen**. Sie ist in beiden Modi gleich. |
-| **Ingenieur** | Nur im Modus **Renningenieur**. Verfolge [deine Telemetrie](#123-bereich-des-beobachteten-fahrers) im Detail, dazu die Autos um dich herum und die verfolgten Fahrer. Am Desktop stehen daneben Karte und **Aktionen**. |
+| **Sitzung** | Verfolge auf einer einzigen Seite das Klassement, die markierten Fahrer, das Video, die Karte und **Aktionen**. Sie ist in beiden Modi gleich. |
+| **Fahrer** | Nur im Modus **Renningenieur**. Verfolge [deine Telemetrie](#123-bereich-des-beobachteten-fahrers) im Detail, dazu die Autos um dich herum und die verfolgten Fahrer. Am Desktop stehen daneben Karte und **Aktionen**. |
+| **Runden** | Nur im Modus **Renningenieur**. Sieh dir [die Runden der Sitzung](#126-runden-der-sitzung) an, sobald jede endet, und vergleiche zwei davon auf der Karte, in den Diagrammen und Kurve für Kurve. |
 | **Karte** | Nur auf dem Handy und auf anderen schmalen Bildschirmen, die immer nur eines zeigen. Sie enthält die Strecke und [Aktionen](#aktionen-lesen). |
 
 Das Symbol mit den vier Ecken in der Kopfzeile schaltet den ganzen
@@ -2127,7 +2136,7 @@ Beobachter ins Vollbild und zurück. Es erscheint bei Browsern mit
 Vollbildunterstützung für die Seite. Die Taste im Player vergrößert
 nur das Video.
 
-In der **Übersicht** stehen die [Fahrerkarten](#125-fahrerverfolgung) der
+In der **Sitzung** stehen die [Fahrerkarten](#125-fahrerverfolgung) der
 markierten Fahrer unter dem Klassement. Am Desktop gibt **Vergrößern** in
 der Kopfzeile der Karte der Strecke den größten Teil der Seite. **Zurück**
 stellt die vorherige Ansicht wieder her. Ist das **Klassement** schmal,
@@ -2135,7 +2144,7 @@ blende über die Spaltentaste alle Zeiten ein. Beim seitlichen Scrollen
 bleiben die Namen stehen. Erneutes Drücken öffnet die Kompaktansicht.
 
 Auf dem Handy ist jede Ansicht auf eine Aufgabe ausgelegt. Öffne **Karte**
-für Strecke und **Aktionen** und kehre für das Klassement zur **Übersicht** zurück.
+für Strecke und **Aktionen** und kehre für das Klassement zur **Sitzung** zurück.
 
 | Im Browser | Anzeige |
 | --- | --- |
@@ -2185,7 +2194,7 @@ für Strecke und **Aktionen** und kehre für das Klassement zur **Übersicht** z
   neben der Position die Nettoänderung seit dem Start. P5 mit `+3` bedeutet
   zum Beispiel, dass der Fahrer auf Platz acht gestartet ist. Dazu muss
   die Startaufstellung vor dem Losfahren vollständig erfasst worden sein.
-- **Klassement**, die Fahrerkarten A–D und die Kopfzeile unter **Ingenieur**
+- **Klassement**, die Fahrerkarten A–D und die Kopfzeile unter **Fahrer**
   zeigen dieselben Hinweise. Sichtbar sind nur aktive Strafen und ein graues
   Kreuz bei Ausfall. Im Klassement kennzeichnen A–D und die Kartenverfolgung
   deine Auswahl. **Box** zeigt die Anzahl der Stopps.
@@ -2194,7 +2203,7 @@ für Strecke und **Aktionen** und kehre für das Klassement zur **Übersicht** z
   aufhebt. Studio übernimmt die Reihenfolge von LFS ohne eigene Verrechnung.
 - [Aktionen](#aktionen-lesen) enthält Flaggen, Boxeneinfahrten und
   -ausfahrten, Reparaturen, Zwischenfälle und Fahrerwechsel. Das Fahrzeugbild
-  unter **Ingenieur** zeigt deine [Kontrollleuchten](#123-bereich-des-beobachteten-fahrers).
+  unter **Fahrer** zeigt deine [Kontrollleuchten](#123-bereich-des-beobachteten-fahrers).
 - Die [Sektorzeiten](#124-sektoren-live-vergleichen) aktualisieren sich bei
   jeder InSim-Zwischenzeit und an der Ziellinie. Violett kennzeichnet den
   besten Sektor der Sitzung. Grün bedeutet persönliche Bestzeit oder einen
@@ -2282,20 +2291,28 @@ darauf gedrückt.
 Die Karte zeigt anfangs den gesamten Kurs. Das kalibrierte Luftbild
 erscheint, sofern vorhanden, mit 35 % Deckkraft. Beim Verfolgen eines
 Fahrzeugs steigt sie auf 68 %, damit du an Abzweigen den umliegenden
-Asphalt erkennst. Mit der Bildtaste in der Kopfzeile von **Karte** blendest
-du es aus oder ein und wiederholst bei Bedarf das Laden. Für LA fehlt ein
-mitgeliefertes Bild. KY8 und KY8R sind teilweise abgedeckt. Du kannst den
-Fahrzeugen auch ohne Bild folgen. Der Beobachter liefert nur das mit Studio
-gelieferte Bild der aktuellen Umgebung. Eigene Bilder bleiben auf deinem PC.
+Asphalt erkennst. Für LA fehlt ein mitgeliefertes Bild. KY8 und KY8R sind
+teilweise abgedeckt. Du kannst den Fahrzeugen auch ohne Bild folgen. Der
+Beobachter liefert nur das mit Studio gelieferte Bild der aktuellen
+Umgebung. Eigene Streckenbilder bleiben auf deinem PC.
+
+Mit **Ebenen** in der Kopfzeile der Karte wählst du, was die Karte von der
+Strecke zeichnet. Es sind die
+[Ebenen der Analysekarte](#1312-ebenen-und-kalibrierung): **Luftbild**,
+**Streckenränder**, **Kurvennummern**, **Ziellinie und Sektoren** und
+**Theoretische Linie**. Alle außer der letzten sind anfangs aktiviert. Eine
+Ebene, die der Strecke fehlt, erscheint grau. Der Browser merkt sich deine
+Auswahl, die für alle Karten der Seite gilt. Wird das Bild nicht geladen,
+deaktiviere **Luftbild** und aktiviere es erneut, um es noch einmal zu
+versuchen.
 
 Wähle im Kartenkopf unter **Auf Karte folgen** einen Fahrer nach Position
 und Namen. Die Karte zentriert das Auto mit Norden oben. Zwischenzeitmarken
 bleiben sichtbar. Das Fadenkreuz steht auch neben dem Fahrernamen im
 Klassement. Diese Auswahl lässt die LFS-Kamera unverändert.
 
-Unter **Ingenieur** zeichnet die Taste neben der Bildtaste die
-**Theoretische Linie** weiß gestrichelt. Es ist die Linie der Analysekarte.
-Der Browser merkt sich, ob du sie eingeschaltet hast.
+**Theoretische Linie** gibt es nur im Modus **Renningenieur**. Die Ebene
+zeichnet die Linie der Analysekarte weiß gestrichelt.
 
 Zoome mit + und − oder dem Mausrad. Ziehe die Karte zum Verschieben. Auf dem
 Touchscreen kannst du mit zwei Fingern zoomen und die Karte verschieben. Mit
@@ -2310,7 +2327,7 @@ unabhängig von Telemetrie und Overlay.
 
 ### 12.3. Bereich des beobachteten Fahrers
 
-Öffne im Modus **Renningenieur** die Ansicht **Ingenieur** für die
+Öffne im Modus **Renningenieur** die Ansicht **Fahrer** für die
 Telemetrie des beobachteten Fahrers, die Kontrollleuchten und
 **Letzter Stopp**. Sobald der Fahrer in Studio Boxenanweisungen erlaubt,
 erscheint neben dem Titel des Bereichs **Nächster Stopp**. Damit kannst du
@@ -2422,7 +2439,7 @@ und blinkt, wenn das Auto das Tempolimit überschreitet.
   Runden steht neben dem Titel.
 - **Fahrerverfolgung** zeigt für die Fahrer, die du als A, B, C oder D
   markiert hast, dieselben [Fahrerkarten](#125-fahrerverfolgung) wie die
-  **Übersicht**. Um einen Fahrer zu markieren, ohne **Ingenieur** zu
+  **Sitzung**. Um einen Fahrer zu markieren, ohne **Fahrer** zu
   verlassen, klicke mit der rechten Maustaste auf seinen Pfeil auf der
   Streckenkarte.
 
@@ -2453,7 +2470,7 @@ beobachtete Fahrer 0,236 s schneller. Ein sinnvoller Funkspruch wäre
 „Er holt im zweiten Sektor zwei Zehntel auf. In den beiden anderen bist
 du schneller.“
 
-Ob der Vorsprung wächst, siehst du im Klassement der **Übersicht** unter
+Ob der Vorsprung wächst, siehst du im Klassement der **Sitzung** unter
 **Intervall**. Grün in deiner Zeile bedeutet, dass du auf das Auto vor dir
 aufholst, Rot, dass es sich absetzt. Grün in der Zeile darunter bedeutet,
 dass der Verfolger auf dich aufholt.
@@ -2468,9 +2485,9 @@ Eintrag für B, C oder D. Auf einem Touchscreen öffnest du dasselbe
 gedrückt hältst. Jeder Fahrer kann nur einen Buchstaben haben. Um ihn
 freizugeben, wähle im selben Menü etwa *A entfernen*.
 
-Die Fahrerkarten sind in beiden Modi gleich. Sie stehen in der **Übersicht**
+Die Fahrerkarten sind in beiden Modi gleich. Sie stehen in der **Sitzung**
 unter dem Klassement, in **Monitor** unter dem Bild und außerdem unter
-**Ingenieur**. Ein Klick auf eine Fahrerkarte zeigt dir den Fahrer im
+**Fahrer**. Ein Klick auf eine Fahrerkarte zeigt dir den Fahrer im
 Klassement und auf der Streckenkarte.
 
 Jede Fahrerkarte zeigt Position, Name und Geschwindigkeit des Fahrers, seine
@@ -2504,6 +2521,82 @@ ein Strich (—).
 Im Modus **Renningenieur** markiert ein grüner Punkt den beobachteten Fahrer
 im Klassement. Um ihn mit den Autos davor und dahinter zu vergleichen, nutze
 die [automatischen Referenzen](#124-sektoren-live-vergleichen).
+
+### 12.6. Runden der Sitzung
+
+Öffne im Modus **Renningenieur** die Ansicht **Runden**, um die Runden der
+Sitzung durchzugehen, sobald der Fahrer sie beendet, und zwei davon zu
+vergleichen. Die Ansicht listet die vollständigen, gezeiteten Runden, die
+die Aufnahme speichert. Mit **Nur Overlay (keine CSV-Aufnahme)** bleibt sie
+deshalb leer. Ein anderes Auto, eine andere Strecke oder ein anderer Fahrer
+beginnen die Liste neu.
+
+Die Seite zeigt die Runden nur an. Sie kann sie nicht speichern und legt
+nichts auf dem Gerät des Ingenieurs ab: Beim Schließen der Seite sind sie
+vergessen. Die Dateien bleiben auf dem PC des Fahrers.
+
+Auf diesem PC und in deinem lokalen Netz erscheint **Runden**, sobald die
+Seite die Telemetrie des Fahrers zeigt. Ein Internetgast erhält die Ansicht
+nur, solange du für dieses Gerät
+[**Dieser Ingenieur darf meine Runden sehen**](#freigabe-über-das-internet)
+aktiviert hast.
+
+Der erste Block gilt dem laufenden Stint.
+
+- Vier Kennzahlen fassen ihn zusammen: **Beste Runde**, **Ø Runde** mit der
+  Zahl der gewerteten Runden, **Theor. Bestzeit** als Summe der besten
+  Sektoren und **Verbrauch pro Runde** mit den Runden, für die der
+  restliche Kraftstoff reicht. Der Mittelwert lässt einen Start aus der
+  Startaufstellung sowie die Runden in die Box und aus der Box aus.
+- Die Liste zeigt die neueste Runde zuerst, mit Zeit, Sektoren und dem
+  verbrauchten Kraftstoff als Anteil des Tanks. Grün markiert die beste
+  Runde und den besten Sektor jeder Art. **Start** und **Box** kennzeichnen
+  einen Start aus der Startaufstellung und eine Runde, die in der Box
+  endete. Ab zwei Stints hat jeder seine eigene Überschrift.
+- **Rundentempo** zeichnet die Rundenzeiten des Stints, mit einem grünen
+  Punkt auf der besten Runde und grauen Punkten auf den nicht gewerteten.
+  Neben dem Titel stehen der Trend in Sekunden pro Runde und **Konstanz**,
+  die Streuung der Zeiten.
+- **Reifen** zeichnet die Lufttemperatur in jedem Reifen am Ende jeder
+  Runde.
+
+Der zweite Block vergleicht zwei Runden. Die betrachtete Runde, mit `L`
+markiert, ist die neueste, solange **Der neuesten Runde folgen** aktiviert
+ist. Klicke auf eine Runde der Liste oder wähle sie in der ersten
+Auswahlliste, um eine andere zu betrachten. Die Referenz, mit `R` markiert,
+ist die beste der übrigen Runden, sofern du in der zweiten Auswahlliste
+keine andere wählst. Die große Zahl daneben ist die Differenz der beiden
+Rundenzeiten. Eine einzelne Runde wird allein gezeigt.
+
+Die Karte ist die der anderen Ansichten, mit denselben **Ebenen**, demselben
+Zoom und denselben Gesten. Sie zeichnet beide Runden, und ein Auto markiert
+die Stelle, die du in den Diagrammen betrachtest. Die Liste neben **Ebenen**
+legt fest, wonach die Runde eingefärbt wird, wie
+[auf der Analysekarte](#1311-runden-einfärben): **Runde**,
+**Zeitgewinn / -verlust**, **Geschwindigkeit**, **Gas / Bremse** oder
+**Reifenzustand**. Solange du nichts wählst, werden zwei Runden nach
+Zeitgewinn und -verlust eingefärbt, und eine einzelne Runde behält ihre
+Farbe. Eine Auswahl, für die der Aufnahme die Daten fehlen, erscheint grau.
+Die Skala steht unter der Karte, und der Browser merkt sich deine Auswahl.
+
+**Kurve für Kurve** ist eine kürzere Fassung der
+[Tabelle in Studio](#51-eine-kurve-mit-der-referenz-vergleichen). Die
+kleinen farbigen Zahlen geben die Änderung gegenüber der Referenz an, grün
+bei einer Verbesserung. **Geraden** und **Runde** vervollständigen die
+Summe: Die Zeilen ergeben zusammen die Differenz der beiden Runden. Klicke
+auf eine Kurve, und die Karte zoomt auf sie, die Diagramme zeigen sie mit
+100 m auf jeder Seite und das Auto steht an ihrem Scheitelpunkt. Klicke
+auf **Runde**, um wieder die ganze Runde zu sehen.
+
+Die Diagramme zeichnen **Δ Zeit**, **Geschwindigkeit**, **Gas und Bremse**,
+**Lenkung** und **Gang** entlang der Runde, die Referenz gestrichelt. Die
+nummerierten Bänder im Hintergrund sind die Kurven. Bewege den Zeiger über
+die Diagramme oder tippe sie an, um beide Runden an dieser Stelle abzulesen
+und das Auto dort auf der Karte zu sehen. Die Stelle bleibt markiert, wenn
+der Zeiger die Diagramme verlässt. Zoome mit dem Mausrad, mit zwei Fingern
+oder mit + und −. Im Zoom ziehst du mit der Maus, um dich entlang der Runde
+zu bewegen. **Zoom zurücksetzen** oder ein Doppelklick zeigen wieder die
+ganze Runde.
 
 [Zurück zum Inhalt](#inhalt)
 
@@ -2677,8 +2770,9 @@ und **Hell** wechseln. Studio übernimmt deine Auswahl sofort und speichert
 sie.
 
 Die Beobachterseite übernimmt das Design und den hellen oder dunklen Modus
-von Studio, ohne dass du die Seite neu laden musst. Dein eigenes Bild bleibt
-in Studio. Karten und Video werden ohne Filter angezeigt.
+von Studio, ohne dass du die Seite neu laden musst, und zeigt in ihrer
+Kopfzeile das Bild der Menüleiste. Karten und Video werden ohne Filter
+angezeigt.
 
 Mit **Eigenes Design** wählst du deine eigenen Farben und Schriftarten.
 Wähle unter **Personalisierung → Design** den Eintrag
@@ -2701,7 +2795,9 @@ der Menüleiste anzuzeigen. Verwende eine PNG-, JPG- oder WebP-Datei mit
 höchstens 8 MB und 25 Megapixeln. Studio speichert eine verkleinerte Kopie
 in deinem lokalen Profil. Das Bild bleibt beim Wechsel des Designs erhalten.
 Mit **Kein Bild** blendest du es aus. Mit **Live for Speed** stellst du
-das ursprüngliche Logo wieder her.
+das ursprüngliche Logo wieder her. Die Kopfzeile der Beobachterseite zeigt
+dasselbe Bild. Jeder, der die Seite öffnen kann, sieht es, auch
+Internetgäste.
 
 Unter Windows spielt Studio beim Start einen kurzen Ton ab.
 Du kannst ihn unter **Personalisierung → Startton** ausschalten.

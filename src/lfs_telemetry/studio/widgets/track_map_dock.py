@@ -112,7 +112,12 @@ from ...telemetry import LapTelemetry
 from ...telemetry.corners import Corner, corners_of
 from ...telemetry.map_markers import map_finish_index, map_split_indices
 from ...telemetry.map_pits import map_pit_paths
-from ...telemetry.map_style import MAP_SECTOR_COLORS, MAP_STYLE
+from ...telemetry.map_style import (
+    MAP_CASING_WIDTH,
+    MAP_PAINT_WIDTH,
+    MAP_SECTOR_COLORS,
+    MAP_STYLE,
+)
 from ...telemetry.sectors import insim_split_distances_m, shared_split_distances_m
 from ...telemetry.track.loader import cached_track_geometry, find_racing_line_csv
 from ...telemetry.track.overlay import (
@@ -141,6 +146,7 @@ from ...telemetry.track_map import (
     TrackAxis,
     lap_trace,
     line_paint,
+    paint_colours,
     paint_problem,
 )
 from .. import theme
@@ -153,16 +159,10 @@ from ..theme import (
     MAP_BACKGROUND_COLOR,
     MAP_CASING_COLOR,
     MAP_FINISH_COLOR,
-    MAP_GAIN_COLOR,
-    MAP_LEVEL_COLOR,
-    MAP_LOSS_COLOR,
     MAP_NEUTRAL_LAP_COLOR,
     MAP_PICTURE_OPACITY,
     MAP_REFERENCE_LINE_COLOR,
-    MAP_SPEED_COLORS,
     TEXT_COLOR,
-    TYRE_BAND_COLORS,
-    colour_ramp,
 )
 from ..theme import map_trace_color as trace_color
 from ._background import BackgroundJobs
@@ -211,14 +211,9 @@ _KEY_COLOUR_BY = "track_map/colour_by"
 _KEY_OPACITY = "track_map/picture_opacity"
 _KEY_LAYER = "track_map/layer_"
 
-#: Colours of the painted line: how many steps a scale is cut in. Odd for
-#: the two scales with a middle, so that "neither" has a colour of its own.
-_SPEED_LEVELS = 24
-_DIVERGING_LEVELS = 21
-
 #: Width on screen of the painted line and of the dark rim under it.
-_PAINT_WIDTH = 4.0
-_CASING_WIDTH = 6.5
+_PAINT_WIDTH = MAP_PAINT_WIDTH
+_CASING_WIDTH = MAP_CASING_WIDTH
 
 #: Minimum margin as a share of the longer side, before accounting for labels.
 _FIT_MARGIN = 0.065
@@ -1470,17 +1465,7 @@ class TrackMapDock(QWidget):
 
     def _scale_colours(self, kind: str) -> list[QColor]:
         """The colours of the scale of ``kind``, from its low end to its high end."""
-        if kind == PAINT_SPEED:
-            return colour_ramp(MAP_SPEED_COLORS, _SPEED_LEVELS)
-        if kind == PAINT_TYRES:
-            return list(TYRE_BAND_COLORS)
-        if kind == PAINT_PEDALS:
-            # Brake below zero, throttle above.
-            stops = (MAP_LOSS_COLOR, MAP_LEVEL_COLOR, MAP_GAIN_COLOR)
-        else:
-            # Time gained below zero, time lost above.
-            stops = (MAP_GAIN_COLOR, MAP_LEVEL_COLOR, MAP_LOSS_COLOR)
-        return colour_ramp(stops, _DIVERGING_LEVELS)
+        return [QColor(colour) for colour in paint_colours(kind)]
 
     def _paint_item(self, slot: int) -> pg.PlotCurveItem:
         """The path of one colour, created the first time it is needed."""
@@ -1786,14 +1771,11 @@ class TrackMapDock(QWidget):
         """One number per corner, beside the road on the outside of the bend."""
         slot = 0
         for corner in corners:
-            at = axis.at(corner.apex_m) if axis is not None else None
-            if at is None:
+            place = axis.outside(corner.apex_m, corner.kind) if axis is not None else None
+            if place is None:
                 continue  # the lap that stands for the road does not reach this corner
-            # A left-hand bend has its outside on the right of the car.
-            sign, edge = (1.0, at.right_m) if corner.kind == "left" else (-1.0, at.left_m)
-            away = (sign * at.right_x, sign * at.right_y)
             label = self._corner_label(slot)
-            label.place(str(corner.number), at.x_m + away[0] * edge, at.y_m + away[1] * edge, away)
+            label.place(str(corner.number), place[0], place[1], place[2:])
             slot += 1
         for label in self._corner_labels[slot:]:
             label.place("", 0.0, 0.0, (1.0, 0.0))
