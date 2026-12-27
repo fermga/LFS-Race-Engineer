@@ -53,6 +53,13 @@ from .observer_trends import TRENDS_JS, TRENDS_PANEL, TRENDS_STYLE
 from .observer_video import VIDEO_JS
 from .observer_wheels import WHEELS_JS, WHEELS_STYLE
 
+#: The road that a map learns of a track LFS gives none of, from where the cars drive.
+#: One stretch for each square of the ground of ``cell_m`` that a car comes into first,
+#: drawn ``width_m`` wide: about the room cars take from one lap to the next. A car that
+#: is more than ``apart_m`` from where it was a moment ago did not drive there. And
+#: ``most`` stretches are enough for any track: after that it learns no more.
+DRIVEN_ROAD = {"cell_m": 4.0, "width_m": 8.0, "apart_m": 40.0, "most": 20000}
+
 
 def _per_slot(template: str) -> str:
     """Generate the card and the menu entry of every driver slot."""
@@ -1139,6 +1146,7 @@ const slotColours = __PAIR_COLOURS__;
 const comparisonSides = Object.keys(slotColours);
 const MAP_COLORS = {...__MAP_ARROW_HEX__, ...slotColours, ...__MAP_PODIUM_HEX__};
 const MAP_STYLE = __MAP_STYLE__;
+const LEARNT = __LEARNT__;
 const PODIUM = [null,"gold","silver","bronze"];
 const CAR = __CAR__;
 let T = {}, track = null, trackName = null, last = null, lastSeen = 0, asking = false;
@@ -2526,7 +2534,7 @@ function syncMapLine(state) {
   mapLine = !!(state.me && track?.line) && mapLayers.line;
 }
 // What the map of the session can draw of this circuit. A spectator is not offered the line.
-const circuitLayers = () => ({picture:!!(track ?? venue)?.image, edges:!!track, sectors:!!track,
+const circuitLayers = () => ({picture:!!(track ?? venue)?.image, edges:!!track || !!driven?.path, sectors:!!track,
   corners:!!track?.corners?.length, line:last?.me && track?.line ? true : null});
 
 // Keep one decoded Studio picture, reusing it for other layouts in this
@@ -2767,6 +2775,50 @@ function fixedMapBase(canvas,profile,X,Y,k,box,ratio,cx,cy) {
   return surface;
 }
 
+// ---- A track without a road of its own: where the cars have driven ----------------------
+// LFS gives no road of an open configuration or of a layout of cones, so the map learns
+// it as it is driven: a band where the cars have been, which goes with the layer of the
+// edges. This page alone keeps it, for the track and the session on screen.
+let roadless = false;  // Studio has said that this track has no road
+let driven = null;     // {track, epoch, cells, path, last, count}
+function learnRoad(state) {
+  const session = state.session;
+  if (!roadless || track || typeof Path2D === "undefined") { driven = null; return; }
+  if (!driven || driven.track !== session.track || driven.epoch !== session.epoch)
+    driven = {track:session.track, epoch:session.epoch, cells:new Set(), path:null, last:new Map(), count:0};
+  const here = new Map();
+  for (const car of state.rows) {
+    const key = driverKey(car);
+    if (key == null || !hasPosition(car)) continue;
+    const before = driven.last.get(key);
+    here.set(key,[car.x,car.y]);
+    if (!before || driven.count >= LEARNT.most) continue;
+    // A car that is suddenly somewhere else did not drive there.
+    if (Math.hypot(car.x-before[0],car.y-before[1]) > LEARNT.apart_m) continue;
+    // One stretch for each square of the ground that a car comes into first.
+    const cell = Math.floor(car.x/LEARNT.cell_m)+":"+Math.floor(car.y/LEARNT.cell_m);
+    if (driven.cells.has(cell)) continue;
+    driven.cells.add(cell);
+    driven.path ??= new Path2D();
+    driven.path.moveTo(before[0],before[1]);
+    driven.path.lineTo(car.x,car.y);
+    driven.count++;
+  }
+  // A car that is gone and comes back did not drive from where it was last seen.
+  driven.last = here;
+}
+function paintDriven(g,X,Y,k) {
+  if (!driven?.path || !mapLayers.edges) return;
+  g.save();
+  g.translate(X(0),Y(0));
+  g.scale(k,-k);
+  g.lineJoin = "round"; g.lineCap = "round";
+  g.strokeStyle = MAP_STYLE.driven;
+  g.lineWidth = LEARNT.width_m;
+  g.stroke(driven.path);
+  g.restore();
+}
+
 // The rectangle b of the world in the box of a map, north up, zoomed and moved
 // as its view says, or round a followed car.
 function projectMap(v, b, box, centre = null) {
@@ -2859,6 +2911,7 @@ function drawMap(state) {
     } else direction = paintMapBase(g,profile,X,Y,k,box,!!centre);
   // Without a road drawn over it the picture is the map: as clear as round a followed car.
   } else if (venue && k > 0) paintCircuitImage(g,venue,X,Y,k,box,true);
+  if (!track && k > 0) paintDriven(g,X,Y,k);
   // Match by driver ID even between samples, when the map draws temporary rows.
   const priority = ({c, selected, side, podium}) => c === centre ? 8 : selected ? 7 :
     c.me ? 6 : side ? 5 : podium ? 5 - podium : c.pit ? 1 : 0;
@@ -3393,7 +3446,8 @@ function resetTrack(name=null) {
   loadingTrack?.abort();
   loadingTrack = null;
   trackName = name;
-  track = venue = mapBase = mapHits = mapHover = mapView = null;
+  track = venue = mapBase = mapHits = mapHover = mapView = driven = null;
+  roadless = false;
   syncMapZoom();
   retryTrackAt = 0;
   void syncCircuitImage?.();
@@ -3414,6 +3468,7 @@ async function updateTrack(name) {
   }
   if (!outline.xy) {
     retryTrackAt = Infinity;  // A successful empty response means no bundled layout.
+    roadless = true;
     if (outline.venue && outline.image && outline.bounds?.length === 4) {
       venue = outline;
       void syncCircuitImage?.();
@@ -3533,6 +3588,7 @@ async function tick() {
     const now = Date.now();
     updateSectorLights(state, now);
     last = state; lastSeen = now;
+    learnRoad(state);
     broadcast?.sample(state);
     syncCamera?.(state);
     syncPits(state);
@@ -3700,6 +3756,7 @@ start();
     .replace("__SLOT_CARDS__", _CARDS)
     .replace("__SLOT_ACTIONS__", _ACTIONS)
     .replace("__MAP_STYLE__", json.dumps(MAP_STYLE))
+    .replace("__LEARNT__", json.dumps(DRIVEN_ROAD, separators=(",", ":")))
     .replace("__OBSERVER_STYLE__", OBSERVER_STYLE)
     .replace(
         "__OBSERVER_SKINS__",

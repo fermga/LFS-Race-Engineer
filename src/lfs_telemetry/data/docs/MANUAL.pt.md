@@ -2276,6 +2276,13 @@ carros com 68 % de opacidade, sem limites da pista, setores nem números das
 curvas. Um carro que saia dessas estradas continua no mapa. O mapa de
 **Voltas** mostra a mesma imagem por baixo das voltas.
 
+Numa pista sem traçado próprio, o mapa aprende por onde passam os carros.
+Aparece uma faixa clara por onde rodaram, que se completa nas primeiras
+voltas: assim o percurso de uma configuração aberta ou de um traçado de
+cones vê-se sem mapa da pista. Depende da camada **Limites da pista**. A
+página guarda-a para a sessão no ecrã e em mais lado nenhum: uma página
+aberta mais tarde começa do zero, e uma sessão nova recomeça.
+
 Com **Camadas**, no cabeçalho do mapa, escolhe o que o mapa desenha do
 circuito. São as
 [camadas do mapa da análise](#1312-camadas-e-calibração):

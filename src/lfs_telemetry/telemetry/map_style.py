@@ -31,6 +31,9 @@ MAP_STYLE: dict[str, str | float] = {
     "line": "#ffffff",
     "lineWidth": 1.6,
     "labelText": "#d8dde3",
+    # Where the cars have driven on a track without a road of its own: the grey of the
+    # edges of a road, light enough to leave the picture under it in sight.
+    "driven": "rgba(205,212,220,0.300)",
     **{key: f"rgba({r},{g},{b},{alpha / 255:.3f})" for key, (r, g, b, alpha) in MAP_RGBA.items()},
 }
 
