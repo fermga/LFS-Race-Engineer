@@ -1367,6 +1367,11 @@ camadas de condução.
   contacto ligeiro, clique em **Ver**. Nos momentos mais calmos, a câmara pode
   alternar entre pilotos em pista. Mudar de piloto ou de vista manualmente
   desativa o modo **Auto**.
+- O modo **Auto** diz, por baixo dos avisos, porque mostra o carro que está
+  no ecrã: uma luta, uma volta a melhorar, um toque, o líder. Enquanto uma
+  luta dura, mostra-a em turnos de oito segundos a partir da vista que
+  escolheu e de outra: as câmaras de pista e o cockpit do carro de trás, que
+  tem o rival à frente. Quando a luta acaba, volta à sua vista.
 
 Numa repetição multijogador, o Observador indica *Repetição* ou *Em pausa*. Ao
 pôr a repetição em pausa, as posições no mapa mantêm-se e o modo **Auto** é

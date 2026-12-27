@@ -185,6 +185,13 @@ versioning; dates are UTC.
   it had.
 - **Redline** in the overlay settings is now **Rev limit**, which is what it
   sets: the red starts at 95 % of it. Your saved value stays.
+- **Auto** says why it shows the car on air, under the alerts of **Director**:
+  a battle, a lap that improves, a contact, the leader. It used to keep its
+  choice to itself.
+- While a battle goes on, **Auto** shows it in turns of eight seconds from the
+  view you chose and from another one: the trackside cameras and the cockpit
+  of the car behind, which has its rival in front. When the battle is over it
+  returns to your view. Every other shot keeps your view, as before.
 - **Shift lights** says when your **Rev limit** is too high for the car. LFS
   does not tell the limit of a car, but it lights the car's own shift lamp. If
   it does while not one lamp of the row is lit, the row shows **Lower the rev

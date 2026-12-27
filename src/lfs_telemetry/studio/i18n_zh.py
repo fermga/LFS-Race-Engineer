@@ -860,6 +860,8 @@ ZH: dict[str, str] = {
     "LFS did not confirm the change": "LFS 未确认更改",
     "No active alerts": "暂无提醒",
     "Close camera panel": "关闭镜头面板",
+    "First timed lap": "首个计时圈",
+    "Covering the field": "巡视全场",
     "Battle for P{pos}": "争夺第 {pos} 名",
     "Pit lane": "维修区通道",
     "Allow camera control": "允许控制镜头",

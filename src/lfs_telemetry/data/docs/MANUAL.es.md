@@ -1389,6 +1389,12 @@ capas de pilotaje.
   ver un roce leve, pulsa **Ver**. Si hay poca acción, Auto puede alternar
   entre pilotos en pista. Cambiar de piloto o de vista a mano desactiva
   **Auto**.
+- Auto dice debajo de los avisos por qué enseña el coche que está en
+  pantalla: una lucha, una vuelta que mejora, un golpe, el líder. Mientras
+  dura una lucha, Auto la enseña por turnos de ocho segundos desde la vista
+  que elegiste y desde otra: las cámaras de pista y la cabina del coche que
+  va detrás, que tiene a su rival delante. Cuando la lucha acaba, vuelve a
+  tu vista.
 
 En una repetición multijugador, el Observador indica *Repetición* o
 *En pausa*. Al pausar se mantienen las posiciones en el mapa y se

@@ -8,6 +8,7 @@ pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
 from lfs_telemetry.studio.camera_director import CameraDirector
+from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.telemetry.observer_battles import BattleWatch
 
 
@@ -39,6 +40,8 @@ class _Session:
             "camera_view": 3,
         }
         self.cuts = []
+        self.views = []
+        self.home = 3
         self.now = 0
 
     def frame(self, t):
@@ -55,8 +58,17 @@ class _Session:
         if self.feed.request_camera.called:
             self.feed.request_camera.assert_called_once()
             token, target, view = self.feed.request_camera.call_args.args
-            assert token == 8 and view == 255 and target != self.snap["camera_target"]
-            self.cuts.append((self.now, target))
+            assert token == 8
+            if target == self.snap["camera_target"]:
+                # The same car from another view: a battle, seen in turns from two.
+                assert view in (2, 3, self.home) and view != self.snap["camera_view"]
+                self.views.append((self.now, view))
+            else:
+                # Another car, in the view that was on before any battle.
+                assert view in (255, self.home)
+                self.cuts.append((self.now, target))
+            if view != 255:
+                self.snap["camera_view"] = view
             self.snap["camera_target"] = target
             self.feed.request_camera.reset_mock()
 
@@ -349,3 +361,103 @@ def test_auto_picks_a_car_when_lfs_shows_none_after_one_leaves():
     session.seconds(4)
     assert session.cuts == [(0, 1), (3, 2)]
     assert session.director.status()["auto"] and not session.director.status()["pending"]
+
+
+# ---- Auto says why, and sees a battle from two views ----
+
+
+def _said(s) -> str:
+    return s.director.status()["feedback"]
+
+
+def test_auto_says_why_it_shows_the_car_on_air_in_the_words_of_its_alert():
+    s = _Session()
+    s.start()
+    s.seconds(1)
+    assert s.cuts == [(0, 1)] and _said(s) == f"{tr('Auto')} · {tr('Leader')}"
+    s.seconds(9)
+    assert s.cuts[-1] == (9, 2) and _said(s) == "", "LFS has not put that car on air yet"
+    s.seconds(10)
+    assert _said(s) == f"{tr('Auto')} · {tr('Covering the field')}"
+    s.state["battles"] = [_pair(2, 400)]
+    s.seconds(19)
+    battle = tr("Battle for P{pos}").format(pos=2)
+    assert s.cuts[-1] == (18, 3) and _said(s) == f"{tr('Auto')} · {battle} · 0.4 s"
+    # A car chosen by hand ends Auto, and with it what it says.
+    s.snap["camera_target"] = 4
+    s.frame(20)
+    assert not s.director.status()["auto"] and _said(s) == ""
+
+
+def test_the_reason_stays_while_the_shot_does_even_when_its_alert_has_gone():
+    s = _Session()
+    s.rows[2]["events"] = {"incident": "contact", "impact": "strong"}
+    s.start()
+    s.seconds(1)
+    reason = _said(s)
+    assert s.cuts == [(0, 3)] and reason == f"{tr('Auto')} · {tr('Cars')} · {tr('Strong')} · P3"
+    s.rows[2]["events"] = {}
+    s.seconds(8)
+    assert s.cuts == [(0, 3)] and _said(s) == reason
+
+
+def test_a_first_timed_lap_and_a_finish_have_words_of_their_own():
+    s = _Session("qualifying")
+    s.rows[1]["current_sectors"] = [{"ms": 30_000}]
+    s.start()
+    s.seconds(1)
+    assert s.cuts == [(0, 2)] and _said(s) == f"{tr('Auto')} · {tr('First timed lap')}"
+    s = _Session()
+    s.session["laps_total"] = 4
+    s.rows[0]["current_sectors"] = [{"ms": 30_000}, {"ms": 30_000}]
+    s.snap["camera_target"] = 3
+    s.start()
+    s.seconds(1)
+    assert s.cuts == [(0, 1)] and _said(s) == f"{tr('Auto')} · {tr('Finish')}"
+
+
+@pytest.mark.parametrize(("home", "other"), [(3, 2), (2, 3), (0, 3), (1, 3)])
+def test_a_battle_is_seen_in_turns_from_the_view_that_was_on_and_from_another(home, other):
+    s = _Session()
+    s.snap["camera_view"] = s.home = home
+    s.state["battles"] = [_pair(2, 400)]
+    s.start()
+    assert s.cuts == [(0, 3)]
+    s.seconds(31)
+    assert s.cuts == [(0, 3)]
+    assert s.views == [(8, other), (16, home), (24, other)]
+    # The battle is over while it is seen from the other view: the next car is seen from the first.
+    s.state["battles"] = []
+    s.seconds(33)
+    assert s.cuts[-1][1] != 3 and s.snap["camera_view"] == home
+    assert s.views == [(8, other), (16, home), (24, other)]
+
+
+def test_only_a_battle_that_goes_on_changes_the_view():
+    s = _Session()
+    s.start()
+    s.seconds(40)
+    assert len(s.cuts) > 3 and s.views == [], "a quiet shot keeps the view"
+    s = _Session()
+    s.state["battles"] = [_pair(2, 400)]
+    s.start()
+    s.seconds(7)
+    s.state["battles"] = [_pair(1, 900)]
+    s.seconds(8)
+    assert s.cuts == [(0, 3)] and s.views == [], "its battle is over, whatever the others do"
+
+
+def test_auto_leaves_the_view_alone_once_it_is_switched_off():
+    s = _Session()
+    s.state["battles"] = [_pair(2, 400)]
+    s.start()
+    s.seconds(9)
+    assert s.views == [(8, 2)]
+    assert s.director.command(s.feed, {"token": 8, "auto": False}, 9)
+    s.seconds(20)
+    assert s.views == [(8, 2)] and s.snap["camera_view"] == 2
+    # Switched on again, the view that is on is the one to come back to.
+    assert s.director.command(s.feed, {"token": 8, "auto": True}, 20)
+    s._confirm()
+    s.seconds(29)
+    assert s.views[-1] == (28, 3)

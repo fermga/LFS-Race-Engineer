@@ -1081,6 +1081,8 @@ DE: dict[str, str] = {
     "LFS did not confirm the change": "LFS hat die Änderung nicht bestätigt",
     "No active alerts": "Keine aktiven Hinweise",
     "Close camera panel": "Kamerasteuerung schließen",
+    "First timed lap": "Erste gezeitete Runde",
+    "Covering the field": "Rundgang durchs Feld",
     "Battle for P{pos}": "Kampf um P{pos}",
     "Pit lane": "Boxengasse",
     "Allow camera control": "Kamerasteuerung erlauben",

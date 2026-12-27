@@ -1243,6 +1243,8 @@ FR: dict[str, str] = {
     "LFS did not confirm the change": "LFS n’a pas confirmé le changement",
     "No active alerts": "Aucune alerte en cours",
     "Close camera panel": "Fermer le panneau de la caméra",
+    "First timed lap": "Premier tour chronométré",
+    "Covering the field": "Tour d’horizon du plateau",
     "Battle for P{pos}": "Lutte pour P{pos}",
     "Pit lane": "Voie des stands",
     "Allow camera control": "Autoriser le contrôle de la caméra",

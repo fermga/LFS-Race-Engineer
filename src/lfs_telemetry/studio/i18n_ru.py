@@ -1035,6 +1035,8 @@ RU: dict[str, str] = {
     "LFS did not confirm the change": "LFS не подтвердила изменение",
     "No active alerts": "Нет активных оповещений",
     "Close camera panel": "Закрыть панель камеры",
+    "First timed lap": "Первый зачётный круг",
+    "Covering the field": "Обзор пелотона",
     "Battle for P{pos}": "Борьба за P{pos}",
     "Pit lane": "Пит-лейн",
     "Allow camera control": "Разрешить управление камерой",

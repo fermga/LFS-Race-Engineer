@@ -5,7 +5,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from ..telemetry.protocol.packets import SPECTATOR_HUD_MODES, SPECTATOR_VIEWS, VIEW_CAM
+from ..telemetry.protocol.packets import (
+    SPECTATOR_HUD_MODES,
+    SPECTATOR_VIEWS,
+    VIEW_CAM,
+    VIEW_DRIVER,
+)
 from .camera_auto import ShotPlanner
 from .i18n import tr
 from .observer_spectator import SpectatorFeed
@@ -103,6 +108,12 @@ class CameraDirector:
         self._resume: tuple[float, tuple[Any, ...] | None] | None = None
         self._hud = ""
         self._pending: tuple[int, int, float] | None = None
+        # What each alert says of its car, for Auto to say why it shows it.
+        self._labels: dict[tuple[str, int], str] = {}
+        # The view to come back to while Auto shows a battle from its other view.
+        self._home: int | None = None
+        # The reason last given for a shot, kept while the shot is the same.
+        self._told: tuple[tuple[str, int], str] | None = None
 
     def interrupt(self, feed: SpectatorFeed | None, snap: _Row, now: float) -> None:
         """LFS offers no camera for now. Auto only survives the gap of a roster change.
@@ -133,6 +144,9 @@ class CameraDirector:
         self._alerts.clear()
         self._rows.clear()
         self._picks.clear()
+        self._labels = {}
+        self._home = None
+        self._told = None
         self._plan = ShotPlanner()
         self._session = None
         self._replay_ms = None
@@ -173,9 +187,11 @@ class CameraDirector:
         self._behind = ranked.get(min((p for p in ranked if p > pos), default=0))
 
     def _feedback(self) -> str:
-        """Only report manual commands. Automatic shot selection stays private."""
-        if self._token is None or self._auto:
+        """What became of a manual command, or why Auto shows the car on air."""
+        if self._token is None:
             return ""
+        if self._auto:
+            return self._reason()
         if self._pending:
             pos = self._rows.get(self._pending[0], {}).get("pos")
             return tr("Waiting for LFS") + (f" · P{pos}" if pos else "")
@@ -183,9 +199,39 @@ class CameraDirector:
             return tr("LFS did not confirm the change")
         return ""
 
+    def _reason(self) -> str:
+        """Why Auto shows the car on air: in the words of its alert, when it has one."""
+        shot = self._plan.shot
+        if shot is None or shot[1] != self._seen[0] or shot[1] not in self._rows:
+            return ""
+        kind, target, _front = shot
+        alert = {
+            "strong": "incident",
+            "pole_final": "pole",
+            "improving_final": "improving",
+        }.get(kind, kind)
+        said = self._labels.get((alert, target))
+        if said is None and self._told and self._told[0] == (kind, target):
+            said = self._told[1]  # the alert has gone and the shot has not
+        if said is None:
+            pos = self._rows[target].get("pos")
+            if kind == "finish":
+                said = tr("Finish")
+            elif kind == "pass" and pos:
+                said = tr("Battle for P{pos}").format(pos=pos)
+            elif kind == "first":
+                said = tr("First timed lap")
+            elif target == self._leader:
+                said = tr("Leader")
+            else:
+                said = tr("Covering the field")
+        self._told = (kind, target), said
+        return f"{tr('Auto')} · {said}"
+
     def _suggestions(self, state: _Row, now: float) -> None:
         active: dict[tuple[Any, ...], tuple[int, float]] = {}
         picks: list[_Row] = []
+        labels: dict[tuple[str, int], str] = {}
         self._plan.prepare(state, self._rows, self._leader, now)
 
         def notice(
@@ -201,6 +247,7 @@ class CameraDirector:
                 record = self._serial, now
             active[key] = record
             if now - record[1] < duration:
+                labels[key[0], car["plid"]] = label
                 if key[0] in ("incident", "pit", "track"):
                     self._plan.event(key[0], car, now - record[1])
                 picks.append(
@@ -255,6 +302,7 @@ class CameraDirector:
                 label = tr("Off course") if events.get("off_path") else tr("Yellow flag")
                 notice(("track", plid), car, label + suffix, 5.0)
         self._alerts = active
+        self._labels = labels
         self._picks = sorted(picks, key=lambda p: (p["pos"] or math.inf, p["plid"], p["id"]))
 
     def _cut(self, feed: SpectatorFeed, plid: int, view: int, now: float) -> bool:
@@ -277,14 +325,35 @@ class CameraDirector:
         return True
 
     def _automatic(self, feed: SpectatorFeed, now: float, *, immediate: bool = False) -> None:
-        if not self._auto or self._pending:
+        if not self._auto:
+            self._home = None
+            return
+        if self._pending:
             return
         vacant = self._seen[0] is None
         if vacant and (self._vacant_at is None or now - self._vacant_at < _VACANT_S):
             return
         target = self._plan.select(self._seen[0], now, immediate=immediate or vacant)
+        view = self._battle_view(now)
         if target is not None:
-            self._cut(feed, target, _KEEP_VIEW, now)
+            self._cut(feed, target, view, now)
+        elif view != _KEEP_VIEW and self._seen[0] in self._rows:
+            self._cut(feed, self._seen[0], view, now)
+
+    def _battle_view(self, now: float) -> int:
+        """The view that the shot on air asks for. Only a battle asks for one.
+
+        A battle is seen in turns from the view that was on and from the other of
+        the two that show it whole: the cameras of the track, and the cockpit of
+        the car behind, which has its rival in front. Any other shot goes back to
+        the view that was on.
+        """
+        if self._plan.other_view(now) and self._seen[1] in SPECTATOR_VIEWS:
+            if self._home is None:
+                self._home = self._seen[1]
+            return VIEW_CAM if self._home == VIEW_DRIVER else VIEW_DRIVER
+        home, self._home = self._home, None
+        return _KEEP_VIEW if home is None else home
 
     def command(self, feed: SpectatorFeed, cmd: _Row, now: float) -> bool:
         if (

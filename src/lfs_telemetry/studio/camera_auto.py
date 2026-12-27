@@ -1,4 +1,17 @@
-"""Private shot selection for the spectator camera, independent of manual alerts."""
+"""Private shot selection for the spectator camera, independent of manual alerts.
+
+A shot is a car and the reason to show it. Every reason is a rule of its own,
+which offers its cars with a worth: the cars that run (``_cover``), the start
+(``_witness_start``), the finish, a pass that is being completed
+(``_follow_pass``), the battles (``_battles``, worth what ``_interest`` says),
+a timed lap that improves (``timed_lap``) and what happens to a car
+(``event``). ``select`` takes the best offer, and ``_keep_shot`` says how long
+the shot on air is safe from it.
+
+The shape is that of two programs that direct other simulators: a rule for
+each reason, as in iRacingReplayDirector, and for a battle a sum of a few
+named terms, as in Automobilista-2-Auto-Director. See CREDITS.md.
+"""
 
 from __future__ import annotations
 
@@ -25,6 +38,8 @@ _MIN_SHOT_S = {
     "improving_final": 3,
 }
 _ROTATE = ("quiet", "first", "battle")
+#: Seconds a battle is seen from each of its two views, one after the other.
+BATTLE_VIEW_S = 8.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +86,19 @@ class ShotPlanner:
         self._previous = 0.0
         self._drivers: dict[int, tuple[Any, ...]] = {}
 
+    @property
+    def shot(self) -> tuple[str, int, int | None] | None:
+        """The shot on air: its reason, its car and, in a battle, the car in front."""
+        shot = self._shot
+        return (shot.kind, shot.target, shot.front) if shot else None
+
+    def other_view(self, now: float) -> bool:
+        """Is it the turn of the second view of a battle that goes on? Each has ``BATTLE_VIEW_S``."""
+        shot = self._shot
+        if shot is None or shot.kind != "battle" or (now - self._since) // BATTLE_VIEW_S % 2 == 0:
+            return False
+        return any(s.kind == "battle" and s.target == shot.target for s in self._options)
+
     def prepare(self, state: _Row, rows: dict[int, _Row], leader: int | None, now: float) -> None:
         """Refresh private candidates before adding this frame's time-limited alerts."""
         self._options.clear()
@@ -85,6 +113,13 @@ class ShotPlanner:
         if self._duel and changed.intersection(self._duel):
             self._duel = None
             self._hold_until = -math.inf
+        self._cover(rows, leader)
+        if self.mode == "race":
+            self._race(state, rows, leader, changed, now)
+        self._previous = now
+
+    def _cover(self, rows: dict[int, _Row], leader: int | None) -> None:
+        """Every car that runs is worth a look, and more on its first timed lap."""
         # The public standings are ordered by position. In quiet periods show
         # the leader first, then cars with less recent coverage.
         for p, row in rows.items():
@@ -96,9 +131,6 @@ class ShotPlanner:
             if first_time and splits:
                 self._options.append(_Shot(p, "first", 28 + 4 * splits))
             self._options.append(_Shot(p, "quiet", 6 if p == leader else 1))
-        if self.mode == "race":
-            self._race(state, rows, leader, changed, now)
-        self._previous = now
 
     def _race(
         self, state: _Row, rows: dict[int, _Row], leader: int | None, changed: set[int], now: float
@@ -107,6 +139,19 @@ class ShotPlanner:
         first = rows.get(leader or 0, {})
         lap, total = first.get("lap"), session.get("laps_total")
         splits = len(first.get("current_sectors") or ())
+        self._witness_start(rows, first, lap, splits, now)
+        final = bool(total and lap == total and _running(first))
+        finish = final and bool(splits and splits + 1 == session.get("sectors"))
+        if finish and leader:
+            self._options.append(_Shot(leader, "finish", 200))
+
+        self._follow_pass(state, rows, now)
+        self._battles(state, rows, leader, changed, now, final=final, finish=finish)
+
+    def _witness_start(
+        self, rows: dict[int, _Row], first: _Row, lap: Any, splits: int, now: float
+    ) -> None:
+        """The opening shot is held for a start that was seen from the grid."""
         # Opening Auto mid-lap must not manufacture a standing start.
         speed = first.get("speed_kmh")
         if self._start is None and lap in (0, 1) and not splits and speed is not None:
@@ -116,13 +161,19 @@ class ShotPlanner:
                 self._grid = (
                     sum(r.get("speed_kmh") == 0 and not r.get("pit") for r in rows.values()) >= 2
                 )
-        final = bool(total and lap == total and _running(first))
-        finish = final and bool(splits and splits + 1 == session.get("sectors"))
-        if finish and leader:
-            self._options.append(_Shot(leader, "finish", 200))
 
-        self._follow_pass(state, rows, now)
-
+    def _battles(
+        self,
+        state: _Row,
+        rows: dict[int, _Row],
+        leader: int | None,
+        changed: set[int],
+        now: float,
+        *,
+        final: bool,
+        finish: bool,
+    ) -> None:
+        """The car behind in each battle, worth more the closer and the faster it closes."""
         # A low-pass baseline plus official same-line deltas avoids inferring
         # closing speed from the difference between two adjacent MCI packets.
         battles = state.get("battles", ())
