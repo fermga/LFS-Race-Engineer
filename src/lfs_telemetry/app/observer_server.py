@@ -54,7 +54,7 @@ from typing import Any
 from ..app_paths import data_dir
 from ..appearance import CUSTOM_SKIN, SKINS, Skin
 from ..telemetry.observer_feed import observer_state
-from ..telemetry.protocol.packets import REPLAY_SPEEDS, SPECTATOR_HUD_MODES, SPECTATOR_VIEWS
+from ..telemetry.protocol.packets import CAMERA_VIEWS, REPLAY_SPEEDS, SPECTATOR_HUD_MODES
 from .observer_appearance import custom_appearance, custom_style
 from .observer_page import PAGE
 from .observer_pit_access import LOCAL_OPERATOR, PIT_BODY_LIMIT, PitAccess
@@ -360,7 +360,7 @@ def _command(cmd: dict[str, Any]) -> dict[str, Any] | None:
     if (
         set(cmd) - {"token", "plid", "view", "suggestion"}
         or type(cmd.get("view")) is not int
-        or (cmd["view"] not in SPECTATOR_VIEWS and cmd["view"] != 255)
+        or (cmd["view"] not in CAMERA_VIEWS and cmd["view"] != 255)
         or ("suggestion" in cmd and type(cmd["suggestion"]) is not int)
     ):
         return None

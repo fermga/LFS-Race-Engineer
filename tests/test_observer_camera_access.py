@@ -165,6 +165,8 @@ def test_only_small_unambiguous_json_camera_choices_are_accepted(server):
         {**_CHOICE, "view": 2.0},
         {**_CHOICE, "view": 4},
         {**_CHOICE, "view": 5},
+        {**_CHOICE, "view": 15},
+        {**_CHOICE, "view": 19},
         {**_CHOICE, "plid": 255},
         {**_CHOICE, "plid": 0},
         {**_CHOICE, "plid": "3"},
@@ -190,6 +192,10 @@ def test_only_small_unambiguous_json_camera_choices_are_accepted(server):
     for headers in ({"Content-Length": "-1"}, {"Transfer-Encoding": "chunked"}):
         assert _request(server, secret, _CHOICE, headers=headers)[0] == 400
     assert server.take_camera_command() is None
+    # The three shots that follow the car are views like those of LFS.
+    for view in (16, 17, 18):
+        assert _request(server, secret, {**_CHOICE, "view": view})[0] == 200
+        assert server.take_camera_command() == {**_CHOICE, "view": view}
 
 
 def test_native_panels_require_a_current_operator_and_an_exact_choice(server):

@@ -212,6 +212,7 @@ ISP_SMALL = 4
 ISP_STA = 5  # state info (race/replay/spr_x)
 ISP_SFP = 7  # set a state flag
 ISP_SCC = 8  # set car camera (in-game views only)
+ISP_CPP = 9  # camera position: a car view or the free view (SHIFT+U)
 ISP_MST = 13  # local message or command
 ISP_RST = 17  # race start
 ISP_NCN = 18  # new connection (host)
@@ -345,6 +346,14 @@ VIEW_CAM = 2  # tv camera
 VIEW_DRIVER = 3  # cockpit
 VIEW_CUSTOM = 4  # custom
 SPECTATOR_VIEWS = (VIEW_CAM, VIEW_DRIVER, VIEW_FOLLOW, VIEW_HELI)
+# Views of this program on top of those of LFS: shots that follow a car with the
+# free view of the game, placed again with every IS_MCI. LFS knows nothing of
+# these numbers: they are never sent as an InGameCam.
+SHOT_FRONT = 16  # ahead of the car, looking back at it and at whoever follows
+SHOT_SIDE = 17  # beside the car
+SHOT_LOW = 18  # behind the car, close to the ground
+FOLLOW_SHOTS = (SHOT_FRONT, SHOT_SIDE, SHOT_LOW)
+CAMERA_VIEWS = SPECTATOR_VIEWS + FOLLOW_SHOTS
 SPECTATOR_HUD_MODES = ("cycle", "tyres", "damage", "off")
 REPLAY_SPEEDS = (1.0, 0.5, 0.25)  # multipliers offered for slow motion
 VIEW_ANOTHER = 255  # viewing another car
@@ -1874,6 +1883,55 @@ def build_scc_packet(plid: int, view: int = 255) -> bytes:
     if type(view) is not int or (view not in SPECTATOR_VIEWS and view != 255):
         raise ValueError("Unknown in-game camera")
     return struct.pack("<8B", 8 // 4, ISP_SCC, 0, 0, plid, view, 0, 0)
+
+
+def build_cpp_packet(
+    x_m: float,
+    y_m: float,
+    z_m: float,
+    heading_deg: float,
+    pitch_deg: float,
+    fov_deg: float,
+    time_ms: int,
+    *,
+    free: bool,
+    plid: int = 255,
+    view: int = 255,
+) -> bytes:
+    """Build an IS_CPP packet (32 B): where the camera goes and how long it takes.
+
+    With ``free`` it is the free view of LFS at an absolute place: "H: heading - 0
+    points along Y axis", anticlockwise, and a positive pitch looks down. Without
+    it the packet goes back to a car, "Set InGameCam or ViewPLID to 255 to leave
+    that option unchanged", and the place is not used. "A zero Time means instant
+    positioning"; any other makes LFS move there smoothly, which is what lets a
+    place sent again and again hold a shot.
+    """
+    if type(plid) is not int or not 1 <= plid <= 255:
+        raise ValueError("A camera needs a player ID from 1 to 254, or 255 to keep it")
+    if type(view) is not int or (view not in SPECTATOR_VIEWS and view != 255):
+        raise ValueError("Unknown in-game camera")
+    if not 0 <= time_ms <= 65535:
+        raise ValueError("The camera time must fit in a word of milliseconds")
+    turn = int(FIXED_POINT_SCALE)
+    return struct.pack(
+        "<4B3i3H2BfHH",
+        32 // 4,
+        ISP_CPP,
+        0,
+        0,
+        round(x_m * turn),
+        round(y_m * turn),
+        round(z_m * turn),
+        round(heading_deg / 360.0 * 65536) % 65536,
+        round(pitch_deg / 360.0 * 65536) % 65536,
+        0,
+        plid,
+        view,
+        float(fov_deg),
+        int(time_ms),
+        ISS_SHIFTU if free else 0,
+    )
 
 
 def build_tiny_packet(sub_t: int, req_i: int = 0) -> bytes:

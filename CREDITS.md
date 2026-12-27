@@ -32,13 +32,15 @@ their respective licences.
   MoTeC retains its rights to its software. This project includes no
   MoTeC code, binaries, assets or workbook files.
 - [LFS Interface System](https://github.com/iznoguuud/lfs) by iznoguuud
-  (MIT) prompted two things that Observer does from nothing but the
+  (MIT) prompted three things that Observer does from nothing but the
   positions that InSim reports of every car: the comparison of the driver
   with another car, corner by corner, with the best lap of each other car
-  in the **Laps** view; and the road that the map learns from where the
-  cars drive on a track that LFS gives no road of. Both were written anew
-  in Python from those ideas and the InSim documentation. No code from
-  that project ships with this one.
+  in the **Laps** view; the road that the map learns from where the cars
+  drive on a track that LFS gives no road of; and the shots of **Director**
+  that follow a car, which place the free view of LFS with camera packets
+  as that project does for its broadcasts. All were written anew in Python
+  from those ideas and the InSim documentation. No code from that project
+  ships with this one.
 - [Automobilista-2-Auto-Director](https://github.com/RangeyRover/Automobilista-2-Auto-Director)
   by RangeyRover (CC0) and
   [iRacingReplayDirector](https://github.com/vipoo/iRacingReplayOverlay.net)

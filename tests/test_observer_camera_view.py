@@ -173,7 +173,7 @@ document.createElement = () => {
   node.querySelector = selector => element(key+selector);
   return node;
 };
-for (const id of ["camera-alerts","camera-views","camera-hud"]) {
+for (const id of ["camera-alerts","camera-views","camera-shots","camera-hud"]) {
   const node = $(id);
   node.children = [];
   node.appendChild = child => node.children.push(child);
@@ -804,5 +804,36 @@ for (const [index,view] of [2,3,0,1].entries()) {
 director.target = null;
 render();
 assert.ok(views.every(button=>button.disabled));
+"""
+    )
+
+
+def test_camera_offers_three_shots_that_follow_the_car_in_a_row_of_their_own():
+    _run_page_script(
+        _CAMERA_DOM
+        + r"""
+const rows = [{pos:1,plid:3,name:"Pilot"}];
+const director = {allowed:true,token:71,target:3,view:2};
+const render = () => controls.render({director,rows},false);
+const views = $("camera-views").children, shots = $("camera-shots").children;
+const on = list => list.map(button=>button.getAttribute("aria-pressed") === "true");
+render();
+assert.equal($("camera-shots-title").textContent,"cam_shots");
+assert.deepEqual(shots.map(button=>button.textContent),["cam_front","cam_side","cam_low"]);
+assert.deepEqual(on(views),[true,false,false,false]);
+assert.deepEqual(on(shots),[false,false,false]);
+for (const [index,view] of [16,17,18].entries()) {
+  click(shots[index]);
+  assert.deepEqual(commands.pop(),{token:71,plid:3,view});
+  // Only what LFS confirms is lit: the view that was on until then.
+  assert.equal(on(shots)[index],false);
+  director.view = view;
+  render();
+  assert.deepEqual(on(shots),[0,1,2].map(n=>n === index));
+  assert.deepEqual(on(views),[false,false,false,false]);
+}
+director.target = null;
+render();
+assert.ok(shots.every(button=>button.disabled));
 """
     )

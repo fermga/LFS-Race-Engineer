@@ -1273,6 +1273,14 @@ heading. It remains clickable when driving layers are locked.
 - The floating panel starts in **TV** by default. Switch between
   **TV**, **Cockpit**, **Chase** and **Aerial** without changing drivers.
   Studio keeps your chosen view when you switch drivers.
+- Under the views of LFS, **Shots** has three of Studio's own that travel
+  with the car. **Front** looks back at it from ahead, with whoever follows
+  in the picture. **Side** rides beside it. **Low** follows it close to the
+  ground. They use the free view of LFS, which Studio places again with
+  every position of the car, ten times a second: nothing is drawn over the
+  picture. A view of LFS ends the shot, and so does ESC inside the game.
+  **Auto** keeps the shot when it moves to another driver. LFS keeps the
+  field of view of the last shot for its own free view (SHIFT+U).
 - **LFS panel** changes the picture for everyone. **Tyres** holds F9
   and **Damage** holds F10. **Cycle** shows tyres for 12 seconds and
   damage for 6 seconds. **Off** closes these panels. Changing panels

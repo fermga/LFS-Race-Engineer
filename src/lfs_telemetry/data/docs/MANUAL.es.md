@@ -1354,6 +1354,14 @@ capas de pilotaje.
   Puedes cambiar entre **TV**, **Cabina**, **Persecución** y **Aérea**
   sin cambiar de piloto. Studio conserva la vista que elijas al pasar
   a otro piloto.
+- Debajo de las vistas de LFS, **Planos** tiene tres propios de Studio que
+  viajan con el coche. **Frontal** lo mira desde delante, con quien le sigue
+  dentro del cuadro. **Lateral** va a su lado. **Rasante** lo sigue pegado
+  al suelo. Usan la vista libre de LFS, que Studio recoloca con cada
+  posición del coche, diez veces por segundo: no se dibuja nada sobre la
+  imagen. Una vista de LFS termina el plano, y también ESC dentro del juego.
+  **Auto** conserva el plano al pasar a otro piloto. LFS se queda con el
+  campo de visión del último plano para su propia vista libre (SHIFT+U).
 - **Panel LFS** cambia la imagen que ven todos. **Gomas** fija F9 y
   **Averías** fija F10. **Alternar** muestra 12 segundos de gomas y
   6 de averías. **Apagar** cierra esos paneles. Puedes cambiar de

@@ -492,6 +492,16 @@ def test_only_a_battle_that_goes_on_changes_the_view():
     assert s.cuts == [(0, 3)] and s.views == [], "its battle is over, whatever the others do"
 
 
+def test_auto_keeps_a_shot_that_follows_the_car_through_every_cut():
+    s = _Session(count=6)
+    s.snap["camera_view"] = s.home = 16
+    s.state["battles"] = [_pair(1, 500), _pair(4, 500)]
+    s.start()
+    s.seconds(60)
+    # Its second view is for the views of LFS: from a shot of ours a battle is seen as it is.
+    assert len(s.cuts) > 1 and s.views == [] and s.snap["camera_view"] == 16
+
+
 def test_auto_leaves_the_view_alone_once_it_is_switched_off():
     s = _Session()
     s.state["battles"] = [_pair(2, 400)]

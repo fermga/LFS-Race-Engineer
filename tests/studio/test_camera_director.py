@@ -281,8 +281,15 @@ def test_default_tv_keeps_the_driver_and_never_resets_a_later_manual_choice(init
     d.update(feed, snap, state, 0.6)
     assert d.status()["view"] == 3
     assert not d.command(feed, {"token": 23, "plid": 4, "view": 4}, 0.7)
+    assert not d.command(feed, {"token": 23, "plid": 4, "view": 19}, 0.7)
     assert not d.command(feed, {"token": 23, "plid": 4, "adjust": "left"}, 0.7)
     feed.request_camera.assert_not_called()
+    # A shot that follows the car is asked for like a view of LFS.
+    assert d.command(feed, {"token": 23, "plid": 4, "view": 17}, 0.7)
+    feed.request_camera.assert_called_once_with(23, 4, 17)
+    d.update(feed, {**snap, "camera_view": 17}, state, 0.75)
+    assert d.status()["view"] == 17 and d.status()["pending"] is None
+    feed.reset_mock()
     assert d.command(feed, {"token": 23, "plid": 2, "view": 255}, 0.8)
     feed.request_camera.assert_called_once_with(23, 2, 255)
 

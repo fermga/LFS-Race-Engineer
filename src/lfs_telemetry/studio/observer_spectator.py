@@ -15,6 +15,7 @@ from ..telemetry.live_gaps import PassageBook
 from ..telemetry.live_publisher import FinishLineSeam, SectorBook, build_snapshot
 from ..telemetry.protocol.insim import InSimClient, InSimError, SpectatorCamera, SpectatorReplay
 from ..telemetry.protocol.packets import (
+    FOLLOW_SHOTS,
     ISS_PAUSED,
     REPLAY_SPEEDS,
     SPECTATOR_HUD_MODES,
@@ -25,6 +26,10 @@ from ..telemetry.track.loader import load_node_distances
 LOG = logging.getLogger(__name__)
 _CAMERA_EXPIRY_S = 0.5
 _BROADCAST_EXPIRY_S = 1.5
+# LFS does not obey what a connection sends in its last moment. Measured in
+# LFS 0.8D: a packet followed at once by the end of the connection is ignored,
+# and one sent 50 ms before it is obeyed.
+_LAST_WORDS_S = 0.1
 
 
 class SpectatorFeed:
@@ -137,10 +142,14 @@ class SpectatorFeed:
             return self._mailbox.pop()
 
     def request_camera(self, token: int, plid: int, view: int = 255) -> bool:
-        """Queue one change. Only a later state packet confirms the new camera."""
+        """Queue one change. Only a later state packet confirms the new camera.
+
+        ``view`` is a view of LFS, 255 to keep the one on air, or one of the
+        shots of ours that follow the car.
+        """
         try:
-            build_scc_packet(plid, view)
-        except ValueError:
+            build_scc_packet(plid, 255 if view in FOLLOW_SHOTS else view)
+        except (TypeError, ValueError):
             return False
         with self._camera_lock:
             if (
@@ -304,6 +313,10 @@ class SpectatorFeed:
                         self.set_broadcast(False)
                         client.update_spectator_hud(False, time.monotonic())
                         client.release_replay_speed()
+                        client.release_shot()
+                        # What was just given back must reach LFS before the
+                        # connection ends: the panels, the speed and the camera.
+                        await asyncio.sleep(_LAST_WORDS_S)
             except (InSimError, OSError, ValueError) as exc:
                 LOG.warning("Spectator InSim connection failed: %s", exc)
             except Exception:
