@@ -73,17 +73,21 @@ print(round(float(longitudinal), 3), round(float(lateral), 3))  # 5.0 0.0
 | `observables`, `car_calibration`, `car_info_bin`, `calibrate` | car data from the built-in table, local copies of `CAR_info.bin`, the user's `cars.json` and calibration |
 | `raf` | importing a lap from an LFS Replay Analyser File |
 | `lap_summary`, `predict`, `fuel_tracker`, `node_delta`, `traffic`, `live_gaps`, `live_publisher` | what the live overlay is computed from: lap records, predicted lap, fuel range, delta to the best lap, the neighbours, the gaps in seconds, the JSON snapshot |
-| `map_markers` | shared car colours for the overlay and Observer maps |
+| `map_markers` | the colour of each car's arrow, shared by the maps and by every instrument of the overlay and Observer with cars on it |
 | `map_pits` | independent open pit paths matched to the active layout and its finish node |
 | `map_style` | road, timing and label colours plus the default aerial picture opacity shared by Analysis and Observer |
-| `radar` | 360° proximity and side warnings shared by the overlay and the engineer's view |
+| `radar` | the cars around the observed one, the zoom and the lamp of each side, shared by the overlay and the engineer's view |
 | `track_traffic` | the nearest cars along the track on each side of the observed driver, shared by the overlay and the engineer's view |
-| `car_alerts` | validates public driver events and decodes the observed car's dashboard warnings for Observer |
+| `line_share` | where the observed car is from the theoretical line and how much of this lap and of the last one it drove on it, shared by the overlay and the engineer's view |
+| `lap_pace` | the last whole laps of the observed car and of the two it races, with their trend, as a picture in a box of 1 by 1 for the overlay and the engineer's view |
+| `car_now` | the observed car right now, a hundred times a second, in a few bytes of memory that the capture and Studio share |
+| `clocks` | when something happened on our clock, worked out from the even clock of LFS |
+| `car_alerts` | validates public driver events and decodes the observed car's dashboard lamps: the warnings for Observer, the pit limiter for Observer and the overlay |
 | `observer_feed` | builds the Observer page data from live snapshots, including standings, position changes, gap trends, sector references, tyre events and fuel estimates. Also supplies the circuit outline for both maps |
 | `observer_battles` | ranks sustained battles for the spectator camera and tracks each chasing driver's gap at shared timing points |
 | `observer_events` | records confirmed public changes in the [Observer session log](#observer-session-log) |
 | `observer_stop` | checks the local driver's completed stop and saves available estimates of range at pit exit and finish margin |
-| `observer_timing` | steadies the live race gaps of Observer to a tenth of a second and holds trends, fuel strategy and personal deltas between timing points. Whether a gap grows or shrinks comes from the timing points that both drivers have crossed, and so does the gap when there is no live one |
+| `observer_timing` | steadies the live race gaps of Observer and the observed driver's time against the best lap to a tenth of a second, smooths the speed difference and keeps the official time difference of the last timing point. Holds trends and fuel strategy between timing points. Whether a gap grows or shrinks comes from the timing points that both drivers have crossed, and so does the gap when there is no live one |
 | `timing_marks` | identifies the session record or pole and compares the last lap and current splits with each driver's best complete lap for Observer and the session overlay |
 | `tyre_state` | what each tyre is doing (gripping, locked, spinning, sliding sideways) and the grip it has in hand: one definition for the overlay's grip panel, the engineer's view and the channels of Studio |
 | `display` | how each channel is shown: the unit a driver reads (km/h, degrees, %, kN) and the rule of its axis (fixed range, centred on zero, from zero, one scale for the four wheels) |
@@ -396,6 +400,7 @@ the tables made from them.
 | `track.pin` | `.pin` files: the extent of an environment |
 | `track.segments` | straights and bends (`segment_track`) |
 | `track.racing_line` | track edges, the reference line and the target speed |
+| `track.smooth_line` | the theoretical line of the maps: the smoothest one that keeps a whole car on the road (`smoothest_line`) |
 | `track.projection` | projecting a position onto a path |
 | `track.proximity` | locating cars from InSim nodes and world coordinates, then measuring signed distances along the path across the finish line |
 | `track.loader` | the track tables `<TRACK>_racing.csv`: `load_track_geometry`, `cached_track_geometry`, `build_racing_table` |
@@ -444,8 +449,9 @@ each gate spans the road at that node.
 Studio looks for optional layers under `user_dirs.data_dir()`. In
 Analysis a matching `<TRACK>.pth` in `smx` takes priority over the
 table's road edges. Environmental meshes in the same folder add
-terrain. The map projects recorded laps and derives its
-theoretical line from the road corridor and curvature. It ignores
+terrain. The map projects recorded laps. Its theoretical line, also on
+the overlay and in Observer, comes from the two edges of the road
+(`track.loader.TrackGeometry.theoretical_line()`). It ignores
 car-specific lines in track tables and files in the legacy `knw`
 directory. The track tools can still parse these files independently.
 Studio reads no data from the game installation.
@@ -541,6 +547,9 @@ picture comes from LFS.
 | `view_last_stop` | Verified local driver's most recent completed stop or null. `IS_PSF` supplies `plid` and `stop_time_ms`. A matching `IS_PIT` adds `laps_done`, `num_stops`, `work`, `tyres` and `fuel_add`. Missing work details stay unknown. |
 | `view_car_id` | The verified local driver's car from the `CName` field of `IS_NPL`, either a stock code (e.g. `XFG`) or a six-digit hexadecimal mod ID (e.g. `012abc`). Null when the car or its owner is unknown. Studio matches a profile export by exact ID. For mods the filename must include the complete ID, e.g. `012ABC_CAR_info.bin`. The user must confirm the exported litres as tank capacity before Observer uses them. |
 | `view_throttle`, `view_brake`, `view_clutch` | OutGauge pedal fractions from 0 (released) to 1 (fully pressed). Race engineer shows percentages for the verified local driver. A missing, stale or mismatched reading is null. |
+| `view_pose` | Where the observed car is and how it moves according to OutSim: place, heading, speed along each axis and turn. Null unless all of it is known. |
+| `cars_age_s` | How old the places of the cars were when the snapshot was made, in seconds of the race. InSim gives them on a clock of its own. |
+| `game_pace` | How fast the race goes: 1 like the clock, 0 in a pause and the speed of a replay. |
 | `view_steer_deg` | Extended OutSim `input_steer` converted to degrees at the road wheels, positive left and negative right. The angle of the physical steering wheel is unknown. Basic OutSim leaves this null while the pedals remain available. |
 | `standings[].grid_pos` | Starting position in a race. LFS numbers the cars about a second after placing them on the grid, so it is read once the whole field has a place and before any car moves off. Joining a race in progress leaves this unknown. |
 | `standings[].entry_id` | Positive integer identifying a car entry for this session. It survives a driver handover and changes on PLID reuse. Observer keeps the selected card (A–D), map tracking and the halo with this entry. |
@@ -548,8 +557,10 @@ picture comes from LFS.
 | `standings[].checkpoint` | Latest valid race crossing as `[lap, split, elapsed_ms]`. Split zero means the finish of the numbered lap. Elapsed time is measured from the race start. |
 | `standings[].heading_rad` | Absolute nose direction in radians anticlockwise from north. The radar uses relative degrees in `cars[].h`. |
 | `standings[].x`, `standings[].y` | World coordinates in metres. A lagging or stale car keeps its classification row but loses its live coordinates. Race gaps and intervals need valid track positions for both cars. |
+| `standings[].vx`, `standings[].vy`, `standings[].w` | How the car moves, in metres per second along each axis of the world, and how fast it turns, in radians per second anticlockwise. A view carries the car on with them between two snapshots. `cars[]` has them too, relative to the observed car and with the turn in degrees. |
 | `standings[].speed_kmh` | Each car's InSim speed in km/h, rounded to one decimal. Fresh off-path reports still carry speed, including in the pits. Stale or lagged updates have no speed. Independent of `view_speed_kmh` from local telemetry. |
 | `standings[].pace_3_ms` | Optional InSim mean in milliseconds for the driver's last three consecutive complete timed laps. The first `IS_LAP` after connecting or an interruption establishes the starting point. Pit visits, driver changes and gaps in timing break the sequence. |
+| `standings[].recent_laps` | The last whole laps as `[number, ms]`, without those that went through the pits. For **Pace**. |
 | `standings[].is_ai` | Whether the driver is an AI player. Unknown until the car has a player record. |
 | `standings[].penalty` | Current InSim penalty code. A cleared penalty is zero. |
 | `standings[].events` | Optional InSim notices. The highest closing speed in the last five seconds takes priority. `incident` identifies car contact, an object or a wall. Only `IS_CON` and `IS_OBH` supply `closing_kmh`. `repair` and `zones` reflect work in a stop. A matching `IS_PSF` keeps the completed stop visible for six seconds. |
@@ -559,7 +570,7 @@ picture comes from LFS.
 | `view_previous_best_sectors_ms` | Sectors from the viewed driver's best lap before the last completed one in practice or qualifying. |
 | `qualifying_ref_sectors_ms` | Sectors from the quickest qualifying lap set by another driver. |
 | `pace_3_ms` | Observed driver's mean of three consecutive complete timed laps in milliseconds. It waits for the official lap time. In Race engineer the driver's own panel and any matching driver card use this value. |
-| `last_lap_tyres` | Per-wheel air temperature at the line (`temp_c`) and change since the previous crossing (`delta_c`). Missing wheel data at the line clears this comparison. Live lock-up, wheelspin and slide alerts come from `tyres`. |
+| `tyre_laps` | How warm the tyres ran over the last whole laps: `laps` counts them, up to three, `mean_c` is the mean air temperature of each wheel over them and `change_c` how much the mean of the newest lap differs from that of the lap before it (null with a single lap). An unfinished lap, a pit visit or a lap without wheel data starts again. The current reading, lock-ups, wheelspin and slides come from `tyres`. |
 | `fuel_burn_pct_per_lap` | Average consumption in percentage points of tank capacity per lap. |
 
 Observer exposes the verified local driver's stop in `me["last_stop"]`

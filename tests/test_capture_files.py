@@ -273,6 +273,81 @@ def test_recovery_keeps_whole_rows_and_never_replaces_a_lap(tmp_path):
     assert recover_unfinished_laps(tmp_path / "missing") == []
 
 
+def _cut_short(folder: Path, name: str = "stint_lap04.csv.part") -> Path:
+    """What a killed capture leaves of the lap it was writing: two whole rows."""
+    file = StreamedCsv(
+        folder / name,
+        "# lfs-telemetry telemetry schema=3\n",
+        "time_ms,speed\n",
+        {"kind": "lap", "lap_index": 4},
+    )
+    file.write("1000,10\n")
+    file.write("1010,11\n")
+    file._fp.close()
+    return file.path
+
+
+def test_a_lap_cut_short_is_still_there_after_a_recovery_that_could_not_finish(
+    tmp_path, monkeypatch
+):
+    """A sync client or a scanner can hold the new file for a moment. Nothing else has the lap."""
+    from lfs_telemetry.telemetry import lap_files
+
+    part = _cut_short(tmp_path)
+    lap = tmp_path / "stint_lap04.csv"
+    real, refused = lap_files.os.replace, []
+
+    def held_once(source, target):
+        if Path(target) == lap and not refused:
+            refused.append(target)
+            raise PermissionError(13, "held by another program")
+        return real(source, target)
+
+    monkeypatch.setattr(lap_files.os, "replace", held_once)
+    assert recover_unfinished_laps(tmp_path) == []
+    assert refused and [p.name for p in tmp_path.iterdir()] == [part.name]
+    assert recover_unfinished_laps(tmp_path) == [lap]
+    assert data_rows(lap) == ["1000,10", "1010,11"]
+    assert [p.name for p in tmp_path.iterdir()] == [lap.name]
+
+
+def test_the_copy_a_finished_recovery_could_not_remove_goes_with_the_next_one(
+    tmp_path, monkeypatch
+):
+    part = _cut_short(tmp_path)
+    real = Path.unlink
+
+    def held(path, *args, **kwargs):
+        if path == part:
+            raise PermissionError(13, "held by another program")
+        return real(path, *args, **kwargs)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(Path, "unlink", held)
+        (lap,) = recover_unfinished_laps(tmp_path)
+    assert part.exists() and data_rows(lap) == ["1000,10", "1010,11"]
+    made = lap.read_bytes()
+    # The lap is made: what is left is a copy of it, not another lap to look at.
+    assert recover_unfinished_laps(tmp_path) == []
+    assert not part.exists() and lap.read_bytes() == made
+
+
+def test_a_temporary_file_stays_beside_another_lap_that_has_its_name(tmp_path):
+    """Only a copy of the lap on disk goes. Anything else may be all there is of a lap."""
+    part = _cut_short(tmp_path)
+    lap = tmp_path / "stint_lap04.csv"
+    other = (
+        "# lfs-telemetry telemetry schema=3\n"
+        '# meta {"kind":"lap","lap_index":4}\n'
+        "time_ms,speed\n"
+        "9000,90\n"
+        "9010,91\n"
+    )
+    lap.write_text(other, encoding="utf-8", newline="")
+    assert recover_unfinished_laps(tmp_path) == []
+    assert part.exists() and lap.read_text(encoding="utf-8") == other
+
+
 def test_the_next_capture_of_studio_keeps_the_lap_a_power_cut_left_behind(tmp_path):
     """Nobody was there to recover it: neither the capture nor Studio."""
     drive = Drive(ctx=None)

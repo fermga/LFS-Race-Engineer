@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 from lfs_telemetry.capture import CaptureOptions, CaptureSession, LiveFeed, StatusReporter, Verdict
+from lfs_telemetry.telemetry.car_now import CarNow
 from lfs_telemetry.telemetry.lap_slicer import FINISH, LapRecord
 from lfs_telemetry.telemetry.observer_feed import observer_state
 from lfs_telemetry.telemetry.protocol import insim
@@ -490,6 +491,50 @@ def _drive_a_node_at_a_time(live, live_file, ctx, start, steps, lap_of):
         _cars_at(ctx, *cars)
         assert live.publish(ctx, armed=False, samples_count=0, now=100.0 + 0.2 * step)
     return next(row for row in _read(live_file)["standings"] if row["view"])
+
+
+def test_every_sample_of_the_car_is_told_and_not_one_in_ten(tmp_path):
+    """The layers draw the car between two snapshots with the newest sample."""
+    live_file = tmp_path / "live.json"
+    live, ctx = LiveFeed(live_file, StatusReporter(io.StringIO())), new_context()
+    reader = CarNow(live_file)
+    try:
+        assert reader.read() is None
+        for t in range(1000, 1050, 10):
+            sample = arrive(make_sample(t, ctx=ctx))
+            sample.outgauge.rpm = t * 4
+            sample.outsim.pos, sample.outsim.vel = (t / 100, 5.0, 0.0), (30.0, 0.0, 0.0)
+            live.take(sample, now=t / 1000)
+            time_ms, car = reader.read()
+            assert (time_ms, car["view_rpm"]) == (t, t * 4)
+            assert (car["view_pose"]["x"], car["view_pose"]["vx_ms"]) == (t / 100, 30.0)
+        assert not live_file.exists()  # no snapshot was written for it
+
+        # Another car: what was told is of the one before.
+        feed(ctx, is_npl(2, ptype=PTYPE_REMOTE), is_sta(view_plid=2))
+        live.take(arrive(make_sample(1060, ctx=ctx)), now=1.06)  # a late packet of the first car
+        _at, car = reader.read()
+        assert car["view_pose"] is None and car["view_throttle"] is None
+
+        live.close(samples_count=5, now=1.1)
+        assert reader.read() == (0, {})  # nothing is known of any car
+    finally:
+        reader.close()
+
+
+def test_a_feed_without_shared_memory_still_writes_its_snapshots(tmp_path, monkeypatch):
+    from lfs_telemetry.capture import live_feed
+
+    def refused(live_file):
+        raise OSError("no room")
+
+    monkeypatch.setattr(live_feed, "CarNow", refused)
+    out, live_file = io.StringIO(), tmp_path / "live.json"
+    live, ctx = LiveFeed(live_file, StatusReporter(out)), new_context()
+    live.take(arrive(make_sample(1000, ctx=ctx)), now=1.0)
+    assert live.publish(ctx, armed=True, samples_count=1, now=1.0)
+    assert _read(live_file)["view_rpm"] is not None
+    assert "no room" in out.getvalue()
 
 
 @pytest.mark.usefixtures("lap_of_100_nodes")
@@ -1005,6 +1050,25 @@ def test_the_snapshot_carries_the_pedals_and_the_sectors_of_each_last_lap(tmp_pa
     idle = feed_.snapshot(None, ctx, armed=True, samples_count=1, now=200.0)
     assert idle["view_throttle"] is None and idle["view_brake"] is None
     assert idle["standings"][0]["sectors_ms"] == [19_000, 27_000, 25_000]
+
+
+def test_the_snapshot_says_exactly_where_the_driven_car_is_and_how_it_moves(tmp_path):
+    ctx = new_context()
+    feed(ctx, is_mci(1, 2))
+    feed_ = _lap_feed(tmp_path, ctx)
+    # From OutSim, finer than the places InSim gives of every car.
+    assert _snap_at(feed_, ctx, 10_000)["view_pose"] == {
+        "x": 100.0,
+        "y": 0.19,
+        "heading_rad": 0.25,
+        "vx_ms": 0.0,
+        "vy_ms": 50.0,
+        "yaw_rate": 0.125,
+    }
+    # Without samples there is none, nor of our car while the camera is on another.
+    assert feed_.snapshot(None, ctx, armed=True, samples_count=1, now=20.0)["view_pose"] is None
+    feed(ctx, is_npl(2), is_sta(view_plid=2))
+    assert _snap_at(feed_, ctx, 21_000)["view_pose"] is None
 
 
 def test_without_the_number_of_splits_there_is_no_prediction(tmp_path):

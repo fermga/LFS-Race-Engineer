@@ -118,6 +118,7 @@ FR: dict[str, str] = {
     "At cursor": "Au curseur",
     "Available ({n})": "Disponibles ({n})",
     "Δ time": "Δ temps",
+    "Δ speed": "Δ vitesse",
     "Cursor readings": "Valeurs au curseur",
     "Group channels with matching units on one axis.": (
         "Regrouper les canaux de même unité sur un seul axe."
@@ -1107,9 +1108,7 @@ FR: dict[str, str] = {
         "En retard sur le record personnel au dernier intermédiaire"
     ),
     "Brake": "Frein",
-    ("Steering demand at the road wheels, in degrees. Arrows show the turn direction."): (
-        "Angle de braquage demandé aux roues, en degrés. Les flèches indiquent le sens du braquage."
-    ),
+    "Angle of the front wheels in degrees, with an arrow to the side they turn to. The drawing turns four times as far, so that you see small corrections.": "Angle des roues avant en degrés, avec une flèche du côté où elles tournent. Le dessin tourne quatre fois plus pour que vous voyiez les petites corrections.",
     "Monitor": "Moniteur",
     "Driver view": "Vue du pilote",
     (
@@ -1466,12 +1465,16 @@ FR: dict[str, str] = {
     "Performance": "Performance",
     "3-lap avg.": "Moy. 3 t.",
     "Air now °C": "Air des pneus °C",
-    "Air °C · Δ at line": "Air °C · Δ sur la ligne",
-    "Δ at line °C": "Δ sur la ligne °C",
+    "Air °C · Ø {n}-lap avg.": "Air °C · Ø moy. {n} t.",
+    "Front {change}": "Avant {change}",
+    "Rear {change}": "Arrière {change}",
+    "Left {change}": "Gauche {change}",
+    "Right {change}": "Droite {change}",
     "Strategy": "Stratégie",
     "Avg. / lap": "Moy. / tour",
     "Range": "Autonomie",
-    "{change} vs ref.": "{change} vs réf.",
+    "Against the driver's best lap, at this point of the track": "Par rapport au meilleur tour du pilote, à cet endroit du circuit",
+    "{change}/lap": "{change}/t",
     "Previous best": "Record précédent",
     "Sectors (s)": "Secteurs (s)",
     "S{n}": "S{n}",
@@ -1479,7 +1482,7 @@ FR: dict[str, str] = {
         "Tour en cours en clair, tour précédent estompé"
     ),
     "This lap": "Ce tour",
-    "against the best": "par rapport au meilleur",
+    "against the best": "vs meilleur",
     "IN THE PITS": "AUX STANDS",
     "FINISHED": "ARRIVÉE",
     "First place": "Première place",
@@ -2480,22 +2483,18 @@ FR: dict[str, str] = {
         "Les flèches indiquent l’orientation des voitures. Un P signale celles qui sont dans la voie des stands."
         " Pour zoomer, cliquez sur la loupe du calque au-dessus du jeu. La carte rapprochée suit votre voiture."
     ),
+    "The road turns under your car, with the theoretical line on it. When the line is not under the car, a lamp lights up on the side where it is. The figures are the share of this lap and of the last one that you drove on it. To zoom, click the magnifier on the layer over the game.": "La piste tourne sous votre voiture, avec la trajectoire théorique dessinée. Quand la trajectoire ne passe pas sous la voiture, un voyant s’allume du côté où elle se trouve. Les chiffres sont la part de ce tour et du précédent que vous avez parcourue dessus. Pour zoomer, cliquez sur la loupe du calque au-dessus du jeu.",
     "Your car": "Votre voiture",
     "Has lapped you": "Vous a pris un tour",
     "You have lapped": "Vous lui avez pris un tour",
-    (
-        "Up to three cars ahead and three behind. The closest are next to your row. Distances "
-        "follow the track, including lapped cars."
-    ): (
-        "Jusqu’à trois voitures devant et trois derrière. Les plus proches encadrent votre "
-        "ligne. Les distances suivent le tracé et incluent les retardataires."
-    ),
+    "Up to three cars ahead and three behind, on a strip of road and in the colors they have on the map. The closest are next to yours. Distances follow the track, including lapped cars.": "Jusqu’à trois voitures devant et trois derrière, sur un tronçon de piste et dans les mêmes couleurs que sur la carte. Les plus proches encadrent la vôtre. Les distances suivent le tracé et incluent les retardataires.",
     "Waiting for InSim": "En attente d’InSim",
     "Track reference unavailable": "Référence du circuit indisponible",
     "Track position unavailable": "Position en piste indisponible",
     "Partial data": "Données partielles",
     "No other cars on track": "Aucune autre voiture en piste",
-    "Speed delta": "Écart de vitesse",
+    "Speed delta lights": "Voyants d’écart de vitesse",
+    "Speed delta dial": "Cadran d’écart de vitesse",
     "Shift lights": "Voyants de régime",
     "Rev counter": "Compte-tours",
     "Speedometer": "Compteur de vitesse",
@@ -2503,12 +2502,10 @@ FR: dict[str, str] = {
     "Laps of fuel": "Autonomie en tours",
     "Grip": "Adhérence",
     "Flags": "Drapeaux",
-    ("Time gained or lost against your best lap, at this point of the track"): (
-        "Temps gagné ou perdu par rapport à votre meilleur tour à cet endroit du circuit"
-    ),
-    "Your speed now against your best lap at this point": (
-        "Vitesse actuelle comparée à celle de votre meilleur tour au même endroit"
-    ),
+    "Time gained or lost against your best lap, at this point of the track. From the middle, green lamps light up to the left as you gain and red ones to the right as you lose.": "Temps gagné ou perdu par rapport à votre meilleur tour à cet endroit du circuit. Depuis le centre, des voyants verts s’allument vers la gauche si vous gagnez du temps et des rouges vers la droite si vous en perdez.",
+    "Time gained or lost against your best lap, at this point of the track. The needle is upright while you are level.": "Temps gagné ou perdu par rapport à votre meilleur tour à cet endroit du circuit. L’aiguille est à la verticale quand il n’y a pas d’écart.",
+    "Your speed now against your best lap at this point. From the middle, green lamps light up to the right if you are faster and red ones to the left if you are slower.": "Vitesse actuelle comparée à celle de votre meilleur tour au même endroit. Depuis le centre, des voyants verts s’allument vers la droite si vous êtes plus rapide et des rouges vers la gauche si vous êtes plus lent.",
+    "Your speed now against your best lap at this point. The needle is upright while you are level.": "Vitesse actuelle comparée à celle de votre meilleur tour au même endroit. L’aiguille est à la verticale quand il n’y a pas d’écart.",
     "Position, lap, lap times, gaps and the standings": (
         "Position, tour, chronos, écarts et classement"
     ),
@@ -2518,9 +2515,12 @@ FR: dict[str, str] = {
     "Seconds and metres to the car behind you in the standings": (
         "Secondes et mètres jusqu’à la voiture derrière vous au classement"
     ),
+    "Your last ten whole laps as a line: the higher, the faster. In a race it also shows the car ahead of you in the standings and the one behind. The trend is how much slower or faster you get with each lap.": "Vos dix derniers tours complets sur une ligne : plus elle est haute, plus le tour est rapide. En course, la voiture devant vous au classement et celle derrière y figurent aussi. L’évolution est ce que vous perdez ou gagnez à chaque tour.",
     "The gear, as one big digit": "Rapport engagé en grand format",
-    "Lamps light up one by one as the revs rise, as on the wheel of a single-seater. The two orange ones at the end flash close to your redline: time to change up.": "Les voyants s’allument un par un quand le régime monte, comme sur le volant d’une monoplace. Les deux derniers, orange, clignotent près de la zone rouge : c’est le moment de monter un rapport.",
+    "Lamps light up one by one as the revs rise, as on the wheel of a single-seater. The two orange ones at the end flash close to your rev limit: time to change up.": "Les voyants s’allument un par un quand le régime monte, comme sur le volant d’une monoplace. Les deux derniers, orange, clignotent près du régime maximal : c’est le moment de monter un rapport.",
     "Engine speed on a round dial with a needle, as in the car, and as a figure. Red starts where the orange shift lights begin to flash.": "Régime moteur sur un cadran à aiguille, comme dans la voiture, et en chiffres. Le rouge commence là où les voyants de régime orange se mettent à clignoter.",
+    "Pedals and steering": "Pédales et direction",
+    "Clutch, brake and throttle fill up as you press them. The steering wheel shows the angle of the front wheels, and its drawing turns four times as far so that you see small corrections.": "L’embrayage, le frein et l’accélérateur se remplissent à mesure que vous appuyez. Le volant indique l’angle des roues avant et son dessin tourne quatre fois plus pour que vous voyiez les petites corrections.",
     "Speed in km/h": "Vitesse en km/h",
     "Speed in km/h on a round dial with a needle, as in the car, and as a figure": "Vitesse en km/h sur un cadran à aiguille, comme dans la voiture, et en chiffres",
     "Fuel left in the tank": "Carburant restant dans le réservoir",
@@ -2531,13 +2531,7 @@ FR: dict[str, str] = {
     ),
     "Two lamps, blue on the left and yellow on the right. Each one lights up while its flag is out.": "Deux voyants, bleu à gauche et jaune à droite. Chacun s’allume tant que son drapeau est actif.",
     "An orange lamp is lit while the limiter is on, and flashes while you are too fast. The pit speed limit is always shown. In the pit lane or with the limiter on, so are your speed and the difference.": "Un voyant orange est allumé quand le limiteur est actif et clignote si vous roulez trop vite. La vitesse limite des stands est toujours affichée. Dans la voie des stands ou si le limiteur est activé, votre vitesse et l’écart le sont aussi.",
-    (
-        "360° view. A split yellow light means a car is close. A solid red bar means it is "
-        "alongside."
-    ): (
-        "Vue à 360°. Un voyant jaune en deux parties indique une voiture proche. Une barre "
-        "rouge pleine indique qu’elle est à votre hauteur."
-    ),
+    "360° view, with the cars in the colors they have on the map. When one enters the red ring, the lamp on its side lights up.": "Vue à 360° où les voitures ont les mêmes couleurs que sur la carte. Quand l’une d’elles entre dans l’anneau rouge, le voyant de son côté s’allume.",
     "Select all": "Tout sélectionner",
     "Restore selection": "Rétablir la sélection",
     "Restore the layers you had selected before selecting or deselecting all.": "Rétablit les calques cochés avant de tout sélectionner ou désélectionner.",
@@ -2556,8 +2550,10 @@ FR: dict[str, str] = {
     "Yellow:": "Jaune :",
     "White:": "Blanc :",
     "Full scale (±):": "Pleine échelle (±) :",
-    "Delta bar": "Barre de delta",
-    "Redline:": "Zone rouge :",
+    "Delta lights": "Voyants de delta",
+    "Delta dial": "Cadran de delta",
+    "Delta": "Delta",
+    "Rev limit:": "Régime maximal :",
     "Full scale:": "Pleine échelle :",
     "G-meter": "Accéléromètre",
     (
@@ -2687,7 +2683,6 @@ FR: dict[str, str] = {
     # --- Overlay modules (short texts: they are drawn in small windows) ----
     "NO DATA": "AUCUNE DONNÉE",
     "SPEED": "VITESSE",
-    "SPEED DELTA": "ÉCART VITESSE",
     "AHEAD": "DEVANT",
     "BEHIND": "DERRIÈRE",
     "PIT LIMITER": "LIMITEUR",
@@ -2920,6 +2915,9 @@ FR: dict[str, str] = {
     "total": "total",
     "Gap ahead": "Écart devant",
     "Gap behind": "Écart derrière",
+    "Pace": "Rythme",
+    "Trend": "Évolution",
+    "No whole laps yet": "Aucun tour complet pour l’instant",
     "Fuel laps left": "Autonomie en tours",
     "Timing": "Chronos",
     "Gaps to rivals": "Écarts avec les rivaux",

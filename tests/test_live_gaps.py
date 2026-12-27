@@ -296,6 +296,72 @@ def test_a_car_that_crawls_on_the_first_lap_is_not_half_a_minute_away(race):
     assert crawling[0].row < 4.1 and crawling[-1].row < 2.3
 
 
+def test_cars_that_move_off_from_the_grid_are_not_cars_in_trouble(race):
+    """Three cars 8 m apart move off together, 6 m/s faster every second.
+
+    Each slot is 1.5 m short of the end of its node, so each car gets to the next node
+    still under 5 m/s: what a car in trouble looks like later in the lap, where the
+    distance to it over a speed is the most the gap can be. On the grid that gave 0.0 s
+    to a car that had left a second before (the two share a node, and their nodes are
+    0 m apart) and, to the leader, a distance over the speed of the moment.
+    """
+    go_s, more_ms2 = 2.0, 6.0
+    slots = {1: 2 * LAP_M + 508.5, 2: 2 * LAP_M + 500.5, 3: 2 * LAP_M + 492.5}
+
+    def left(front: int, metres: float) -> float:
+        """When that car was at those metres, after moving off."""
+        return go_s + math.sqrt(2.0 * (metres - slots[front]) / more_ms2)
+
+    seen = []
+    for step in range(60):
+        at_s = 0.1 * step
+        race.now += 0.1
+        for plid, slot in slots.items():
+            race.speed[plid] = more_ms2 * max(0.0, at_s - go_s)
+            race.raced[plid] = slot + 0.5 * more_ms2 * max(0.0, at_s - go_s) ** 2
+        race.ctx.update(InSimMCI(cars=[race._car(plid) for plid in slots]))
+        rows = race.build(race.book)["standings"]
+        for name, shown, rear, front in (
+            ("the car in front", rows[1]["interval_s"], 2, 1),
+            ("the leader", rows[2]["gap_to_leader_s"], 3, 1),
+        ):
+            there = race.raced[rear] > slots[front]
+            real = at_s - left(front, race.raced[rear]) if there else None
+            seen.append((name, round(at_s, 1), shown, real))
+
+    # Nothing until the car behind is where the other one was, and then what it is.
+    assert all(shown is None for _name, _at, shown, real in seen if real is None)
+    shown = [(name, at, figure, real) for name, at, figure, real in seen if figure is not None]
+    assert {name for name, *_ in shown} == {"the car in front", "the leader"}
+    low = [reading for reading in shown if reading[2] < reading[3] - 0.3]
+    assert not low, low
+
+
+def test_two_cars_crawling_nose_to_tail_are_not_side_by_side(race):
+    """The one in front lost its speed and the other one follows it, 5 m behind.
+
+    They share a node half of the time. By their nodes they are then 0 m apart, and the
+    distance over the speed was 0.0 s: the cars themselves say how far it is.
+    """
+    race.run(6.0)
+    front_m, pace = race.raced[1], 4.0
+    race.raced[2] = front_m - 5.0  # it caught up while the first one was slowing down
+    together = []
+    for _ in range(40):
+        race.now += 0.1
+        for plid in (1, 2):
+            race.speed[plid] = pace
+            race.raced[plid] += pace * 0.1
+        race.ctx.update(InSimMCI(cars=[race._car(1), race._car(2)]))
+        row = race.build(race.book)["standings"][1]
+        same_node = race.raced[1] // NODE_M == race.raced[2] // NODE_M
+        together.append((same_node, row["interval_s"]))
+
+    late = together[20:]  # once the second car has been where the first one crawled
+    assert sum(same for same, _gap in late) > 5
+    assert all(gap == pytest.approx(5.0 / pace, abs=0.3) for _same, gap in late), late
+
+
 def test_a_car_that_goes_on_after_a_long_stop_is_as_near_as_it_was(race):
     """Its stop is not part of the road that is left to it, on the first lap either."""
     race.run(6.0)

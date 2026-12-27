@@ -9,7 +9,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import time
+
+import pytest
 
 from lfs_telemetry.cli import _state
 from lfs_telemetry.cli.capture import _cmd_capture
@@ -367,6 +370,25 @@ async def test_warnings_do_not_wait_for_the_next_snapshot_or_udp(tmp_path, monke
     finally:
         stop_file.write_text("stop", encoding="utf-8")
         await asyncio.wait_for(task, 10)
+
+
+def test_a_snapshot_is_written_just_after_the_places_of_the_cars_have_come():
+    """InSim gives them on a clock of its own: written on ours they are up to 0.1 s old."""
+    from lfs_telemetry.cli.capture import JUST_AFTER_S, PUBLISH_INTERVAL_S, _next_snapshot
+
+    assert _next_snapshot(5.0, 5.001, None) == pytest.approx(5.1)  # without InSim, evenly
+
+    now, due, ages = 50.0, 50.0, []
+    for _ in range(50):
+        due = _next_snapshot(due, now, 50.0 - 0.067 + 0.1 * math.floor((now - 49.933) / 0.1))
+        now = due + 0.001
+        ages.append((now - 49.933) % 0.1)
+    assert ages[-1] == pytest.approx(JUST_AFTER_S + 0.001, abs=1e-6)
+    assert max(ages[2:]) - min(ages[2:]) < 1e-6  # from then on, at the same moment of each
+
+    # Cars that stopped coming long ago, or a clock that is ahead: evenly again.
+    for cars_at in (now - 5.0, now + 5.0):
+        assert _next_snapshot(now, now, cars_at) == pytest.approx(now + PUBLISH_INTERVAL_S)
 
 
 async def test_snapshots_are_published_on_a_timer_while_nothing_is_received(tmp_path, monkeypatch):

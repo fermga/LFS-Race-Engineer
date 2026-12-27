@@ -1,4 +1,4 @@
-"""The car, the flags and the controls of the engineer's page, with the signs of the overlay."""
+"""The car and the lamps of the engineer's page, with the signs of the overlay."""
 
 from __future__ import annotations
 
@@ -10,8 +10,6 @@ import pytest
 from lfs_telemetry import signs
 from lfs_telemetry.app.observer_page import PAGE
 from tests.test_observer_server import _DRIVER_DOM, _WHEEL_CLOCK, _run_page_script
-
-_MARKUP = PAGE.split("<script>", 1)[0]
 
 
 def test_the_page_draws_the_shapes_of_the_overlay():
@@ -53,23 +51,23 @@ def test_a_tyre_is_as_full_as_its_grip_and_lights_up_whole():
 T = {lang:"es",me_grip:"Agarre",me_no_grip:"Sin lectura",me_lock:"Bloqueo",me_slide:"Derrape"};
 const tyre = $("tyre-FL"), fill = $("level-FL"), lights = $("lights-FL"), name = $("grip-FL");
 const show = (grip, active=[]) => { fl.grip_pct = grip; fl.active = active; drawTyres(); };
-const seen = () => [tyre.getAttribute("data-level"),fill.style.transform,name.textContent];
+const look = () => [tyre.getAttribute("data-level"),fill.style.transform,name.textContent];
 show(80);
-assert.deepEqual(seen(),["good","scaleY(0.8)","FL · Agarre 80 %"]);
+assert.deepEqual(look(),["good","scaleY(0.8)","FL · Agarre 80 %"]);
 assert.equal(lights.innerHTML,"");
 // It follows the grip in two readings, as the overlay does.
 show(0);
-assert.deepEqual(seen(),["good","scaleY(0.4)","FL · Agarre 40 %"]);
+assert.deepEqual(look(),["good","scaleY(0.4)","FL · Agarre 40 %"]);
 for (const [value,colour] of [[0,"near"],[0,"past"],[0,"past"],[0,"past"],[0,"past"],[0,"past"],[0,"far"]]) {
   show(value);
-  assert.equal(seen()[0],colour,seen().join());
+  assert.equal(look()[0],colour,look().join());
 }
-assert.equal(seen()[2],"FL · Agarre 0 %");
+assert.equal(look()[2],"FL · Agarre 0 %");
 // In the air it has no figure, and it does not start again from the last one.
 show(null);
-assert.deepEqual(seen(),["none","scaleY(0)","FL · Sin lectura"]);
+assert.deepEqual(look(),["none","scaleY(0)","FL · Sin lectura"]);
 show(20);
-assert.deepEqual(seen(),["near","scaleY(0.2)","FL · Agarre 20 %"]);
+assert.deepEqual(look(),["near","scaleY(0.2)","FL · Agarre 20 %"]);
 // One event takes the whole tyre. Two of them share it, in the order of the overlay.
 show(20,["lock"]);
 const stops = () => Array.from(lights.innerHTML.split('class="lamp"')[1].split("</linearGradient>")[0]
@@ -94,17 +92,17 @@ assert.deepEqual(ids($("lights-RR").innerHTML),["glow-RR","lamp-RR"]);
 // Without a signal nothing is lit and nothing is full.
 state.live = false;
 drawTyres();
-assert.deepEqual(seen(),["none","scaleY(0)","FL · Sin lectura"]);
+assert.deepEqual(look(),["none","scaleY(0)","FL · Sin lectura"]);
 assert.equal(lights.innerHTML,"");
 """
     )
 
 
-def test_the_two_flag_lamps_are_always_there_and_lit_by_their_own_flag():
+def test_the_lamps_are_always_there_and_each_lit_by_its_own_cause():
     _run_page_script(
         _DRIVER_DOM
         + r"""
-T = {me_blue:"Blue flag",me_yellow:"Yellow flag"};
+T = {me_blue:"Blue flag",me_yellow:"Yellow flag",me_limiter:"Pit limiter"};
 const own = {plid:1,pos:2,name:"Me",lap:3}, other = {plid:2,pos:1,name:"Other",lap:3};
 const state = {live:true,session:{mode:"race"},rows:[other,own],me:{row:1,tyres:[]},flags:{yellow:[]}};
 const lamps = () => {
@@ -113,19 +111,26 @@ const lamps = () => {
     /class="flag-lamp (\w+)( on)?" role="img" title="([^"]+)" aria-label="\3" aria-hidden="(\w+)"/g),
     m => [m[1],!!m[2],m[3],m[4]]);
 };
-assert.deepEqual(lamps(),[["blue",false,"Blue flag","true"],["yellow",false,"Yellow flag","true"]]);
+assert.deepEqual(lamps(),[["blue",false,"Blue flag","true"],["yellow",false,"Yellow flag","true"],
+  ["limiter",false,"Pit limiter · 80 km/h","true"]]);
 other.blue = true;  // a blue flag for somebody else is not this driver's
-assert.deepEqual(lamps().map(lamp => lamp[1]),[false,false]);
+assert.deepEqual(lamps().map(lamp => lamp[1]),[false,false,false]);
 own.blue = true;
-assert.deepEqual(lamps().map(lamp => lamp.slice(1)),[[true,"Blue flag","false"],[false,"Yellow flag","true"]]);
+assert.deepEqual(lamps().map(lamp => lamp.slice(1)),[[true,"Blue flag","false"],
+  [false,"Yellow flag","true"],[false,"Pit limiter · 80 km/h","true"]]);
 own.blue = false;
 state.flags.yellow = ["Other"];
-assert.deepEqual(lamps().map(lamp => lamp[1]),[false,true]);
+assert.deepEqual(lamps().map(lamp => lamp[1]),[false,true,false]);
+state.flags.yellow = [];
+state.me.limiter = true;
+assert.deepEqual(lamps().map(lamp => lamp[1]),[false,false,true]);
+state.me.limiter = null;  // LFS does not tell whether this car has one
+assert.deepEqual(lamps().map(lamp => lamp[1]),[false,false,false]);
 """
     )
     # Greyed out without a signal, they must not go on telling a flag.
     lit = re.findall(r"([^{}]*\.flag-lamp\.\w+\.on) \{", PAGE)
-    assert len(lit) == 2 and all("#driver:not(.offline)" in rule for rule in lit)
+    assert len(lit) == 3 and all("#driver:not(.offline" in rule for rule in lit)
 
 
 def test_the_header_has_the_yellow_lamp_beside_the_drivers_it_warns_of():
@@ -154,13 +159,3 @@ show(["B"],false,true);
 assert.equal(flag.hidden,true);
 """
     )
-
-
-def test_the_pedals_stand_in_the_order_they_have_in_the_car():
-    controls = _MARKUP[_MARKUP.index('id="driver-inputs"') :]
-    order = re.findall(r'<div class="control-level" id="input-(\w+)">', controls)
-    assert order == ["clutch", "brake", "throttle", "steer"]
-    # Upright, they fill from the floor.
-    bar = re.search(r"\.control-level em \{([^}]*)\}", PAGE)[1]
-    assert "transform-origin:bottom;" in bar
-    assert "scaleX(" not in PAGE

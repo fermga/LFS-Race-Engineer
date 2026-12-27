@@ -385,20 +385,35 @@ frameless, always-on-top, click-through-when-locked window every module
 derives from, with the one card, type scale and "no data" state they
 all share), `_layout.py` (where a module appears the first time it is
 shown), `radar.py`, `track_traffic.py`, `track_map.py`,
-`diagnostics.py` (flags, pit limiter, G-meter),
-`delta_bar.py`, `session.py`, `tyre_risk.py`, `gaps.py`, `inputs.py`
-(gear, shift lights), `dials.py` (rev counter, speedometer) and `simple.py`
+`theoretical_line.py`, `diagnostics.py` (flags, pit limiter, G-meter),
+`deltas.py` (time and speed against the best lap, as lamps and with a
+needle), `pace.py`, `session.py`, `tyre_risk.py`, `gaps.py`, `inputs.py`
+(gear, shift lights), `dials.py` (rev counter, speedometer), `controls.py`
+(pedals and steering wheel) and `simple.py`
 (speed, fuel, with the signs of `_symbols.py`). The outlines of the signs,
-the car and the tyres are SVG paths in `lfs_telemetry.signs`, which has no Qt
-because the Observer page draws them too. Every pilot lamp, and the
-beat of those that flash, is in `_lamp.py`. A module is written in two
+the arrow of a car, the tyres, the pedals and the wheel are SVG paths in
+`lfs_telemetry.signs`, which has no Qt because the Observer page draws them
+too. The steps of the lamps, the measures of the dials and the default
+scales are there as well. Every pilot lamp, and the
+beat of those that flash, is in `_lamp.py`. The round instrument that the
+radar, the theoretical line and the G-meter share is in `_round.py`, and the
+magnifier that zooms a layer in `_zoom.py`. A module is written in two
 halves: one turns the snapshot into the values it shows, the other
 paints them, so what a module shows is tested as data. A module is
 designed at its default size and painted at one scale, with the fonts
 and helpers of the base window and the `OVERLAY_*` colours of
-`theme.py`, each of which has one meaning in every module. The needle of a
-dial glides to each reading, so the parts of a dial that do not move are
-drawn once and kept as images until the window changes size or look.
+`theme.py`, each of which has one meaning in every module.
+
+What moves on the overlay follows the refreshes of the screen, not the
+snapshots. `widgets/_beat.py` has that rhythm, and `set_mover` of
+`LiveDataSource` calls a layer for each picture while something in it moves. `_glide.py` takes a needle, a dot or a lamp from one reading to the
+next. `_pose.py` carries a car on from its last known place, at its speed and
+in its turn. For the observed car that place comes a hundred times a second
+from `telemetry.car_now`, and for the others from the snapshot. With so many
+pictures, what stays the same is kept: the still parts of a dial as images
+until the window changes size or look, and the texts and lamps as the small
+pictures of `_stamp.py`.
+
 `widgets/live_tab.py` lists them (`_MODULES`), and keeps what is ticked
 and every setting in the application settings under `overlay/…`.
 The layer picker separates visibility from selection. Selecting a name
@@ -424,9 +439,10 @@ distances along the bundled track path. `telemetry.track_traffic` chooses the
 cars for this layer and for **Engineer** in Observer. A lagging car or one outside
 the path has a null node. Older snapshots omit the field. Missing
 reference data produces an unavailable or partial data message.
-The highlighted driver row stays in the centre. Up to three cars ahead
-and three behind appear in order of distance, with the nearest cars
-next to the driver's row. Lap count and race position never determine
+The driver's arrow stays in the centre of a strip of road, which is not to
+scale. Up to three cars ahead
+and three behind appear in order of distance, one per row, with the nearest
+cars next to the driver. Lap count and race position never determine
 the row order. Cars in the pit lane are excluded. When the observed
 driver enters the pit lane the list gives way to a pit message.
 
@@ -451,7 +467,9 @@ except on the observed car, which stays green. **Spectator** paints the rest
 white. In practice and qualifying it ranks the top three among drivers with
 a timed lap.
 The white halo from a click is independent of these colours.
-All arrows share one size and omit numbers. A **P**
+All arrows share one size and omit numbers. Any other instrument with cars
+on it draws the same arrow, `signs.CAR_ARROW`, in the colour that
+`telemetry.map_markers.map_roles` gives the car. A **P**
 marks pit lane traffic. The standard position, size and background
 opacity controls apply. On first activation the map tries the opposite
 side if a restored layer occupies its default slot. Existing positions
@@ -628,8 +646,10 @@ The Observer tab connects the following components that run without Qt.
   changes in public state. Each watch runs once per update for all viewers.
 - `telemetry.observer_timing.TimingWatch` gives the live race gaps to a
   tenth of a second. A reading moves on to another tenth once the gap is
-  0.08 s away from it, so it does not hop between two. Trends, fuel strategy
-  and differences in time and speed from the observed driver's best lap
+  0.08 s away from it, so it does not hop between two. The time against
+  the observed driver's best lap follows the same rule (`delta_s`), and the
+  speed against it is smoothed as on the overlay. `split_delta_ms` keeps the
+  official difference at the last timing point. Trends and fuel strategy
   hold: it takes the first valid reading and refreshes at splits and finish
   crossings, or once a lap without splits. A rival or status change, pit
   visit or refuelling updates the affected readings immediately. The raw
@@ -643,6 +663,9 @@ The Observer tab connects the following components that run without Qt.
   `/camera.json` and submit choices via `POST /camera` for Studio to
   validate. The default binding is 127.0.0.1. LAN access requires a
   separate opt-in. The server uses plain HTTP.
+- On a closed circuit `track.json` carries the theoretical line. Only
+  **Engineer** draws it, on its map if asked to and in the dial of
+  `app.observer_line`.
 - With track edges and a bundled picture, `track.json` includes the
   environment code and image calibration. The browser requests
   `/circuit.webp` separately and checks `X-LFS-Environment` before
@@ -668,18 +691,36 @@ The Observer tab connects the following components that run without Qt.
   circuit most of the page and **Back** restores the previous view.
   The private panel shows
   inputs only for the verified local driver. OutGauge supplies throttle,
-  brake and clutch percentages. The requested
-  road-wheel angle in degrees, left or right, needs extended OutSim.
+  brake and clutch percentages. The angle of the front wheels in degrees,
+  with an arrow to the side they turn to, needs extended OutSim.
   Missing inputs show a dash. These readings work independently of
   video.
   Switching views preserves the browser's cards and map target.
-- `app.observer_radar` draws the shared `telemetry.radar` model on a
-  canvas in **Engineer**. The centre follows the verified local driver
-  independently of map tracking. It also lists the cars that
-  `telemetry.track_traffic` finds around that driver on the road.
-- `app.observer_wheels` draws the car of **Engineer** with the tyres, signs
-  and flag lamps of the overlay. Both take their outlines and the grip bands
-  from `lfs_telemetry.signs`.
+- `app.observer_motion` is the beat of all that moves on the page. The
+  picture stays behind the last reading by the longest wait of late, and each
+  refresh of the screen shows what lies between the two readings around that
+  moment. It never goes past a reading.
+- `app.observer_dial` is the round instrument that the radar and the
+  theoretical line share in **Engineer**. `app.observer_radar` draws the
+  `telemetry.radar` model on it, and the cars that `telemetry.track_traffic`
+  finds around the driver on a strip of road. The centre follows the verified
+  local driver independently of map tracking.
+- `app.observer_line` turns the road under the car, with the theoretical line,
+  the finish, the ends of the sectors and the way through the pits. They are
+  those of the map. `telemetry.line_share` gives the share of each lap driven
+  on the line.
+- `app.observer_wheels` draws the tyres of **Engineer** with the signs and
+  pilot lamps of the overlay, and the tyre temperatures. Both take their
+  outlines and the grip bands from `lfs_telemetry.signs`.
+- `app.observer_gauges` has the dials with a needle: the speed, the revs and
+  the two differences against the best lap.
+- `app.observer_cockpit` has the other instruments of the driver: the gear, the
+  pedals and the steering wheel, the limiter lamp and, in a race, the gaps to
+  the cars in front and behind. The scales are those of the overlay.
+  The `dash_config_changed` signal of `LiveTab` brings them to `ObserverTab`,
+  and each state carries them as `dash`.
+- `app.observer_screens` has the two fuel screens and the pace, which
+  `telemetry.lap_pace` works out for the overlay as well.
 - `app.observer_broadcast` supplies the optional player. Video and
   sound start off. In **Race engineer** the player appears in every view.
   **Engineer** shows a larger picture alongside the telemetry. A single stream
@@ -907,8 +948,9 @@ default when available. LA lacks a picture. KY8 and KY8R have partial coverage.
 The picture button in the **Map** header toggles the background or
 retries a failed download. The map stays usable without the picture.
 
-Only the map interpolates between updates. It draws moving arrows at
-up to 30 FPS with about 100 ms of visual delay. The browser draws cars
+The map and the instruments of **Engineer** move on the beat of
+`app.observer_motion`, usually at 60 pictures a second and a fraction of a
+second behind the last update. The browser draws cars
 even without a circuit outline. When an outline is available, the map
 extends its bounds to include pit lane coordinates.
 Pit badges stay upright as the arrows turn. Both maps leave position
@@ -939,9 +981,13 @@ or loss independently of the purple position for the session record.
 Only the first tied qualifier gets pole. Map markers and lap CSVs are
 unchanged.
 
-The observed driver's panel shows gear, speed and the speed difference
-from the best lap at the same point. Its sections use the fields described
-in the [live snapshot reference](../telemetry/README.md#live-snapshot-fields).
+The observed driver's panel is the dashboard of the car. Two half dials compare
+the time and the speed with the best lap at the same point. In the state,
+`delta_s` is the live time to a tenth, steady enough to be read, and
+`split_delta_ms` the exact difference at the last timing line. In a race, the
+cars in front and behind have the live gap (`gap_s`) and its change over the last
+lap (`trend_s`). The sections use the fields described in the
+[live snapshot reference](../telemetry/README.md#live-snapshot-fields).
 
 - **Performance** shows lap times and sector differences in seconds.
   Sector deltas use observed time minus the automatic reference,
@@ -950,10 +996,12 @@ in the [live snapshot reference](../telemetry/README.md#live-snapshot-fields).
   each sector uses the driver's best lap at the start of the lap
   it belongs to. Dimmed sectors keep the earlier reference.
   Qualifying also uses P1's best lap, or P2's when the driver leads.
-- **Car** shows each tyre as full as its grip, its live air temperature,
-  its change at the line and live indicators for lock-up, wheelspin and
-  lateral sliding.
-  Chassis warnings mirror the observed car's OutGauge `ShowLights` even
+- **Car** shows each tyre as full as its grip, with live indicators for
+  lock-up, wheelspin and lateral sliding. The large figure is the air
+  temperature of now. The mean of the last whole laps (`tyre_laps`, up to
+  three) and the change from one lap to the next join it after the first
+  whole lap.
+  The warnings between the tyres mirror the observed car's OutGauge `ShowLights` even
   in the pits. Engine damage is amber, severe damage is red with `!`,
   oil pressure and battery are red, and low fuel is amber. Active
   warnings appear together with tooltips and accessible names. Missing
@@ -962,6 +1010,10 @@ in the [live snapshot reference](../telemetry/README.md#live-snapshot-fields).
 - **Track traffic** lists up to three cars on each side of the driver. The
   feed sends each one as its row in the standings and its distance in metres,
   with a note when there is nothing to list.
+- **Theoretical line** takes the road from `track.json` and the ends of the
+  sectors from `session["split_lines"]`.
+- **Pace** shows whole laps only. Each car of `me["pace"]` is a row of the
+  standings with its lines, one for each run between two pit visits.
 - **Driver tracking** holds the cards of drivers A to D while this view is open.
 - **Strategy** converts `fuel_margin_laps` to a percentage of the tank
   using `fuel_burn_pct_per_lap`. A finish estimate requires live data
@@ -1014,9 +1066,9 @@ must not allocate Qt objects on them.
 - Analysis can also use local map files from `user_dirs.data_dir()`.
   A matching `<TRACK>.pth` in `smx` takes priority over the bundled
   edges. Terrain meshes go in the same folder. Private images stay local.
-  The map draws selected recordings and an optional geometric estimate
+  The map draws selected recordings and the optional theoretical line
   from `widgets/racing_line_loader.py`. This path ignores
-  stored driving lines and uses only the road geometry in the track table.
+  stored driving lines and uses only the road edges in the track table.
   The colour legend sits outside the view box. The map never searches
   the game installation for files.
 - The data folder holds saved views in `workbooks` and track-picture

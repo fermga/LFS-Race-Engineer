@@ -2,22 +2,22 @@
 
 from __future__ import annotations
 
-import time
-from typing import Any
+from collections.abc import Iterable
 
-from PySide6.QtCore import QPointF, Qt, QTimer
+from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPen, QRadialGradient
 
-from ...theme import OVERLAY_INK, OVERLAY_METAL
-from ..live_data_source import LiveDataSource
+from ....signs import FLASH_S
+from ...theme import OVERLAY_INK, OVERLAY_LINE, OVERLAY_METAL
 from ._base import _LiveModuleWindow
+from ._stamp import stamp
 
 #: Radius of the ring in the units the lamp is drawn in.
 _RING = 28.0
 #: And how far the light of a lit lamp reaches, in radii of its ring.
 _GLOW_REACH = 1.5
-#: How long a lamp that flashes stays lit, and then dark: four times a second.
-FLASH_S = 0.125
+#: The radius of the lamps of a row, in pixels of the design.
+_ROW_LAMP = 6.2
 
 
 def _faded(colour: QColor, alpha: int) -> QColor:
@@ -26,18 +26,75 @@ def _faded(colour: QColor, alpha: int) -> QColor:
     return faded
 
 
+def _around(reach: float) -> QRectF:
+    return QRectF(-reach, -reach, 2.0 * reach, 2.0 * reach)
+
+
 def paint_glow(p: QPainter, middle: QPointF, radius: float, colour: QColor) -> None:
     """The light around a lit lamp. In a row of lamps it goes before all of them."""
     reach = radius * _GLOW_REACH
-    glow = QRadialGradient(middle, reach)
-    glow.setStops([(at, _faded(colour, a)) for at, a in ((0.64, 170), (0.82, 56), (1, 0))])
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(glow)
-    p.drawEllipse(middle, reach, reach)
+
+    def paint(p: QPainter) -> None:
+        glow = QRadialGradient(QPointF(), reach)
+        glow.setStops([(at, _faded(colour, a)) for at, a in ((0.64, 170), (0.82, 56), (1, 0))])
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(glow)
+        p.drawEllipse(QPointF(), reach, reach)
+
+    stamp(p, middle, ("glow", radius, colour.rgba()), lambda: _around(reach), paint)
+
+
+def paint_row(
+    p: QPainter, strip: QRectF, unit: float, lamps: Iterable[tuple[float, QColor, float]]
+) -> None:
+    """Small lamps in a dark strip, as on the wheel of a single-seater.
+
+    Each is where it is along the strip, its colour and its light, from 0 to 1.
+    """
+    corner, room = strip.topLeft(), QRectF(QPointF(), strip.size())
+    row = [(QPointF(x, strip.center().y()), colour, light) for x, colour, light in lamps]
+    radius, whole = _ROW_LAMP * unit, p.opacity()
+
+    def ground(p: QPainter) -> None:
+        p.setPen(QPen(OVERLAY_LINE, max(1.0, unit)))
+        p.setBrush(OVERLAY_INK)
+        p.drawRoundedRect(room, room.height() / 2.0, room.height() / 2.0)
+
+    def unlit(p: QPainter) -> None:
+        for at, colour, _light in row:
+            _lamp(p, at - corner, radius, colour, False)
+
+    def bounds() -> QRectF:
+        return room.adjusted(-unit, -unit, unit, unit)
+
+    size = (unit, room.width(), room.height())
+    stamp(p, corner, ("strip", *size), bounds, ground)
+    for at, colour, light in row:
+        if light:
+            p.setOpacity(whole * light)
+            paint_glow(p, at, radius, colour)
+    p.setOpacity(whole)
+    key = ("lamps", *size, *((at.x() - corner.x(), colour.rgba()) for at, colour, _ in row))
+    stamp(p, corner, key, bounds, unlit)
+    for at, colour, light in row:
+        if light:
+            p.setOpacity(whole * light)
+            paint_lamp(p, at, radius, colour, True)
+    p.setOpacity(whole)
 
 
 def paint_lamp(p: QPainter, middle: QPointF, radius: float, colour: QColor, lit: bool) -> None:
     """A lamp of a *radius*, its ring included. Off, the lens keeps a trace of its colour."""
+    stamp(
+        p,
+        middle,
+        ("lamp", radius, colour.rgba(), lit),
+        lambda: _around(radius * 1.1),
+        lambda p: _lamp(p, QPointF(), radius, colour, lit),
+    )
+
+
+def _lamp(p: QPainter, middle: QPointF, radius: float, colour: QColor, lit: bool) -> None:
     p.save()
     p.translate(middle)
     p.scale(radius / _RING, radius / _RING)
@@ -68,42 +125,21 @@ def paint_lamp(p: QPainter, middle: QPointF, radius: float, colour: QColor, lit:
 class _FlashingWindow(_LiveModuleWindow):
     """A window with lamps that flash while :meth:`_flashing` says so."""
 
-    def __init__(
-        self, source: LiveDataSource, *, size: tuple[int, int], title: str, opacity: float = 0.85
-    ) -> None:
-        super().__init__(source, size=size, title=title, opacity=opacity)
-        # When the flash began (``None`` while there is none).
-        self._since: float | None = None
-        self._clock = time.monotonic  # tests replace it
-        # The data come ten times a second, too few to keep the beat. Only
-        # a window on screen needs the timer, and only while it flashes: a
-        # hidden one looks at the clock when its picture is taken for VR.
-        self._beat = QTimer(self)
-        self._beat.setTimerType(Qt.TimerType.PreciseTimer)
-        self._beat.setInterval(25)
-        self._beat.timeout.connect(self._refresh)
+    # When the flash began (``None`` while there is none).
+    _since: float | None = None
 
     def _flashing(self) -> bool:
         raise NotImplementedError
 
-    def _flash_lit(self) -> bool:
-        """The lit half of the beat. It comes first: a warning does not wait."""
-        return self._since is not None and not int((self._clock() - self._since) / FLASH_S) % 2
+    def _moving(self) -> bool:
+        return self._flashing()
 
-    def _keep_the_beat(self) -> None:
-        """Start or end the flash. For new data, and for a setting that decides on it."""
+    def _flash_lit(self) -> bool:
+        """Is it the lit half of the flash? It comes first: a warning does not wait."""
         if not self._flashing():
             self._since = None
-            self._beat.stop()
-            return
+            return False
+        now = self._source.moment
         if self._since is None:
-            self._since = self._clock()
-        if self.isVisible() and not self._beat.isActive():
-            self._beat.start()
-
-    def _ingest(self, snap: dict[str, Any]) -> None:
-        self._keep_the_beat()
-
-    def hideEvent(self, event) -> None:
-        self._beat.stop()
-        super().hideEvent(event)
+            self._since = now
+        return not int((now - self._since) / FLASH_S) % 2

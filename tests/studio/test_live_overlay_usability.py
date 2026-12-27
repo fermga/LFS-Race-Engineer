@@ -24,12 +24,12 @@ pytest.importorskip("pyqtgraph")
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QLabel, QSlider
+from PySide6.QtWidgets import QFormLayout, QLabel, QSlider
 
 from lfs_telemetry.app.capture_runner import CaptureRunner
 from lfs_telemetry.lfs_paths import settings
 from lfs_telemetry.studio.app import create_app
-from lfs_telemetry.studio.i18n import tr
+from lfs_telemetry.studio.i18n import catalogue, tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.vr.placement import default_placement, load_placement, pose_for
 from lfs_telemetry.studio.vr.vr_mirror import _DEFAULT_POSES
@@ -550,7 +550,7 @@ def test_ticked_modules_and_their_settings_come_back(make_tab):
     tab._yellow_m.setValue(8.0)
     tab._white_m.setValue(20.0)
     tab._delta_scale.setValue(1500)
-    tab._rpm_redline.setValue(9500)
+    tab._rev_limit.setValue(9500)
     tab._speed_scale.setValue(250)
     tab._g_full_scale.setValue(1.5)
     tab._opacity_spins["gear"].setValue(60)
@@ -570,7 +570,7 @@ def test_ticked_modules_and_their_settings_come_back(make_tab):
         20.0,
     )
     assert again._delta_scale.value() == 1500
-    assert again._rpm_redline.value() == 9500
+    assert again._rev_limit.value() == 9500
     assert again._speed_scale.value() == 250
     assert again._g_full_scale.value() == 1.5
     assert again._opacity_spins["gear"].value() == 60
@@ -580,16 +580,32 @@ def test_ticked_modules_and_their_settings_come_back(make_tab):
     assert radar._radar_scale_m == 45.0
     assert (radar._red_m, radar._yellow_m, radar._white_m) == (3.0, 8.0, 20.0)
     assert again._widgets["delta"]._full_scale == 1500
-    assert again._widgets["rpm"]._redline == again._widgets["rpm_dial"]._redline == 9500
+    assert again._widgets["rpm"]._rev_limit == again._widgets["rpm_dial"]._rev_limit == 9500
     assert again._widgets["speed_dial"]._full_scale_kmh == 250
     assert again._widgets["gmeter"]._full_scale_g == 1.5
     assert again._widgets["gear"].current_opacity_pct() == 60
 
-    # The two layers with a red line share it, and take a new one while on screen.
-    again._rpm_redline.setValue(7000)
-    assert again._widgets["rpm"]._redline == again._widgets["rpm_dial"]._redline == 7000
+    # The two layers with a rev limit share it, and take a new one while on screen.
+    again._rev_limit.setValue(7000)
+    assert again._widgets["rpm"]._rev_limit == again._widgets["rpm_dial"]._rev_limit == 7000
     again._speed_scale.setValue(350)
     assert again._widgets["speed_dial"]._full_scale_kmh == 350
+
+
+def test_the_rev_limit_has_its_name_and_the_value_saved_by_older_versions(make_tab):
+    """It was called after the red, which starts 5 % below it."""
+    settings().setValue("overlay/rpm/redline", 7300)
+    tab = make_tab()
+    form = tab._rev_limit.parentWidget().layout()
+    assert isinstance(form, QFormLayout)
+    assert form.labelForField(tab._rev_limit).text() == tr("Rev limit:")
+    assert tab._rev_limit.value() == 7300
+    tab._checkboxes["rpm_dial"].setChecked(True)
+    _caution, (red_from, _end, _tone) = tab._widgets["rpm_dial"]._scale().zones
+    assert red_from == pytest.approx(6.935)
+    reds = {"es": "roj", "de": "rot", "fr": "roug", "it": "ross", "pt": "vermelh"}
+    for lang, red in {**reds, "ru": "красн", "tr": "kırmızı", "zh": "红"}.items():
+        assert red not in catalogue(lang)["Rev limit:"].lower(), lang
 
 
 @pytest.mark.parametrize("select_all", [True, False])
@@ -918,7 +934,7 @@ def test_preview_tracks_settings_without_turning_on_a_layer(make_tab, qapp):
     tab.show()
     tab._buttons["rpm"].click()
     before = tab._preview._image
-    tab._rpm_redline.setValue(11000)
+    tab._rev_limit.setValue(11000)
     assert before != tab._preview._image
     before = tab._preview._image
     slider = tab._common["rpm"].findChild(QSlider)

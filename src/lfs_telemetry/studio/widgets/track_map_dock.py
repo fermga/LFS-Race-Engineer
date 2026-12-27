@@ -112,7 +112,7 @@ from ...telemetry import LapTelemetry
 from ...telemetry.corners import Corner, corners_of
 from ...telemetry.map_markers import map_finish_index, map_split_indices
 from ...telemetry.map_pits import map_pit_paths
-from ...telemetry.map_style import MAP_SECTOR_COLORS
+from ...telemetry.map_style import MAP_SECTOR_COLORS, MAP_STYLE
 from ...telemetry.sectors import insim_split_distances_m, shared_split_distances_m
 from ...telemetry.track.loader import cached_track_geometry, find_racing_line_csv
 from ...telemetry.track.overlay import (
@@ -426,7 +426,9 @@ class TrackMapDock(QWidget):
 
         # Reference racing line (ideal line from racing_lines/<TRACK>).
         self._rline_curve = pg.PlotDataItem(
-            pen=_line_pen(MAP_REFERENCE_LINE_COLOR, 1.6, Qt.PenStyle.DashLine),
+            pen=_line_pen(
+                MAP_REFERENCE_LINE_COLOR, float(MAP_STYLE["lineWidth"]), Qt.PenStyle.DashLine
+            ),
             antialias=True,
             skipFiniteCheck=True,
             name="racing_line",

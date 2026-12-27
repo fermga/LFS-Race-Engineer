@@ -15,9 +15,14 @@ from ._base import (
     RESIZE_GRIP_PX,
     _LabeledValueWindow,
     _LiveModuleWindow,
-    proximity_color,
 )
-from .delta_bar import DeltaBarWindow, SpeedDeltaBarWindow
+from .controls import ControlsWindow
+from .deltas import (
+    DeltaDialWindow,
+    DeltaLightsWindow,
+    SpeedDeltaDialWindow,
+    SpeedDeltaLightsWindow,
+)
 from .diagnostics import (
     FlagsWindow,
     GMeterWindow,
@@ -29,6 +34,7 @@ from .inputs import (
     GearWindow,
     RpmWindow,
 )
+from .pace import PaceWindow
 from .radar import RadarWindow
 from .session import SessionInfoWindow
 from .simple import (
@@ -36,6 +42,7 @@ from .simple import (
     FuelPctWindow,
     SpeedWindow,
 )
+from .theoretical_line import TheoreticalLineWindow
 from .track_map import TrackMapWindow
 from .track_traffic import TrackTrafficWindow
 from .tyre_risk import TyreRiskWindow
@@ -44,7 +51,9 @@ __all__ = [
     "MIN_H",
     "MIN_W",
     "RESIZE_GRIP_PX",
-    "DeltaBarWindow",
+    "ControlsWindow",
+    "DeltaDialWindow",
+    "DeltaLightsWindow",
     "FlagsWindow",
     "FuelLapsRemainingWindow",
     "FuelPctWindow",
@@ -52,19 +61,21 @@ __all__ = [
     "GapAheadWindow",
     "GapBehindWindow",
     "GearWindow",
+    "PaceWindow",
     "PitLimiterWindow",
     "RadarWindow",
     "RpmDialWindow",
     "RpmWindow",
     "SessionInfoWindow",
-    "SpeedDeltaBarWindow",
+    "SpeedDeltaDialWindow",
+    "SpeedDeltaLightsWindow",
     "SpeedDialWindow",
     "SpeedWindow",
+    "TheoreticalLineWindow",
     "TrackMapWindow",
     "TrackTrafficWindow",
     "TyreRiskWindow",
     "_GapWindow",
     "_LabeledValueWindow",
     "_LiveModuleWindow",
-    "proximity_color",
 ]

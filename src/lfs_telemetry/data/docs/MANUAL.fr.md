@@ -1010,44 +1010,54 @@ Ouvrez **Overlay** pour choisir les fenêtres à afficher par-dessus LFS. Vous
 pouvez essayer les commandes avant de prendre la piste.
 
 Si vous êtes spectateur, cochez **Réalisation** pour
-[commander la caméra de LFS](#109-réalisation). Ce panneau indépendant sur
-le bureau fonctionne sans capture. Les étapes ci-dessous concernent les 19
-calques de pilotage.
+[commander la caméra de LFS](#109-réalisation). Ce panneau indépendant sur le
+bureau fonctionne sans capture. Les étapes ci-dessous concernent les 24 calques
+de pilotage.
 
 1. Dans **Calques**, sélectionnez un nom pour lire la description et essayer les
    paramètres dans l’**Aperçu avec des données d’exemple**. Sélectionner un nom ne
    modifie pas la fenêtre en direct.
-2. Cochez la case pour afficher un calque. **Tout sélectionner** active les
-   19 calques de pilotage. **Tout désélectionner** masque les fenêtres.
-   **Rétablir la sélection** retrouve les calques cochés auparavant, même
-   après le redémarrage de Studio.
+2. Cochez la case pour afficher un calque. **Tout sélectionner** active les 24
+   calques de pilotage. **Tout désélectionner** masque les fenêtres.
+   **Rétablir la sélection** retrouve les calques cochés auparavant, même après
+   le redémarrage de Studio.
 3. Appuyez sur **● CAPTURE** dans la barre du haut pour recevoir les données en
    direct. Pour rouler sans enregistrer de tours, cochez d’abord
    **Overlay seul (sans enregistrement CSV)** dans **Paramètres de capture…**.
 
-Pour une disposition simple en essais, essayez **Barre de delta** et
+Pour une disposition simple en essais, essayez **Voyants de delta** et
 **Adhérence**. En course, vous pouvez ajouter **Radar**, **Drapeaux** et
 **Autonomie en tours**. Studio mémorise les calques cochés, leur position, leur
 taille et leur opacité.
 
-### 10.1. Les 19 calques
+### 10.1. Les 24 calques
 
 **Chronos**
 
 | Calque | Lecture |
 | --- | --- |
-| **Barre de delta** | Compare votre temps à cet endroit du circuit à celui de votre meilleur tour de la capture. Le vert à gauche indique de l’avance (`−0.024 s`, 24 millisecondes). Le rouge à droite indique du retard (`+0.054 s`, 54 millisecondes). |
-| **Écart de vitesse** | Compare votre vitesse au même endroit. Ici, un gain correspond à une vitesse supérieure et apparaît en vert à droite. Une vitesse inférieure prolonge la barre en rouge vers la gauche. Son échelle est de ±20 km/h. |
+| **Voyants de delta** | Compare votre temps à cet endroit du circuit à celui de votre meilleur tour de la capture. Depuis le centre, des voyants verts s’allument vers la gauche si vous avez de l’avance (`−0.024 s`, 24 millisecondes) et des rouges vers la droite si vous avez du retard (`+0.054 s`, 54 millisecondes). |
+| **Cadran de delta** | La même lecture sur un demi-cadran à aiguille. L’aiguille est à la verticale quand il n’y a pas d’écart. Elle penche à gauche, vers le vert, si vous gagnez du temps et à droite, vers le rouge, si vous en perdez. |
+| **Voyants d’écart de vitesse** | Compare votre vitesse au même endroit. Ici, un gain correspond à une vitesse supérieure et apparaît en vert à droite. À une vitesse inférieure, des voyants rouges s’allument vers la gauche. L’échelle est de ±20 km/h. |
+| **Cadran d’écart de vitesse** | La même comparaison de vitesse sur un demi-cadran à aiguille. |
 | **Infos de session** | Type de session, position, tour du pilote, temps du tour en cours, du dernier et du meilleur tour, delta, écarts et classement. En course sur un nombre de tours fixe, `9/20` signifie que le pilote est dans le neuvième des vingt tours. La seule alerte de la vue compacte est votre [pénalité en cours](#122-suivre-la-session), en orange entre les deux écarts. Le classement déployé affiche la pénalité en cours de chaque pilote et marque les abandons d’une croix grise. |
 | **Écart devant**, **Écart derrière** | Position du rival, distance et écart en secondes. Ces calques privilégient l’ordre du classement. Si un voisin manque, ils peuvent se fonder sur la proximité physique. |
+| **Rythme** | Vos dix derniers tours complets sur une ligne. Un tour est d’autant plus haut qu’il a été rapide, et un point blanc marque le meilleur. En course, la voiture une place devant vous et celle une place derrière ont leur propre ligne, aux couleurs de la carte. **Évolution** indique de combien votre temps change à chaque tour : en vert et négatif tant que vous progressez. |
 
-Les barres de delta nécessitent un tour complet entre deux passages sur la ligne
-d’arrivée dans la capture. Un départ arrêté ne compte pas pour cette référence. Un
-tiret indique qu’aucune comparaison n’est encore possible. `+0.000` signale une
-égalité à la milliseconde. Le tour que vous épinglez pour analyser les fichiers se
-choisit séparément. Une pointe de flèche à l’une des extrémités de la barre
-indique que la valeur dépasse l’échelle. Vous pouvez sortir d’un virage plus vite
-et rester en retard sur le tour si vous avez perdu davantage de temps au freinage.
+Les quatre calques de delta nécessitent un tour complet entre deux passages sur
+la ligne d’arrivée dans la capture. Un départ arrêté ne compte pas pour cette
+référence. Un tiret indique qu’aucune comparaison n’est encore possible.
+`+0.000` signale une égalité à la milliseconde. Le tour que vous épinglez pour
+analyser les fichiers se choisit séparément. Au-delà de l’échelle, tous les
+voyants de ce côté sont allumés, l’aiguille attend en bout de course et la
+valeur continue de changer. Vous pouvez sortir d’un virage plus vite et rester
+en retard sur le tour si vous avez perdu davantage de temps au freinage.
+
+**Rythme** ne dessine que des tours complets. Un **P** en bas marque un passage
+aux stands, après lequel commence une autre ligne. L’évolution se calcule sur
+les cinq derniers tours depuis votre dernier arrêt, sans ceux qui sont plus
+lents de plus de 3 % que le meilleur d’entre eux, et il en faut au moins quatre.
+En essais et en qualifications, le calque ne montre que vos propres tours.
 
 Repérez votre ligne bleu clair dans le classement. En course, comparez le tour en
 cours, le chrono du dernier tour, l’écart au leader, l’intervalle avec la voiture
@@ -1068,14 +1078,15 @@ Jusque-là, les calques d’écart n’affichent que la distance.
 | Calque | Lecture |
 | --- | --- |
 | **Rapport** | Rapports de marche avant en blanc, point mort (`N`) en bleu clair et marche arrière (`R`) en jaune. |
-| **Voyants de régime** | Quinze voyants en ligne, comme sur le volant d’une monoplace, et la valeur en dessous. Ils s’allument un par un à partir de 60 % du régime de zone rouge configuré : cinq verts, cinq rouges et cinq bleus, ces derniers à partir de 84 %. À 95 %, deux voyants orange se mettent à clignoter au bout de la ligne : c’est le moment de monter un rapport. À la zone rouge, les quinze passent au bleu. |
-| **Compte-tours** | Cadran à aiguille chiffré en milliers de tr/min, avec la valeur exacte en dessous. Le jaune et le rouge commencent à 84 % et 95 % du régime de zone rouge configuré, là où s’allument les bleus et les orange du calque **Voyants de régime**. |
+| **Voyants de régime** | Quinze voyants en ligne, comme sur le volant d’une monoplace, et la valeur en dessous. Ils s’allument un par un à partir de 60 % du régime maximal configuré : cinq verts, cinq rouges et cinq bleus, ces derniers à partir de 84 %. À 95 %, deux voyants orange se mettent à clignoter au bout de la ligne : c’est le moment de monter un rapport. Au régime maximal, les quinze passent au bleu. |
+| **Compte-tours** | Cadran à aiguille chiffré en milliers de tr/min, avec la valeur exacte en dessous. Le jaune et le rouge commencent à 84 % et 95 % du régime maximal configuré, là où s’allument les bleus et les orange du calque **Voyants de régime**. |
 | **Vitesse** | Vitesse en km/h. Une voiture à l’arrêt peut donner une mesure valide de `0`. |
 | **Compteur de vitesse** | Cadran à aiguille en km/h, avec la valeur exacte en dessous. Au-delà de la fin de l’échelle, l’aiguille y reste et la valeur continue d’augmenter. |
+| **Pédales et direction** | L’embrayage, le frein et l’accélérateur, dans l’ordre des pédales de la voiture, se remplissent à mesure que vous les enfoncez. Le volant tourne quatre fois plus que les roues avant, pour que vous voyiez les petites corrections. La valeur est l’angle réel des roues, avec une flèche du côté où elles tournent. La direction nécessite OutSim étendu (`OutSim Opts 1ff`). Sans lui, un tiret s’affiche et le volant s’estompe. |
 | **Carburant %** | Niveau de carburant à côté d’une pompe, au-dessus d’une bande graduée par quart de réservoir. Jaune sous 15 % et rouge sous 5 %. |
 | **Autonomie en tours** | À côté de la pompe, l’autonomie selon votre consommation récente. Quand une estimation à l’arrivée est disponible, la marge apparaît en dessous, à côté d’un drapeau à damier, et sa couleur sert d’alerte. La marge disparaît dans la voie des stands. |
 | **Adhérence** | Les quatre pneus vus du dessus, chacun à sa place autour de la voiture. Un pneu se vide à mesure qu’il perd de l’adhérence et s’allume en entier avec un symbole quand il se bloque, patine ou glisse. La section 10.5 explique les couleurs et les symboles. |
-| **Accéléromètre** | Le point combine les accélérations longitudinale et latérale. Chaque anneau représente un demi-g. Le point est vert sous 0,5 g, jaune à partir de 0,5 g et orange à partir de 1 g. S’il atteint le bord, le chiffre indique toujours le total. |
+| **Accéléromètre** | Le point va là où les pneus poussent la voiture : vers le haut à l’accélération, vers le bas au freinage et du côté où vous tournez. Les anneaux sont espacés d’un demi-g, ou d’un g entier si l’échelle dépasse 3 g. Le point est vert sous 0,5 g, jaune à partir de 0,5 g et orange à partir de 1 g. S’il atteint le bord, le chiffre indique toujours le total. |
 
 **Course**
 
@@ -1083,9 +1094,10 @@ Jusque-là, les calques d’écart n’affichent que la distance.
 | --- | --- |
 | **Drapeaux** | Deux voyants qui restent en place tant que la case est cochée. Le bleu, à gauche, s’allume avec le drapeau bleu du pilote observé. Le jaune, à droite, s’allume quand LFS signale une voiture lente ou arrêtée. Les deux peuvent être allumés ensemble. |
 | **Limiteur de stands** | Reste visible tant que la case est cochée. Un voyant orange s’allume quand le limiteur est actif et clignote jusqu’à ce que vous soyez redescendu à la limite. En piste, limiteur désactivé, le panneau affiche uniquement **LIMITEUR INACTIF** et la limite de vitesse réglée pour les stands. Dans la voie des stands ou si le limiteur est activé, il indique aussi votre vitesse, l’écart par rapport à la limite et signale les excès de vitesse. |
-| **Radar** | Vue à 360° des voitures proches. Votre voiture bleu clair pointe vers le haut. L’avant et les vitres indiquent l’orientation de chaque rival. |
-| **Trafic en piste** | Votre ligne bleu clair reste au milieu. Jusqu’à trois voitures devant vous apparaissent au-dessus et trois derrière vous en dessous. Les plus proches sont à côté de vous. La colonne de gauche indique la distance en mètres le long du circuit. En course, celle de droite indique la position. |
+| **Radar** | Vue à 360° des voitures proches sur un instrument rond. Votre flèche verte reste au milieu et pointe vers le haut. Les autres voitures sont des flèches aux couleurs de la [carte](#108-carte-en-direct-et-couleurs), orientées comme chacune d’elles. Le voyant d’un côté s’allume quand une voiture entre de ce côté dans l’anneau rouge. |
+| **Trafic en piste** | Votre flèche verte reste au milieu d’un tronçon de piste. Jusqu’à trois voitures devant vous apparaissent au-dessus et trois derrière vous en dessous, aux couleurs de la carte. Les plus proches sont à côté de vous. La colonne de gauche indique la distance en mètres le long du circuit. En course, celle de droite indique la position. |
 | **Carte du circuit** | Suivez tout le peloton sur un circuit reconnu grâce aux positions InSim. Chaque flèche indique l’orientation de la voiture. Un repère sans direction signifie que le cap manque. |
+| **Trajectoire théorique** | La piste tourne sous votre voiture, avec la trajectoire théorique dessinée. Quand la trajectoire ne passe pas sous la voiture, un voyant s’allume du côté où elle se trouve. Les chiffres sont la part de ce tour et du précédent que vous avez parcourue dessus. Voir [la trajectoire sous votre voiture](#la-trajectoire-sous-votre-voiture). |
 
 Quand l’écart est affiché, le chiffre est vert si vous êtes au moins
 1 km/h sous la limite, rouge si vous la dépassez de plus de 1 km/h et
@@ -1095,11 +1107,12 @@ s’éteignent et tous les panneaux s’estompent, y compris en VR.
 
 ### 10.2. Placer les fenêtres
 
-- Le classement et les écarts apparaissent à gauche, les données de la voiture et
-  les deltas en bas, les alertes à droite. La carte s’ouvre à droite sur les
-  écrans larges et à gauche sur les écrans plus étroits. À sa première activation,
-  elle essaie le côté opposé si un autre calque occupe son emplacement. Studio
-  conserve les positions et les tailles déjà enregistrées.
+- Le classement, les écarts et le rythme apparaissent à gauche, les instruments
+  de la voiture en bas, les alertes, le trafic et le radar à droite. La carte
+  s’ouvre à droite sur les écrans larges et à gauche sur les écrans plus
+  étroits. À sa première activation, elle essaie le côté opposé si un autre
+  calque occupe son emplacement. Studio conserve les positions et les tailles
+  déjà enregistrées.
 - Faites glisser une fenêtre pour la déplacer. Faites glisser son coin inférieur
   droit pour la redimensionner. Le contenu s’adapte à la taille.
 - Vous pouvez placer n’importe quel calque avant de lancer la capture,
@@ -1114,12 +1127,12 @@ Si les données cessent d’arriver pendant environ 1,5 s, les fenêtres
 s’assombrissent et affichent **AUCUNE DONNÉE**. Vérifiez que la capture
 tourne et que LFS envoie la télémétrie.
 
-Les fenêtres utilisent des lettres dessinées pour cette application, dans le style
-de celles que LFS affiche pendant la conduite. Vos trois temps au tour dans
-**Infos de session**, les secondes des calques d’écart, l’autonomie en tours et
-les valeurs des deux cadrans utilisent les chiffres d’un chronomètre. Les
-caractères absents de ces polices, comme les caractères chinois, utilisent une
-police du système.
+Les fenêtres utilisent des lettres dessinées pour cette application, dans le
+style de celles que LFS affiche pendant la conduite. Vos trois temps au tour
+dans **Infos de session**, les secondes des calques d’écart, l’autonomie en
+tours et les valeurs du compteur de vitesse et du compte-tours utilisent les
+chiffres d’un chronomètre. Les caractères absents de ces polices, comme les
+caractères chinois, utilisent une police du système.
 
 ### 10.3. Régler un calque
 
@@ -1130,14 +1143,17 @@ initiale même si le calque est masqué.
 
 | Calque | Réglage | Valeur par défaut et plage de réglage |
 | --- | --- | --- |
-| **Barre de delta** | **Pleine échelle (±)** | 2 000 ms de chaque côté. De 200 à 10 000 ms. |
-| **Voyants de régime**, **Compte-tours** | **Zone rouge** | 8 000 tr/min. De 2 000 à 20 000 tr/min. Commune aux deux calques. Fixe où les voyants s’allument et clignotent, la fin de l’échelle du cadran et le début de son jaune et de son rouge. |
+| **Voyants de delta**, **Cadran de delta** | **Pleine échelle (±)** | 2 000 ms de chaque côté. De 200 à 10 000 ms. La même pour les deux calques. |
+| **Voyants de régime**, **Compte-tours** | **Régime maximal** | 8 000 tr/min. De 2 000 à 20 000 tr/min. Commun aux deux calques. Fixe où les voyants s’allument et clignotent, la fin de l’échelle du cadran et le début de son jaune et de son rouge. |
 | **Compteur de vitesse** | **Pleine échelle** | 300 km/h. De 100 à 500 km/h. La dernière valeur du cadran. |
 | **Accéléromètre** | **Pleine échelle** | 2 g au bord. De 0,5 à 4 g. |
 | **Limiteur de stands** | **Limite de vitesse** | 80 km/h. De 20 à 200 km/h. Alignez-la sur la limite de la session. Ce réglage modifie uniquement l’affichage. |
 | **Radar** | **Échelle** | 30 m. De 5 à 200 m. |
 | **Radar** | **Rouge**, **Jaune**, **Blanc** | Anneaux à 2, 5 et 12 m. Plages respectives de 0,5 à 50 m, de 1 à 80 m et de 2 à 200 m. Gardez les distances dans l’ordre croissant. |
 | **Infos de session** | **Vue compacte** | Masque le classement et conserve les données du pilote et le nom du leader. Vous pouvez aussi double-cliquer sur la fenêtre déverrouillée pour changer de vue. |
+
+Les cadrans, le radar et le voyant du limiteur de la vue **Ingénieur** de
+l’Observateur suivent ces mêmes réglages.
 
 ### 10.4. LFS en plein écran
 
@@ -1195,26 +1211,28 @@ retard, que vous avez terminé ou que les données ne sont plus fiables.
 
 ### 10.7. Distinguer les rivaux du trafic
 
-Utilisez **Radar** pour vérifier l’espace disponible sur les côtés. Un voyant
-jaune en deux parties signale une voiture proche de ce côté et une barre rouge
-pleine indique qu’elle est à votre hauteur. La hauteur de l’alerte montre si
-l’autre voiture est légèrement devant ou derrière. Ces voyants dépendent de la
-position relative, indépendamment des anneaux de couleur.
+Utilisez **Radar** pour vérifier l’espace disponible sur les côtés. L’instrument
+a un voyant rouge de chaque côté. Il s’allume quand une voiture entre de ce côté
+dans l’anneau rouge, mesuré jusqu’à sa carrosserie. Avec une voiture dans
+l’anneau juste devant ou juste derrière, les deux s’allument. Les anneaux jaune
+et blanc ne servent que de repères de distance.
 
-La portée actuelle apparaît en bas à gauche. Lorsqu’une autre voiture approche, le
-radar zoome en deux étapes. Avec les réglages par défaut, la portée passe de 30 à
-15 puis à 10 m. Un contour blanc repère les rivaux suivis par les calques d’écart.
-S’ils sont hors du radar, la flèche en haut à droite indique la distance devant et
-celle en bas à droite la distance derrière, si elles sont disponibles.
+Le chiffre sur le cadran est la distance jusqu’au bord. Lorsqu’une autre voiture
+approche, le radar zoome en deux étapes. Avec les réglages par défaut, la portée
+passe de 30 à 15 puis à 10 m. Quand un rival suivi par les calques d’écart se
+trouve au-delà du bord, une petite flèche au-dessus ou au-dessous du cadran
+indique à quelle distance il est devant ou derrière.
 
-Utilisez **Trafic en piste** pour trouver une portion dégagée. Les voitures y sont
-classées par distance le long du circuit, même de part et d’autre de la ligne
-d’arrivée. Les voitures à un tour ou plus comptent et celles aux stands sont
-exclues. Une voiture à un tour peut par exemple se trouver à 12 m tandis que votre
-rival pour la position est à plusieurs secondes. Les deux indications peuvent être
-justes. Ce calque nécessite un circuit reconnu et les positions InSim.
-**Données partielles** signale des positions manquantes ou approximatives. Quand
-vous entrez dans la voie des stands, **AUX STANDS** remplace la liste.
+Utilisez **Trafic en piste** pour trouver une portion dégagée. Les voitures y
+sont classées par distance le long du circuit, même de part et d’autre de la
+ligne d’arrivée. Le tronçon de piste n’est pas à l’échelle : la voiture suivante
+est toujours une ligne plus loin. Les voitures à un tour ou plus comptent et
+celles aux stands sont exclues. Une voiture à un tour peut par exemple se
+trouver à 12 m tandis que votre rival pour la position est à plusieurs secondes.
+Les deux indications peuvent être justes. Ce calque nécessite un circuit reconnu
+et les positions InSim. **Données partielles** signale des positions manquantes
+ou approximatives. Quand vous entrez dans la voie des stands, **AUX STANDS**
+remplace la liste.
 
 ### 10.8. Carte en direct et couleurs
 
@@ -1225,10 +1243,10 @@ essais, en qualifications et en course, indépendamment de la page Observateur.
 Pour voir les trajectoires des tours enregistrés, ouvrez la
 [carte d’analyse](#131-carte-du-circuit).
 
-L’overlay dessine chaque flèche à la dernière position reçue. Quand vous roulez,
-la capture actualise ces positions environ dix fois par seconde. La carte de
-l’Observateur utilise les mêmes données et interpole les positions pour fluidifier
-les mouvements dans le navigateur.
+LFS envoie ces positions environ dix fois par seconde. L’overlay fait avancer
+chaque flèche depuis sa dernière position, à la vitesse de la voiture et selon
+sa rotation, pour un mouvement fluide. L’Observateur déplace les flèches entre
+les positions qu’il a déjà reçues.
 
 Le calque montre tout le circuit tant que vous ne le rapprochez pas. Cliquez sur
 la loupe dans le coin inférieur gauche du calque, au-dessus de LFS.
@@ -1242,9 +1260,10 @@ la souris.
 
 Pour voir la trajectoire théorique sur la piste, sélectionnez
 **Carte du circuit** dans la liste des calques et cochez
-**Trajectoire théorique**. C’est la même estimation géométrique que sur la
-carte de l’analyse. Elle ne tient compte ni de la voiture ni du pilote. Une
-carte rapprochée montre où elle passe sur la piste.
+**Trajectoire théorique**. C’est la même ligne que sur la carte de l’analyse :
+la plus douce qui garde toute la voiture sur la piste. Elle ne tient compte ni
+de votre voiture ni du pilote. Une carte rapprochée montre où elle passe sur la
+piste.
 
 Toutes les cartes utilisent de courts traits en travers de la piste, sans texte à
 côté. La ligne d’arrivée est blanche et une flèche blanche à côté indique le sens
@@ -1254,11 +1273,12 @@ des nœuds valides correspondant au tracé fourni. Le repère se trouve sur le n
 du tracé, parfois à quelques mètres de la ligne exacte de chronométrage. Les temps
 de secteur proviennent directement de LFS.
 
-Sur l’overlay, le circuit reste fixe et chaque flèche pivote. Un carré indique que
-le cap manque. Toutes les voitures ont des flèches de même taille. La voiture
-observée est toujours vert vif. Un **P** repère les voitures dans la
-voie des stands. Un meilleur chrono ne change pas les couleurs de la carte.
-Activez le calque distinct **Drapeaux** pour les alertes de drapeau bleu et jaune.
+Sur l’overlay, le circuit reste fixe et chaque flèche pivote. Un carré indique
+que le cap manque. Chaque voiture est la même flèche dans tous les calques et
+dans l’Observateur, et seule sa couleur change. La voiture observée est toujours
+vert vif. Un **P** repère les voitures dans la voie des stands. Un meilleur
+chrono ne change pas les couleurs de la carte. Activez le calque distinct
+**Drapeaux** pour les alertes de drapeau bleu et jaune.
 
 Pour les autres voitures en course, « devant » et « derrière » se réfèrent au
 classement. Tous les pilotes suivent le même code couleur, y compris les pilotes
@@ -1286,6 +1306,27 @@ L’overlay conserve un fond uni même si vous activez la vue aérienne dans Ana
 ou Observateur. Le calque nécessite un circuit reconnu et des positions InSim. Si
 le tracé manque, l’[Observateur](#122-suivre-la-session) peut encore montrer les
 positions relatives des voitures sur un fond vide.
+
+#### La trajectoire sous votre voiture
+
+Avec **Trajectoire théorique**, vous suivez la trajectoire sans vous chercher
+sur la carte. Votre voiture reste immobile tandis que la piste vient vers elle
+et tourne, avec la ligne de la carte de l’analyse dessinée. Le calque nécessite
+un circuit reconnu et les positions InSim.
+
+- Quand la trajectoire ne passe pas sous la voiture, un voyant s’allume du côté
+  où elle se trouve. Dirigez-vous vers ce voyant pour la rejoindre.
+- Le grand chiffre est la part de ce tour que vous avez parcourue sur la
+  trajectoire. Le petit, en dessous, est celui du tour précédent. LFS n’indique
+  pas la largeur de chaque voiture, le calcul prend donc 1,8 m pour toutes.
+- La bande à damier est la ligne d’arrivée. Les traits gris clair marquent la
+  fin de chaque secteur, comme sur les cartes.
+- La voie des stands apparaît à côté de la piste, dans un gris plus foncé, sur
+  les 83 tracés dont le passage par les stands est connu. Tant que vous y êtes,
+  le voyant reste éteint et la distance ne compte pas.
+- Cliquez sur la loupe pour voir plus ou moins de piste devant vous. La molette
+  et les boutons − et + fonctionnent alors comme sur la carte, et Studio
+  mémorise la distance.
 
 ### 10.9. Réalisation
 
@@ -2104,21 +2145,22 @@ reprise des mises à jour. Si le pilote ne peut plus être identifié avec
 certitude, les mesures privées disparaissent chez l’ingénieur distant.
 Pendant un changement de pilote, le chronométrage public reste accessible.
 
-Le navigateur vérifie les mises à jour toutes les 100 ms (10 Hz). L’ordre
-de course, les changements de position, les écarts en course (au dixième de
-seconde), la vitesse, le rapport engagé, les commandes du pilote, le chrono
-du tour, la température des pneus, les drapeaux et les alertes restent en
-direct. La carte met le fond fixe en cache et interpole les positions
-jusqu’à 30 images/s, même si les données arrivent à intervalles
-irréguliers. Cela ne demande aucune requête supplémentaire à Studio.
+Le navigateur vérifie les mises à jour toutes les 100 ms (10 Hz). L’ordre de
+course, les changements de position, les écarts en course (au dixième de
+seconde), la vitesse, le rapport engagé, les commandes du pilote, la comparaison
+avec le meilleur tour, le chrono du tour, la température des pneus, les drapeaux
+et les alertes restent en direct. Les cartes et les instruments de la vue
+**Ingénieur** bougent avec fluidité entre deux mises à jour, en général à 60
+images par seconde, même si elles arrivent à intervalles irréguliers. Ce que
+vous voyez a une fraction de seconde de retard. Cela ne demande aucune requête
+supplémentaire à Studio.
 
-Les tendances, la stratégie de carburant et les différences de temps et de
-vitesse du pilote observé par rapport à son meilleur tour s’affichent dès
-qu’elles sont disponibles. Elles restent ensuite fixes jusqu’au prochain
-intermédiaire ou passage sur la ligne de la voiture concernée. Sur les
-circuits sans intermédiaires, elles s’actualisent une fois par tour.
-Un changement de rival ou de statut, un passage aux stands ou un
-ravitaillement actualise immédiatement les valeurs concernées.
+Les tendances, le carburant et la différence affichée dans **Performance**
+apparaissent dès qu’ils sont disponibles. Ils restent ensuite fixes jusqu’au
+prochain intermédiaire ou passage sur la ligne de la voiture concernée. Sur les
+circuits sans intermédiaires, ils s’actualisent une fois par tour. Un changement
+de rival ou de statut, un passage aux stands ou un ravitaillement actualise
+immédiatement les valeurs concernées.
 
 Dans l’onglet, **Position** indique la place du pilote observé dans le
 peloton et, en course, son retard sur le leader. **Tour** distingue le
@@ -2158,7 +2200,7 @@ consulter le classement.
 | --- | --- |
 | En-tête | Circuit, type de session, tour du leader et progression si le nombre total de tours est connu, meilleur temps et pilote. Le voyant jaune s’allume quand LFS signale une voiture lente ou arrêtée, avec le nom des pilotes concernés à côté. Le drapeau à damier apparaît dès que la course est gagnée. |
 | **Classement** | En course, les voitures sont classées par position avec l’écart au leader, l’intervalle avec la voiture précédente, les chronos au tour et les arrêts aux stands. En essais et en qualifications, le classement se fait au meilleur tour. |
-| **Pilote observé** | Position, tour, écart, rapport et vitesse. « −3.2 vs réf. » indique qu’au dernier relevé le pilote roulait 3,2 km/h moins vite qu’au même endroit lors de son meilleur tour de la capture. |
+| **Pilote observé** | Position, tour, écarts et [instruments](#123-panneau-du-pilote-observé) de la voiture. Les deux demi-cadrans comparent le pilote à son meilleur tour de la capture au même endroit. |
 | **Circuit** | Des flèches sans numéro indiquent l’orientation de chaque voiture. Un **P** indique les voitures dans la voie des stands. |
 
 - Dans les deux modes, la flèche d’un pilote sélectionné reprend la couleur
@@ -2324,6 +2366,10 @@ nord en haut. Les repères des intermédiaires restent visibles. Le même
 réticule apparaît à côté du nom du pilote dans le classement. Ce choix ne
 modifie pas la caméra de LFS.
 
+Dans **Ingénieur**, le bouton voisin de celui de l’image trace la
+**Trajectoire théorique** en tirets blancs. C’est la ligne de la carte de
+l’analyse. Le navigateur se souvient si vous l’avez laissée affichée.
+
 Utilisez + et − ou la molette pour zoomer. Faites glisser la carte pour la
 déplacer. Sur écran tactile, utilisez deux doigts pour zoomer et déplacer la
 carte. Cliquez sur **Réinitialiser le zoom** ou double-cliquez en dehors des
@@ -2349,36 +2395,26 @@ indique une mesure manquante. Un changement de pilote ouvre un nouvel
 historique du rythme et des pneus, même si deux pilotes partagent une
 voiture.
 
-La différence de vitesse se mesure au même endroit que lors de votre
-meilleur tour. À côté de la vitesse, les deux voyants de l’overlay sont
-toujours visibles. Le bleu s’allume avec le drapeau bleu du pilote observé.
-Le jaune s’allume quand LFS signale une voiture lente ou arrêtée.
+Le panneau est le tableau de bord de la voiture observée. Ses cadrans, ses
+voyants et ses écrans sont ceux de l’[overlay](#101-les-24-calques), avec les
+échelles et les limites que le pilote y a réglées. Chaque voiture est la flèche
+qu’elle a sur la carte, de la même couleur. Sans signal, les instruments restent
+en place, vides.
 
-- **Commandes du pilote** apparaît à côté des pneus et du carburant.
-  **Embrayage**, **Frein** et **Accélérateur** sont des barres verticales
-  dans l’ordre des pédales. Au-dessus de chacune figure en direct le
-  pourcentage d’enfoncement fourni par OutGauge.
-  **Direction** nécessite OutSim étendu (`OutSim Opts 1ff`). L’icône du
-  volant tourne selon l’angle de braquage demandé aux roues. La valeur
-  indique l’angle en degrés, vers la gauche ou la droite. Le volant que
-  vous tenez en main peut tourner d’un angle différent. Ces mesures
-  utilisent uniquement la télémétrie du pilote local et fonctionnent même
-  si la vidéo est désactivée. Un tiret (—) indique une mesure manquante.
-  Une pédale à 0 % est complètement relâchée.
-- **Radar** couvre 360° autour du pilote observé, l’avant de sa voiture
-  orienté vers le haut. Il reprend la portée, le zoom automatique et les
-  seuils de couleur de l’overlay. Une barre jaune divisée en deux signale
-  une voiture proche de ce côté. Une barre rouge continue indique que les
-  voitures sont au moins partiellement côte à côte. Le radar fonctionne
-  même si la vidéo et l’overlay sont désactivés. Changer les fiches ou la
-  cible de la carte le laisse centré sur la voiture observée. Il disparaît
-  quand la position de cette voiture est perdue.
-- **Trafic en piste** montre les voitures qui vous entourent sur la piste,
-  comme le [calque de l’overlay](#107-distinguer-les-rivaux-du-trafic) du
-  même nom. Votre ligne reste au milieu, avec jusqu’à trois voitures devant
-  vous au-dessus et jusqu’à trois derrière vous en dessous, chacune avec sa
-  distance en mètres. Les voitures à un tour ou plus comptent et celles aux
-  stands sont exclues.
+En course, le haut du panneau indique aussi l’écart en secondes avec les
+voitures de devant et de derrière, et de combien chacun a changé au dernier
+tour. Le vert est une bonne nouvelle pour le pilote observé. Il se rapproche
+alors de la voiture de devant ou distance celle de derrière. À côté, trois
+voyants de l’overlay sont toujours visibles. Le bleu s’allume avec le drapeau
+bleu du pilote observé. Le jaune s’allume quand LFS signale une voiture lente ou
+arrêtée. L’orange reste allumé tant que le limiteur de stands est activé et
+clignote si la voiture dépasse la limite.
+
+- **Δ temps** et **Δ vitesse** sont les cadrans de delta de l’overlay.
+  L’aiguille est à la verticale quand le pilote est au niveau de son meilleur
+  tour de la capture, au même endroit de la piste. Le vert indique un gain et le
+  rouge une perte. Le temps s’affiche en direct avec une seule décimale, pour se
+  lire d’un coup d’œil.
 - **Performance** affiche le chrono du tour en cours. Le delta personnel
   compare le temps cumulé au dernier intermédiaire au chrono relevé au
   même endroit lors du meilleur tour. Sur la ligne, il compare le tour
@@ -2386,47 +2422,88 @@ Le jaune s’allume quand LFS signale une voiture lente ou arrêtée.
   complets chronométrés consécutifs sans passage aux stands. Les
   [temps par secteur en direct](#124-comparer-les-secteurs-en-direct)
   apparaissent en dessous.
-- **Voiture** montre la voiture observée vue de dessus. Les roues avant
-  (FL, FR) se trouvent au-dessus des roues arrière (RL, RR), la gauche et
-  la droite étant celles du pilote. Les pneus sont ceux du calque
-  **Adhérence** de l’overlay. Chacun se vide à mesure qu’il perd de
-  l’adhérence et s’allume en entier quand il se bloque, patine ou glisse,
-  avec les [mêmes couleurs et symboles](#105-lire-ladhérence-de-chaque-roue).
-  Sur cette page, un symbole reste allumé environ une seconde après la
-  dernière détection. Les mesures des pneus avant se trouvent au-dessus de
-  la voiture et celles des pneus arrière en dessous. Le grand nombre indique
-  la température actuelle de l’air dans le pneu. Une petite flèche apparaît
-  à côté du nombre pendant deux secondes, orange ↑ en cas de hausse ou
-  bleue ↓ en cas de baisse. La flèche reste fixe et le fond ne change pas.
-  Les températures figurent uniquement sur le panneau du pilote, jamais
-  sur la carte du circuit. Le petit nombre, **Δ sur la ligne °C**, compare
-  les relevés des deux derniers passages consécutifs sur la ligne d’arrivée.
-  Un tiret indique une mesure indisponible.
+- **Commandes du pilote** contient le compteur de vitesse et le compte-tours,
+  dont le jaune et le rouge suivent la limite réglée par le pilote. Entre les
+  deux se trouvent le rapport engagé, le volant et les pédales du calque
+  **Pédales et direction**. Chaque pédale se remplit selon le pourcentage
+  d’enfoncement fourni en direct par OutGauge, inscrit au-dessus. Le volant
+  tourne quatre fois plus que les roues avant, pour que vous voyiez les petites
+  corrections. La valeur est l’angle réel des roues en degrés, avec une flèche
+  du côté où elles tournent, et nécessite OutSim étendu (`OutSim Opts 1ff`). Le
+  volant que le pilote tient en main peut tourner d’un angle différent. Ces
+  mesures utilisent uniquement la télémétrie du pilote local et fonctionnent
+  même si la vidéo est désactivée. Un tiret (—) indique une mesure manquante.
+  Une pédale à 0 % est complètement relâchée.
+- **Voiture** montre les quatre pneus vus de dessus. Les pneus avant (FL, FR) se
+  trouvent au-dessus des pneus arrière (RL, RR), la gauche et la droite étant
+  celles du pilote. Ce sont ceux du calque **Adhérence** de l’overlay. Chacun se
+  vide à mesure qu’il perd de l’adhérence et s’allume en entier quand il se
+  bloque, patine ou glisse, avec les
+  [mêmes couleurs et symboles](#105-lire-ladhérence-de-chaque-roue). Sur cette
+  page, un symbole reste allumé environ une seconde après la dernière détection.
+  À côté de chaque pneu, le grand nombre est la température actuelle de l’air à
+  l’intérieur. Celui précédé de `Ø` est sa moyenne sur les derniers tours
+  complets, trois au maximum. Le dernier nombre indique de combien le dernier
+  tour a été plus chaud ou plus froid que le précédent. Il est orange à partir
+  d’un demi-degré de plus, bleu à partir d’un demi-degré de moins et gris entre
+  les deux, quand le pneu s’est stabilisé. Sous les pneus, vous voyez quel
+  essieu et quel côté sont plus chauds, et de combien. Jusqu’au premier tour
+  complet, et après un passage aux stands, il n’y a que la mesure actuelle et le
+  titre affiche **Air des pneus °C**.
 
-  Les voyants du châssis reprennent le champ `ShowLights` d’OutGauge pour
-  la voiture observée, même aux stands. Un voyant moteur orange indique des dégâts
-  et un voyant moteur rouge accompagné de `!` signale des dégâts graves.
-  Les voyants de pression d’huile et de batterie sont rouges. Le niveau
-  bas de carburant est signalé en orange. Plusieurs voyants peuvent être
-  allumés en même temps. Survolez un symbole pour afficher son nom.
-  Les lecteurs d’écran ont aussi accès aux libellés.
+  Au cours d’un tour, la température de l’air varie de quelques degrés. La
+  moyenne en dit donc plus qu’une mesure isolée. LFS n’envoie que la
+  température de l’air, si bien que l’Observateur ne juge pas si un pneu se
+  trouve dans sa meilleure plage. Les températures figurent uniquement sur
+  le panneau du pilote, jamais sur la carte du circuit.
+
+  Entre les pneus, les voyants reprennent le champ `ShowLights` d’OutGauge pour
+  la voiture observée, même aux stands. Un voyant moteur orange indique des
+  dégâts et un voyant moteur rouge accompagné de `!` signale des dégâts graves.
+  Les voyants de pression d’huile et de batterie sont rouges. Le niveau bas de
+  carburant est signalé en orange. Plusieurs voyants peuvent être allumés en
+  même temps. Survolez un symbole pour afficher son nom. Les lecteurs d’écran
+  ont aussi accès aux libellés.
 
   LFS détermine quand les voyants s’éteignent. Ils disparaissent en
   l’absence de données. Un arrêt aux stands, un moteur arrêté ou une perte
   de signal ne confirme jamais une réparation. L’Observateur ne déduit
   aucun dégât sur les autres voitures.
+- **Stratégie** contient les deux écrans de carburant de l’overlay. Celui du
+  haut indique le carburant restant dans le réservoir. Celui du bas indique
+  l’autonomie, avec
+  [la consommation moyenne](#106-estimer-le-carburant-à-larrivée) à côté. En
+  course à nombre de tours fixe, les pilotes dans le tour du leader ont aussi, à
+  côté du drapeau à damier, une estimation à l’arrivée, en tours et en part du
+  réservoir. Par exemple, avec une consommation de 2 % du réservoir par tour,
+  `−0.5` tour indique un manque de 1 % du réservoir. L’estimation à l’arrivée
+  disparaît aux stands, après l’arrivée ou en cas de perte du signal, et
+  **Δ vitesse** affiche un tiret.
+- **Trafic en piste** montre les voitures qui vous entourent sur la piste,
+  comme le [calque de l’overlay](#107-distinguer-les-rivaux-du-trafic) du
+  même nom. Votre ligne reste au milieu, avec jusqu’à trois voitures devant
+  vous au-dessus et jusqu’à trois derrière vous en dessous, chacune avec sa
+  distance en mètres. Les voitures à un tour ou plus comptent et celles aux
+  stands sont exclues.
+- **Radar** couvre 360° autour du pilote observé, l’avant de sa voiture orienté
+  vers le haut. Il reprend la portée, les anneaux, le zoom automatique et les
+  voyants de l’overlay : le voyant rouge d’un côté s’allume quand une voiture
+  entre de ce côté dans l’anneau rouge. La portée figure à côté du titre. Le
+  radar fonctionne même si la vidéo et l’overlay sont désactivés. Changer les
+  fiches ou la cible de la carte le laisse centré sur la voiture observée. Il
+  reste vide quand la position de cette voiture est perdue.
+- **Trajectoire théorique** montre la piste et
+  [la trajectoire sous la voiture](#la-trajectoire-sous-votre-voiture), avec la
+  ligne d’arrivée, la fin de chaque secteur et la voie des stands. Les chiffres
+  sont la part de ce tour et du précédent que le pilote a parcourue dessus.
+- **Rythme** dessine les dix derniers tours complets du pilote observé et, en
+  course, ceux des voitures devant et derrière au classement, comme le
+  [calque de l’overlay](#101-les-24-calques) du même nom. Le nombre de tours
+  figure à côté du titre.
 - **Suivi** présente les mêmes [fiches](#125-suivi-des-pilotes) que
   **Vue d’ensemble** pour les pilotes que vous avez marqués A, B, C ou D.
   Pour marquer un pilote sans quitter **Ingénieur**, faites un clic droit
   sur sa flèche sur la carte.
-- **Stratégie** reprend la pompe à carburant et le drapeau à damier de
-  l’overlay. Cette partie indique le carburant restant,
-  [la consommation moyenne et l’autonomie](#106-estimer-le-carburant-à-larrivée).
-  En course à nombre de tours fixe, les pilotes dans le tour du leader
-  bénéficient aussi d’une estimation à l’arrivée. Par exemple, avec une
-  consommation de 2 % du réservoir par tour, `Arrivée (tours) ≈ −0,5` indique un manque
-  de 1 % du réservoir. L’estimation à l’arrivée et la comparaison de vitesse
-  disparaissent aux stands, après l’arrivée ou en cas de perte du signal.
 
 ### 12.4. Comparer les secteurs en direct
 
@@ -2905,9 +2982,9 @@ personnels ou des adresses réseau.
   du mode d’affichage. Voir [Duplication VR](#11-duplication-vr).
 - La lecture du fichier de données de voiture exporté par LFS n’a pas été vérifiée
   sur un fichier produit par une installation réelle de LFS.
-- La trajectoire théorique estime un parcours à partir de la largeur et de la
-  courbure de la piste. Elle ne tient pas compte des pneus, des caractéristiques
-  de la voiture ni du trafic.
+- La trajectoire théorique prend les courbes les plus douces qui tiennent sur la
+  piste avec toute la voiture. Elle ne tient pas compte des pneus, des
+  caractéristiques de la voiture ni du trafic.
 - Les images des circuits proviennent de la carte de LFS et sont incluses dans
   l’attente de l’autorisation de ses développeurs.
 

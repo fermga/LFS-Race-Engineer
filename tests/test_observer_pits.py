@@ -744,8 +744,8 @@ globalThis.history = {replaceState(state,title,url) {
 """
 
 _TIMING = r"""
-draw = updateTrack = updateSectorLights = drawHeader = syncFollow = stopMapMotion = closeDriverMenu = ()=>{};
-resetTrack = resetLog = resetWheels = drawInputs = ()=>{};
+draw = updateTrack = updateSectorLights = drawHeader = syncFollow = stopMotion = closeDriverMenu = ()=>{};
+resetTrack = resetLog = resetWheels = restInstruments = ()=>{};
 let token = "from-timing";
 respond = async opts=>({ok:true,status:200,headers:{get:k=>k==="X-LFS-Pits" ? token : null},
   json:async()=>opts.method === "POST" ? {values:{fuel:"30"}} : state});

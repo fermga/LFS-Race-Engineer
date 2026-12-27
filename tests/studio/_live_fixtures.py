@@ -324,6 +324,15 @@ def go_stale(source: Any, clock: ManualClock) -> None:
     source._tick()
 
 
+def next_picture(source: Any, clock: ManualClock, seconds: float = 1.0 / 60.0) -> None:
+    """Let *source* ask who moves for a picture, *seconds* after the last one.
+
+    Off screen there is no refresh to follow, and its timer goes by *clock*.
+    """
+    clock.now += seconds
+    source._beat._on_timer()
+
+
 def show(widget: Any) -> Any:
     """Put *widget* on (off-screen) screen and return it.
 

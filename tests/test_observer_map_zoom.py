@@ -23,7 +23,7 @@ const atCar = id => at(...xy(id));
 )
 
 
-def test_zoom_buttons_keep_the_driver_centred_and_share_the_map_animation_clock():
+def test_zoom_buttons_keep_the_driver_centred_and_share_the_beat_of_the_page():
     _run_page_script(
         _ZOOM
         + r"""
@@ -37,10 +37,16 @@ const distance = () => xy(8)[0] - xy(3)[0];
 const spacing = distance();
 assert.ok(!minus.disabled && reset.disabled);
 plus.click(); plus.click();
-paint(10);  // Too early for the next 30 Hz map frame.
 assert.equal(distance(),spacing);
-paint(30);
+paint();
 assert.equal(scheduled.length,0);
+const closer = distance();
+plus.click();
+paint(8);  // Too early for the next picture on a fast screen.
+assert.equal(distance(),closer);
+paint(8);
+assert.equal(scheduled.length,0);
+assert.ok(distance()>closer);
 assert.deepEqual(xy(3),centre);
 assert.equal(marks.get(3).r,size);
 assert.ok(distance()>spacing && !reset.disabled);
@@ -184,6 +190,7 @@ def test_panning_or_zooming_rebuilds_only_the_existing_cached_track_bitmap():
     _run_page_script(
         _CANVAS
         + r"""
+const requestAnimationFrame = () => 1;
 last = state;
 lastSeen = Date.now();
 box.left = box.top = 0;
@@ -202,7 +209,8 @@ assert.equal(mapHits.marks[0].x,zoomed.x+12);
 assert.equal(base.roads,3);
 assert.equal(allocations,1);
 assert.deepEqual(base.photos,[photo,photo,photo]);
-assert.equal(screen.texts.filter(t=>t==="P").length,5);
-assert.equal(screen.strokes.filter(v=>v===MAP_STYLE.sector).length,5);
+// Each gesture waits for the next beat instead of drawing by itself.
+assert.equal(screen.texts.filter(t=>t==="P").length,3);
+assert.equal(screen.strokes.filter(v=>v===MAP_STYLE.sector).length,3);
 """
     )

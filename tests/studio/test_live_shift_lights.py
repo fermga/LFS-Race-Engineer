@@ -2,10 +2,11 @@
 
 Pinned here:
 
-* each lamp comes on at its share of the red line, in the colour of its place;
+* each lamp comes on at its share of the rev limit, in the colour of its place;
 * the two orange ones flash from where the red of the rev counter starts, lit first;
-* at the red line the fifteen turn blue;
-* only a window on screen runs a timer, and only while its lamps flash;
+* at the limit the fifteen turn blue;
+* on screen they follow the revs that are told between two snapshots;
+* only a window on screen asks for pictures, and only while there are revs;
 * without a reading every lamp is out.
 """
 
@@ -23,7 +24,14 @@ from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.widgets._format import NO_VALUE
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
 from lfs_telemetry.studio.widgets.live_modules import RpmWindow
-from tests.studio._live_fixtures import ManualClock, dispose, go_stale, real_snapshot, show
+from tests.studio._live_fixtures import (
+    ManualClock,
+    dispose,
+    go_stale,
+    next_picture,
+    real_snapshot,
+    show,
+)
 
 GREEN, RED, BLUE = theme.SHIFT_LIGHTS
 FULL = [GREEN] * 5 + [RED] * 5 + [BLUE] * 5
@@ -46,9 +54,8 @@ def source(qapp, clock):
 
 @pytest.fixture()
 def win(source):
-    """Red line at 8000 rpm: yellow from 6720 on the rev counter, and red from 7600."""
+    """Limit at 8000 rpm: yellow from 6720 on the rev counter, and red from 7600."""
     window = RpmWindow(source)
-    window._clock = ManualClock()
     yield window
     dispose(window)
 
@@ -113,7 +120,7 @@ def test_the_figure_stays_white_whatever_the_lamps_say(source, win):
     assert shades == dict.fromkeys(("900", "5000", "6800", "7700", "8100"), theme.OVERLAY_TEXT)
 
 
-def test_the_two_at_the_end_flash_four_times_a_second_and_are_lit_first(source, win):
+def test_the_two_at_the_end_flash_four_times_a_second_and_are_lit_first(source, clock, win):
     source.feed(_revs(7650))
     beat = ""
     for _sixteenth in range(16):
@@ -121,15 +128,15 @@ def test_the_two_at_the_end_flash_four_times_a_second_and_are_lit_first(source, 
         text, row, end = win._build_view()
         assert (text, row) == ("7600", 15), "the rest of the picture does not flash"
         beat += "#" if end else "."
-        win._clock.now += 1 / 16
+        clock.now += 1 / 16
     assert beat == "##..##..##..##.."
 
 
-def test_the_next_gear_is_warned_of_at_once(source, win):
-    """The revs may be near the red line for a tenth of a second: no time to wait for a beat."""
+def test_the_next_gear_is_warned_of_at_once(source, clock, win):
+    """The revs may be near the limit for a tenth of a second: no time to wait for a beat."""
     source.feed(_revs(7650))
     assert _lamps(win)[15] == theme.LAMP_ORANGE
-    win._clock.now += 0.15
+    clock.now += 0.15
     assert _lamps(win)[15] is None, "the dark half of the beat"
     source.feed(_revs(5300))
     assert win.render_to_image() and win._build_view() == ("5300", 3, False)
@@ -137,40 +144,46 @@ def test_the_next_gear_is_warned_of_at_once(source, win):
     assert _lamps(win)[15] == theme.LAMP_ORANGE
 
 
-def test_only_a_window_on_screen_keeps_the_beat_and_only_while_it_flashes(source, win):
+def test_between_two_snapshots_they_flash_and_follow_the_revs(source, clock, win):
     show(win)
-    source.feed(_revs(7500))
-    assert not win._beat.isActive()
     source.feed(_revs(7700))
-    assert win._beat.isActive()
-
     drawn = win.content_revision
-    win._beat.timeout.emit()
+    next_picture(source, clock)
     assert win.content_revision == drawn, "nothing to repaint within one half of the beat"
-    win._clock.now += 0.13
-    win._beat.timeout.emit()
+    next_picture(source, clock, 0.12)
     assert win.content_revision == drawn + 1
-    assert win._shown_state == (False, ("7700", 15, False)), "between two snapshots"
+    assert win._shown_state == (False, ("7700", 15, False))
+    # LFS tells the revs a hundred times a second. The figure waits: nobody
+    # can read one that changes so often.
+    for rpm, lit in ((6000, 7), (6600, 10), (8100, 16)):
+        source._car = {"view_rpm": rpm}
+        next_picture(source, clock)
+        assert win._shown_state[1][:2] == ("7700", lit)
 
-    win.hide()
-    assert not win._beat.isActive()
+
+def test_only_a_window_on_screen_asks_for_pictures_and_only_with_revs(source, win):
     source.feed(_revs(7700))
-    assert not win._beat.isActive(), "a hidden window does not follow the source"
+    assert not source._beat.is_running, "a hidden window does not follow the source"
     show(win)
     source.feed(_revs(7700))
-    assert win._beat.isActive()
-    source.feed(_revs(5300))
-    assert not win._beat.isActive()
+    assert source._beat.is_running
+    win.hide()
+    assert not source._beat.is_running
+    show(win)
+    source.feed(_revs(900))
+    assert source._beat.is_running
+    source.feed(_revs(None))
+    assert not source._beat.is_running
 
 
-def test_in_vr_the_lamps_flash_without_a_window_on_the_desktop(source, win):
+def test_in_vr_the_lamps_flash_without_a_window_on_the_desktop(source, clock, win):
     source.feed(_revs(7700))
     lit = win.render_to_image()
-    win._clock.now += 0.13
+    clock.now += 0.13
     dark = win.render_to_image()
-    win._clock.now += 0.13
+    clock.now += 0.13
     assert win.render_to_image() == lit != dark
-    assert not win._beat.isActive()
+    assert not source._beat.is_running
 
 
 @pytest.mark.parametrize("rpm", [None, float("nan"), float("inf"), True, "?"])
@@ -185,7 +198,7 @@ def test_the_lamps_go_out_when_the_capture_stops(source, win, clock):
     show(win)
     source.feed(_revs(7700))
     go_stale(source, clock)
-    assert win.is_stale and not win._beat.isActive()
+    assert win.is_stale and not source._beat.is_running
     assert win._build_view() == (NO_VALUE, 0, False)
 
 
@@ -193,9 +206,9 @@ def test_a_new_red_line_moves_the_lamps_and_the_flash(source, win):
     show(win)
     source.feed(_revs(7000))
     assert win._build_view() == ("7000", 12, False)
-    win.set_rpm_redline(7300)
-    assert win._build_view() == ("7000", 15, True) and win._beat.isActive()
-    win.set_rpm_redline(7000)
+    win.set_rev_limit(7300)
+    assert win._build_view() == ("7000", 15, True)
+    win.set_rev_limit(7000)
     assert win._build_view() == ("7000", 16, True)
-    win.set_rpm_redline(20_000)
-    assert win._build_view() == ("7000", 0, False) and not win._beat.isActive()
+    win.set_rev_limit(20_000)
+    assert win._build_view() == ("7000", 0, False)

@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...app.observer_car import exported_fuel, local_driver
+from ...app.observer_gauges import dash_config
 from ...app.observer_pit_access import LOCAL_OPERATOR, PitTarget
 from ...app.observer_pits import pit_strings
 from ...app.observer_server import DEFAULT_PORT, ObserverServer, lan_addresses
@@ -299,6 +300,12 @@ def page_strings() -> dict[str, str]:
         "map_photo": tr("Show the Studio circuit image"),
         "map_photo_hide": tr("Hide the Studio circuit image"),
         "map_photo_retry": tr("Circuit image unavailable. Click to retry."),
+        "map_line": tr("Theoretical line"),
+        "map_line_hint": tr(
+            "Draw a geometric estimate of the line through the circuit. It does not account for the car or the driver. Zoom the map to see where it runs on the road."
+        ),
+        "line_none": tr("Track reference unavailable"),
+        "line_no_place": tr("Track position unavailable"),
         "map_zoom_in": tr("Zoom in"),
         "map_zoom_out": tr("Zoom out"),
         "map_zoom_reset": tr("Reset zoom"),
@@ -395,22 +402,36 @@ def page_strings() -> dict[str, str]:
         "me_clutch": tr("Clutch"),
         "me_steer": tr("Steering"),
         "me_steer_hint": tr(
-            "Steering demand at the road wheels, in degrees. Arrows show the turn direction."
+            "Angle of the front wheels in degrees, with an arrow to the side they turn to. "
+            "The drawing turns four times as far, so that you see small corrections."
         ),
-        "me_speed_delta": tr("{change} vs ref."),
+        "me_revs": tr("Rev counter"),
+        "me_limiter": tr("Pit limiter"),
+        "me_gaps": tr("Gaps to rivals"),
+        "me_delta_time": tr("Δ time"),
+        "me_delta_speed": tr("Δ speed"),
+        "me_best_hint": tr("Against the driver's best lap, at this point of the track"),
+        "me_change": tr("Change per lap"),
+        "me_per_lap": tr("{change}/lap"),
         "me_previous_best": tr("Previous best"),
         "me_sector_times": tr("Sectors (s)"),
         "me_performance": tr("Performance"),
         "me_pace": tr("3-lap avg."),
+        "pace": tr("Pace"),
+        "pace_trend": tr("Trend"),
+        "pace_none": tr("No whole laps yet"),
         "me_car": tr("Car"),
         "warn_engine": tr("Engine damage"),
         "warn_engine_severe": tr("Severe engine damage"),
         "warn_oil_warn": tr("Oil pressure warning"),
         "warn_battery": tr("Battery warning"),
         "warn_fuel_warn": tr("Low fuel"),
-        "me_tyre_units": tr("Air °C · Δ at line"),
         "me_air": tr("Air now °C"),
-        "me_heat": tr("Δ at line °C"),
+        "me_air_mean": tr("Air °C · Ø {n}-lap avg."),
+        "me_front": tr("Front {change}"),
+        "me_rear": tr("Rear {change}"),
+        "me_left": tr("Left {change}"),
+        "me_right": tr("Right {change}"),
         "me_grip": tr("Grip"),
         "me_no_grip": tr("Unloaded tyre or no reading"),
         "me_lock": tr("Lock-up"),
@@ -512,6 +533,7 @@ class ObserverTab(QWidget):
         self._tank: tuple[str, float] | None = None
         self._radar_config = (30.0, 2.0, 5.0, 12.0)
         self._radar: tuple[tuple[object, ...], RadarModel] | None = None
+        self._dash = dash_config()
         self._direct_last = 0.0
         self._poll = QTimer(self)
         self._poll.setInterval(100)
@@ -1857,6 +1879,12 @@ class ObserverTab(QWidget):
         """Follow the overlay controls without polling application settings."""
         self._radar_config = scale, red, yellow, white
 
+    def set_dash_config(
+        self, delta_ms: int, rev_limit_rpm: int, pit_limit_kmh: float, speed_kmh: int
+    ) -> None:
+        """The engineer reads the instruments as the driver has set those of the overlay."""
+        self._dash = dash_config(delta_ms, rev_limit_rpm, pit_limit_kmh, speed_kmh)
+
     def _engineer_radar(self, snap: dict[str, Any], state: dict[str, Any]) -> None:
         me = state["me"]
         if (
@@ -1879,15 +1907,17 @@ class ObserverTab(QWidget):
         if self._radar is None or self._radar[0] != context:
             self._radar = context, RadarModel()
         scale, red, yellow, white = self._radar_config
-        reach, view = self._radar[1].update(snap, scale, dial_px=220)
-        cars, _, _, ahead, behind, sides = view
+        # The page colours each car as its map does, from its row.
+        rows = {row["plid"]: i for i, row in enumerate(state["rows"])}
+        self._radar[1].read(snap, rows)
+        reach, (cars, ahead, behind, lamps) = self._radar[1].view(scale, red)
         me["radar"] = {
             "range_m": reach,
             "bands_m": [red, yellow, white],
             "cars": [list(car) for car in cars],
-            "sides": [list(side) for side in sides],
-            "ahead_m": ahead,
-            "behind_m": behind,
+            "lamps": list(lamps),
+            "ahead": ahead and list(ahead),
+            "behind": behind and list(behind),
         }
 
     def _publish(self, snap: dict[str, Any]) -> None:
@@ -1972,6 +2002,12 @@ class ObserverTab(QWidget):
                     self._gaps.update(snap),
                     self._tyres.update(snap),
                 )
+                share = self._source.line_share
+                share.update(snap)
+                if state["me"]:
+                    state["me"]["dash"] = self._dash
+                    lap, last = share.shares()
+                    state["me"]["line"] = {"lap": lap, "last": last}
                 self._engineer_radar(snap, state)
                 self._publish_pits(snap, state)
             if self._direct and self._connected:
@@ -2029,7 +2065,7 @@ class ObserverTab(QWidget):
             track = snap.get("track")
             if track != self._track:
                 self._track = str(track) if track else None
-                self._server.set_track(track_outline(self._track))
+                self._server.set_track(track_outline(self._track, line=True))
         except Exception:
             LOG.exception("could not update spectator timing")
             return

@@ -22,6 +22,8 @@ Three averages come out of them (:func:`compute_lap_averages`):
 * ``clean`` — arithmetic mean of the clean laps.
 * ``stint`` — arithmetic mean of the stint laps.
 
+And where the pace is going, by the last clean laps (:func:`lap_trend`).
+
 Laps are identified by their number, starting at 1, which is also their
 place in the list of lap times: a lap without a usable time keeps its
 number (it is skipped, the others are not renumbered), so that pit-stop
@@ -36,6 +38,13 @@ import math
 from collections.abc import Iterable, Sequence
 
 CLEAN_THRESHOLD = 1.03
+#: Whole laps of each car that are kept to show how its pace goes.
+PACE_LAPS = 10
+#: The trend is that of the last laps of a stint, and needs this many clean
+#: ones. Lap times vary by themselves from one to the next: with fewer laps,
+#: that would be most of what it says.
+TREND_LAPS = 5
+TREND_LEAST = 4
 
 
 def _usable(value: object) -> float | None:
@@ -98,6 +107,30 @@ def mean_lap_time(lap_times: Sequence[float | None], numbers: Iterable[int]) -> 
     return sum(picked) / len(picked) if picked else None
 
 
+def lap_trend(laps: Sequence[tuple[int, float]]) -> float | None:
+    """What a lap takes over the one before, by the last laps of a stint.
+
+    ``laps`` are (number, time) in order. A number that is missing, as after
+    a visit to the pits, starts another stint. The trend is the slope of the
+    line that fits the last :data:`TREND_LAPS` best, without those that are
+    not clean, in the unit of the times. ``None`` until there are
+    :data:`TREND_LEAST` of them.
+    """
+    stint: list[tuple[int, float]] = []
+    for number, time in laps:
+        if stint and number != stint[-1][0] + 1:
+            stint.clear()
+        stint.append((number, time))
+    last = stint[-TREND_LAPS:]
+    clean = [last[n - 1] for n in clean_lap_numbers([time for _number, time in last])]
+    if len(clean) < TREND_LEAST:
+        return None
+    middle = sum(number for number, _time in clean) / len(clean)
+    level = sum(time for _number, time in clean) / len(clean)
+    spread = sum((number - middle) ** 2 for number, _time in clean)
+    return sum((number - middle) * (time - level) for number, time in clean) / spread
+
+
 def compute_lap_averages(
     lap_times_ms: Iterable[int],
     pit_in_laps: Iterable[int] = (),
@@ -122,8 +155,12 @@ def compute_lap_averages(
 
 __all__ = [
     "CLEAN_THRESHOLD",
+    "PACE_LAPS",
+    "TREND_LAPS",
+    "TREND_LEAST",
     "clean_lap_numbers",
     "compute_lap_averages",
+    "lap_trend",
     "mean_lap_time",
     "stint_lap_numbers",
 ]

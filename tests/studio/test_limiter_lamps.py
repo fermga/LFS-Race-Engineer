@@ -20,7 +20,13 @@ from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.theme import LAMP_ORANGE
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
 from lfs_telemetry.studio.widgets.live_modules import PitLimiterWindow
-from tests.studio._live_fixtures import ManualClock, dispose, real_snapshot, show
+from tests.studio._live_fixtures import (
+    ManualClock,
+    dispose,
+    next_picture,
+    real_snapshot,
+    show,
+)
 
 
 @pytest.fixture(scope="module")
@@ -29,14 +35,18 @@ def qapp():
 
 
 @pytest.fixture()
-def source(qapp):
-    return LiveDataSource()
+def clock():
+    return ManualClock()
+
+
+@pytest.fixture()
+def source(qapp, clock):
+    return LiveDataSource(clock=clock)
 
 
 @pytest.fixture()
 def win(source):
     window = PitLimiterWindow(source)
-    window._clock = ManualClock()
     yield window
     dispose(window)
 
@@ -76,29 +86,34 @@ def _is_lit(lamp: np.ndarray) -> bool:
     ],
 )
 def test_the_lamp_says_that_the_limiter_is_on_and_flashes_above_the_limit(
-    source, win, scale, on, in_pits, kmh, beat
+    source, clock, win, scale, on, in_pits, kmh, beat
 ):
     win.resize(round(240 * scale), round(96 * scale))
     source.feed(_snap(on=on, in_pits=in_pits, kmh=kmh))
     first, texts = _split(win)
-    win._clock.now += 0.13
+    clock.now += 0.13
     second, same_texts = _split(win)
     assert "".join("#" if _is_lit(lamp) else "." for lamp in (first, second)) == beat
     assert np.array_equal(texts, same_texts), "only the lamp flashes"
     assert win._build_view()[0] == on
 
 
-def test_the_lamp_stops_flashing_once_down_to_the_limit(source, win):
+def test_the_lamp_stops_flashing_once_down_to_the_limit(source, clock, win):
+    def lamp(**snap) -> tuple[bool, bool]:
+        if snap:
+            source.feed(_snap(on=True, in_pits=True, **snap))
+        else:
+            next_picture(source, clock, 0.13)
+        return win._shown_state[1][:2]
+
     show(win)
-    source.feed(_snap(on=True, in_pits=True, kmh=96.0))
-    assert win._beat.isActive()
-    win._clock.now += 0.13
-    win._beat.timeout.emit()
-    assert win._shown_state[1][:2] == (True, False), "dark between two snapshots"
-    source.feed(_snap(on=True, in_pits=True, kmh=80.2))
-    assert win._shown_state[1][:2] == (True, True) and not win._beat.isActive()
+    assert [lamp(kmh=96.0), lamp(), lamp()] == [(True, True), (True, False), (True, True)]
+    # Dark between two snapshots, it is lit with the first one at the limit.
+    assert lamp() == (True, False)
+    assert [lamp(kmh=80.2), lamp()] == [(True, True)] * 2
+    assert not source._beat.is_running, "nothing to flash"
 
     win.set_limit_kmh(60.0)  # the limit of another session
-    assert win._beat.isActive()
+    assert [lamp(kmh=80.2), lamp()] == [(True, True), (True, False)]
     win.hide()
-    assert not win._beat.isActive()
+    assert not source._beat.is_running

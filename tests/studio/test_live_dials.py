@@ -6,7 +6,7 @@ instruments of the cars. Pinned here:
 * the needle turns clockwise, waits at the end of the scale and is not
   drawn without a reading (on the zero it would be one);
 * yellow and red start where the blue and the orange shift lights come on;
-* the needle glides between two readings, ten a second, and comes to rest;
+* the needle glides between two readings, however far apart they are, and comes to rest;
 * what does not move is drawn once, and again when it has changed;
 * the fuel layers say what they are with a sign, and no words.
 """
@@ -24,6 +24,7 @@ from PySide6.QtCore import QPointF, QRectF
 from PySide6.QtGui import QFontMetricsF, QImage
 
 from lfs_telemetry.appearance import RACE_CLOCK
+from lfs_telemetry.signs import GaugeScale
 from lfs_telemetry.studio import theme
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.widgets._format import NO_VALUE
@@ -35,9 +36,16 @@ from lfs_telemetry.studio.widgets.live_modules import (
     RpmWindow,
     SpeedDialWindow,
 )
+from lfs_telemetry.studio.widgets.live_modules._glide import MOST_S
 from lfs_telemetry.studio.widgets.live_modules._symbols import sign_back, sign_path
-from lfs_telemetry.studio.widgets.live_modules.dials import GLIDE_S
-from tests.studio._live_fixtures import ManualClock, dispose, go_stale, real_snapshot, show
+from tests.studio._live_fixtures import (
+    ManualClock,
+    dispose,
+    go_stale,
+    next_picture,
+    real_snapshot,
+    show,
+)
 
 #: Pixels under the needle, fifty from the hub, when it points to the start of
 #: the scale, to its middle and to its end.
@@ -141,28 +149,34 @@ def test_no_reading_hides_a_number(source, make):
     assert ink[0] > 20 and ink[1] == ink[0]
 
 
-@pytest.mark.parametrize("redline", [2000, 8000, 8500, 10_600, 20_000])
-def test_yellow_and_red_start_where_the_blue_and_orange_lamps_come_on(source, make, redline):
+@pytest.mark.parametrize("rev_limit", [2000, 8000, 8500, 10_600, 20_000])
+def test_yellow_and_red_start_where_the_blue_and_orange_lamps_come_on(source, make, rev_limit):
     dial, lights = make(RpmDialWindow), make(RpmWindow)
-    dial.set_rpm_redline(redline)
-    lights.set_rpm_redline(redline)
+    dial.set_rev_limit(rev_limit)
+    lights.set_rev_limit(rev_limit)
     for share, stage in ((0.5, 0), (0.839, 0), (0.841, 1), (0.949, 1), (0.951, 2), (1.1, 2)):
-        source.feed(real_snapshot(view_rpm=redline * share))
+        source.feed(real_snapshot(view_rpm=rev_limit * share))
         for win in (dial, lights):
             win.render_to_image()
         _text, _place, warning = dial._build_view()
         figure, lit, end = lights._build_view()
         assert (warning, figure) == (stage, dial._build_view()[0])
         assert (lit > 10, end) == (stage >= 1, stage == 2)
-    colours = (theme.OVERLAY_TEXT, theme.OVERLAY_CAUTION, theme.OVERLAY_BAD)
-    caution, red = dial._zones()
-    assert caution[:2] == pytest.approx((redline * 0.84 / 1000, redline * 0.95 / 1000))
-    assert red[:2] == pytest.approx((redline * 0.95 / 1000, dial._scale()[0]))
-    assert (caution[2], red[2]) == colours[1:]
+    scale = dial._scale()
+    caution, red = scale.zones
+    assert caution[:2] == pytest.approx((rev_limit * 0.84 / 1000, rev_limit * 0.95 / 1000))
+    assert red[:2] == pytest.approx((rev_limit * 0.95 / 1000, scale.high))
+    img = dial.render_to_image()
+    for low, high, colour in (
+        (*caution[:2], theme.OVERLAY_CAUTION),
+        (*red[:2], theme.OVERLAY_BAD),
+    ):
+        spot = dial._point(dial._share_of((low + high) / 2), 90.5)
+        assert img.pixelColor(int(spot.x()), int(spot.y())) == colour
 
 
 @pytest.mark.parametrize(
-    ("redline", "end", "step"),
+    ("rev_limit", "end", "step"),
     [
         (2000, 3, 1),
         (7500, 8, 1),
@@ -174,12 +188,13 @@ def test_yellow_and_red_start_where_the_blue_and_orange_lamps_come_on(source, ma
         (20_000, 22, 2),
     ],
 )
-def test_the_rev_counter_goes_past_the_red_line(make, redline, end, step):
+def test_the_rev_counter_goes_past_the_limit(make, rev_limit, end, step):
     win = make(RpmDialWindow)
-    win.set_rpm_redline(redline)
-    assert win._scale()[:2] == (end, step)
+    win.set_rev_limit(rev_limit)
+    scale = win._scale()
+    assert (scale.low, scale.high, scale.step) == (0, end, step)
     assert end % step == 0, "the last number is at the end of the scale"
-    assert end >= redline / 1000 + 0.5, "with room for the needle past the red line"
+    assert end >= rev_limit / 1000 + 0.5, "with room for the needle past the limit"
 
 
 @pytest.mark.parametrize(
@@ -187,9 +202,8 @@ def test_the_rev_counter_goes_past_the_red_line(make, redline, end, step):
 )
 def test_the_speedometer_has_a_tick_every_ten(make, full_scale, step):
     win = make(SpeedDialWindow, full_scale_kmh=full_scale)
-    end, numbers, parts = win._scale()
-    assert (end, numbers, numbers / parts) == (full_scale, step, 10)
-    assert end % numbers == 0
+    assert win._scale() == GaugeScale(0, full_scale, step, step // 10)
+    assert full_scale % step == 0
 
 
 # ---------------------------------------------------------------------------
@@ -199,44 +213,51 @@ def test_the_speedometer_has_a_tick_every_ten(make, full_scale, step):
 
 @pytest.fixture()
 def gliding(source, clock, make):
-    """A speedometer on screen at 60 km/h, and the time that moves its needle."""
+    """A speedometer on screen at 60 km/h, and the pictures that move its needle."""
     win = make(SpeedDialWindow)
-    win._clock = clock
     show(win)
     source.feed(_speed(60.0))
 
     def wait(seconds: float) -> float:
-        clock.now += seconds
-        win._move_needle()
-        return win._needle
+        next_picture(source, clock, seconds)
+        return _place(win)
 
     return win, wait
 
 
+def _place(win) -> float:
+    """Where on its scale the needle is, in the picture on screen."""
+    return win._shown_state[1][1]
+
+
 def test_the_needle_glides_to_each_reading(source, gliding):
     win, wait = gliding
-    assert win._needle == pytest.approx(0.2, abs=0.005), "the first reading is not travelled to"
-    assert not win._glide.isActive()
+    assert _place(win) == pytest.approx(0.2, abs=0.005), "the first reading is not travelled to"
 
     source.feed(_speed(120.0))
-    assert win._glide.isActive() and win._needle == pytest.approx(0.2, abs=0.005)
+    assert _place(win) == pytest.approx(0.2, abs=0.005)
+    assert win._build_view()[0] == "120", "the figure does not wait for it"
     revision = win.content_revision
-    assert wait(GLIDE_S / 2) == pytest.approx(0.3, abs=0.005)
+    assert wait(MOST_S / 2) == pytest.approx(0.3, abs=0.005)
     assert win.content_revision > revision, "the copy in VR follows it"
 
-    # Another reading on the way: it turns from where it is.
+    # Another reading on the way, half as long after: it turns from where it
+    # is, and takes a little more than the readings are apart.
     source.feed(_speed(180.0))
-    assert win._needle == pytest.approx(0.3, abs=0.005)
-    assert wait(GLIDE_S / 2) == pytest.approx(0.45, abs=0.005)
+    assert _place(win) == pytest.approx(0.3, abs=0.005)
+    assert wait(0.6 * MOST_S / 2) == pytest.approx(0.45, abs=0.005)
     source.feed(_speed(180.0))  # the same reading does not start it again
-    assert wait(GLIDE_S / 2) == pytest.approx(0.6, abs=0.005)
-    assert not win._glide.isActive()
+    assert wait(0.6 * MOST_S / 2) == pytest.approx(0.6, abs=0.005)
+    revision = win.content_revision
+    assert wait(MOST_S) == pytest.approx(0.6, abs=0.005)
+    assert win.content_revision == revision, "at rest there is no new picture"
 
 
 def test_at_rest_a_dial_is_not_painted_again(qapp, source, gliding):
     win, wait = gliding
     source.feed(_speed(120.15))
-    wait(GLIDE_S)
+    for _ in range(2):
+        wait(MOST_S)
     qapp.processEvents()
     paints, revision = win.paint_count, win.content_revision
     for _ in range(5):
@@ -249,22 +270,23 @@ def test_at_rest_a_dial_is_not_painted_again(qapp, source, gliding):
 def test_the_needle_stops_when_nobody_can_follow_it(source, clock, gliding, leave):
     win, _wait = gliding
     source.feed(_speed(120.0))
-    assert win._glide.isActive()
+    assert source._beat.is_running
     if leave == "hide":
         win.hide()
+        clock.now += 2.0
     else:
         go_stale(source, clock)
-    assert not win._glide.isActive() and win._needle is None
+    assert not source._beat.is_running
     win.show()
     source.feed(_speed(240.0))
-    assert win._needle == pytest.approx(0.8, abs=0.005) and not win._glide.isActive()
+    assert _place(win) == pytest.approx(0.8, abs=0.005), "nobody saw it leave the last one"
 
 
 def test_a_new_scale_takes_the_needle_straight_to_its_place(source, gliding):
     win, _wait = gliding
     source.feed(_speed(90.0))
     win.set_full_scale_kmh(180)
-    assert _is_needle(_on_screen(win), TOP) and not win._glide.isActive()
+    assert _is_needle(_on_screen(win), TOP)
 
 
 def test_a_picture_of_a_hidden_dial_shows_its_reading(source, make):
@@ -272,7 +294,7 @@ def test_a_picture_of_a_hidden_dial_shows_its_reading(source, make):
     for kmh, tip in ((0.0, LOWER_LEFT), (150.0, TOP)):
         source.feed(_speed(kmh))
         assert _is_needle(win.render_to_image(), tip)
-        assert not win._glide.isActive()
+        assert not source._beat.is_running
 
 
 # ---------------------------------------------------------------------------
@@ -310,9 +332,9 @@ def test_the_face_is_drawn_once_for_the_screen_and_once_for_vr(source, make, mon
 def test_moving_the_red_line_moves_the_arcs(source, make):
     win = make(RpmDialWindow)
     source.feed(real_snapshot(view_rpm=3000.0))
-    before, scale = win.render_to_image(), win._scale()
-    win.set_rpm_redline(8400)
-    assert win._scale() == scale, "the numbers stay: only the arcs tell the two apart"
+    before, numbers = win.render_to_image(), win._scale()[:4]
+    win.set_rev_limit(8400)
+    assert win._scale()[:4] == numbers, "the numbers stay: only the arcs tell the two apart"
     assert win.render_to_image() != before
 
 

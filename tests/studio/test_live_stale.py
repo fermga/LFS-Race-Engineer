@@ -387,7 +387,8 @@ def test_modules_show_dashes_once_the_data_are_stale(qapp, clock):
         "radar": show(lm.RadarWindow(source)),
         "gmeter": show(lm.GMeterWindow(source)),
         "grip": show(lm.TyreRiskWindow(source)),
-        "delta": show(lm.DeltaBarWindow(source)),
+        "delta": show(lm.DeltaLightsWindow(source)),
+        "delta_dial": show(lm.DeltaDialWindow(source)),
     }
     try:
         source.feed(real_snapshot())
@@ -395,6 +396,7 @@ def test_modules_show_dashes_once_the_data_are_stale(qapp, clock):
         assert windows["gear"]._build_view() == "1"
         assert windows["session"]._build_view().position == "P11/11"
         assert windows["delta"]._build_view()[0] == "+2.749"
+        assert windows["delta_dial"]._build_view()[0] == "+2.749"
 
         go_stale(source, clock)
 
@@ -406,11 +408,11 @@ def test_modules_show_dashes_once_the_data_are_stale(qapp, clock):
         assert windows["gap"]._build_view() == (tr("AHEAD"), fmt.NO_VALUE, "", False)
         assert windows["session"]._build_view() == build_session_view({})
         assert windows["session"]._build_view().rows == ()
-        nobody = ((0, 0.0), (0, 0.0))
-        assert windows["radar"]._build_view() == ((), False, False, None, None, nobody)
+        assert windows["radar"]._build_view() == ((), None, None, (False, False))
         assert windows["gmeter"]._build_view() is None
         assert windows["grip"]._build_view() == ()
-        assert windows["delta"]._build_view() == (fmt.NO_VALUE, None, 0.0, False)
+        assert windows["delta"]._build_view() == (fmt.NO_VALUE, None, 0.0)
+        assert windows["delta_dial"]._build_view() == (fmt.NO_VALUE, None, 0)
     finally:
         dispose(*windows.values())
 

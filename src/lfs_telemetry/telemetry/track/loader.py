@@ -18,8 +18,9 @@ place the file is opened:
   yaw-misalignment and per-segment columns to the enriched DataFrame.
 * :func:`load_node_distances` builds the table "raw node -> distance from
   the finish line" for the live standings and traffic gaps.
-* Studio derives its theoretical line from the road corridor and curvature
-  (:mod:`lfs_telemetry.studio.widgets.racing_line_loader`).
+* The maps draw the road between its drive edges
+  (:meth:`TrackGeometry.drive_edges`) and the theoretical line inside them
+  (:meth:`TrackGeometry.theoretical_line`), never the stored one.
 
 :func:`build_racing_table` is the only writer
 (``scripts/racing_line_view.py`` calls it).
@@ -203,6 +204,22 @@ class TrackGeometry:
         right = np.column_stack((np.sin(self.heading_rad), -np.cos(self.heading_rad)))
         return self.xy[:, None, :] + limits[:, :, None] * right[:, None, :]
 
+    def theoretical_line(self) -> np.ndarray | None:
+        """The smoothest line between the drive edges, in world metres (M, 2).
+
+        See :mod:`~lfs_telemetry.telemetry.track.smooth_line`. The line of a
+        closed circuit ends where it begins. ``None`` without usable edges:
+        the line stored in some tables is the one of a particular car.
+        """
+        edges = self.drive_edges()
+        if edges is None:
+            return None
+        # scipy.linalg waits for a map that shows the line.
+        from .smooth_line import smoothest_line
+
+        line = smoothest_line(edges[:, 0], edges[:, 1], closed=self.closed)
+        return np.vstack((line, line[:1])) if self.closed else line
+
     def lookup(self, pos_x, pos_y) -> dict[str, np.ndarray]:
         """Track values at an array-like of (x, y) samples.
 
@@ -357,6 +374,29 @@ def cached_track_geometry(track: str) -> TrackGeometry | None:
             _LOG.exception("racing line %s could not be used", csv.name)
             _CACHE[key] = None
     return _CACHE[key]
+
+
+# The line of each circuit, with the geometry it was made from: some take a
+# good part of a tenth of a second.
+_LINES: dict[str, tuple[TrackGeometry, np.ndarray | None]] = {}
+
+
+def cached_theoretical_line(track: str) -> np.ndarray | None:
+    """The theoretical line of a closed circuit, worked out once.
+
+    Read-only, and it ends where it begins. ``None`` for an open area, which
+    has no line to follow, and for a track without usable edges.
+    """
+    geometry = cached_track_geometry(track)
+    if geometry is None or not geometry.closed:
+        return None
+    known = _LINES.get(geometry.track)
+    if known is None or known[0] is not geometry:
+        line = geometry.theoretical_line()
+        if line is not None:
+            line.flags.writeable = False
+        known = _LINES[geometry.track] = geometry, line
+    return known[1]
 
 
 # ---------------------------------------------------------------------------
@@ -518,6 +558,7 @@ __all__ = [
     "NodeDistanceTable",
     "TrackGeometry",
     "build_racing_table",
+    "cached_theoretical_line",
     "cached_track_geometry",
     "candidate_racing_lines_dirs",
     "find_racing_line_csv",

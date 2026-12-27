@@ -53,8 +53,8 @@ def _own_modules() -> list[str]:
 hiddenimports += _own_modules()
 
 # scipy and pandas: nothing is forced. PyInstaller follows the imports the
-# code makes (only scipy.spatial.cKDTree since OPT-05) and its own hooks add
-# the binary pieces those need. Forcing every scipy submodule used to pull
+# code makes (scipy.spatial.cKDTree and scipy.linalg.solveh_banded) and its
+# own hooks add the binary pieces those need. Forcing every scipy submodule used to pull
 # in 980 modules, 381 of them scipy's own tests.
 #
 # pyqtgraph loads UI templates by name at runtime, so its submodules are
@@ -132,14 +132,15 @@ a = Analysis(
         # Standard-library GUI toolkit. (unittest must stay: numpy.testing,
         # reached through the same namespace enumeration, imports it.)
         "tkinter",
-        # SciPy: the app uses scipy.spatial.cKDTree and nothing else
-        # (OPT-05). pandas names the subpackages below as optional back
+        # SciPy: the app uses scipy.spatial.cKDTree, scipy.linalg.solveh_banded
+        # and nothing else (OPT-05). pandas names the subpackages below as optional back
         # ends (interpolate(method=...), rolling(win_type=...), rank
         # correlations, sparse matrices on disk), which is enough for
         # PyInstaller to bundle them with everything they import; the app
         # calls none of those. scipy.spatial itself needs linalg, sparse
-        # and special, which stay. The packaged self-test builds a KD-tree
-        # and enriches a lap, so a missing piece fails the build.
+        # and special, which stay. The packaged self-test builds a KD-tree,
+        # enriches a lap and works out a theoretical line, so a missing piece
+        # fails the build.
         "scipy.cluster",
         "scipy.datasets",
         "scipy.differentiate",

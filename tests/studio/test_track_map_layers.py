@@ -292,8 +292,9 @@ def test_theoretical_line_comes_from_the_bundled_table(scene):
     deliver(bus, loader, [make_lap(track)])
     assert dock._rline_item is not None
     x, y = dock._rline_item.getData()
-    assert x.size == track.profile.s.size + 1
-    assert (x[-1], y[-1]) == pytest.approx((x[0], y[0]))
+    # On this round track the widest way is a metre from the outer edge.
+    np.testing.assert_allclose(np.hypot(x, y), RADIUS + HALF_WIDTH - 1, atol=0.1)
+    assert (x[-1], y[-1]) == (x[0], y[0])
     assert dock.layer_problem(LAYER_REFERENCE) == ""
     # A track the application has no table for: no line, and the menu says why.
     deliver(bus, loader, [make_lap(track, "other.csv", track_name="ZZ9")])

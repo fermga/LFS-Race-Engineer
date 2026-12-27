@@ -1,4 +1,4 @@
-"""The Observer shows live gaps, and samples the secondary figures."""
+"""The Observer shows live gaps and deltas, and samples the secondary figures."""
 
 from __future__ import annotations
 
@@ -100,9 +100,9 @@ def test_same_car_and_same_name_do_not_carry_personal_readings_across_stints():
     watch = TimingWatch()
     row = snap["standings"][1]
     row["entry_id"] = 101
-    before = _read(watch, snap)
+    assert _read(watch, snap)["me"]["speed_delta_kmh"] == 4
     snap["speed_delta_kmh_vs_best"] = -10
-    assert _read(watch, snap, 0.1)["me"]["speed_delta_kmh"] == before["me"]["speed_delta_kmh"]
+    assert _read(watch, snap, 0.1)["me"]["speed_delta_kmh"] == 0.5  # still settling
     row["handover"] = {"count": 2, "lap": 4, "previous": row["name"]}
     after = _read(watch, snap, 0.2)
     assert after["me"]["speed_delta_kmh"] == -10
@@ -151,25 +151,55 @@ def test_only_secondary_figures_wait_for_a_split():
     me = state["me"]
     assert (me["lap_ms"], me["speed_kmh"], me["gear"]) == (21600, 154, "4")
     assert state["rows"][1]["yellow"] and state["rows"][1]["x"] == 10
-    for key in (
-        "fuel_pct",
-        "fuel_laps",
-        "fuel_burn_pct_per_lap",
-        "fuel_margin_laps",
-        "speed_delta_kmh",
-        "delta_ms",
-    ):
+    for key in ("fuel_pct", "fuel_laps", "fuel_burn_pct_per_lap", "fuel_margin_laps"):
         assert me[key] == initial["me"][key]
+    # The comparison with the best lap is live. No line has been crossed yet.
+    assert (me["delta_ms"], me["delta_s"], me["speed_delta_kmh"]) == (110, 0.1, 4.5)
+    assert "split_delta_ms" not in me and "timing_sector" not in me
     assert me["ahead"] == {**initial["me"]["ahead"], "gap_s": 0.4}  # the trend waits
     assert state["rows"][1]["gap_s"] == state["rows"][1]["int_s"] == 0.4
     row.update(current_sectors_ms=[23400], best_lap_sectors_ms=[23000, 24000, 24000])
     split = _read(watch, snap, 0.2, -0.5)
     assert split["me"]["ahead"]["trend_s"] == -0.5
     assert split["me"]["ahead"]["gap_s"] == 0.4
-    assert split["me"]["delta_ms"] == 400  # timed prefix takes priority
-    assert split["me"]["speed_delta_kmh"] == 6
+    # The official times say the figure of the line. The live one goes on.
+    assert (split["me"]["timing_sector"], split["me"]["split_delta_ms"]) == (1, 400)
+    assert (split["me"]["delta_ms"], split["me"]["delta_s"]) == (110, 0.1)
     assert split["me"]["fuel_pct"] == 8.4
     assert row["interval_s"] == 0.42 and initial["rows"][1]["gap_s"] == 0.6
+
+
+def test_the_time_against_the_best_lap_is_live_to_a_tenth_that_does_not_hop():
+    watch, snap = TimingWatch(), _snap("practice")
+    shown = []
+    for i, live in enumerate((-120, -140, -160, -170, -130, -190, None, -160, 40, 1234)):
+        snap["delta_vs_best_ms"] = live
+        me = _read(watch, snap, i * 0.1)["me"]
+        assert me["delta_ms"] == live, "the lamps have the reading as it is"
+        shown.append(me["delta_s"])
+    assert shown == [-0.1] * 5 + [-0.2, None, -0.2, 0.0, 1.2]
+
+
+def test_the_speed_against_the_best_lap_settles_as_on_the_overlay():
+    pytest.importorskip("PySide6")
+    from lfs_telemetry.studio.widgets.live_modules.deltas import SpeedDeltaLightsWindow
+    from lfs_telemetry.telemetry import observer_timing
+
+    assert observer_timing._SPEED_ALPHA == SpeedDeltaLightsWindow.SMOOTHING
+    watch, snap = TimingWatch(), _snap("practice")
+    shown = []
+    for i, live in enumerate((8, 0, 0, None, 3)):
+        snap["speed_delta_kmh_vs_best"] = live
+        shown.append(_read(watch, snap, i * 0.1)["me"]["speed_delta_kmh"])
+    assert shown == [8, 6, 4.5, None, 3]
+
+
+@pytest.mark.parametrize("change", [{"in_pit": True}, {"finished": True}, {"off_path": True}])
+def test_a_car_out_of_the_race_line_has_no_live_comparison(change):
+    watch, snap = TimingWatch(), _snap()
+    assert _read(watch, snap)["me"]["delta_s"] == 0.5
+    snap["standings"][1].update(change)
+    assert _read(watch, snap, 0.1)["me"].get("delta_s") is None
 
 
 def test_gaps_are_live_to_a_tenth_that_does_not_hop():
@@ -361,13 +391,14 @@ def test_finish_without_splits_uses_previous_best_and_allows_the_margin_to_settl
     own = snap["standings"][1]
     own.update(lap=5, best_lap_ms=70900, last_lap_ms=70900)
     finish = _read(watch, snap, 0.2)["me"]
-    assert finish["timing_sector"] == 0 and finish["delta_ms"] == -100
+    assert finish["timing_sector"] == 0 and finish["split_delta_ms"] == -100
+    assert finish["delta_s"] == 0.0, "the new lap has just begun"
     assert finish["fuel_pct"] == 7.6
     snap.update(fuel_margin_laps=2.4, view_fuel_pct=7.5)
     settled = _read(watch, snap, 1.4)["me"]
     assert settled["fuel_margin_laps"] == (2.4 if mode == "race" else None)
     snap.update(fuel_margin_laps=2.5, delta_vs_best_ms=1200)
-    assert _read(watch, snap, 1.7)["me"] == settled
+    assert _read(watch, snap, 1.7)["me"] == {**settled, "delta_ms": 1200, "delta_s": 1.2}
 
 
 @pytest.mark.parametrize("mode", ["practice", "qualifying"])
@@ -377,14 +408,14 @@ def test_timed_modes_sample_on_personal_splits_without_freezing_the_best_lap_ord
     snap.update(view_fuel_pct=8.2, delta_vs_best_ms=-95)
     own = snap["standings"][1]
     own.update(current_sectors_ms=[23100], gap_to_leader_ms=200)
-    assert _read(watch, snap)["me"]["delta_ms"] == -95
+    assert _read(watch, snap)["me"]["split_delta_ms"] == -95
     snap.update(view_fuel_pct=8, delta_vs_best_ms=-225)
     own.update(gap_to_leader_ms=250)
     other = _read(watch, snap)
     assert other["rows"][1]["gap_ms"] == 250
-    assert other["me"]["fuel_pct"] == 8.2 and other["me"]["delta_ms"] == -95
+    assert other["me"]["fuel_pct"] == 8.2 and other["me"]["split_delta_ms"] == -95
     own.update(current_sectors_ms=[23100, 24000])
-    assert _read(watch, snap)["me"]["delta_ms"] == -225
+    assert _read(watch, snap)["me"]["split_delta_ms"] == -225
 
 
 @pytest.mark.parametrize("line, clock, expected", [((4, 2), 257500, 1500), ((4, 1), 234500, None)])
@@ -477,8 +508,8 @@ def test_finish_waits_for_both_packets_and_keeps_the_old_pb(mode, first):
     own.update(position if first == "lap" else lap)
     finish = _read(watch, snap, 0.2)["me"]
     assert finish["timing_sector"] == 0
-    assert finish["delta_ms"] == -350
-    assert _read(watch, snap, 0.3)["me"]["delta_ms"] == -350
+    assert finish["split_delta_ms"] == -350
+    assert _read(watch, snap, 0.3)["me"]["split_delta_ms"] == -350
 
 
 def test_repeated_lap_time_without_splits_is_still_a_finish():
@@ -491,7 +522,7 @@ def test_repeated_lap_time_without_splits_is_still_a_finish():
     _read(watch, snap, 0.1)
     finish = _read(watch, snap, 0.8)["me"]
     assert finish["timing_sector"] == 0
-    assert finish["delta_ms"] == 400
+    assert finish["split_delta_ms"] == 400
 
 
 def test_missing_personal_samples_do_not_borrow_data_from_after_the_split():
@@ -503,8 +534,7 @@ def test_missing_personal_samples_do_not_borrow_data_from_after_the_split():
     _read(watch, snap, 0.1)
     snap.update(delta_vs_best_ms=50, speed_delta_kmh_vs_best=3)
     after = _read(watch, snap, 0.2)["me"]
-    assert after["timing_sector"] == 1
-    assert after["delta_ms"] is None and after["speed_delta_kmh"] is None
+    assert after["timing_sector"] == 1 and after["split_delta_ms"] is None
+    assert (after["delta_ms"], after["speed_delta_kmh"]) == (50, 3), "the live ones are back"
     own.update(current_sectors_ms=[22600, 23600])
-    next_split = _read(watch, snap, 0.3)["me"]
-    assert next_split["delta_ms"] == 50 and next_split["speed_delta_kmh"] == 3
+    assert _read(watch, snap, 0.3)["me"]["split_delta_ms"] == 50

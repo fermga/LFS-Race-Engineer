@@ -54,6 +54,18 @@ screen (the snapshot's ``ts`` is in no view, so it never counts). Each
 change of the picture also bumps :attr:`_LiveModuleWindow.content_revision`,
 which is how the VR mirror knows when a module has to be uploaded again.
 
+What moves
+----------
+Ten snapshots a second are enough for a figure, but not for a needle, a lamp
+that flashes or a road. A module that has one says when it is moving
+(:meth:`_LiveModuleWindow._moving`). While it is, all of them make a picture at
+the same moment, with each one of the screen (:mod:`.._beat`).
+:meth:`_LiveModuleWindow._build_view` then has the last that was told of the
+car (:meth:`_LiveModuleWindow._live`), and
+:meth:`_LiveModuleWindow._in_motion` takes it on to the moment of the picture.
+There is only a new picture if that moves something by half a pixel. A window
+that is not on screen shows the exact readings.
+
 Painting helpers (``_font``, ``_paint_card``, ``_draw_text``,
 ``_draw_value``, ``_paint_value_card``) keep every module visually
 consistent regardless of size.
@@ -64,6 +76,8 @@ from __future__ import annotations
 import contextlib
 import logging
 import math
+import time
+from functools import lru_cache
 from typing import Any
 
 from PySide6.QtCore import QPoint, QRectF, QSettings, Qt
@@ -93,10 +107,6 @@ from ...theme import (
     OVERLAY_INK,
     OVERLAY_INSET,
     OVERLAY_TEXT,
-    PROXIMITY_FAR,
-    PROXIMITY_RED,
-    PROXIMITY_WHITE,
-    PROXIMITY_YELLOW,
 )
 from .._format import (
     LEVEL_CRITICAL,
@@ -107,6 +117,7 @@ from .._type import FONT_FAMILY, installed_family
 from ..live_data_source import LiveDataSource
 from ._example import ExampleSource
 from ._layout import first_geometry
+from ._stamp import stamp
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -133,6 +144,9 @@ STALE_OPACITY = 0.3
 EXPORT_CARD_OPACITY = 0.9
 #: Below this opacity of the card the texts are drawn with a dark edge.
 EDGED_TEXT_BELOW = 0.75
+#: Qt keeps the pictures of its letters, but not of big ones: those are kept
+#: here, like every text with an edge.
+STAMPED_TEXT_FROM_PT = 20.0
 
 #: The type scale, in points at the default size of a module: captions
 #: (always upper case) and the marks of a scale; units and second values;
@@ -140,17 +154,29 @@ EDGED_TEXT_BELOW = 0.75
 CAPTION_PT = 9.5
 NOTE_PT = 11.0
 VALUE_PT = 30.0
-#: The value of a window that shows it over a bar.
-BAR_VALUE_PT = 23.0
 #: Distance from the edge of the card to what is drawn on it, at the
 #: default size, and the corner radius of the card.
 PAD = 10.0
 CARD_RADIUS = 10.0
 
 
+@lru_cache(maxsize=256)
+def _race_font(point_size: float, *families: str) -> QFont:
+    font = QFont([*families, FONT_FAMILY])
+    font.setWeight(QFont.Weight.Bold)  # their only weight
+    font.setPointSizeF(point_size)
+    return font
+
+
+@lru_cache(maxsize=4096)
+def text_width(font: QFont, text: str) -> float:
+    """How much room *text* takes from side to side."""
+    return QFontMetricsF(font).horizontalAdvance(text)
+
+
 def fit_width(font: QFont, text: str, width: float) -> QFont:
     """*font*, narrowed until *text* fits. The height and the baseline stay."""
-    advance = QFontMetricsF(font).horizontalAdvance(text)
+    advance = text_width(font, text)
     if not 0 < width < advance:
         return font
     fitted = QFont(font)
@@ -184,17 +210,6 @@ def level_color(level: str | None) -> QColor:
     return QColor(OVERLAY_TEXT)
 
 
-def proximity_color(distance_m: float, *, red_m: float, yellow_m: float, white_m: float) -> QColor:
-    """Detect&Monitor / helicorsa proximity ramp."""
-    if distance_m <= red_m:
-        return QColor(PROXIMITY_RED)
-    if distance_m <= yellow_m:
-        return QColor(PROXIMITY_YELLOW)
-    if distance_m <= white_m:
-        return QColor(PROXIMITY_WHITE)
-    return QColor(PROXIMITY_FAR)
-
-
 # ---------------------------------------------------------------------------
 # Base window: frameless, top-most, draggable, RESIZABLE
 # ---------------------------------------------------------------------------
@@ -222,6 +237,10 @@ class _LiveModuleWindow(QWidget):
         # and after anything but the data changed the picture.
         self._shown_state: tuple[bool, Any] | None = None
         self._revision = 0
+        # The revision on screen, and whether the window is called for each
+        # picture of it because something in it moves.
+        self._painted = -1
+        self._in_step = False
         # Is a snapshot the module cannot read being shown as "no data"
         # (logged once per run of them), and did the current one fail?
         self._unreadable = False
@@ -439,6 +458,7 @@ class _LiveModuleWindow(QWidget):
         if self.isVisible() or self.geometry().isValid():
             self._save_geometry()
         if not self._reflagging:
+            self._in_step = False
             self._source.remove_viewer(self)
         super().hideEvent(event)
 
@@ -468,8 +488,10 @@ class _LiveModuleWindow(QWidget):
         self._failed_now = False
         try:
             self._ingest(snap)
+            self._follow()
         except Exception:
             self._show_unreadable()
+            self._follow()
         self._refresh()
         if not self._failed_now:
             self._unreadable = False
@@ -497,7 +519,8 @@ class _LiveModuleWindow(QWidget):
     def _state_now(self) -> tuple[bool, Any]:
         """(no data, view) for the current snapshot; never raises."""
         try:
-            return (self._stale, self._build_view())
+            view = self._build_view()
+            return (self._stale, self._in_motion(view) if self._in_step else view)
         except Exception:
             self._show_unreadable()
             return (True, self._build_view())
@@ -512,11 +535,49 @@ class _LiveModuleWindow(QWidget):
         level, the gear, the flags), and a repaint of a translucent
         top-level window is not free.
         """
-        state = self._state_now()
-        if state != self._shown_state:
-            self._shown_state = state
-            self._revision += 1
+        if self._renew():
             self.update()
+
+    def _renew(self) -> bool:
+        """Look at what the window shows. Has it changed?"""
+        state = self._state_now()
+        if state == self._shown_state:
+            return False
+        self._shown_state = state
+        self._revision += 1
+        return True
+
+    # ----- What moves --------------------------------------------------
+
+    def _moving(self) -> bool:
+        """Hook: does the picture change between one snapshot and the next?"""
+        return False
+
+    def _in_motion(self, view: Any) -> Any:
+        """Hook: *view* with what moves in its place at ``self._source.moment``."""
+        return view
+
+    def _live(self, key: str) -> Any:
+        """*key* of the snapshot, or what has been told of the car since."""
+        told = None if self._stale else self._source.car.get(key)
+        return self._snap.get(key) if told is None else told
+
+    def _cars_age_s(self) -> float:
+        """How long ago the cars were where the snapshot has them, in the picture now made."""
+        return self._source.cars_age_s if self._in_step else 0.0
+
+    def _follow(self) -> None:
+        """Be called for each picture of the screen while something moves."""
+        follow = self.isVisible() and not (self._stale or self._example) and self._moving()
+        if follow != self._in_step:
+            self._in_step = follow
+            self._source.set_mover(self, self._next_picture if follow else None)
+
+    def _next_picture(self) -> None:
+        """Make the picture of this moment. Now: a moment later is the next one."""
+        self._renew()
+        if self._painted != self._revision:
+            self.repaint()
 
     def _invalidate(self) -> None:
         """The picture changed for a reason other than the data (a setting)."""
@@ -556,10 +617,13 @@ class _LiveModuleWindow(QWidget):
         """Draw *view* (the result of :meth:`_build_view`) over the card."""
 
     def paintEvent(self, event) -> None:
+        began = time.perf_counter()
         if self._shown_state is None:
             self._shown_state = self._state_now()
         stale, view = self._shown_state
         self.paint_count += 1
+        if not self._exporting:
+            self._painted = self._revision
         p = QPainter(self)
         try:
             p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -575,6 +639,7 @@ class _LiveModuleWindow(QWidget):
                 self._paint_no_data(p)
         finally:
             p.end()
+            self._source.note_work(time.perf_counter() - began)
 
     def _paint_no_data(self, p: QPainter) -> None:
         """The label of the "no data" state, over the dimmed content.
@@ -668,10 +733,7 @@ class _LiveModuleWindow(QWidget):
     def _font(self, base_pt: float, *, clock: bool = False) -> QFont:
         """The race letters, or those of the lap *clock*, at the current scale."""
         names = (RACE_CLOCK, RACE_DISPLAY) if clock else (RACE_DISPLAY,)
-        font = QFont([*(installed_family(name) for name in names), FONT_FAMILY])
-        font.setWeight(QFont.Weight.Bold)  # their only weight
-        font.setPointSizeF(self._scale_pt(base_pt))
-        return font
+        return QFont(_race_font(self._scale_pt(base_pt), *map(installed_family, names)))
 
     def _caption_font(self) -> QFont:
         return self._font(CAPTION_PT)
@@ -690,14 +752,35 @@ class _LiveModuleWindow(QWidget):
         What must not run over is cut by its caller (``elidedText``).
         """
         flags |= int(Qt.TextFlag.TextDontClip)
-        p.setFont(font)
-        if self._edged():
-            d = max(1.0, font.pointSizeF() / 14.0)
-            p.setPen(QPen(OVERLAY_INK))
-            for dx, dy in _EDGE_OFFSETS:
-                p.drawText(rect.translated(dx * d, dy * d), flags, text)
-        p.setPen(QPen(colour))
-        p.drawText(rect, flags, text)
+        edge = max(1.0, font.pointSizeF() / 14.0) if self._edged() else 0.0
+        if not edge and font.pointSizeF() < STAMPED_TEXT_FROM_PT:
+            p.setFont(font)
+            p.setPen(QPen(colour))
+            p.drawText(rect, flags, text)
+            return
+        font = QFont(font)  # the picture keeps it, and its owner may go on changing it
+        width, height = rect.width(), rect.height()
+        room = QRectF(0.0, 0.0, width, height)
+
+        def bounds() -> QRectF:
+            over = edge + 2.0 + font.pointSizeF() / 8.0  # letters may lean out of their place
+            return (
+                QFontMetricsF(font)
+                .boundingRect(room, flags, text)
+                .adjusted(-over, -over, over, over)
+            )
+
+        def write(p: QPainter) -> None:
+            p.setFont(font)
+            if edge:
+                p.setPen(QPen(OVERLAY_INK))
+                for dx, dy in _EDGE_OFFSETS:
+                    p.drawText(room.translated(dx * edge, dy * edge), flags, text)
+            p.setPen(QPen(colour))
+            p.drawText(room, flags, text)
+
+        key = (text, font, colour.rgba(), edge, flags, width, height)
+        stamp(p, rect.topLeft(), key, bounds, write)
 
     def _draw_value(
         self,
@@ -727,12 +810,12 @@ class _LiveModuleWindow(QWidget):
         unit_font = self._font(unit_pt)
         unit_metrics = QFontMetricsF(unit_font)
         # Size against the template so 99 and 100 keep the same digit width.
-        template_w = metrics.horizontalAdvance(template)
-        text_w = metrics.horizontalAdvance(text)
+        template_w = text_width(font, template)
+        text_w = text_width(font, text)
         sample = template if template_w >= text_w else text
         box_w = max(template_w, text_w)
-        gap = metrics.horizontalAdvance("0") * 0.22 if unit else 0.0
-        unit_w = unit_metrics.horizontalAdvance(unit) if unit else 0.0
+        gap = text_width(font, "0") * 0.22 if unit else 0.0
+        unit_w = text_width(unit_font, unit) if unit else 0.0
         # The unit's ink can extend two pixels beyond its advance. Reserve
         # that space at both edges of the centred pair, even at minimum scale.
         overhang = 2.0
@@ -773,7 +856,7 @@ class _LiveModuleWindow(QWidget):
         note_w = 0.0
         if note:
             font = self._font(NOTE_PT)
-            note_w = QFontMetricsF(font).horizontalAdvance(note) + self._px(6.0)
+            note_w = text_width(font, note) + self._px(6.0)
             self._draw_text(p, row, _RIGHT_MIDDLE, note, font, note_colour or OVERLAY_CAPTION)
         font = self._caption_font()
         room = row.adjusted(0.0, 0.0, -note_w, 0.0)
@@ -808,57 +891,6 @@ class _LiveModuleWindow(QWidget):
             base_pt=VALUE_PT + 5.0,
             unit_pt=NOTE_PT + 2.0,
         )
-
-    # ----- A value over a bar ---------------------------------------------
-
-    def _bar_rect(self) -> QRectF:
-        """The track of the bar, along the bottom of the card."""
-        pad = self._px(PAD)
-        height = self._px(16.0)
-        return QRectF(
-            pad, self.height() - self._px(10.0) - height, self.width() - 2.0 * pad, height
-        )
-
-    def _paint_bar_window(
-        self,
-        p: QPainter,
-        *,
-        caption: str,
-        value: str,
-        unit: str,
-        template: str,
-        colour: QColor,
-        low: str,
-        high: str,
-    ) -> QRectF:
-        """What every window with a bar has in common; returns the track.
-
-        The caption top left, the value in the middle over the bar, the
-        empty track, and the two ends of its scale written over them.
-        The caller fills the track.
-        """
-        bar = self._bar_rect()
-        self._draw_caption(p, caption)
-        area = QRectF(0.0, self._px(3.0), self.width(), bar.top() - self._px(5.0))
-        self._draw_value(
-            p,
-            area,
-            value,
-            unit=unit,
-            template=template,
-            colour=colour,
-            base_pt=BAR_VALUE_PT,
-            unit_pt=NOTE_PT - 1.0,
-        )
-        marks = QRectF(bar.left(), bar.top() - self._px(15.0), bar.width(), self._px(14.0))
-        font = self._font(CAPTION_PT - 1.0)
-        self._draw_text(p, marks, _LEFT_MIDDLE, low, font, OVERLAY_CAPTION)
-        self._draw_text(p, marks, _RIGHT_MIDDLE, high, font, OVERLAY_CAPTION)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(self._inset())
-        radius = self._px(3.0)
-        p.drawRoundedRect(bar, radius, radius)
-        return bar
 
     # ----- Off-screen render (for VR / capture sinks) ------------------
 

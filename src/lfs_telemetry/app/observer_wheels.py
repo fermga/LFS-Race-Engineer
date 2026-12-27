@@ -18,15 +18,14 @@ WHEELS_STYLE = r"""
   .sign-back { fill:var(--sign-back); stroke:none; }
   .sign-solid { fill:currentColor; stroke:none; }
   .sign-line { fill:none; stroke:currentColor; }
-  .wheels { container: wheels / inline-size;
-    display: flex; flex-direction: column; gap: 8px; }
-  /* Over and under the car, the readings leave it the whole width. */
-  .wheel-plan { flex: 1; display: grid; align-items: stretch; gap: 7px 5px;
-    grid-template: auto 1fr auto / 1fr 1fr; }
-  .wheel-plan svg.grip { grid-area: 2 / 1 / 3 / 3; width: 100%; height: 100%;
-    align-self: center; max-height: clamp(165px, 58cqw, 215px); stroke: none; }
-  .car-body { fill: var(--dim); fill-opacity: .16; stroke: var(--dim); stroke-width: 1.4; }
-  .car-glass { fill: #121216; fill-opacity: .67; }
+  #wheels { container: wheels / inline-size;
+    display: flex; flex-direction: column; gap: 5px; }
+  /* Each reading is beside its tyre. */
+  .wheel-plan { flex: 1; display: grid; gap: 4px;
+    grid-template: repeat(2, minmax(clamp(50px, min(21cqw, var(--dial-room, 100vh) / 2), 84px), 1fr))
+      / minmax(58px, 24%) 1fr minmax(58px, 24%); }
+  .wheel-plan svg.grip { grid-area: 1 / 2 / 3 / 3; width: 100%; height: 0; min-height: 100%;
+    align-self: center; stroke: none; }
   /* A tyre is dark rubber on every skin, and its colours are those of the overlay. */
   .tyre { --level: #80828e; color: #121216; }
   .tyre[data-level=good] { --level: #78e68c; }
@@ -51,7 +50,7 @@ WHEELS_STYLE = r"""
   @media (prefers-reduced-motion:no-preference) {
     .tyre-level { transition: transform 90ms linear; }
   }
-  #dash-warnings { grid-area: 2 / 1 / 3 / 3; z-index: 1; display: grid;
+  #dash-warnings { grid-area: 1 / 2 / 3 / 3; z-index: 1; display: grid;
     align-self: center; justify-self: center; justify-items: center; gap: 2px; }
   .dash-lamp { display: grid; place-items: center; width: clamp(23px, 11cqw, 29px);
     height: 22px; background: #382917; color: #ffc062; border: 1px solid #aa7339;
@@ -60,27 +59,21 @@ WHEELS_STYLE = r"""
   .dash-lamp:is(.engine_severe,.oil_warn,.battery) {
     background: #431e27; color: #ff9292; border-color: #b35460; }
   .dash-lamp.engine_severe { background: #b7283a; color: #fff; border-color: #ff9292; }
-  .corner { padding: 4px 6px; border-radius: 7px; background: var(--panel);
-    display: grid; align-content: center; }
-  .corner:nth-of-type(n+4) { grid-row: 3; }
-  .wheel-readings { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline;
-    column-gap: 3px; color: var(--dim); font: 600 clamp(12px,4.4cqw,15px)/1.2 var(--figures); }
-  .wheel-id { font: 650 12px var(--font); color: var(--dim); }
-  .temperature { white-space: nowrap; justify-self: center; }
-  .air { font: 700 clamp(18px,7.2cqw,24px)/1.1 var(--figures); color: var(--text);
-    white-space: nowrap; letter-spacing: -.03em; }
-  /* Reserve the same narrow slot even when empty. No animation or tile recolouring. */
-  .thermal { display: inline-block; width: 8px; margin-right: -8px; text-align: center;
-    font: 600 12px/1 var(--font); vertical-align: 1px; }
+  /* The reading of now, over the mean of the last laps and what a lap changes. */
+  .corner { padding: 3px 5px; border-radius: 7px; background: var(--panel); color: var(--dim);
+    display: grid; grid-template-columns: auto 1fr; align-items: baseline; align-content: center; gap: 0 2px; }
+  .wheel-id { font: 650 11px var(--font); }
+  .air { justify-self: end; font: 700 clamp(19px,7.6cqw,25px)/1.1 var(--figures);
+    color: var(--text); white-space: nowrap; letter-spacing: -.03em; }
+  .wheel-trend { grid-column: 1 / 3; display: grid; justify-items: end; white-space: nowrap;
+    font: 600 clamp(11.5px,4.7cqw,14px)/1.2 var(--figures); font-variant-numeric: tabular-nums; }
+  #tyre-balance { min-height: 1.3em; text-align: center; color: var(--dim);
+    font: 600 clamp(12px,4.6cqw,14px)/1.3 var(--font); }
   .wheels .up { color: #e8ad77; }
   .wheels .down { color: #8ebfe3; }
   #driver.offline .wheel-plan { opacity: .6; }
-  @container wheels (max-width: 210px) {
-    .corner { padding-inline: 4px; }
-    .wheel-id, .wheel-readings { font-size: 11px; }
-  }
-  /* The pilot lamps of the overlay: both beside the observed car, the yellow one
-     in the header for everybody. Dark, the lens keeps a trace of its colour. */
+  /* The pilot lamps of the overlay: the two flags and the pit limiter beside the observed
+     car, the yellow flag in the header for everybody. Dark, the lens keeps a trace of its colour. */
   .flag-lamps { display: flex; gap: 6px; }
   .flag-lamp { flex: none; box-sizing: border-box; width: 24px; height: 24px; border-radius: 50%;
     border: 3px solid transparent; box-shadow: 0 0 0 1px #121216;
@@ -88,10 +81,14 @@ WHEELS_STYLE = r"""
       linear-gradient(140deg, #d6dae2, #686a6e 50%, #2d2d2f) border-box; }
   .flag-lamp.blue { --lens: radial-gradient(circle at 50% 38%, #192e5a, #0b152a 72%); }
   .flag-lamp.yellow { --lens: radial-gradient(circle at 50% 38%, #625517, #2e270b 72%); }
+  .flag-lamp.limiter { --lens: radial-gradient(circle at 50% 38%, #623700, #2e1a00 72%); }
   #driver:not(.offline) .flag-lamp.blue.on { box-shadow: 0 0 0 1px #121216, 0 0 9px 3px #4078ebaa;
     --lens: radial-gradient(circle at 50% 38%, #a7c4ff, #4078eb 42%, #4078eb 58%, #315cb5 75%); }
   :is(.flag,#driver:not(.offline)) .flag-lamp.yellow.on { box-shadow: 0 0 0 1px #121216, 0 0 9px 3px #ffdc3caa;
     --lens: radial-gradient(circle at 50% 38%, #fff3bb, #ffdc3c 42%, #ffdc3c 58%, #c4a92e 75%); }
+  #driver:not(.offline) .flag-lamp.limiter.on:not(.flash), #driver:not(.offline,.unlit) .flag-lamp.limiter.on {
+    box-shadow: 0 0 0 1px #121216, 0 0 9px 3px #ff9000aa;
+    --lens: radial-gradient(circle at 50% 38%, #ffd08a, #ff9000 42%, #ff9000 58%, #c46f00 75%); }
 """
 
 WHEELS_JS = r"""
@@ -107,22 +104,22 @@ const signIcon = name =>
   `<svg class="sign" aria-hidden="true" viewBox="${SIGNS[name].box.join(" ")}">${signArt(name)}</svg>`;
 
 // Always in the same place, and dark when there is no flag.
-function flagLamp(kind, lit) {
-  const label = esc(say("me_" + kind));
+function pilotLamp(kind, lit, text) {
+  const label = esc(text);
   return `<span class="flag-lamp ${kind}${lit ? " on" : ""}" role="img" title="${label}"`
     + ` aria-label="${label}" aria-hidden="${!lit}"></span>`;
 }
-// The flags LFS shows this driver.
-function flagLamps(state, r) {
+const flagLamp = (kind, lit) => pilotLamp(kind, lit, say("me_" + kind));
+// The flags LFS shows this driver, and the pit limiter.
+function pilotLamps(state, r) {
   return '<div class="flag-lamps">' + flagLamp("blue", !!r.blue)
-    + flagLamp("yellow", state.flags?.yellow?.length > 0) + "</div>";
+    + flagLamp("yellow", state.flags?.yellow?.length > 0) + limiterLamp(state) + "</div>";
 }
 
 // The picture is fixed. Keep its tyres and the four readouts across frames
 // so a change of speed or position never rebuilds the car.
 const WHEEL_CORNERS = "FL FR RL RR".split(" ");
 const TYRE_EVENTS = "lock spin slide".split(" ");
-const THERMAL_MS = 2000;
 let wheelViews = null, tyreOwner = null;
 
 function carPicture() {
@@ -140,7 +137,6 @@ function carPicture() {
   };
   return `<svg class="grip" viewBox="${-wide / 2} ${-high / 2} ${wide} ${high}">
     <clipPath id="tyre-shape"><path d="${GRIP.shape}"/></clipPath>
-    <path class="car-body" d="${GRIP.body}"/><path class="car-glass" d="${GRIP.glass}"/>
     ${WHEEL_CORNERS.map(tyre).join("")}</svg>`;
 }
 
@@ -192,28 +188,49 @@ function drawWarnings(warnings) {
 
 function mountWheels() {
   const cell = corner => `<div class="corner" role="group" aria-label="${corner}">
-    <div class="wheel-readings"><span class="wheel-id">${corner}</span>
-      <span class="temperature" title="${esc(say("me_air"))}"><b class="air" id="air-${corner}">—</b><span
-        class="thermal" id="thermal-${corner}"></span></span>
-      <span id="heat-${corner}" title="${esc(say("me_heat"))}">—</span>
-    </div></div>`;
+    <span class="wheel-id">${corner}</span>
+    <b class="air" id="air-${corner}" title="${esc(say("me_air"))}"></b>
+    <span class="wheel-trend"><span id="mean-${corner}"></span>
+      <span id="heat-${corner}" title="${esc(say("me_change"))}"></span></span></div>`;
   $("wheels").innerHTML =
-    `<h3>${esc(say("me_car"))} <span>${esc(say("me_tyre_units"))}</span></h3>`
+    `<h3>${esc(say("me_car"))} <span id="tyre-units"></span></h3>`
     + `<div class="wheel-plan">${carPicture()}<div id="dash-warnings" aria-live="polite"></div>`
-    + WHEEL_CORNERS.map(cell).join("") + "</div>";
+    + WHEEL_CORNERS.map(cell).join("") + '</div><div id="tyre-balance"></div>';
   return WHEEL_CORNERS.map(corner => ({
-    corner, air: $("air-" + corner), arrow: $("thermal-" + corner), delta: $("heat-" + corner),
+    corner, air: $("air-" + corner), mean: $("mean-" + corner), change: $("heat-" + corner),
     tyre: $("tyre-" + corner), level: $("level-" + corner), lights: $("lights-" + corner),
-    name: $("grip-" + corner), timer: null, reading: null, atLine: null, grip: null, shown: "", lit: ""
+    name: $("grip-" + corner), grip: null, shown: "", lit: ""
   }));
 }
 
-function clearArrow(view) {
-  if (view.timer !== null) {
-    clearTimeout(view.timer);
-    view.timer = null;
-    view.arrow.textContent = "";
+// How warm the tyres run. The large figure is the reading of now, which moves a
+// degree or two along a lap. Where a tyre is going is said beside it, by the mean
+// of the last whole laps and by what it changes in one.
+const degrees = value => Number.isFinite(value) ? Math.round(value) + "°" : "—";
+function drawTemperatures(me) {
+  const laps = me.tyre_laps > 0 ? me.tyre_laps : 0, warm = {};
+  updateText($("tyre-units"), laps ? say("me_air_mean", {n: laps}) : say("me_air"));
+  for (const view of wheelViews) {
+    const {temp_c, mean_c, change_c} = me.tyres?.find(w => w.corner === view.corner) ?? {};
+    warm[view.corner] = laps ? mean_c : temp_c;
+    const change = laps && Number.isFinite(change_c) ? Number(change_c.toFixed(1)) : null;
+    updateText(view.air, degrees(temp_c));
+    updateText(view.mean, laps ? "Ø " + degrees(mean_c) : "");
+    updateText(view.change, change == null ? ""
+      : say("me_per_lap", {change: decimal(signed(change, 1, "±"))}));
+    // LFS sends whole degrees. Less than half of one says that the tyre has settled.
+    const tone = change >= 0.5 ? "up" : change <= -0.5 ? "down" : "";
+    if (view.change.className !== tone) view.change.className = tone;
   }
+  // The warmer end and the warmer side. By the means it stays still along the lap.
+  const {FL, FR, RL, RR} = warm;
+  const warmer = (difference, more, less) => {
+    const gap = Math.round(Math.abs(difference) / 2);
+    return gap ? [say("me_" + (difference > 0 ? more : less), {change: "+" + gap + "°"})] : [];
+  };
+  const uneven = [FL, FR, RL, RR].every(Number.isFinite)
+    ? [...warmer(FL + FR - RL - RR, "front", "rear"), ...warmer(FL + RL - FR - RR, "left", "right")] : [];
+  updateText($("tyre-balance"), uneven.length ? (laps ? "Ø " : "") + uneven.join(" · ") : "");
 }
 
 // A tyre is as full as the share of its contact patch that still grips.
@@ -240,7 +257,6 @@ function resetWheels() {
   drawWarnings(null);
   if (!wheelViews) return;
   for (const view of wheelViews) {
-    clearArrow(view);
     view.grip = null;
     updateTyre(view, null, null);
   }
@@ -259,27 +275,9 @@ function drawWheels(state, me, r) {
   if (!continuous) resetWheels();
   tyreOwner = state.live ? owner : null;
   drawWarnings(state.live ? me.warnings : null);
+  drawTemperatures(me);
   for (const view of wheelViews) {
     const wheel = me.tyres?.find(w => w.corner === view.corner);
-    const value = Number.isFinite(wheel?.temp_c) ? Math.round(wheel.temp_c) : null;
-    if (value !== view.reading) {
-      clearArrow(view);
-      // The number updates immediately. Only the small arrow times out.
-      view.air.textContent = value == null ? "—" : value + "°";
-      if (continuous && value != null && view.reading != null) {
-        const rise = value > view.reading;
-        view.arrow.className = "thermal " + (rise ? "up" : "down");
-        view.arrow.textContent = rise ? "↑" : "↓";
-        view.timer = setTimeout(() => clearArrow(view), THERMAL_MS);
-      }
-      view.reading = value;
-    }
-    const change = Number.isFinite(wheel?.delta_c) ? wheel.delta_c : null;
-    if (change !== view.atLine) {
-      view.delta.className = change > 0 ? "up" : change < 0 ? "down" : "";
-      view.delta.textContent = change == null ? "—" : signed(change, 0) + "°";
-      view.atLine = change;
-    }
     // The level follows the tyre within two readings, as on the overlay.
     const grip = state.live && Number.isFinite(wheel?.grip_pct) ? wheel.grip_pct : null;
     view.grip = grip == null || view.grip == null ? grip : (view.grip + grip) / 2;
@@ -292,11 +290,11 @@ function drawWheels(state, me, r) {
     "__GRIP__",
     json.dumps(
         {
-            "picture": signs.GRIP_PICTURE,
-            "body": signs.CAR_BODY,
-            "glass": signs.CAR_GLASS + signs.CAR_REAR_GLASS,
+            # Its readings say which tyre is which, so there is no car between them
+            # and they are closer than on the overlay.
+            "picture": (156, 180),
             "tyre": signs.TYRE,
-            "axle": signs.AXLE,
+            "axle": (42, signs.AXLE[1]),
             "shape": signs.TYRE_SHAPE,
             "tread": signs.TYRE_GROOVES + signs.TYRE_CUTS,
             "levels": signs.GRIP_LEVELS,

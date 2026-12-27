@@ -17,6 +17,8 @@ quantity has one function here and both call it. What they agree on:
   there on; in metres without decimals;
 * fuel as a percentage without decimals from 10 % up and with one below;
   laps of fuel with one decimal;
+* a pedal in whole per cent of its travel; the angle of the front wheels in
+  degrees with one decimal and no sign, for an arrow says to which side;
 * engine speed in whole hundreds of rpm; acceleration in g, one decimal.
 
 The functions give the number without its unit: a view writes the unit
@@ -32,6 +34,14 @@ from __future__ import annotations
 
 import math
 from typing import SupportsFloat, TypeGuard
+
+from ...signs import (
+    FUEL_LAPS_CRITICAL,
+    FUEL_LAPS_LOW,
+    FUEL_MARGIN_LOW,
+    FUEL_PCT_CRITICAL,
+    FUEL_PCT_LOW,
+)
 
 __all__ = [
     "DELTA_DECIMALS",
@@ -58,14 +68,18 @@ __all__ = [
     "format_gap_seconds",
     "format_gear",
     "format_lap_number",
+    "format_lap_tenths",
     "format_lap_time_ms",
     "format_lap_time_s",
+    "format_pedal",
     "format_position",
     "format_rpm",
     "format_signed_delta_s",
     "format_signed_finite",
     "format_speed_delta_kmh",
     "format_speed_kmh",
+    "format_steer",
+    "format_trend",
     "fuel_laps_level",
     "fuel_pct_level",
     "with_unit",
@@ -146,18 +160,6 @@ def format_signed_delta_s(s: float | None, fallback: str = EMDASH) -> str:
 # ---------------------------------------------------------------------------
 # Live values (overlay modules and race dashboard)
 # ---------------------------------------------------------------------------
-
-#: Fuel warnings, shared by the overlay and the dashboard. "Low" is the
-#: last lap on which a stop can still be planned; "critical" means the
-#: tank does not reach the end of the lap in progress.
-FUEL_LAPS_LOW = 2.0
-FUEL_LAPS_CRITICAL = 1.0
-#: In a race over a number of laps the warning goes by the laps of fuel
-#: left over at the flag: "low" below this margin, "critical" below none.
-FUEL_MARGIN_LOW = 0.5
-#: The same warnings when no consumption is known yet (percent of the tank).
-FUEL_PCT_LOW = 15.0
-FUEL_PCT_CRITICAL = 5.0
 
 LEVEL_OK = "ok"
 LEVEL_LOW = "low"
@@ -316,6 +318,18 @@ def format_gap_meters(m: object, fallback: str = NO_VALUE) -> str:
     return f"{round(v):d} m"
 
 
+def format_lap_tenths(ms: int) -> str:
+    """A lap time to the nearest tenth, to compare it with others: ``1:42.8``."""
+    minutes, tenths = divmod((ms + 50) // 100, 600)
+    return f"{minutes}:{tenths // 10:02d}.{tenths % 10}"
+
+
+def format_trend(s: object, fallback: str = EMDASH) -> str:
+    """Seconds that a lap takes over the one before, without the unit: ``+0.2``."""
+    v = _as_float(s)
+    return fallback if v is None else _signed(v, 1)
+
+
 def format_rpm(rpm: object, fallback: str = NO_VALUE) -> str:
     """Engine speed in whole hundreds of rpm: ``4100``."""
     v = _as_float(rpm)
@@ -330,6 +344,22 @@ def format_g(g: object, fallback: str = NO_VALUE) -> str:
     if v is None:
         return fallback
     return f"{v:.1f}"
+
+
+def format_pedal(travel: object, fallback: str = NO_VALUE) -> str:
+    """How far a pedal is down, from 0 to 1, in per cent without the sign: ``82``."""
+    v = _as_float(travel)
+    if v is None or not 0.0 <= v <= 1.0:
+        return fallback
+    return f"{round(v * 100.0):d}"
+
+
+def format_steer(deg: object, fallback: str = NO_VALUE) -> str:
+    """The angle of the front wheels to either side, without its degree sign: ``6.4``."""
+    v = _as_float(deg)
+    if v is None or abs(v) > 180.0:
+        return fallback
+    return f"{abs(v):.1f}"
 
 
 def format_fuel_pct(pct: object, fallback: str = NO_VALUE) -> str:

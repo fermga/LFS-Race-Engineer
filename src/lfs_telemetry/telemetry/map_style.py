@@ -22,6 +22,9 @@ MAP_STYLE: dict[str, str | float] = {
     "pictureOpacity": 0.35,
     "followPictureOpacity": 0.68,
     "pitWidth": MAP_PIT_WIDTH_M,
+    # The theoretical line, in dashes: a colour of its own would be taken for a car.
+    "line": "#ffffff",
+    "lineWidth": 1.6,
     "labelText": "#d8dde3",
     **{key: f"rgba({r},{g},{b},{alpha / 255:.3f})" for key, (r, g, b, alpha) in MAP_RGBA.items()},
 }

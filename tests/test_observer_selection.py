@@ -96,9 +96,8 @@ assert.ok(radius > size);
 assert.deepEqual(halos,[[184,124,radius]]);
 assert.deepEqual(cars.at(-1),[184,124,size,MAP_COLORS.behind]);
 const next = {...last,me:{row:1},rows:[{...b,pos:4,x:90,arrow:"ahead"},{...a,pos:5}]};
-mapSample = {state:next, time:0, motion:mapTransition(last,next)};
 drawBoard(next);
-drawMap(mapAt(POLL_MS / 2));
+drawMap(between(last,next));
 assert.deepEqual(halos,[[194,124,radius]]);
 assert.deepEqual(cars.at(-1),[194,124,size,MAP_COLORS.ahead]);
 drawMap({...next,rows:[{...b,x:null},a]});
@@ -374,13 +373,13 @@ def test_map_press_latches_the_interpolated_car_across_motion_but_rejects_reused
         _MAP_INPUT
         + r"""
 const next = {...initial,rows:[{...b,x:59},a,far],me:{row:1}};
-mapSample = {state:next,time:950,motion:mapTransition(last,next)};
+const before = last;
 last = next;
-drawMap(mapAt(1000));
+drawMap(between(before,next));
 const point = at(...xy(8));
 assert.equal(point.clientX,box.left+116);
 handlers.pointerdown(point);
-drawMap(mapAt(1050));
+drawMap(next);
 assert.equal(xy(8)[0],142);
 handlers.click(point);
 assert.equal(inspected.id,8);
@@ -829,9 +828,8 @@ assert.equal(cameraSelect.value,"8");
 assert.deepEqual(xy(8),[224,124]);
 assert.equal(last.me.row,0);
 const next = {...initial,rows:[{...b,x:37,y:54}, {...a,x:32},far],me:{row:1}};
-mapSample = {state:next, time:0, motion:mapTransition(last,next)};
 syncFollow(next);
-drawMap(mapAt(POLL_MS / 2));
+drawMap(between(last,next));
 assert.deepEqual(xy(8),[224,124]);
 assert.ok(xy(3)[0]<224 && xy(3)[1]>124);
 assert.equal(next.rows[0].x,37);
@@ -906,8 +904,8 @@ const nextB = {...other, name:"Second",handover:{previous:"Team",count:1,lap:8}}
 const nextC = {...third,handover:{previous:"Shared",count:1,lap:8}};
 const nextD = {...fourth,name:"Incoming",handover:{previous:"Fourth",count:2,lap:8}};
 const exchanged = {...last,rows:[a,nextD,nextB,nextC,next]};
-const motion = mapTransition(last,exchanged);
-assert.equal(motion.moves[0].car.name,next.name);
+const moving = between(last,exchanged).rows.find(r => r.plid === 8);
+assert.deepEqual([moving.name,moving.x],[next.name,(before.x+next.x)/2]);
 last = exchanged;
 assert.equal(resolveDriver(last),next);
 drawTracking(last);
@@ -925,7 +923,7 @@ assert.ok(marks.get(8).selected && marks.get(8).side==="A");
 // Even the same plain name, lap number and PLID cannot bind a new entry.
 const reused = {...next,entry_id:91,x:38};
 last = {...last,rows:[a,nextB,reused,nextC,nextD]};
-assert.equal(mapTransition(exchanged,last),null);
+assert.equal(between(exchanged,last).rows[2],reused);
 assert.equal(resolveDriver(last),null);
 syncFollow(last);
 drawMap(last);
@@ -1031,9 +1029,9 @@ for (const change of [{lap:5},{sectors:null},{sectors:[{ms:30000}]}]) assert.equ
 // The car behind has not crossed yet: it is timed against the lap the other has just completed.
 const s = ms => ({ms});
 const ahead = {lap:7,current_sectors:[s(13000)],sectors:[s(16000),s(18000)]};
-const behind = {lap:6,current_sectors:[s(16120)],sectors:[s(15750),s(17800)]};
-assert.deepEqual(driverDeltas(state,behind,ahead),[0.12,null]);
-assert.equal(driverDeltas(state,ahead,behind),null);
+const chaser = {lap:6,current_sectors:[s(16120)],sectors:[s(15750),s(17800)]};
+assert.deepEqual(driverDeltas(state,chaser,ahead),[0.12,null]);
+assert.equal(driverDeltas(state,ahead,chaser),null);
 const practice = {...state,session:{mode:"practice",sectors:2}};
 assert.deepEqual(driverDeltas(practice,own,{...other,lap:3}),[0.1,-0.15]);
 """
@@ -1070,7 +1068,7 @@ def test_redraw_after_signal_loss_cannot_relight_wheel_lamps_or_live_speed():
     _run_page_script(
         r"""
 const assert = require("node:assert/strict");
-last = {live:true};
+last = {live:true,session:{},rows:[]};
 lastSeen = 100;
 syncTabs = () => {};
 let events = [];

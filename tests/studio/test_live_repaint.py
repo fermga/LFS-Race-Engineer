@@ -26,7 +26,7 @@ from lfs_telemetry.studio.widgets.live_data_source import POLL_INTERVAL_MS, Live
 from lfs_telemetry.studio.widgets.live_tab import _MODULES
 from lfs_telemetry.studio.widgets.race_dashboard_dock import RaceDashboardDock
 from tests.studio import _fake_openvr
-from tests.studio._live_fixtures import ManualClock, dispose, real_snapshot, show
+from tests.studio._live_fixtures import ManualClock, dispose, next_picture, real_snapshot, show
 
 
 @pytest.fixture(scope="module")
@@ -121,7 +121,7 @@ def test_a_setting_or_a_resize_changes_the_picture(qapp, overlay):
     _source, windows = overlay
     rpm = windows["rpm"]
     before = (rpm.paint_count, rpm.content_revision)
-    rpm.set_rpm_redline(5000)
+    rpm.set_rev_limit(5000)
     qapp.processEvents()
     assert rpm.paint_count == before[0] + 1
     assert rpm.content_revision > before[1]
@@ -133,25 +133,24 @@ def test_a_setting_or_a_resize_changes_the_picture(qapp, overlay):
     assert rpm.content_revision > revision
 
 
-def test_pit_limiter_flashes_on_its_own_clock(qapp, overlay):
-    source, windows = overlay
-    win = windows["pit_limiter"]
+def test_the_lamp_of_the_limiter_flashes_with_the_clock_and_not_with_the_snapshots(qapp):
     clock = ManualClock(now=100.0)
-    win._clock = clock
-    too_fast = real_snapshot(view_pit_limiter=True, view_speed_kmh=95.0)
-    source.feed(too_fast)
-    qapp.processEvents()
-
-    paints = win.paint_count
-    for n in range(5):  # snapshots within one half of the beat...
-        source.feed(dict(too_fast, ts=1.0 + n))
+    source = LiveDataSource(clock=clock)
+    win = show(lm.PitLimiterWindow(source))
+    try:
+        source.feed(real_snapshot(view_pit_limiter=True, view_speed_kmh=95.0))
         qapp.processEvents()
-    assert win.paint_count == paints
-
-    clock.now += 0.125  # ...and the next half
-    source.feed(dict(too_fast, ts=9.0))
-    qapp.processEvents()
-    assert win.paint_count == paints + 1
+        paints = win.paint_count
+        for _picture in range(6):  # those of one half of the flash...
+            next_picture(source, clock, 0.02)
+        assert win.paint_count == paints
+        next_picture(source, clock, 0.01)  # ...and the first one of the next half
+        assert win.paint_count == paints + 1
+        # Nothing flashes under the limit: the screen is not followed for it.
+        source.feed(real_snapshot(view_pit_limiter=True, view_speed_kmh=70.0))
+        assert not source._beat.is_running
+    finally:
+        dispose(win)
 
 
 def test_session_window_chooses_its_type_without_measuring_the_texts(qapp):
@@ -261,7 +260,7 @@ def test_vr_follows_settings_resizes_and_visibility(qapp, mirrored):
         mirror._tick()
         return [handle for handle, _w, _h in openvr.overlay.uploads[sent:]]
 
-    assert new_uploads(lambda: windows["rpm"].set_rpm_redline(9000)) == [handle_of["rpm"]]
+    assert new_uploads(lambda: windows["rpm"].set_rev_limit(9000)) == [handle_of["rpm"]]
     assert new_uploads(lambda: windows["radar"].resize(260, 260)) == [handle_of["radar"]]
 
     # A module the user unticks is hidden in the headset too...

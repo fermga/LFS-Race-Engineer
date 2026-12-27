@@ -44,17 +44,33 @@ versioning; dates are UTC.
 - Empty check boxes stand out in every dark skin, number fields show their two
   arrows in all skins and drop-down lists have a clean one. The title of the
   floating lap list is readable again in dark skins.
-- The **Engineer** view of Observer now speaks the language of the overlay.
-  Its car has the four tyres that empty as they lose grip and light up with
-  the same signs, and two lamps beside the speed show the blue and yellow
-  flags. The fuel pump and the chequered flag head the fuel readings. The
-  temperatures fit on one line above and below the car, and **Clutch**,
-  **Brake** and **Throttle** are upright bars in the order of the pedals.
+- The **Engineer** view of Observer is now the dashboard of the car, with the
+  instruments of the overlay. **Driver inputs** has the speedometer, the rev
+  counter, the gear and the pedals and steering wheel of the new **Pedals and
+  steering** layer. **Car** has the four tyres that empty as they lose grip and
+  light up with the same signs. **Strategy** has the two fuel screens. Three
+  lamps show the blue and yellow flags and the pit limiter. Without a signal
+  the instruments stay in place, empty.
+- **Engineer** also has the two delta dials of the overlay, **Δ time** and
+  **Δ speed**, against the driver's best lap. The time is live, to a tenth of a
+  second, and **Performance** keeps the exact difference at the last timing
+  line. In a race, the top of the panel shows the gaps to the cars in front and
+  behind and how much each one changed over the last lap.
+- The dials, the radar and the limiter lamp of **Engineer** follow the scales
+  and limits the driver sets for the overlay.
+- Tyre temperatures in **Engineer** keep the reading of now in large figures and
+  add the mean of the last whole laps, up to three. They also tell how much each
+  tyre warmed up or cooled down from one lap to the next, and which end and side
+  of the car run warmer.
 - **Engineer** also gains **Track traffic**, with the cars around the driver on
-  the road, and **Driver tracking**, with the cards of the drivers you mark as
-  A, B, C or D. They take the place of **Rivals**. The interval to the cars in
-  front and behind is in the standings of **Overview**, and **Performance**
-  still compares your sectors with theirs.
+  the road, **Theoretical line**, **Pace** and **Driver tracking**, with the
+  cards of the drivers you mark as A, B, C or D. They take the place of
+  **Rivals**. **Performance** still compares your sectors with those of the cars
+  in front and behind.
+- The maps and the instruments of Observer move at the rate of the screen,
+  usually 60 pictures a second. The map used to stop at 30, and a reading that
+  came late made the cars jump. What you see is a fraction of a second behind
+  the last reading.
 - **Overview** is now a single Observer page for everybody, with the standings,
   the drivers you track, the video, the map and **Actions**. **Race engineer**
   only adds **Engineer**. The **Driver tracking** tab and the option **Video on
@@ -79,12 +95,42 @@ versioning; dates are UTC.
   In a multiplayer replay it slows LFS down for everybody watching. The replay
   returns to normal speed once you revoke camera control or close Studio.
 - Sectors longer than a minute read the same all over the Observer page.
+- The new overlay layer **Theoretical line** shows the road under your car, with
+  the line of the Analysis map on it. The car stays still and the road comes
+  towards it and turns. When the line is not under the car, a lamp lights up on
+  the side where it is. The figures are the share of this lap and of the last
+  one that you drove on the line. The finish, the end of each sector and the pit
+  lane are marked. Its magnifier shows more or less of the road ahead.
+- The new overlay layer **Pace** draws your last ten whole laps, with the trend
+  of your times. In a race it adds the cars one place ahead and one place
+  behind.
+- **Delta bar** and **Speed delta** are now **Delta lights** and **Speed delta
+  lights**, rows of lamps that light up from the middle. They keep the place and
+  size they had. The new **Delta dial** and **Speed delta dial** show the same
+  with a needle.
+- **Radar** has a red lamp on each side in place of the yellow and red bars. It
+  lights up when a car on that side enters the red ring, measured to its
+  bodywork. The range is on the glass, and a small arrow above or below it tells
+  how far away a rival beyond the edge is. **Radar**, **Theoretical line** and
+  **G-meter** share one round instrument.
+- **Track traffic** is a strip of road with the cars on it.
+- Every car is now the same arrow in all the layers and in Observer, in the
+  colour it has on the map.
+- What moves on the overlay moves with every picture of the screen, at the speed
+  of the car and in its turn. The needles, the maps, the radar and the road used
+  to go in steps of a tenth of a second. Drawing all the layers also takes about
+  half the time it took.
+- Layers you have never moved open in new places, with the standings, gaps and
+  pace on the left, the instruments of the car along the bottom and alerts,
+  traffic and radar on the right.
 - **RPM bar** is now **Shift lights**, a row of lamps as on the wheel of a
   single-seater. Five green, five red and five blue ones light up one by one
   as the revs rise. Two orange ones at the end flash from 95 % of your
-  **Redline**, where the red of **Rev counter** starts: it is time to change
-  up. At the redline the fifteen turn blue. The layer keeps the place, size and
-  redline it had.
+  **Rev limit**, where the red of **Rev counter** starts: it is time to change
+  up. At the limit the fifteen turn blue. The layer keeps the place and size
+  it had.
+- **Redline** in the overlay settings is now **Rev limit**, which is what it
+  sets: the red starts at 95 % of it. Your saved value stays.
 - **Pit limiter** has a pilot lamp like those of **Flags**, in orange, in place
   of the coloured band. It is lit while the limiter is on and flashes until you
   are down to the limit. The texts and figures beside it are the same.
@@ -97,9 +143,13 @@ versioning; dates are UTC.
   because a whole tyre in turquoise passed for a green one.
 - Two new overlay layers show revs and speed on round dials, like the
   instruments of the cars. The needle turns clockwise and the exact figure is
-  below it. **Rev counter** follows the same **Redline** as **Shift lights**.
+  below it. **Rev counter** follows the same **Rev limit** as **Shift lights**.
   **Speedometer** goes up to 300 km/h and you can choose another
   **Full scale**.
+- The new overlay layer **Pedals and steering** has a clutch, a brake and a
+  throttle that fill up as you press them, and a steering wheel. The wheel turns
+  four times as far as the front wheels, so that you see small corrections, and
+  the figure below is their real angle. Steering needs extended OutSim.
 - **Fuel %** and **Laps of fuel** no longer carry a caption. A fuel pump says
   what they are and, in a race, a chequered flag marks the laps of fuel left
   over at the finish.
@@ -116,10 +166,15 @@ versioning; dates are UTC.
   and gold of the game's logo and the letters of the overlay, in light and
   dark modes. The Observer page follows it.
 - The overlay **Track map** can draw the theoretical line on the road. Tick
-  **Theoretical line** in the settings of the layer. It is the geometric
-  estimate of the Analysis map, in a light blue that no arrow uses, and it
-  shows where it runs inside the road once the map is zoomed in. It is off by
-  default.
+  **Theoretical line** in the settings of the layer. It is the line of the
+  Analysis map, in a light blue that no arrow uses, and it shows where it runs
+  inside the road once the map is zoomed in. It is off by default.
+- The theoretical line now takes the gentlest curves that keep the whole car on
+  the road. It used to come within a wheel of the edge, bend sharply between two
+  points of the track table and leave a step at the finish line. The three maps
+  draw the same line.
+- The map of **Engineer** in Observer can draw the theoretical line. Use the
+  button beside the picture one. The browser remembers your choice.
 - Turkish joins the languages of Studio, the overlay, Observer, the channel
   guide, the user manual and the installer. Choose **Türkçe** under
   **View → Language**. Titles in capitals keep the dot of the Turkish i, and

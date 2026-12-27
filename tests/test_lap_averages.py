@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import pytest
+
 from lfs_telemetry.telemetry.lap_averages import (
     CLEAN_THRESHOLD,
     clean_lap_numbers,
     compute_lap_averages,
+    lap_trend,
     mean_lap_time,
     stint_lap_numbers,
 )
@@ -90,3 +93,29 @@ def test_mean_lap_time_ignores_laps_without_a_time() -> None:
     assert mean_lap_time(times, [1, 2, 3]) == 92.0
     assert mean_lap_time(times, [2]) is None
     assert mean_lap_time(times, [7]) is None
+
+
+@pytest.mark.parametrize(
+    ("times", "trend"),
+    [
+        ((90.0, 90.2, 90.4, 90.6, 90.8), 0.2),
+        ((90.8, 90.6, 90.4, 90.2), -0.2),
+        # Only the last five count, whatever the stint was like before.
+        ((95.0, 94.0, 90.0, 90.0, 90.0, 90.0, 90.0), 0.0),
+        # A spoilt lap is left out, and the others keep their numbers.
+        ((90.0, 90.2, 120.0, 90.6, 90.8), 0.2),
+        ((90.0, 90.2, 120.0, 90.6, 120.0), None),
+        ((90.0, 90.2, 90.4), None),
+        ((), None),
+    ],
+)
+def test_the_trend_is_the_slope_of_the_last_clean_laps(times, trend) -> None:
+    found = lap_trend(list(enumerate(times, start=7)))
+    assert found == (None if trend is None else pytest.approx(trend))
+
+
+def test_the_trend_starts_again_after_a_stop() -> None:
+    before = [(n, 95.0 + n) for n in range(1, 9)]
+    after = [(n, 90.0 + 0.1 * n) for n in range(11, 15)]
+    assert lap_trend(before + after[:3]) is None
+    assert lap_trend(before + after) == pytest.approx(0.1)

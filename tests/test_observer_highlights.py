@@ -316,7 +316,7 @@ assert.equal(resolveDriver(restarted),null);
 assert.equal(slots.A,null);
 assert.equal(slots.B,null);
 assert.equal(matchDriverRef(restarted,camera),null);
-assert.equal(mapTransition(state,restarted),null);
+assert.ok(!continues(state,restarted) && continues(state,{...state}));
 """
     )
 
@@ -346,8 +346,9 @@ for (const mode of ["race","practice","qualifying"]) {
   assert.match(comparisonBadge(3),/>B<\/span>/);
   assert.equal(comparisonBadge(1),"");
   assert.equal($("air-FL").textContent,"97°");
-  assert.match($("driver-times").innerHTML,/A&lt;1.*192.*1:11.000/);
-  assert.match($("driver-extras").innerHTML,/14[.,]0 %/);
+  assert.match($("driver-times").innerHTML,/A&lt;1.*1:11.000/);
+  assert.equal($("figure-speed").textContent,"192");
+  assert.match($("driver-extras").innerHTML,/<b>14<\/b><small>%/);
   assert.equal(followed.id,1);
   assert.equal(inspected.id,1);
   assert.deepEqual(["a","b"].map(k => $("driver-"+k).getAttribute("aria-pressed")),["false","false"]);

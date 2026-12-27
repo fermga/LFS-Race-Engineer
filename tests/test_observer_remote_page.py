@@ -94,6 +94,7 @@ function node(id) {
     toggle(name,on){if(on) classes.add(name);else classes.delete(name)},
     remove(name){classes.delete(name)}},
     addEventListener(name,fn){this.handlers[name]=fn},setAttribute(){},getAttribute(){},focus(){},
+    getContext(){return null},
     append(child){child.parentElement=this},insertBefore(child){this.append(child)}};
 }
 let notice = null;

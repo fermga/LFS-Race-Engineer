@@ -5,7 +5,14 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from .protocol.packets import DL_BATTERY, DL_ENGINE, DL_FUELWARN, DL_OILWARN, DLF_ENGINE_SEVERE
+from .protocol.packets import (
+    DL_BATTERY,
+    DL_ENGINE,
+    DL_FUELWARN,
+    DL_OILWARN,
+    DL_PITSPEED,
+    DLF_ENGINE_SEVERE,
+)
 
 _REPAIR_ZONES = ("front", "rear", "fl", "fr", "rl", "rr", "body_minor", "body_major")
 # Display bands for relative speed, not LFS damage thresholds.
@@ -13,9 +20,19 @@ _LIGHT_BELOW_KMH = 5.0
 _STRONG_FROM_KMH = 20.0
 
 
+def _is_show_lights(bits: Any) -> bool:
+    """OutGauge's ShowLights is an unsigned 32-bit field."""
+    return isinstance(bits, int) and not isinstance(bits, bool) and 0 <= bits <= 0xFFFF_FFFF
+
+
+def pit_limiter_on(bits: Any) -> bool | None:
+    """Whether ShowLights has the pit limiter lamp on; ``None`` without a reading."""
+    return bool(bits & DL_PITSPEED) if _is_show_lights(bits) else None
+
+
 def dashboard_warnings(bits: Any) -> list[str]:
-    """Active warning lamps in OutGauge's unsigned 32-bit ShowLights field."""
-    if not isinstance(bits, int) or isinstance(bits, bool) or not 0 <= bits <= 0xFFFF_FFFF:
+    """Active warning lamps in OutGauge's ShowLights field."""
+    if not _is_show_lights(bits):
         return []
     warnings = []
     if bits & DL_ENGINE:

@@ -5,9 +5,11 @@ from __future__ import annotations
 import json
 from typing import Any
 
+import numpy as np
 import pytest
 
 from lfs_telemetry.telemetry import observer_feed as feed
+from lfs_telemetry.telemetry.lap_pace import lap_pace
 from lfs_telemetry.telemetry.map_markers import map_splits
 from lfs_telemetry.telemetry.observer_feed import (
     GapWatch,
@@ -18,6 +20,7 @@ from lfs_telemetry.telemetry.observer_feed import (
     track_outline,
 )
 from lfs_telemetry.telemetry.protocol import packets as og
+from lfs_telemetry.telemetry.track.loader import cached_track_geometry
 
 
 def car(pos: int, plid: int, name: str, **facts: Any) -> dict[str, Any]:
@@ -88,6 +91,7 @@ def test_state_of_a_race():
     assert state["session"] == {
         "mode": "race",
         "epoch": None,
+        "at_ms": 0,
         "track": "BL1",
         "laps_total": 8,
         "leader_lap": 5,
@@ -203,6 +207,8 @@ def test_the_observed_driver_and_the_cars_next_to_it():
         "speed_kmh": 173.2,
         "speed_delta_kmh": -3.2,
         "gear": "3",
+        "rpm": 6543.0,
+        "limiter": None,
         "throttle_pct": 83.5,
         "brake_pct": 0.0,
         "clutch_pct": 100.0,
@@ -212,14 +218,17 @@ def test_the_observed_driver_and_the_cars_next_to_it():
             {
                 "corner": c,
                 "temp_c": None,
+                "mean_c": None,
+                "change_c": None,
                 "grip_pct": None,
-                "delta_c": None,
                 "active": [],
             }
             for c in ("FL", "FR", "RL", "RR")
         ],
+        "tyre_laps": 0,
         # Without a node there is no knowing who is near on the track.
         "traffic": {"ahead": [], "behind": [], "note": "no_position"},
+        "pace": {"trend_s": None, "count": 0, "cars": [], "best": None, "seconds": [], "laps": []},
         "pace_3_ms": 71_240,
         "fuel_burn_pct_per_lap": 3.75,
         "lap_ms": 45_310,
@@ -228,6 +237,39 @@ def test_the_observed_driver_and_the_cars_next_to_it():
         "fuel_laps": 12.6,
         "fuel_margin_laps": 1.25,
     }
+
+
+def test_the_moment_of_the_places_is_told_with_them():
+    """The page moves the cars by it, however late an answer arrives."""
+    rows = [car(1, 4, "A", view=True)]
+    assert observer_state(snap(rows, ts=12.3456))["session"]["at_ms"] == 12_346
+    # The places are of a moment before the snapshot that brings them.
+    assert observer_state(snap(rows, ts=12.3456, cars_age_s=0.045))["session"]["at_ms"] == 12_301
+    assert observer_state({"standings": rows})["session"]["at_ms"] is None
+
+
+def test_the_pace_of_the_observed_driver_and_of_the_cars_being_raced():
+    def laps(*times):
+        return [[n, ms] for n, ms in enumerate(times, 1)]
+
+    rows = [
+        car(1, 4, "A", recent_laps=laps(60_000, 60_400)),
+        car(2, 7, "Me", view=True, recent_laps=laps(60_500, 60_300)),
+        car(3, 9, "C", recent_laps=laps(61_000, 60_900)),
+    ]
+    pace = observer_state(snap(rows))["me"]["pace"]
+    shown = [(c["row"], c["place"], c["own"], c["last_ms"]) for c in pace["cars"]]
+    assert shown == [(1, 2, True, 60_300), (0, 1, False, 60_400), (2, 3, False, 60_900)]
+    assert pace["count"] == 2
+    # The picture is the one of the overlay, as plain data.
+    view = lap_pace(rows, "race")
+    told = json.loads(json.dumps(pace, allow_nan=False))
+    assert told["cars"][0]["lines"] == json.loads(json.dumps(view.cars[0].lines))
+    assert told["seconds"] == json.loads(json.dumps(view.seconds))
+    # Outside a race nobody else is raced, and nobody without the engineer's page sees it.
+    alone = observer_state(snap(rows, session_mode="practice"))["me"]["pace"]["cars"]
+    assert [(c["row"], c["place"]) for c in alone] == [(1, None)]
+    assert "recent_laps" not in json.dumps(observer_state(snap(rows), public_only=True))
 
 
 def test_controls_are_private_and_follow_a_single_verified_local_driver():
@@ -447,7 +489,7 @@ def test_the_gear_is_said_as_the_driver_sees_it(raw, said):
     assert observer_state(snap(rows, view_gear=raw))["me"]["gear"] == said
 
 
-def test_tyre_events_and_temperatures_are_live_and_only_the_delta_comes_from_the_line():
+def test_tyre_events_are_live_beside_the_temperatures_of_now_and_of_the_last_laps():
     rows = [car(1, 1, "Me", view=True)]
     shot = snap(
         rows,
@@ -456,21 +498,45 @@ def test_tyre_events_and_temperatures_are_live_and_only_the_delta_comes_from_the
             {"corner": "FL", "temp_c": 90, "lock": True, "spin": 1, "slide": True},
             None,
         ],
-        last_lap_tyres={
-            "FL": {"temp_c": 89, "delta_c": 2, "lock": 1, "spin": 0, "slide": 2},
-            "RL": {"temp_c": 81, "delta_c": 0, "lock": -2, "spin": True, "slide": 0},
+        tyre_laps={
+            "laps": 2,
+            "mean_c": {"FL": 88.4, "RL": 81.0, "RR": float("nan")},
+            "change_c": {"FL": 1.6, "RL": -0.2},
         },
     )
+    me = observer_state(shot)["me"]
     shown = [
-        (w["corner"], w["temp_c"], w["delta_c"], w["active"])
-        for w in observer_state(shot)["me"]["tyres"]
+        (w["corner"], w["temp_c"], w["mean_c"], w["change_c"], w["active"]) for w in me["tyres"]
     ]
     assert shown == [
-        ("FL", 90, 2, ["lock", "slide"]),
-        ("FR", None, None, []),
-        ("RL", None, 0, []),
-        ("RR", 82, None, ["spin"]),
+        ("FL", 90, 88.4, 1.6, ["lock", "slide"]),
+        ("FR", None, None, None, []),
+        ("RL", None, 81.0, -0.2, []),
+        ("RR", 82, None, None, ["spin"]),
     ]
+    assert me["tyre_laps"] == 2
+
+
+@pytest.mark.parametrize("laps", [None, [], {}, {"laps": 1, "mean_c": None, "change_c": 3}])
+def test_without_a_whole_lap_the_tyres_have_only_the_reading_of_now(laps):
+    shot = snap(
+        [car(1, 1, "Me", view=True)], tyres=[{"corner": "FL", "temp_c": 41}], tyre_laps=laps
+    )
+    me = observer_state(shot)["me"]
+    front = me["tyres"][0]
+    assert (front["temp_c"], front["mean_c"], front["change_c"]) == (41, None, None)
+    assert me["tyre_laps"] == (1 if laps and laps.get("laps") else 0)
+
+
+@pytest.mark.parametrize(
+    ("lights", "on"), [(None, None), (-1, None), (True, None), (0, False), (8, True), (12, True)]
+)
+def test_the_pit_limiter_is_the_lamp_of_the_dashboard(lights, on):
+    from lfs_telemetry.telemetry.protocol.packets import DL_PITSPEED
+
+    assert DL_PITSPEED == 8
+    rows = [car(1, 1, "Me", view=True)]
+    assert observer_state(snap(rows, view_show_lights=lights))["me"]["limiter"] is on
 
 
 def test_the_grip_of_a_tyre_is_the_least_since_the_snapshot_before():
@@ -564,7 +630,16 @@ def test_live_wheel_events_are_suppressed_outside_live_running(reason):
 def test_without_a_sample_of_the_car_its_figures_are_left_out():
     # The garage, a pause: the capture publishes the standings and no value of the car.
     me = observer_state(snap([car(1, 1, "Me", view=True)]))["me"]
-    for figure in ("speed_kmh", "gear", "pace_3_ms", "fuel_burn_pct_per_lap", "lap_ms", "delta_ms"):
+    for figure in (
+        "speed_kmh",
+        "gear",
+        "rpm",
+        "limiter",
+        "pace_3_ms",
+        "fuel_burn_pct_per_lap",
+        "lap_ms",
+        "delta_ms",
+    ):
         assert me[figure] is None, figure
 
 
@@ -671,6 +746,7 @@ def test_state_of_an_empty_track():
     assert observer_state({})["session"] == {
         "mode": "practice",
         "epoch": None,
+        "at_ms": None,
         "track": None,
         "laps_total": None,
         "leader_lap": 0,
@@ -1302,7 +1378,20 @@ def test_outline_of_a_track_that_comes_with_the_application():
     x_min, y_min, x_max, y_max = outline["bounds"]
     assert all(x_min < x < x_max and y_min < y < y_max for x, y in points)
     assert 5.0 < outline["width"] < 30.0
+    assert "line" not in outline
     json.dumps(outline, allow_nan=False)
+
+
+def test_an_outline_brings_the_theoretical_line_when_asked_for():
+    line = track_outline("BL1", line=True)["line"]
+    assert line[0] == line[-1] and 300 < len(line) < 1000
+    drawn = cached_track_geometry("BL1").theoretical_line()
+    np.testing.assert_allclose(line, drawn, atol=0.006)
+    # The longest circuit stays small enough to send once to every browser.
+    assert len(json.dumps(track_outline("KY4", line=True)["line"])) < 40_000
+    # A line needs a lap: not an open area, nor the road that ends at its finish.
+    for track in ("AU1", "WE3"):
+        assert "line" not in track_outline(track, line=True), track
 
 
 @pytest.mark.parametrize("track", [None, "", "ZZ9"])

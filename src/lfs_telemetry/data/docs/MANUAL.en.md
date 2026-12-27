@@ -937,41 +937,49 @@ the controls before you go out on track.
 
 If you are spectating, tick **Director** to
 [control the LFS camera](#109-director). This separate desktop panel works
-without a capture. The steps below cover the 19 driving layers.
+without a capture. The steps below cover the 24 driving layers.
 
 1. Under **Layers**, select a name to read the description and try
    settings in the **Preview with sample data**. Selecting a name
    leaves the live window as it is.
-2. Tick the box to show a layer. **Select all** enables the 19 driving
-   layers. **Deselect all** hides the windows. Use **Restore selection** to
-   recover your previous choice, even after restarting Studio.
+2. Tick the box to show a layer. **Select all** enables the 24 driving
+   layers. **Deselect all** hides the windows. Use **Restore selection**
+   to recover your previous choice, even after restarting Studio.
 3. Press **● CAPTURE** on the top bar to receive live data. To drive
    without saving laps, first tick **Overlay only (no CSV recording)**
    in **Capture settings…**.
 
-For a simple practice layout, try **Delta bar** and **Grip**. In a race
+For a simple practice layout, try **Delta lights** and **Grip**. In a race
 you can add **Radar**, **Flags** and **Laps of fuel**. Studio remembers
 the ticked layers, their position, size and opacity.
 
-### 10.1. The 19 layers
+### 10.1. The 24 layers
 
 **Timing**
 
 | Layer | Reading |
 | --- | --- |
-| **Delta bar** | Compares your time at this point on the track with your best lap of the capture. Green on the left means you are ahead (`−0.024 s`, 24 milliseconds). Red on the right means you are behind (`+0.054 s`, 54 milliseconds). |
-| **Speed delta** | Compares your speed at the same point. Here a gain means a higher speed, in green to the right. A lower speed extends the bar to the left in red. Its scale is ±20 km/h. |
+| **Delta lights** | Compares your time at this point on the track with your best lap of the capture. From the middle, green lamps light up to the left while you are ahead (`−0.024 s`, 24 milliseconds) and red ones to the right while you are behind (`+0.054 s`, 54 milliseconds). |
+| **Delta dial** | The same reading on a half dial with a needle. The needle is upright while you are level. It leans left, into the green, as you gain and right, into the red, as you lose. |
+| **Speed delta lights** | Compares your speed at the same point. Here a gain means a higher speed, in green to the right. At a lower speed, red lamps light up to the left. The scale is ±20 km/h. |
+| **Speed delta dial** | The same speed comparison on a half dial with a needle. |
 | **Session info** | Session type, position, driver's lap, current, last and best lap times, delta, gaps and standings. In a fixed-lap race, `9/20` means the driver is on lap nine of twenty. The only alert in compact view is your [active penalty](#122-following-the-session), in orange between the two gaps. The expanded standings show each driver's active penalty and mark retirements with a grey cross. |
 | **Gap ahead**, **Gap behind** | Rival's position, distance and gap in seconds. These favour the order in the standings. If a neighbour is missing, they can fall back to physical proximity. |
+| **Pace** | Your last ten whole laps as a line. A lap is higher the faster it was, and a white dot marks the best one. In a race, the car one place ahead and the car one place behind have lines of their own, in the colours of the map. **Trend** is how much your time changes with each lap: green and negative while you get faster. |
 
-The delta bars need a complete lap between two finish line crossings
-in the capture. A standing start does not count towards this reference.
-A dash means there is no comparison yet. `+0.000` means a tie to the
-millisecond. The lap you pin for file analysis is a separate choice.
-An arrowhead at either end of
-the bar indicates that the number is beyond the scale. You can be
-faster at a corner exit and still be behind on the lap if you lost more
-time under braking.
+The four delta layers need a complete lap between two finish line
+crossings in the capture. A standing start does not count towards this
+reference. A dash means there is no comparison yet. `+0.000` means a tie
+to the millisecond. The lap you pin for file analysis is a separate
+choice. Beyond the scale, all the lamps of that side are lit, the needle
+waits at the end and the figure goes on. You can be faster at a corner
+exit and still be behind on the lap if you lost more time under braking.
+
+**Pace** draws whole laps only. A **P** at its foot marks a visit to the
+pits, after which another line begins. The trend uses the last five laps
+since your last stop, without those over 3% slower than the best of them,
+and needs at least four. In practice and qualifying the layer shows just
+your own laps.
 
 Find your light blue row in the standings. In a race, compare the lap
 in progress, last lap time, gap to the leader, interval to the car in
@@ -990,14 +998,15 @@ at that moment. Until then, the gap layers show just the distance.
 | Layer | Reading |
 | --- | --- |
 | **Gear** | Forward gears in white, neutral (`N`) in light blue and reverse (`R`) in yellow. |
-| **Shift lights** | Fifteen lamps in a row, as on the wheel of a single-seater, and the figure below. They light up one by one from 60 % of the configured redline: five green, five red and five blue, the blue ones from 84 %. At 95 %, two orange lamps at the end start to flash: change up. At the redline the fifteen turn blue. |
-| **Rev counter** | Round dial with a needle, numbered in thousands of rpm, and the exact figure below it. Yellow and red start at 84 % and 95 % of the configured redline, where the blue and the orange **Shift lights** come on. |
+| **Shift lights** | Fifteen lamps in a row, as on the wheel of a single-seater, and the figure below. They light up one by one from 60 % of the configured rev limit: five green, five red and five blue, the blue ones from 84 %. At 95 %, two orange lamps at the end start to flash: change up. At the limit the fifteen turn blue. |
+| **Rev counter** | Round dial with a needle, numbered in thousands of rpm, and the exact figure below it. Yellow and red start at 84 % and 95 % of the configured rev limit, where the blue and the orange **Shift lights** come on. |
 | **Speed** | Speed in km/h. A stationary car can give a valid reading of `0`. |
 | **Speedometer** | Round dial with a needle, in km/h, and the exact figure below it. Past the end of the scale the needle waits there and the figure keeps rising. |
+| **Pedals and steering** | The clutch, the brake and the throttle, in the order they have in the car, fill up as you press them. The steering wheel turns four times as far as the front wheels, so that you see small corrections. The figure is their real angle, with an arrow to the side they turn to. Steering needs extended OutSim (`OutSim Opts 1ff`). Without it, a dash appears and the wheel fades. |
 | **Fuel %** | Fuel level beside a fuel pump, over a strip with quarter-tank marks. Yellow below 15 % and red below 5 %. |
 | **Laps of fuel** | Beside the pump, your range at your recent rate of consumption. When a finish estimate is available, the margin at the flag appears below it, beside a chequered flag, and its colour is the warning. The margin disappears in the pit lane. |
 | **Grip** | Four tyres seen from above, each in its place around the car. A tyre empties as it loses grip, and all of it lights up with a sign when it locks, spins or slides. Section 10.5 explains the colours and signs. |
-| **G-meter** | The dot combines longitudinal and lateral acceleration. Each ring marks half a g. The dot is green below 0.5 g, yellow from 0.5 g and orange from 1 g. If it reaches the rim, the number still shows the total. |
+| **G-meter** | The dot goes the way the tyres push the car: up as you speed up, down under braking and to the side you turn to. The rings are half a g apart, or a whole one on a scale beyond 3 g. The dot is green below 0.5 g, yellow from 0.5 g and orange from 1 g. If it reaches the rim, the number still shows the total. |
 
 **Race**
 
@@ -1005,9 +1014,10 @@ at that moment. Until then, the gap layers show just the distance.
 | --- | --- |
 | **Flags** | Two pilot lamps that stay in place while the box is ticked. The blue one on the left lights up for the observed driver's blue flag. The yellow one on the right lights up when LFS flags a slow or stopped car. Both can be lit together. |
 | **Pit limiter** | Stays visible while its box is ticked. An orange pilot lamp is lit while the limiter is on, and flashes until you are down to the limit. On track with the limiter off, it shows only **PIT LIMITER OFF** and the configured pit speed limit. In the pit lane or with the limiter on it also shows your speed, the difference from the limit and a warning if you are too fast. |
-| **Radar** | A 360° view of nearby cars. Your light blue car points up. The nose and windows show which way each rival faces. |
-| **Track traffic** | Your light blue row stays in the middle. Up to three cars ahead appear above you and up to three behind appear below. The closest sit next to you. The left column shows metres along the track. In a race, the right column shows position. |
+| **Radar** | A 360° view of the nearby cars on a round instrument. Your green arrow stays in the middle and points up. The other cars are arrows in the colours of the [map](#108-live-map-and-colours), turned the way each one faces. The lamp on a side lights up when a car enters the red ring there. |
+| **Track traffic** | Your green arrow stays in the middle of a strip of road. Up to three cars ahead appear above you and up to three behind appear below, in the colours of the map. The closest sit next to you. The left column shows metres along the track. In a race, the right column shows position. |
 | **Track map** | Follow the whole field on a recognised circuit using InSim positions. Each arrow points where the car faces. A marker without a direction means the heading is missing. |
+| **Theoretical line** | The road turns under your car with the theoretical line on it. When the line is not under the car, a lamp lights up on the side where it is. The figures are the share of this lap and of the last one that you drove on it. See [the line under your car](#the-line-under-your-car). |
 
 When the difference is shown, it is green at least 1 km/h below the
 limit, red more than 1 km/h above it and yellow in between. Respect
@@ -1016,11 +1026,11 @@ is lost, the **Flags** lamps go out and every panel dims, including in VR.
 
 ### 10.2. Placing the windows
 
-- Standings and gaps appear on the left, car data and deltas along
-  the bottom and alerts on the right. The map opens on the right on
-  wide screens and on the left on narrower ones. When first enabled,
-  it tries the opposite side if another layer occupies its space.
-  Studio keeps the positions and sizes you have already saved.
+- Standings, gaps and pace appear on the left, the instruments of the car
+  along the bottom and alerts, traffic and radar on the right. The map
+  opens on the right on wide screens and on the left on narrower ones.
+  When first enabled, it tries the opposite side if another layer occupies
+  its space. Studio keeps the positions and sizes you have already saved.
 - Drag a window to move it. Drag its bottom right corner to resize it.
   The contents scale to fit.
 - You can place any layer before starting a capture, **Flags** included.
@@ -1036,9 +1046,9 @@ telemetry.
 
 The windows use letters drawn for this application in the style of those
 LFS shows while you drive. Your three lap times in **Session info**, the
-seconds in the gap layers, the laps of fuel and the figures of the two
-dials use the digits of a stopwatch. Characters missing from these
-typefaces, such as Chinese ones, use a system font.
+seconds in the gap layers, the laps of fuel and the figures of the
+speedometer and the rev counter use the digits of a stopwatch. Characters
+missing from these typefaces, such as Chinese ones, use a system font.
 
 ### 10.3. Adjusting a layer
 
@@ -1049,14 +1059,17 @@ the initial size even while the layer is hidden.
 
 | Layer | Setting | Default and adjustment range |
 | --- | --- | --- |
-| **Delta bar** | **Full scale (±)** | 2000 ms on each side. Adjustable from 200 to 10 000 ms. |
-| **Shift lights**, **Rev counter** | **Redline** | 8000 rpm. Adjustable from 2000 to 20 000 rpm. Shared by the two layers. Sets where the lamps come on and flash, where the scale of the dial ends and where its yellow and red start. |
+| **Delta lights**, **Delta dial** | **Full scale (±)** | 2000 ms on each side. Adjustable from 200 to 10 000 ms. Shared by the two layers. |
+| **Shift lights**, **Rev counter** | **Rev limit** | 8000 rpm. Adjustable from 2000 to 20 000 rpm. Shared by the two layers. Sets where the lamps come on and flash, where the scale of the dial ends and where its yellow and red start. |
 | **Speedometer** | **Full scale** | 300 km/h. Adjustable from 100 to 500 km/h. The last value on the dial. |
 | **G-meter** | **Full scale** | 2 g at the rim. Adjustable from 0.5 to 4 g. |
 | **Pit limiter** | **Speed limit** | 80 km/h. Adjustable from 20 to 200 km/h. Match it to the session limit. This setting only changes the display. |
 | **Radar** | **Scale** | 30 m. Adjustable from 5 to 200 m. |
 | **Radar** | **Red**, **Yellow**, **White** | Rings at 2, 5 and 12 m. Their ranges are 0.5 to 50 m, 1 to 80 m and 2 to 200 m respectively. Keep the distances in increasing order. |
 | **Session info** | **Compact layout** | Hides the standings and keeps the driver's data and the leader's name. You can also double-click the unlocked window to switch layouts. |
+
+The dials, the radar and the limiter lamp in the **Engineer** view of
+Observer follow these same settings.
 
 ### 10.4. LFS in full screen
 
@@ -1113,27 +1126,26 @@ reliable data.
 
 ### 10.7. Distinguishing rivals from traffic
 
-Use **Radar** to check the space beside you. A split yellow lamp warns
-of a nearby car on that side and a solid red bar means it is alongside.
-The height of the warning shows whether the other car is slightly ahead
-or behind. These lamps depend on relative position independently of
-the coloured rings.
+Use **Radar** to check the space beside you. The instrument has a red lamp
+on each side. It lights up when a car on that side enters the red ring,
+which is measured to its bodywork. With a car inside the ring straight
+ahead or behind, both light up. The yellow and white rings are just a
+guide to distances.
 
-The lower left corner shows the current range. As another car draws
-near, the radar zooms in twice. With the default settings the range
-goes from 30 to 15 and then 10 m. A white outline marks the rivals
-tracked by the gap layers. If they are outside the radar, the upper
-right arrow shows the distance ahead and the lower right arrow shows
-the distance behind when available.
+The figure on the glass is the distance to the edge. As another car draws
+near, the radar zooms in twice. With the default settings the range goes
+from 30 to 15 and then 10 m. When a rival tracked by the gap layers is
+beyond the edge, a small arrow above or below the glass shows how far
+ahead or behind it is.
 
-Use **Track traffic** to look for a clear stretch of road. It orders
-cars by distance along the circuit, even across the finish line. Lapped
-cars count and cars in the pits are excluded. For example, a lapped
-car can be 12 m away while your rival for position is several seconds
-away. Both readings can be correct. This layer needs a recognised
-track and InSim position data. **Partial data** warns of missing or
-approximate positions. When you enter the pit lane, **IN THE PITS**
-replaces the list.
+Use **Track traffic** to look for a clear stretch of road. It orders cars
+by distance along the circuit, even across the finish line. The strip of
+road is not to scale: the next car is always one row away. Lapped cars
+count and cars in the pits are excluded. For example, a lapped car can be
+12 m away while your rival for position is several seconds away. Both
+readings can be correct. This layer needs a recognised track and InSim
+position data. **Partial data** warns of missing or approximate positions.
+When you enter the pit lane, **IN THE PITS** replaces the list.
 
 ### 10.8. Live map and colours
 
@@ -1143,10 +1155,10 @@ It is off by default. It works in practice, qualifying and races,
 independently of the Observer page. To see the lines from recorded
 laps, open the [analysis map](#131-track-map).
 
-The overlay draws each arrow at the latest reported position. While
-driving, the capture updates these positions about ten times per second.
-The Observer map uses the same data and interpolates between positions
-for smoother motion in the browser.
+LFS sends these positions about ten times per second. The overlay carries
+each arrow on from its latest position, at the speed of the car and in its
+turn, so that it moves smoothly. Observer moves the arrows between the
+positions it has received.
 
 The layer shows the whole circuit until you bring it closer. Click the
 magnifier in the lower left corner of the layer over LFS.
@@ -1159,9 +1171,10 @@ Studio remembers the zoom. While the overlays are locked, the layer
 ignores the mouse.
 
 To see the theoretical line on the road, select **Track map** in the list
-of layers and tick **Theoretical line**. It is the same geometric estimate as
-on the Analysis map. It does not account for the car or the driver. A closer
-map shows where it runs inside the road.
+of layers and tick **Theoretical line**. It is the same line as on the
+Analysis map: the smoothest way round that keeps the whole car on the
+road. It does not account for your car or the driver. A closer map shows
+where it runs inside the road.
 
 All maps use short lines across the road without text beside them.
 The finish is white, with a white arrow beside it showing the direction
@@ -1171,10 +1184,11 @@ The marker sits on the track node, which can be a few metres from the
 exact timing line. Sector times come directly from LFS.
 
 On the overlay, the circuit stays fixed as each arrow turns. A square
-means the heading is missing. All cars use the same arrow size. The
-observed car is always bright green. A **P** marks cars in the pit lane.
-Setting a faster time leaves the map colours unchanged. Enable the
-separate **Flags** layer for blue and yellow flag alerts.
+means the heading is missing. Every car is the same arrow in all the
+layers and in Observer, and only its colour changes. The observed car is
+always bright green. A **P** marks cars in the pit lane. Setting a faster
+time leaves the map colours unchanged. Enable the separate **Flags** layer
+for blue and yellow flag alerts.
 
 For the other cars in a race, ahead and behind refer to places in
 the standings. All drivers use the same colours, including AI drivers.
@@ -1203,6 +1217,27 @@ picture in Analysis or Observer. The layer needs a recognised circuit
 and InSim positions. If the track
 outline is missing, [Observer](#122-following-the-session) can still
 show the relative positions of cars on a blank background.
+
+#### The line under your car
+
+With **Theoretical line** you can follow the line without looking for
+yourself on the map. Your car stays still while the road comes towards it
+and turns, with the line of the Analysis map on it. The layer needs a
+recognised circuit and InSim positions.
+
+- When the line is not under your car, a lamp lights up on the side where
+  it is. Move towards the lamp to get back to it.
+- The large figure is the share of this lap that you drove on the line.
+  The smaller one below is that of the last lap. LFS does not say how wide
+  each car is, so the count takes 1.8 m for all of them.
+- The chequered band is the finish. The light grey lines mark the end of
+  each sector, as on the maps.
+- The pit lane appears beside the road, in a darker grey, on the 83
+  layouts with a known pit route. While you are in it, the lamp stays off
+  and the distance does not count.
+- Click the magnifier to see more or less of the road ahead. The mouse
+  wheel and the − and + buttons then work as on the map, and Studio
+  remembers the distance.
 
 ### 10.9. Director
 
@@ -1915,18 +1950,19 @@ the latest standings visible and hides live alerts until updates resume.
 Loss of driver verification clears private readings for a remote
 engineer. During a handover public timing remains available.
 
-The browser checks for updates every 100 ms (10 Hz). Race order,
-position changes, race gaps (to a tenth of a second), speed, gear, driver
-inputs, lap clock, tyre temperatures, flags and alerts stay live. The map
-caches the fixed background and interpolates between positions at up to
-30 FPS, even when updates arrive unevenly. This adds no requests to
-Studio.
+The browser checks for updates every 100 ms (10 Hz). Race order, position
+changes, race gaps (to a tenth of a second), speed, gear, driver inputs,
+the comparison with the best lap, lap clock, tyre temperatures, flags and
+alerts stay live. The maps and the instruments of **Engineer** move
+smoothly between updates, usually at 60 pictures a second, even when those
+arrive unevenly. What you see is a fraction of a second old. This adds no
+requests to Studio.
 
-Trends, fuel strategy and the observed driver's time and speed
-differences from their best lap appear when first available. They then
-hold until the next split or finish line for that car. On tracks without
-splits they update once a lap. A rival or status change, a pit visit or
-refuelling refreshes the affected readings immediately.
+Trends, fuel and the difference in **Performance** appear when first
+available. They then hold until the next split or finish line for that
+car. On tracks without splits they update once a lap. A rival or status
+change, a pit visit or refuelling refreshes the affected readings
+immediately.
 
 In the tab, **Position** shows the observed driver's place in the field
 and, in a race, the gap to the leader. **Lap** distinguishes the
@@ -1962,7 +1998,7 @@ and **Actions**, then return to **Overview** for the standings.
 | --- | --- |
 | Header | Track, session type, leader's lap and progress when the total is known, fastest lap and driver. The yellow pilot lamp lights up when LFS flags a slow or stopped car, with the names of the drivers involved beside it. The chequered flag appears once the race is won. |
 | **Classification** | In a race, cars are listed by position with the gap to the leader, interval to the car in front, lap times and pit stops. Practice and qualifying list cars by best lap. |
-| **Observed driver** | Position, lap, gap, gear and speed. A speed difference of “−3.2 vs ref.” means the driver was 3.2 km/h slower at the last reading than at the same point on their best lap of the capture. |
+| **Observed driver** | Position, lap, gaps and the [instruments](#123-observed-driver-panel) of the car. The two half dials compare the driver with their best lap of the capture at the same point. |
 | **Track** | Unnumbered arrows show each car's heading. A **P** marks cars in the pit lane. |
 
 - In both modes, a selected driver's arrow matches the card colour.
@@ -2101,6 +2137,10 @@ and name. The map centres that car with north up. Split marks stay visible.
 The same crosshair appears beside the driver's name in the standings. This
 selection leaves the LFS camera unchanged.
 
+In **Engineer**, the button beside the picture one draws the
+**Theoretical line** in white dashes. It is the line of the Analysis map.
+The browser remembers whether you left it on.
+
 Use + and − or the mouse wheel to zoom. Drag to pan, or use two fingers to
 zoom and move the map on a touch screen. **Reset zoom** or a double-click away
 from the arrows restores the starting view and keeps following the same
@@ -2124,73 +2164,102 @@ references when you mark other drivers. A dash means a reading is missing. A
 driver change starts a new pace and tyre history, even when two drivers
 share a car.
 
-The speed difference uses the same point on your best lap. Beside the
-speed, the two pilot lamps of the overlay are always on screen. The blue one
-lights up for the observed driver's blue flag. The yellow one lights up when
-LFS flags a slow or stopped car.
+The panel is the dashboard of the observed car. Its dials, lamps and
+screens are those of the [overlay](#101-the-24-layers), with the scales
+and limits the driver has set there. Every car is the arrow it has on the
+map, in the same colour. Without a signal the instruments stay in place,
+empty.
 
-- **Driver inputs** sits alongside tyres and fuel. **Clutch**, **Brake**
-  and **Throttle** are upright bars in the order of the pedals, with the
-  live percentage from OutGauge above each one.
-  **Steering** requires extended OutSim (`OutSim Opts 1ff`).
-  The wheel icon turns with the requested road-wheel angle. The
-  readout shows the angle in degrees, left or right.
-  The steering wheel in your hands can turn through a different angle.
-  These readings use only the local driver's telemetry and work with video
-  off. A dash (—) means no reading. A pedal at 0% is fully released.
-- **Radar** shows 360° around the observed driver, with the nose
-  pointing up. It shares the overlay's range, automatic zoom and
-  colour thresholds. A split yellow bar marks a nearby car on that
-  side. A solid red bar means the cars overlap. Radar works with
-  video and the overlay off. Changing cards or the map target leaves
-  it centred on the observed car. It hides when that car loses its position.
-- **Track traffic** lists the cars around you on the road, like the
-  [overlay layer](#107-distinguishing-rivals-from-traffic) of the same
-  name. Your row stays in the middle, with up to three cars ahead above it
-  and up to three behind below it, each with its distance in metres.
-  Lapped cars count and cars in the pits are excluded.
+In a race, the top of the panel also has the gap in seconds to the cars in
+front and behind, and how much each one changed over the last lap. Green
+is good news for the observed driver: the car in front comes closer or the
+one behind falls back. Beside them, three pilot lamps of the overlay are
+always on screen. The blue one lights up for the observed driver's blue
+flag. The yellow one lights up when LFS flags a slow or stopped car. The
+orange one is lit while the pit limiter is on, and flashes while the car
+is over the limit.
+
+- **Δ time** and **Δ speed** are the delta dials of the overlay. The
+  needle is upright while the driver is level with their best lap of the
+  capture at the same point of the track. Green is a gain and red a loss.
+  The time is live and has a single decimal, so that you can read it at a
+  glance.
 - **Performance** shows the running lap clock. The personal delta
   compares elapsed time through the latest split with the same point
   on the best lap. At the finish it compares the completed lap with
   the previous best. **3-lap avg.** needs three consecutive
   complete timed laps without a pit visit. The
   [live sector times](#124-comparing-sectors-live) appear below.
-- **Car** shows the observed car from above. The front wheels
-  (FL, FR) sit above the rear wheels (RL, RR), left and right as
-  seen by the driver. The tyres are those of the overlay's **Grip** layer.
-  Each one empties as it loses grip, and all of it lights up when it locks,
-  spins or slides, with the
+- **Driver inputs** has the speedometer and the rev counter, whose yellow
+  and red follow the limit the driver has set. Between them are the gear,
+  the steering wheel and the pedals of the **Pedals and steering** layer.
+  Each pedal fills up with the live percentage from OutGauge, written
+  above it. The wheel turns four times as far as the front wheels, so that
+  you see small corrections. The figure is their real angle in degrees,
+  with an arrow to the side they turn to, and requires extended OutSim
+  (`OutSim Opts 1ff`). The steering wheel in the driver's hands can turn
+  through a different angle. These readings use only the local driver's
+  telemetry and work with video off. A dash (—) means no reading. A pedal
+  at 0% is fully released.
+- **Car** shows the four tyres from above. The front ones (FL, FR) sit
+  above the rear ones (RL, RR), left and right as seen by the driver. They
+  are those of the overlay's **Grip** layer. Each one empties as it loses
+  grip, and all of it lights up when it locks, spins or slides, with the
   [same colours and signs](#105-reading-grip-at-each-wheel). On this page
-  a sign stays lit for about a second after the last detection.
-  The readings of the front tyres are above the car and those of the
-  rear tyres below it. The large number is the current
-  air temperature inside the tyre. A small arrow appears beside the
-  number for two seconds, warm orange ↑ for a rise or blue ↓ for a
-  fall. The arrow stays steady and the background stays the same.
-  Temperatures appear only in the driver panel, never on the track map.
-  The small number, **Δ at line °C**, compares the last two consecutive
-  finish line readings. A dash means the reading is unavailable.
+  a sign stays lit for about a second after the last detection. Beside
+  each tyre, the large number is the air temperature inside it now. The
+  one with `Ø` is its mean over the last whole laps, up to three. The last
+  figure tells how much warmer or cooler the last lap ran than the one
+  before: orange from half a degree up, blue from half a degree down and
+  grey in between, when the tyre has settled. Below the tyres you can see
+  which end and which side run warmer, and by how much. Until the first
+  whole lap, and after a pit visit, there is only the reading of now and
+  the heading says **Air now °C**.
 
-  Warning lights on the chassis mirror OutGauge `ShowLights` for the
-  observed car, even in the pits. An amber engine means damage and a
-  red engine with `!` means severe damage. Oil pressure and battery lights
-  are red. Low fuel is amber. Several lights can appear together.
-  Hover over any symbol to see its name. Screen readers can read
-  the labels too.
+  The air temperature varies by a few degrees along a lap, so the mean tells
+  you more than a single reading. LFS only sends the air temperature, so
+  Observer does not judge whether a tyre is in its best range. Temperatures
+  appear only in the driver panel, never on the track map.
+
+  Warning lights between the tyres mirror OutGauge `ShowLights` for the
+  observed car, even in the pits. An amber engine means damage and a red
+  engine with `!` means severe damage. Oil pressure and battery lights are
+  red. Low fuel is amber. Several lights can appear together. Hover over
+  any symbol to see its name. Screen readers can read the labels too.
 
   LFS controls when the lights go out. They disappear if data is missing.
   A pit stop, a stopped engine or a lost signal never confirms a
   repair. Observer does not infer damage to other cars.
+- **Strategy** has the two fuel screens of the overlay. The upper one
+  shows the fuel left in the tank. The lower one shows the range, with the
+  [average consumption](#106-estimating-fuel-at-the-finish) beside it. In
+  a fixed-lap race, drivers on the lead lap also get a finish estimate
+  beside the chequered flag, in laps and as a share of the tank. For
+  example, at 2% of a tank per lap, `−0.5` laps means a shortfall of 1% of
+  the tank. The finish estimate disappears in the pits, after finishing or
+  when the signal is lost, and **Δ speed** shows a dash.
+- **Track traffic** lists the cars around you on the road, like the
+  [overlay layer](#107-distinguishing-rivals-from-traffic) of the same
+  name. Your row stays in the middle, with up to three cars ahead above it
+  and up to three behind below it, each with its distance in metres.
+  Lapped cars count and cars in the pits are excluded.
+- **Radar** shows 360° around the observed driver, with the nose pointing
+  up. It shares the range, the rings, the automatic zoom and the lamps of
+  the overlay: the red one on a side lights up when a car enters the red
+  ring there. The range is beside the title. Radar works with video and
+  the overlay off. Changing cards or the map target leaves it centred on
+  the observed car. It is empty when that car loses its position.
+- **Theoretical line** shows the road and
+  [the line under the car](#the-line-under-your-car), with the finish, the
+  end of each sector and the pit lane. The figures are the share of this
+  lap and of the last one that the driver spent on it.
+- **Pace** draws the last ten whole laps of the observed driver and, in a
+  race, those of the cars ahead and behind in the standings, like the
+  [overlay layer](#101-the-24-layers) of the same name. The number of laps
+  is beside the title.
 - **Driver tracking** shows the same [cards](#125-driver-tracking) as
   **Overview** for the drivers you marked as A, B, C or D. To mark a driver
   without leaving **Engineer**, right-click their arrow on the map.
-- **Strategy** uses the fuel pump and the chequered flag of the overlay.
-  It shows remaining fuel,
-  [average consumption and range](#106-estimating-fuel-at-the-finish).
-  In a fixed-lap race, drivers on the lead lap also get a finish
-  estimate. For example, at 2% of a tank per lap, `−0.5 laps` means a
-  shortfall of 1% of the tank. The finish estimate and speed comparison
-  disappear in the pits, after finishing or when the signal is lost.
 
 ### 12.4. Comparing sectors live
 
@@ -2642,9 +2711,10 @@ addresses.
   See [VR mirror](#11-vr-mirror).
 - The car data reader has yet to be verified with a file exported directly
   from LFS.
-- The dashed theoretical line uses the road width and curvature.
-  Compare it with the solid recorded lines. The best line for a given
-  car also depends on tyres, traffic and the next corner.
+- The dashed theoretical line takes the gentlest curves that fit on the
+  road with the whole car inside. Compare it with the solid recorded
+  lines. The best line for a given car also depends on tyres, traffic and
+  the next corner.
 - The track pictures come from LFS's own map and are included pending
   the permission of its developers.
 

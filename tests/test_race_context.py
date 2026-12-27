@@ -25,6 +25,7 @@ from lfs_telemetry.telemetry.protocol.packets import (
     FLG_BLUE,
     HLVC_GROUND,
     HLVC_WALL,
+    ISS_PAUSED,
     PENALTY_DT,
     PENALTY_NONE,
     PENALTY_SG,
@@ -394,6 +395,40 @@ def test_no_pace_across_a_pit_visit_driver_change_or_restart(interruption):
     assert ctx.three_lap_pace_ms(7) is None
     feed(ctx, lap(7, 82_000, done=9))
     assert ctx.three_lap_pace_ms(7) == 81_000
+
+
+@pytest.mark.parametrize(
+    ("interruption", "kept"),
+    [
+        ((InSimPitLane(7, PITLANE_DT), lap(7, done=5), InSimPitLane(7, PITLANE_EXIT)), True),
+        ((pit(7), InSimPitStopFinish(7, 4300)), True),
+        ((InSimTakeOverCar(7, 0, 1),), True),  # The same car goes on, with another driver.
+        ((InSimPlayerLeaves(7), npl(7)), False),
+        ((rst(),), False),
+    ],
+)
+def test_the_laps_before_a_stop_are_kept_with_their_numbers(interruption, kept):
+    ctx = feed(RaceContext(), npl(7), *(lap(7, 90_000 + i, done=i) for i in range(1, 5)))
+    # The first one that is seen may have begun anywhere.
+    before = [(2, 90_002), (3, 90_003), (4, 90_004)]
+    assert ctx.recent_laps(7) == before
+    feed(ctx, *interruption)
+    assert ctx.recent_laps(7) == (before if kept else [])
+    # The lap into the pits and the one out of them are missing.
+    feed(ctx, lap(7, 180_000, done=6), lap(7, 80_000, done=7), lap(7, 81_000, done=8))
+    assert ctx.recent_laps(7) == [*(before if kept else []), (7, 80_000), (8, 81_000)]
+
+
+def test_a_car_that_starts_again_from_the_garage_begins_another_set_of_laps():
+    ctx = feed(RaceContext(), npl(7), *(lap(7, done=i) for i in range(1, 9)))
+    feed(ctx, InSimPlayerTelepit(7), npl(7), lap(7, done=1), lap(7, 80_000, done=2))
+    assert ctx.recent_laps(7) == [(2, 80_000)]
+    assert ctx.recent_laps(9) == []
+
+
+def test_only_the_last_ten_whole_laps_of_a_car_are_kept():
+    ctx = feed(RaceContext(), npl(7), *(lap(7, done=i) for i in range(1, 30)))
+    assert [number for number, _ms in ctx.recent_laps(7)] == list(range(20, 30))
 
 
 def test_one_hour_lap_resets_pace_but_one_hour_on_the_race_clock_is_valid():
@@ -1293,22 +1328,60 @@ def test_mark_disconnected_drops_the_traffic_and_keeps_the_rest():
     assert ctx.last_mci is not None and [c.player_id for c in ctx.last_mci.cars] == [7]
 
 
+@pytest.mark.parametrize(
+    ("asked", "state", "even"),
+    [
+        (0.1, sta(), True),
+        # On the clock of a slow replay, or without having asked for it, nobody
+        # knows how far apart they are: a car was there when we heard of it.
+        (0.1, replace(sta(), replay_speed=0.5), False),
+        (0.0, sta(), False),
+    ],
+)
+def test_the_cars_were_at_their_places_at_even_moments_however_late_they_come(
+    monkeypatch, asked, state, even
+):
+    ctx = feed(RaceContext(cars_every_s=asked), state)
+    late = [0.004, 0.021, 0.0, 0.013, 0.019, 0.008]
+    seen = []
+    for n, by in enumerate(late):
+        monkeypatch.setattr(insim.time, "monotonic", lambda at=50.0 + 0.1 * n + by: at)
+        # One moment of a full grid takes more than one packet.
+        feed(ctx, InSimMCI(cars=[car(1)]), InSimMCI(cars=[car(2)]))
+        assert ctx.car_seen_at(1) == ctx.car_seen_at(2) == ctx.cars_seen_at
+        seen.append(round(ctx.car_seen_at(1) - 50.0 - 0.1 * n, 6))
+    # From the first one that was not late on, all of them are in their moment.
+    assert seen == ([0.004, 0.004, 0.0, 0.0, 0.0, 0.0] if even else late)
+
+
+def test_a_context_knows_how_fast_the_race_goes():
+    ctx = feed(RaceContext(), sta())
+    assert ctx.game_pace == 1.0
+    feed(ctx, replace(sta(), replay_speed=0.25))
+    assert ctx.game_pace == 0.25
+    feed(ctx, replace(sta(), flags=1 | ISS_PAUSED))
+    assert ctx.game_pace == 0.0
+
+
 def test_reset_session_returns_every_field_to_its_default():
     import dataclasses
 
     ctx = _busy_context()
     feed(ctx, InSimVersion(req_i=1, version="0.8B", product="S3", insim_ver=10), pit(1))
     ctx.connected = True
+    ctx.cars_every_s = 0.1
     logs = (ctx.pit_stops, ctx.obh_events)
-    generation = ctx.session_generation
+    generation, times = ctx.session_generation, ctx._car_times
 
     ctx.reset_session()
 
-    blank = RaceContext()
+    # The next connection asks for the places of the cars as often as the last.
+    blank = RaceContext(cars_every_s=0.1)
     for spec in dataclasses.fields(RaceContext):
-        if spec.name != "session_generation":
+        if spec.name != "session_generation" and spec.compare:
             assert getattr(ctx, spec.name) == getattr(blank, spec.name), spec.name
     assert ctx.session_generation == generation + 1
+    assert ctx._car_times is not times
     # The event logs are still bounded after the reset.
     assert ctx.pit_stops.maxlen == insim._EVENT_LOG_MAX
     assert ctx.pit_stops is not logs[0]

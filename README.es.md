@@ -75,7 +75,7 @@ segundo.
 | Área | Uso |
 | --- | --- |
 | **Análisis** | Abre cualquiera de las nueve pestañas de la tabla siguiente. Al volver desde otra área se recupera la última que utilizaste. |
-| **Overlay** | Elige entre 19 ventanas independientes de tiempos, coche y carrera. Previsualiza cada módulo, colócalo sobre LFS o duplícalo en SteamVR. |
+| **Overlay** | Elige entre 24 ventanas independientes de tiempos, coche y carrera. Previsualiza cada módulo, colócalo sobre LFS o duplícalo en SteamVR. |
 | **Observador** | Sigue los tiempos como espectador o comparte tu telemetría con un ingeniero de carrera. Usa un enlace privado por Internet para dos navegadores como máximo o una red local de confianza. Cada navegador empieza en modo de solo lectura. |
 | **Canales de telemetría** | Examina señales concretas. Hay dos vistas integradas. *Vista inicial* agrupa Pedales, Contacto, Cargas, Dirección, Fuerzas y Transmisión. *Vista en blanco* empieza con una gráfica vacía. |
 
@@ -105,7 +105,7 @@ con otras vueltas.
 | --- | --- |
 | Capturas | Haz clic en el selector de vueltas de arriba a la izquierda o pulsa **Ctrl+L**. Haz clic en una fila, marca varias casillas o filtra y selecciona los archivos visibles. Usa *Fijar* para dejar la lista abierta a la izquierda. |
 | Canales | En *Canales de telemetría*, busca por nombre, grupo, identificador del CSV o unidad. Filtra por disponibilidad o selección y compara valores en el cursor. |
-| Mapa del circuito | Las líneas continuas corresponden a vueltas grabadas. *Capas → Trazada teórica* añade una línea blanca discontinua calculada a partir de la geometría del circuito. Reproduce las vueltas a la vez. La escala de colores queda debajo del mapa. |
+| Mapa del circuito | Las líneas continuas corresponden a vueltas grabadas. *Capas → Trazada teórica* añade una línea blanca discontinua, la más suave que mantiene el coche entero dentro de la pista. Reproduce las vueltas a la vez. La escala de colores queda debajo del mapa. |
 | Altimetría | Perfil de altura, curvas numeradas, líneas de sector y cambios de rasante sin visibilidad. Una malla local opcional añade terreno, superficie y peralte. |
 | Registro de captura | Abre *Ver → Registro de captura* para consultar los mensajes de conexión, las vueltas guardadas y los avisos. |
 
@@ -388,23 +388,28 @@ conduces.
 
 | Grupo | Guía para el piloto |
 | --- | --- |
-| Tiempos | *Barra de delta* y *Delta de velocidad* comparan tu paso por ese punto con tu mejor vuelta de la sesión en directo. *Información de sesión* alterna entre un resumen compacto y la clasificación. *Diferencia delante* y *Diferencia detrás* se refieren a los coches contiguos en la clasificación. |
+| Tiempos | *Luces de delta* y *Luces de delta de velocidad* comparan tu tiempo y tu velocidad en ese punto con tu mejor vuelta de la sesión en directo. *Aguja de delta* y *Aguja de delta de velocidad* muestran lo mismo con una aguja. *Ritmo* dibuja tus últimas diez vueltas enteras y, en carrera, las de los coches un puesto por delante y por detrás. *Información de sesión* alterna entre un resumen compacto y la clasificación. *Diferencia delante* y *Diferencia detrás* se refieren a los coches contiguos en la clasificación. |
 | Coche | Consulta marcha, RPM, velocidad, porcentaje y vueltas estimadas de combustible, agarre y aceleración. *Luces de cambio* es una fila de luces que se encienden con las revoluciones, y las dos del final parpadean cuando toca subir de marcha. Puedes ver las RPM y la velocidad en cifras, en las esferas *Cuentarrevoluciones* y *Velocímetro*, o de las dos formas. *Agarre* muestra los cuatro neumáticos desde arriba. Cada uno se vacía según se adhiere menos parte de su huella y se enciende entero con una señal cuando se bloquea, patina o desliza. |
-| Carrera | *Radar* cubre los 360° alrededor del coche. *Tráfico en pista* y *Mapa del circuito* ayudan a buscar un hueco. *Banderas* tiene dos luces piloto que se encienden con las banderas azules y amarillas. *Limitador de boxes* se mantiene visible mientras esté marcada la casilla. Su piloto naranja se enciende con el limitador activo. En pista, con el limitador apagado, solo muestra *LIMITADOR APAGADO* y el límite de velocidad de boxes. En la calle de boxes o con el limitador activo añade tu velocidad, la diferencia y un aviso si vas demasiado rápido. |
+| Carrera | *Radar* cubre los 360° alrededor del coche y enciende una luz en el lado por el que se acerca otro. *Tráfico en pista* y *Mapa del circuito* ayudan a buscar un hueco. *Trazada teórica* gira la pista bajo tu coche, con la trazada dibujada. *Banderas* tiene dos luces piloto que se encienden con las banderas azules y amarillas. *Limitador de boxes* se mantiene visible mientras esté marcada la casilla. Su piloto naranja se enciende con el limitador activo. En pista, con el limitador apagado, solo muestra *LIMITADOR APAGADO* y el límite de velocidad de boxes. En la calle de boxes o con el limitador activo añade tu velocidad, la diferencia y un aviso si vas demasiado rápido. |
 
 ### Mapa y tráfico en pista
 
 En *Overlay → Carrera*, pulsa el nombre de una capa para probarla con
-datos de ejemplo y marca su casilla para verla sobre LFS. Las dos capas
+datos de ejemplo y marca su casilla para verla sobre LFS. Estas capas
 necesitan posiciones de InSim y un trazado reconocido.
 
 - *Mapa del circuito* viene desactivado. Puedes moverlo y cambiar su
   tamaño. El overlay usa un fondo liso. Tu flecha siempre es verde.
   Consulta la [leyenda del mapa](src/lfs_telemetry/data/docs/MANUAL.es.md#108-mapa-en-directo-y-colores).
-- *Tráfico en pista* deja tu fila en el centro y muestra hasta tres
-  coches delante y tres detrás, por distancia en metros siguiendo el
-  circuito. Incluye a los doblados y omite a quienes están en boxes.
-  Un coche a 12 m puede estar a una vuelta de ti en la clasificación.
+- *Tráfico en pista* deja tu flecha en el centro de un tramo de pista y
+  muestra hasta tres coches delante y tres detrás, por distancia en metros
+  siguiendo el circuito. Incluye a los doblados y omite a quienes están en
+  boxes. Un coche a 12 m puede estar a una vuelta de ti en la clasificación.
+- *Trazada teórica* enciende una luz en el lado en que está la trazada
+  cuando no pasa bajo tu coche, y te dice qué parte de cada vuelta haces
+  sobre ella. Marca la meta, el final de cada sector y la calle de boxes.
+  Consulta
+  [la trazada bajo tu coche](src/lfs_telemetry/data/docs/MANUAL.es.md#la-trazada-bajo-tu-coche).
 
 ### SteamVR
 
@@ -432,7 +437,7 @@ el juego si quieres dejar `cfg.txt` intacto.
 | Modo | Para qué sirve | Qué necesitas |
 | --- | --- | --- |
 | [Espectador](src/lfs_telemetry/data/docs/MANUAL.es.md#espectador) | Tiempos públicos, clasificación y mapa en directo o en repeticiones multijugador. También puedes usarlo mientras pilotas. | Basta con InSim. Para controlar la cámara como espectador, deja la captura parada. |
-| [Ingeniero de carrera](src/lfs_telemetry/data/docs/MANUAL.es.md#ingeniero-de-carrera) | Telemetría de tu coche en directo, con agarre, mandos, radar, tráfico en pista, los pilotos que sigues, combustible y estrategia. | Inicia la captura en el PC del piloto. También sirve el modo de solo overlay. Elige este modo cuando Studio identifique al piloto local en pista. |
+| [Ingeniero de carrera](src/lfs_telemetry/data/docs/MANUAL.es.md#ingeniero-de-carrera) | Telemetría de tu coche en directo en un cuadro de mandos con los instrumentos del overlay: esferas, pedales, agarre, temperatura de los neumáticos, combustible, tráfico en pista, radar, trazada teórica y ritmo. Añade las diferencias en carrera y los pilotos que sigues. | Inicia la captura en el PC del piloto. También sirve el modo de solo overlay. Elige este modo cuando Studio identifique al piloto local en pista. |
 
 #### Elegir a quién seguir
 
@@ -776,7 +781,7 @@ aparecen cuando usas la función correspondiente o añades archivos.
 | `cars.json`, `car_info` | Datos personalizados de los coches, calibración y copias opcionales de los archivos exportados. Consulta [Datos del coche](#datos-del-coche). |
 | `track_overlays.json` | Posición de la imagen guardada al calibrar el mapa. |
 | `racing_lines`, `tracks` | Tablas de circuitos e imágenes opcionales. Un archivo local tiene prioridad sobre el incluido en la aplicación. Se admiten imágenes PNG, JPEG, TIFF y WebP. |
-| `smx`, `knw` | En Análisis, un archivo del trazado en `smx`, como `BL1.pth` para Blackwood GP, tiene prioridad sobre los bordes incluidos. Una malla `.smx` local puede añadir el terreno. La trazada teórica usa la geometría del circuito. Los archivos antiguos de `knw` están en desuso en el mapa. |
+| `smx`, `knw` | En Análisis, un archivo del trazado en `smx`, como `BL1.pth` para Blackwood GP, tiene prioridad sobre los bordes incluidos. Una malla `.smx` local puede añadir el terreno. La trazada teórica usa los bordes de las tablas incluidas. Los archivos antiguos de `knw` están en desuso en el mapa. |
 | `logs` | Mensajes de Studio, informes de errores y diagnósticos de cierres inesperados. |
 
 En Linux, la ubicación habitual de los datos es
@@ -987,7 +992,7 @@ requirements/
 | `data` | Tablas de circuitos y manifiesto, imágenes, ejemplos de configuración, manuales en los nueve idiomas y las tipografías. |
 | `lfs_config.py`, `lfs_paths.py` | Instrucciones de conexión manual y ajustes de la aplicación. |
 | `user_dirs.py`, `app_paths.py` | Perfil de usuario y recursos del paquete, respectivamente. |
-| `signs.py` | Trazos de los signos, el coche y los neumáticos que dibujan tanto el overlay como el Observador. |
+| `signs.py` | Trazos de los signos, la flecha de un coche, los neumáticos, los pedales y el volante que dibujan tanto el overlay como el Observador, con los pasos de las luces, las medidas de las esferas y las escalas que comparten. |
 | `tests`, `assets` | Pruebas automáticas, dos vueltas sintéticas y el icono. |
 | `scripts`, `tools` | Compilación, diagnóstico, informes y generación de muestras. |
 | `installer`, `requirements` | Script de Inno Setup, dependencias fijadas para compilar y versiones mínimas admitidas. |

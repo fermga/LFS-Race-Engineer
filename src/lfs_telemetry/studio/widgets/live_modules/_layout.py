@@ -6,11 +6,13 @@ of them: fifteen modules ticked for the first time were a pile. Each
 module now has a place around the edges of the screen, so that the first
 overlay is already usable and leaves the road and the mirror free:
 
-* timing on the left edge: the gaps above the session window, which
-  grows downwards with the grid;
-* the car along the bottom: speed, gear and revs in the middle with the
-  two delta bars above them, grip and G-meter to their left, fuel to
-  their right, and the two dials over both sides;
+* timing on the left edge: the gaps, with the pace beside them, above the
+  session window, which grows downwards with the grid;
+* the car along the bottom, as on a dashboard: the gear in the middle, the
+  speed and the revs on its sides and over them the two rows of lamps
+  against the best lap, grip and G-meter to the left and fuel to the right;
+  above, each half dial over its lamps, and outside them the round ones, with
+  the theoretical line at one end and the pedals and the wheel at the other;
 * the race on the right edge: flags, pit limiter and traffic above the radar.
   The map goes beside this column, or beside the gaps on narrow screens.
 
@@ -37,11 +39,18 @@ _TOP, _BOTTOM = 0.0, 1.0
 # top corners of its own screen.
 _SIDE_TOP = 140
 _TRAFFIC_WIDTH = 250
+_LIMITER_WIDTH = 240
+# The side of the round instruments, how high their row is, over the others,
+# and how far from the centre it begins: beside the middle third of a screen
+# 1920 px wide.
+_ROUND = 196
+_DIALS = MARGIN + _ROUND + GAP
+_ASIDE = 320
 
 # Reserve the seven traffic rows and the radar even on a short desktop.
 # The top three panels move as one, only on their first placement.
 _RACE_STACK = ("flags", "pit_limiter", "track_traffic")
-_RACE_HEIGHT = 84 + 96 + 180 + 220 + 3 * GAP + MARGIN
+_RACE_HEIGHT = 84 + 96 + 180 + 196 + 3 * GAP + MARGIN
 
 # module id -> (anchor x, x of that anchor, anchor y, y of that anchor).
 #
@@ -55,19 +64,24 @@ _SLOTS: dict[str, tuple[float, _Coordinate, float, _Coordinate]] = {
     # --- timing: left edge ---------------------------------------------------
     "gap_ahead": (_LEFT, MARGIN, _TOP, _SIDE_TOP),
     "gap_behind": (_LEFT, MARGIN + 190 + GAP, _TOP, _SIDE_TOP),
+    "pace": (_LEFT, MARGIN + 2 * (190 + GAP), _TOP, _SIDE_TOP),
     "session_info": (_LEFT, MARGIN, _TOP, _SIDE_TOP + 84 + GAP),
     # --- the car: bottom, around the centre -----------------------------------
     "gear": (_CENTRE, ("c", 0), _BOTTOM, -MARGIN),
     "speed": (_RIGHT, ("c", -(55 + GAP)), _BOTTOM, -MARGIN),
     "rpm": (_LEFT, ("c", 55 + GAP), _BOTTOM, -MARGIN),
-    "delta": (_CENTRE, ("c", 0), _BOTTOM, -(MARGIN + 130 + GAP)),
-    "speed_delta": (_CENTRE, ("c", 0), _BOTTOM, -(MARGIN + 130 + GAP + 84 + GAP)),
-    "gmeter": (_RIGHT, ("c", -(55 + GAP + 170 + GAP)), _BOTTOM, -MARGIN),
-    "grip": (_RIGHT, ("c", -(55 + GAP + 170 + GAP + 180 + GAP)), _BOTTOM, -MARGIN),
+    "delta": (_RIGHT, ("c", -(55 + GAP)), _BOTTOM, -(MARGIN + 84 + GAP)),
+    "speed_delta": (_LEFT, ("c", 55 + GAP), _BOTTOM, -(MARGIN + 84 + GAP)),
+    "delta_dial": (_CENTRE, ("c", -(55 + GAP + 130)), _BOTTOM, -(MARGIN + 180 + GAP)),
+    "speed_delta_dial": (_CENTRE, ("c", 55 + GAP + 130), _BOTTOM, -(MARGIN + 180 + GAP)),
+    "gmeter": (_RIGHT, ("c", -(55 + GAP + 260 + GAP)), _BOTTOM, -MARGIN),
+    "grip": (_RIGHT, ("c", -(55 + GAP + 260 + GAP + _ROUND + GAP)), _BOTTOM, -MARGIN),
     "fuel_laps": (_LEFT, ("c", 55 + GAP + 260 + GAP), _BOTTOM, -MARGIN),
     "fuel_pct": (_LEFT, ("c", 55 + GAP + 260 + GAP), _BOTTOM, -(MARGIN + 84 + GAP)),
-    "speed_dial": (_RIGHT, ("c", -267), _BOTTOM, -(MARGIN + 180 + GAP)),
-    "rpm_dial": (_LEFT, ("c", 267), _BOTTOM, -(MARGIN + 180 + GAP)),
+    "speed_dial": (_RIGHT, ("c", -_ASIDE), _BOTTOM, -_DIALS),
+    "rpm_dial": (_LEFT, ("c", _ASIDE), _BOTTOM, -_DIALS),
+    "theoretical_line": (_RIGHT, ("c", -(_ASIDE + _ROUND + GAP)), _BOTTOM, -_DIALS),
+    "controls": (_LEFT, ("c", _ASIDE + _ROUND + GAP), _BOTTOM, -_DIALS),
     # --- the race: right edge -------------------------------------------------
     "flags": (_RIGHT, -MARGIN, _TOP, _SIDE_TOP),
     "pit_limiter": (_RIGHT, -MARGIN, _TOP, _SIDE_TOP + 84 + GAP),
@@ -77,12 +91,24 @@ _SLOTS: dict[str, tuple[float, _Coordinate, float, _Coordinate]] = {
 }
 
 # Below 1600 px, a map beside traffic would intrude into the driver's
-# central third. Stack the two gaps beside it above the classification.
+# central third. Stack the two gaps beside it above the classification, and
+# the pace beside them at the very top. The dials close ranks and sit lower,
+# with the G-meter out from under them. The pedals change sides and the line
+# goes up beside the lamp of the pit limiter.
 _NARROW_SLOTS: dict[str, tuple[float, _Coordinate, float, _Coordinate]] = {
     "track_map": (_LEFT, MARGIN, _TOP, MARGIN),
     "gap_ahead": (_LEFT, MARGIN + 244 + GAP, _TOP, MARGIN),
     "gap_behind": (_LEFT, MARGIN + 244 + GAP, _TOP, MARGIN + 84 + GAP),
+    "pace": (_LEFT, MARGIN + 244 + GAP + 190 + GAP, _TOP, MARGIN),
     "session_info": (_LEFT, MARGIN, _TOP, MARGIN + 228 + GAP),
+    "theoretical_line": (_RIGHT, -(MARGIN + _LIMITER_WIDTH + GAP), _TOP, MARGIN),
+    "delta_dial": (_RIGHT, ("c", -GAP / 2), _BOTTOM, -(MARGIN + 180 + GAP)),
+    "speed_delta_dial": (_LEFT, ("c", GAP / 2), _BOTTOM, -(MARGIN + 180 + GAP)),
+    "speed_dial": (_RIGHT, ("c", -267), _BOTTOM, -(MARGIN + 180 + GAP)),
+    "rpm_dial": (_LEFT, ("c", 267), _BOTTOM, -(MARGIN + 180 + GAP)),
+    "controls": (_RIGHT, ("c", -(267 + _ROUND + GAP)), _BOTTOM, -_DIALS),
+    "gmeter": (_LEFT, MARGIN, _BOTTOM, -MARGIN),
+    "grip": (_RIGHT, ("c", -(55 + GAP + 260 + GAP)), _BOTTOM, -MARGIN),
 }
 
 

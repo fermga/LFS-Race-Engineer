@@ -5,8 +5,7 @@ with the game: the dashboard showed the raw OutGauge gear, the header
 counted completed laps while the car's own row showed the lap in
 progress, an unknown position was "P0", the session chip compared an
 integer with ``True`` and never appeared, the tyre panel used thresholds
-no tyre can reach, the radar's side bars followed the colour setting and
-the G-meter dot could leave its dial.
+no tyre can reach and the G-meter dot could leave its dial.
 
 Every case below uses rows of a real capture (see ``_live_fixtures``).
 """
@@ -22,6 +21,7 @@ pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
 from lfs_telemetry.app.capture_runner import CaptureRunner
+from lfs_telemetry.signs import CAR_RADIUS, DIAL_GLASS
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
@@ -33,7 +33,7 @@ from lfs_telemetry.studio.widgets.live_data_source import (
     snapshot_car_count,
     snapshot_observed_lap,
 )
-from lfs_telemetry.studio.widgets.live_modules import diagnostics, radar, tyre_risk
+from lfs_telemetry.studio.widgets.live_modules import diagnostics, tyre_risk
 from lfs_telemetry.studio.widgets.live_modules._base import level_color
 from lfs_telemetry.studio.widgets.live_modules.session import build_session_view
 from lfs_telemetry.studio.widgets.race_dashboard_dock import RaceDashboardDock
@@ -632,50 +632,6 @@ def test_only_the_unloaded_or_missing_wheel_restarts_its_grip_average(source, mi
 
 
 # ---------------------------------------------------------------------------
-# Radar: side warnings
-# ---------------------------------------------------------------------------
-
-
-def _car(x: float, y: float, **extra) -> dict:
-    return {"plid": 9, "x": x, "y": y, "d": math.hypot(x, y), "view": False, **extra}
-
-
-@pytest.mark.parametrize(
-    ("cars", "expected"),
-    [
-        ([_car(2.0, 0.5)], (False, True)),  # door to door on the right
-        ([_car(-2.2, -3.0)], (True, False)),  # overlapping, half a length back, on the left
-        ([_car(-2.0, 1.0), _car(2.5, -2.0)], (True, True)),  # three wide
-        ([_car(0.4, 4.8)], (False, False)),  # nose to tail: the car in front
-        ([_car(0.4, 3.0)], (False, False)),  # same line, touching distance
-        ([_car(3.0, 9.0)], (False, False)),  # a car length clear ahead
-        ([_car(10.0, 0.0)], (False, False)),  # two lanes away
-        ([_car(40.58, 46.18)], (False, False)),  # nearest car of the real snapshot
-        ([dict(_car(0.0, 0.0), view=True)], (False, False)),  # the observed car itself
-    ],
-)
-def test_side_warnings(cars, expected):
-    assert radar.side_warnings(cars) == expected
-
-
-def test_real_snapshot_has_nobody_alongside():
-    assert radar.side_warnings(real_snapshot()["cars"]) == (False, False)
-
-
-@pytest.mark.parametrize("yellow_m", [1.0, 5.0, 10.0, 60.0])
-def test_side_warning_does_not_follow_the_colour_threshold(source, yellow_m):
-    """With "Yellow" at 10 m a car 10 m to the side used to light the bar."""
-    win = show(lm.RadarWindow(source, yellow_m=yellow_m))
-    try:
-        source.feed(real_snapshot(cars=[_car(10.0, 0.0)]))
-        assert win._build_view()[1:3] == (False, False)
-        source.feed(real_snapshot(cars=[_car(2.0, 0.5)]))
-        assert win._build_view()[1:3] == (False, True)
-    finally:
-        dispose(win)
-
-
-# ---------------------------------------------------------------------------
 # G-meter: the dot stays on the dial
 # ---------------------------------------------------------------------------
 
@@ -716,44 +672,35 @@ def test_g_dot_cannot_leave_the_dial(source):
 
 
 # ---------------------------------------------------------------------------
-# Radar: cars at the size of a car, a dial that closes in, bars with two levels
+# Radar: cars at the size of a car and a dial that closes in
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    ("cars", "expected"),
-    [
-        ([_car(2.0, 0.5)], ((radar.SIDE_CLEAR, 0.0), (radar.SIDE_ALONGSIDE, 0.5))),
-        ([_car(-2.2, -3.0)], ((radar.SIDE_ALONGSIDE, -3.0), (radar.SIDE_CLEAR, 0.0))),
-        # In the lane beside ours, a length and a half back: about to be alongside.
-        ([_car(-2.2, -7.0)], ((radar.SIDE_CLOSING, -7.0), (radar.SIDE_CLEAR, 0.0))),
-        # Two on one side: the one alongside decides, not the nearer-to-closing one.
-        (
-            [_car(2.0, 8.0), _car(2.5, -4.0)],
-            ((radar.SIDE_CLEAR, 0.0), (radar.SIDE_ALONGSIDE, -4.0)),
-        ),
-        ([_car(2.0, 12.0)], ((radar.SIDE_CLEAR, 0.0), (radar.SIDE_CLEAR, 0.0))),  # too far yet
-        ([_car(0.4, 3.0)], ((radar.SIDE_CLEAR, 0.0), (radar.SIDE_CLEAR, 0.0))),  # in our line
-    ],
-)
-def test_side_states_tell_alongside_from_about_to_be(cars, expected):
-    assert radar.side_states(cars) == expected
-    # What was a warning before is still exactly the cars alongside.
-    assert radar.side_warnings(cars) == tuple(s[0] == radar.SIDE_ALONGSIDE for s in expected)
+def _car(x: float, y: float, **extra) -> dict:
+    return {"plid": 9, "x": x, "y": y, "d": math.hypot(x, y), "view": False, **extra}
+
+
+def test_real_snapshot_has_nobody_alongside(source):
+    win = show(lm.RadarWindow(source))
+    try:
+        source.feed(real_snapshot())
+        assert win._build_view()[-1] == (False, False)
+    finally:
+        dispose(win)
 
 
 def test_the_radar_draws_each_car_where_it_is_and_turned_as_it_points(source):
-    win = show(lm.RadarWindow(source, radar_scale_m=24.0))
+    win = show(lm.RadarWindow(source, radar_scale_m=22.0))
     try:
         source.feed(real_snapshot(cars=[_car(2.0, 14.0, h=-31.0), _car(-3.0, -20.0)]))
-        cars, _left, _right, _ahead, _behind, _sides = win._build_view()
+        cars, _ahead, _behind, _lamps = win._build_view()
         assert [(round(x), round(y)) for x, y, *_rest in cars] == [(2, 14), (-3, -20)]
-        assert [heading for *_rest, heading in cars] == [-30.0, 0.0], "to the nearest 3 degrees"
-        # To scale: 4.2 m of car on a dial whose radius is the range.
-        scale_px = (win.width() / 2.0 - win._px(10.0) - win._px(8.0)) / win.range_m()
-        width, length = win._car_size(scale_px)
-        assert length == pytest.approx(radar.CAR_LENGTH_M * scale_px)
-        assert length > 2.0 * width, "a car, not a dot"
+        assert [heading for _x, _y, heading, _role in cars] == [-31.0, 0.0]
+        # The arrow of a car at the edge of the range is whole, at every range.
+        for scale_m in (22.0, 5.0, 200.0):
+            win.set_radar_scale(scale_m)
+            win._build_view()
+            assert win.range_m() * win._scale() + CAR_RADIUS < DIAL_GLASS
     finally:
         dispose(win)
 
@@ -794,10 +741,11 @@ def test_a_raced_car_beyond_the_rim_is_an_arrow_with_its_distance(source):
         snap = real_snapshot(cars=[_car(0.5, 6.0, plid=77)])
         snap["traffic"].update(ahead_plid=5, ahead_gap_m=48.6, behind_plid=77, behind_gap_m=6.0)
         source.feed(snap)
-        cars, _l, _r, rim_ahead, rim_behind, _sides = win._build_view()
-        assert rim_ahead == 49.0, "the car ahead is out of range, whoever else is near"
+        cars, rim_ahead, rim_behind, _lamps = win._build_view()
+        # In its colour of the map: the car ahead in the race.
+        assert rim_ahead == (49.0, "ahead"), "out of range, whoever else is near"
         assert rim_behind is None, "the car behind is on the dial: no arrow for it"
-        assert cars[0][3] != 0, "and it has the outline of a raced car"
+        assert len(cars) == 1
     finally:
         dispose(win)
 

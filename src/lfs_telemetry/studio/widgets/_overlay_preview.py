@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from ..i18n import tr
 from ..theme import MAP_ARROW_COLORS, OVERLAY_INK, OVERLAY_TEXT
-from .live_modules.track_map import map_marker
+from .live_modules._symbols import paint_car
 from .live_modules.tyre_risk import grip_scale, paint_tyre
 
 
@@ -79,9 +79,7 @@ def map_legend() -> QWidget:
                     painter.setPen(OVERLAY_INK)
                     painter.drawText(rect, int(Qt.AlignmentFlag.AlignCenter), "P")
                 else:
-                    painter.translate(10, 10)
-                    painter.scale(9, 9)
-                    painter.fillPath(map_marker(True), MAP_ARROW_COLORS[key])
+                    paint_car(painter, QPointF(10, 10), 9, 0, MAP_ARROW_COLORS[key], edge=0.0)
             finally:
                 painter.end()
             icon.setPixmap(tile)

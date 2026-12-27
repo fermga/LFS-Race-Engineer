@@ -42,6 +42,7 @@ from pathlib import Path
 from typing import Any
 
 from .constants import SPEED_MS_TO_KMH, timed_ms
+from .heading import motion_to_local, velocity
 from .lap_averages import compute_lap_averages
 from .live_gaps import PassageBook
 from .protocol.insim import RaceContext
@@ -64,6 +65,9 @@ _NO_POSITION = 10_000
 _NO_LAP_MS = 10**9
 # Below this speed (m/s) a gap in metres is not turned into seconds.
 _MIN_GAP_SPEED_MS = 0.5
+# How finely the pose of the observed car is given: to the centimetre and to
+# less than a hundredth of a degree.
+_POSE_DECIMALS = {"x": 2, "y": 2, "heading_rad": 4, "vx_ms": 2, "vy_ms": 2, "yaw_rate": 4}
 
 
 def _display_runs(name: str, runs: tuple[tuple[int, str], ...]) -> list[list[Any]]:
@@ -589,6 +593,7 @@ def _build_standings(
                 pending[plid] = sectors
         valid_position = plid not in off_path
         speed = c.speed_ms * SPEED_MS_TO_KMH
+        vx, vy = velocity(c)
         entry: dict[str, Any] = {
             "entry_id": participant.entry_id,
             "pos": int(c.position),
@@ -610,10 +615,15 @@ def _build_standings(
                 if distance is not None and viewed_m is not None and track_length_m > 0
                 else None
             ),
-            "x": round(float(c.x_m), 1) if current else None,
-            "y": round(float(c.y_m), 1) if current else None,
+            "x": round(float(c.x_m), 2) if current else None,
+            "y": round(float(c.y_m), 2) if current else None,
             # Absolute nose orientation, even at rest. The radar uses relative angles.
             "heading_rad": round(c.heading_rad, 4) if current else None,
+            # How the three change in a second, for a view that is drawn
+            # between two snapshots (see ``cars_age_s``).
+            "vx": round(vx, 2) if current else None,
+            "vy": round(vy, 2) if current else None,
+            "w": round(c.ang_vel_rads, 3) if current else None,
             # Keep unreliable positions in the standings but out of track traffic.
             "node": int(c.node) if valid_position else None,
             # A fresh MCI speed needs no path node. This also covers a
@@ -625,6 +635,7 @@ def _build_standings(
             "lap": int(c.lap),
             "last_lap_ms": timed_ms(ctx.last_lap_ms.get(c.player_id)),
             "pace_3_ms": ctx.three_lap_pace_ms(plid) if aligned else None,
+            "recent_laps": None,
             "best_lap_ms": int(best) if best is not None else None,
             "view": (view_plid is not None and c.player_id == view_plid),
             "gap_to_leader_s": None,
@@ -676,6 +687,12 @@ def _build_standings(
         else:
             lap_gaps.apply(entry, c, best)
         out.append(entry)
+    # Only the viewed car and those it races on both sides have to be compared.
+    viewed = next((i for i, row in enumerate(out) if row["view"]), None)
+    if viewed is not None:
+        beside = 1 if is_race else 0
+        for row in out[max(0, viewed - beside) : viewed + beside + 1]:
+            row["recent_laps"] = [list(lap) for lap in ctx.recent_laps(row["plid"])]
     if is_race and live and (not node_to_s_m or track_length_m <= 0):
         _checkpoint_gaps(ctx, out)
     if pending and sector_book is not None:
@@ -714,16 +731,24 @@ class RadarCar:
     #: Which way the car points against the view car: 0 the same way,
     #: positive turned to the left (anticlockwise seen from above).
     relative_heading_rad: float = 0.0
+    #: How the place and the heading above change in a second.
+    vx_local_ms: float = 0.0
+    vy_local_ms: float = 0.0
+    relative_turn_rads: float = 0.0
 
     def to_dict(self) -> dict:
         """What the snapshot carries of the car: where it is around the view car
-        and which way it points (``h``, degrees, + to the left)."""
+        and which way it points (``h``, degrees, + to the left), and how the
+        three change in a second (``vx``, ``vy`` and ``w``)."""
         return {
             "plid": self.plid,
             "x": round(self.x_local_m, 2),
             "y": round(self.y_local_m, 2),
             "d": round(self.distance_m, 2),
             "h": round(math.degrees(self.relative_heading_rad), 1),
+            "vx": round(self.vx_local_ms, 2),
+            "vy": round(self.vy_local_ms, 2),
+            "w": round(math.degrees(self.relative_turn_rads), 1),
             "view": self.is_view,
         }
 
@@ -759,6 +784,7 @@ def build_radar_cars(view: CompCar, cars: Iterable[CompCar]) -> list[RadarCar]:
             )
             continue
         x_l, y_l = project_to_local(view, c)
+        vx_l, vy_l = motion_to_local(view, c)
         d = math.hypot(x_l, y_l)
         turned = c.heading_rad - view.heading_rad
         out.append(
@@ -771,6 +797,9 @@ def build_radar_cars(view: CompCar, cars: Iterable[CompCar]) -> list[RadarCar]:
                 is_view=False,
                 # Wrapped to half a turn either way.
                 relative_heading_rad=math.atan2(math.sin(turned), math.cos(turned)),
+                vx_local_ms=vx_l,
+                vy_local_ms=vy_l,
+                relative_turn_rads=c.ang_vel_rads - view.ang_vel_rads,
             )
         )
     return out
@@ -799,6 +828,59 @@ def _rounded(value: Any, decimals: int) -> float | None:
 def _pedal_fraction(value: float | None) -> float | None:
     """Reject an invalid reading before rounding it to a released or full pedal."""
     return round(value, 3) if value is not None and 0 <= value <= 1 else None
+
+
+def _pose_row(pose: dict[str, float] | None) -> dict[str, float] | None:
+    """Where the observed car is and how it moves; ``None`` unless all of it is known."""
+    if pose is None or not all(math.isfinite(value) for value in pose.values()):
+        return None
+    return {key: round(float(pose[key]), decimals) for key, decimals in _POSE_DECIMALS.items()}
+
+
+def car_values(
+    *,
+    live: bool,
+    last_sample_speed_ms: float | None = None,
+    last_sample_rpm: float | None = None,
+    last_sample_gear: int | None = None,
+    last_sample_throttle: float | None = None,
+    last_sample_brake: float | None = None,
+    last_sample_clutch: float | None = None,
+    last_sample_steer_rad: float | None = None,
+    last_sample_pose: dict[str, float] | None = None,
+    last_sample_accel_lat_ms2: float | None = None,
+    last_sample_accel_lon_ms2: float | None = None,
+) -> dict[str, Any]:
+    """What moves of the observed car, as the snapshot carries it.
+
+    It is also what :class:`~.car_now.CarNow` tells between two snapshots.
+    Whose the pedals and the place are is only sure while the capture is
+    *live*: running, and connected to InSim if it uses it.
+    """
+    speed_kmh = (
+        float(last_sample_speed_ms) * SPEED_MS_TO_KMH if last_sample_speed_ms is not None else None
+    )
+    return {
+        "view_speed_kmh": _rounded(speed_kmh, 1),
+        "view_rpm": _rounded(last_sample_rpm, 0),
+        "view_gear": int(last_sample_gear) if last_sample_gear is not None else None,
+        # The pedals, from 0 (released) to 1 (to the floor).
+        "view_throttle": _pedal_fraction(last_sample_throttle) if live else None,
+        "view_brake": _pedal_fraction(last_sample_brake) if live else None,
+        "view_clutch": _pedal_fraction(last_sample_clutch) if live else None,
+        # OutSim input_steer is the angle at the road wheels, positive left.
+        "view_steer_deg": (
+            round(math.degrees(last_sample_steer_rad), 1)
+            if live and last_sample_steer_rad is not None and abs(last_sample_steer_rad) <= math.pi
+            else None
+        ),
+        # From OutSim, in world axes: metres, radians and seconds. InSim says
+        # ten times a second where every car is; this is as new as the sample,
+        # for a view that is drawn between two snapshots.
+        "view_pose": _pose_row(last_sample_pose) if live else None,
+        "view_accel_lat_ms2": _rounded(last_sample_accel_lat_ms2, 3),
+        "view_accel_lon_ms2": _rounded(last_sample_accel_lon_ms2, 3),
+    }
 
 
 def _tyre_rows(rows: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
@@ -963,6 +1045,8 @@ def _fill_race_state(
     mci = ctx.last_mci
     if mci is None or not mci.cars:
         return
+    if (seen := ctx.cars_seen_at) is not None:
+        snap["cars_age_s"] = round(max(0.0, snap["ts"] - seen), 3)
     delayed = ctx.delayed_car_ids(snap["ts"])
     off_path = delayed | {c.player_id for c in mci.cars if c.info & CCI_OOB}
     if passages is not None:
@@ -1043,10 +1127,11 @@ def build_snapshot(
     last_sample_brake: float | None = None,
     last_sample_clutch: float | None = None,
     last_sample_steer_rad: float | None = None,
+    last_sample_pose: dict[str, float] | None = None,
     last_sample_accel_lat_ms2: float | None = None,
     last_sample_accel_lon_ms2: float | None = None,
     last_sample_tyres: list[dict[str, Any]] | None = None,
-    last_lap_tyres: dict[str, dict[str, int | None]] | None = None,
+    tyre_laps: dict[str, Any] | None = None,
     pace_3_ms: int | None = None,
     fuel_burn_pct_per_lap: float | None = None,
     monotonic_ts: float = 0.0,
@@ -1084,6 +1169,11 @@ def build_snapshot(
     * ``capture_ended`` is ``True`` only in the last snapshot of a capture
       (``ended``), which holds no values.
 
+    Two more are for a view that is drawn between one snapshot and the next.
+    ``cars_age_s`` is how old the places of the cars were already at ``ts``:
+    InSim gives them on a clock of its own. ``game_pace`` is how fast the
+    race goes: 1 like the clock, 0 in a pause, and what LFS says in a replay.
+
     ``seam`` is the capture's :class:`FinishLineSeam`: with it the
     standings of a race stay right while a car is between the origin of
     the ruler and the timing line. It is state kept from one snapshot to
@@ -1093,9 +1183,6 @@ def build_snapshot(
     ``passages`` is its :class:`~.live_gaps.PassageBook`, for the gaps in
     seconds; without one they are a distance over the speed of the moment.
     """
-    speed_kmh = (
-        float(last_sample_speed_ms) * SPEED_MS_TO_KMH if last_sample_speed_ms is not None else None
-    )
     speed_delta_kmh = (
         float(speed_delta_ms_vs_best) * SPEED_MS_TO_KMH
         if speed_delta_ms_vs_best is not None
@@ -1112,24 +1199,24 @@ def build_snapshot(
         "view_car_id": None,
         "view_last_stop": None,
         "view_position": None,
-        "view_speed_kmh": _rounded(speed_kmh, 1),
-        "view_rpm": _rounded(last_sample_rpm, 0),
-        "view_gear": int(last_sample_gear) if last_sample_gear is not None else None,
         "view_fuel_pct": _rounded(last_sample_fuel_pct, 2),
-        # The pedals, from 0 (released) to 1 (to the floor).
-        "view_throttle": _pedal_fraction(last_sample_throttle) if live else None,
-        "view_brake": _pedal_fraction(last_sample_brake) if live else None,
-        "view_clutch": _pedal_fraction(last_sample_clutch) if live else None,
-        # OutSim input_steer is the angle at the road wheels, positive left.
-        "view_steer_deg": (
-            round(math.degrees(last_sample_steer_rad), 1)
-            if live and last_sample_steer_rad is not None and abs(last_sample_steer_rad) <= math.pi
-            else None
+        **car_values(
+            live=live,
+            last_sample_speed_ms=last_sample_speed_ms,
+            last_sample_rpm=last_sample_rpm,
+            last_sample_gear=last_sample_gear,
+            last_sample_throttle=last_sample_throttle,
+            last_sample_brake=last_sample_brake,
+            last_sample_clutch=last_sample_clutch,
+            last_sample_steer_rad=last_sample_steer_rad,
+            last_sample_pose=last_sample_pose,
+            last_sample_accel_lat_ms2=last_sample_accel_lat_ms2,
+            last_sample_accel_lon_ms2=last_sample_accel_lon_ms2,
         ),
-        "view_accel_lat_ms2": _rounded(last_sample_accel_lat_ms2, 3),
-        "view_accel_lon_ms2": _rounded(last_sample_accel_lon_ms2, 3),
         "tyres": _tyre_rows(last_sample_tyres),
-        "last_lap_tyres": last_lap_tyres,
+        # The last whole laps, up to three: how many they are, the mean air
+        # temperature of each tyre over them, and what the newest one changed.
+        "tyre_laps": tyre_laps,
         "pace_3_ms": pace_3_ms,
         "fuel_burn_pct_per_lap": _rounded(fuel_burn_pct_per_lap, 3),
         "current_lap_ms": int(current_lap_ms) if current_lap_ms else None,
@@ -1155,6 +1242,7 @@ def build_snapshot(
         "weather": None,
         "session_mode": "practice",
         "session_generation": ctx.session_generation if ctx is not None else None,
+        "game_pace": ctx.game_pace if ctx is not None else 1.0,
         # Laps of the race in progress; ``None`` outside a race by laps.
         "race_laps_total": None,
         # Sectors a lap is timed in (split lines + 1); ``None`` when the
@@ -1164,6 +1252,7 @@ def build_snapshot(
         "view_previous_best_sectors_ms": None,
         "qualifying_ref_sectors_ms": None,
         "traffic": None,
+        "cars_age_s": None,
         "standings": [],
         "cars": [],
     }
@@ -1231,6 +1320,7 @@ __all__ = [
     "SectorBook",
     "build_radar_cars",
     "build_snapshot",
+    "car_values",
     "lap_sectors",
     "project_to_local",
     "write_snapshot_atomic",

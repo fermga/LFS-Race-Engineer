@@ -96,11 +96,22 @@ OVERLAY_INSET = QColor(46, 47, 56)  # bar tracks, dial faces, lights that are of
 OVERLAY_LINE = QColor(104, 106, 118)  # rings, ticks and axes of a dial
 OVERLAY_METAL = QColor(214, 218, 226)  # the ring of a flag lamp or a dial, where the light falls
 OVERLAY_NEEDLE = QColor(236, 52, 62)  # the needle of a dial, red as in the cars
+OVERLAY_ROAD = QColor(93, 95, 105)  # the road under the drawn cars, and its two edges
+OVERLAY_ROAD_EDGE = QColor(191, 195, 202)
+OVERLAY_PIT_LANE = QColor(66, 68, 77)  # the way through the pits, beside that road
 # Pilot lamps, besides those of the two flags. Chosen with tools/colour_palette.py
 # (tools/palettes/lamps.json). The shift lights are in the order they light up on the wheel of a
 # single-seater. Orange are the two at their end and the pit limiter, apart from the yellow flag.
 SHIFT_LIGHTS = (QColor("#1fe07a"), QColor("#ff2f35"), QColor("#4f63ff"))
 LAMP_ORANGE = QColor("#ff9000")
+# The driver's controls, in the overlay and in Observer: how far each pedal goes, and the tape at
+# the top of the steering wheel. Checked with tools/colour_palette.py (tools/palettes/pedals.json).
+PEDAL_COLORS = {
+    "clutch": QColor("#6f8dff"),
+    "brake": QColor("#ff4a4f"),
+    "throttle": QColor("#3fd873"),
+}
+WHEEL_MARK_COLOR = QColor("#ffdc3c")
 # The theoretical line of the live map. Chosen with tools/colour_palette.py: apart from
 # every arrow of that map, also for readers who confuse red and green, and clear of its road.
 OVERLAY_GUIDE = QColor("#6de0fb")
@@ -112,7 +123,6 @@ MAP_ARROW_COLORS = {
 PROXIMITY_RED = OVERLAY_BAD  # imminent collision
 PROXIMITY_YELLOW = OVERLAY_CAUTION  # within yellow band
 PROXIMITY_WHITE = QColor(230, 230, 230)  # within white band
-PROXIMITY_FAR = QColor(140, 140, 140)  # outside detection ring
 COMPARE_OUTLINE_COLOR = "#ffffff"  # damper-histogram compare lap
 
 # Classic palette exported for widgets that use the standalone Studio theme.
@@ -147,7 +157,7 @@ MAP_TARMAC_COLOR = QColor(*MAP_RGBA["tarmac"])
 MAP_EDGE_COLOR = QColor(*MAP_RGBA["edge"])
 MAP_NEUTRAL_LAP_COLOR = QColor(205, 212, 220, 150)  # laps under the painted one
 MAP_CASING_COLOR = QColor(8, 10, 12, 215)  # dark rim of the painted line
-MAP_REFERENCE_LINE_COLOR = "#ffffff"  # reference line of the track (dashed)
+MAP_REFERENCE_LINE_COLOR = str(MAP_STYLE["line"])  # theoretical line of the track (dashed)
 MAP_FINISH_COLOR = str(MAP_STYLE["finish"])
 MAP_SECTOR_COLOR = str(MAP_STYLE["sector"])
 MAP_LABEL_BG_COLOR = QColor(*MAP_RGBA["labelBackground"])
@@ -699,9 +709,12 @@ __all__ = [
     "OVERLAY_METAL",
     "OVERLAY_NEEDLE",
     "OVERLAY_PAST",
+    "OVERLAY_PIT_LANE",
+    "OVERLAY_ROAD",
+    "OVERLAY_ROAD_EDGE",
     "OVERLAY_TEXT",
     "PANEL_COLOR",
-    "PROXIMITY_FAR",
+    "PEDAL_COLORS",
     "PROXIMITY_RED",
     "PROXIMITY_WHITE",
     "PROXIMITY_YELLOW",
@@ -714,6 +727,7 @@ __all__ = [
     "TYRE_LOCK",
     "TYRE_SLIDE",
     "TYRE_SPIN",
+    "WHEEL_MARK_COLOR",
     "Skin",
     "apply_dark_palette",
     "colour_ramp",
