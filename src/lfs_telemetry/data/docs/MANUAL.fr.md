@@ -1011,13 +1011,13 @@ pouvez essayer les commandes avant de prendre la piste.
 
 Si vous êtes spectateur, cochez **Réalisation** pour
 [commander la caméra de LFS](#109-réalisation). Ce panneau indépendant sur le
-bureau fonctionne sans capture. Les étapes ci-dessous concernent les 24 calques
+bureau fonctionne sans capture. Les étapes ci-dessous concernent les 26 calques
 de pilotage.
 
 1. Dans **Calques**, sélectionnez un nom pour lire la description et essayer les
    paramètres dans l’**Aperçu avec des données d’exemple**. Sélectionner un nom ne
    modifie pas la fenêtre en direct.
-2. Cochez la case pour afficher un calque. **Tout sélectionner** active les 24
+2. Cochez la case pour afficher un calque. **Tout sélectionner** active les 26
    calques de pilotage. **Tout désélectionner** masque les fenêtres.
    **Rétablir la sélection** retrouve les calques cochés auparavant, même après
    le redémarrage de Studio.
@@ -1030,7 +1030,7 @@ Pour une disposition simple en essais, essayez **Voyants de delta** et
 **Autonomie en tours**. Studio mémorise les calques cochés, leur position, leur
 taille et leur opacité.
 
-### 10.1. Les 24 calques
+### 10.1. Les 26 calques
 
 **Chronos**
 
@@ -1086,6 +1086,7 @@ Jusque-là, les calques d’écart n’affichent que la distance.
 | **Carburant %** | Niveau de carburant à côté d’une pompe, au-dessus d’une bande graduée par quart de réservoir. Jaune sous 15 % et rouge sous 5 %. |
 | **Autonomie en tours** | À côté de la pompe, l’autonomie selon votre consommation récente. Quand une estimation à l’arrivée est disponible, la marge apparaît en dessous, à côté d’un drapeau à damier, et sa couleur sert d’alerte. La marge disparaît dans la voie des stands. |
 | **Adhérence** | Les quatre pneus vus du dessus, chacun à sa place autour de la voiture. Un pneu se vide à mesure qu’il perd de l’adhérence et s’allume en entier avec un symbole quand il se bloque, patine ou glisse. La section 10.5 explique les couleurs et les symboles. |
+| **Évolution de l’adhérence** | Comment cette adhérence évolue d’un tour à l’autre, sous forme de lignes. Chacun de vos dix derniers tours complets porte le niveau moyen de chaque pneu sur ce tour : un tour est d’autant plus haut qu’il restait d’adhérence aux pneus. La ligne épaisse jaune, avec un point à chaque tour, est la moyenne des quatre pneus. Les lignes fines sont les pneus, chacun dans la couleur de sa roue dans **Analyse**, et à côté du dessin figure le dernier chiffre de chacun, en pour cent. **Évolution** indique de combien la moyenne change à chaque tour : rouge et négative tant qu’il reste moins d’adhérence. |
 | **Accéléromètre** | Le point va là où les pneus poussent la voiture : vers le haut à l’accélération, vers le bas au freinage et du côté où vous tournez. Les anneaux sont espacés d’un demi-g, ou d’un g entier si l’échelle dépasse 3 g. Le point est vert sous 0,5 g, jaune à partir de 0,5 g et orange à partir de 1 g. S’il atteint le bord, le chiffre indique toujours le total. |
 
 **Course**
@@ -1096,8 +1097,18 @@ Jusque-là, les calques d’écart n’affichent que la distance.
 | **Limiteur de stands** | Reste visible tant que la case est cochée. Un voyant orange s’allume quand le limiteur est actif et clignote jusqu’à ce que vous soyez redescendu à la limite. En piste, limiteur désactivé, le panneau affiche uniquement **LIMITEUR INACTIF** et la limite de vitesse réglée pour les stands. Dans la voie des stands ou si le limiteur est activé, il indique aussi votre vitesse, l’écart par rapport à la limite et signale les excès de vitesse. |
 | **Radar** | Vue à 360° des voitures proches sur un instrument rond. Votre flèche verte reste au milieu et pointe vers le haut. Les autres voitures sont des flèches aux couleurs de la [carte](#108-carte-en-direct-et-couleurs), orientées comme chacune d’elles. Le voyant d’un côté s’allume quand une voiture entre de ce côté dans l’anneau rouge. |
 | **Trafic en piste** | Votre flèche verte reste au milieu d’un tronçon de piste. Jusqu’à trois voitures devant vous apparaissent au-dessus et trois derrière vous en dessous, aux couleurs de la carte. Les plus proches sont à côté de vous. La colonne de gauche indique la distance en mètres le long du circuit. En course, celle de droite indique la position. |
+| **Cercle de course** | Le tour entier sous forme de cercle sur un instrument rond, la ligne d’arrivée en haut. Chaque voiture est une flèche aux couleurs de la carte, placée à la part du tour qu’elle a parcourue, et toutes tournent dans le sens des aiguilles d’une montre. Votre flèche est la plus grande. Une voiture dans la voie des stands est plus petite et se trouve à l’intérieur de la piste. Les repères en travers de la piste sont les fins de secteur, et ceux du bord divisent le tour en douze. |
 | **Carte du circuit** | Suivez tout le peloton sur un circuit reconnu grâce aux positions InSim. Chaque flèche indique l’orientation de la voiture. Un repère sans direction signifie que le cap manque. |
 | **Trajectoire théorique** | La piste tourne sous votre voiture, avec la trajectoire théorique dessinée. Quand la trajectoire ne passe pas sous la voiture, un voyant s’allume du côté où elle se trouve. Les chiffres sont la part de ce tour et du précédent que vous avez parcourue dessus. Voir [la trajectoire sous votre voiture](#la-trajectoire-sous-votre-voiture). |
+
+**Évolution de l’adhérence** dessine les mêmes tours complets que **Rythme**,
+et un **P** en bas marque un passage aux stands, après lequel commence une
+autre ligne. Le niveau baisse quand les pneus donnent moins pour une même
+conduite, et aussi quand vous leur en demandez plus : lisez-le à côté de
+**Rythme**. Des tours plus lents avec moins d’adhérence restante désignent les
+pneus. Des tours plus rapides avec moins d’adhérence restante signifient que
+vous attaquez davantage. L’évolution se calcule sur les cinq derniers tours
+depuis votre dernier arrêt, et il en faut au moins quatre.
 
 Quand l’écart est affiché, le chiffre est vert si vous êtes au moins
 1 km/h sous la limite, rouge si vous la dépassez de plus de 1 km/h et
@@ -1107,8 +1118,10 @@ s’éteignent et tous les panneaux s’estompent, y compris en VR.
 
 ### 10.2. Placer les fenêtres
 
-- Le classement, les écarts et le rythme apparaissent à gauche, les instruments
-  de la voiture en bas, les alertes, le trafic et le radar à droite. La carte
+- Le classement, les écarts, le rythme et l’évolution de l’adhérence
+  apparaissent à gauche, les instruments de la voiture en bas, avec le cercle
+  de course au-dessus d’eux au milieu, les alertes, le trafic et le radar à
+  droite. La carte
   s’ouvre à droite sur les écrans larges et à gauche sur les écrans plus
   étroits. À sa première activation, elle essaie le côté opposé si un autre
   calque occupe son emplacement. Studio conserve les positions et les tailles
@@ -1233,6 +1246,19 @@ Les deux indications peuvent être justes. Ce calque nécessite un circuit recon
 et les positions InSim. **Données partielles** signale des positions manquantes
 ou approximatives. Quand vous entrez dans la voie des stands, **AUX STANDS**
 remplace la liste.
+
+Utilisez **Cercle de course** pour évaluer un arrêt aux stands. Il montre le
+tour entier d’un coup d’œil : la ligne d’arrivée est en haut et les voitures
+tournent dans le sens des aiguilles d’une montre, si bien que la voiture qui
+vous précède sur la piste est la flèche suivante dans ce sens. Le calque ne
+calcule rien. Si un arrêt vous coûte un quart de tour, regardez un quart de
+cercle derrière votre flèche : les voitures qui s’y trouvent sont celles parmi
+lesquelles vous ressortiriez. Une voiture dans la voie des stands est dessinée
+à l’intérieur de la piste, à la hauteur de l’endroit où elle se trouve. Le
+cercle représente la distance le long du tour, pas le temps : les voitures se
+regroupent donc dans les parties lentes. Ce calque nécessite un circuit
+reconnu qui se referme sur lui-même et les positions InSim. Sans cela, la
+vitre indique ce qui manque.
 
 ### 10.8. Carte en direct et couleurs
 
@@ -2414,7 +2440,7 @@ historique du rythme et des pneus, même si deux pilotes partagent une
 voiture.
 
 Le panneau est le tableau de bord de la voiture observée. Ses cadrans, ses
-voyants et ses écrans sont ceux de l’[overlay](#101-les-24-calques), avec les
+voyants et ses écrans sont ceux de l’[overlay](#101-les-26-calques), avec les
 échelles et les limites que le pilote y a réglées. Chaque voiture est la flèche
 qu’elle a sur la carte, de la même couleur. Sans signal, les instruments restent
 en place, vides.
@@ -2452,28 +2478,23 @@ clignote si la voiture dépasse la limite.
   mesures utilisent uniquement la télémétrie du pilote local et fonctionnent
   même si la vidéo est désactivée. Un tiret (—) indique une mesure manquante.
   Une pédale à 0 % est complètement relâchée.
-- **Voiture** montre les quatre pneus vus de dessus. Les pneus avant (FL, FR) se
+- **Adhérence** montre les quatre pneus vus de dessus. Les pneus avant (FL, FR) se
   trouvent au-dessus des pneus arrière (RL, RR), la gauche et la droite étant
   celles du pilote. Ce sont ceux du calque **Adhérence** de l’overlay. Chacun se
   vide à mesure qu’il perd de l’adhérence et s’allume en entier quand il se
   bloque, patine ou glisse, avec les
   [mêmes couleurs et symboles](#105-lire-ladhérence-de-chaque-roue). Sur cette
   page, un symbole reste allumé environ une seconde après la dernière détection.
-  À côté de chaque pneu, le grand nombre est la température actuelle de l’air à
-  l’intérieur. Celui précédé de `Ø` est sa moyenne sur les derniers tours
-  complets, trois au maximum. Le dernier nombre indique de combien le dernier
-  tour a été plus chaud ou plus froid que le précédent. Il est orange à partir
-  d’un demi-degré de plus, bleu à partir d’un demi-degré de moins et gris entre
-  les deux, quand le pneu s’est stabilisé. Sous les pneus, vous voyez quel
-  essieu et quel côté sont plus chauds, et de combien. Jusqu’au premier tour
-  complet, et après un passage aux stands, il n’y a que la mesure actuelle et le
-  titre affiche **Air des pneus °C**.
 
-  Au cours d’un tour, la température de l’air varie de quelques degrés. La
-  moyenne en dit donc plus qu’une mesure isolée. LFS n’envoie que la
-  température de l’air, si bien que l’Observateur ne juge pas si un pneu se
-  trouve dans sa meilleure plage. Les températures figurent uniquement sur
-  le panneau du pilote, jamais sur la carte du circuit.
+  À côté des pneus, un écran montre comment leur adhérence évolue d’un tour à
+  l’autre, comme le [calque de l’overlay](#101-les-26-calques)
+  **Évolution de l’adhérence**. La ligne épaisse jaune est la moyenne des
+  quatre pneus sur chacun des dix derniers tours complets et les lignes fines
+  sont les pneus. Les chiffres à côté sont ceux du dernier tour, et
+  **Évolution** indique de combien la moyenne change à chaque tour. Le nombre
+  de tours figure à côté du titre. Le niveau baisse quand les pneus donnent
+  moins, et aussi quand le pilote leur en demande plus : lisez-le à côté de
+  **Rythme**.
 
   Entre les pneus, les voyants reprennent le champ `ShowLights` d’OutGauge pour
   la voiture observée, même aux stands. Un voyant moteur orange indique des
@@ -2503,6 +2524,13 @@ clignote si la voiture dépasse la limite.
   vous au-dessus et jusqu’à trois derrière vous en dessous, chacune avec sa
   distance en mètres. Les voitures à un tour ou plus comptent et celles aux
   stands sont exclues.
+- **Cercle de course** montre toutes les voitures autour du tour, comme le
+  [calque de l’overlay](#107-distinguer-les-rivaux-du-trafic) du même nom. La
+  ligne d’arrivée est en haut et les voitures tournent dans le sens des
+  aiguilles d’une montre, chacune avec la flèche qu’elle a sur la carte. Une
+  voiture dans la voie des stands est plus petite et se trouve à l’intérieur
+  de la piste. Il sert à évaluer parmi quelles voitures un arrêt aux stands
+  ferait ressortir le pilote. La page ne calcule rien.
 - **Radar** couvre 360° autour du pilote observé, l’avant de sa voiture orienté
   vers le haut. Il reprend la portée, les anneaux, le zoom automatique et les
   voyants de l’overlay : le voyant rouge d’un côté s’allume quand une voiture
@@ -2516,8 +2544,23 @@ clignote si la voiture dépasse la limite.
   sont la part de ce tour et du précédent que le pilote a parcourue dessus.
 - **Rythme** dessine les dix derniers tours complets du pilote observé et, en
   course, ceux des voitures devant et derrière au classement, comme le
-  [calque de l’overlay](#101-les-24-calques) du même nom. Le nombre de tours
+  [calque de l’overlay](#101-les-26-calques) du même nom. Le nombre de tours
   figure à côté du titre.
+- **Pneus** dessine la température de l’air dans chaque pneu, secteur par
+  secteur, sur les dix derniers tours complets. Le titre affiche
+  **Air par secteur °C**. Chaque pneu a la couleur de sa roue dans
+  **Analyse**, et à côté de sa ligne figure la mesure actuelle. Sous le
+  dessin, vous voyez quel essieu et quel côté de la voiture sont plus chauds,
+  et de combien. Un `Ø` devant indique que l’on compare les moyennes des
+  derniers tours complets, trois au maximum. Jusqu’au premier tour complet, et
+  après un passage aux stands, ce sont les mesures actuelles qui sont
+  comparées.
+
+  Au cours d’un tour, la température de l’air varie de quelques degrés : c’est
+  pourquoi chaque secteur a son point. LFS n’envoie que la température de
+  l’air, si bien que l’Observateur ne juge pas si un pneu se trouve dans sa
+  meilleure plage. Les températures figurent uniquement sur le panneau du
+  pilote, jamais sur la carte du circuit.
 - **Suivi** présente les mêmes [fiches](#125-suivi-des-pilotes) que
   **Session** pour les pilotes que vous avez marqués A, B, C ou D.
   Pour marquer un pilote sans quitter **Pilote**, faites un clic droit
@@ -2640,8 +2683,10 @@ Le premier bloc porte sur le relais en cours.
   tour et des points gris sur ceux qui ne comptent pas. À côté du titre
   figurent la tendance en secondes par tour et **Régularité**, la
   dispersion des temps.
-- **Pneus** trace la température de l’air dans chaque pneu à la fin de
-  chaque tour.
+- **Vitesse maximale** trace la vitesse la plus élevée de chaque tour du
+  relais, avec un point vert sur les tours qui ont atteint le meilleur
+  chiffre, lequel figure à côté du titre. Une aspiration, le vent ou une
+  voiture endommagée s’y voient.
 
 Le second bloc compare deux tours. Le tour examiné, marqué `L`, est le plus
 récent tant que **Suivre le dernier tour** est coché. Cliquez sur un tour
@@ -3057,7 +3102,7 @@ personnels ou des adresses réseau.
 | Les voyants **Drapeaux** restent éteints | Aucun drapeau n’est signalé ou la connexion InSim est perdue | Sélectionnez le calque pour voir les deux voyants allumés dans l’aperçu, puis vérifiez le [voyant de connexion](#92-voyant-de-connexion). |
 | L’Observateur s’ouvre mais les données cessent de s’actualiser | La page est disponible mais n’a plus de chronométrage récent | Vérifiez la connexion InSim. Si une capture est en cours, vérifiez aussi les échantillons reçus. Sur un autre écran, vérifiez également l’adresse et le port affichés. |
 | Il manque les écarts de secteur | Un temps de secteur manque ou les tours ne correspondent pas | Vérifiez la [référence de la session](#124-comparer-les-secteurs-en-direct). En course, attendez que les deux voitures passent le même intermédiaire dans le même tour. |
-| Le rythme moyen et les variations de température des pneus ont disparu | Un passage aux stands, un changement de pilote ou un manque de données a interrompu la série | Vérifiez le [panneau du pilote](#123-panneau-du-pilote-observé). Il faut deux relevés consécutifs sur la ligne d’arrivée pour la variation de température et trois tours chronométrés consécutifs pour la moyenne. |
+| Le rythme moyen et l’évolution de l’adhérence ont disparu | Un passage aux stands, un changement de pilote ou un manque de données a interrompu la série | Vérifiez le [panneau du pilote](#123-panneau-du-pilote-observé). La moyenne demande trois tours chronométrés consécutifs et l’évolution, quatre tours complets consécutifs. Après un changement de pilote, les lignes des pneus recommencent. |
 | Le chronométrage fonctionne, mais la vidéo est absente | La vidéo a sa propre connexion | Sur le réseau local, saisissez le [code vidéo](#partager-la-vidéo-en-direct) de Studio dans le lecteur. Pour une [invitation par Internet](#partager-sur-internet) avec vidéo, cliquez sur **Voir le direct**. Gardez la fenêtre de LFS ouverte et visible. |
 | Le code est refusé | Le code a expiré ou correspond à l’autre mode de connexion | Saisissez le code vidéo local dans le lecteur. Sur Internet, l’hôte saisit le code de l’invité dans Studio. Demandez un nouveau code si le compte à rebours est terminé. |
 | La carte et la vidéo suivent deux pilotes différents | La carte est indépendante de la caméra de LFS | Utilisez **Suivre sur la carte** pour modifier votre carte. Choisir un autre pilote dans **Réalisation** modifie la vue de tous les spectateurs de la vidéo. |

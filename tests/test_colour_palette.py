@@ -10,6 +10,7 @@ and the old gold as the yellow of a car ahead.
 from __future__ import annotations
 
 import importlib.util
+import itertools
 import json
 import re
 import sys
@@ -317,6 +318,47 @@ def test_no_two_pilot_lamps_are_taken_for_each_other(tool):
     totals = tool.score(recipe, recipe.colours)
     assert round(totals["views"], 1) >= tool.NORMAL_FLOOR
     assert round(totals["views_weak"], 1) >= tool.WEAK_TARGET
+
+
+def test_the_mean_of_the_tyres_reads_apart_from_each_of_them(tool):
+    """The picture of the grip: the mean is the line to look at, over the four tyres."""
+    from lfs_telemetry.telemetry.constants import WHEEL_DARK_COLORS
+    from lfs_telemetry.telemetry.tyre_trend import MEAN, MEAN_COLOUR, TREND_COLOURS
+
+    recipe = tool.parse(json.loads((RECIPE.parent / "tyre_trend.json").read_text(encoding="utf-8")))
+    in_use = {name if name != MEAN else "mean": colour for name, colour in TREND_COLOURS.items()}
+    assert recipe.colours == in_use and in_use["mean"] == MEAN_COLOUR
+    tyres = [name for name in in_use if name != "mean"]
+    assert tyres == list(WHEEL_DARK_COLORS)
+    for name, box in recipe.ranges.items():
+        assert tool.inside(recipe.colours[name], box), name
+    # A view is the mean beside one tyre: the pair nobody must take for each other.
+    assert sorted(recipe.pairs()) == sorted(tuple(sorted((tyre, "mean"))) for tyre in tyres)
+    totals = tool.score(recipe, in_use)
+    assert round(totals["views"], 1) >= 25.0 > tool.NORMAL_FLOOR
+    assert round(totals["views_weak"], 1) >= 20.0 > tool.WEAK_TARGET
+    assert totals["contrast"] >= recipe.floor
+    # With every colour, the four tyres read apart from each other too.
+    assert sorted(map(sorted, recipe.apart)) == sorted(
+        sorted(pair) for pair in itertools.combinations(tyres, 2)
+    )
+    assert round(totals["apart"], 1) >= tool.NORMAL_FLOOR
+    for tyre in tyres:
+        # A tyre has the hue of its wheel in the charts of Studio, four fifths of its
+        # lightness and as much of its colour as fits: it is darker, not greyer.
+        own, studio = tool.lch(in_use[tyre]), tool.lch(WHEEL_DARK_COLORS[tyre])
+        assert own[0] == pytest.approx(0.8 * studio[0], abs=0.004), tyre
+        assert abs(own[2] - studio[2]) < 1.0, tyre
+        assert 0.93 * studio[1] <= own[1] <= studio[1] + 0.002, tyre
+        assert tool.luminance(in_use[tyre]) < 0.5 * tool.luminance(MEAN_COLOUR), tyre
+    # Mixed with the dark ground instead, the orange and the red came too close.
+    mixed = {"FR": "#bc7733", "RR": "#bc4753"}
+    assert tool.distance(mixed["FR"], mixed["RR"]) < tool.NORMAL_FLOOR
+    # Those who confuse red and green take two of the tyres for each other, as in Studio,
+    # where the colours come from: each tyre is named beside the picture, with its figure.
+    between = list(itertools.combinations((in_use[tyre] for tyre in tyres), 2))
+    assert min(tool.weak(one, other) for one, other in between) < tool.WEAK_FLOOR
+    assert tool.weak(WHEEL_DARK_COLORS["FR"], WHEEL_DARK_COLORS["RL"]) < tool.WEAK_FLOOR
 
 
 def test_observer_lights_the_same_colours_as_the_overlay():

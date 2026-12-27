@@ -30,11 +30,13 @@ from .diagnostics import (
 )
 from .dials import RpmDialWindow, SpeedDialWindow
 from .gaps import GapAheadWindow, GapBehindWindow, _GapWindow
+from .grip_trend import GripTrendWindow
 from .inputs import (
     GearWindow,
     RpmWindow,
 )
 from .pace import PaceWindow
+from .race_circle import RaceCircleWindow
 from .radar import RadarWindow
 from .session import SessionInfoWindow
 from .simple import (
@@ -61,8 +63,10 @@ __all__ = [
     "GapAheadWindow",
     "GapBehindWindow",
     "GearWindow",
+    "GripTrendWindow",
     "PaceWindow",
     "PitLimiterWindow",
+    "RaceCircleWindow",
     "RadarWindow",
     "RpmDialWindow",
     "RpmWindow",

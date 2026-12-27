@@ -1,7 +1,8 @@
-"""The car on the engineer's page: the grip picture of the overlay, with its readings.
+"""The grip on the engineer's page: the four tyres of the overlay, beside how they go.
 
 The page draws the shapes of :mod:`lfs_telemetry.signs`, which the driver's
-overlay draws too, so that both people talk about the same signs.
+overlay draws too, so that both people talk about the same signs. Beside the
+tyres is the picture of their grip lap after lap (:mod:`.observer_trends`).
 """
 
 from __future__ import annotations
@@ -20,12 +21,16 @@ WHEELS_STYLE = r"""
   .sign-line { fill:none; stroke:currentColor; }
   #wheels { container: wheels / inline-size;
     display: flex; flex-direction: column; gap: 5px; }
-  /* Each reading is beside its tyre. */
-  .wheel-plan { flex: 1; display: grid; gap: 4px;
-    grid-template: repeat(2, minmax(clamp(50px, min(21cqw, var(--dial-room, 100vh) / 2), 84px), 1fr))
-      / minmax(58px, 24%) 1fr minmax(58px, 24%); }
-  .wheel-plan svg.grip { grid-area: 1 / 2 / 3 / 3; width: 100%; height: 0; min-height: 100%;
+  /* The four tyres, and beside them how their grip goes lap after lap. */
+  .grip-panel { flex: 1; display: grid; gap: 8px; align-items: stretch;
+    grid-template-columns: clamp(92px, 27cqw, 128px) minmax(0, 1fr); }
+  .wheel-plan { display: grid; min-height: clamp(108px, min(31cqw, var(--dial-room, 100vh)), 150px); }
+  .wheel-plan svg.grip { grid-area: 1 / 1; width: 100%; height: 0; min-height: 100%;
     align-self: center; stroke: none; }
+  @container wheels (max-width: 280px) {
+    .grip-panel { grid-template-columns: minmax(0, 1fr); }
+    .wheel-plan { justify-self: center; width: 128px; }
+  }
   /* A tyre is dark rubber on every skin, and its colours are those of the overlay. */
   .tyre { --level: #80828e; color: #121216; }
   .tyre[data-level=good] { --level: #78e68c; }
@@ -50,7 +55,7 @@ WHEELS_STYLE = r"""
   @media (prefers-reduced-motion:no-preference) {
     .tyre-level { transition: transform 90ms linear; }
   }
-  #dash-warnings { grid-area: 1 / 2 / 3 / 3; z-index: 1; display: grid;
+  #dash-warnings { grid-area: 1 / 1; z-index: 1; display: grid;
     align-self: center; justify-self: center; justify-items: center; gap: 2px; }
   .dash-lamp { display: grid; place-items: center; width: clamp(23px, 11cqw, 29px);
     height: 22px; background: #382917; color: #ffc062; border: 1px solid #aa7339;
@@ -59,18 +64,9 @@ WHEELS_STYLE = r"""
   .dash-lamp:is(.engine_severe,.oil_warn,.battery) {
     background: #431e27; color: #ff9292; border-color: #b35460; }
   .dash-lamp.engine_severe { background: #b7283a; color: #fff; border-color: #ff9292; }
-  /* The reading of now, over the mean of the last laps and what a lap changes. */
-  .corner { padding: 3px 5px; border-radius: 7px; background: var(--panel); color: var(--dim);
-    display: grid; grid-template-columns: auto 1fr; align-items: baseline; align-content: center; gap: 0 2px; }
-  .wheel-id { font: 650 11px var(--font); }
-  .air { justify-self: end; font: 700 clamp(19px,7.6cqw,25px)/1.1 var(--figures);
-    color: var(--text); white-space: nowrap; letter-spacing: -.03em; }
-  .wheel-trend { grid-column: 1 / 3; display: grid; justify-items: end; white-space: nowrap;
-    font: 600 clamp(11.5px,4.7cqw,14px)/1.2 var(--figures); font-variant-numeric: tabular-nums; }
+  /* Which end and which side run warmer, under the picture of the air. */
   #tyre-balance { min-height: 1.3em; text-align: center; color: var(--dim);
-    font: 600 clamp(12px,4.6cqw,14px)/1.3 var(--font); }
-  .wheels .up { color: #e8ad77; }
-  .wheels .down { color: #8ebfe3; }
+    font: 600 13px/1.3 var(--font); }
   #driver.offline .wheel-plan { opacity: .6; }
   /* The pilot lamps of the overlay: the two flags and the pit limiter beside the observed
      car, the yellow flag in the header for everybody. Dark, the lens keeps a trace of its colour. */
@@ -116,8 +112,8 @@ function pilotLamps(state, r) {
     + flagLamp("yellow", state.flags?.yellow?.length > 0) + limiterLamp(state) + "</div>";
 }
 
-// The picture is fixed. Keep its tyres and the four readouts across frames
-// so a change of speed or position never rebuilds the car.
+// The picture is fixed. Keep its tyres across frames so a change of speed
+// or position never rebuilds them.
 const WHEEL_CORNERS = "FL FR RL RR".split(" ");
 const TYRE_EVENTS = "lock spin slide".split(" ");
 let wheelViews = null, tyreOwner = null;
@@ -187,42 +183,27 @@ function drawWarnings(warnings) {
 }
 
 function mountWheels() {
-  const cell = corner => `<div class="corner" role="group" aria-label="${corner}">
-    <span class="wheel-id">${corner}</span>
-    <b class="air" id="air-${corner}" title="${esc(say("me_air"))}"></b>
-    <span class="wheel-trend"><span id="mean-${corner}"></span>
-      <span id="heat-${corner}" title="${esc(say("me_change"))}"></span></span></div>`;
   $("wheels").innerHTML =
-    `<h3>${esc(say("me_car"))} <span id="tyre-units"></span></h3>`
-    + `<div class="wheel-plan">${carPicture()}<div id="dash-warnings" aria-live="polite"></div>`
-    + WHEEL_CORNERS.map(cell).join("") + '</div><div id="tyre-balance"></div>';
+    `<h3>${esc(say("me_grip"))} <span id="grip-laps"></span></h3>`
+    + `<div class="grip-panel"><div class="wheel-plan">${carPicture()}`
+    + '<div id="dash-warnings" aria-live="polite"></div></div>'
+    + '<div class="screen trend-screen" id="grip-screen"></div></div>';
   return WHEEL_CORNERS.map(corner => ({
-    corner, air: $("air-" + corner), mean: $("mean-" + corner), change: $("heat-" + corner),
-    tyre: $("tyre-" + corner), level: $("level-" + corner), lights: $("lights-" + corner),
+    corner, tyre: $("tyre-" + corner), level: $("level-" + corner), lights: $("lights-" + corner),
     name: $("grip-" + corner), grip: null, shown: "", lit: ""
   }));
 }
 
-// How warm the tyres run. The large figure is the reading of now, which moves a
-// degree or two along a lap. Where a tyre is going is said beside it, by the mean
-// of the last whole laps and by what it changes in one.
+// How warm the tyres run is drawn sector by sector (observer_trends.py). Under that
+// picture, which end and which side run warmer: by the means of the last whole laps
+// once there are any, which stay still along the lap, and by the air of now until then.
 const degrees = value => Number.isFinite(value) ? Math.round(value) + "°" : "—";
-function drawTemperatures(me) {
+function drawTyreBalance(me) {
   const laps = me.tyre_laps > 0 ? me.tyre_laps : 0, warm = {};
-  updateText($("tyre-units"), laps ? say("me_air_mean", {n: laps}) : say("me_air"));
-  for (const view of wheelViews) {
-    const {temp_c, mean_c, change_c} = me.tyres?.find(w => w.corner === view.corner) ?? {};
-    warm[view.corner] = laps ? mean_c : temp_c;
-    const change = laps && Number.isFinite(change_c) ? Number(change_c.toFixed(1)) : null;
-    updateText(view.air, degrees(temp_c));
-    updateText(view.mean, laps ? "Ø " + degrees(mean_c) : "");
-    updateText(view.change, change == null ? ""
-      : say("me_per_lap", {change: decimal(signed(change, 1, "±"))}));
-    // LFS sends whole degrees. Less than half of one says that the tyre has settled.
-    const tone = change >= 0.5 ? "up" : change <= -0.5 ? "down" : "";
-    if (view.change.className !== tone) view.change.className = tone;
+  for (const corner of WHEEL_CORNERS) {
+    const {temp_c, mean_c} = me.tyres?.find(w => w.corner === corner) ?? {};
+    warm[corner] = laps ? mean_c : temp_c;
   }
-  // The warmer end and the warmer side. By the means it stays still along the lap.
   const {FL, FR, RL, RR} = warm;
   const warmer = (difference, more, less) => {
     const gap = Math.round(Math.abs(difference) / 2);
@@ -275,7 +256,7 @@ function drawWheels(state, me, r) {
   if (!continuous) resetWheels();
   tyreOwner = state.live ? owner : null;
   drawWarnings(state.live ? me.warnings : null);
-  drawTemperatures(me);
+  drawTyreBalance(me);
   for (const view of wheelViews) {
     const wheel = me.tyres?.find(w => w.corner === view.corner);
     // The level follows the tyre within two readings, as on the overlay.
@@ -290,8 +271,8 @@ function drawWheels(state, me, r) {
     "__GRIP__",
     json.dumps(
         {
-            # Its readings say which tyre is which, so there is no car between them
-            # and they are closer than on the overlay.
+            # The screen beside them names each tyre, so there is no car between
+            # them and they are closer than on the overlay.
             "picture": (156, 180),
             "tyre": signs.TYRE,
             "axle": (42, signs.AXLE[1]),

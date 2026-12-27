@@ -1132,6 +1132,7 @@ def build_snapshot(
     last_sample_accel_lon_ms2: float | None = None,
     last_sample_tyres: list[dict[str, Any]] | None = None,
     tyre_laps: dict[str, Any] | None = None,
+    tyre_trend: dict[str, Any] | None = None,
     pace_3_ms: int | None = None,
     fuel_burn_pct_per_lap: float | None = None,
     monotonic_ts: float = 0.0,
@@ -1217,6 +1218,9 @@ def build_snapshot(
         # The last whole laps, up to three: how many they are, the mean air
         # temperature of each tyre over them, and what the newest one changed.
         "tyre_laps": tyre_laps,
+        # The whole laps of the picture of the pace: the grip each tyre kept in
+        # hand over each of them and the air inside it sector by sector.
+        "tyre_trend": tyre_trend,
         "pace_3_ms": pace_3_ms,
         "fuel_burn_pct_per_lap": _rounded(fuel_burn_pct_per_lap, 3),
         "current_lap_ms": int(current_lap_ms) if current_lap_ms else None,

@@ -36,9 +36,11 @@ from .lap_pace import lap_pace
 from .map_markers import map_arrow, map_finish_index, map_splits, penalty_label, race_position
 from .map_pits import map_pit_paths
 from .observer_stop import completed_stop
+from .race_circle import race_circle
 from .timing_marks import timing_marks
 from .track_traffic import track_traffic
 from .tyre_state import grip_in_hand
+from .tyre_trend import TrendView, air_trend, grip_trend
 
 #: Seconds a place gained or lost stays marked on the page.
 HOLD_S = 12.0
@@ -516,7 +518,7 @@ def _tyres(snap: Mapping[str, Any], active: Mapping[str, list[str]] | None) -> l
     """Match live grip, events and air temperature to those of the last laps by corner."""
     current = _wheel_rows(snap)
     laps = _mapping(snap.get("tyre_laps"))
-    means, changes = _mapping(laps.get("mean_c")), _mapping(laps.get("change_c"))
+    means = _mapping(laps.get("mean_c"))
     result = []
     for corner in WHEEL_ORDER_CANON:
         now = current.get(corner, {})
@@ -526,7 +528,6 @@ def _tyres(snap: Mapping[str, Any], active: Mapping[str, list[str]] | None) -> l
                 "corner": corner,
                 "temp_c": _number(now.get("temp_c")),
                 "mean_c": _number(means.get(corner)),
-                "change_c": _number(changes.get(corner)),
                 "grip_pct": None if grip is None else round(100.0 * grip, 1),
                 "active": [event for event in _TYRE_EVENTS if now.get(event) is True]
                 if active is None
@@ -612,6 +613,34 @@ def _pace(rows: Sequence[Mapping[str, Any]], mode: str) -> dict[str, Any]:
     }
 
 
+def _trend(view: TrendView) -> dict[str, Any]:
+    """A picture of how the tyres go that the overlay also draws, as plain data."""
+    return {
+        "trend": view.trend,
+        "count": view.known,
+        "tyres": [
+            {
+                "wheel": tyre.wheel,
+                "last": tyre.last,
+                "lines": [[list(point) for point in line] for line in tyre.lines],
+            }
+            for tyre in view.tyres
+        ],
+        "marks": [list(mark) for mark in view.marks],
+        "laps": [list(mark) for mark in view.laps],
+    }
+
+
+def _circle(snap: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """The cars round the lap as [row, share of the lap, in the pits], in the order of the rows."""
+    found = race_circle(snap, rows)
+    return {
+        "cars": [[car.row, car.share, car.pit] for car in found.cars],
+        "splits": list(found.splits),
+        "note": found.note,
+    }
+
+
 def _traffic(snap: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     """The neighbours on the track as [row, metres], the nearest first on each side."""
     found = track_traffic(snap, rows)
@@ -683,9 +712,11 @@ def observer_state(
     cars it races (``pace``, see :mod:`.lap_pace`), per-wheel
     data (``tyres``, with live events held by
     :class:`TyreWatch` when ``active`` is supplied; the air temperature is
-    ``temp_c`` now, ``mean_c`` over the last ``tyre_laps`` whole laps, up to
-    three, and ``change_c`` from the lap before the last), the nearest cars along the
-    track (``traffic``, see :mod:`.track_traffic`), the lap in progress (``lap_ms``
+    ``temp_c`` now and ``mean_c`` over the last ``tyre_laps`` whole laps, up to
+    three), the nearest cars along the track (``traffic``, see
+    :mod:`.track_traffic`), every car round the lap (``circle``, see
+    :mod:`.race_circle`), how its tyres go lap after lap (``grip_trend``
+    and ``air_trend``, see :mod:`.tyre_trend`), the lap in progress (``lap_ms``
     run so far and ``delta_ms`` against its best, negative when it is
     ahead) and the fuel left (``fuel_pct`` of the tank, ``fuel_laps`` at
     the rate it is burning, ``fuel_burn_pct_per_lap`` in tank percentage
@@ -840,6 +871,9 @@ def observer_state(
             "tyres": _tyres(snap, active if on_track else {}),
             "tyre_laps": _int(_mapping(snap.get("tyre_laps")).get("laps")) or 0,
             "traffic": _traffic(snap, rows) if live else None,
+            "circle": _circle(snap, rows) if live else None,
+            "grip_trend": _trend(grip_trend(snap)),
+            "air_trend": _trend(air_trend(snap)),
             "pace_3_ms": out_rows[mine]["pace_3_ms"],
             "pace": _pace(rows, mode),
             "lap_ms": _int(snap.get("current_lap_ms")) if racing else None,

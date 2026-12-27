@@ -1421,8 +1421,6 @@ _ES: dict[str, str] = {
     "Finish ≈ {margin} laps": "Meta ≈ {margin} v",
     "Performance": "Rendimiento",
     "3-lap avg.": "Media 3 v",
-    "Air now °C": "Aire actual °C",
-    "Air °C · Ø {n}-lap avg.": "Aire °C · Ø media {n} v",
     "Front {change}": "Delante {change}",
     "Rear {change}": "Detrás {change}",
     "Left {change}": "Izquierda {change}",
@@ -2143,6 +2141,11 @@ _ES: dict[str, str] = {
     "Race": "Carrera",
     "Radar": "Radar",
     "Track traffic": "Tráfico en pista",
+    "Race circle": "Círculo de carrera",
+    "Grip trend": "Tendencia de agarre",
+    "Air by sector °C": "Aire por sector °C",
+    "The grip each tyre kept in hand over your last ten whole laps: the higher, the more. The thick line is the mean of the four tyres and the thin ones are each tyre in its colour. The trend is how much grip you gain or lose with each lap.": "El agarre que le quedó a cada neumático en tus diez últimas vueltas enteras: cuanto más arriba, más. La línea gruesa es la media de los cuatro y las finas son cada neumático en su color. La tendencia es cuánto agarre ganas o pierdes con cada vuelta.",
+    "The lap as a circle, with every car where it is on the track, in the colours they have on the map. The finish line is at the top and the cars go round clockwise. A car in the pit lane is inside the circle. Use it to judge where you would rejoin after a pit stop.": "La vuelta como un círculo, con cada coche donde está en la pista y en el color que tiene en el mapa. La meta está arriba y los coches giran en el sentido de las agujas del reloj. Un coche en boxes va por dentro del círculo. Sirve para calcular dónde saldrías después de una parada.",
     "Change the map zoom": "Cambiar el zoom del mapa",
     (
         "Arrows point where each car is facing. A P marks cars in the pit lane. "
@@ -2552,7 +2555,6 @@ _ES: dict[str, str] = {
     "{laps} left": "quedan {laps}",
     "Stint {n}": "Tanda {n}",
     "Start": "Salida",
-    "Air inside at the end of the lap, °C": "Aire interior al acabar la vuelta, °C",
     "Follow the newest lap": "Seguir la última vuelta",
     "Reference lap": "Vuelta de referencia",
     "Lap to compare": "Vuelta que se compara",

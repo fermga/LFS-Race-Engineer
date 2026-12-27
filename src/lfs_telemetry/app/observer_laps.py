@@ -86,8 +86,8 @@ LAPS_PANEL = f"""
           <div id="laps-pace"></div>
         </div>
         <div class="block">
-          <h3><span id="h-laps-tyres"></span><span id="laps-tyres-note"></span></h3>
-          <div id="laps-tyres"></div>
+          <h3><span id="h-laps-top"></span><span id="laps-top-note"></span></h3>
+          <div id="laps-top"></div>
         </div>
       </div>
       <div id="laps-compare">
@@ -157,11 +157,9 @@ LAPS_STYLE = """
     display: none !important; }
   #laps-panel { grid-area: 1 / 1; flex: 1; container: laps / inline-size;
     --reference: var(--text); --compared: var(--accent); --throttle: var(--good); --brake: var(--bad);
-    --FL: #4ea3ff; --FR: #ffa040; --RL: #7ed957; --RR: #ff5d6c;
     /* The map, with what is said under it, and the rows of the charts share the height
        of the window. */
     --map: clamp(230px,33vh,430px); --unit: clamp(30px,(100vh - 340px - var(--map))/7.7,64px); }
-  :root[data-mode="light"] #laps-panel { --FL: #095d9e; --FR: #904d00; --RL: #35731a; --RR: #b02a39; }
   #laps-note { margin-left: auto; color: var(--dim); font: 500 13px var(--font); }
   #laps-empty { margin: auto; padding: var(--pad); color: var(--dim); text-align: center; }
   #laps-empty:empty, #laps-wait:empty, #laps-map-key:empty { display: none; }
@@ -309,18 +307,10 @@ LAPS_STYLE = """
   .laps-figure .dots { stroke: var(--accent); stroke-width: 8; }
   .laps-figure .out { stroke: var(--dim); stroke-width: 8; }
   .laps-figure .fastest { stroke: var(--good); stroke-width: 10; }
-  .laps-figure :is(.FL,.FR,.RL,.RR) { stroke-width: 2; }
-  .laps-figure .FL { stroke: var(--FL); }
-  .laps-figure .FR { stroke: var(--FR); }
-  .laps-figure .RL { stroke: var(--RL); }
-  .laps-figure .RR { stroke: var(--RR); }
   .laps-figure i { position: absolute; left: -46px; width: 42px; transform: translateY(-50%); color: var(--dim);
     font: 600 10.5px var(--figures); font-style: normal; text-align: right; }
   .laps-figure u { position: absolute; top: calc(100% + 5px); transform: translateX(-50%); color: var(--dim);
     font: 600 10.5px var(--figures); text-decoration: none; }
-  .laps-wheels { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; font: 600 12px var(--figures); }
-  .laps-wheels i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px;
-    vertical-align: -1px; }
   html[data-touch-scroll] :is(#laps-map,#laps-charts,#laps-charts *) { touch-action: none; }
   @container laps (max-width: 900px) {
     #laps-body { grid-template-columns: minmax(0,1fr); }
@@ -656,18 +646,20 @@ function lapsPace(list) {
     {cls:"out", values:times.map((t,i) => counted.has(i) ? null : Math.min(t,high)), dots:() => "out"}],
     {low, high, labels, level:best, mark:value => lapTime(Math.round(value*1000)).replace(/\.000$/,"").replace(/00$/,"")});
 }
-function lapsTyres(list) {
+// The top speed of each lap of the stint: a tow, the wind or a car that is damaged show in it.
+// The fastest of them is marked, and its level is drawn across.
+function lapsTop(list) {
   const laps = list.laps.filter(lap => lap.stint === list.laps.at(-1)?.stint);
-  const all = laps.flatMap(lap => lap.tyres_c || []).filter(value => value != null);
-  if (!all.length) return "";
-  const low = Math.floor(Math.min(...all)/10)*10, high = Math.max(low+10,Math.ceil(Math.max(...all)/10)*10);
-  const wheels = LAPS.wheels.map((wheel,k) => ({cls:wheel, values:laps.map(lap => lap.tyres_c?.[k] ?? null)}))
-    .filter(line => line.values.some(value => value != null));
-  // Each wheel by its name beside its colour, with what it read last.
-  const key = wheels.map(line => `<span><i style="background:var(--${line.cls})"></i>${line.cls} `
-    + `${Math.round(line.values.findLast(value => value != null))}°</span>`).join("");
-  return `<p class="laps-wheels">${key}</p>`
-    + lapsFigure(laps,wheels,{low, high, labels:[low,(low+high)/2,high], mark:value => String(Math.round(value))});
+  const speeds = laps.map(lap => Number.isFinite(lap.top_kmh) ? lap.top_kmh : null);
+  const known = speeds.filter(value => value != null);
+  if (!known.length) return {figure:"", best:null};
+  const best = Math.max(...known), least = Math.min(...known);
+  const low = Math.floor((least-1)/5)*5, high = Math.max(low+10,Math.ceil((best+1)/5)*5);
+  const step = [5,10,20,50].find(size => (high-low)/size <= 4) || 100;
+  const labels = [];
+  for (let value = Math.ceil(low/step)*step; value <= high; value += step) labels.push(value);
+  return {best, figure:lapsFigure(laps,[{cls:"line", values:speeds, dots:i => speeds[i] === best ? "fastest" : "dots"}],
+    {low, high, labels, level:best, mark:value => String(Math.round(value))})};
 }
 function lapsCornerTable(list, reference, lap) {
   const compared = reference ? lapsCorners(list,reference,lap) : null;
@@ -1070,7 +1062,9 @@ async function drawLaps() {
   updateText($("laps-pace-note"),[stint.trend_ms_per_lap != null ? say("pace_trend")+" "+say("me_per_lap",{change:signed(stint.trend_ms_per_lap/1000,2,"±")+" s"}) : "",
     stint.spread_ms != null ? say("laps_spread")+" "+(stint.spread_ms/1000).toFixed(2)+" s" : ""].filter(Boolean).join(" · "));
   updateMarkup($("laps-pace"),lapsPace(list));
-  updateMarkup($("laps-tyres"),lapsTyres(list));
+  const top = lapsTop(list);
+  updateText($("laps-top-note"),top.best == null ? "" : decimal(top.best.toFixed(1))+" km/h");
+  updateMarkup($("laps-top"),top.figure);
   const options = (chosen,skip) => laps.slice().reverse().filter(lap => lap.id !== skip).map(lap =>
     `<option value="${lap.id}"${lap.id === chosen ? " selected" : ""}>${esc(lapsName(lap)+" · "+lapTime(lap.time_ms))}</option>`).join("");
   for (const [id,chosen,skip] of [["laps-compared",pair.compared,null],["laps-reference",pair.reference,pair.compared]]) {
@@ -1126,8 +1120,7 @@ async function drawLaps() {
 function setupLaps() {
   $("view-laps").textContent = $("h-laps").textContent = say("laps");
   $("h-laps-pace").textContent = say("pace");
-  $("h-laps-tyres").textContent = say("laps_tyres");
-  $("laps-tyres-note").textContent = say("laps_tyres_note");
+  $("h-laps-top").textContent = say("laps_top");
   $("laps-follow-text").textContent = say("laps_follow");
   $("laps-map").setAttribute("aria-label",say("h_map"));
   $("laps-paint").setAttribute("aria-label",say("laps_paint"));
@@ -1248,7 +1241,6 @@ function setupLaps() {
     json.dumps(
         {
             "kept": LAPS_KEPT,
-            "wheels": ["FL", "FR", "RL", "RR"],
             "lines": LAPS_MAP_LINES,
             "corner": LAPS_CORNER_VIEW,
             "least_m": LAPS_LEAST_SPAN_M,

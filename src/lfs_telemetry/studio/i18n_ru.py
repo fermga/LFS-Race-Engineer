@@ -1236,8 +1236,6 @@ RU: dict[str, str] = {
     "Finish ≈ {margin} laps": "На финише ≈ {margin} кр.",
     "Performance": "Темп",
     "3-lap avg.": "Ср. 3 кр.",
-    "Air now °C": "Воздух сейчас, °C",
-    "Air °C · Ø {n}-lap avg.": "Воздух, °C · Ø ср. {n} кр.",
     "Front {change}": "Спереди {change}",
     "Rear {change}": "Сзади {change}",
     "Left {change}": "Слева {change}",
@@ -2143,6 +2141,11 @@ RU: dict[str, str] = {
     "Race": "Гонка",
     "Radar": "Радар",
     "Track traffic": "Трафик на трассе",
+    "Race circle": "Кольцо гонки",
+    "Grip trend": "Динамика зацепа",
+    "Air by sector °C": "Воздух по секторам, °C",
+    "The grip each tyre kept in hand over your last ten whole laps: the higher, the more. The thick line is the mean of the four tyres and the thin ones are each tyre in its colour. The trend is how much grip you gain or lose with each lap.": "Запас сцепления каждой шины за последние десять полных кругов: чем выше, тем больше запас. Толстая линия — среднее по четырём шинам, тонкие — каждая шина своим цветом. Динамика — сколько сцепления вы набираете или теряете с каждым кругом.",
+    "The lap as a circle, with every car where it is on the track, in the colours they have on the map. The finish line is at the top and the cars go round clockwise. A car in the pit lane is inside the circle. Use it to judge where you would rejoin after a pit stop.": "Круг в виде кольца: каждая машина там, где она находится на трассе, тех же цветов, что и на карте. Линия финиша вверху, машины движутся по часовой стрелке. Машина на пит-лейн показана внутри кольца. По нему можно оценить, где вы вернётесь на трассу после пит-стопа.",
     "Change the map zoom": "Изменить масштаб карты",
     (
         "Arrows point where each car is facing. A P marks cars in the pit lane. "
@@ -2506,7 +2509,6 @@ RU: dict[str, str] = {
     "{laps} left": "осталось {laps}",
     "Stint {n}": "Стинт {n}",
     "Start": "Старт",
-    "Air inside at the end of the lap, °C": "Воздух в шине в конце круга, °C",
     "Follow the newest lap": "Следить за последним кругом",
     "Reference lap": "Эталонный круг",
     "Lap to compare": "Сравниваемый круг",

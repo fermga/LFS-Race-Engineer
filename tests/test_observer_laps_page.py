@@ -656,6 +656,64 @@ served = {"laps.json":LIST, "laps/1.json":A, "laps/2.json":B};
     )
 
 
+def test_the_top_speed_of_each_lap_of_the_stint_is_drawn_with_the_fastest_marked():
+    _run_page_script(
+        _DRIVER_DOM
+        + _TEXTS
+        + r"""
+const count = (text,piece) => text.split(piece).length-1;
+const lap = (id,stint,top_kmh) => ({id,lap:id,stint,top_kmh,time_ms:80000,flying:true});
+// The laps of the run in progress: the one before the stop is left out, whatever it reached.
+const list = {laps:[lap(1,1,250),lap(2,2,181.4),lap(3,2,null),lap(4,2,186.26),lap(5,2,184)]};
+const {best,figure} = lapsTop(list);
+assert.equal(best,186.26);
+// The scale is in round figures that hold every lap.
+assert.deepEqual([...figure.matchAll(/<i style="top:([0-9.]+)%">(\d+)<\/i>/g)].map(found => [found[1],found[2]]),
+  [["100.0","180"],["50.0","185"],["0.0","190"]]);
+// A dot to each lap that has a figure, the fastest marked and its level drawn across.
+assert.ok(figure.includes('<path class="line" stroke-linejoin="round" d="M0.0 86.0L66.7 37.4L100.0 60.0"/>'));
+assert.deepEqual([count(figure,'<path class="dots"'),count(figure,'<path class="fastest"')],[2,1]);
+assert.ok(figure.includes('<path class="fastest" stroke-linecap="round" d="M66.7 37.4h.01"/>'));
+assert.ok(figure.includes('<path class="level" d="M0 37.4H100"/>'));
+// Under them, the four laps of the run.
+assert.equal(count(figure,"<u style="),4);
+// A slow run keeps ten km/h from the foot to the top, so that two laps alike are not a mountain.
+const flat = lapsTop({laps:[lap(1,1,151),lap(2,1,151.2)]}).figure;
+assert.deepEqual([...flat.matchAll(/<i style="top:[0-9.]+%">(\d+)<\/i>/g)].map(found => found[1]),["150","155","160"]);
+// Laps without the figure, or no laps at all: nothing to draw.
+for (const none of [{laps:[]},{laps:[lap(1,1,null),lap(2,1,undefined)]}])
+  assert.deepEqual(lapsTop(none),{figure:"",best:null});
+"""
+    )
+
+
+def test_the_tab_shows_the_top_speed_of_the_laps_with_the_best_of_them_in_its_heading(sample):
+    _run_page_script(
+        _DRIVER_DOM
+        + _documents(sample)
+        + _TEXTS
+        + _SERVED
+        + """
+served = {"laps.json":LIST, "laps/1.json":A, "laps/2.json":B};
+(async () => {
+  await syncLaps(engineer(7));
+  const tops = LIST.laps.map(lap => lap.top_kmh), best = Math.max(...tops);
+  assert.ok(tops.length === 2 && tops.every(Number.isFinite));
+  assert.equal($("laps-top-note").textContent,best.toFixed(1)+" km/h");
+  const figure = $("laps-top").innerHTML;
+  assert.equal(figure,lapsTop(LIST).figure);
+  // Every lap that reached the best speed is marked: on a long straight that can be all of them.
+  assert.equal(figure.split('<path class="fastest"').length-1,tops.filter(top => top === best).length);
+  assert.equal(figure.split('<path class="ring"').length-1,2);
+  // The air of the tyres is no longer here: it is in the view of the driver, sector by sector.
+  assert.ok(!("tyres_c" in LIST.laps[0]));
+})().catch(error => { console.error(error); process.exitCode = 1; });
+"""
+    )
+    assert '<div id="laps-top"></div>' in PAGE and "laps-tyres" not in PAGE
+    assert '$("h-laps-top").textContent = say("laps_top");' in PAGE
+
+
 def test_what_a_lap_says_never_becomes_markup(sample):
     """The names of the track and the car come from the game and from mods."""
     hostile = '<img src=x onerror="globalThis.PWNED=1">'
@@ -671,7 +729,7 @@ served = {{"laps.json":{json.dumps(listing)}, "laps/1.json":A, "laps/2.json":B}}
   await syncLaps(engineer(7));
   assert.equal($("laps-note").textContent,{json.dumps(hostile + " · " + hostile)});
   for (const id of ["laps-note","laps-list","laps-tiles","laps-corners","laps-rows","laps-key","laps-bands","laps-map-key","laps-pace",
-                    "laps-tyres","laps-paint","laps-compared","laps-reference"])
+                    "laps-top","laps-paint","laps-compared","laps-reference"])
     assert.ok(!$(id).innerHTML.includes("<img"),id);
 }})().catch(error => {{ console.error(error); process.exitCode = 1; }});
 """

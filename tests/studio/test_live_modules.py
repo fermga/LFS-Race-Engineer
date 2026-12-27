@@ -71,6 +71,8 @@ WINDOW_CLASSES = [
     lm.SpeedDeltaLightsWindow,
     lm.SpeedDeltaDialWindow,
     lm.PaceWindow,
+    lm.GripTrendWindow,
+    lm.RaceCircleWindow,
 ]
 
 

@@ -25,7 +25,7 @@ from .. import user_dirs
 from ..appearance import CUSTOM_SKIN, custom_skin, dump_custom, parse_custom
 from ..lfs_paths import settings, settings_bool
 from ..telemetry import map_style
-from ..telemetry.constants import WHEEL_ORDER_CANON
+from ..telemetry.constants import WHEEL_DARK_COLORS, WHEEL_ORDER_CANON
 from ..telemetry.map_markers import MAP_ARROW_HEX, MAP_PODIUM_HEX
 from ..telemetry.map_style import (
     MAP_GAIN_COLOR,
@@ -206,12 +206,7 @@ def colour_ramp(stops: tuple[str, ...], count: int) -> list[QColor]:
 WHEEL_ORDER_UI: tuple[str, ...] = WHEEL_ORDER_CANON
 
 # Stable per-wheel colours for the multi-line / histogram plots.
-WHEEL_COLORS: dict[str, str] = {
-    "FL": "#4ea3ff",  # blue
-    "FR": "#ffa040",  # orange
-    "RL": "#7ed957",  # green
-    "RR": "#ff5d6c",  # red
-}
+WHEEL_COLORS: dict[str, str] = dict(WHEEL_DARK_COLORS)
 
 # (corner, row, col) layout for 2×2 per-wheel grids (driver's view).
 WHEEL_GRID_LAYOUT: tuple[tuple[str, int, int], ...] = (

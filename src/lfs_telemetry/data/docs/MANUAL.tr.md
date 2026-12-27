@@ -998,12 +998,12 @@ sekmesini açın. Piste çıkmadan önce kontrolleri deneyebilirsiniz.
 
 Seyirci olarak izliyorsanız [LFS kamerasını kontrol etmek](#109-reji) için
 **Reji** kutusunu işaretleyin. Bu ayrı masaüstü paneli kayıt olmadan çalışır.
-Aşağıdaki adımlar 24 sürüş katmanını kapsar.
+Aşağıdaki adımlar 26 sürüş katmanını kapsar.
 
 1. **Katmanlar** altında bir ad seçerek açıklamasını okuyun ve ayarları
    **Örnek verilerle önizleme** alanında deneyin. Bir ad seçmek canlı
    pencereyi değiştirmez.
-2. Bir katmanı göstermek için kutusunu işaretleyin. **Tümünü seç** düğmesi 24
+2. Bir katmanı göstermek için kutusunu işaretleyin. **Tümünü seç** düğmesi 26
    sürüş katmanını etkinleştirir. **Tümünün seçimini kaldır** düğmesi
    pencereleri gizler. Önceki seçiminizi, Studio’yu yeniden başlattıktan sonra
    bile, **Seçimi geri yükle** düğmesiyle geri getirebilirsiniz.
@@ -1016,7 +1016,7 @@ katmanlarını deneyin. Yarışta bunlara **Radar**, **Bayraklar** ve
 **Tur cinsinden yakıt** katmanlarını ekleyebilirsiniz. Studio; işaretli
 katmanları ve bunların konumunu, boyutunu ve opaklığını hatırlar.
 
-### 10.1. 24 katman
+### 10.1. 26 katman
 
 **Zamanlama**
 
@@ -1069,6 +1069,7 @@ fark katmanları yalnızca mesafeyi gösterir.
 | **Yakıt %** | Pompa simgesinin yanında yakıt seviyesi, altında çeyrek depo işaretli bir şerit. %15’in altında sarı, %5’in altında kırmızıdır. |
 | **Tur cinsinden yakıt** | Pompa simgesinin yanında, son tüketim hızınıza göre menzil. Bitiş tahmini mevcutsa bitişteki yakıt payı altta, damalı bayrağın yanında görünür ve rengi uyarı görevi görür. Bu pay pit yolunda kaybolur. |
 | **Tutuş** | Dört lastiğin üstten görünümü; her biri aracın çevresinde kendi yerindedir. Bir lastik tutuş kaybettikçe boşalır; kilitlendiğinde, patinaj yaptığında veya kaydığında bir simgeyle bütünüyle yanar. Renkler ve simgeler bölüm 10.5’te açıklanır. |
+| **Tutuş eğilimi** | Bu tutuşun turdan tura nasıl değiştiğini çizgilerle gösterir. Son on tam turunuzun her biri, her lastiğin o turdaki ortalama düzeyini taşır: lastiklerde ne kadar çok tutuş kaldıysa tur o kadar yukarıdadır. Her turda bir nokta bulunan kalın sarı çizgi, dört lastiğin ortalamasıdır. İnce çizgiler lastiklerdir; her biri, tekerleğinin **Analiz** bölümündeki rengindedir. Çizimin yanında her birinin son değeri yüzde olarak yazar. **Eğilim**, ortalamanın her turda ne kadar değiştiğidir: daha az tutuş kaldıkça kırmızı ve negatiftir. |
 | **G ölçer** | Nokta, lastiklerin aracı ittiği yöne gider: hızlanırken yukarı, frenlerken aşağı ve döndüğünüz tarafa doğru. Halkalar yarım g aralıklıdır, ölçek 3 g’yi aşarsa aralık 1 g olur. Nokta 0,5 g’nin altında yeşil, 0,5 g’den itibaren sarı ve 1 g’den itibaren turuncudur. Kenara ulaşsa bile sayı toplamı göstermeye devam eder. |
 
 **Yarış**
@@ -1079,8 +1080,17 @@ fark katmanları yalnızca mesafeyi gösterir.
 | **Pit hız sınırlayıcı** | Kutusu işaretli olduğu sürece görünür kalır. Turuncu ikaz lambası sınırlayıcı açıkken yanar ve hızınız sınıra inene kadar yanıp söner. Pistte, sınırlayıcı kapalıyken yalnızca **SINIRLAYICI KAPALI** yazısını ve ayarlanan pit hız sınırını gösterir. Pit yolunda veya sınırlayıcı açıkken hızınızı, sınırla aradaki farkı ve fazla hızlıysanız bir uyarıyı da gösterir. |
 | **Radar** | Yakındaki araçların yuvarlak bir gösterge üzerinde 360° görünümü. Yeşil okunuz ortada kalır ve yukarı bakar. Diğer araçlar, [haritadaki](#108-canlı-harita-ve-renkler) renkleriyle ve baktıkları yöne dönük oklar olarak görünür. Bir taraftan bir araç kırmızı halkaya girdiğinde o tarafın ikaz lambası yanar. |
 | **Pist trafiği** | Yeşil okunuz bir pist parçasının ortasında kalır. Öndeki en fazla üç araç üstünüzde, arkadaki en fazla üç araç altınızda, haritadaki renkleriyle görünür. En yakın olanlar hemen yanınızda yer alır. Sol sütun pist boyunca mesafeyi metre olarak gösterir. Yarışta sağ sütun sırayı gösterir. |
+| **Yarış çemberi** | Turun tamamını yuvarlak bir gösterge üzerinde çember olarak gösterir; bitiş çizgisi üsttedir. Her araç, harita renklerinde bir oktur ve turun tamamladığı kısmında durur; hepsi saat yönünde döner. Sizin okunuz en büyüğüdür. Pit yolundaki araç daha küçüktür ve pistin iç tarafında yer alır. Pisti kesen işaretler sektör sonlarıdır, kenardakiler ise turu on ikiye böler. |
 | **Pist haritası** | Tanınan bir pistte InSim konumlarını kullanarak tüm araçları takip edin. Her ok, aracın baktığı yönü gösterir. Yönü olmayan bir işaret, yön bilgisinin eksik olduğu anlamına gelir. |
 | **Teorik çizgi** | Pist, üzerindeki teorik çizgiyle birlikte aracınızın altında döner. Çizgi aracın altından geçmiyorsa çizginin bulunduğu taraftaki ikaz lambası yanar. Sayılar, bu turun ve önceki turun ne kadarını çizgi üzerinde sürdüğünüzü gösterir. Bkz. [aracınızın altındaki çizgi](#aracınızın-altındaki-çizgi). |
+
+**Tutuş eğilimi**, **Tempo** ile aynı tam turları çizer. Alttaki **P** harfi
+bir pit ziyaretini işaretler ve ardından yeni bir çizgi başlar. Aynı sürüşte
+lastikler daha az tutuş verdiğinde düzey düşer; onlardan daha fazlasını
+istediğinizde de düşer. Bu yüzden onu **Tempo** ile birlikte okuyun. Daha az
+tutuş payıyla daha yavaş turlar lastiklere işaret eder. Daha az tutuş payıyla
+daha hızlı turlar ise daha sert sürdüğünüzü gösterir. Eğilim, son duruşunuzdan
+bu yana tamamladığınız son beş turla hesaplanır ve en az dört tur gerekir.
 
 Fark gösterildiğinde; hızınız sınırın en az 1 km/h altındaysa yeşil,
 sınırın 1 km/h üstünü aşıyorsa kırmızı, ikisinin arasındaysa sarı renktedir.
@@ -1089,8 +1099,9 @@ Rakam hâlâ sarı olsa bile gerçek sınıra uyun. Sinyal kesildiğinde
 
 ### 10.2. Pencereleri yerleştirme
 
-- Sıralama, farklar ve tempo solda, aracın göstergeleri alt kenar boyunca,
-  uyarılar, trafik ve radar ise sağda görünür. Harita geniş ekranlarda sağda,
+- Sıralama, farklar, tempo ve tutuş eğilimi solda, aracın göstergeleri alt
+  kenar boyunca, yarış çemberi bunların üstünde ortada, uyarılar, trafik ve
+  radar ise sağda görünür. Harita geniş ekranlarda sağda,
   daha dar ekranlarda solda açılır. İlk kez etkinleştirildiğinde, yerini başka
   bir katman kaplıyorsa karşı tarafı dener. Studio, daha önce kaydettiğiniz
   konumları ve boyutları korur.
@@ -1212,6 +1223,16 @@ rakip birkaç saniye uzakta olabilir. Her iki okuma da doğru olabilir. Bu katma
 tanınan bir pist ve InSim konum verisi gerektirir. **Kısmi veri** uyarısı, eksik
 veya yaklaşık konumları bildirir. Pit yoluna girdiğinizde listenin yerini
 **PİTTE** yazısı alır.
+
+Bir pit stopu değerlendirmek için **Yarış çemberi** katmanını kullanın. Turun
+tamamını bir bakışta gösterir: bitiş çizgisi üsttedir ve araçlar saat yönünde
+döner; yani pistte önünüzdeki araç, o yöndeki bir sonraki oktur. Katman hiçbir
+şey hesaplamaz. Bir duruş size çeyrek tura mal oluyorsa okunuzun çeyrek çember
+gerisine bakın: oradaki araçlar, aralarına döneceğiniz araçlardır. Pit
+yolundaki araç, pistin iç tarafında ve bulunduğu noktanın hizasında çizilir.
+Çember zamanı değil, tur boyunca mesafeyi gösterir; bu yüzden araçlar yavaş
+bölümlerde birbirine yaklaşır. Bu katman, kendi üzerine kapanan tanınan bir
+pist ve InSim konum verisi gerektirir. Bir şey eksikse camda ne olduğu yazar.
 
 ### 10.8. Canlı harita ve renkler
 
@@ -2332,7 +2353,7 @@ anlamına gelir. Pilot değişimi, iki pilot aynı aracı paylaşsa bile yeni bi
 tempo ve lastik geçmişi başlatır.
 
 Bu panel, gözlemlenen aracın gösterge panelidir. Kadranlar, ikaz lambaları ve
-ekranlar [overlay’dekilerin](#101-24-katman) aynısıdır. Pilotun orada ayarladığı
+ekranlar [overlay’dekilerin](#101-26-katman) aynısıdır. Pilotun orada ayarladığı
 ölçekleri ve sınırları kullanırlar. Her araç, haritadaki okun aynısıdır ve aynı
 renktedir. Sinyal yokken göstergeler yerinde boş olarak kalır.
 
@@ -2365,26 +2386,22 @@ hız sınırlayıcı açıkken yanar ve araç hız sınırını aştığında ya
   bir açıyla dönebilir. Bu değerler yalnızca yerel pilotun telemetrisini
   kullanır ve video kapalıyken de çalışır. Tire (—), değer olmadığı anlamına
   gelir. %0 gösteren bir pedal tamamen bırakılmıştır.
-- **Araç** bölümü, dört lastiği yukarıdan gösterir. Ön lastikler (FL, FR) arka
+- **Tutuş** bölümü, dört lastiği yukarıdan gösterir. Ön lastikler (FL, FR) arka
   lastiklerin (RL, RR) üzerinde yer alır; sol ve sağ, pilotun gördüğü gibidir.
   Bunlar, overlay’in **Tutuş** katmanındaki lastiklerdir. Her lastik tutuş
   kaybettikçe boşalır; kilitlendiğinde, patinaj yaptığında veya kaydığında ise
   tamamen yanar. [Renkler ve simgeler](#105-her-tekerlekteki-tutuşu-okuma)
   aynıdır. Bu sayfada bir simge, son algılamadan sonra yaklaşık bir saniye yanık
-  kalır. Her lastiğin yanındaki büyük sayı, içindeki havanın şu anki
-  sıcaklığıdır. `Ø` işaretli sayı, bunun son tam turlardaki ortalamasıdır ve en
-  fazla üç turu kapsar. Son sayı, son turun bir öncekinden ne kadar sıcak veya
-  soğuk geçtiğini gösterir: yarım derece ve üzeri artışta turuncu, yarım derece
-  ve üzeri düşüşte mavi, lastik dengeye ulaşıp fark bunların arasında kaldığında
-  gri. Lastiklerin altında hangi aksın ve hangi tarafın daha sıcak olduğunu ve
-  aradaki farkı görürsünüz. İlk tam tura kadar ve pit ziyaretinden sonra
-  yalnızca şu anki okuma vardır ve başlıkta **Anlık hava °C** yazar.
+  kalır.
 
-  Hava sıcaklığı bir tur boyunca birkaç derece değişir, bu yüzden ortalama,
-  tek bir okumadan daha çok şey anlatır. LFS yalnızca hava sıcaklığını
-  gönderir. Bu nedenle Gözlemci, bir lastiğin en iyi aralığında olup
-  olmadığı konusunda yorum yapmaz. Sıcaklıklar yalnızca pilot panelinde
-  görünür, pist haritasında asla görünmez.
+  Lastiklerin yanındaki ekran, tutuşlarının turdan tura nasıl değiştiğini
+  overlay’in **Tutuş eğilimi** [katmanı](#101-26-katman) gibi gösterir. Kalın
+  sarı çizgi, son on tam turun her birinde dört lastiğin ortalamasıdır; ince
+  çizgiler ise lastiklerdir. Yanlarındaki sayılar son tura aittir ve
+  **Eğilim**, ortalamanın her turda ne kadar değiştiğidir. Tur sayısı, başlığın
+  yanında yazar. Lastikler daha az tutuş verdiğinde düzey düşer; pilot onlardan
+  daha fazlasını istediğinde de düşer. Bu yüzden onu **Tempo** ile birlikte
+  okuyun.
 
   Lastiklerin arasındaki uyarı ışıkları, pitte bile gözlemlenen aracın OutGauge
   `ShowLights` verisini yansıtır. Turuncu motor simgesi hasar, `!` işaretli
@@ -2410,6 +2427,12 @@ hız sınırlayıcı açıkken yanar ve araç hız sınırını aştığında ya
   araç üstte, arkadaki en fazla üç araç altta, metre cinsinden mesafeleriyle
   yer alır. Tur bindirilmiş araçlar sayılır, pitteki araçlar ise hariç
   tutulur.
+- **Yarış çemberi** bölümü, tur boyunca bütün araçları overlay’in aynı adlı
+  [katmanı](#107-rakipleri-trafikten-ayırt-etme) gibi gösterir. Bitiş çizgisi
+  üsttedir ve araçlar saat yönünde döner; her biri haritadaki okuyla çizilir.
+  Pit yolundaki araç daha küçüktür ve pistin iç tarafında yer alır. Bir pit
+  stopun pilotu hangi araçların arasına bırakacağını değerlendirmek için
+  kullanın. Sayfa hiçbir şey hesaplamaz.
 - **Radar** bölümü, aracın burnu yukarı bakacak şekilde gözlemlenen pilotun
   çevresini 360° gösterir. Overlay ile aynı menzili, halkaları, otomatik
   yakınlaştırmayı ve lambaları kullanır: bir taraftan bir araç kırmızı halkaya
@@ -2423,7 +2446,21 @@ hız sınırlayıcı açıkken yanar ve araç hız sınırını aştığında ya
   önceki turun ne kadarını çizgi üzerinde sürdüğünü gösterir.
 - **Tempo** bölümü, gözlemlenen pilotun son on tam turunu, yarışta ise
   sıralamada önündeki ve arkasındaki araçların turlarını da overlay’in aynı adlı
-  [katmanı](#101-24-katman) gibi çizer. Tur sayısı, başlığın yanında yazar.
+  [katmanı](#101-26-katman) gibi çizer. Tur sayısı, başlığın yanında yazar.
+- **Lastikler** bölümü, son on tam turda her lastiğin içindeki hava
+  sıcaklığını sektör sektör çizer. Başlıkta **Sektöre göre hava °C** yazar.
+  Her lastik, tekerleğinin **Analiz** bölümündeki rengindedir ve çizgisinin
+  yanında şu anki okuma yer alır. Çizimin altında aracın hangi aksının ve
+  hangi tarafının daha sıcak olduğunu ve aradaki farkı görürsünüz. Baştaki
+  `Ø` işareti, son tam turların (en fazla üç) ortalamalarının
+  karşılaştırıldığını belirtir. İlk tam tura kadar ve pit ziyaretinden sonra
+  şu anki okumalar karşılaştırılır.
+
+  Hava sıcaklığı bir tur boyunca birkaç derece değişir; bu yüzden her
+  sektörün kendi noktası vardır. LFS yalnızca hava sıcaklığını gönderir. Bu
+  nedenle Gözlemci, bir lastiğin en iyi aralığında olup olmadığı konusunda
+  yorum yapmaz. Sıcaklıklar yalnızca pilot panelinde görünür, pist haritasında
+  asla görünmez.
 - **Pilot takibi** bölümü, A, B, C veya D olarak işaretlediğiniz pilotlar
   için **Seans** görünümündeki [kartların](#125-pilot-takibi) aynısını
   gösterir. **Pilot** görünümünden çıkmadan bir pilotu işaretlemek için
@@ -2538,8 +2575,9 @@ kutusunu işaretli tuttuğunuz sürece görür.
 - **Tempo**, stintin tur zamanlarını çizer; en iyi turda yeşil, sayılmayan
   turlarda gri bir nokta bulunur. Başlığın yanında tur başına saniye
   cinsinden eğilim ve zamanların dağılımını veren **İstikrar** yer alır.
-- **Lastikler**, her turun sonunda her lastiğin içindeki hava sıcaklığını
-  çizer.
+- **En yüksek hız**, stintin her turunda ulaşılan en yüksek hızı çizer; en iyi
+  değere ulaşan turlarda yeşil bir nokta bulunur ve bu değer başlığın yanında
+  yazar. Rüzgâr gölgesi, rüzgâr veya hasarlı bir araç burada kendini gösterir.
 
 İkinci bölüm iki turu karşılaştırır. **En yeni turu izle** işaretli olduğu
 sürece baktığınız tur, yani `L` ile işaretlenen tur, en yeni turdur. Başka
@@ -2953,7 +2991,7 @@ olmadığını kontrol edin.
 | **Bayraklar** lambaları yanmıyor | O anda gösterilen bir bayrak yok veya InSim bağlantısı kesilmiş | Önizlemede iki lambayı da yanarken görmek için katmanı seçin, ardından [bağlantı ışığını](#92-bağlantı-ışığı) kontrol edin. |
 | Gözlemci açılıyor ama veriler güncellenmiyor | Sayfa kullanılabilir durumda ancak yeni zamanlama verisi yok | InSim bağlantısını kontrol edin. Bir kayıt sürüyorsa gelen örnekleri de kontrol edin. Başka bir ekranda izliyorsanız gösterilen adresi ve portu da kontrol edin. |
 | Sektör farkları eksik | Bir sektör zamanı eksik veya turlar eşleşmiyor | [Seans referansını](#124-sektörleri-canlı-karşılaştırma) kontrol edin. Yarışta, iki aracın da aynı turda aynı ara zaman noktasını geçmesini bekleyin. |
-| Tempo ortalaması ve lastik sıcaklığı değişimleri kayboldu | Pite giriş, pilot değişimi veya veri boşluğu seriyi kesintiye uğrattı | [Pilot panelini](#123-gözlemlenen-pilot-paneli) kontrol edin. Sıcaklık değişimi için art arda iki bitiş çizgisi ölçümünü, ortalama için art arda üç zamanlı turu bekleyin. |
+| Tempo ortalaması ve tutuş eğilimi kayboldu | Pite giriş, pilot değişimi veya veri boşluğu seriyi kesintiye uğrattı | [Pilot panelini](#123-gözlemlenen-pilot-paneli) kontrol edin. Ortalama için art arda üç zamanlı tur, eğilim için art arda dört tam tur gerekir. Pilot değişiminden sonra lastiklerin çizgileri yeniden başlar. |
 | Zamanlama çalışıyor ama video yok | Videonun kendi bağlantısı vardır | Yerel ağda, Studio’nun [video kodunu](#canlı-video-paylaşma) oynatıcıya girin. Videolu bir [internet daveti](#sayfayı-internet-üzerinden-paylaşma) için **Canlı izle** seçeneğini belirleyin. LFS penceresini açık ve görünür tutun. |
 | Kod reddediliyor | Kodun süresi doldu veya kod diğer bağlantı yöntemine ait | Yerel video kodu oynatıcıya girilir. İnternet erişimi için ev sahibi, konuğun kodunu Studio’ya girer. Geri sayım bittiyse yeni bir kod isteyin. |
 | Harita, videodakinden farklı bir aracı takip ediyor | Haritanın hedefi ve LFS kamerası birbirinden bağımsızdır | Kendi haritanız için **Haritada takip et** seçeneğini kullanın. **Reji** panelinde başka bir pilot seçmek, yayını izleyen herkesi etkiler. |

@@ -30,7 +30,7 @@ from __future__ import annotations
 import contextlib
 import math
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -46,7 +46,8 @@ from ..telemetry.predict import SplitPredictor
 from ..telemetry.protocol.insim import RaceContext
 from ..telemetry.protocol.packets import DL_PITSPEED, WHEEL_ORDER
 from ..telemetry.track.loader import load_node_distances
-from ..telemetry.tyre_state import classify, slip_in_peaks
+from ..telemetry.tyre_laps import TyreLaps, WheelSample
+from ..telemetry.tyre_state import classify, grip_in_hand, slip_in_peaks
 from .status import StatusReporter
 
 #: Seconds between two snapshots.
@@ -83,6 +84,24 @@ def _fuel_pct(sample: TelemetrySample) -> float | None:
     """Fuel on board (percent of the tank), from the dashboard packet."""
     og = sample.outgauge
     return og.fuel * 100.0 if og is not None else None
+
+
+def _wheel_samples(wheels: Sequence[Any]) -> list[WheelSample]:
+    """The wheels of a sample for the trend of the tyres: grip in hand and air, by corner."""
+    return [
+        (
+            corner,
+            grip_in_hand(
+                {
+                    "slip_frac": float(wheel.slip_fraction),
+                    "touching": wheel.touching,
+                    "load_n": wheel.vertical_load_n,
+                }
+            ),
+            float(wheel.air_temp_c),
+        )
+        for corner, wheel in zip(WHEEL_ORDER, wheels, strict=True)
+    ]
 
 
 def _ruler_m(sample: TelemetrySample) -> float | None:
@@ -165,6 +184,13 @@ class LiveFeed:
         self._observer_laps: dict[int, list[int]] = {}
         # Mean temperature of each tyre over the last whole laps, newest last.
         self._tyre_laps: deque[dict[str, float]] = deque(maxlen=3)
+        # The grip each tyre kept in hand and the air inside it by sector, over
+        # the laps of the picture of the pace. A visit to the pits leaves a
+        # hole in them; another driver or session starts them again.
+        self._tyre_trend = TyreLaps()
+        # The splits LFS had counted when each of those laps began: its notice
+        # of the lap that ended, which empties them, can come some samples late.
+        self._splits_before: dict[int, int] = {}
         self._recent_times: deque[int] = deque(maxlen=3)
         self._awaiting_time: int | None = None
         self._pit_stops: int | None = None
@@ -247,6 +273,7 @@ class LiveFeed:
     def on_counter_reset(self) -> None:
         """The lap count went back (a restart): the lap in progress is void."""
         self._reset_observer_laps()
+        self._tyre_trend.reset()
         self._lap_started_at = None
         self._lap_start_og_ms = None
         self._reset_lap()
@@ -300,23 +327,35 @@ class LiveFeed:
         stops = sample.context.view_pit_stop_count if sample.context else None
         stopped = self._pit_stops is not None and stops is not None and stops != self._pit_stops
         if in_pit or stopped or lap.has_gap:
-            # A pit visit can span two laps or replace the tyres.
+            # A pit visit can span two laps or replace the tyres. The lap
+            # under way has no air any more, and is closed as not whole.
             self._reset_observer_laps()
             self._pit_stops = stops
             return
         self._pit_stops = stops
+        crossed = len(ctx.current_lap_splits(plid)) if ctx is not None and plid else 0
         if lap.started_at_line and lap.rows == 1:
             self._observer_laps[lap.index] = [0] * (1 + len(WHEEL_ORDER))
+            self._tyre_trend.begin(lap.index)
+            self._splits_before = {lap.index: crossed}
         air = self._observer_laps.get(lap.index)
         os2 = sample.outsim2
         if air is not None and os2 is not None and os2.wheels:
             air[0] += 1
             for i, wheel in enumerate(os2.wheels, 1):
                 air[i] += wheel.air_temp_c
+            # The sector is the one LFS has timed the car into: as many
+            # splits as it has crossed on this lap. Fewer than when the lap
+            # began: LFS has closed the lap before, and counts this one.
+            if crossed < self._splits_before.get(lap.index, 0):
+                self._splits_before[lap.index] = 0
+            sector = crossed - self._splits_before.get(lap.index, 0)
+            self._tyre_trend.take(lap.index, sector, _wheel_samples(os2.wheels))
 
     def _close_observer_lap(self, lap: LapRecord) -> None:
         """Keep only whole laps observed for this driver, and how warm their tyres were."""
         air = self._observer_laps.pop(lap.index, None)
+        self._tyre_trend.close(lap.index, whole=air is not None and lap.complete)
         if air is None or not lap.complete:
             self._awaiting_time = None
             self._recent_times.clear()
@@ -325,7 +364,7 @@ class LiveFeed:
         self._awaiting_time = lap.index
         readings, *totals = air
         if not readings:
-            # Two laps with another between them give no change per lap.
+            # The mean is of laps one after another.
             self._tyre_laps.clear()
             return
         means = (total / readings for total in totals)
@@ -334,21 +373,32 @@ class LiveFeed:
     def _tyre_summary(self) -> dict[str, Any] | None:
         """How warm the tyres ran over the last whole laps, up to three.
 
-        The air inside a tyre moves one to three degrees along a lap and
-        several from each lap to the next until the tyre settles. The mean
-        and its change from lap to lap tell that. A reading at the line does not.
+        The air inside a tyre moves one to three degrees along a lap, so
+        which end and which side of the car run warmer is told by the mean
+        of whole laps, which stays still along the lap. How the air goes
+        from lap to lap is in the trend of the tyres (:mod:`..telemetry.tyre_laps`).
         """
         laps = self._tyre_laps
         if not laps:
             return None
-        newest, before = laps[-1], laps[-2] if len(laps) > 1 else None
         return {
             "laps": len(laps),
             "mean_c": {c: round(sum(lap[c] for lap in laps) / len(laps), 1) for c in WHEEL_ORDER},
-            "change_c": {c: round(newest[c] - before[c], 1) for c in WHEEL_ORDER}
-            if before
-            else None,
         }
+
+    def _trend_number(self, lap: LapRecord) -> int | None:
+        """The number LFS gave ``lap``, which is the one the pace is drawn with.
+
+        It is looked up by the time of the lap among the last ones LFS
+        counted for this car: a lap that went through the pits is not there.
+        """
+        ctx = self._newest.race_context if self._newest is not None else None
+        if ctx is None or not lap.lap_time_ms or ctx.view_player_id is None:
+            return None
+        for number, time_ms in reversed(ctx.recent_laps(ctx.view_player_id)):
+            if time_ms == lap.lap_time_ms:
+                return number
+        return None
 
     def _reset_observer_laps(self) -> None:
         self._observer_laps.clear()
@@ -382,6 +432,7 @@ class LiveFeed:
         and ended at the line, with the whole ruler covered and no hole.
         """
         self.lap_delta.end_lap(lap.index, lap.lap_time_ms, complete=lap.complete)
+        self._tyre_trend.seal(lap.index, self._trend_number(lap))
         # IS_LAP can arrive after the crossing. Use its official time only.
         if lap.index == self._awaiting_time:
             self._awaiting_time = None
@@ -534,6 +585,7 @@ class LiveFeed:
             fuel_margin_laps=self._fuel_margin_now(sample, ctx),
             fuel_burn_pct_per_lap=self.fuel.avg_burn_pct_per_lap if fuel_pct is not None else None,
             tyre_laps=self._tyre_summary(),
+            tyre_trend=self._tyre_trend.summary(),
             pace_3_ms=(
                 round(sum(self._recent_times) / 3)
                 if len(self._recent_times) == 3 and self._awaiting_time is None
@@ -658,6 +710,7 @@ class LiveFeed:
             self._car_now.clear()
         self._tyre_window.clear()
         self._reset_observer_laps()
+        self._tyre_trend.reset()
         self._lap_started_at = None
         self._lap_start_og_ms = None
         self.split_predictor = None
