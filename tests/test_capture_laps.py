@@ -59,11 +59,19 @@ async def test_a_lap_file_is_on_disk_before_the_capture_stops(tmp_path, monkeypa
     seen: dict[str, int] = {}
 
     def look() -> None:
-        # The files are written by another thread: give it a moment.
+        # The files are written by another thread: give it a moment. Windows can
+        # refuse to open one that has just been given its name: it is read again.
         deadline = time.monotonic() + 5.0
-        while len(_lap_files(tmp_path)) < 2 and time.monotonic() < deadline:
+        files: dict[str, int] = {}
+        while time.monotonic() < deadline:
+            try:
+                files = _lap_files(tmp_path)
+            except OSError:
+                files = {}
+            if len(files) >= 2:
+                break
             time.sleep(0.01)
-        seen.update(_lap_files(tmp_path))
+        seen.update(files)
 
     drive = Drive(ctx=new_context())
     drive.run(100 + 1000 + 100)
