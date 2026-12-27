@@ -1895,6 +1895,14 @@ d’UDP peuvent empêcher la transmission vidéo. Si seule la vidéo échoue, le
 chronométrage, la carte, les fiches des pilotes et la télémétrie partagée
 restent disponibles.
 
+Quand la vidéo échoue, la page indique où : le navigateur de l’invité n’a
+fourni aucune adresse IPv4 publique que l’hôte puisse vérifier ; le PC de
+l’hôte n’a trouvé aucune adresse publique ou n’a pas pu capturer la fenêtre
+de LFS ; le réseau de l’hôte utilise un port public différent pour chaque
+destination ; il n’y a pas eu de chemin direct entre les deux réseaux ; ou
+la connexion a été perdue après avoir commencé. Studio consigne la même
+cause dans son journal, sans adresses.
+
 #### Partager les commandes de caméra
 
 Ces étapes concernent une personne qui pilote la caméra depuis ce PC ou

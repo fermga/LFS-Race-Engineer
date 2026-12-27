@@ -1863,6 +1863,14 @@ una NAT restrictiva o el bloqueo de UDP pueden impedir el vídeo. Si solo
 falla el vídeo, siguen disponibles los tiempos, el mapa, las fichas de los
 pilotos y la telemetría compartida.
 
+Cuando el vídeo falla, la página dice dónde: el navegador del invitado no ha
+dado una dirección IPv4 pública que el anfitrión pueda comprobar; el PC del
+anfitrión no ha encontrado una dirección pública o no ha podido capturar la
+ventana de LFS; la red del anfitrión usa un puerto público distinto para
+cada destino; no ha habido camino directo entre las dos redes; o la conexión
+se ha perdido después de empezar. Studio anota la misma causa en su
+registro, sin direcciones.
+
 #### Compartir el control de la cámara
 
 Estos pasos son para un operador en este PC o en tu red local. Para

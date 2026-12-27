@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import socket
 import threading
 import time
@@ -29,6 +30,15 @@ _RATE = 48000
 _SAMPLES = _RATE // 50  # One 20 ms packet.
 _PACKET = _SAMPLES * 4  # Signed 16-bit stereo.
 _STUN = "stun:stun.cloudflare.com:3478"
+#: The same server answers at this port too. Asked from one socket, the two answers
+#: say whether the router keeps one public port for every destination.
+_STUN_OTHER_PORT = 53
+_PORT_PROBE_S = 2.0
+#: Why the video of a viewer ended, when it did so by itself. The viewer is told.
+#: ``route``: this PC found no public address. ``window``: no picture of the game.
+#: ``path``: the two networks never met. ``nat``: the same, and the router of this
+#: PC gives another public port for each destination. ``lost``: it was playing.
+ENDINGS = frozenset({"route", "window", "path", "nat", "lost"})
 
 
 def _window(*, remote: bool) -> Any:
@@ -65,6 +75,71 @@ def _bind_route(ice: Any, local: str) -> None:
         return original(component=component, addresses=[local])
 
     ice.get_component_candidates = gather
+
+
+async def _port_changes(local: str) -> bool | None:
+    """Whether the router gives this PC another public port for another destination.
+
+    A viewer is told the port that the STUN server sees. One socket asks that
+    server at two of its ports: with the same answer from both, what the viewer
+    is told is where it reaches this PC. ``None`` when an answer is missing.
+    Only a transaction number travels in each question.
+    """
+    from aioice import stun
+
+    host, _, port = _STUN.removeprefix("stun:").rpartition(":")
+    asked: dict[bytes, int] = {}
+    seen: dict[int, tuple[str, int]] = {}
+    both = asyncio.Event()
+
+    class Ask(asyncio.DatagramProtocol):
+        def datagram_received(self, data: bytes, addr: Any) -> None:
+            try:
+                answer = stun.parse_message(data)
+            except ValueError:
+                return
+            where = answer.attributes.get("XOR-MAPPED-ADDRESS")
+            if answer.transaction_id in asked and where:
+                seen[asked[answer.transaction_id]] = (where[0], where[1])
+                if len(seen) == len(asked):
+                    both.set()
+
+    loop = asyncio.get_running_loop()
+    transport = None
+    try:
+        found = await loop.getaddrinfo(host, None, family=socket.AF_INET, type=socket.SOCK_DGRAM)
+        server = found[0][4][0]
+        transport, _ = await loop.create_datagram_endpoint(Ask, local_addr=(local, 0))
+        questions = {
+            to: stun.Message(stun.Method.BINDING, stun.Class.REQUEST, os.urandom(12))
+            for to in (int(port), _STUN_OTHER_PORT)
+        }
+        asked.update({question.transaction_id: to for to, question in questions.items()})
+        for _again in range(2):  # a datagram may be lost
+            for to, question in questions.items():
+                if to not in seen:
+                    transport.sendto(bytes(question), (server, to))
+            with suppress(TimeoutError):
+                await asyncio.wait_for(both.wait(), _PORT_PROBE_S / 2.0)
+    except (OSError, ValueError):
+        return None
+    finally:
+        if transport is not None:
+            transport.close()
+    if len(seen) < len(questions):
+        return None
+    return len(set(seen.values())) > 1
+
+
+def _said_so(probe: asyncio.Future[bool | None] | None) -> bool:
+    """A question that was answered, and with a yes. Anything else is not known."""
+    return (
+        probe is not None
+        and probe.done()
+        and not probe.cancelled()
+        and probe.exception() is None
+        and probe.result() is True
+    )
 
 
 def _remote_route(address: str) -> str:
@@ -259,6 +334,8 @@ def _video_track(
     class Picture(VideoStreamTrack):
         due = start
         last_frame = start
+        #: The capture ended. A track also ends when its viewer goes.
+        no_source = False
 
         async def recv(self) -> VideoFrame:
             await asyncio.sleep(max(0, self.due - loop.time()))
@@ -266,6 +343,7 @@ def _video_track(
                 try:
                     pixels = source.read()
                 except Exception:
+                    self.no_source = True
                     self.stop()
                     raise MediaStreamError from None
                 if pixels is not None:
@@ -334,16 +412,23 @@ def _audio_track(source: Any) -> Any:
     return Sound()
 
 
-async def _watch_video(peer: Any, video: Any, connected: threading.Event) -> None:
-    """Keep a brief transport interruption separate from losing the source."""
+async def _watch_video(peer: Any, video: Any, connected: threading.Event) -> str:
+    """Keep a brief transport interruption separate from losing the source.
+
+    Returns why it ended, one of :data:`ENDINGS`: the viewer never arrived
+    (``path``), it was there and went (``lost``), or it was there and the
+    picture of the game stopped (``window``).
+    """
     loop = asyncio.get_running_loop()
     ended = asyncio.Event()
     disconnect: asyncio.TimerHandle | None = None
+    arrived = False
 
     def check_peer() -> None:
-        nonlocal disconnect
+        nonlocal disconnect, arrived
         if peer.connectionState == "connected":
             connected.set()
+            arrived = True
         else:
             connected.clear()
         if peer.connectionState == "disconnected":
@@ -376,6 +461,16 @@ async def _watch_video(peer: Any, video: Any, connected: threading.Event) -> Non
             disconnect.cancel()
         peer.remove_listener("connectionstatechange", check_peer)
         video.remove_listener("ended", ended.set)
+    if getattr(video, "no_source", False):
+        return "window"  # the capture ended
+    if not arrived:
+        # No picture is asked for before the viewer arrives: the wait for the
+        # first one was the wait for the viewer.
+        return "path"
+    # A sender whose viewer closes puts the track away, and may do so before the
+    # peer says that it is no longer connected.
+    waiting = peer.connectionState == "connected" and video.readyState == "live"
+    return "window" if waiting else "lost"
 
 
 class NativeSender:
@@ -387,6 +482,8 @@ class NativeSender:
         self._connected = threading.Event()
         self._first_frame = threading.Event()
         self._result: tuple[str | None, bool] = (None, False)
+        # Why it would end if it ended now, and in the end why it did.
+        self._why = ""
         self._thread: threading.Thread | None = None
         self._task: asyncio.Task[None] | None = None
 
@@ -400,6 +497,11 @@ class NativeSender:
 
     def status(self) -> tuple[str | None, bool]:
         return (None, False) if self._stop.is_set() else self._result
+
+    @property
+    def reason(self) -> str:
+        """One of :data:`ENDINGS` once it has ended by itself, when the cause is known."""
+        return self._why if self._result[1] and not self._stop.is_set() else ""
 
     @property
     def streaming(self) -> bool:
@@ -446,6 +548,9 @@ class NativeSender:
             _LOG.warning("Observer video unavailable (%s)", type(exc).__name__)
         finally:
             self._result = (None, True)
+            if self._remote and not self._stop.is_set():
+                # The cause alone: no address, name or description of either side.
+                _LOG.warning("Observer Internet video ended (%s)", self._why or "unknown")
 
     async def _send(self, sdp: str, address: str, audio: bool) -> None:
         from aiortc import RTCConfiguration, RTCPeerConnection, RTCSessionDescription
@@ -459,13 +564,20 @@ class NativeSender:
 
             if not public_ipv4(address):
                 return
+            self._why = "route"
             local = _remote_route(address)
+            self._why = ""
             servers = [RTCIceServer(urls=_STUN)]
         else:
             if not IPv4Address(address).is_private:
                 return
             local, servers = address, []
         peer = RTCPeerConnection(RTCConfiguration(iceServers=servers))
+        # Asked beside the rest, and only read if the viewer never arrives.
+        probe = asyncio.ensure_future(_port_changes(local)) if self._remote else None
+        if probe is not None:
+            # Nobody may come to ask: what it ends with is taken here.
+            probe.add_done_callback(lambda task: task.cancelled() or task.exception())
         with ExitStack() as stack:
             try:
                 self._task = asyncio.current_task()
@@ -488,6 +600,7 @@ class NativeSender:
                         _restrict_checks(ice.iceGatherer._connection, address)
                         # STUN can time out. Do not start capture during the
                         # wait, after revocation, or without a usable route.
+                        self._why = "route"
                         await ice.iceGatherer.gather()
                         if not any(
                             public_ipv4(candidate.ip)
@@ -497,10 +610,13 @@ class NativeSender:
                             for candidate in ice.iceGatherer.getLocalCandidates()
                         ):
                             return
+                        self._why = ""
 
                 if self._stop.is_set():
                     return
+                self._why = "window"
                 window = stack.enter_context(closing(_window(remote=self._remote)))
+                self._why = ""
                 if self._stop.is_set():
                     return
                 picture = next(c for c in channels if c.kind == "video")
@@ -528,8 +644,13 @@ class NativeSender:
                 if self._stop.is_set() or "a=candidate:" not in peer.localDescription.sdp:
                     return
                 self._result = (peer.localDescription.sdp, False)
-                await _watch_video(peer, video, self._connected)
+                why = await _watch_video(peer, video, self._connected)
+                if why == "path" and _said_so(probe):
+                    why = "nat"
+                self._why = why
             finally:
+                if probe is not None:
+                    probe.cancel()
                 self._task = None
                 # Do not keep a grant busy, or hand out its previous answer,
                 # while the old transports and capture resources drain.

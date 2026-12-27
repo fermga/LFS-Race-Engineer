@@ -610,3 +610,116 @@ v.clock=3;
 broadcast.sample(last);
 assert.deepEqual(broadcast.entries(),[]);
 """)
+
+
+def test_the_viewer_learns_why_the_video_failed_and_forgets_it_with_the_next_attempt():
+    _check(r"""
+globalThis.LFS_REMOTE = {video:true,audio:false,engineer:true};
+const plain = globalThis.fetch;
+let refusal = null;
+globalThis.fetch = async (url,opts) => {
+  const cmd = JSON.parse(opts.body);
+  if (!refusal || cmd.action !== refusal[0]) return plain(url,opts);
+  messages.push({...cmd,url,opts});
+  return {ok:false,status:refusal[1],json:async () => {
+    if (refusal[2] === undefined) throw new SyntaxError("no body");
+    return refusal[2];
+  }};
+};
+const guest = createBroadcastPeer(()=>{});
+const said = () => [guest.state().error,guest.state().reason];
+assert.deepEqual(said(),[false,""]);
+
+// The host refuses the offer, and says that it is this side.
+refusal = ["join",400,{reason:"guest"}];
+assert.equal(await guest.join(),false);
+assert.deepEqual([...said(),guest.state().joinStatus],[true,"guest",400]);
+// A refusal without a word, or with something that is not one.
+for (const body of [undefined,null,{},{reason:7},{reason:null},{reason:["nat"]}]) {
+  refusal = ["join",403,body];
+  assert.equal(await guest.join(),false);
+  assert.deepEqual([...said(),guest.state().joinStatus],[true,"",403]);
+}
+// The host gives up before the viewer arrives, and says why.
+refusal = ["poll",409,{reason:"nat"}];
+assert.ok(await guest.join());
+await flush();
+assert.deepEqual(said(),[true,"nat"]);
+assert.ok(connections.at(-1).closed);
+// The next attempt forgets it.
+refusal = null;
+assert.ok(await guest.join());
+assert.deepEqual(said(),[false,""]);
+// The two networks never meet.
+connections.at(-1).change("failed");
+assert.deepEqual(said(),[true,"path"]);
+// Nor does a stop leave a cause behind.
+guest.stop();
+assert.deepEqual(said(),[false,""]);
+
+// The picture was playing, and the connection goes.
+assert.ok(await guest.join());
+let pc = connections.at(-1);
+pc.change("connected"); pc.change("failed");
+assert.deepEqual(said(),[true,"lost"]);
+// It was playing, and four seconds without it are enough.
+assert.ok(await guest.join());
+pc = connections.at(-1);
+pc.change("connected"); pc.change("disconnected");
+await advance(4000);
+assert.deepEqual(said(),[true,"lost"]);
+// It was playing, and the host ends it without a word.
+assert.ok(await guest.join());
+await flush();
+pc = connections.at(-1);
+pc.change("connected");
+refusal = ["poll",403,{}];
+await advance(2500);
+assert.deepEqual(said(),[true,"lost"]);
+// The host says why it ended what was playing.
+refusal = null;
+assert.ok(await guest.join());
+await flush();
+pc = connections.at(-1);
+pc.change("connected");
+refusal = ["poll",409,{reason:"window"}];
+await advance(2500);
+assert.deepEqual(said(),[true,"window"]);
+
+// It never played, and the host ends it without a word: nothing is known.
+refusal = null;
+assert.ok(await guest.join());
+await flush();
+refusal = ["poll",403,{}];
+await advance(650);
+assert.deepEqual(said(),[true,""]);
+// Thirty seconds without the host's verdict: the two networks did not meet.
+refusal = null;
+assert.ok(await guest.join());
+await flush();
+await advance(30000);
+assert.deepEqual(said(),[true,"path"]);
+// A browser that cannot find its own public address in twelve seconds has none to give.
+gathering = true;
+const pending = guest.join();
+await flush();
+assert.deepEqual(said(),[false,""]);
+await advance(12000);
+assert.equal(await pending,false);
+assert.deepEqual(said(),[true,"guest"]);
+""")
+
+
+def test_the_note_names_the_side_that_the_video_failed_on():
+    _guest(r"""
+openPage();
+await $("bc-start").handlers.click();
+for (const [reason,text] of [["guest","bc_remote_guest"],["route","bc_remote_host_route"],
+    ["window","bc_remote_host_window"],["nat","bc_remote_host_nat"],["lost","bc_remote_lost"],
+    ["path","bc_remote_error"],["","bc_remote_error"],[undefined,"bc_remote_error"],
+    ["relay","bc_remote_error"],["toString","bc_remote_error"],["__proto__","bc_remote_error"]]) {
+  viewer = {error:true,reason}; notifications();
+  assert.equal($("bc-note").textContent,text,String(reason));
+  assert.ok(!remoteEnded && !$("bc-start").disabled, "timing goes on, and so can another attempt");
+}
+""")

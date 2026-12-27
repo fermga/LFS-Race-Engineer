@@ -1735,6 +1735,13 @@ open the page. IPv6, a VPN, restrictive NAT or blocked UDP may prevent
 video. If only video fails, timing, the map, the driver cards and shared
 telemetry continue.
 
+When video fails, the page says where: the viewer's browser gave no public
+IPv4 address that the host can check; the host's PC found no public address
+or could not capture the LFS window; the host's network uses a different
+public port for each destination; there was no direct route between the two
+networks; or the connection was lost after it started. Studio writes the
+same cause in its log, without addresses.
+
 #### Sharing camera control
 
 These steps apply to an operator on this PC or your local network.

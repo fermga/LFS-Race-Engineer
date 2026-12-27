@@ -1822,6 +1822,14 @@ aprire la pagina. IPv6, una VPN, un NAT restrittivo o il blocco di UDP possono
 impedire il video. Se non funziona solo il video, tempi, mappa, schede dei
 piloti e telemetria condivisa restano disponibili.
 
+Quando il video non funziona, la pagina dice dove: il browser dell’invitato
+non ha fornito un indirizzo IPv4 pubblico che il PC di gioco possa
+verificare; il PC di gioco non ha trovato un indirizzo pubblico o non è
+riuscito a catturare la finestra di LFS; la rete del PC di gioco usa una
+porta pubblica diversa per ogni destinazione; non c’è stato un percorso
+diretto tra le due reti; oppure la connessione si è interrotta dopo l’avvio.
+Studio annota la stessa causa nel suo registro, senza indirizzi.
+
 #### Condividere il controllo della telecamera
 
 Questi passaggi valgono per un operatore su questo PC o sulla rete locale. Per

@@ -8,11 +8,15 @@ function createBroadcastPeer(onChange, getInsets) {
   // the start of the last successful request, never from a delayed reply.
   const heartbeatMs = 2500, budgetMs = 11500;
   const clock = () => performance.now?.() ?? Date.now();
-  let current = null, error = false, joinStatus = 0;
+  // Why the viewer failed, in a word of the few the page has a text for: "guest" is this
+  // browser or its network, "route", "window" and "nat" are the host's, "path" is the way
+  // between the two networks and "lost" is a picture that was playing.
+  let current = null, error = false, joinStatus = 0, reason = "";
   function state() {
     const stream = remote && !current?.connected ? null : current?.received;
     return {role:current?.role || "", code:current?.code || "", connected:!!current?.connected,
-      stream:stream?.getVideoTracks().length ? stream : null, insets:current?.insets, error, joinStatus};
+      stream:stream?.getVideoTracks().length ? stream : null, insets:current?.insets, error, joinStatus,
+      reason};
   }
   async function send(body, timeoutMs = remote ? 7500 : 4000, polling = null) {
     const controller = new AbortController();
@@ -26,7 +30,12 @@ function createBroadcastPeer(onChange, getInsets) {
         headers:{"Content-Type":"application/json"}, body:JSON.stringify(body),
         keepalive:body.action === "stop" || body.action === "detach", signal:controller.signal
       });
-      if (!response.ok) throw Object.assign(Error(), {status:response.status});
+      if (!response.ok) {
+        // A refusal may say why.
+        let why = "";
+        try { why = (await response.json())?.reason; } catch { /* It has nothing to say. */ }
+        throw Object.assign(Error(), {status:response.status, reason:typeof why === "string" ? why : ""});
+      }
       return await response.json();
     } finally {
       clearTimeout(timeout);
@@ -36,11 +45,12 @@ function createBroadcastPeer(onChange, getInsets) {
   function release(token, action = "stop") {
     if (token) void send({action,token}).catch(() => {});
   }
-  function finish(job, failed, status = 0, action = "stop") {
+  function finish(job, failed, status = 0, action = "stop", why = "") {
     if (job !== current || (!job && error === failed)) return;
     current = null;
     error = failed;
     joinStatus = status;
+    reason = failed ? why : "";
     globalThis.removeEventListener?.("pagehide",depart);
     if (job) {
       clearTimeout(job.poll);
@@ -105,13 +115,15 @@ function createBroadcastPeer(onChange, getInsets) {
   function connection(job) {
     const iceServers = remote ? [{urls:"stun:stun.cloudflare.com:3478"}] : [];
     const pc = job.pc = new RTCPeerConnection({iceServers,bundlePolicy:"max-bundle"});
-    job.deadline = setTimeout(() => finish(job,true),remote ? 30000 : 15000);
+    // Without ever arriving, the two networks did not meet. After that, it was lost.
+    const fail = () => finish(job,true,0,"stop",job.connected ? "lost" : "path");
+    job.deadline = setTimeout(fail,remote ? 30000 : 15000);
     pc.onconnectionstatechange = pc.oniceconnectionstatechange = () => {
       if (job !== current) return;
       const state = pc.connectionState, ice = pc.iceConnectionState;
-      if ([state,ice].some(s => s === "failed" || s === "closed")) return finish(job,true);
+      if ([state,ice].some(s => s === "failed" || s === "closed")) return fail();
       if (state === "disconnected" || ice === "disconnected") {
-        job.disconnect ??= setTimeout(() => finish(job,true),4000);
+        job.disconnect ??= setTimeout(fail,4000);
         return;
       }
       clearTimeout(job.disconnect);
@@ -169,7 +181,8 @@ function createBroadcastPeer(onChange, getInsets) {
     await pc.setLocalDescription(description);
     // Single exchange without trickle ICE. Stop also releases this wait.
     if (current === job && pc.iceGatheringState !== "complete") {
-      const deadline = remote && setTimeout(() => finish(job,true),12000);
+      // A browser that cannot learn its own public address in this time has none to give.
+      const deadline = remote && setTimeout(() => finish(job,true,0,"stop","guest"),12000);
       await new Promise(resolve => {
         job.cancelGather = resolve;
         pc.onicegatheringstatechange = () => {
@@ -211,7 +224,7 @@ function createBroadcastPeer(onChange, getInsets) {
       // Leave room for two lost heartbeats and a final response. A suspended
       // tab cannot extend a grant by waking up and sending a late retry.
       const timeout = heartbeat ? Math.min(job.misses === 1 ? 2500 : 3500,job.pollBy-started) : undefined;
-      if (timeout <= 0) return finish(job,true);
+      if (timeout <= 0) return finish(job,true,0,"stop","lost");
       let reply;
       try { reply = await send(request,timeout,job); }
       catch (err) {
@@ -238,11 +251,14 @@ function createBroadcastPeer(onChange, getInsets) {
         const delay = job.connected ? Math.max(0,started+heartbeatMs-clock()) : 650;
         job.poll = setTimeout(() => poll(job),delay);
       }
-    } catch { finish(job,true); }
+    } catch (err) {
+      // The host says why it gave up. Without a word from it, a picture that played was lost.
+      finish(job,true,0,"stop",err?.reason || (job.connected ? "lost" : ""));
+    }
   }
   async function open(role,input,code,saved = null) {
     if (current || (remote && (!remote.video || role !== "viewer"))) return false;
-    error = false; joinStatus = 0;
+    error = false; joinStatus = 0; reason = "";
     const job = current = {role,input,handoff:saved};
     globalThis.addEventListener?.("pagehide",depart,{once:true});
     onChange();
@@ -274,7 +290,7 @@ function createBroadcastPeer(onChange, getInsets) {
       void poll(job);
       return true;
     } catch (err) {
-      finish(job,true,role === "viewer" ? err.status : 0);
+      finish(job,true,role === "viewer" ? err.status : 0,"stop",err?.reason || "");
       return false;
     }
   }
