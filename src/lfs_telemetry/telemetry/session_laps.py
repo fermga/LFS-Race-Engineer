@@ -238,7 +238,11 @@ def _channel(lap: LapTelemetry, names: Iterable[str]) -> str | None:
 def _held(lap: LapTelemetry, column: str, grid: np.ndarray) -> np.ndarray:
     """``column`` at ``grid`` as it was at the sample before: a gear is not interpolated."""
     progress = lap.progress
-    values = pd.to_numeric(lap.enriched[column], errors="coerce").to_numpy(dtype=float)
+    # A gear is a whole number that can be missing: pandas 2.1 does not turn such a gap
+    # into a number unless it is told which.
+    values = pd.to_numeric(lap.enriched[column], errors="coerce").to_numpy(
+        dtype=float, na_value=np.nan
+    )
     at = np.searchsorted(progress.position_m, grid, side="right") - 1
     return values[progress.index[np.clip(at, 0, len(progress) - 1)]]
 
