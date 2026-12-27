@@ -483,6 +483,12 @@ def _functional_checks(app, scratch: Path) -> dict[str, object]:
         raise RuntimeError("track lookup returned non-finite distances")
     out["track_nodes"] = int(geometry.num_nodes)
 
+    # scipy (banded solver) behind the theoretical line of the maps.
+    line = geometry.theoretical_line()
+    if line is None or not np.all(np.isfinite(line)):
+        raise RuntimeError("could not work out the theoretical line of BL1")
+    out["theoretical_line_points"] = len(line)
+
     # pandas CSV round trip + the derived channels.
     n = 200
     t = np.arange(n) * 10

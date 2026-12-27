@@ -30,8 +30,9 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from .car_alerts import dashboard_warnings, driver_events
+from .car_alerts import dashboard_warnings, driver_events, pit_limiter_on
 from .constants import WHEEL_ORDER_CANON
+from .lap_pace import lap_pace
 from .map_markers import map_arrow, map_finish_index, map_splits, penalty_label, race_position
 from .map_pits import map_pit_paths
 from .observer_stop import completed_stop
@@ -507,21 +508,26 @@ class TyreWatch:
         return active
 
 
+def _mapping(raw: Any) -> Mapping[str, Any]:
+    return raw if isinstance(raw, Mapping) else {}
+
+
 def _tyres(snap: Mapping[str, Any], active: Mapping[str, list[str]] | None) -> list[dict[str, Any]]:
-    """Match live grip, events and air temperature to the change at the line by corner."""
+    """Match live grip, events and air temperature to those of the last laps by corner."""
     current = _wheel_rows(snap)
-    last = snap.get("last_lap_tyres")
+    laps = _mapping(snap.get("tyre_laps"))
+    means, changes = _mapping(laps.get("mean_c")), _mapping(laps.get("change_c"))
     result = []
     for corner in WHEEL_ORDER_CANON:
         now = current.get(corner, {})
-        wheel = last.get(corner) if isinstance(last, Mapping) else None
         grip = grip_in_hand(now)
         result.append(
             {
                 "corner": corner,
                 "temp_c": _number(now.get("temp_c")),
+                "mean_c": _number(means.get(corner)),
+                "change_c": _number(changes.get(corner)),
                 "grip_pct": None if grip is None else round(100.0 * grip, 1),
-                "delta_c": _number(wheel.get("delta_c")) if isinstance(wheel, Mapping) else None,
                 "active": [event for event in _TYRE_EVENTS if now.get(event) is True]
                 if active is None
                 else active.get(corner, []),
@@ -584,6 +590,28 @@ def _rival(
     }
 
 
+def _pace(rows: Sequence[Mapping[str, Any]], mode: str) -> dict[str, Any]:
+    """The picture of the pace that the overlay also draws, as plain data."""
+    view = lap_pace(rows, mode)
+    return {
+        "trend_s": view.trend_s,
+        "count": view.known,
+        "cars": [
+            {
+                "row": car.row,
+                "place": car.place,
+                "own": car.own,
+                "last_ms": car.last_ms,
+                "lines": [[list(point) for point in line] for line in car.lines],
+            }
+            for car in view.cars
+        ],
+        "best": None if view.best is None else list(view.best),
+        "seconds": [list(line) for line in view.seconds],
+        "laps": [list(mark) for mark in view.laps],
+    }
+
+
 def _traffic(snap: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     """The neighbours on the track as [row, metres], the nearest first on each side."""
     found = track_traffic(snap, rows)
@@ -632,7 +660,9 @@ def observer_state(
     known, or the track has no split line). Each entry in
     ``session["split_lines"]`` gives the centre and normal of a timing
     line in world coordinates, in sector order with the finish excluded.
-    ``session["epoch"]`` changes on restart or reconnection. Race rows
+    ``session["epoch"]`` changes on restart or reconnection and
+    ``session["at_ms"]`` says when the cars were where the rows have them,
+    on a clock that can only be compared with itself. Race rows
     include ``grid_pos`` only for a known starting grid and ``checkpoint``
     as [lap, split, race clock in ms], split zero at the end of that lap.
     Older snapshots leave these three fields null.
@@ -645,11 +675,16 @@ def observer_state(
     which :class:`GapWatch` gives), its active dashboard ``warnings`` from
     OutGauge even in the pit lane, and its own figures: how it is being
     driven now (``speed_kmh``, ``speed_delta_kmh`` against the driver's
-    best lap at this point, ``gear`` as it is said, ``throttle_pct``,
+    best lap at this point, ``gear`` as it is said, ``rpm``, whether the
+    pit ``limiter`` is on, ``throttle_pct``,
     ``brake_pct``, ``clutch_pct`` and road-wheel ``steer_deg``, positive
     left, only for a verified local driver), the three-lap mean
-    (``pace_3_ms``), per-wheel data (``tyres``, with live events held by
-    :class:`TyreWatch` when ``active`` is supplied), the nearest cars along the
+    (``pace_3_ms``), the picture of how its pace goes beside those of the
+    cars it races (``pace``, see :mod:`.lap_pace`), per-wheel
+    data (``tyres``, with live events held by
+    :class:`TyreWatch` when ``active`` is supplied; the air temperature is
+    ``temp_c`` now, ``mean_c`` over the last ``tyre_laps`` whole laps, up to
+    three, and ``change_c`` from the lap before the last), the nearest cars along the
     track (``traffic``, see :mod:`.track_traffic`), the lap in progress (``lap_ms``
     run so far and ``delta_ms`` against its best, negative when it is
     ahead) and the fuel left (``fuel_pct`` of the tank, ``fuel_laps`` at
@@ -658,6 +693,7 @@ def observer_state(
     ``fuel_margin_laps`` is the capture's estimated surplus at the finish.
     """
     rows = _rows(snap)
+    taken, age = _number(snap.get("ts")), _number(snap.get("cars_age_s"))
     if public_only:
         rows = [{**row, "view": False} if row.get("view") else row for row in rows]
     mode = _mode(snap)
@@ -794,14 +830,18 @@ def observer_state(
             "speed_kmh": _number(snap.get("view_speed_kmh")),
             "speed_delta_kmh": (_number(snap.get("speed_delta_kmh_vs_best")) if on_track else None),
             "gear": _gear(snap.get("view_gear")),
+            "rpm": _number(snap.get("view_rpm")),
+            "limiter": pit_limiter_on(snap.get("view_show_lights")) if current else None,
             "throttle_pct": _pedal_pct(inputs.get("view_throttle")),
             "brake_pct": _pedal_pct(inputs.get("view_brake")),
             "clutch_pct": _pedal_pct(inputs.get("view_clutch")),
             "steer_deg": _steer_deg(inputs.get("view_steer_deg")),
             "warnings": dashboard_warnings(snap.get("view_show_lights")) if current else [],
             "tyres": _tyres(snap, active if on_track else {}),
+            "tyre_laps": _int(_mapping(snap.get("tyre_laps")).get("laps")) or 0,
             "traffic": _traffic(snap, rows) if live else None,
             "pace_3_ms": out_rows[mine]["pace_3_ms"],
+            "pace": _pace(rows, mode),
             "lap_ms": _int(snap.get("current_lap_ms")) if racing else None,
             "delta_ms": _int(snap.get("delta_vs_best_ms")) if racing else None,
             "fuel_pct": _number(snap.get("view_fuel_pct")),
@@ -828,6 +868,7 @@ def observer_state(
         "session": {
             "mode": mode,
             "epoch": _int(snap.get("session_generation")),
+            "at_ms": None if taken is None else round(1000 * (taken - (age or 0.0))),
             "track": snap.get("track"),
             "laps_total": _int(snap.get("race_laps_total")),
             # ``lap`` is the lap in progress of each car: the highest is the lap of the race.
@@ -852,18 +893,19 @@ def observer_state(
 OUTLINE_POINTS = 400
 
 
-def track_outline(track: str | None) -> dict[str, Any] | None:
+def track_outline(track: str | None, *, line: bool = False) -> dict[str, Any] | None:
     """The reference path, optional left and right drive edges, and map bounds.
 
     From the track tables that come with the application (no LFS folder
     needed). ``xy`` are points in metres of the LFS world, the frame the
     cars' positions are in, starting at the finish on closed circuits. ``bounds``
-    are ``[x_min, y_min, x_max, y_max]`` with room for the road. ``None``
-    for a track the application has no table of.
+    are ``[x_min, y_min, x_max, y_max]`` with room for the road. ``line``
+    adds the theoretical line of a closed circuit. ``None`` for a track the
+    application has no table of.
     """
     if not track:
         return None
-    from .track.loader import cached_track_geometry
+    from .track.loader import cached_theoretical_line, cached_track_geometry
 
     geometry = cached_track_geometry(str(track))
     if geometry is None or geometry.num_nodes < 3:
@@ -896,6 +938,8 @@ def track_outline(track: str | None) -> dict[str, Any] | None:
     }
     if edges is not None:
         result["edges"] = edges.reshape(-1, 4).round(2).tolist()
+    if line and (smoothest := cached_theoretical_line(str(track))) is not None:
+        result["line"] = smoothest.round(2).tolist()
     if pits:
         result["pit_paths"] = [[list(point) for point in lane] for lane in pits]
     if not geometry.closed:

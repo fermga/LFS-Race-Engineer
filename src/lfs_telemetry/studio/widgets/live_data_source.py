@@ -27,12 +27,22 @@ calls *live* what it has seen arrive:
 time) against the reader's own clock. The ``ts`` field of the snapshot
 is the producer's ``time.monotonic()``: it cannot be compared with a
 clock of this process.
+
+What moves
+----------
+A view that moves says so (:meth:`LiveDataSource.set_mover`), and is then
+called for every picture of the screen (:mod:`._beat`). Between two snapshots
+it has what the capture tells of the observed car a hundred times a second
+(:attr:`LiveDataSource.car`), and how old each thing is in the picture that is
+being made. The file is looked at with the same beat, so that a new snapshot
+does not ask for a picture of its own.
 """
 
 from __future__ import annotations
 
 import contextlib
 import json
+import math
 import time
 import weakref
 from collections.abc import Callable, Mapping
@@ -40,6 +50,11 @@ from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QObject, QTimer, Signal
+
+from ...telemetry.car_now import CarNow
+from ...telemetry.clocks import ClockMap
+from ...telemetry.line_share import LineShare
+from ._beat import Beat
 
 #: Milliseconds between two looks at the file. The capture writes about
 #: every 100 ms; looking at the same rate makes the two clocks beat (a
@@ -50,6 +65,12 @@ POLL_INTERVAL_MS = 40
 STALE_AFTER_S = 1.5
 #: Seconds between two questions to the path provider (which file is live).
 PATH_POLL_S = 0.5
+#: Seconds without a word of the car itself after which only the snapshot counts.
+CAR_SILENT_S = 0.25
+#: The longest a car is taken on from its last reading, seconds: one that comes
+#: a hundred times a second, and one that comes ten.
+CAR_AHEAD_S = 0.06
+SNAPSHOT_AHEAD_S = 0.25
 
 # ---------------------------------------------------------------------------
 # Reading the snapshot
@@ -58,6 +79,13 @@ PATH_POLL_S = 0.5
 # Facts about the published snapshot that more than one view needs. They
 # live next to the reader so that the overlay and the dashboard cannot
 # answer the same question in two ways.
+
+
+def _number(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    number = float(value)
+    return number if math.isfinite(number) else None
 
 
 def snapshot_car_count(snap: Mapping[str, Any]) -> int:
@@ -138,7 +166,7 @@ class LiveDataSource(QObject):
         parent: QObject | None = None,
         *,
         stale_after_s: float = STALE_AFTER_S,
-        clock: Callable[[], float] = time.monotonic,
+        clock: Callable[[], float] = time.perf_counter,
     ) -> None:
         super().__init__(parent)
         self._path: Path | None = None
@@ -166,9 +194,26 @@ class LiveDataSource(QObject):
         self._path_asked_at: float | None = None
         #: Times the file has been read and parsed (diagnostics, tests).
         self.reads = 0
+        #: How much of the lap was driven on the theoretical line. One count
+        #: for every view that shows it: they bring it each snapshot.
+        self.line_share = LineShare()
+        # Who moves, by id, and what is called for each picture.
+        self._movers: dict[int, Callable[[], None]] = {}
+        self._beat = Beat(self._on_beat, clock=clock, parent=self)
+        # The car between two snapshots: where it is told, what was told last,
+        # when that was so and when we heard of it.
+        self._car_now: CarNow | None = None
+        self._car: dict[str, Any] = {}
+        self._car_at = self._car_heard_at = 0.0
+        self._lfs_clock = ClockMap()
+        # When the snapshot was made, how old the places of the cars were
+        # already, and how fast the game goes.
+        self._capture_clock = ClockMap()
+        self._snap_at = self._cars_late_s = 0.0
+        self._pace = 1.0
         self._timer = QTimer(self)
         self._timer.setInterval(int(interval_ms))
-        self._timer.timeout.connect(self._tick)
+        self._timer.timeout.connect(self._on_timer)
 
     # ------------------------------------------------------------------
     # Public API
@@ -203,12 +248,35 @@ class LiveDataSource(QObject):
 
     def remove_viewer(self, viewer: object) -> None:
         """*viewer* left the screen. With nobody looking the reader pauses."""
+        self.set_mover(viewer, None)
         self._viewers.discard(id(viewer))
         if not self._viewers:
             self._pause()
 
+    def set_mover(self, viewer: object, move: Callable[[], None] | None) -> None:
+        """Call *move* for every picture of the screen, until it is ``None``.
+
+        For a *viewer* that shows something in movement now. Without any the
+        screen is not followed.
+        """
+        if move is None:
+            self._movers.pop(id(viewer), None)
+        else:
+            self._movers[id(viewer)] = move
+        self._run_beat()
+
+    def _run_beat(self) -> None:
+        on = bool(self._movers)
+        if on == self._beat.is_running:
+            return
+        self._forget_car()
+        self._beat.run(on)
+
     def _viewer_destroyed(self, key: int) -> None:
         self._hooked.discard(key)
+        if self._movers.pop(key, None) is not None:
+            with contextlib.suppress(RuntimeError):  # see below
+                self._run_beat()
         if key not in self._viewers:
             return  # it had left the screen first, as it should
         self._viewers.discard(key)
@@ -234,6 +302,8 @@ class LiveDataSource(QObject):
     def shutdown(self) -> None:
         """Forget every viewer and stop the timer. Idempotent."""
         self._viewers.clear()
+        self._movers.clear()
+        self._run_beat()
         self._pause()
 
     @property
@@ -246,6 +316,44 @@ class LiveDataSource(QObject):
         """``True`` while there is no live data to show."""
         return self._stale
 
+    @property
+    def moment(self) -> float:
+        """The time the picture that is being made is of."""
+        return self._beat.at if self._beat.is_running else self._clock()
+
+    @property
+    def car(self) -> Mapping[str, Any]:
+        """The observed car since the last snapshot, under the same keys.
+
+        Its speed, revs, gear, pedals, steering, place and acceleration. Empty
+        when nothing newer than the snapshot is known.
+        """
+        return self._car
+
+    @property
+    def pose_age_s(self) -> float:
+        """How long the observed car has gone on from its ``view_pose``, in this picture.
+
+        In seconds of the race: none go by in a pause, and few in a slow replay.
+        """
+        if self._car.get("view_pose") is not None:
+            # The beat can be a little ahead of what we hear of the car.
+            return max(-0.02, min(CAR_AHEAD_S, self._pace * (self.moment - self._car_at)))
+        return self._snapshot_age_s(0.0)
+
+    @property
+    def cars_age_s(self) -> float:
+        """The same of the cars from their places in the snapshot, which InSim gives."""
+        return self._snapshot_age_s(self._cars_late_s)
+
+    def _snapshot_age_s(self, late_s: float) -> float:
+        age = self._pace * (self.moment - self._snap_at + late_s)
+        return max(0.0, min(SNAPSHOT_AHEAD_S, age))
+
+    def note_work(self, seconds: float) -> None:
+        """A view has taken this long to draw itself."""
+        self._beat.note_work(seconds)
+
     def set_path(self, path: Path | None) -> None:
         new_path = Path(path) if path else None
         if new_path == self._path:
@@ -253,6 +361,7 @@ class LiveDataSource(QObject):
         self._path = new_path
         self._last_stat = None
         self._baseline_taken = False
+        self._forget_car()
         self._lose_data()
         self._update_available(False)
 
@@ -312,7 +421,16 @@ class LiveDataSource(QObject):
     def _accept(self, snap: dict[str, Any]) -> None:
         """A snapshot has just arrived: it is live."""
         self._last_snap = snap
-        self._fresh_at = self._clock()
+        self._fresh_at = now = self._clock()
+        made = _number(snap.get("ts"))
+        self._snap_at = now if made is None else self._capture_clock.ours(made, now)
+        self._cars_late_s = max(0.0, _number(snap.get("cars_age_s")) or 0.0)
+        pace = _number(snap.get("game_pace"))
+        pace = 1.0 if pace is None else max(0.0, pace)
+        if pace != self._pace:
+            # LFS's clock goes as fast as the game: from here on it is another one.
+            self._pace = pace
+            self._lfs_clock = ClockMap()
         if self._stale:
             self._stale = False
             self.stale_changed.emit(False)
@@ -325,6 +443,7 @@ class LiveDataSource(QObject):
             return
         self._stale = True
         self._last_snap = {}
+        self._car = {}
         self.stale_changed.emit(True)
         self.snapshot_changed.emit(self._last_snap)
 
@@ -335,6 +454,42 @@ class LiveDataSource(QObject):
             and self._clock() - self._fresh_at >= self._stale_after_s
         ):
             self._lose_data()
+
+    def _forget_car(self) -> None:
+        self._car = {}
+        self._car_heard_at = -math.inf
+        if self._car_now is not None:
+            self._car_now.close()
+            self._car_now = None
+
+    def _read_car(self) -> None:
+        """What the capture has told of the observed car since the last picture."""
+        now = self._clock()
+        if self._car_now is None:
+            if self._path is None or now - self._car_heard_at < PATH_POLL_S:
+                return
+            self._car_heard_at = now
+            with contextlib.suppress(OSError, ValueError):  # the snapshots remain
+                self._car_now = CarNow(self._path)
+            return
+        told = self._car_now.read()
+        if told is not None:
+            time_ms, self._car = told
+            self._car_heard_at = now
+            self._car_at = self._lfs_clock.ours(time_ms / 1000.0 / (self._pace or 1.0), now)
+        elif now - self._car_heard_at > CAR_SILENT_S:
+            self._car = {}
+
+    def _on_beat(self) -> None:
+        """The next picture of the screen: what is new first, and then who moves."""
+        self._read_car()
+        self._tick()
+        for move in tuple(self._movers.values()):
+            move()
+
+    def _on_timer(self) -> None:
+        if not self._beat.is_running:
+            self._tick()
 
     def _tick(self) -> None:
         if self._path_provider is not None and (
@@ -432,8 +587,11 @@ def shared_live_source(runner: Any) -> LiveDataSource:
 
 
 __all__ = [
+    "CAR_AHEAD_S",
+    "CAR_SILENT_S",
     "PATH_POLL_S",
     "POLL_INTERVAL_MS",
+    "SNAPSHOT_AHEAD_S",
     "STALE_AFTER_S",
     "LiveDataSource",
     "shared_live_source",

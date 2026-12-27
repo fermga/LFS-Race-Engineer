@@ -10,7 +10,7 @@ means has to be the same in all of them. What is pinned here:
   is the same picture at any size, and none can be dragged so small that it cannot be read;
 * the opacity the user sets fades the card and not the numbers;
 * a module that has never been on screen gets a place of its own;
-* the bars say with their fill what their number says.
+* the round ones are one instrument, whatever is inside.
 
 The values themselves (digits, units) are in ``test_live_values.py``.
 """
@@ -254,7 +254,7 @@ def test_no_module_can_be_made_too_small_to_read(qapp, source, module_id):
 
 
 def test_value_windows_share_one_height():
-    """Side by side they line up: one height for every window with one value or a bar."""
+    """Side by side they line up: one height for every window with one value or a row of lamps."""
     heights = {
         cls.__name__: cls(LiveDataSource()).height()
         for cls in (
@@ -263,9 +263,10 @@ def test_value_windows_share_one_height():
             lm.FuelLapsRemainingWindow,
             lm.GapAheadWindow,
             lm.GapBehindWindow,
-            lm.DeltaBarWindow,
-            lm.SpeedDeltaBarWindow,
+            lm.DeltaLightsWindow,
+            lm.SpeedDeltaLightsWindow,
             lm.RpmWindow,
+            lm.ControlsWindow,
             lm.FlagsWindow,
         )
     }
@@ -500,44 +501,8 @@ def test_the_default_sizes_still_fit_the_places_of_the_vr_mirror(default_sizes, 
 
 
 # ---------------------------------------------------------------------------
-# Bars and dials say one thing
+# Nothing is written that says nothing
 # ---------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    ("ms", "text", "gain", "side", "over"),
-    [
-        (-360, "\u22120.360", True, -1, False),  # ahead: green, to the left
-        (1200, "+1.200", False, 1, False),
-        (3400, "+3.400", False, 1, True),  # beyond the 2 s of the bar: an arrowhead
-        (-20, "\u22120.020", True, -1, False),
-        (0, "+0.000", None, 0, False),
-    ],
-)
-def test_delta_bar_and_its_number_agree(source, ms, text, gain, side, over):
-    win = show(lm.DeltaBarWindow(source))
-    try:
-        source.feed(real_snapshot(delta_vs_best_ms=ms))
-        readout, is_gain, frac, is_over = win._build_view()
-        assert (readout, is_gain, is_over) == (text, gain, over)
-        assert (frac > 0) - (frac < 0) == side
-        assert abs(frac) <= 1.0
-        assert win._scale_end() == "2"
-        win.set_full_scale_ms(1500)
-        assert win._scale_end() == "1.5", "the ends of the bar are written on it"
-    finally:
-        dispose(win)
-
-
-def test_speed_delta_is_in_whole_km_h(source):
-    win = show(lm.SpeedDeltaBarWindow(source))
-    try:
-        source.feed(real_snapshot(speed_delta_kmh_vs_best=3.2))
-        assert win._build_view() == ("+3", True, 0.16, False)
-        source.feed(real_snapshot(speed_delta_kmh_vs_best=None))
-        assert win._build_view() == (fmt.NO_VALUE, None, 0.0, False)
-    finally:
-        dispose(win)
 
 
 def test_pit_limiter_says_nothing_of_the_speed_out_on_the_track(source):

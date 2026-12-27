@@ -70,7 +70,7 @@ snapshot updated ten times a second.
 | Area | How to use it |
 | --- | --- |
 | **Analysis** | Open any of the nine topics below. Returning from another area brings back the last topic. |
-| **Overlay** | Choose from 19 independent windows for timing, car data and race information. Preview a module, place it over LFS or mirror it in SteamVR. |
+| **Overlay** | Choose from 24 independent windows for timing, car data and race information. Preview a module, place it over LFS or mirror it in SteamVR. |
 | **Observer** | Follow public timing as a spectator or share your telemetry with a race engineer. Share one private Internet link with up to two browsers or use a trusted local network. Each browser starts read-only. |
 | **Telemetry channels** | Inspect specific signals. Two built-in views provide starting points. *Standard view* groups Pedals, Contact, Loads, Steering, Forces and Drivetrain. *Blank view* starts with one empty chart. |
 
@@ -99,7 +99,7 @@ tabs and charts with other laps.
 | --- | --- |
 | Captures | Click the lap selector at the upper left or press **Ctrl+L**. Click one row, tick several or filter and select the visible files. Use *Pin* to keep the list on the left. |
 | Channels | In *Telemetry channels*, search by name, group, CSV identifier or unit. Filter by availability or selection and compare readings at the cursor. |
-| Track map | Solid lines show recordings. *Layers → Theoretical line* adds a dashed white path calculated from the circuit geometry. Replay the laps together. The colour scale stays below the map. |
+| Track map | Solid lines show recordings. *Layers → Theoretical line* adds a dashed white path, the smoothest one that keeps the whole car on the road. Replay the laps together. The colour scale stays below the map. |
 | Elevation | Follow height along the lap, corner numbers, sector lines and blind crests. An optional local mesh adds terrain, surface and banking. |
 | Capture log | Open *View → Capture log* for connection messages, completed laps and warnings. |
 
@@ -360,23 +360,28 @@ application in the style of those LFS shows while you drive.
 
 | Group | Driver's guide |
 | --- | --- |
-| Timing | *Delta bar* and *Speed delta* compare your current position with your best lap in the live session. *Session info* switches between a compact view and standings. *Gap ahead* and *Gap behind* refer to the cars next to you in the standings. |
+| Timing | *Delta lights* and *Speed delta lights* compare your time and your speed at this point of the track with your best lap in the live session. *Delta dial* and *Speed delta dial* show the same with a needle. *Pace* draws your last ten whole laps and, in a race, those of the cars one place ahead and behind. *Session info* switches between a compact view and standings. *Gap ahead* and *Gap behind* refer to the cars next to you in the standings. |
 | Car | Read gear, RPM, speed, fuel percentage, estimated laps of fuel, grip and acceleration. *Shift lights* are a row of lamps that light up with the revs, and the two at the end flash when it is time to change up. Show RPM and speed as figures, on the round dials *Rev counter* and *Speedometer*, or both. *Grip* shows the four tyres from above. Each one empties as less of its contact patch grips, and all of it lights up with a sign when it locks, spins or slides. |
-| Race | *Radar* covers 360° around the car. *Track traffic* and *Track map* help you find clear track. *Flags* has two pilot lamps that light up during blue and yellow flags. *Pit limiter* stays visible while ticked. Its orange lamp is lit while the limiter is on. On track with the limiter off, it shows only *PIT LIMITER OFF* and the pit speed limit. In the pit lane or with the limiter on it adds your speed, the difference and a warning if you are too fast. |
+| Race | *Radar* covers 360° around the car and lights up a lamp on the side where another one gets close. *Track traffic* and *Track map* help you find clear track. *Theoretical line* turns the road under your car, with the line on it. *Flags* has two pilot lamps that light up during blue and yellow flags. *Pit limiter* stays visible while ticked. Its orange lamp is lit while the limiter is on. On track with the limiter off, it shows only *PIT LIMITER OFF* and the pit speed limit. In the pit lane or with the limiter on it adds your speed, the difference and a warning if you are too fast. |
 
 ### Track map and traffic
 
 Under *Overlay → Race*, select a layer by name to try it with sample
-data, then tick its box to show it over LFS. Both layers need InSim
+data, then tick its box to show it over LFS. These layers need InSim
 positions and a recognised circuit.
 
 - *Track map* is off by default. Move or resize it to suit your view.
   The overlay uses a plain background. Your arrow stays green.
   See the [map key](src/lfs_telemetry/data/docs/MANUAL.en.md#108-live-map-and-colours).
-- *Track traffic* keeps your row in the centre with up to three cars
-  ahead and three behind, ordered by distance in metres along the
-  circuit. It includes lapped cars and skips cars in the pits.
+- *Track traffic* keeps your arrow in the centre of a strip of road with
+  up to three cars ahead and three behind, ordered by distance in metres
+  along the circuit. It includes lapped cars and skips cars in the pits.
   A car 12 m away can be a lap behind in the standings.
+- *Theoretical line* lights up a lamp on the side where the line is when
+  it does not pass under your car, and tells the share of each lap that
+  you drive on it. The finish, the end of each sector and the pit lane
+  are marked. See
+  [the line under your car](src/lfs_telemetry/data/docs/MANUAL.en.md#the-line-under-your-car).
 
 ### SteamVR
 
@@ -404,7 +409,7 @@ settings are temporary. Clear both boxes before launching to leave
 | Mode | When to use it | What you need |
 | --- | --- | --- |
 | [Spectator](src/lfs_telemetry/data/docs/MANUAL.en.md#spectator) | Public timing, standings and map for live sessions and multiplayer replays. You can also use this mode while driving. | InSim only. Leave capture off to use the spectator camera controls. |
-| [Race engineer](src/lfs_telemetry/data/docs/MANUAL.en.md#race-engineer) | Your own live telemetry, with grip, pedals, radar, track traffic, the drivers you track, fuel and strategy. | Start capture on the driver's PC. Overlay-only mode works. Select this mode once Studio identifies the local human driver on track. |
+| [Race engineer](src/lfs_telemetry/data/docs/MANUAL.en.md#race-engineer) | Your own live telemetry on a dashboard with the instruments of the overlay: dials, pedals, grip, tyre temperatures, fuel, track traffic, radar, theoretical line and pace. It adds the gaps in a race and the drivers you track. | Start capture on the driver's PC. Overlay-only mode works. Select this mode once Studio identifies the local human driver on track. |
 
 #### Choose what to follow
 
@@ -726,7 +731,7 @@ first use or when you add files.
 | `cars.json`, `car_info` | User car data, calibration and optional copies of car exports. See [Car data](#car-data). |
 | `track_overlays.json` | Image placement saved by map calibration. |
 | `racing_lines`, `tracks` | Optional track tables and pictures. A local file takes precedence over the bundled one. Pictures can be PNG, JPEG, TIFF or WebP. |
-| `smx`, `knw` | In Analysis a matching local path in `smx`, such as `BL1.pth` for Blackwood GP, takes priority over the bundled track edges. A local `.smx` mesh can add terrain. The theoretical line uses circuit geometry. Legacy `knw` files are optional and unused by the map. |
+| `smx`, `knw` | In Analysis a matching local path in `smx`, such as `BL1.pth` for Blackwood GP, takes priority over the bundled track edges. A local `.smx` mesh can add terrain. The theoretical line uses the edges of the bundled tables. Legacy `knw` files are optional and unused by the map. |
 | `logs` | Studio messages, error reports and crash diagnostics. |
 
 On Linux the usual data folder is `~/.local/share/lfs-race-engineer`.
@@ -924,7 +929,7 @@ requirements/
 | `data` | Bundled track tables and manifest, pictures, configuration examples, user manuals in all nine languages and the typefaces. |
 | `lfs_config.py`, `lfs_paths.py` | Manual connection instructions and application settings. |
 | `user_dirs.py`, `app_paths.py` | User profile and package resources respectively. |
-| `signs.py` | Outlines of the signs, the car and the tyres that the overlay and Observer both draw. |
+| `signs.py` | Outlines of the signs, the arrow of a car, the tyres, the pedals and the steering wheel that the overlay and Observer both draw, with the lamp steps, the measures of the dials and the scales they share. |
 | `tests`, `assets` | Automated tests, two synthetic laps and the icon. |
 | `scripts`, `tools` | Build and diagnostics, reporting and sample generation. |
 | `installer`, `requirements` | Inno Setup script, locked build dependencies and minimum supported versions. |

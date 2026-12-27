@@ -10,9 +10,7 @@ from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 
 from ....signs import (
     AXLE,
-    CAR_BODY,
-    CAR_GLASS,
-    CAR_REAR_GLASS,
+    GRIP_CAR,
     GRIP_LEVELS,
     GRIP_PICTURE,
     TYRE,
@@ -24,6 +22,7 @@ from ....telemetry.constants import WHEEL_ORDER_CANON
 from ....telemetry.tyre_state import TyreState, grip_in_hand, state_of
 from ...i18n import tr
 from ...theme import (
+    MAP_ARROW_COLORS,
     OVERLAY_ABSENT,
     OVERLAY_BAD,
     OVERLAY_CAPTION,
@@ -31,7 +30,6 @@ from ...theme import (
     OVERLAY_GOOD,
     OVERLAY_INK,
     OVERLAY_INSET,
-    OVERLAY_LINE,
     OVERLAY_PAST,
     TYRE_LOCK,
     TYRE_SLIDE,
@@ -40,7 +38,9 @@ from ...theme import (
 from .._format import NO_VALUE
 from ..live_data_source import LiveDataSource
 from ._base import NOTE_PT, PAD, _LiveModuleWindow
-from ._symbols import sign_path, svg_path
+from ._glide import MOST_S, Glide
+from ._stamp import stamp
+from ._symbols import paint_car, sign_path, svg_path
 
 _CENTRE = int(Qt.AlignmentFlag.AlignCenter)
 
@@ -73,6 +73,8 @@ LIGHT_COLORS = (TYRE_LOCK, TYRE_SPIN, TYRE_SLIDE)
 #: The light round each of them. Dark red gives little of its own, so it takes
 #: the red of an empty tyre.
 _GLOWS = (OVERLAY_BAD, TYRE_SPIN, TYRE_SLIDE)
+#: How far from the tyre it goes.
+_GLOW = 10.0
 
 
 _BAND_AIRBORNE = 0
@@ -167,6 +169,7 @@ class TyreRiskWindow(_LiveModuleWindow):
         }
         # The level follows the tyre within two snapshots.
         self._ema_alpha = 0.5
+        self._levels = {corner: Glide(MOST_S) for corner in WHEEL_ORDER_CANON}
 
     def _reset_smoothing(self) -> None:
         """Forget all measurements and held lights when telemetry stops."""
@@ -216,6 +219,19 @@ class TyreRiskWindow(_LiveModuleWindow):
             wheels.append((corner, pct, _reserve_band(pct), lights))
         return tuple(wheels)
 
+    def _moving(self) -> bool:
+        return self._primed
+
+    def _in_motion(self, view: _GripView) -> _GripView:
+        now = self._source.moment
+        wheels: list[_WheelView] = []
+        for corner, pct, band, lights in view:
+            if pct is not None:
+                pct = round(self._levels[corner].to(pct, now))
+                band = _reserve_band(pct)
+            wheels.append((corner, pct, band, lights))
+        return tuple(wheels)
+
     def _paint_content(self, p: QPainter, view: _GripView) -> None:
         if not view:
             pad = self._px(PAD)
@@ -238,7 +254,8 @@ class TyreRiskWindow(_LiveModuleWindow):
         # Around the middle, so that a window of another shape keeps the
         # tyres beside the car.
         middle = QRectF(self.rect()).center()
-        self._paint_car(p, middle)
+        # The arrow of the maps says which way is forward.
+        paint_car(p, middle, px(GRIP_CAR), 0.0, MAP_ARROW_COLORS["own"], edge=px(1.7))
         width, height = px(TYRE[0]), px(TYRE[1])
         for index, (_corner, pct, _band, lights) in enumerate(view):
             row, column = divmod(index, 2)
@@ -248,22 +265,6 @@ class TyreRiskWindow(_LiveModuleWindow):
             box = QRectF(spot.x() - width / 2.0, spot.y() - height / 2.0, width, height)
             signs = [sign for sign, lit in enumerate(lights) if lit]
             paint_tyre(p, box, pct, signs, edged=self._edged())
-
-    def _paint_car(self, p: QPainter, middle: QPointF) -> None:
-        """The car the tyres belong to, faint: it only says which way is forward."""
-        body = svg_path(CAR_BODY)
-        p.save()
-        p.translate(middle)
-        p.scale(self._unit(), self._unit())
-        if self._edged():
-            p.setPen(QPen(OVERLAY_INK, 3.4))
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawPath(body)
-        p.setPen(QPen(OVERLAY_CAPTION, 1.4))
-        p.setBrush(_faded(OVERLAY_LINE, 0.28))
-        p.drawPath(body)
-        p.fillPath(svg_path(CAR_GLASS + CAR_REAR_GLASS), _faded(OVERLAY_INK, 0.67))
-        p.restore()
 
 
 def _faded(colour: QColor, alpha: float) -> QColor:
@@ -286,27 +287,38 @@ def paint_tyre(
     """
     colour = _BAND_COLORS[_reserve_band(pct)]
     shape = svg_path(TYRE_SHAPE)
+    # Empty, a tyre has nothing but its outline to say so.
+    outline = QPen(colour, 3.6 if pct == 0 else 2.2)
+
+    def under(p: QPainter) -> None:
+        if edged:
+            p.strokePath(shape, QPen(OVERLAY_INK, 6.0))
+        p.fillPath(shape, OVERLAY_INSET)
+
+    def over(p: QPainter) -> None:
+        p.strokePath(svg_path(TYRE_GROOVES), QPen(_faded(OVERLAY_INK, 0.84), 2.0))
+        p.strokePath(svg_path(TYRE_CUTS), QPen(_faded(OVERLAY_INK, 0.75), 1.6))
+        p.strokePath(shape, outline)
+
+    def alight(p: QPainter) -> None:
+        _paint_light(p, shape, signs)
+        p.strokePath(shape, outline)
+
+    def bounds() -> QRectF:
+        return _part(0.0, 1.0).adjusted(-_GLOW, -_GLOW, _GLOW, _GLOW)
+
     p.save()
     # From here on, in the units of the drawing and from the centre of the tyre.
     p.translate(box.center())
     p.scale(box.width() / TYRE[0], box.height() / TYRE[1])
-    p.setBrush(Qt.BrushStyle.NoBrush)
+    look = (colour.rgba(), outline.widthF())
     if signs:
-        _paint_light(p, shape, signs)
+        stamp(p, QPointF(), ("tyre, alight", *look, *signs), bounds, alight)
     else:
-        if edged:
-            p.setPen(QPen(OVERLAY_INK, 6.0))
-            p.drawPath(shape)
-        p.fillPath(shape, OVERLAY_INSET)
+        stamp(p, QPointF(), ("tyre", edged), bounds, under)
         if pct:
             _fill_part(p, shape, _part(1.0 - pct / 100.0, 1.0), colour)
-        p.setPen(QPen(_faded(OVERLAY_INK, 0.84), 2.0))
-        p.drawPath(svg_path(TYRE_GROOVES))
-        p.setPen(QPen(_faded(OVERLAY_INK, 0.75), 1.6))
-        p.drawPath(svg_path(TYRE_CUTS))
-    # Empty, a tyre has nothing but its outline to say so.
-    p.setPen(QPen(colour, 3.6 if pct == 0 else 2.2))
-    p.drawPath(shape)
+        stamp(p, QPointF(), ("tyre, over", *look), bounds, over)
     p.restore()
 
 
@@ -326,24 +338,21 @@ def _fill_part(p: QPainter, shape: QPainterPath, part: QRectF, colour: QColor) -
 def _paint_light(p: QPainter, shape: QPainterPath, signs: Sequence[int]) -> None:
     """The tyre lit up: a part for each sign, one under the other, and their glow."""
     parts = [_part(n / len(signs), (n + 1) / len(signs)) for n in range(len(signs))]
-    beyond = 10.0
     for part, sign in zip(parts, signs, strict=True):
         p.save()
         p.setClipRect(
             part.adjusted(
-                -beyond,
-                -beyond if part is parts[0] else 0.0,
-                beyond,
-                beyond if part is parts[-1] else 0.0,
+                -_GLOW,
+                -_GLOW if part is parts[0] else 0.0,
+                _GLOW,
+                _GLOW if part is parts[-1] else 0.0,
             ),
             Qt.ClipOperation.IntersectClip,
         )
         for width, alpha in ((17.0, 0.10), (12.0, 0.16), (8.0, 0.26)):
-            p.setPen(QPen(_faded(_GLOWS[sign], alpha), width))
-            p.drawPath(shape)
+            p.strokePath(shape, QPen(_faded(_GLOWS[sign], alpha), width))
         p.restore()
-    p.setPen(QPen(OVERLAY_INK, 5.0))
-    p.drawPath(shape)
+    p.strokePath(shape, QPen(OVERLAY_INK, 5.0))
     for part, sign in zip(parts, signs, strict=True):
         _fill_part(p, shape, part, LIGHT_COLORS[sign])
         if part is not parts[0]:

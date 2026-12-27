@@ -65,42 +65,67 @@ def test_short_wheel_events_survive_until_the_next_snapshot_even_across_the_line
     assert all(row["slip_frac"] < 0.2 for row in first["tyres"])
     assert active(second) == {("FR", "lock")}
     assert not active(quiet)
-    assert first["last_lap_tyres"] is None
+    assert first["tyre_laps"] is None
 
 
-def test_lap_summary_contains_only_temperatures_and_the_change_at_the_line(tmp_path):
-    drive = _drive().run(2200)
-    start, first, second = drive.crossings
-    _wheel(drive, first, "FR", slip_fraction_byte=255, slip_ratio=-0.9)
-    _wheel(drive, first, "FL", air_temp_c=81)
-    _wheel(drive, second, "FL", air_temp_c=79)
-    _wheel(drive, second, "RL", air_temp_c=65)
-
-    partial, mid, one, two = _snapshots(tmp_path, drive, start, 5, first, second)
-    assert partial["last_lap_tyres"] is mid["last_lap_tyres"] is None
-    a, b = one["last_lap_tyres"], two["last_lap_tyres"]
-    for summary in (a, b):
-        assert set(summary) == {"FL", "FR", "RL", "RR"}
-        assert all(set(wheel) == {"temp_c", "delta_c"} for wheel in summary.values())
-    assert a["FL"] == {"temp_c": 81, "delta_c": None}
-    assert b["FL"] == {"temp_c": 79, "delta_c": -2}
-    assert b["RL"]["delta_c"] == 4 and b["FR"]["delta_c"] == 0
+def _warm(drive, start, end, temps, corner="FL"):
+    """The air of a tyre from one crossing to the next, in as many equal parts as *temps*."""
+    for i in range(start, end):
+        _wheel(drive, i, corner, air_temp_c=temps[(i - start) * len(temps) // (end - start)])
 
 
-def test_missing_wheels_at_the_line_break_only_the_temperature_comparison(tmp_path):
-    drive = _drive().run(4400)
-    _, first, second, third, fourth = drive.crossings
-    _wheel(drive, first, "FL", air_temp_c=81)
-    drive.samples[second].outsim2.wheels = None
-    _wheel(drive, fourth, "FL", air_temp_c=66)
-    one, two, back, three, four = _snapshots(
-        tmp_path, drive, first, second, second + 1, third + 2, fourth + 2
+def test_the_tyres_are_summed_up_over_the_last_three_whole_laps(tmp_path):
+    drive = _drive().run(5400)
+    start, *ends = drive.crossings
+    # The run to the first crossing is no lap, whatever its tyres say.
+    _warm(drive, 0, start, [200])
+    # Up and down along each lap: the reading at the line says neither.
+    laps = [[60, 66], [70, 74], [76, 80], [70, 72], [70, 71]]
+    for begin, end, temps in zip(drive.crossings, ends, laps, strict=False):
+        _warm(drive, begin, end, temps)
+    _wheel(drive, ends[0], "FL", air_temp_c=99)
+
+    before, one, two, three, four = _snapshots(
+        tmp_path, drive, ends[0] - 1, *(end + 1 for end in ends[:4])
     )
-    assert one["last_lap_tyres"]["FL"]["temp_c"] == 81
-    assert not two["tyres"] and two["last_lap_tyres"] is None
-    assert back["tyres"] and back["last_lap_tyres"] is None
-    assert three["last_lap_tyres"]["FL"] == {"temp_c": 63, "delta_c": None}
-    assert four["last_lap_tyres"]["FL"] == {"temp_c": 66, "delta_c": 3}
+    assert before["tyre_laps"] is None
+    for n, shown in enumerate((one, two, three, four), 1):
+        summary = shown["tyre_laps"]
+        assert set(summary) == {"laps", "mean_c", "change_c"}
+        assert summary["laps"] == min(n, 3)
+        assert set(summary["mean_c"]) == {"FL", "FR", "RL", "RR"}
+    assert one["tyre_laps"]["mean_c"]["FL"] == 63.0 and one["tyre_laps"]["change_c"] is None
+    # One reading of 99 in a lap of 20 samples barely moves its mean.
+    assert two["tyre_laps"]["mean_c"]["FL"] == pytest.approx(68.2, abs=0.05)
+    assert two["tyre_laps"]["change_c"]["FL"] == pytest.approx(10.4, abs=0.1)
+    assert three["tyre_laps"]["mean_c"]["FL"] == pytest.approx((63 + 73.45 + 78) / 3, abs=0.06)
+    # The first lap goes out, and the change is that of the newest one.
+    assert four["tyre_laps"]["mean_c"]["FL"] == pytest.approx((73.45 + 78 + 71) / 3, abs=0.06)
+    assert four["tyre_laps"]["change_c"]["FL"] == -7.0
+    # Each tyre has its own.
+    assert four["tyre_laps"]["mean_c"]["FR"] != four["tyre_laps"]["mean_c"]["FL"]
+    assert four["tyre_laps"]["change_c"]["FR"] == 0.0
+
+
+def test_a_lap_without_wheels_breaks_only_the_temperatures(tmp_path):
+    drive = _drive().run(5400)
+    first, second, third, fourth = drive.crossings[1:5]
+    # A few samples without wheels leave a mean of the rest of the lap.
+    for i in (first - 3, first - 2):
+        drive.samples[i].outsim2.wheels = None
+    for i in range(first, second):
+        drive.samples[i].outsim2.wheels = None
+    _warm(drive, third, fourth, [66])
+    one, during, two, three, four = _snapshots(
+        tmp_path, drive, first + 1, second - 1, second + 1, third + 2, fourth + 2
+    )
+    assert one["tyre_laps"]["laps"] == 1
+    # The last laps stand until the one without wheels ends.
+    assert not during["tyres"] and during["tyre_laps"] == one["tyre_laps"]
+    assert two["tyres"] and two["tyre_laps"] is None
+    assert three["tyre_laps"]["laps"] == 1 and three["tyre_laps"]["change_c"] is None
+    assert four["tyre_laps"]["laps"] == 2
+    assert four["tyre_laps"]["change_c"]["FL"] == 66 - three["tyre_laps"]["mean_c"]["FL"]
     assert three["pace_3_ms"] == four["pace_3_ms"] == 20_000
 
 
@@ -126,7 +151,7 @@ def test_missing_lap_time_breaks_only_the_pace_series(tmp_path):
     )
     assert before["pace_3_ms"] == ready["pace_3_ms"] == 20_000
     assert missing["pace_3_ms"] is recovering["pace_3_ms"] is None
-    assert missing["last_lap_tyres"]["FL"]["delta_c"] == 0
+    assert missing["tyre_laps"]["laps"] == 3
 
 
 def test_without_wheels_or_dashboard_only_the_available_signals_are_published(tmp_path):
@@ -137,7 +162,7 @@ def test_without_wheels_or_dashboard_only_the_available_signals_are_published(tm
     drive.samples[-1].outgauge = None
     with_fuel, without = _snapshots(tmp_path, drive, len(drive.samples) - 2, len(drive.samples) - 1)
     assert with_fuel["fuel_burn_pct_per_lap"] == 2.0
-    assert without["fuel_burn_pct_per_lap"] is without["last_lap_tyres"] is None
+    assert without["fuel_burn_pct_per_lap"] is without["tyre_laps"] is None
     assert without["pace_3_ms"] == 20_000
 
 
@@ -162,7 +187,8 @@ def test_discontinuities_break_the_pace_and_temperature_series(tmp_path, reason)
     drive.run(2200)
     before, during, after = _snapshots(tmp_path, drive, cut - 1, cut, drive.crossings[5])
     assert before["pace_3_ms"] == 20_000
-    assert before["last_lap_tyres"]["FL"]["delta_c"] == 0
-    assert during["pace_3_ms"] is during["last_lap_tyres"] is None
+    assert before["tyre_laps"]["laps"] == 3
+    assert during["pace_3_ms"] is during["tyre_laps"] is None
     assert after["pace_3_ms"] is None
-    assert after["last_lap_tyres"]["FL"]["delta_c"] is None
+    # New tyres, another driver or a jump: nothing of before is averaged in.
+    assert after["tyre_laps"]["laps"] == 1 and after["tyre_laps"]["change_c"] is None

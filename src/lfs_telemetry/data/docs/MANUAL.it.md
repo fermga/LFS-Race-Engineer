@@ -982,13 +982,13 @@ comandi prima di scendere in pista.
 
 Se sei spettatore, spunta **Regia** per
 [controllare la telecamera di LFS](#109-regia). Questo pannello separato sul
-desktop funziona anche senza registrazione. I passaggi seguenti riguardano i 19
+desktop funziona anche senza registrazione. I passaggi seguenti riguardano i 24
 livelli per la guida.
 
 1. In **Livelli** seleziona un nome per leggere la descrizione e provare le
    impostazioni nell’**Anteprima con dati di esempio**. Selezionare il nome non
    modifica la finestra in diretta.
-2. Spunta la casella per mostrare un livello. **Seleziona tutto** attiva i 19
+2. Spunta la casella per mostrare un livello. **Seleziona tutto** attiva i 24
    livelli di guida. **Deseleziona tutto** nasconde le finestre. Con
    **Ripristina selezione** recuperi la selezione precedente anche dopo il
    riavvio di Studio.
@@ -997,28 +997,38 @@ livelli per la guida.
    **Solo overlay (senza registrare CSV)** in
    **Impostazioni di registrazione…**.
 
-Per una disposizione semplice in prova usa **Barra delta** e **Aderenza**. In
+Per una disposizione semplice in prova usa **Luci delta** e **Aderenza**. In
 gara puoi aggiungere **Radar**, **Bandiere** e **Autonomia in giri**. Studio
 ricorda i livelli selezionati, la loro posizione, le dimensioni e l’opacità.
 
-### 10.1. I 19 livelli
+### 10.1. I 24 livelli
 
 **Tempi**
 
 | Livello | Come leggerlo |
 | --- | --- |
-| **Barra delta** | Confronta il tuo tempo in questo punto della pista con quello del tuo miglior giro della registrazione. Il verde a sinistra indica un vantaggio (`−0.024 s`, 24 millisecondi). Il rosso a destra indica un ritardo (`+0.054 s`, 54 millisecondi). |
-| **Delta velocità** | Confronta la velocità nello stesso punto. Qui un guadagno corrisponde a una velocità maggiore e appare in verde a destra. Una velocità inferiore allunga la barra verso sinistra in rosso. La scala è ±20 km/h. |
+| **Luci delta** | Confronta il tuo tempo in questo punto della pista con quello del tuo miglior giro della registrazione. Dal centro si accendono luci verdi verso sinistra se sei in vantaggio (`−0.024 s`, 24 millisecondi) e rosse verso destra se sei in ritardo (`+0.054 s`, 54 millisecondi). |
+| **Quadrante delta** | La stessa lettura su un mezzo quadrante con lancetta. La lancetta è verticale quando non c’è differenza. Si inclina a sinistra, verso il verde, se guadagni e a destra, verso il rosso, se perdi. |
+| **Luci delta velocità** | Confronta la velocità nello stesso punto. Qui un guadagno corrisponde a una velocità maggiore e appare in verde a destra. A una velocità inferiore si accendono luci rosse verso sinistra. La scala è ±20 km/h. |
+| **Quadrante delta velocità** | Lo stesso confronto di velocità su un mezzo quadrante con lancetta. |
 | **Info sessione** | Tipo di sessione, posizione, giro del pilota, tempi del giro attuale, dell’ultimo e del migliore, delta, distacchi e classifica. In una gara a giri `9/20` indica che il pilota è al nono giro di venti. L’unico avviso nella vista compatta è la tua [penalità attiva](#122-seguire-la-sessione), in arancione fra i due distacchi. La classifica estesa mostra le penalità attive di ciascun pilota e indica i ritiri con una croce grigia. |
 | **Distacco davanti**, **Distacco dietro** | Posizione del rivale, distanza e distacco in secondi. Hanno la precedenza i vicini in classifica. Se uno manca, il livello può usare la vicinanza fisica. |
+| **Passo** | I tuoi ultimi dieci giri interi su una linea. Un giro è tanto più in alto quanto più è stato veloce, e un punto bianco segna il migliore. In gara l’auto una posizione davanti a te e quella una posizione dietro hanno una linea propria, nei colori della mappa. **Andamento** indica di quanto cambia il tuo tempo a ogni giro: verde e negativo finché migliori. |
 
-Per le barre del delta serve un giro completo fra due passaggi sul traguardo
-nella registrazione. La partenza da fermo non vale per questo riferimento. Un
-trattino indica che il confronto non è ancora disponibile. `+0.000` indica
-parità al millisecondo. Il giro fissato per analizzare i file è una scelta
-indipendente. Una punta di freccia alle estremità della barra segnala un valore
-fuori scala. Puoi essere più veloce in uscita di curva e restare in ritardo sul
-giro se hai perso più tempo in frenata.
+Per i quattro livelli del delta serve un giro completo fra due passaggi sul
+traguardo nella registrazione. La partenza da fermo non vale per questo
+riferimento. Un trattino indica che il confronto non è ancora disponibile.
+`+0.000` indica parità al millisecondo. Il giro fissato per analizzare i file è
+una scelta indipendente. Oltre la scala si accendono tutte le luci di quel lato,
+la lancetta aspetta a fondo corsa e il numero continua a cambiare. Puoi essere
+più veloce in uscita di curva e restare in ritardo sul giro se hai perso più
+tempo in frenata.
+
+**Passo** disegna solo giri interi. Una **P** in basso segna un passaggio ai
+box, dopo il quale comincia un’altra linea. L’andamento usa gli ultimi cinque
+giri dalla tua ultima sosta, senza quelli più lenti di oltre il 3 % rispetto al
+migliore di essi, e ne servono almeno quattro. In prova e in qualifica il
+livello mostra solo i tuoi giri.
 
 Cerca la tua riga azzurra in classifica. In gara confronta il giro in corso, il
 tempo dell’ultimo giro, il distacco dal leader, l’intervallo dall’auto davanti e
@@ -1038,14 +1048,15 @@ la distanza.
 | Livello | Come leggerlo |
 | --- | --- |
 | **Marcia** | Marce avanti in bianco, folle (`N`) in azzurro e retromarcia (`R`) in giallo. |
-| **Luci di cambiata** | Quindici luci in fila, come sul volante di una monoposto, e sotto il numero. Si accendono una dopo l’altra dal 60 % della zona rossa configurata: cinque verdi, cinque rosse e cinque blu, queste ultime dall’84 %. Al 95 % altre due, arancioni, iniziano a lampeggiare alla fine della fila: è il momento di salire di marcia. Alla zona rossa tutte e quindici diventano blu. |
-| **Contagiri** | Quadrante con lancetta, numerato in migliaia di giri/min, con il valore esatto sotto. Il giallo e il rosso iniziano all’84 % e al 95 % della zona rossa configurata, dove si accendono le blu e le arancioni di **Luci di cambiata**. |
+| **Luci di cambiata** | Quindici luci in fila, come sul volante di una monoposto, e sotto il numero. Si accendono una dopo l’altra dal 60 % del limite di giri configurato: cinque verdi, cinque rosse e cinque blu, queste ultime dall’84 %. Al 95 % altre due, arancioni, iniziano a lampeggiare alla fine della fila: è il momento di salire di marcia. Al limite tutte e quindici diventano blu. |
+| **Contagiri** | Quadrante con lancetta, numerato in migliaia di giri/min, con il valore esatto sotto. Il giallo e il rosso iniziano all’84 % e al 95 % del limite di giri configurato, dove si accendono le blu e le arancioni di **Luci di cambiata**. |
 | **Velocità** | Velocità in km/h. Un’auto ferma può dare una lettura valida di `0`. |
 | **Tachimetro** | Quadrante con lancetta in km/h, con il valore esatto sotto. Oltre la fine della scala la lancetta resta ferma lì e il numero continua a salire. |
+| **Pedali e sterzo** | La frizione, il freno e l’acceleratore, nell’ordine che hanno nell’auto, si riempiono man mano che li premi. Il volante gira quattro volte più delle ruote anteriori, così vedi le piccole correzioni. Il numero è l’angolo reale delle ruote, con una freccia verso il lato in cui girano. Lo sterzo richiede OutSim esteso (`OutSim Opts 1ff`). Senza, compare un trattino e il volante si attenua. |
 | **Carburante %** | Livello del carburante accanto a una pompa, sopra una striscia con tacche a ogni quarto di serbatoio. Giallo sotto il 15 % e rosso sotto il 5 %. |
 | **Autonomia in giri** | Accanto alla pompa, l’autonomia al ritmo di consumo recente. Quando è disponibile una stima all’arrivo, sotto compare il margine al traguardo, accanto a una bandiera a scacchi, e il suo colore è l’avviso. Il margine scompare in corsia box. |
 | **Aderenza** | Le quattro gomme viste dall’alto, ognuna al suo posto attorno all’auto. Una gomma si svuota man mano che perde aderenza e si accende per intero con un simbolo quando si blocca, pattina o scivola. La sezione 10.5 spiega i colori e i simboli. |
-| **Misuratore G** | Il punto combina accelerazione longitudinale e laterale. Ogni anello indica mezzo g. Il punto è verde sotto 0,5 g, giallo da 0,5 g e arancione da 1 g. Se raggiunge il bordo, il numero continua a indicare il totale. |
+| **Misuratore G** | Il punto va dove le gomme spingono l’auto: in alto in accelerazione, in basso in frenata e dal lato verso cui giri. Tra un anello e l’altro c’è mezzo g, o un g intero se la scala supera i 3 g. Il punto è verde sotto 0,5 g, giallo da 0,5 g e arancione da 1 g. Se raggiunge il bordo, il numero continua a indicare il totale. |
 
 **Gara**
 
@@ -1053,9 +1064,10 @@ la distanza.
 | --- | --- |
 | **Bandiere** | Due spie che restano al loro posto finché la casella è spuntata. La blu, a sinistra, si accende con la bandiera blu del pilota osservato. La gialla, a destra, si accende quando LFS segnala un’auto lenta o ferma. Possono essere accese insieme. |
 | **Limitatore box** | Resta visibile finché la casella è spuntata. Una spia arancione si accende con il limitatore attivo e lampeggia finché non scendi al limite. In pista, con il limitatore disattivato, mostra solo **LIMITATORE OFF** e il limite di velocità impostato per la corsia box. In corsia box o con il limitatore attivo mostra anche la tua velocità e la differenza rispetto al limite e segnala l’eccesso di velocità. |
-| **Radar** | Vista a 360° delle auto vicine. La tua auto azzurra punta verso l’alto. Il muso e i finestrini indicano l’orientamento di ogni rivale. |
-| **Traffico in pista** | La tua riga azzurra resta al centro. Sopra vedi fino a tre auto che ti precedono e sotto fino a tre che ti seguono. Le più vicine sono accanto alla tua riga. La colonna sinistra mostra i metri lungo il tracciato. In gara quella destra indica la posizione. |
+| **Radar** | Vista a 360° delle auto vicine su uno strumento rotondo. La tua freccia verde resta al centro e punta verso l’alto. Le altre auto sono frecce nei colori della [mappa](#108-mappa-in-diretta-e-colori), orientate come ciascuna di esse. La spia di un lato si accende quando da quella parte un’auto entra nell’anello rosso. |
+| **Traffico in pista** | La tua freccia verde resta al centro di un tratto di pista. Sopra vedi fino a tre auto che ti precedono e sotto fino a tre che ti seguono, nei colori della mappa. Le più vicine sono accanto a te. La colonna sinistra mostra i metri lungo il tracciato. In gara quella destra indica la posizione. |
 | **Mappa del circuito** | Segui tutto il gruppo su un circuito riconosciuto grazie alle posizioni InSim. Ogni freccia punta nella direzione del muso dell’auto. Un simbolo senza direzione indica che manca l’orientamento. |
+| **Traiettoria teorica** | La pista gira sotto la tua auto, con la traiettoria teorica disegnata. Quando la traiettoria non passa sotto l’auto, si accende una spia dal lato in cui si trova. Le cifre sono la parte di questo giro e del precedente che hai percorso su di essa. Vedi [la traiettoria sotto la tua auto](#la-traiettoria-sotto-la-tua-auto). |
 
 Quando viene mostrata la differenza, la cifra è verde se sei almeno
 1 km/h sotto il limite, rossa se lo superi di oltre 1 km/h e gialla tra
@@ -1065,11 +1077,11 @@ pannelli si attenuano, anche in VR.
 
 ### 10.2. Disporre le finestre
 
-- Classifica e distacchi appaiono a sinistra, dati dell’auto e delta in basso e
-  avvisi a destra. La mappa si apre a destra sugli schermi larghi e a sinistra
-  su quelli più stretti. Alla prima attivazione prova il lato opposto se un
-  altro livello ne occupa lo spazio. Studio mantiene le posizioni e le
-  dimensioni già salvate.
+- Classifica, distacchi e passo appaiono a sinistra, gli strumenti dell’auto in
+  basso e avvisi, traffico e radar a destra. La mappa si apre a destra sugli
+  schermi larghi e a sinistra su quelli più stretti. Alla prima attivazione
+  prova il lato opposto se un altro livello ne occupa lo spazio. Studio mantiene
+  le posizioni e le dimensioni già salvate.
 - Trascina una finestra per spostarla. Trascina l’angolo inferiore destro per
   ridimensionarla. Il contenuto si adatta allo spazio disponibile.
 - Puoi disporre qualsiasi livello prima di avviare la registrazione, anche
@@ -1084,10 +1096,11 @@ mostrano **NESSUN DATO**. Verifica che la registrazione sia in corso e che LFS
 invii la telemetria.
 
 Le finestre usano lettere disegnate per questa applicazione nello stile di
-quelle che LFS mostra durante la guida. I tuoi tre tempi sul giro in **Info
-sessione**, i secondi dei livelli dei distacchi, l’autonomia in giri e i valori
-dei due quadranti usano le cifre di un cronometro. I caratteri che mancano in
-questi font, come quelli cinesi, usano un font di sistema.
+quelle che LFS mostra durante la guida. I tuoi tre tempi sul giro in
+**Info sessione**, i secondi dei livelli dei distacchi, l’autonomia in giri e i
+valori del tachimetro e del contagiri usano le cifre di un cronometro. I
+caratteri che mancano in questi font, come quelli cinesi, usano un font di
+sistema.
 
 ### 10.3. Regolare un livello
 
@@ -1098,14 +1111,17 @@ dimensione iniziale anche con il livello nascosto.
 
 | Livello | Impostazione | Valore iniziale e intervallo |
 | --- | --- | --- |
-| **Barra delta** | **Fondo scala (±)** | 2000 ms per lato. Regolabile da 200 a 10 000 ms. |
-| **Luci di cambiata**, **Contagiri** | **Zona rossa** | 8000 giri/min. Regolabile da 2000 a 20 000 giri/min. Vale per entrambi i livelli. Determina dove si accendono e lampeggiano le luci, dove finisce la scala del quadrante e dove iniziano il suo giallo e il suo rosso. |
+| **Luci delta**, **Quadrante delta** | **Fondo scala (±)** | 2000 ms per lato. Regolabile da 200 a 10 000 ms. Vale per entrambi i livelli. |
+| **Luci di cambiata**, **Contagiri** | **Limite di giri** | 8000 giri/min. Regolabile da 2000 a 20 000 giri/min. Vale per entrambi i livelli. Determina dove si accendono e lampeggiano le luci, dove finisce la scala del quadrante e dove iniziano il suo giallo e il suo rosso. |
 | **Tachimetro** | **Fondo scala** | 300 km/h. Regolabile da 100 a 500 km/h. È l’ultimo valore del quadrante. |
 | **Misuratore G** | **Fondo scala** | 2 g sul bordo. Regolabile da 0,5 a 4 g. |
 | **Limitatore box** | **Limite di velocità** | 80 km/h. Regolabile da 20 a 200 km/h. Imposta il limite della sessione. Cambia solo la visualizzazione. |
 | **Radar** | **Scala** | 30 m. Regolabile da 5 a 200 m. |
 | **Radar** | **Rosso**, **Giallo**, **Bianco** | Anelli a 2, 5 e 12 m. Gli intervalli sono rispettivamente da 0,5 a 50 m, da 1 a 80 m e da 2 a 200 m. Mantieni le distanze in ordine crescente. |
 | **Info sessione** | **Vista compatta** | Nasconde la classifica e mantiene i dati del pilota e il nome del leader. Puoi anche fare doppio clic sulla finestra sbloccata per cambiare vista. |
+
+I quadranti, il radar e la spia del limitatore nella vista **Ingegnere**
+dell’Osservatore seguono queste stesse impostazioni.
 
 ### 10.4. LFS a schermo intero
 
@@ -1162,21 +1178,21 @@ mancano dati affidabili.
 
 ### 10.7. Distinguere gli avversari dal traffico
 
-Usa **Radar** per controllare lo spazio ai lati. Una spia gialla divisa in due
-indica un’auto vicina su quel lato e una barra rossa continua indica che è
-affiancata. L’altezza dell’avviso mostra se l’altra auto è leggermente avanti o
-indietro. Le spie dipendono dalla posizione relativa indipendentemente dagli
-anelli colorati.
+Usa **Radar** per controllare lo spazio ai lati. Lo strumento ha una spia rossa
+per lato. Si accende quando da quella parte un’auto entra nell’anello rosso,
+misurato fino alla sua carrozzeria. Con un’auto nell’anello proprio davanti o
+dietro si accendono entrambe. Gli anelli giallo e bianco servono solo da guida
+per la distanza.
 
-In basso a sinistra trovi la portata attuale. Quando si avvicina un’altra auto,
-il radar aumenta lo zoom in due passaggi. Con i valori predefiniti la portata
-passa da 30 a 15 e poi a 10 m. Un contorno bianco identifica i rivali seguiti
-dai livelli dei distacchi. Se sono fuori dal radar, la freccia in alto a destra
-indica la distanza davanti e quella in basso a destra la distanza dietro, quando
-disponibili.
+Il numero sul vetro è la distanza fino al bordo. Quando si avvicina un’altra
+auto, il radar aumenta lo zoom in due passaggi. Con i valori predefiniti la
+portata passa da 30 a 15 e poi a 10 m. Quando un rivale seguito dai livelli dei
+distacchi è oltre il bordo, una piccola freccia sopra o sotto il vetro indica di
+quanto è avanti o indietro.
 
 Usa **Traffico in pista** per trovare un tratto libero. Ordina le auto per
-distanza lungo il circuito anche a cavallo del traguardo. Include i doppiati ed
+distanza lungo il circuito anche a cavallo del traguardo. Il tratto di pista non
+è in scala: l’auto successiva è sempre una riga più in là. Include i doppiati ed
 esclude le auto ai box. Ad esempio, un doppiato può essere a 12 m mentre il
 rivale in classifica è a diversi secondi. Entrambi i dati possono essere
 corretti. Questo livello richiede un circuito riconosciuto e le posizioni InSim.
@@ -1192,10 +1208,10 @@ prova, in qualifica e in gara indipendentemente dalla pagina Osservatore. Per le
 traiettorie dei giri registrati apri la
 [mappa di analisi](#131-mappa-del-circuito).
 
-L’overlay disegna ogni freccia nell’ultima posizione comunicata. Durante la
-guida la registrazione aggiorna queste posizioni circa dieci volte al secondo.
-La mappa dell’Osservatore usa gli stessi dati e interpola le posizioni per
-rendere il movimento più fluido nel browser.
+LFS invia queste posizioni circa dieci volte al secondo. L’overlay porta avanti
+ogni freccia dalla sua ultima posizione, alla velocità dell’auto e con la sua
+rotazione, perché si muova in modo fluido. L’Osservatore muove le frecce tra le
+posizioni che ha già ricevuto.
 
 Il livello mostra tutto il circuito finché non lo avvicini. Fai clic sulla
 lente nell’angolo in basso a sinistra del livello, sopra LFS.
@@ -1206,11 +1222,11 @@ nuovo clic sulla lente quando hai finito. Fino ad allora i pulsanti restano
 visibili. Dopo, né la rotellina né un clic accidentale cambiano qualcosa.
 Studio ricorda lo zoom. Con gli overlay bloccati, il livello ignora il mouse.
 
-Per vedere la traiettoria teorica sulla pista, seleziona
-**Mappa del circuito** nell’elenco dei livelli e spunta
-**Traiettoria teorica**. È la stessa stima geometrica della mappa
-dell’analisi. Non tiene conto dell’auto né del pilota. Con la mappa
-ingrandita si vede dove passa sulla pista.
+Per vedere la traiettoria teorica sulla pista, seleziona **Mappa del circuito**
+nell’elenco dei livelli e spunta **Traiettoria teorica**. È la stessa linea
+della mappa dell’analisi: la più dolce che tiene tutta l’auto sulla pista. Non
+tiene conto della tua auto né del pilota. Con la mappa ingrandita si vede dove
+passa sulla pista.
 
 Tutte le mappe usano brevi linee trasversali sulla pista senza scritte accanto.
 Il traguardo è bianco, con una freccia bianca che indica il senso di marcia. Gli
@@ -1221,10 +1237,11 @@ linea di cronometraggio effettiva. I tempi di settore arrivano direttamente da
 LFS.
 
 Nell’overlay il circuito resta fisso mentre le frecce ruotano. Un quadrato
-indica che manca l’orientamento. Le frecce delle auto hanno tutte le stesse
-dimensioni. L’auto osservata è sempre verde brillante. Una **P** identifica le
-auto in corsia box. Un tempo più veloce non cambia i colori della mappa. Attiva
-il livello separato **Bandiere** per gli avvisi di bandiera blu e gialla.
+indica che manca l’orientamento. Ogni auto è la stessa freccia in tutti i
+livelli e nell’Osservatore, e cambia solo il colore. L’auto osservata è sempre
+verde brillante. Una **P** identifica le auto in corsia box. Un tempo più veloce
+non cambia i colori della mappa. Attiva il livello separato **Bandiere** per gli
+avvisi di bandiera blu e gialla.
 
 Per le altre auto in gara, davanti e dietro si riferiscono alla posizione in
 classifica. Tutti i piloti usano gli stessi colori, compresi quelli controllati
@@ -1252,6 +1269,27 @@ Analisi o Osservatore. Il livello richiede un circuito riconosciuto e le
 posizioni InSim. Se manca il profilo della pista,
 l’[Osservatore](#122-seguire-la-sessione) può comunque mostrare le posizioni
 relative delle auto su uno sfondo vuoto.
+
+#### La traiettoria sotto la tua auto
+
+Con **Traiettoria teorica** segui la traiettoria senza cercarti sulla mappa. La
+tua auto resta ferma mentre la pista le viene incontro e gira, con la linea
+della mappa dell’analisi disegnata. Il livello richiede un circuito riconosciuto
+e le posizioni InSim.
+
+- Quando la traiettoria non passa sotto l’auto, si accende una spia dal lato in
+  cui si trova. Spostati verso la spia per ritrovarla.
+- Il numero grande è la parte di questo giro che hai percorso sulla traiettoria.
+  Quello piccolo, sotto, è del giro precedente. LFS non indica la larghezza di
+  ogni auto, perciò il calcolo usa 1,8 m per tutte.
+- La fascia a scacchi è il traguardo. Le righe grigio chiaro segnano la fine di
+  ogni settore, come sulle mappe.
+- La corsia box appare accanto alla pista, in un grigio più scuro, sugli 83
+  tracciati con percorso dei box noto. Finché sei lì la spia resta spenta e la
+  distanza non conta.
+- Fai clic sulla lente per vedere più o meno pista davanti a te. La rotellina e
+  i pulsanti − e + funzionano allora come sulla mappa, e Studio ricorda la
+  distanza.
 
 ### 10.9. Regia
 
@@ -2018,17 +2056,18 @@ cronometraggio pubblico resta disponibile.
 
 Il browser cerca aggiornamenti ogni 100 ms (10 Hz). Ordine di gara, cambi di
 posizione, distacchi in gara (al decimo di secondo), velocità, marcia, comandi
-del pilota, cronometro del giro, temperature delle gomme, bandiere e avvisi
-restano in diretta. La mappa conserva in memoria lo sfondo fisso e interpola le
-posizioni fino a 30 FPS anche con aggiornamenti irregolari, senza ulteriori
-richieste a Studio.
+del pilota, confronto con il miglior giro, cronometro del giro, temperature
+delle gomme, bandiere e avvisi restano in diretta. Le mappe e gli strumenti
+della vista **Ingegnere** si muovono in modo fluido tra un aggiornamento e
+l’altro, di solito a 60 immagini al secondo, anche se arrivano a intervalli
+irregolari. Ciò che vedi è in ritardo di una frazione di secondo. Studio non
+riceve altre richieste.
 
-Tendenze, strategia carburante e differenze di tempo e velocità del pilota
-osservato rispetto al suo miglior giro compaiono appena disponibili. Restano poi
-invariate fino al passaggio dell’auto al successivo intermedio o sul traguardo.
-Sui circuiti senza intermedi si aggiornano una volta per giro. Un cambio di
-rivale o di stato, un passaggio ai box o un rifornimento aggiorna subito le
-misure interessate.
+Tendenze, carburante e differenza in **Prestazioni** compaiono appena
+disponibili. Restano poi invariati fino al passaggio dell’auto al successivo
+intermedio o sul traguardo. Sui circuiti senza intermedi si aggiornano una volta
+per giro. Un cambio di rivale o di stato, un passaggio ai box o un rifornimento
+aggiorna subito le misure interessate.
 
 Nella scheda, **Posizione** mostra il piazzamento del pilota osservato e, in
 gara, il distacco dal leader. **Giro** distingue il giro del pilota da quello
@@ -2065,7 +2104,7 @@ circuito e le **Azioni**, poi torna a **Generale** per la classifica.
 | --- | --- |
 | Intestazione | Circuito, tipo di sessione, giro del leader e avanzamento quando il totale è noto, giro più veloce e pilota. La spia gialla si accende quando LFS segnala un’auto lenta o ferma, con i nomi dei piloti coinvolti accanto. La bandiera a scacchi compare quando il vincitore ha tagliato il traguardo. |
 | **Classifica** | In gara le auto sono elencate per posizione con distacco dal leader, intervallo dall’auto davanti, tempi sul giro e soste. In prova e in qualifica sono ordinate per miglior giro. |
-| **Pilota osservato** | Posizione, giro, distacco, marcia e velocità. Una differenza di «−3.2 vs rif.» significa che all’ultima lettura il pilota era più lento di 3,2 km/h rispetto allo stesso punto del suo miglior giro della registrazione. |
+| **Pilota osservato** | Posizione, giro, distacchi e gli [strumenti](#123-pannello-del-pilota-osservato) dell’auto. I due mezzi quadranti confrontano il pilota con il suo miglior giro della registrazione nello stesso punto. |
 | **Circuito** | Le frecce senza numeri indicano l’orientamento di ogni auto. Una **P** identifica le auto in corsia box. |
 
 - In entrambe le modalità la freccia di un pilota selezionato ha il colore della
@@ -2213,6 +2252,10 @@ per posizione e nome. La mappa si centra sull’auto con il nord in alto. I segn
 degli intermedi restano visibili. Lo stesso mirino appare accanto al nome del
 pilota in classifica. Questa scelta non modifica la telecamera di LFS.
 
+In **Ingegnere**, il pulsante accanto a quello dell’immagine disegna la
+**Traiettoria teorica** con trattini bianchi. È la linea della mappa
+dell’analisi. Il browser ricorda se l’hai lasciata attiva.
+
 Regola lo zoom con + e − o con la rotellina. Trascina la mappa per spostarla.
 Su uno schermo tattile usa due dita per regolare lo zoom e spostare la mappa.
 Premi **Reimposta zoom** o fai doppio clic lontano dalle frecce per
@@ -2236,56 +2279,63 @@ di settore quando contrassegni altri piloti. Un trattino indica un dato
 mancante. Un cambio pilota avvia una nuova cronologia del passo e delle gomme
 anche se i due piloti condividono l’auto.
 
-La differenza di velocità si misura rispetto allo stesso punto del tuo miglior
-giro. Accanto alla velocità le due spie dell’overlay sono sempre visibili. La
-blu si accende con la bandiera blu del pilota osservato. La gialla si accende
-quando LFS segnala un’auto lenta o ferma.
+Il pannello è il cruscotto dell’auto osservata. Quadranti, spie e schermi sono
+quelli dell’[overlay](#101-i-24-livelli), con le scale e i limiti che il pilota
+ha impostato lì. Ogni auto è la freccia che ha sulla mappa, dello stesso colore.
+Senza segnale gli strumenti restano al loro posto, vuoti.
 
-- Il pannello **Comandi del pilota** compare accanto a gomme e carburante.
-  **Frizione**, **Freno** e **Acceleratore** sono barre verticali nell’ordine
-  dei pedali. Sopra ciascuna c’è in diretta la posizione del pedale in
-  percentuale, rilevata da OutGauge. **Sterzo** richiede
-  OutSim esteso (`OutSim Opts 1ff`). L’icona del volante ruota secondo l’angolo
-  di sterzata richiesto alle ruote. Il valore indica l’angolo in gradi verso
-  destra o sinistra. Il volante che impugni può ruotare di un angolo diverso. Le
-  letture usano solo la telemetria del pilota locale e funzionano anche senza
-  video. Un trattino (—) indica un dato assente. Un pedale allo 0 % è
-  completamente rilasciato.
-- **Radar** mostra i 360° attorno al pilota osservato, con il muso dell’auto in
-  alto. Usa la stessa portata, lo stesso zoom automatico e le stesse soglie di
-  colore dell’overlay. Una barra gialla divisa in due indica un’auto vicina su
-  quel lato. Una barra rossa continua indica che le auto sono almeno in parte
-  affiancate. Il radar funziona anche con video e overlay disattivati. Cambiando
-  schede o auto seguita sulla mappa resta centrato sull’auto osservata. Si
-  nasconde quando si perde la posizione di quell’auto.
-- **Traffico in pista** mostra le auto che ti circondano in pista, come il
-  [livello dell’overlay](#107-distinguere-gli-avversari-dal-traffico) con lo
-  stesso nome. La tua riga resta al centro. Sopra vedi fino a tre auto che ti
-  precedono e sotto fino a tre che ti seguono, ciascuna con la distanza in
-  metri. Include i doppiati ed esclude le auto ai box.
+In gara la parte alta del pannello mostra anche il distacco in secondi dalle
+auto davanti e dietro, e quanto è cambiato ciascuno nell’ultimo giro. Il verde è
+una buona notizia per il pilota osservato: si avvicina all’auto davanti o si
+allontana da quella dietro. Accanto, tre spie dell’overlay sono sempre visibili.
+La blu si accende con la bandiera blu del pilota osservato. La gialla si accende
+quando LFS segnala un’auto lenta o ferma. L’arancione resta accesa finché il
+limitatore box è inserito e lampeggia se l’auto supera il limite.
+
+- **Δ tempo** e **Δ velocità** sono i quadranti delta dell’overlay. La lancetta
+  è verticale quando il pilota è alla pari con il suo miglior giro della
+  registrazione, nello stesso punto della pista. Il verde è un guadagno e il
+  rosso una perdita. Il tempo è in diretta e ha un solo decimale, così lo leggi
+  a colpo d’occhio.
 - **Prestazioni** mostra il cronometro del giro in corso. Il delta personale
   confronta il tempo cumulato fino all’ultimo intermedio con lo stesso punto del
   miglior giro. Al traguardo confronta il giro completato con il precedente
   migliore. **Med. 3 g.** richiede tre giri cronometrati completi consecutivi
   senza passaggi ai box. Sotto compaiono i
   [tempi di settore in diretta](#124-confrontare-i-settori-in-diretta).
-- **Auto** mostra l’auto osservata dall’alto. Le ruote anteriori (FL, FR) sono
-  sopra le posteriori (RL, RR), con destra e sinistra viste dal pilota. Le
-  gomme sono quelle del livello **Aderenza** dell’overlay. Ciascuna si svuota
-  man mano che perde aderenza e si accende per intero quando si blocca, pattina
-  o scivola, con
+- **Comandi del pilota** ha il tachimetro e il contagiri, con il giallo e il
+  rosso che seguono il limite impostato dal pilota. Tra i due ci sono la marcia,
+  il volante e i pedali del livello **Pedali e sterzo**. Ogni pedale si riempie
+  secondo la percentuale inviata in diretta da OutGauge, scritta sopra. Il
+  volante gira quattro volte più delle ruote anteriori, così vedi le piccole
+  correzioni. Il numero è l’angolo reale delle ruote in gradi, con una freccia
+  verso il lato in cui girano, e richiede OutSim esteso (`OutSim Opts 1ff`). Il
+  volante impugnato dal pilota può ruotare di un angolo diverso. Le letture
+  usano solo la telemetria del pilota locale e funzionano anche senza video. Un
+  trattino (—) indica un dato assente. Un pedale allo 0 % è completamente
+  rilasciato.
+- **Auto** mostra le quattro gomme dall’alto. Le anteriori (FL, FR) sono sopra
+  le posteriori (RL, RR), con destra e sinistra viste dal pilota. Sono quelle
+  del livello **Aderenza** dell’overlay. Ciascuna si svuota man mano che perde
+  aderenza e si accende per intero quando si blocca, pattina o scivola, con
   [gli stessi colori e simboli](#105-leggere-laderenza-di-ogni-ruota). In questa
   pagina un simbolo rimane acceso per circa un secondo dall’ultima rilevazione.
-  Le letture delle gomme anteriori sono sopra l’auto e quelle delle posteriori
-  sotto. Il numero grande è la temperatura attuale dell’aria nella
-  gomma. Per due secondi appare una piccola freccia accanto al numero, arancione
-  ↑ se aumenta e blu ↓ se diminuisce. La freccia è fissa e lo sfondo non cambia.
-  Le temperature compaiono solo nel pannello del pilota, mai sulla mappa del
-  circuito. Il numero piccolo, **Δ sul traguardo °C**, confronta le ultime due
-  letture consecutive sul traguardo. Un trattino indica una lettura non
-  disponibile.
+  Accanto a ogni gomma il numero grande è la temperatura attuale dell’aria al
+  suo interno. Quello con `Ø` è la sua media negli ultimi giri completi, al
+  massimo tre. L’ultimo numero indica di quanto l’ultimo giro è stato più caldo
+  o più freddo del precedente: arancione da mezzo grado in più, blu da mezzo
+  grado in meno e grigio nel mezzo, quando la gomma si è stabilizzata. Sotto le
+  gomme vedi quale asse e quale lato sono più caldi, e di quanto. Fino al primo
+  giro completo, e dopo un passaggio ai box, c’è solo la lettura attuale e il
+  titolo riporta **Aria gomme °C**.
 
-  Le spie sul telaio rispecchiano il campo `ShowLights` di OutGauge per l’auto
+  Nel corso di un giro la temperatura dell’aria varia di qualche grado,
+  quindi la media dice più di una singola lettura. LFS invia solo la
+  temperatura dell’aria, perciò l’Osservatore non giudica se una gomma è nel
+  suo intervallo migliore. Le temperature compaiono solo nel pannello del
+  pilota, mai sulla mappa del circuito.
+
+  Le spie tra le gomme rispecchiano il campo `ShowLights` di OutGauge per l’auto
   osservata, anche ai box. L’icona del motore arancione indica danni e quella
   rossa con `!` danni gravi. Le spie di pressione dell’olio e batteria sono
   rosse. La riserva di carburante è arancione. Più spie possono apparire
@@ -2295,18 +2345,39 @@ quando LFS segnala un’auto lenta o ferma.
   LFS determina quando si spengono le spie. Spariscono se mancano i dati. Una
   sosta ai box, il motore spento o la perdita del segnale non confermano mai una
   riparazione. L’Osservatore non deduce i danni delle altre auto.
+- **Strategia** ha i due schermi del carburante dell’overlay. Quello in alto
+  mostra il carburante rimasto nel serbatoio. Quello in basso mostra
+  l’autonomia, con [il consumo medio](#106-stimare-il-carburante-allarrivo)
+  accanto. Nelle gare a giri i piloti nello stesso giro del leader hanno anche,
+  accanto alla bandiera a scacchi, una stima all’arrivo, in giri e in parte del
+  serbatoio. Ad esempio, con un consumo del 2 % del serbatoio per giro, `−0.5`
+  giri indica che manca l’1 % del serbatoio. La stima all’arrivo scompare ai
+  box, a gara finita o quando si perde il segnale, e **Δ velocità** mostra un
+  trattino.
+- **Traffico in pista** mostra le auto che ti circondano in pista, come il
+  [livello dell’overlay](#107-distinguere-gli-avversari-dal-traffico) con lo
+  stesso nome. La tua riga resta al centro. Sopra vedi fino a tre auto che ti
+  precedono e sotto fino a tre che ti seguono, ciascuna con la distanza in
+  metri. Include i doppiati ed esclude le auto ai box.
+- **Radar** mostra i 360° attorno al pilota osservato, con il muso dell’auto in
+  alto. Usa la stessa portata, gli stessi anelli, lo stesso zoom automatico e le
+  stesse spie dell’overlay: quella rossa di un lato si accende quando da quella
+  parte un’auto entra nell’anello rosso. La portata è accanto al titolo. Il
+  radar funziona anche con video e overlay disattivati. Cambiando schede o auto
+  seguita sulla mappa resta centrato sull’auto osservata. Rimane vuoto quando si
+  perde la posizione di quell’auto.
+- **Traiettoria teorica** mostra la pista e
+  [la traiettoria sotto l’auto](#la-traiettoria-sotto-la-tua-auto), con il
+  traguardo, la fine di ogni settore e la corsia box. Le cifre sono la parte di
+  questo giro e del precedente che il pilota ha percorso su di essa.
+- **Passo** disegna gli ultimi dieci giri interi del pilota osservato e, in
+  gara, quelli delle auto davanti e dietro in classifica, come il
+  [livello dell’overlay](#101-i-24-livelli) con lo stesso nome. Il numero di
+  giri è accanto al titolo.
 - **Piloti seguiti** mostra le stesse [schede](#125-piloti-seguiti) di
   **Generale** per i piloti che hai contrassegnato come A, B, C o D. Per
   contrassegnare un pilota senza uscire da **Ingegnere**, fai clic destro sulla
   sua freccia nella mappa.
-- **Strategia** usa la pompa di carburante e la bandiera a scacchi dell’overlay.
-  Mostra il carburante rimasto,
-  [il consumo medio e l’autonomia](#106-stimare-il-carburante-allarrivo). Nelle
-  gare a giri i piloti nello stesso giro del leader hanno anche una stima
-  all’arrivo. Ad esempio, con un consumo del 2 % del serbatoio per giro,
-  `Arrivo (giri) ≈ −0,5` indica che manca l’1 % del serbatoio. La stima
-  all’arrivo e il confronto di velocità scompaiono ai box, a gara finita o
-  quando si perde il segnale.
 
 ### 12.4. Confrontare i settori in diretta
 
@@ -2767,10 +2838,10 @@ personali o indirizzi di rete.
   visualizzazione. Vedi [Duplicazione VR](#11-duplicazione-vr).
 - Il lettore dei dati delle auto deve ancora essere verificato con un file
   esportato direttamente da LFS.
-- La traiettoria teorica tratteggiata usa larghezza e curvatura della pista.
-  Confrontala con le linee continue dei giri registrati. La traiettoria migliore
-  per una determinata auto dipende anche dalle gomme, dal traffico e dalla curva
-  successiva.
+- La traiettoria teorica tratteggiata segue le curve più dolci che stanno nella
+  pista con tutta l’auto dentro. Confrontala con le linee continue dei giri
+  registrati. La traiettoria migliore per una determinata auto dipende anche
+  dalle gomme, dal traffico e dalla curva successiva.
 - Le immagini dei circuiti provengono dalla mappa di LFS e sono incluse in
   attesa dell’autorizzazione dei suoi sviluppatori.
 

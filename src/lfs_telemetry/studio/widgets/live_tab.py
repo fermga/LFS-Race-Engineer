@@ -45,6 +45,7 @@ from PySide6.QtWidgets import (
 from ...app.capture_runner import CaptureRunner
 from ...lfs_paths import settings as app_settings
 from ...lfs_paths import settings_bool, settings_float
+from ...signs import DELTA_SCALE_MS, PIT_LIMIT_KMH, REV_LIMIT_RPM, SPEED_SCALE_KMH
 from .. import theme
 from ..i18n import tr, tr_noop
 from ..signals import SignalBus
@@ -55,7 +56,9 @@ from ..vr.vr_mirror import REASON_QUIT, STATE_FAILING, STATE_STOPPED
 from ._overlay_preview import LayerPreview, grip_legend, map_legend
 from .live_data_source import LiveDataSource, shared_live_source
 from .live_modules import (
-    DeltaBarWindow,
+    ControlsWindow,
+    DeltaDialWindow,
+    DeltaLightsWindow,
     FlagsWindow,
     FuelLapsRemainingWindow,
     FuelPctWindow,
@@ -63,14 +66,17 @@ from .live_modules import (
     GapBehindWindow,
     GearWindow,
     GMeterWindow,
+    PaceWindow,
     PitLimiterWindow,
     RadarWindow,
     RpmDialWindow,
     RpmWindow,
     SessionInfoWindow,
-    SpeedDeltaBarWindow,
+    SpeedDeltaDialWindow,
+    SpeedDeltaLightsWindow,
     SpeedDialWindow,
     SpeedWindow,
+    TheoreticalLineWindow,
     TrackMapWindow,
     TrackTrafficWindow,
     TyreRiskWindow,
@@ -94,17 +100,21 @@ def _factory(cls: type[_LiveModuleWindow], **kw: Any) -> _ModuleFactory:
 # of the list on the page.
 _MODULES: list[tuple[str, str, _ModuleFactory]] = [
     # Timing
-    ("delta", tr_noop("Delta bar"), _factory(DeltaBarWindow)),
-    ("speed_delta", tr_noop("Speed delta"), _factory(SpeedDeltaBarWindow)),
+    ("delta", tr_noop("Delta lights"), _factory(DeltaLightsWindow)),
+    ("delta_dial", tr_noop("Delta dial"), _factory(DeltaDialWindow)),
+    ("speed_delta", tr_noop("Speed delta lights"), _factory(SpeedDeltaLightsWindow)),
+    ("speed_delta_dial", tr_noop("Speed delta dial"), _factory(SpeedDeltaDialWindow)),
     ("session_info", tr_noop("Session info"), _factory(SessionInfoWindow)),
     ("gap_ahead", tr_noop("Gap ahead"), _factory(GapAheadWindow)),
     ("gap_behind", tr_noop("Gap behind"), _factory(GapBehindWindow)),
+    ("pace", tr_noop("Pace"), _factory(PaceWindow)),
     # Car
     ("gear", tr_noop("Gear"), _factory(GearWindow)),
     ("rpm", tr_noop("Shift lights"), _factory(RpmWindow)),
     ("rpm_dial", tr_noop("Rev counter"), _factory(RpmDialWindow)),
     ("speed", tr_noop("Speed"), _factory(SpeedWindow)),
     ("speed_dial", tr_noop("Speedometer"), _factory(SpeedDialWindow)),
+    ("controls", tr_noop("Pedals and steering"), _factory(ControlsWindow)),
     ("fuel_pct", tr_noop("Fuel %"), _factory(FuelPctWindow)),
     ("fuel_laps", tr_noop("Laps of fuel"), _factory(FuelLapsRemainingWindow)),
     ("grip", tr_noop("Grip"), _factory(TyreRiskWindow)),
@@ -115,11 +125,24 @@ _MODULES: list[tuple[str, str, _ModuleFactory]] = [
     ("radar", tr_noop("Radar"), _factory(RadarWindow)),
     ("track_traffic", tr_noop("Track traffic"), _factory(TrackTrafficWindow)),
     ("track_map", tr_noop("Track map"), _factory(TrackMapWindow)),
+    ("theoretical_line", tr_noop("Theoretical line"), _factory(TheoreticalLineWindow)),
 ]
 
 # The headings of the list, and the modules under each.
 _GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    (tr_noop("Timing"), ("delta", "speed_delta", "session_info", "gap_ahead", "gap_behind")),
+    (
+        tr_noop("Timing"),
+        (
+            "delta",
+            "delta_dial",
+            "speed_delta",
+            "speed_delta_dial",
+            "session_info",
+            "gap_ahead",
+            "gap_behind",
+            "pace",
+        ),
+    ),
     (
         tr_noop("Car"),
         (
@@ -128,26 +151,49 @@ _GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "rpm_dial",
             "speed",
             "speed_dial",
+            "controls",
             "fuel_pct",
             "fuel_laps",
             "grip",
             "gmeter",
         ),
     ),
-    (tr_noop("Race"), ("flags", "pit_limiter", "radar", "track_traffic", "track_map")),
+    (
+        tr_noop("Race"),
+        ("flags", "pit_limiter", "radar", "track_traffic", "track_map", "theoretical_line"),
+    ),
 )
 
 # What each module shows, in one line.
 _DESCRIPTIONS: dict[str, str] = {
-    "delta": tr_noop("Time gained or lost against your best lap, at this point of the track"),
-    "speed_delta": tr_noop("Your speed now against your best lap at this point"),
+    "delta": tr_noop(
+        "Time gained or lost against your best lap, at this point of the track. "
+        "From the middle, green lamps light up to the left as you gain and red ones to the right as you lose."
+    ),
+    "delta_dial": tr_noop(
+        "Time gained or lost against your best lap, at this point of the track. "
+        "The needle is upright while you are level."
+    ),
+    "speed_delta": tr_noop(
+        "Your speed now against your best lap at this point. "
+        "From the middle, green lamps light up to the right if you are faster and red ones to the left if you are slower."
+    ),
+    "speed_delta_dial": tr_noop(
+        "Your speed now against your best lap at this point. "
+        "The needle is upright while you are level."
+    ),
     "session_info": tr_noop("Position, lap, lap times, gaps and the standings"),
     "gap_ahead": tr_noop("Seconds and metres to the car ahead of you in the standings"),
     "gap_behind": tr_noop("Seconds and metres to the car behind you in the standings"),
+    "pace": tr_noop(
+        "Your last ten whole laps as a line: the higher, the faster. "
+        "In a race it also shows the car ahead of you in the standings and the one behind. "
+        "The trend is how much slower or faster you get with each lap."
+    ),
     "gear": tr_noop("The gear, as one big digit"),
     "rpm": tr_noop(
         "Lamps light up one by one as the revs rise, as on the wheel of a single-seater. "
-        "The two orange ones at the end flash close to your redline: time to change up."
+        "The two orange ones at the end flash close to your rev limit: time to change up."
     ),
     "rpm_dial": tr_noop(
         "Engine speed on a round dial with a needle, as in the car, and as a figure. "
@@ -156,6 +202,10 @@ _DESCRIPTIONS: dict[str, str] = {
     "speed": tr_noop("Speed in km/h"),
     "speed_dial": tr_noop(
         "Speed in km/h on a round dial with a needle, as in the car, and as a figure"
+    ),
+    "controls": tr_noop(
+        "Clutch, brake and throttle fill up as you press them. The steering wheel shows the angle "
+        "of the front wheels, and its drawing turns four times as far so that you see small corrections."
     ),
     "fuel_pct": tr_noop("Fuel left in the tank"),
     "fuel_laps": tr_noop(
@@ -175,15 +225,23 @@ _DESCRIPTIONS: dict[str, str] = {
         "so are your speed and the difference."
     ),
     "radar": tr_noop(
-        "360° view. A split yellow light means a car is close. A solid red bar means it is alongside."
+        "360° view, with the cars in the colors they have on the map. "
+        "When one enters the red ring, the lamp on its side lights up."
     ),
     "track_traffic": tr_noop(
-        "Up to three cars ahead and three behind. The closest are next to your row. Distances follow the track, including lapped cars."
+        "Up to three cars ahead and three behind, on a strip of road and in the colors they have on the map. "
+        "The closest are next to yours. Distances follow the track, including lapped cars."
     ),
     "track_map": tr_noop(
         "Arrows point where each car is facing. A P marks cars in the pit lane. "
         "To zoom, click the magnifier on the layer over the game. "
         "The closer map follows your car."
+    ),
+    "theoretical_line": tr_noop(
+        "The road turns under your car, with the theoretical line on it. "
+        "When the line is not under the car, a lamp lights up on the side where it is. "
+        "The figures are the share of this lap and of the last one that you drove on it. "
+        "To zoom, click the magnifier on the layer over the game."
     ),
 }
 
@@ -195,7 +253,7 @@ _KEY_RADAR_RED = "overlay/radar/red_m"
 _KEY_RADAR_YELLOW = "overlay/radar/yellow_m"
 _KEY_RADAR_WHITE = "overlay/radar/white_m"
 _KEY_DELTA_SCALE = "overlay/delta/full_scale_ms"
-_KEY_RPM_REDLINE = "overlay/rpm/redline"  # of the shift lights and of the rev counter
+_KEY_REV_LIMIT = "overlay/rpm/redline"  # saved under the name it had until 0.7.3
 _KEY_SPEED_SCALE = "overlay/speed_dial/full_scale_kmh"
 _KEY_G_SCALE = "overlay/gmeter/full_scale_g"
 _KEY_PREVIOUS_SELECTION = "overlay/previous_selection"
@@ -221,6 +279,7 @@ class LiveTab(QWidget):
     """Per-module enable/disable + light configuration."""
 
     radar_config_changed = Signal(float, float, float, float)
+    dash_config_changed = Signal(int, int, float, int)
 
     def __init__(
         self,
@@ -301,22 +360,22 @@ class LiveTab(QWidget):
         self._delta_scale.setRange(200, 10_000)
         self._delta_scale.setSingleStep(100)
         self._delta_scale.setSuffix(" ms")
-        self._delta_scale.setValue(round(_stored_number(_KEY_DELTA_SCALE, 2000)))
+        self._delta_scale.setValue(round(_stored_number(_KEY_DELTA_SCALE, DELTA_SCALE_MS)))
         delta_form = QFormLayout()
         delta_form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
         delta_form.addRow(tr("Full scale (\u00b1):"), self._delta_scale)
-        delta_box = QGroupBox(tr("Delta bar"), self)
+        delta_box = QGroupBox(tr("Delta"), self)
         delta_box.setLayout(delta_form)
 
-        # ----- RPM redline --------------------------------------------
-        self._rpm_redline = QSpinBox(self)
-        self._rpm_redline.setRange(2000, 20_000)
-        self._rpm_redline.setSingleStep(500)
-        self._rpm_redline.setSuffix(" rpm")
-        self._rpm_redline.setValue(round(_stored_number(_KEY_RPM_REDLINE, 8000)))
+        # ----- Rev limit ----------------------------------------------
+        self._rev_limit = QSpinBox(self)
+        self._rev_limit.setRange(2000, 20_000)
+        self._rev_limit.setSingleStep(500)
+        self._rev_limit.setSuffix(" rpm")
+        self._rev_limit.setValue(round(_stored_number(_KEY_REV_LIMIT, REV_LIMIT_RPM)))
         rpm_form = QFormLayout()
         rpm_form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
-        rpm_form.addRow(tr("Redline:"), self._rpm_redline)
+        rpm_form.addRow(tr("Rev limit:"), self._rev_limit)
         rpm_box = QGroupBox(tr("RPM"), self)
         rpm_box.setLayout(rpm_form)
 
@@ -325,7 +384,7 @@ class LiveTab(QWidget):
         self._speed_scale.setRange(100, 500)
         self._speed_scale.setSingleStep(50)
         self._speed_scale.setSuffix(" km/h")
-        self._speed_scale.setValue(round(_stored_number(_KEY_SPEED_SCALE, 300)))
+        self._speed_scale.setValue(round(_stored_number(_KEY_SPEED_SCALE, SPEED_SCALE_KMH)))
         speed_form = QFormLayout()
         speed_form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
         speed_form.addRow(tr("Full scale:"), self._speed_scale)
@@ -350,8 +409,8 @@ class LiveTab(QWidget):
         self._pit_limit_kmh.setSingleStep(1.0)
         self._pit_limit_kmh.setDecimals(1)
         self._pit_limit_kmh.setSuffix(" km/h")
-        pit_raw = settings.value("overlay/pit_limiter/limit_kmh", 80.0)
-        pit_default = max(20.0, min(200.0, settings_float(pit_raw, 80.0)))
+        pit_raw = settings.value("overlay/pit_limiter/limit_kmh", PIT_LIMIT_KMH)
+        pit_default = max(20.0, min(200.0, settings_float(pit_raw, PIT_LIMIT_KMH)))
         self._pit_limit_kmh.setValue(pit_default)
         self._pit_limit_kmh.setToolTip(
             tr(
@@ -483,15 +542,23 @@ class LiveTab(QWidget):
         self._specific = {
             "radar": radar_box,
             "delta": delta_box,
+            "delta_dial": delta_box,  # one scale for the two
             "rpm": rpm_box,
-            "rpm_dial": rpm_box,  # one red line for the two
+            "rpm_dial": rpm_box,  # one limit for the two
             "speed_dial": speed_box,
             "gmeter": gmeter_box,
             "session_info": session_box,
             "pit_limiter": pit_box,
             "track_map": map_box,
         }
-        for form in (radar_form, delta_form, rpm_form, speed_form, gmeter_form, pit_form):
+        for form in (
+            radar_form,
+            delta_form,
+            rpm_form,
+            speed_form,
+            gmeter_form,
+            pit_form,
+        ):
             form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.FieldsStayAtSizeHint)
             form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
             form.setFormAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
@@ -503,10 +570,12 @@ class LiveTab(QWidget):
         self._yellow_m.valueChanged.connect(self._apply_radar_config)
         self._white_m.valueChanged.connect(self._apply_radar_config)
         self._delta_scale.valueChanged.connect(self._apply_delta_config)
-        self._rpm_redline.valueChanged.connect(self._apply_rpm_config)
+        self._rev_limit.valueChanged.connect(self._apply_rpm_config)
         self._speed_scale.valueChanged.connect(self._apply_speed_scale)
         self._g_full_scale.valueChanged.connect(self._apply_g_config)
         self._pit_limit_kmh.valueChanged.connect(self._apply_pit_limiter_config)
+        for box in (self._delta_scale, self._rev_limit, self._pit_limit_kmh, self._speed_scale):
+            box.valueChanged.connect(self._tell_dash_config)
         self._session_compact.toggled.connect(self._apply_session_overlay_mode)
         self._map_line.toggled.connect(self._apply_map_line)
         self._fullscreen_compat.toggled.connect(
@@ -520,7 +589,7 @@ class LiveTab(QWidget):
             self._yellow_m,
             self._white_m,
             self._delta_scale,
-            self._rpm_redline,
+            self._rev_limit,
             self._speed_scale,
             self._g_full_scale,
             self._pit_limit_kmh,
@@ -1042,10 +1111,10 @@ class LiveTab(QWidget):
             scale, red, yellow, white = self.radar_config()
             w.set_radar_scale(scale)
             w.set_thresholds(red_m=red, yellow_m=yellow, white_m=white)
-        elif mid == "delta" and isinstance(w, DeltaBarWindow):
+        elif isinstance(w, DeltaLightsWindow | DeltaDialWindow):
             w.set_full_scale_ms(self._delta_scale.value())
         elif isinstance(w, RpmWindow | RpmDialWindow):
-            w.set_rpm_redline(self._rpm_redline.value())
+            w.set_rev_limit(self._rev_limit.value())
         elif isinstance(w, SpeedDialWindow):
             w.set_full_scale_kmh(self._speed_scale.value())
         elif mid == "gmeter" and isinstance(w, GMeterWindow):
@@ -1102,6 +1171,22 @@ class LiveTab(QWidget):
             self._white_m.value(),
         )
 
+    def dash_config(self) -> tuple[int, int, float, int]:
+        """What the driver set of the instruments the engineer reads too.
+
+        The scale of the time difference in ms, the rev limit in rpm, the pit
+        limit and the end of the speedometer in km/h.
+        """
+        return (
+            self._delta_scale.value(),
+            self._rev_limit.value(),
+            self._pit_limit_kmh.value(),
+            self._speed_scale.value(),
+        )
+
+    def _tell_dash_config(self) -> None:
+        self.dash_config_changed.emit(*self.dash_config())
+
     def _apply_radar_config(self) -> None:
         scale, red, yellow, white = self.radar_config()
         s = app_settings()
@@ -1117,16 +1202,17 @@ class LiveTab(QWidget):
 
     def _apply_delta_config(self) -> None:
         app_settings().setValue(_KEY_DELTA_SCALE, int(self._delta_scale.value()))
-        w = self._widgets.get("delta")
-        if isinstance(w, DeltaBarWindow):
-            w.set_full_scale_ms(self._delta_scale.value())
+        for mid in ("delta", "delta_dial"):
+            w = self._widgets.get(mid)
+            if isinstance(w, DeltaLightsWindow | DeltaDialWindow):
+                w.set_full_scale_ms(self._delta_scale.value())
 
     def _apply_rpm_config(self) -> None:
-        app_settings().setValue(_KEY_RPM_REDLINE, int(self._rpm_redline.value()))
+        app_settings().setValue(_KEY_REV_LIMIT, int(self._rev_limit.value()))
         for mid in ("rpm", "rpm_dial"):
             w = self._widgets.get(mid)
             if isinstance(w, RpmWindow | RpmDialWindow):
-                w.set_rpm_redline(self._rpm_redline.value())
+                w.set_rev_limit(self._rev_limit.value())
 
     def _apply_speed_scale(self) -> None:
         app_settings().setValue(_KEY_SPEED_SCALE, int(self._speed_scale.value()))

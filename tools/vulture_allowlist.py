@@ -497,7 +497,7 @@ _.paint_count  # attribute. inspection hook. Read by: tests (test_live_repaint.p
 _.is_locked  # property. inspection hook. Read by: tests (test_live_overlay_usability.py)
 
 # studio/widgets/live_modules/radar.py
-side_warnings  # Boolean overlap API used by test_live_values.py. The dial reads both side states in one pass.
+_.range_m  # method. inspection hook. Read by: tests (test_live_values.py, test_observer_tab.py, ...)
 
 # studio/widgets/live_modules/session.py
 _.compact_mode  # method. inspection hook. Read by: tests (test_live_overlay_usability.py)

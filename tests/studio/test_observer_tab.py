@@ -1051,7 +1051,7 @@ def test_the_page_follows_the_live_snapshot(tab):
     # How the observed car is being driven: first gear at 27 km/h,
     # 23.3 s into its lap, 2.7 s slower than its best.
     assert (me["speed_kmh"], me["gear"]) == (27.3, "1")
-    assert "rpm" not in me
+    assert me["rpm"] == snap["view_rpm"] > 0
     assert (me["throttle_pct"], me["brake_pct"], me["clutch_pct"]) == (0, 60, 40)
     assert me["steer_deg"] == -3.1
     assert me["pace_3_ms"] is None
@@ -1059,6 +1059,9 @@ def test_the_page_follows_the_live_snapshot(tab):
     assert (me["lap_ms"], me["delta_ms"]) == (23_298, 2749)
     assert me["ahead"]["name"] == "AI 10" and me["ahead"]["trend_s"] is None
     outline = fetch(tab, "/track.json")
+    assert len(outline["line"]) > 300
+    texts = fetch(tab, "/strings.json")
+    assert texts["map_line"] == tr("Theoretical line") and texts["map_line_hint"]
     assert outline["track"] == "BL1" and len(outline["xy"]) > 100
 
 
@@ -1196,7 +1199,8 @@ def test_wheel_events_reach_the_next_page_poll_and_clear_on_signal_loss(tab):
         "corner": "FL",
         "temp_c": 76,
         "grip_pct": None,
-        "delta_c": None,
+        "mean_c": None,
+        "change_c": None,
         "active": ["lock"],
     }
     source._lose_data()
@@ -1314,18 +1318,21 @@ def test_engineer_radar_uses_the_overlay_settings_even_with_the_window_closed(qa
         expected = RadarModel()
 
         def verify(scale, bands):
-            reach, (cars, _, _, ahead, behind, sides) = expected.update(snap, scale, dial_px=220)
+            rows = {row["plid"]: i for i, row in enumerate(tab._last_state["rows"])}
+            expected.read(snap, rows)
+            reach, (cars, ahead, behind, lamps) = expected.view(scale, bands[0])
             actual = tab._last_state["me"]["radar"]
             assert actual == {
                 "range_m": reach,
                 "bands_m": bands,
                 "cars": [list(car) for car in cars],
-                "sides": [list(side) for side in sides],
-                "ahead_m": ahead,
-                "behind_m": behind,
+                "lamps": list(lamps),
+                "ahead": ahead and list(ahead),
+                "behind": behind and list(behind),
             }
             assert "private" not in json.dumps(actual, allow_nan=False)
-            assert actual["sides"][0][0] == 2 and actual["behind_m"] == 43
+            # The car beside is inside the red ring. The raced one behind is far away.
+            assert actual["lamps"] == [True, False] and actual["behind"] == [43, rows[2]]
             assert snap == original
 
         verify(45.0, [2.0, 7.5, 12.0])
@@ -1339,15 +1346,61 @@ def test_engineer_radar_uses_the_overlay_settings_even_with_the_window_closed(qa
         overlay = tabs.live._widgets["radar"]
         tab._source.feed(snap)
         radar = tab._last_state["me"]["radar"]
-        cars, _, _, ahead, behind, sides = overlay._build_view()
+        cars, ahead, behind, lamps = overlay._build_view()
         assert radar["range_m"] == overlay.range_m()
         assert radar["bands_m"] == [overlay._red_m, overlay._yellow_m, overlay._white_m]
-        assert radar["cars"] == [list(car) for car in cars]
-        assert radar["sides"] == [list(side) for side in sides]
-        assert (radar["ahead_m"], radar["behind_m"]) == (ahead, behind)
+        # The same picture. Only the names of the colours are of each one.
+        pixel = overlay._pixel_step(overlay.range_m())
+        for told, painted in zip(radar["cars"], cars, strict=True):
+            assert told[:2] == pytest.approx(painted[:2], abs=pixel)
+            assert told[2] == pytest.approx(painted[2], abs=1.0)
+        assert radar["lamps"] == list(lamps)
+        assert (radar["ahead"], radar["behind"][0]) == (ahead, behind[0])
         tab._spectator.click()
         assert tab._last_state["me"] is None
         assert '"radar"' not in json.dumps(tab._last_state)
+    finally:
+        tabs.live.shutdown()
+        tab.shutdown()
+        dispose(tabs)
+
+
+def test_the_engineer_reads_the_instruments_on_the_scales_of_the_overlay(qapp, noted):
+    from lfs_telemetry.app.observer_gauges import dash_config
+    from lfs_telemetry.app.observer_page import PAGE
+    from lfs_telemetry.studio.widgets.center_tabs import CenterTabs
+    from tests.studio._workbook_fixtures import FakeLoader
+
+    # What the page has until Studio tells it more is what an untouched overlay has.
+    alone = ObserverTab(_Runner(), SignalBus())
+    assert f'"dash": {json.dumps(alone._dash)}' in PAGE
+    alone.shutdown()
+    dispose(alone)
+
+    app_settings().setValue("overlay/delta/full_scale_ms", 3000)
+    runner = _Runner()
+    tabs = CenterTabs(FakeLoader(), SignalBus(), runner)
+    tab = tabs.observer
+    try:
+        runner.running = True
+        tab._serve.setChecked(True)
+        snap = _radar_snapshot()
+        _engineer(tab, snap)
+        assert tab._last_state["me"]["dash"] == dash_config(3000, 8000, 80.0, 300)
+        # Each control reaches the page, also with its layer closed.
+        tabs.live._delta_scale.setValue(1500)
+        tabs.live._rev_limit.setValue(9500)
+        tabs.live._pit_limit_kmh.setValue(60.5)
+        tabs.live._speed_scale.setValue(350)
+        tab._source.feed(snap)
+        dash = tab._last_state["me"]["dash"]
+        assert dash == dash_config(1500, 9500, 60.5, 350)
+        assert dash["pit_limit_kmh"] == 60.5
+        # And they are the scales of the dials of the overlay themselves.
+        dials = ("speed_dial", "rpm_dial", "delta_dial", "speed_delta_dial")
+        for scale, dial in zip(dash["scales"].values(), dials, strict=True):
+            tabs.live._checkboxes[dial].setChecked(True)
+            assert tabs.live._widgets[dial]._scale() == scale, dial
     finally:
         tabs.live.shutdown()
         tab.shutdown()

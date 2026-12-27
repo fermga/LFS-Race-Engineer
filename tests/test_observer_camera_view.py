@@ -682,10 +682,10 @@ const suggestions = [rows[1],rows[2],rows[3]].map((row,id)=>({...row,id,kind:"ba
 const director = {allowed:true,token:34,leader:20,ahead:7,target:8,behind:10,view:3,auto:true,
   suggestions,auto_pick:0,feedback:"  <Wait for Auto>  "};
 const render = (changed=false) => controls.render({director,rows},changed);
-const ahead = $("camera-ahead"), behind = $("camera-behind"), status = $("camera-status");
+const ahead = $("camera-ahead"), after = $("camera-behind"), status = $("camera-status");
 render();
 assert.equal(ahead.textContent,"↑ P3");
-assert.equal(behind.textContent,"↓ P6");
+assert.equal(after.textContent,"↓ P6");
 assert.ok(ahead.title.includes("P3 · <B>★"));
 assert.equal(ahead.getAttribute("aria-label"),ahead.title);
 assert.equal(status.textContent,"<Wait for Auto>");
@@ -694,14 +694,14 @@ const tags = () => $("camera-alerts").children.map(line => line.querySelector("s
 assert.ok(tags().every(s=>!s.includes("auto-pick")));
 assert.deepEqual(tags().map(s=>s.includes("on-air")),[false,true,false]);
 click(ahead);
-click(behind);
+click(after);
 assert.ok(guards.every(canSend => canSend()));
-listeners.pointerdown(target(behind));
+listeners.pointerdown(target(after));
 director.behind = 9;
 render();
-assert.equal(behind.textContent,"↓ P7");
+assert.equal(after.textContent,"↓ P7");
 assert.ok(!guards[1]());
-listeners.click(target(behind));
+listeners.click(target(after));
 listeners.keydown({...target(ahead),key:" "});
 director.ahead = 20;
 render(true);
@@ -717,15 +717,15 @@ listeners.click({...target(ahead),detail:0});
 assert.deepEqual(commands,[{token:34,plid:7,view:255},{token:34,plid:10,view:255},{token:34,plid:20,view:255}]);
 Object.assign(director,{target:20,ahead:null,behind:7,feedback:""});
 render();
-assert.ok(ahead.disabled && !behind.disabled);
+assert.ok(ahead.disabled && !after.disabled);
 assert.equal(ahead.textContent,"↑ —");
 assert.equal(ahead.title,"cam_ahead");
 Object.assign(director,{target:9,ahead:10,behind:null});
 render();
-assert.ok(!ahead.disabled && behind.disabled);
+assert.ok(!ahead.disabled && after.disabled);
 Object.assign(director,{allowed:false,feedback:"Unavailable"});
 render();
-assert.ok(ahead.disabled && behind.disabled);
+assert.ok(ahead.disabled && after.disabled);
 assert.equal(status.textContent,"Unavailable");
 """
     )

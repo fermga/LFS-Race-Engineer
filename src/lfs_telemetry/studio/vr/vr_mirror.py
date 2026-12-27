@@ -80,8 +80,13 @@ _DEFAULT_POSES: dict[str, OverlayPose] = {
     "rpm": OverlayPose(x=0.30, y=-0.20, z=-1.5, width_m=0.30),
     "fuel_pct": OverlayPose(x=-0.55, y=-0.05, z=-1.5, width_m=0.18),
     "fuel_laps": OverlayPose(x=-0.55, y=-0.20, z=-1.5, width_m=0.18),
-    "delta": OverlayPose(x=0.00, y=-0.05, z=-1.5, width_m=0.40),
-    "speed_delta": OverlayPose(x=0.00, y=0.40, z=-1.5, width_m=0.40),
+    "delta": OverlayPose(x=0.00, y=-0.04, z=-1.5, width_m=0.30),
+    "speed_delta": OverlayPose(x=0.00, y=0.40, z=-1.5, width_m=0.30),
+    # One on each side of the flags.
+    "delta_dial": OverlayPose(x=-0.27, y=0.19, z=-1.5, width_m=0.23),
+    "speed_delta_dial": OverlayPose(x=0.27, y=0.19, z=-1.5, width_m=0.23),
+    "controls": OverlayPose(x=0.33, y=-0.05, z=-1.5, width_m=0.22),
+    "theoretical_line": OverlayPose(x=-0.33, y=0.00, z=-1.5, width_m=0.23),
     "gap_ahead": OverlayPose(x=0.55, y=-0.05, z=-1.5, width_m=0.18),
     "gap_behind": OverlayPose(x=0.55, y=-0.20, z=-1.5, width_m=0.18),
     "grip": OverlayPose(x=-0.55, y=0.10, z=-1.5, width_m=0.18),
@@ -89,12 +94,14 @@ _DEFAULT_POSES: dict[str, OverlayPose] = {
     "session_info": OverlayPose(x=0.55, y=0.31, z=-1.5, width_m=0.30),
     "flags": OverlayPose(x=0.00, y=0.25, z=-1.5, width_m=0.30),
     "pit_limiter": OverlayPose(x=0.00, y=0.10, z=-1.5, width_m=0.20),
-    "gmeter": OverlayPose(x=-0.40, y=-0.40, z=-1.5, width_m=0.25),
-    "radar": OverlayPose(x=0.40, y=-0.40, z=-1.5, width_m=0.25),
+    "gmeter": OverlayPose(x=-0.40, y=-0.40, z=-1.5, width_m=0.23),
+    "radar": OverlayPose(x=0.40, y=-0.40, z=-1.5, width_m=0.23),
     # Side by side under the gear.
     "speed_dial": OverlayPose(x=-0.13, y=-0.43, z=-1.5, width_m=0.23),
     "rpm_dial": OverlayPose(x=0.13, y=-0.43, z=-1.5, width_m=0.23),
     "track_traffic": OverlayPose(x=-0.55, y=0.31, z=-1.5, width_m=0.30),
+    # Beyond the traffic, as the map is beyond the standings on the other side.
+    "pace": OverlayPose(x=-0.86, y=0.31, z=-1.5, width_m=0.28),
     # Leave the full height of the right-hand standings column for a large grid.
     "track_map": OverlayPose(x=0.87, y=0.31, z=-1.5, width_m=0.30),
 }

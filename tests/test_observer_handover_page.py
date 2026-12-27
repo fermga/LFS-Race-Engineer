@@ -78,13 +78,15 @@ assert.match($("body-c").innerHTML,/1:09.300/);
     )
 
 
-def test_sector_and_temperature_lights_ignore_renames_and_reset_for_same_name_handover():
+def test_sector_lights_and_grip_ignore_renames_and_reset_for_same_name_handover():
     _run_page_script(
         _DRIVER_DOM
         + _WHEEL_CLOCK
         + r"""
+const level = () => $("level-FL").style.transform;
 driver.entry_id = 8192;
 state.session.sectors = 2;
+fl.grip_pct = 80;
 drawTyres();
 const frame = row => ({...state,rows:[{...row}]});
 last = frame(driver);
@@ -92,9 +94,9 @@ lastSeen = now;
 advance(100);
 driver.name = "Renamed";
 driver.lap++;
-fl.temp_c++;
+fl.grip_pct = 20;
 drawTyres();
-assert.equal(reading("thermal-FL"),"↑");
+assert.equal(level(),"scaleY(0.5)");  // the same tyre, which follows its grip in two readings
 updateSectorLights(state,now);
 assert.ok(driver.finishUntil > now);
 for (const change of [{handover:{count:1}}, {entry_id:8193,handover:null}]) {
@@ -103,13 +105,11 @@ for (const change of [{handover:{count:1}}, {entry_id:8193,handover:null}]) {
   advance(100);
   Object.assign(driver,change);
   driver.lap++;
-  fl.temp_c -= 2;
+  fl.grip_pct = 100-fl.grip_pct;
   drawTyres();
   updateSectorLights(state,now);
-  assert.equal(reading("thermal-FL"),"");
-  assert.equal(reading("air-FL"),fl.temp_c+"°");
+  assert.equal(level(),`scaleY(${fl.grip_pct/100})`);
   assert.equal(driver.finishUntil,undefined);
-  assert.equal(timers.size,0);
 }
 """
     )

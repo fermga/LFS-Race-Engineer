@@ -45,7 +45,9 @@ from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..clocks import EvenTimes
 from ..constants import INSIM_DEFAULT_PORT, SPEED_MS_TO_KMH, timed_ms
+from ..lap_averages import PACE_LAPS
 from .packets import (
     CCI_BLUE,
     CCI_LAG,
@@ -323,6 +325,14 @@ class _LapPace:
     previous: InSimLap | None = None
     times: deque[int] = field(default_factory=lambda: deque(maxlen=3))
     mean_ms: int | None = None
+    # With their number, and across the stops: a lap in the pits is missing.
+    laps: deque[tuple[int, int]] = field(default_factory=lambda: deque(maxlen=PACE_LAPS))
+
+    def break_off(self) -> None:
+        """The laps from here on belong to another stint."""
+        self.previous = None
+        self.times.clear()
+        self.mean_ms = None
 
     def cross(self, packet: InSimLap) -> None:
         before = self.previous
@@ -340,6 +350,10 @@ class _LapPace:
             self.times.clear()
         else:
             self.times.append(packet.lap_time_ms)
+            # Out of the garage, LFS counts from one again.
+            if self.laps and packet.laps_done <= self.laps[-1][0]:
+                self.laps.clear()
+            self.laps.append((packet.laps_done, packet.lap_time_ms))
         self.mean_ms = round(sum(self.times) / 3) if len(self.times) == 3 else None
 
 
@@ -497,8 +511,11 @@ class RaceContext:
     lap_fuel_pct: dict[int, list[float | None]] = field(default_factory=dict)
     # Last MCI snapshot (multi-car traffic).
     last_mci: InSimMCI | None = None
+    # How often LFS gives the places of the cars, in seconds; 0: not known.
+    cars_every_s: float = 0.0
+    _car_times: EvenTimes = field(default_factory=EvenTimes, init=False, repr=False, compare=False)
     # Per-PLID merged cache of the latest CompCar seen across IS_MCI
-    # packets, with the monotonic timestamp of the last refresh. LFS
+    # packets, with the monotonic time at which the car was there. LFS
     # caps IS_MCI at 16 cars per packet, so with >16 cars on track the
     # server splits one update across multiple back-to-back packets;
     # we merge by PLID so ``last_mci.cars`` reflects the FULL grid
@@ -568,6 +585,11 @@ class RaceContext:
     interface_mode: dict[int, tuple[int, int, int]] = field(default_factory=dict)
 
     # -- derived values -------------------------------------------------------
+
+    @property
+    def game_pace(self) -> float:
+        """Seconds of the race in one of the clock: 0 in a pause, 0.5 in a slow replay."""
+        return 0.0 if (self.state_flags or 0) & ISS_PAUSED else self.replay_speed
 
     def race_entry(self, plid: int) -> _RaceEntry:
         """A position may arrive before the first player-list response."""
@@ -657,6 +679,11 @@ class RaceContext:
         pace = self._pace.get(player_id)
         return pace.mean_ms if pace is not None else None
 
+    def recent_laps(self, player_id: int) -> list[tuple[int, int]]:
+        """The last whole laps, as (number, ms), without those that went through the pits."""
+        pace = self._pace.get(player_id)
+        return list(pace.laps) if pace is not None else []
+
     def driver_events(self, plid: int) -> dict[str, Any]:
         """Current incident and reported pit work for this car, in any session."""
         events = self._driver_events.get(plid)
@@ -713,8 +740,13 @@ class RaceContext:
                 delayed.add(car.player_id)
         return delayed
 
+    @property
+    def cars_seen_at(self) -> float | None:
+        """Monotonic time at which the cars were at their newest positions."""
+        return max((at for _car, at in self._mci_cars_by_plid.values()), default=None)
+
     def car_seen_at(self, player_id: int) -> float | None:
-        """Monotonic time at which the latest position of this car arrived."""
+        """Monotonic time at which this car was at its latest position."""
         cached = self._mci_cars_by_plid.get(player_id)
         return cached[1] if cached is not None else None
 
@@ -757,13 +789,14 @@ class RaceContext:
         the old state can be assumed. Consumers keep their reference to the
         context and see ``session_generation`` change.
         """
-        generation = self.session_generation
+        generation, every_s = self.session_generation, self.cars_every_s
         if self._alert_changed is not None:
             self._alert_changed.set()  # Wake any reader still waiting on the old connection.
         fresh = RaceContext()
         for spec in dataclasses.fields(self):
             setattr(self, spec.name, getattr(fresh, spec.name))
         self.session_generation = generation + 1
+        self.cars_every_s = every_s  # every connection asks for the same
 
     # -- packet handlers ------------------------------------------------------
 
@@ -907,7 +940,8 @@ class RaceContext:
         self.session_generation += 1
 
     def _break_stint(self, plid: int) -> None:
-        self._pace.pop(plid, None)
+        if (pace := self._pace.get(plid)) is not None:
+            pace.break_off()
         self._checkpoints.pop(plid, None)
 
     def _on_new_player(self, packet: InSimNewPlayer) -> None:
@@ -1342,6 +1376,8 @@ class RaceContext:
         # joining a 40-car kart server. Merge by PLID so the
         # exposed snapshot always reflects the full grid.
         now_t = time.monotonic()
+        # In a pause or a slow replay the interval is not one of our clock.
+        at = self._car_times.heard(now_t, self.cars_every_s if self.game_pace == 1.0 else 0.0)
         for car in packet.cars:
             plid = int(car.player_id)
             # A late position cannot bring back a garaged or departed entry.
@@ -1350,7 +1386,7 @@ class RaceContext:
                 changed = car.info ^ (previous[0].info if previous else 0)
                 if changed & CCI_YELLOW or (plid == self.view_player_id and changed & CCI_BLUE):
                     self.alert_changed.set()
-                self._mci_cars_by_plid[plid] = (car, now_t)
+                self._mci_cars_by_plid[plid] = (car, at)
         # Drop entries that haven't refreshed in 2 s (driver left,
         # was kicked, lost connection). 2 s is generous relative to
         # the 100 ms MCI cadence so a couple of dropped packets
@@ -1892,7 +1928,7 @@ class InSimClient:
         self.reconnect_initial_delay_s = float(reconnect_initial_delay_s)
         self.reconnect_max_delay_s = float(reconnect_max_delay_s)
 
-        self.context = RaceContext()
+        self.context = RaceContext(cars_every_s=mci_interval_ms / 1000 if request_mci else 0.0)
         # The connection in use, if any, and the task that serves it and
         # replaces it when it drops.
         self._writer: asyncio.StreamWriter | None = None

@@ -18,7 +18,7 @@ from collections.abc import Collection, Sequence
 from statistics import fmean
 
 from .protocol.insim import RaceContext
-from .protocol.packets import ISS_PAUSED, CompCar
+from .protocol.packets import CompCar
 
 #: A gap is the mean over this many nodes. An arrival falls between two
 #: positions, so one alone is only known to a few hundredths of a second.
@@ -121,7 +121,7 @@ class PassageBook:
         """
         self._s_m, self._length_m = node_to_s_m or (), track_length_m
         size = len(self._s_m)
-        rate = 0.0 if (ctx.state_flags or 0) & ISS_PAUSED else ctx.replay_speed
+        rate = ctx.game_pace
         session = ctx.session_generation, ctx.track, size
         if session != self._session:
             self._session = session

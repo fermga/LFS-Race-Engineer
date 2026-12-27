@@ -38,6 +38,9 @@ from ._common import EXIT_FAILED, EXIT_NO_DATA, EXIT_OK, EXIT_USAGE, udp_port_er
 
 #: Seconds between two looks at the stop file.
 STOP_FILE_POLL_S = 0.25
+#: How long after the cars are at their places a snapshot is written, seconds: LFS
+#: sends them with its next picture.
+JUST_AFTER_S = 0.02
 
 
 def _enable_insim_log() -> None:
@@ -249,6 +252,20 @@ class _Ending:
             self._task.cancel()
 
 
+def _next_snapshot(due: float, now: float, cars_at: float | None) -> float:
+    """When to write the snapshot after the one that was *due* and is written *now*.
+
+    InSim gives the places of the cars, last of *cars_at*, as often as a
+    snapshot is written but on a clock of its own. Written once they are sure
+    to have come, a snapshot tells them fresh, and not up to an interval late.
+    """
+    if cars_at is not None:
+        fresh = cars_at + PUBLISH_INTERVAL_S + JUST_AFTER_S
+        if now < fresh <= now + PUBLISH_INTERVAL_S + JUST_AFTER_S:
+            return fresh
+    return due + PUBLISH_INTERVAL_S
+
+
 async def _keep_house(
     session: CaptureSession, live: LiveTelemetry, insim: _InSimWatch, ending: _Ending
 ) -> None:
@@ -278,11 +295,11 @@ async def _keep_house(
             if not complained:
                 complained = True
                 session.status.say(f"live snapshot failed: {type(exc).__name__}: {exc}")
-        due += PUBLISH_INTERVAL_S
-        delay = due - loop.time()
+        ctx, now = live.race_context, loop.time()
+        due = _next_snapshot(due, now, ctx.cars_seen_at if ctx is not None else None)
+        delay = due - now
         if delay < 0.0:  # the loop was held up: do not make up for it in a burst
-            due, delay = loop.time(), 0.0
-        ctx = live.race_context
+            due, delay = now, 0.0
         if ctx is None or session.options.live_file is None or delay <= 0:
             await asyncio.sleep(delay)
             continue

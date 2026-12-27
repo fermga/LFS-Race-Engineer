@@ -161,33 +161,46 @@ def _ordered_indices(
     return tuple(indices)
 
 
-def map_splits(track: object, nodes: object) -> tuple[SplitLine, ...]:
-    """Resolve the current session's checkpoints, never evenly spaced estimates."""
+def map_split_rows(track: object, nodes: object) -> tuple[int, ...]:
+    """The rows of the racing table where the checkpoints of the session are."""
     if not isinstance(track, str) or not track.isascii() or not track.isalnum():
         return ()
     if not isinstance(nodes, (list, tuple)) or not 1 <= len(nodes) <= 3:
         return ()
     if any(type(n) is not int or not 0 <= n < 65535 for n in nodes):
         return ()
-    return _split_lines(track.upper(), tuple(nodes))
+    return _split_rows(track.upper(), tuple(nodes))
+
+
+def map_splits(track: object, nodes: object) -> tuple[SplitLine, ...]:
+    """Resolve the current session's checkpoints, never evenly spaced estimates."""
+    rows = map_split_rows(track, nodes)
+    return _split_lines(track.upper(), rows) if rows and isinstance(track, str) else ()
 
 
 @lru_cache(maxsize=32)
-def _split_lines(track: str, nodes: tuple[int, ...]) -> tuple[SplitLine, ...]:
+def _split_rows(track: str, nodes: tuple[int, ...]) -> tuple[int, ...]:
+    from .track.loader import cached_track_geometry
+
+    # InSim counts raw nodes. Table rows start at the finish, including on
+    # reversed layouts.
+    geometry = cached_track_geometry(track)
+    finish = map_finish_index(track, geometry) if geometry else None
+    return () if geometry is None or finish is None else _ordered_indices(geometry, nodes, finish)
+
+
+@lru_cache(maxsize=32)
+def _split_lines(track: str, rows: tuple[int, ...]) -> tuple[SplitLine, ...]:
     from .track.loader import cached_track_geometry
 
     geometry = cached_track_geometry(track)
-    if not geometry or geometry.pth_node is None:
+    if not geometry:
         return ()
-    finish = map_finish_index(track, geometry)
-    if finish is None:
-        return ()
-    # InSim counts raw nodes. Table rows start at the finish, including on
-    # reversed layouts. Resolve before the web outline skips any samples.
+    # Resolve before the web outline skips any samples.
     xy = geometry.xy
     centre = (xy.min(axis=0) + xy.max(axis=0)) / 2
     lines = []
-    for i in _ordered_indices(geometry, nodes, finish):
+    for i in rows:
         dx, dy = xy[(i + 1) % len(xy)] - xy[i - 1]
         length = math.hypot(dx, dy)
         if not length:
@@ -218,3 +231,26 @@ def map_arrow(row: Mapping[str, Any], place: int | None, pos: int | None) -> str
     if (type(laps) is int or (type(laps) is float and math.isfinite(laps))) and abs(laps) >= 1:
         return "lap_ahead" if laps > 0 else "lap_behind"
     return "ahead" if pos < place else "behind"
+
+
+def map_role(row: Mapping[str, Any], place: int | None, pos: int | None) -> str:
+    """Return the colour key of a car on the maps of the overlay.
+
+    The podium of a race keeps its colours whatever the gap.
+    """
+    arrow = map_arrow(row, place, pos)
+    return arrow if arrow == "own" else map_podium(pos) or arrow
+
+
+def map_roles(snap: Mapping[str, Any]) -> dict[int, str]:
+    """The colour key of every car in the standings, by player ID."""
+    standings = snap.get("standings")
+    rows = standings if isinstance(standings, list) else []
+    rows = [row for row in rows if isinstance(row, Mapping)]
+    mode = snap.get("session_mode")
+    place = race_position(next((row for row in rows if row.get("view")), None), mode)
+    return {
+        row["plid"]: map_role(row, place, race_position(row, mode))
+        for row in rows
+        if type(row.get("plid")) is int
+    }

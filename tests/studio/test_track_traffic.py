@@ -5,15 +5,19 @@ from __future__ import annotations
 import json
 import sys
 
+import numpy as np
 import pytest
 
 pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
+from PySide6.QtGui import QFontMetricsF, QImage
+
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
-from lfs_telemetry.studio.theme import OVERLAY_DRIVER
+from lfs_telemetry.studio.theme import MAP_ARROW_COLORS, OVERLAY_DRIVER, OVERLAY_ROAD
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
+from lfs_telemetry.studio.widgets.live_modules._base import NOTE_PT
 from lfs_telemetry.studio.widgets.live_modules._example import ExampleSource
 from lfs_telemetry.studio.widgets.live_modules.track_traffic import (
     TrackTrafficWindow,
@@ -276,8 +280,111 @@ def test_driver_stays_in_middle_without_direction_labels(qapp, monkeypatch, scal
         assert not {tr("AHEAD"), tr("BEHIND"), "YOU", "TÚ", "▲", "▼"}.intersection(draws)
         assert draws["N4"][1] == draws["P4"][1] == OVERLAY_DRIVER
         assert draws["N7"][1] != OVERLAY_DRIVER
-        assert draws["N4"][0] == pytest.approx((win.height() + win._px(25) - win._px(8)) / 2, abs=1)
+        assert draws["N4"][0] == pytest.approx(win.height() / 2)
         names = sorted((key for key in draws if key.startswith("N")), key=lambda key: draws[key][0])
         assert names == (["N2", "N3", "N16", "N4", "N7", "N5", "N9"] if full else ["N4", "N7"])
+    finally:
+        dispose(win)
+
+
+@pytest.fixture()
+def painted(qapp):
+    """The pixels of the layer for a snapshot, at twice its size."""
+    source = LiveDataSource()
+    win = TrackTrafficWindow(source)
+    win.resize(500, 360)
+
+    def paint(snap) -> np.ndarray:
+        source.feed(snap)
+        image = win.render_to_image().convertToFormat(QImage.Format.Format_ARGB32)
+        return np.frombuffer(image.constBits(), dtype=np.uint32).reshape(360, 500).copy()
+
+    yield paint
+    dispose(win)
+
+
+#: The road at twice its size, and the rows of three cars, ours and three more.
+ROAD = slice(120, 180)
+ROWS = [slice(round(22 + 316 / 7 * n), round(22 + 316 / 7 * (n + 1))) for n in range(7)]
+
+
+def test_each_car_is_on_the_road_in_its_colour_of_the_map(painted):
+    # The leader of the race in front of a lapped car, and ours fourth.
+    snap = _snapshot((1, 1, 0), (16, 2, 0), (3, 3, 0), (5, -1, 0), (2, -2, 0), (9, -3, 0))
+    lapped = next(row for row in snap["standings"] if row["pos"] == 16)
+    lapped["laps_vs_view"] = -2
+    view = build_traffic_view(snap)
+    roles = [row.role for row in (*reversed(view.ahead), view.own, *view.behind)]
+    assert roles == ["bronze", "lap_behind", "gold", "own", "behind", "silver", "behind"]
+    pixels = painted(snap)
+    tones = {role: MAP_ARROW_COLORS[role].rgba() for role in roles}
+    for role, row in zip(roles, ROWS, strict=True):
+        body = pixels[row, ROAD]
+        assert np.count_nonzero(body == tones[role]) > 150, role
+        others = [tone for other, tone in tones.items() if other != role]
+        assert not np.isin(body, others).any(), "one row for each car"
+
+
+def test_outside_a_race_no_car_is_ahead_of_ours(painted):
+    snap = _snapshot((1, 1, 0), (5, -1, 0)) | {"session_mode": "practice"}
+    view = build_traffic_view(snap)
+    assert (view.ahead[0].role, view.own.role, view.behind[0].role) == ("unknown", "own", "unknown")
+    pixels = painted(snap)
+    assert np.count_nonzero(pixels[ROWS[2], ROAD] == MAP_ARROW_COLORS["unknown"].rgba()) > 150
+    assert not (pixels == MAP_ARROW_COLORS["gold"].rgba()).any()
+
+
+def test_the_road_goes_on_beyond_the_rows_and_is_not_drawn_without_our_car(painted):
+    snap = _snapshot((1, 1, 0))
+    road = painted(snap) == OVERLAY_ROAD.rgba()
+    assert road[60:300, 128:172].mean() > 0.8, "whole between the first row and the last"
+    assert not road[:10].any() and not road[-10:].any(), "it fades at the ends"
+    assert not road[:, :118].any() and not road[:, 182:].any()
+    for row in snap["standings"]:
+        row["node"] = None
+    assert not (painted(snap) == OVERLAY_ROAD.rgba()).any()
+
+
+def test_a_note_fits_under_the_last_row(painted):
+    snap = _snapshot((3, 1, 0), (5, -1, 0), (6, -2, 0), (7, -3, 0), (9, 4, 0))
+    whole = painted(snap)
+    next(row for row in snap["standings"] if row["pos"] == 9)["node"] = None
+    assert build_traffic_view(snap).message == tr("Partial data")
+    partial = painted(snap)
+    assert (partial[-28:] != whole[-28:]).any()
+    # P9 was also in the list: compare from our row down.
+    assert (partial[ROWS[3].start : -28] == whole[ROWS[3].start : -28]).all()
+
+
+def test_a_long_name_is_narrowed_before_it_is_cut(qapp, monkeypatch):
+    source = LiveDataSource()
+    win = TrackTrafficWindow(source)
+    drawn = {}
+    original = win._draw_text
+
+    def record(painter, rect, flags, text, font, colour):
+        drawn[text] = (font.stretch(), rect.width())
+        return original(painter, rect, flags, text, font, colour)
+
+    def show(name: str) -> None:
+        snap = _snapshot((1, 1, 0))
+        for row in snap["standings"]:
+            row["name"] = "Me" if row["view"] else name
+        drawn.clear()
+        source.feed(snap)
+        win.render_to_image()
+
+    try:
+        monkeypatch.setattr(win, "_draw_text", record)
+        show("n")
+        whole, room = drawn["n"]
+        assert whole in (0, 100)
+        fitting = room / QFontMetricsF(win._font(NOTE_PT + 1.0)).horizontalAdvance("n")
+        long = "n" * int(fitting * 1.15)
+        show(long)
+        assert 80 < drawn[long][0] < 100
+        show("n" * int(fitting * 2))
+        cut = next(text for text in drawn if text.endswith("\N{HORIZONTAL ELLIPSIS}"))
+        assert drawn[cut][0] == 80 and len(cut) > fitting
     finally:
         dispose(win)

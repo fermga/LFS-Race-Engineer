@@ -1001,43 +1001,52 @@ su aspecto antes de entrar en pista.
 
 Si eres espectador, marca **Realización** para
 [cambiar la cámara de LFS](#109-realización). Este panel de escritorio
-independiente funciona sin captura. Los siguientes pasos corresponden a las
-19 capas de pilotaje.
+independiente funciona sin captura. Los siguientes pasos corresponden a las 24
+capas de pilotaje.
 
 1. En **Capas**, pulsa el nombre de una capa para leer su descripción y
    probar los ajustes en la **Vista previa con datos de ejemplo**.
    Seleccionar el nombre deja la ventana en su estado actual.
-2. Marca la casilla para mostrar la capa. **Marcar todas** activa las 19
-   capas de pilotaje. **Desmarcar todas** oculta las ventanas. Con
-   **Recuperar selección** vuelves a la selección anterior, incluso después
-   de reiniciar Studio.
+2. Marca la casilla para mostrar la capa. **Marcar todas** activa las 24 capas
+   de pilotaje. **Desmarcar todas** oculta las ventanas. Con
+   **Recuperar selección** vuelves a la selección anterior, incluso después de
+   reiniciar Studio.
 3. Pulsa **● CAPTURAR** en la barra superior para recibir datos reales.
    Si quieres conducir sin guardar vueltas, marca antes **Solo overlay
    (sin grabar CSV)** en **Ajustes de captura…**.
 
-Para empezar con pocas ventanas, prueba **Barra de delta** y **Agarre**
-en práctica. En carrera puedes añadir **Radar**, **Banderas** y
-**Vueltas de combustible**. La aplicación recuerda las capas marcadas,
-su posición, tamaño y opacidad.
+Para empezar con pocas ventanas, prueba **Luces de delta** y **Agarre** en
+práctica. En carrera puedes añadir **Radar**, **Banderas** y
+**Vueltas de combustible**. La aplicación recuerda las capas marcadas, su
+posición, tamaño y opacidad.
 
-### 10.1. Las 19 capas
+### 10.1. Las 24 capas
 
 **Tiempos**
 
 | Capa | Lectura |
 | --- | --- |
-| **Barra de delta** | Compara el tiempo al pasar por el mismo punto de tu mejor vuelta de la captura. Verde a la izquierda indica que ganas tiempo (`−0.024 s`, 24 milésimas). Rojo a la derecha indica que lo pierdes (`+0.054 s`, 54 milésimas). |
-| **Delta de velocidad** | Compara la velocidad en ese punto. Aquí ganas al ir más rápido, en verde hacia la derecha. Si vas más lento, la barra crece en rojo hacia la izquierda. La escala es de ±20 km/h. |
+| **Luces de delta** | Compara el tiempo al pasar por el mismo punto de tu mejor vuelta de la captura. Desde el centro se encienden luces verdes hacia la izquierda si ganas tiempo (`−0.024 s`, 24 milésimas) y rojas hacia la derecha si lo pierdes (`+0.054 s`, 54 milésimas). |
+| **Aguja de delta** | La misma lectura en media esfera con aguja. La aguja está vertical cuando no hay diferencia. Se inclina a la izquierda, hacia el verde, si ganas y a la derecha, hacia el rojo, si pierdes. |
+| **Luces de delta de velocidad** | Compara la velocidad en ese punto. Aquí ganas al ir más rápido, en verde hacia la derecha. Si vas más lento, se encienden luces rojas hacia la izquierda. La escala es de ±20 km/h. |
+| **Aguja de delta de velocidad** | La misma comparación de velocidad en media esfera con aguja. |
 | **Información de sesión** | Tipo de sesión, posición, vuelta, tiempos actual, anterior y mejor, delta, diferencias y clasificación. En una carrera a vueltas, `9/20` significa que el piloto va por la novena de veinte. El único aviso de la vista compacta es tu [sanción activa](#122-seguir-la-sesión), en naranja entre las diferencias. La clasificación ampliada muestra las sanciones de cada piloto y marca los abandonos con un aspa gris. |
 | **Diferencia delante**, **Diferencia detrás** | Puesto del rival, distancia y diferencia en segundos. Dan prioridad al orden de la clasificación. Si falta un puesto, pueden usar la proximidad física. |
+| **Ritmo** | Tus diez últimas vueltas enteras en una línea. Una vuelta está más alta cuanto más rápida fue, y un punto blanco marca la mejor. En carrera, el coche que va un puesto por delante y el que va uno por detrás tienen su propia línea, con los colores del mapa. **Tendencia** indica cuánto cambia tu tiempo en cada vuelta: en verde y negativo mientras mejoras. |
 
-Las barras de delta necesitan una vuelta completa de meta a meta en la
-captura. Si sales de parrilla, la vuelta de salida no sirve de referencia.
-Un guion indica que falta la comparación. `+0.000` indica empate al milisegundo.
-La vuelta que fijas para analizar archivos se usa por separado. Una punta
-de flecha al final de la barra indica que la cifra excede la escala.
-Puedes ir más rápido en una salida y seguir perdiendo tiempo en la vuelta
-si has cedido más en la frenada.
+Las cuatro capas de delta necesitan una vuelta completa de meta a meta en la
+captura. Si sales de parrilla, la vuelta de salida no sirve de referencia. Un
+guion indica que falta la comparación. `+0.000` indica empate al milisegundo.
+La vuelta que fijas para analizar archivos se usa por separado. Más allá de la
+escala se encienden todas las luces de ese lado, la aguja espera en el extremo
+y la cifra sigue cambiando. Puedes ir más rápido en una salida y seguir
+perdiendo tiempo en la vuelta si has cedido más en la frenada.
+
+**Ritmo** solo dibuja vueltas enteras. Una **P** al pie marca una visita a
+boxes, tras la que empieza otra línea. La tendencia usa las cinco últimas
+vueltas desde tu última parada, sin las que son más de un 3 % más lentas que
+la mejor de ellas, y necesita al menos cuatro. En práctica y clasificación la
+capa muestra solo tus vueltas.
 
 En la clasificación, busca tu fila celeste. En carrera, compara la
 vuelta en curso, la última vuelta, la diferencia con el líder, el
@@ -1058,14 +1067,15 @@ solo la distancia.
 | Capa | Lectura |
 | --- | --- |
 | **Marcha** | Marchas hacia delante en blanco, punto muerto (`N`) en celeste y marcha atrás (`R`) en amarillo. |
-| **Luces de cambio** | Quince luces en fila, como las del volante de un monoplaza, y debajo la cifra. Se encienden una a una desde el 60 % de la línea roja configurada: cinco verdes, cinco rojas y cinco azules, estas desde el 84 %. Al 95 % empiezan a parpadear otras dos, naranjas, al final de la fila: es el momento de subir de marcha. Al llegar a la línea roja, las quince se ponen azules. |
-| **Cuentarrevoluciones** | Esfera con aguja, numerada en miles de rpm, y debajo la cifra exacta. El amarillo y el rojo empiezan en el 84 % y el 95 % de la línea roja configurada, donde se encienden las azules y las naranjas de **Luces de cambio**. |
+| **Luces de cambio** | Quince luces en fila, como las del volante de un monoplaza, y debajo la cifra. Se encienden una a una desde el 60 % del límite de RPM configurado: cinco verdes, cinco rojas y cinco azules, estas desde el 84 %. Al 95 % empiezan a parpadear otras dos, naranjas, al final de la fila: es el momento de subir de marcha. Al llegar al límite, las quince se ponen azules. |
+| **Cuentarrevoluciones** | Esfera con aguja, numerada en miles de rpm, y debajo la cifra exacta. El amarillo y el rojo empiezan en el 84 % y el 95 % del límite de RPM configurado, donde se encienden las azules y las naranjas de **Luces de cambio**. |
 | **Velocidad** | Velocidad en km/h. Un `0` con el coche detenido es una lectura válida. |
 | **Velocímetro** | Esfera con aguja, en km/h, y debajo la cifra exacta. Si pasas del final de la escala, la aguja espera ahí y la cifra sigue subiendo. |
+| **Pedales y dirección** | El embrague, el freno y el acelerador, en el orden que tienen en el coche, se llenan a medida que los pisas. El volante gira cuatro veces más que las ruedas delanteras para que veas las correcciones pequeñas. La cifra es el ángulo real de las ruedas, con una flecha hacia el lado al que giran. La dirección necesita OutSim ampliado (`OutSim Opts 1ff`). Sin él aparece un guion y el volante se atenúa. |
 | **Combustible %** | Nivel junto a un surtidor, sobre una tira con marcas cada cuarto de depósito. Amarillo por debajo del 15 % y rojo por debajo del 5 %. |
 | **Vueltas de combustible** | Junto al surtidor, la autonomía según el consumo reciente. Si se puede estimar el combustible al terminar la carrera, debajo aparece el margen en meta, junto a una bandera a cuadros, y su color es el aviso. Ese margen se oculta en la calle de boxes. |
 | **Agarre** | Los cuatro neumáticos vistos desde arriba, cada uno en su sitio alrededor del coche. Un neumático se vacía según pierde agarre y se enciende entero con una señal cuando se bloquea, patina o desliza. La sección 10.5 explica los colores y las señales. |
-| **Medidor de g** | El punto combina la aceleración longitudinal y la lateral. Cada anillo representa medio g. El punto es verde por debajo de 0,5 g, amarillo desde 0,5 g y naranja desde 1 g. Si llega al borde, la cifra sigue indicando el total. |
+| **Medidor de g** | El punto va hacia donde las gomas empujan al coche: arriba al acelerar, abajo al frenar y hacia el lado al que giras. Entre un anillo y otro hay medio g, o uno entero si la escala pasa de 3 g. El punto es verde por debajo de 0,5 g, amarillo desde 0,5 g y naranja desde 1 g. Si llega al borde, la cifra sigue indicando el total. |
 
 **Carrera**
 
@@ -1073,9 +1083,10 @@ solo la distancia.
 | --- | --- |
 | **Banderas** | Dos luces piloto que siguen en su sitio mientras esté marcada la casilla. La azul, a la izquierda, se enciende con la bandera azul del piloto observado. La amarilla, a la derecha, cuando LFS señala un coche lento o detenido. Pueden encenderse las dos a la vez. |
 | **Limitador de boxes** | Se mantiene visible mientras esté marcada la casilla. Un piloto naranja se enciende con el limitador activo y parpadea hasta que bajas al límite. En pista, con el limitador apagado, solo muestra **LIMITADOR APAGADO** y el límite de velocidad de boxes configurado. En la calle de boxes o con el limitador activo también muestra tu velocidad, la diferencia respecto al límite y un aviso si vas demasiado rápido. |
-| **Radar** | Vista de 360° de los coches cercanos. Tu coche celeste apunta hacia arriba. El morro y las lunas indican hacia dónde apunta cada rival. |
-| **Tráfico en pista** | Tu fila celeste queda en el centro. Arriba aparecen hasta tres coches por delante y abajo hasta tres por detrás. Los más cercanos quedan junto a ti. A la izquierda ves los metros siguiendo la pista y, en carrera, a la derecha el puesto. |
+| **Radar** | Vista de 360° de los coches cercanos en un instrumento redondo. Tu flecha verde queda en el centro y apunta hacia arriba. Los demás coches son flechas con los colores del [mapa](#108-mapa-en-directo-y-colores), giradas hacia donde apunta cada uno. La luz de un lado se enciende cuando un coche entra por ahí en el anillo rojo. |
+| **Tráfico en pista** | Tu flecha verde queda en el centro de un tramo de pista. Arriba aparecen hasta tres coches por delante y abajo hasta tres por detrás, con los colores del mapa. Los más cercanos quedan junto a ti. A la izquierda ves los metros siguiendo la pista y, en carrera, a la derecha el puesto. |
 | **Mapa del circuito** | Sitúa los coches en un trazado reconocido con los datos de posición de InSim. Cada flecha apunta hacia el morro del coche. Si falta la orientación, el marcador no indica dirección. |
+| **Trazada teórica** | La pista gira bajo tu coche con la trazada teórica dibujada. Cuando la trazada no pasa por debajo del coche, se enciende una luz en el lado donde está. Las cifras son la parte de esta vuelta y de la anterior que has ido sobre ella. Consulta [la trazada bajo tu coche](#la-trazada-bajo-tu-coche). |
 
 Cuando se muestra la diferencia, la cifra es verde si vas al menos
 1 km/h por debajo del límite, roja si lo superas en más de 1 km/h y
@@ -1085,11 +1096,12 @@ se apagan y todos los paneles se atenúan, también en RV.
 
 ### 10.2. Colocar las ventanas
 
-- La clasificación y las diferencias aparecen a la izquierda, los datos
-  del coche y los deltas abajo y las alertas a la derecha. El mapa se
-  abre a la derecha en pantallas anchas y a la izquierda en las estrechas.
-  Si al activarlo por primera vez otra capa ocupa su sitio, Studio prueba
-  el lado opuesto. Respeta las posiciones y tamaños que ya guardaste.
+- La clasificación, las diferencias y el ritmo aparecen a la izquierda, los
+  instrumentos del coche abajo y las alertas, el tráfico y el radar a la
+  derecha. El mapa se abre a la derecha en pantallas anchas y a la izquierda
+  en las estrechas. Si al activarlo por primera vez otra capa ocupa su sitio,
+  Studio prueba el lado opuesto. Respeta las posiciones y tamaños que ya
+  guardaste.
 - Arrastra la ventana para moverla y su esquina inferior derecha para
   cambiar el tamaño. El contenido se adapta al espacio disponible.
 - Puedes colocar cualquier capa antes de iniciar la captura, también
@@ -1103,12 +1115,12 @@ Si dejan de llegar datos durante unos 1,5 s, las ventanas se atenúan y
 muestran **SIN DATOS**. Comprueba que la captura sigue activa y que LFS
 está enviando telemetría.
 
-Las ventanas usan letras dibujadas para esta aplicación al estilo de las
-que muestra LFS mientras conduces. Tus tres tiempos de vuelta en
+Las ventanas usan letras dibujadas para esta aplicación al estilo de las que
+muestra LFS mientras conduces. Tus tres tiempos de vuelta en
 **Información de sesión**, los segundos de las capas de diferencias, las
-vueltas de combustible y las cifras de las dos esferas usan los dígitos de
-un cronómetro. Los caracteres que no están en estas fuentes, como los
-chinos, usan una fuente del sistema.
+vueltas de combustible y las cifras del velocímetro y del cuentarrevoluciones
+usan los dígitos de un cronómetro. Los caracteres que no están en estas
+fuentes, como los chinos, usan una fuente del sistema.
 
 ### 10.3. Ajustar una capa
 
@@ -1119,14 +1131,17 @@ opacas y llevan un contorno oscuro cuando el fondo es tenue.
 
 | Capa | Ajuste | Valor inicial y margen de ajuste |
 | --- | --- | --- |
-| **Barra de delta** | **Fondo de escala (±)** | 2000 ms a cada lado. Admite de 200 a 10 000 ms. |
-| **Luces de cambio**, **Cuentarrevoluciones** | **Línea roja** | 8000 rpm. Admite de 2000 a 20 000 rpm. Es la misma para las dos capas. Determina dónde se encienden y parpadean las luces, dónde acaba la escala de la esfera y dónde empiezan su amarillo y su rojo. |
+| **Luces de delta**, **Aguja de delta** | **Fondo de escala (±)** | 2000 ms a cada lado. Admite de 200 a 10 000 ms. Es el mismo para las dos capas. |
+| **Luces de cambio**, **Cuentarrevoluciones** | **Límite de RPM** | 8000 rpm. Admite de 2000 a 20 000 rpm. Es el mismo para las dos capas. Determina dónde se encienden y parpadean las luces, dónde acaba la escala de la esfera y dónde empiezan su amarillo y su rojo. |
 | **Velocímetro** | **Fondo de escala** | 300 km/h. Admite de 100 a 500 km/h. Es el último valor de la esfera. |
 | **Medidor de g** | **Fondo de escala** | 2 g en el borde. Admite de 0,5 a 4 g. |
 | **Limitador de boxes** | **Límite de velocidad** | 80 km/h. Admite de 20 a 200 km/h. Ajusta el valor al límite de la sesión. Este control solo cambia la indicación. |
 | **Radar** | **Escala** | 30 m. Admite de 5 a 200 m. |
 | **Radar** | **Rojo**, **Amarillo**, **Blanco** | Anillos a 2, 5 y 12 m. Admiten de 0,5 a 50 m, de 1 a 80 m y de 2 a 200 m respectivamente. Mantén las distancias en orden creciente. |
 | **Información de sesión** | **Disposición compacta** | Oculta la clasificación y conserva los datos del piloto y el nombre del líder. También puedes alternar las vistas con doble clic en la ventana desbloqueada. |
+
+Las esferas, el radar y la luz del limitador de la vista **Ingeniero** del
+Observador siguen estos mismos ajustes.
 
 ### 10.4. LFS a pantalla completa
 
@@ -1185,26 +1200,26 @@ doblado, ya has terminado o faltan datos fiables.
 
 ### 10.7. Distinguir rivales y tráfico
 
-Usa **Radar** para comprobar si hay espacio a tu lado. El piloto amarillo
-partido avisa de un coche cercano por ese lado y la barra roja continua
-indica que está a tu altura. La posición vertical del aviso señala
-si va algo por delante o por detrás. Estos pilotos dependen de la
-posición relativa, con independencia de los anillos de color.
+Usa **Radar** para comprobar si hay espacio a tu lado. El instrumento tiene
+una luz roja a cada lado. Se enciende cuando un coche entra por ese lado en el
+anillo rojo, que se mide hasta su carrocería. Con un coche dentro del anillo
+justo delante o detrás, se encienden las dos. Los anillos amarillo y blanco
+solo sirven de guía de distancia.
 
-El alcance actual figura abajo a la izquierda. Al acercarse un coche,
-el radar amplía la zona central en dos pasos. Con los ajustes iniciales
-pasa de 30 a 15 y a 10 m. Un contorno blanco distingue a los rivales que
-siguen las capas de diferencias. Si están fuera del radar, las flechas
-de la derecha dan la distancia disponible al de delante arriba y al de
-detrás abajo.
+La cifra del cristal es la distancia hasta el borde. Al acercarse un coche, el
+radar amplía la vista en dos pasos. Con los ajustes iniciales pasa de 30 a 15
+y a 10 m. Cuando un rival de los que siguen las capas de diferencias queda más
+allá del borde, una flecha pequeña encima o debajo del cristal indica a
+cuántos metros va por delante o por detrás.
 
-Usa **Tráfico en pista** para buscar un hueco. Ordena los coches por
-distancia a lo largo del circuito, incluso al cruzar la meta. Incluye
-a los doblados y omite los coches en boxes. Por ejemplo, puedes tener a
-un doblado a 12 m y a tu rival por posición a varios segundos. Ambas
-lecturas son compatibles. Hace falta un trazado reconocido e información
-de posición de InSim. **Datos parciales** avisa de posiciones incompletas
-o aproximadas. Si entras en boxes, la lista se sustituye por **EN BOXES**.
+Usa **Tráfico en pista** para buscar un hueco. Ordena los coches por distancia
+a lo largo del circuito, incluso al cruzar la meta. El tramo de pista no está
+a escala: el coche siguiente queda siempre una fila más allá. Incluye a los
+doblados y omite los coches en boxes. Por ejemplo, puedes tener a un doblado a
+12 m y a tu rival por posición a varios segundos. Ambas lecturas son
+compatibles. Hace falta un trazado reconocido e información de posición de
+InSim. **Datos parciales** avisa de posiciones incompletas o aproximadas. Si
+entras en boxes, la lista se sustituye por **EN BOXES**.
 
 ### 10.8. Mapa en directo y colores
 
@@ -1215,10 +1230,10 @@ clasificación y carrera, con independencia de la página del Observador.
 Para ver las trazadas de vueltas guardadas, abre el
 [mapa de análisis](#131-mapa-del-circuito).
 
-El overlay coloca las flechas en la última posición recibida. Durante
-la marcha, la captura actualiza esos datos unas diez veces por segundo.
-El mapa del Observador usa los mismos datos y añade posiciones
-intermedias para suavizar el movimiento en el navegador.
+LFS envía estas posiciones unas diez veces por segundo. El overlay lleva cada
+flecha adelante desde su última posición, a la velocidad del coche y con su
+giro, para que se mueva con suavidad. El Observador mueve las flechas entre
+las posiciones que ya ha recibido.
 
 La capa muestra todo el circuito hasta que la acercas. Haz clic en la
 lupa de la esquina inferior izquierda de la capa, sobre LFS.
@@ -1231,9 +1246,10 @@ nada. Studio recuerda el zoom. Con los overlays bloqueados, la capa no
 responde al ratón.
 
 Para ver la trazada teórica sobre la pista, selecciona **Mapa del circuito**
-en la lista de capas y marca **Trazada teórica**. Es la misma estimación
-geométrica del mapa de Análisis. No tiene en cuenta el coche ni al piloto.
-Con el mapa acercado se ve por dónde pasa dentro de la pista.
+en la lista de capas y marca **Trazada teórica**. Es la misma línea que en el
+mapa de Análisis: la más suave que mantiene el coche entero dentro de la
+pista. No tiene en cuenta qué coche llevas ni al piloto. Con el mapa acercado
+se ve por dónde pasa dentro de la pista.
 
 Todos los mapas usan líneas transversales sin rótulos. La meta es
 blanca y una flecha junto a ella indica el sentido de marcha. Todos los
@@ -1243,11 +1259,12 @@ compatibles con el trazado incluido. La marca se sitúa en el nodo del
 circuito, que puede quedar a unos metros de la línea exacta. Los
 tiempos de cada sector los da LFS.
 
-En el overlay, la pista permanece fija y cada flecha gira con el coche.
-Un cuadrado indica que falta la orientación. Las flechas tienen igual tamaño.
-El coche observado es siempre verde vivo. La **P** señala los coches
-en boxes. Marcar un mejor tiempo no cambia el color de la flecha.
-Activa la capa **Banderas** para ver los avisos de bandera azul y amarilla.
+En el overlay, la pista permanece fija y cada flecha gira con el coche. Un
+cuadrado indica que falta la orientación. Cada coche es la misma flecha en
+todas las capas y en el Observador, y solo cambia su color. El coche observado
+es siempre verde vivo. La **P** señala los coches en boxes. Marcar un mejor
+tiempo no cambia el color de la flecha. Activa la capa **Banderas** para ver
+los avisos de bandera azul y amarilla.
 
 Para los demás coches en carrera, «delante» y «detrás» se refieren al
 puesto en la clasificación. Todos los pilotos siguen el mismo código
@@ -1278,6 +1295,27 @@ Análisis u Observador. La capa necesita un trazado reconocido y
 posiciones de InSim. Si faltan
 los datos del trazado, el [Observador](#122-seguir-la-sesión) aún puede
 mostrar la posición relativa de los coches sobre un fondo sin circuito.
+
+#### La trazada bajo tu coche
+
+Con **Trazada teórica** puedes seguir la trazada sin buscarte en el mapa. Tu
+coche se queda quieto mientras la pista viene hacia él y gira, con la línea
+del mapa de Análisis dibujada. La capa necesita un circuito reconocido y los
+datos de posición de InSim.
+
+- Cuando la trazada no pasa por debajo del coche, se enciende una luz en el
+  lado donde está. Ve hacia la luz para volver a ella.
+- La cifra grande es la parte de esta vuelta que has ido sobre la trazada. La
+  pequeña, debajo, es la de la vuelta anterior. LFS no dice qué ancho tiene
+  cada coche, así que la cuenta toma 1,8 m para todos.
+- La banda a cuadros es la meta. Las rayas gris claro marcan el final de cada
+  sector, como en los mapas.
+- La calle de boxes aparece junto a la pista, en un gris más oscuro, en los 83
+  trazados con recorrido de boxes conocido. Mientras estás en ella, la luz
+  sigue apagada y la distancia no cuenta.
+- Haz clic en la lupa para ver más o menos pista por delante. La rueda del
+  ratón y los botones − y + funcionan entonces como en el mapa, y Studio
+  recuerda la distancia.
 
 ### 10.9. Realización
 
@@ -2062,16 +2100,17 @@ Si se pierde la verificación del piloto, el ingeniero remoto deja de
 ver las lecturas privadas. Durante un relevo conserva el cronometraje
 público.
 
-El navegador consulta los datos cada 100 ms (10 Hz). El orden de carrera,
-los cambios de posición, las diferencias de carrera (con un decimal), la
-velocidad, la marcha, los pedales, la dirección, el cronómetro de vuelta, la
-temperatura de las gomas, las banderas y los avisos siguen en directo.
-El mapa reutiliza el fondo fijo e interpola las posiciones de los coches
-hasta 30 FPS, aunque lleguen a intervalos irregulares. El navegador
-mantiene la misma frecuencia de consulta a Studio.
+El navegador consulta los datos cada 100 ms (10 Hz). El orden de carrera, los
+cambios de posición, las diferencias de carrera (con un decimal), la
+velocidad, la marcha, los pedales, la dirección, la comparación con la mejor
+vuelta, el cronómetro de vuelta, la temperatura de las gomas, las banderas y
+los avisos siguen en directo. Los mapas y los instrumentos de **Ingeniero** se
+mueven con suavidad entre un dato y el siguiente, normalmente a 60 imágenes
+por segundo, aunque lleguen a intervalos irregulares. Lo que ves va una
+fracción de segundo por detrás. El navegador mantiene la misma frecuencia de
+consulta a Studio.
 
-Las tendencias, la estrategia de combustible y las diferencias de tiempo y
-velocidad respecto a la mejor vuelta del piloto observado aparecen en
+Las tendencias, el combustible y la diferencia de **Rendimiento** aparecen en
 cuanto hay datos. Se mantienen hasta que el coche pasa por el siguiente
 parcial o por meta. Sin parciales, se actualizan una vez por vuelta. Los
 cambios de rival o de estado, las entradas en boxes y los repostajes
@@ -2113,7 +2152,7 @@ la clasificación.
 | --- | --- |
 | Cabecera | Circuito, tipo de sesión, vuelta del líder y progreso cuando se conoce el total, vuelta rápida y piloto. La luz piloto amarilla se enciende cuando LFS señala un coche lento o detenido, con los nombres de los implicados al lado. La bandera a cuadros aparece cuando ya hay ganador. |
 | **Posiciones** | En carrera se ordena por puesto. Ves la diferencia con el líder, el intervalo con el coche anterior, tiempos y paradas. En práctica y clasificación se ordena por mejor vuelta. |
-| **Piloto observado** | Posición, vuelta, diferencia, marcha y velocidad. «Δ ref. −3,2» indica que en la última lectura el piloto pasó 3,2 km/h más despacio que en ese mismo punto de su mejor vuelta de la captura. |
+| **Piloto observado** | Posición, vuelta, diferencias y los [instrumentos](#123-panel-del-piloto-observado) del coche. Las dos medias esferas comparan al piloto con su mejor vuelta de la captura en el mismo punto. |
 | **Circuito** | Las flechas no llevan números y apuntan hacia el morro de cada coche. La **P** señala los coches en boxes. |
 
 - En ambos modos, la flecha de cada piloto seleccionado toma el color de
@@ -2267,6 +2306,10 @@ puesto y nombre. El mapa centra su coche con el norte arriba. Las marcas de
 los parciales siguen visibles. La misma mira aparece junto al nombre del
 piloto en la clasificación. Esta elección no cambia la cámara de LFS.
 
+En **Ingeniero**, el botón que está junto al de la imagen dibuja la
+**Trazada teórica** con trazos blancos. Es la línea del mapa de Análisis. El
+navegador recuerda si la dejaste puesta.
+
 Ajusta el zoom con + y − o con la rueda del ratón. Arrastra para moverte por
 el mapa. En una pantalla táctil, usa dos dedos para ampliar o desplazar la
 vista. Pulsa **Restablecer zoom** o haz doble clic en una zona sin flechas
@@ -2292,82 +2335,109 @@ falta una lectura. Si cambia el piloto, se vuelve a calcular el ritmo y
 empieza un nuevo historial de neumáticos, incluso en un relevo con el mismo
 coche.
 
-La diferencia de velocidad se calcula respecto al mismo punto de tu
-mejor vuelta. Junto a la velocidad están siempre a la vista las dos luces
-piloto del overlay. La azul se enciende con la bandera azul del piloto
-observado. La amarilla, cuando LFS señala un coche lento o detenido.
+El panel es el cuadro de mandos del coche observado. Sus esferas, luces y
+pantallas son las del [overlay](#101-las-24-capas), con las escalas y los
+límites que el piloto ha puesto allí. Cada coche es la flecha que tiene en el
+mapa, con el mismo color. Sin señal, los instrumentos siguen en su sitio,
+vacíos.
 
-- En **Mandos**, junto a los neumáticos y el combustible, **Embrague**,
-  **Freno** y **Acelerador** son barras verticales en el orden de los
-  pedales. Encima de cada una está el porcentaje que envía OutGauge en
-  directo. **Dirección** requiere
-  OutSim ampliado (`OutSim Opts 1ff`). El volante de la ficha gira con
-  el ángulo solicitado a las ruedas. La cifra indica los grados hacia
-  la izquierda o la derecha. El volante físico puede girar un ángulo
-  distinto. Estas lecturas proceden solo de la telemetría del piloto
-  local y funcionan con el vídeo apagado.
-  Un guion (—) indica que falta el dato. El 0 % indica que el pedal
-  está suelto.
-- **Radar** muestra los 360° alrededor del piloto observado, con el
-  morro hacia arriba. Comparte con el overlay la escala, el zoom
-  automático y los umbrales de color. Una barra amarilla partida
-  señala un coche próximo por ese lado. La barra roja continua indica
-  que está en paralelo. Funciona con el vídeo y el overlay apagados.
-  Cambiar las fichas o el seguimiento del mapa no cambia el centro del radar.
-  Si se pierde la posición del piloto, el radar se oculta.
-- **Tráfico en pista** muestra los coches que te rodean en la pista, como
-  la [capa del overlay](#107-distinguir-rivales-y-tráfico) del mismo
-  nombre. Tu fila queda en el centro, con hasta tres coches por delante
-  arriba y hasta tres por detrás abajo, cada uno con su distancia en
-  metros. Incluye a los doblados y omite los coches en boxes.
+En carrera, la parte de arriba del panel muestra también la diferencia en
+segundos con los coches de delante y de detrás, y cuánto ha cambiado cada una
+en la última vuelta. El verde es una buena noticia para el piloto observado:
+se acerca al de delante o se aleja del de detrás. Al lado están siempre a la
+vista tres luces piloto del overlay. La azul se enciende con la bandera azul
+del piloto observado. La amarilla, cuando LFS señala un coche lento o
+detenido. La naranja está encendida mientras el limitador de boxes está puesto
+y parpadea si el coche supera el límite.
+
+- **Δ tiempo** y **Δ velocidad** son las agujas de delta del overlay. La aguja
+  está vertical si el piloto va igual que en su mejor vuelta de la captura, en
+  el mismo punto de la pista. El verde es ganancia y el rojo, pérdida. El
+  tiempo va en directo y con un solo decimal, para que lo leas de un vistazo.
 - **Rendimiento** muestra el cronómetro de la vuelta en curso. El delta
   personal compara el tiempo acumulado hasta el último parcial con el
   del mismo punto de la mejor vuelta. En meta compara la vuelta recién
   completada con la mejor anterior. **Media 3 v** requiere tres
   vueltas cronometradas completas y consecutivas sin pasar por boxes.
   Debajo aparecen los [tiempos de sector en directo](#124-comparar-sectores-en-directo).
-- **Coche** muestra el vehículo observado desde arriba. Las
-  ruedas delanteras (FL, FR) aparecen encima de las traseras (RL, RR).
-  Izquierda y derecha coinciden con las del piloto. Los neumáticos son
-  los de la capa **Agarre** del overlay. Cada uno se vacía a medida que
-  pierde agarre y se enciende entero cuando se bloquea, patina o desliza,
-  con los [mismos colores y signos](#105-leer-el-agarre-de-cada-rueda).
-  En esta página, el signo sigue encendido alrededor de un segundo tras la
-  última detección. Las lecturas de los neumáticos delanteros están encima
-  del coche y las de los traseros, debajo. La cifra grande
-  es la temperatura actual del aire del neumático.
-  Junto a la cifra aparece una flecha pequeña durante dos segundos,
-  naranja ↑ si sube o azul ↓ si baja. La flecha se mantiene fija y
-  el fondo conserva su color. Las temperaturas se muestran solo en el
-  panel del piloto y quedan fuera del mapa. La cifra pequeña,
-  **Δ en meta °C**, compara las
-  lecturas de los dos últimos pasos consecutivos por meta. Un guion
-  indica que falta el dato.
+- **Mandos** tiene el velocímetro y el cuentarrevoluciones, cuyo amarillo y
+  rojo siguen el límite que ha puesto el piloto. Entre los dos están la
+  marcha, el volante y los pedales de la capa **Pedales y dirección**. Cada
+  pedal se llena según el porcentaje que envía OutGauge en directo, escrito
+  encima. El volante gira cuatro veces más que las ruedas delanteras para que
+  veas las correcciones pequeñas. La cifra es el ángulo real de las ruedas en
+  grados, con una flecha hacia el lado al que giran, y requiere OutSim
+  ampliado (`OutSim Opts 1ff`). El volante que el piloto tiene en las manos
+  puede girar un ángulo distinto. Estas lecturas proceden solo de la
+  telemetría del piloto local y funcionan con el vídeo apagado. Un guion (—)
+  indica que falta el dato. El 0 % indica que el pedal está suelto.
+- **Coche** muestra los cuatro neumáticos desde arriba. Los delanteros (FL,
+  FR) aparecen encima de los traseros (RL, RR). Izquierda y derecha coinciden
+  con las del piloto. Son los de la capa **Agarre** del overlay. Cada uno se
+  vacía a medida que pierde agarre y se enciende entero cuando se bloquea,
+  patina o desliza, con los
+  [mismos colores y signos](#105-leer-el-agarre-de-cada-rueda). En esta
+  página, el signo sigue encendido alrededor de un segundo tras la última
+  detección. Junto a cada neumático, la cifra grande es la temperatura del
+  aire de dentro en este momento. La que lleva `Ø` es su media en las últimas
+  vueltas completas, hasta tres. La última cifra indica cuánto más caliente o
+  más fría ha sido la última vuelta que la anterior: naranja desde medio grado
+  más, azul desde medio grado menos y gris entre medias, cuando el neumático
+  se ha estabilizado. Debajo de los neumáticos ves qué eje y qué lado van más
+  calientes, y por cuánto. Hasta la primera vuelta completa, y después de
+  pasar por boxes, solo está la lectura de ahora y el título dice
+  **Aire actual °C**.
 
-  Sobre el chasis aparecen los testigos que indica OutGauge (`ShowLights`)
-  para el coche observado, incluso en boxes. El motor en ámbar indica
-  daños y en rojo con `!`, daños graves. Los testigos de presión de
-  aceite y batería son rojos y el de reserva de combustible es ámbar.
-  Pueden encenderse varios a la vez. Deja el cursor sobre cualquier
-  símbolo para ver su nombre. Los lectores de pantalla también leen
-  las etiquetas.
+  A lo largo de una vuelta la temperatura del aire varía unos grados, así
+  que la media dice más que una lectura suelta. LFS solo envía la
+  temperatura del aire, de modo que el Observador no juzga si un neumático
+  está en su mejor margen. Las temperaturas se muestran solo en el panel del
+  piloto y quedan fuera del mapa.
+
+  Entre los neumáticos aparecen los testigos que indica OutGauge
+  (`ShowLights`) para el coche observado, incluso en boxes. El motor en ámbar
+  indica daños y en rojo con `!`, daños graves. Los testigos de presión de
+  aceite y batería son rojos y el de reserva de combustible es ámbar. Pueden
+  encenderse varios a la vez. Deja el cursor sobre cualquier símbolo para ver
+  su nombre. Los lectores de pantalla también leen las etiquetas.
 
   LFS decide cuándo se apagan los testigos. Si faltan datos, se
   ocultan. Una parada en boxes, el motor parado o una pérdida de señal
   no confirman una reparación. El Observador no estima los daños
   de otros coches.
+- **Estrategia** tiene las dos pantallas de combustible del overlay. La de
+  arriba indica el combustible que queda en el depósito. La de abajo, la
+  autonomía, con el [consumo medio](#106-estimar-el-combustible-hasta-la-meta)
+  al lado. En una carrera a un número fijo de vueltas, si el piloto sigue en
+  la vuelta del líder, junto a la bandera a cuadros se estima el margen en
+  meta, en vueltas y en parte del depósito. Por ejemplo, con un consumo del 2
+  % del depósito por vuelta, `−0.5` vueltas equivalen a un déficit del 1 % del
+  depósito. El margen se oculta en boxes, al terminar o si se pierde la señal,
+  y **Δ velocidad** muestra un guion.
+- **Tráfico en pista** muestra los coches que te rodean en la pista, como
+  la [capa del overlay](#107-distinguir-rivales-y-tráfico) del mismo
+  nombre. Tu fila queda en el centro, con hasta tres coches por delante
+  arriba y hasta tres por detrás abajo, cada uno con su distancia en
+  metros. Incluye a los doblados y omite los coches en boxes.
+- **Radar** muestra los 360° alrededor del piloto observado, con el morro
+  hacia arriba. Comparte con el overlay el alcance, los anillos, el zoom
+  automático y las luces: la roja de un lado se enciende cuando un coche entra
+  por ahí en el anillo rojo. El alcance figura junto al título. Funciona con
+  el vídeo y el overlay apagados. Cambiar las fichas o el seguimiento del mapa
+  no cambia el centro del radar. Si se pierde la posición del piloto, el radar
+  queda vacío.
+- **Trazada teórica** muestra la pista y
+  [la trazada bajo el coche](#la-trazada-bajo-tu-coche), con la meta, el final
+  de cada sector y la calle de boxes. Las cifras son la parte de esta vuelta y
+  de la anterior que el piloto ha ido sobre ella.
+- **Ritmo** dibuja las diez últimas vueltas enteras del piloto observado y, en
+  carrera, las de los coches que van delante y detrás en la clasificación,
+  como la [capa del overlay](#101-las-24-capas) del mismo nombre. El número de
+  vueltas figura junto al título.
 - **Seguimiento** muestra las mismas [fichas](#125-seguimiento) que
   **General** para los pilotos que has marcado como A, B, C o D. Para marcar
   a un piloto sin salir de **Ingeniero**, haz clic derecho sobre su flecha
   en el mapa.
-- **Estrategia** usa el surtidor y la bandera a cuadros del overlay.
-  Indica el combustible disponible, el
-  [consumo medio y la autonomía](#106-estimar-el-combustible-hasta-la-meta).
-  En una carrera a un número fijo de vueltas, si el piloto sigue en la
-  vuelta del líder, se estima el margen en meta. Por ejemplo, con un
-  consumo del 2 % del depósito por vuelta, `−0,5 v` equivale a un
-  déficit del 1 % del depósito. El margen y la comparación de velocidad
-  se ocultan en boxes, al terminar o si se pierde la señal.
 
 ### 12.4. Comparar sectores en directo
 
@@ -2836,10 +2906,10 @@ personales o direcciones de red.
   el modo de pantalla. Consulta la [sección de RV](#11-duplicar-el-overlay-en-rv).
 - La lectura del archivo de datos del coche que exporta LFS no se ha
   comprobado con un archivo generado por un LFS real.
-- La trazada teórica discontinua se calcula a partir de la anchura y la
-  curvatura de la pista. Compárala con las líneas continuas de tus vueltas.
-  La mejor trazada también depende del coche, las gomas, el tráfico y la
-  curva siguiente.
+- La trazada teórica discontinua toma las curvas más suaves que caben en la
+  pista con el coche entero dentro. Compárala con las líneas continuas de tus
+  vueltas. La mejor trazada también depende del coche, las gomas, el tráfico y
+  la curva siguiente.
 - Las imágenes de los circuitos proceden del mapa del propio LFS y se
   incluyen a la espera del permiso de sus desarrolladores.
 

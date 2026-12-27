@@ -1,0 +1,13 @@
+{
+  "surface": "#2e2f38",
+  "contrast": 3.6,
+  "colours": {
+    "clutch": "#6f8dff",
+    "brake": "#ff4a4f",
+    "throttle": "#3fd873"
+  },
+  "views": {
+    "pedals": ["clutch", "brake", "throttle"]
+  },
+  "glance": ["clutch", "brake", "throttle"]
+}

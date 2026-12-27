@@ -31,14 +31,21 @@ from __future__ import annotations
 import json
 
 from ..appearance import SKINS
+from ..signs import CAR_ARROW, CAR_POINTS, CAR_RADIUS
 from ..telemetry.map_markers import MAP_ARROW_HEX, MAP_PODIUM_HEX
 from ..telemetry.map_style import MAP_STYLE
 from .observer_appearance import CUSTOM_COLOURS, CUSTOM_PROPERTIES, OBSERVER_STYLE
 from .observer_broadcast import BROADCAST_JS, BROADCAST_LAUNCHER, BROADCAST_PANEL, BROADCAST_STYLE
+from .observer_cockpit import COCKPIT_CONTROLS, COCKPIT_DELTAS, COCKPIT_JS, COCKPIT_STYLE
+from .observer_dial import DIAL_JS, DIAL_STYLE
+from .observer_gauges import GAUGE_JS, GAUGE_STYLE
 from .observer_highlights import HIGHLIGHT_SCRIPT, HIGHLIGHT_STYLE, PAIR_COLOURS
+from .observer_line import LINE_JS, LINE_PANEL, LINE_STYLE
+from .observer_motion import MOTION_JS
 from .observer_peer import PEER_JS
 from .observer_pits import PITS_JS, PITS_PANEL, PITS_STYLE
 from .observer_radar import RADAR_JS, RADAR_PANEL, RADAR_STYLE
+from .observer_screens import SCREENS_JS, SCREENS_PANEL, SCREENS_STYLE
 from .observer_video import VIDEO_JS
 from .observer_wheels import WHEELS_JS, WHEELS_STYLE
 
@@ -343,13 +350,13 @@ PAGE = (
   #total { margin-left: auto; color: var(--dim); display: inline-flex; gap: 6px; align-items: center;
     font-size: 13px; font-variant-numeric: tabular-nums; }
   #total svg { width: 16px; height: 16px; color: inherit; }
-  #timing-columns, #map-photo { display: grid; place-items: center; cursor: pointer;
+  #timing-columns, #map-photo, #map-line { display: grid; place-items: center; cursor: pointer;
     flex: none; width: var(--control); height: var(--control); margin-block: -6px;
     padding: 3px; border: 1px solid var(--outline); border-radius: 7px;
     background: var(--panel); color: var(--dim); }
-  #timing-columns svg, #map-photo svg { color: inherit; }
-  #timing-columns:hover, #map-photo:hover { border-color: var(--accent); color: var(--accent); }
-  #timing-columns[aria-pressed=true], #map-photo[aria-pressed=true] {
+  #timing-columns svg, #map-photo svg, #map-line svg { color: inherit; }
+  :is(#timing-columns,#map-photo,#map-line):hover { border-color: var(--accent); color: var(--accent); }
+  :is(#timing-columns,#map-photo,#map-line)[aria-pressed=true] {
     color: var(--accent); background: var(--active); border-color: var(--accent); }
   @media (min-width: 1240px) {
     main:not(.s4)[data-view=overview] #board:not(.all-times) #timing-columns { display: none; }
@@ -487,72 +494,58 @@ PAGE = (
   @media (min-width: 1240px) {
     main.with-sectors[data-view=overview] { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
   }
-  /* The diagram stays mounted when the timing or strategy markup changes. Keep
-     live controls together, followed by timing and the optional stop details. */
+  /* The dashboard. How the lap goes against the best one is on the left, beside the car and
+     what its driver does with it, and below them is what they have around. Every instrument
+     keeps its place without a signal. */
   #me { padding: var(--pad); container-type: inline-size; }
-  #car-details { display: grid; gap: clamp(8px,1.3cqw,14px);
-    grid-template-columns: repeat(2,minmax(0,1fr));
-    grid-template-areas: "driver driver" "wheels traffic" "inputs fuel" "times times" "tracked tracked"; }
+  #car-details { display: grid; gap: clamp(7px,1.05cqw,13px);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "driver driver" "deltas deltas" "times times" "inputs inputs"
+      "wheels fuel" "traffic radar" "line pace" "tracked tracked"; }
   #driver-times, #driver-extras { display: contents; }
-  #driver-times .me-top { grid-area: driver; padding: 1px 3px 4px;
-    grid-template-columns: auto minmax(0, 1fr) auto auto auto; }
+  #driver-times .me-top { grid-area: driver; padding: 0 3px 2px; }
+  #driver-times .me-top:has(.race-gaps) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
   #wheels { grid-area: wheels; }
-  #me .strategy { grid-area: fuel; container-type: inline-size; }
+  /* What they have to say is spread over the height that the others give them. */
+  #me :is(.strategy,.performance) { container-type: inline-size; display: flex; flex-direction: column; }
+  #me .strategy { grid-area: fuel; }
   #me .performance { grid-area: times; }
+  #me .performance::after { content: ""; }
+  #me .performance { justify-content: space-between; }
   #me :is(.block,#driver-inputs) { min-width: 0; background: var(--tile);
     padding: clamp(8px,1.35cqw,15px); border-radius: calc(var(--radius) - 3px); }
-  /* As in LFS: clutch, brake and throttle upright, in the order of the pedals.
-     The columns between them give way before a long name does. */
-  #driver-inputs { grid-area: inputs; display:grid; row-gap:7px;
-    grid-template:auto 1fr / auto minmax(3px,3.2cqw) auto minmax(3px,3.2cqw) auto minmax(3px,1fr) auto; }
-  #driver-inputs h3 { grid-column:1/-1; }
-  .control-level { display:grid; grid-template-rows:auto minmax(58px,1fr) auto; justify-items:center;
-    gap:5px; font:600 clamp(11px,1.6cqw,14px)/1.2 var(--font); color:var(--dim); }
-  /* A figure with one digit more must not push the pedals beside it. */
-  .control-level b { font:650 clamp(14px,1.95cqw,18px)/1.2 var(--figures); color:var(--text); white-space:nowrap;
-    font-variant-numeric:tabular-nums; min-width:2.7em; text-align:center; }
-  .control-level i { width:clamp(16px,2.6cqw,22px); max-height:120px; border-radius:4px;
-    overflow:hidden; background:#41556b; }
-  .control-level em { display:block; height:100%; transform-origin:bottom; background:var(--meter); }
-  #input-throttle { --meter:var(--good); }
-  #input-brake { --meter:var(--bad); }
-  #input-clutch { --meter:var(--purple); }
-  #input-clutch { grid-column:1; }
-  #input-brake { grid-column:3; }
-  #input-throttle { grid-column:5; }
-  #input-steer { grid-column:7; }
-  #input-steer b { min-width:4.2em; }
-  #steer-wheel { align-self:center; width:clamp(48px,7.4cqw,68px); height:auto;
-    color:var(--me); transform-origin:center; }
-  @media (prefers-reduced-motion:no-preference) {
-    #input-steer:not(.missing) #steer-wheel { transition:transform 90ms linear; }
-  }
-  #input-steer.missing #steer-wheel { opacity:.32; color:var(--dim); }
-  .control-level.missing i { opacity:.38; }
+__COCKPIT_STYLE__
   @container (min-width: 660px) {
-    #car-details { grid-template-columns:repeat(3,minmax(0,1fr));
-      grid-template-areas:"driver driver driver" "wheels inputs traffic" "wheels fuel traffic"
-        "times times times" "tracked tracked tracked"; }
+    #car-details {
+      grid-template-columns:minmax(0,206fr) minmax(0,94fr) minmax(0,66fr) minmax(0,160fr) minmax(0,170fr);
+      grid-template-areas:"driver driver driver driver driver" "deltas deltas inputs inputs inputs"
+        "times times inputs inputs inputs" "times times wheels wheels fuel"
+        "traffic radar radar line pace" "tracked tracked tracked tracked tracked"; }
+  }
+  /* Without room in the line, both gaps take the next one. */
+  @container (max-width: 659px) {
+    #driver-times .me-top:has(.race-gaps) { grid-template-columns: auto minmax(0, 1fr) auto; }
+    .race-gaps { grid-area:2/1/3/-1; grid-template-columns:repeat(2,minmax(0,1fr)); gap:inherit; margin:0; }
+    .race-gaps li { display:flex; align-items:baseline; gap:6px; padding:5px 9px; border-radius:7px;
+      background:var(--tile); }
+    .race-gaps b { min-width:0; margin-left:auto; }
   }
   @container (max-width: 499px) {
-    #car-details { grid-template-columns:minmax(0,1fr);
-      grid-template-areas:"driver" "inputs" "wheels" "traffic" "fuel" "times" "tracked"; }
+    #car-details {
+      grid-template-areas:"driver driver" "deltas deltas" "times times" "wheels wheels"
+        "inputs inputs" "fuel fuel" "traffic traffic" "radar line" "pace pace" "tracked tracked"; }
     #driver-times .me-top { padding: 1px 0; }
     .me-top .me-pos { font-size: 24px; }
     .me-top .me-name { font-size: 16px; }
-    .me-top .gear { min-width: 32px; padding: 6px; }
-    .speed-delta { font-size: 11px; }
-    .flag-lamps { flex-direction: column; gap: 5px; }
-    .flag-lamp { width: 20px; height: 20px; }
+    .me-top .flag-lamp { width: 20px; height: 20px; }
   }
-  @container (max-width: 325px) {
-    #driver-times .me-top { grid-template-columns:auto minmax(0,1fr) auto auto; gap:5px 8px; }
-    #driver-times .me-who { grid-column:2/-1; }
-    #driver-times .speed { grid-area:2/1/3/3; display:flex; align-items:baseline; gap:6px; }
-    #driver-times .flag-lamps { grid-area:2/3; flex-direction:row; }
+  @container (max-width: 265px) {
+    #car-details { grid-template-columns:minmax(0,1fr);
+      grid-template-areas:"driver" "deltas" "times" "wheels" "inputs" "fuel" "traffic" "radar" "line"
+        "pace" "tracked"; }
   }
   #me .k { font-size: 11px; white-space: nowrap; }
-  .me-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; }
+  .me-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
   .me-pos { font: 700 33px/1 var(--figures); color: var(--me); font-variant-numeric: tabular-nums; }
   .me-pos .arrow { vertical-align: 9px; font-size: 13px; margin-left: 4px; }
   .me-who { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; }
@@ -561,10 +554,6 @@ PAGE = (
     color: var(--dim); font-variant-numeric: tabular-nums; }
   .me-context span { white-space: nowrap; }
   .me-context .reference { color: var(--me); }
-  .gear, .speed { font: 700 clamp(20px,3cqw,28px)/1.1 var(--figures); font-variant-numeric: tabular-nums; text-align: right; }
-  .speed small, .speed-delta { font: 600 12px/1.15 var(--font); color: var(--dim); }
-  .gear { padding: 8px; min-width: 40px; text-align: center; border-radius: 7px;
-    background: var(--active); color: var(--me); }
   #me h3 { margin: 0; font: 650 clamp(12px,1.36cqw,14px)/1.35 var(--font);
     text-transform: uppercase; letter-spacing: .055em; color: var(--me);
     display: flex; flex-wrap: wrap; gap: 3px 6px; align-items: baseline; justify-content: space-between; }
@@ -572,15 +561,17 @@ PAGE = (
   .live-delta strong { font: 700 17px/1 var(--figures); margin-left: 4px; }
   .block { min-width: 0; background: var(--tile); border-radius: 5px; padding: 8px 10px; }
   .times { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 6px; }
-  .fact + .fact { border-left: 1px solid var(--rule); padding-left: 10px; }
-  .fact .v { font: 650 20px/1.2 var(--clock-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .fact + .fact { border-left: 1px solid var(--rule); padding-left: clamp(5px,2.2cqw,10px); }
+  .fact .v { font: 650 clamp(13px,4.8cqw,23px)/1.2 var(--clock-font); font-variant-numeric: tabular-nums;
+    white-space: nowrap; }
   .sectors { table-layout: fixed; border-top: 1px solid var(--rule); margin-top: 6px; }
   .sectors :is(th,td) { position: static; background: none; border: 0; padding: 1px 5px;
     color: var(--dim); font-size: 13px; font-weight: 600; }
   .sectors th:first-child { width: 124px; padding-left: 0; text-align: left; }
   .sectors thead th { padding-top: 4px; }
+  .sectors td { font-size: 15px; }
   .sectors :is(td,.v) { font-family: var(--figures); }
-  .sectors .v { margin-left: 6px; font-size: 15px; font-weight: 700; color: var(--text); }
+  .sectors .v { margin-left: 6px; font-size: 16px; font-weight: 700; color: var(--text); }
   .sectors .v.pb { color: var(--good); }
   .sectors .v.fastest { color: var(--purple); }
   #me .times { margin-top: 9px; }
@@ -597,54 +588,54 @@ __WHEELS_STYLE__
   .fuel strong { display: block; font: 650 16px/1.3 var(--figures); font-variant-numeric: tabular-nums; }
   .fuel-margin { font-size: 14px; font-weight: 600; margin-top: 5px; }
   .fuel-margin.low { color: var(--yellow); }
-  .strategy .sign { width: 14px; height: 16px; vertical-align: -3px; margin-right: 5px; color: var(--text); }
-  #me .strategy .fuel { display:grid; grid-template-columns:auto auto auto; align-items:end;
-    gap:4px 8px; justify-content:space-between; margin-top:7px; }
-  #me .strategy .fuel strong { white-space:nowrap; }
-  #me .strategy .fuel-margin { margin-top:7px; }
-  @container (max-width: 290px) {
-    #me .strategy .fuel { grid-template-columns:minmax(0,1fr); gap:2px; }
-    #me .strategy .fuel > div { display:flex; flex-wrap:wrap; align-items:baseline;
-      gap:0 6px; justify-content:space-between; }
-    #me .strategy .fuel span { font-size:12px; }
-    #me .strategy .fuel strong { font-size:14px; }
-    #me .strategy .fuel-margin { font-size:13px; }
-  }
   .offline :is(.penalty,.notice), #board.offline .arrow,
-  #driver.offline :is(.arrow, .speed, .gear, .fuel-margin, .comparison, .live-delta) { visibility: hidden; }
+  #driver.offline :is(.arrow, .race-gaps, .fuel-margin, .comparison, .live-delta) {
+    visibility: hidden; }
   @container (max-width: 596px) {
     .block { padding: 7px 8px; }
-    .fact .v { font-size: 18px; }
     .fuel-margin { font-size: 13px; }
     .fuel strong { font-size: 15px; }
-    .sectors :is(th,td) { padding-inline: 2px; }
-    .sectors th:first-child { width: 110px; }
   }
-  @container (min-width: 520px) {
-    #me .sectors td { font-size: 15px; }
+  /* A low window takes from the margins what the followed drivers need, and a wide
+     one does not make the instruments higher than it has room for. */
+  @media (min-width: 1001px) and (max-height: 1120px) {
+    #driver h2 { padding-block: 8px; }
+    #me { padding-block: 9px; --dial-room: calc(32vh - 173px); }
+    #car-details { row-gap: 7px; }
+    #me :is(.block,#driver-inputs) { padding-block: 7px; }
+    #me :is(.times,.sectors,#tracked-cards) { margin-top: 5px; }
+    #me .sectors :is(td,th) { padding-block: 1px; }
+    #me .corner { padding-block: 1px; }
+    #me .air { font-size: clamp(19px,7.6cqw,21px); }
+    #me .wheel-trend { font-size: clamp(11.5px,4.7cqw,12.5px); }
+    #me #tracked-cards .v { line-height: 1.15; }
   }
-  @container (min-width: 830px) {
-    #me .sectors .v { font-size: 16px; }
-    #me .sectors th { font-size: 13px; }
-    #me .fact .v { font-size: 23px; }
+  @media (min-width: 1001px) and (max-width: 1700px) and (max-height: 1120px) {
+    #me { --dial-room: calc(32vh - 162px); }
+  }
+  /* A browser with its bars on a screen of 1080 lines. */
+  @media (min-width: 1701px) and (max-height: 930px) {
+    #car-details { row-gap: 6px; }
+    #me :is(.block,#driver-inputs) { padding-block: 5px; }
   }
   @container (max-width: 440px) {
     .me-top { gap: 7px; }
     .me-context { font-size: 12px; }
-    .fact + .fact { padding-left: 5px; }
-    .fact .v { font-size: clamp(13px, 4.35cqw, 18px); }
-    #me .k { font-size: 10px; letter-spacing: .03em; }
-    .sectors th:first-child { width: 99px; white-space: normal; }
-    .sectors .v { display: block; margin: 0; font-size: 13px; }
-    .sectors :is(th,td) { font-size: 12px; }
     .fuel { justify-content: start; gap: 6%; }
   }
-  @container (max-width: 330px) {
+  /* These two measure the block of the times, not the whole card. */
+  @container (max-width: 420px) {
+    #me .performance .k { font-size: 10px; letter-spacing: .03em; }
+    .sectors :is(th,td) { padding-inline: 2px; font-size: 13px; }
+    .sectors th:first-child { width: 28cqw; }
+    .sectors .v { margin-left: 4px; font-size: 14px; }
+    .sectors:has(th:nth-child(5)) .v { display: block; margin: 0; }
+  }
+  @container (max-width: 312px) {
     .times { grid-template-columns: 1fr 1fr; row-gap: 6px; }
     .fact:nth-child(odd) { border: 0; padding: 0; }
     .fact .v { font-size: 16px; }
-    #me .sectors th:first-child { width: 72px; white-space: normal; }
-    #me .sectors td { padding-inline: 1px; }
+    .sectors td { padding-inline: 1px; }
     .sectors .v, .sectors :is(th,td) { font-size: 11px; }
   }
   /* The canvas has an explicit size so that changing its pixel density cannot resize the page. */
@@ -654,7 +645,7 @@ __WHEELS_STYLE__
   .map-zoom .map-action { justify-content:center; width:var(--control); height:var(--control);
     padding:0; margin: -2px 0; font-size:20px; touch-action:manipulation; }
   .map-zoom svg { color:inherit; }
-  #map-photo { margin-block: -2px; margin-left: 0; }
+  #map-photo, #map-line { margin-block: -2px; margin-left: 0; }
   #map-photo[aria-busy=true] { opacity:.65; cursor:progress; }
   #map .follow-choice { margin-left:0; }
   @container map (width < 630px) {
@@ -690,6 +681,8 @@ __WHEELS_STYLE__
   .dot.pit { border-radius: 3px; background: #b6c6d6; color: #101418;
     text-align: center; font: 800 11px/13px var(--font); }
   .dot.pit::before { content: "P"; }
+  .dot.line { width: 20px; height: 2px;
+    background: repeating-linear-gradient(90deg, #fff 0 5px, transparent 5px 7.5px); }
   /* A north-south circuit can use the full height with its key beside it. */
   @container map (min-width: 342px) and (min-height: 211px) {
     .map-body.portrait { flex-direction: row; }
@@ -847,13 +840,17 @@ __WHEELS_STYLE__
       #camera-hud { grid-template-columns: repeat(4,minmax(0,1fr)); }
     }
   }
+__DIAL_STYLE__
+__GAUGE_STYLE__
 __RADAR_STYLE__
+__LINE_STYLE__
+__SCREENS_STYLE__
 __PITS_STYLE__
 __HIGHLIGHT_STYLE__
   /* The font shorthand resets numeric variants. Anchor the decimal points
      even in skins whose default digits have different widths. */
   #rows td:not(.name), .laps, .pick-data b, .pick-top small, #tracked-cards :is(.v,.card-speed),
-  #me :is(.live-delta strong,.sectors .v,.sectors td,.speed-delta) {
+  #me :is(.live-delta strong,.sectors .v,.sectors td) {
     font-variant-numeric: tabular-nums lining-nums; font-kerning: none;
   }
   /* Use weight as well as contrast for older splits. Preserve the mark
@@ -876,7 +873,7 @@ __HIGHLIGHT_STYLE__
   .lfs-ink.c4 { --edge: #d3e2ff80; }
   .lfs-ink, .identity > span:first-child, .me-name, #menu-driver, .driver-caption,
   .driver-select option, .camera-alert > div > span, #session-log b, .pick button,
-  #traffic-rows .tracked-name, .card-driver .tracked-name, #fast, .yellow-drivers {
+  :is(.race-gaps,#traffic-rows,.card-driver) .tracked-name, #fast, .yellow-drivers {
     font-family: "Segoe UI", "Segoe UI Symbol", system-ui, "Noto Sans Symbols 2", sans-serif;
     font-variant-emoji: text; }
   .identity > span:first-child, .pick button { white-space: pre; }
@@ -1034,27 +1031,13 @@ __SLOT_CARDS__
     <div id="me">
       <div id="car-details">
         <div id="driver-times"></div>
+__COCKPIT_DELTAS__
         <div id="wheels" class="wheels block"></div>
-__RADAR_PANEL__
-        <div id="driver-inputs" hidden>
-          <h3 id="h-inputs"></h3>
-          <div class="control-level" id="input-clutch"><b id="val-clutch"></b><i><em id="bar-clutch"></em></i><span id="label-clutch"></span></div>
-          <div class="control-level" id="input-brake"><b id="val-brake"></b><i><em id="bar-brake"></em></i><span id="label-brake"></span></div>
-          <div class="control-level" id="input-throttle"><b id="val-throttle"></b><i><em id="bar-throttle"></em></i><span id="label-throttle"></span></div>
-          <div class="control-level" id="input-steer"><b id="val-steer"></b>
-            <svg id="steer-wheel" viewBox="0 0 56 56" aria-hidden="true">
-              <circle cx="28" cy="28" r="23" fill="#10171e" stroke="#adbfcd" stroke-width="5"/>
-              <path fill="#94abbc" d="M5 23 23 24Q28 22 33 24L51 23V29L36 33 31 50H25L20 33 5 29Z"/>
-              <path fill="none" stroke="#40576c" stroke-width="7" stroke-linecap="round"
-                d="M7.3 18A23 23 0 0 0 7.3 38M48.7 18A23 23 0 0 1 48.7 38"/>
-              <circle cx="28" cy="29" r="7" fill="#24394d" stroke="#d4e5ef" stroke-width="1.5"/>
-              <circle cx="28" cy="29" r="2" fill="currentColor"/>
-              <path fill="currentColor" d="M24 2H32L31 11 28 15 25 11Z"/>
-            </svg>
-            <span id="label-steer"></span>
-          </div>
-        </div>
+__COCKPIT_CONTROLS__
         <div id="driver-extras"></div>
+__RADAR_PANEL__
+__LINE_PANEL__
+__SCREENS_PANEL__
         <div id="engineer-tracking" class="tracking block">
           <h3 id="h-tracking"></h3>
           <p id="tracking-hint"></p>
@@ -1107,6 +1090,13 @@ __BROADCAST_PANEL__
           <path d="m3 17 4-3 3 2 6-6 6 6"/>
         </svg>
       </button>
+      <button type="button" class="map-action" id="map-line" aria-controls="track-map"
+        aria-pressed="false" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M4 22C4 10 10 4 22 4M13 22c0-5 4-9 9-9"/>
+          <path stroke-dasharray="3 2.6" d="M6.5 22C7 14 14.5 14 22 6.5"/>
+        </svg>
+      </button>
       <label class="follow-choice">
         <span id="follow-label"></span>
         <span class="driver-select"><select id="map-follow" aria-controls="track-map" disabled></select><span class="driver-caption" aria-hidden="true"></span></span>
@@ -1150,12 +1140,11 @@ const comparisonSides = Object.keys(slotColours);
 const MAP_COLORS = {...__MAP_ARROW_HEX__, ...slotColours, ...__MAP_PODIUM_HEX__};
 const MAP_STYLE = __MAP_STYLE__;
 const PODIUM = [null,"gold","silver","bronze"];
+const CAR = __CAR__;
 let T = {}, track = null, trackName = null, last = null, lastSeen = 0, asking = false;
 let loadingTrack = null, retryTrackAt = 0;
 const LOST_MS = 4000;  // this long without an answer, and the page says there is no signal
 const POLL_MS = 100;
-const MAP_FRAME_MS = 1000 / 30;
-const MAP_BLEND_MS = 2 * POLL_MS;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const say = (key, facts = {}) => String(T[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => facts[k] ?? "");
@@ -1310,6 +1299,14 @@ function updateMarkup(node, html) {
 }
 function updateText(node, text) {
   if (node.textContent !== text) node.textContent = text;
+}
+// The browser rewrites a transform in its own words, so that reading it back does not
+// say whether it is the same.
+const transforms = new WeakMap();
+function transformed(node, transform) {
+  if (transforms.get(node) === transform) return;
+  node.style.transform = transform;
+  transforms.set(node, transform);
 }
 // Even repeating hidden=true or disabled=true can invalidate browser styles.
 function updateHidden(node, hidden) {
@@ -1674,7 +1671,9 @@ function setupInspection() {
   });
 }
 
+__DIAL_JS__
 __RADAR_JS__
+__LINE_JS__
 __PITS_JS__
 __HIGHLIGHT_SCRIPT__
 __VIDEO_JS__
@@ -1852,7 +1851,9 @@ function drawHeader(state, lost) {
   $("board").classList.toggle("offline", offline);
   $("driver").classList.toggle("offline", offline);
   $("detail").classList.toggle("offline", offline);
-  if (offline) { resetWheels(); drawInputs(); drawRadar(); drawTraffic(); }
+  if (offline) {
+    resetWheels(); restInstruments(state); drawTraffic();
+  }
   // The lamp is lit while a car is slow or stopped where it is a danger. The
   // text names it, unless the race has been won: then the chequered flag is out.
   const flag = $("flag"), yellow = state.flags.yellow, finish = !!state.flags.finish;
@@ -1891,12 +1892,10 @@ function driverReference(state, r) {
   return say("me_gap_best", {gap: bestGap(r.gap_ms) + " s"});
 }
 
-function fuelNote(margin) {
-  // Keep the sign of a very small deficit that would otherwise round to zero.
-  const amount = margin !== 0 && Math.abs(margin) < 0.1
-    ? (margin < 0 ? "−" : "+") + Math.abs(margin).toFixed(2) : signed(margin);
-  return say("me_fuel_margin", {margin: decimal(amount)});
-}
+// Keep the sign of a very small deficit that would otherwise round to zero.
+const marginFigure = margin => margin !== 0 && Math.abs(margin) < 0.1
+  ? (margin < 0 ? "−" : "+") + Math.abs(margin).toFixed(2) : signed(margin);
+const fuelNote = margin => say("me_fuel_margin", {margin: decimal(marginFigure(margin))});
 
 function sectorComparisons(state, r) {
   // Always subtract the reference from the observed driver's time. Positive
@@ -1980,89 +1979,67 @@ function fuelLaps(n, digits = 1) {
   const shown = n.toFixed(digits);
   return decimal(shown) + " " + lapUnit(Number(shown));
 }
-function fuelMetric(label, value, icon = "") {
-  return `<div><span>${esc(label)}</span><strong>${icon}${esc(value)}</strong></div>`;
+function fuelMetric(label, value) {
+  return `<div><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`;
 }
 function fuelFinish(margin, burn) {
   if (!Number.isFinite(margin)) return "";
   const cls = margin < 0 ? "bad" : margin < 0.5 ? "low" : "good";
-  const pct = burn > 0 ? " · " + percentage(decimal(signed(margin * burn, 2))) : "";
+  const pct = burn > 0 ? " · " + percentage(decimal(signed(margin * burn, 2)),"\u00a0") : "";
   return `<div class="fuel-margin ${cls}">${signIcon("chequered")}${esc(fuelNote(margin) + pct)}</div>`;
 }
-function strategy(me, live) {
-  const burn = me.fuel_burn_pct_per_lap, range = me.fuel_laps, margin = me.fuel_margin_laps;
-  return `<div class="strategy block"><h3>${esc(say("me_strategy"))}</h3>`
-    + '<div class="fuel">' + fuelMetric(say("me_fuel"), percent(me.fuel_pct, 1), signIcon("pump"))
-    + fuelMetric(say("me_burn"), percent(burn, 2)) + fuelMetric(say("me_range"), fuelLaps(range))
-    + "</div>" + (live ? fuelFinish(margin, burn) : "") + "</div>";
-}
 
-function level(id, text, amount) {
-  const value = $("val-"+id);
-  if (value.textContent === text) return;
-  value.textContent = text;
-  $("input-"+id).classList.toggle("missing",text === "—");
-  $("bar-"+id).style.transform = "scaleY("+amount+")";
+__SCREENS_JS__
+__GAUGE_JS__
+__COCKPIT_JS__
+// What moves on the engineer's page, at the moment of *picture*. With reduced motion
+// the needles and the levels go from reading to reading, and the cars still drive.
+function moveInstruments(picture, state = picture) {
+  const me = picture.live && picture.me;
+  drawRadar(me?.radar,picture);
+  drawLineDial(me ? picture : null);
+  moveDash((stillPage() ? state.live && state.me : me) || {});
 }
-function pedal(id, pct) {
-  const n = Number.isFinite(pct) && pct >= 0 && pct <= 100 ? Math.round(pct) : null;
-  level(id,n == null ? "—" : percentage(String(n), ""),(n ?? 0)/100);
+function restInstruments(state) {
+  restCockpit(state);
+  moveInstruments({live:false});
 }
-// OutSim reports the road-wheel demand, positive left. CSS rotates clockwise.
-// Use the measured angle directly without guessing a steering ratio.
-function drawInputs(me = {}) {
-  pedal("throttle",me.throttle_pct);
-  pedal("brake",me.brake_pct);
-  pedal("clutch",me.clutch_pct);
-  const valid = Number.isFinite(me.steer_deg);
-  const deg = valid ? Math.round(me.steer_deg*10)/10 : 0;
-  const label = decimal(Math.abs(deg).toFixed(1))+"°";
-  const text = !valid ? "—" : deg > 0 ? "← "+label : deg < 0 ? label+" →" : label;
-  if ($("val-steer").textContent === text) return;
-  $("val-steer").textContent = text;
-  $("input-steer").classList.toggle("missing",!valid);
-  $("steer-wheel").style.transform = "rotate("+(-deg)+"deg)";
-}
-
 function drawDriver(state) {
   const me = state.me, r = me ? state.rows[me.row] : null;
-  drawRadar(r && state.live && workspace?.dataset.view === "driver" ? me.radar : null);
   updateHidden($("driver"),!r);
   if (!r) {
     updateHidden($("driver-inputs"),true);
-    drawInputs();
+    restInstruments(state);
     updateMarkup($("driver-times"), "");
     updateMarkup($("driver-extras"), "");
     resetWheels();
     return;
   }
-  if (workspace && workspace.dataset.view !== "driver") return;
-  const speed = me.speed_kmh == null ? "—" : Math.round(me.speed_kmh);
+  if (workspace && workspace.dataset.view !== "driver") {
+    restInstruments(state);
+    return;
+  }
   updateHidden($("driver-inputs"),false);
-  drawInputs(state.live ? me : undefined);
+  drawDash(me,state.live);
+  moveInstruments(seen(state),state);
   const lap = r.lap > 0 ? lapLabel(r.lap) : "";
   const reference = driverReference(state, r);
   const context = (lap ? `<span>${esc(lap)}</span>` : "")
     + (reference ? `<span class="reference">${esc(reference)}</span>` : "");
-  const delta = me.delta_ms == null ? null : me.delta_ms / 1000;
-  const line = me.timing_sector == null ? "" : (me.timing_sector ? say("h_sector", {n:me.timing_sector}) : say("finish"));
-  const atLine = line ? " · " + esc(line) : "";
-  const speedChange = me.speed_kmh == null || me.speed_delta_kmh == null ? "" : signed(me.speed_delta_kmh);
-  const speedNote = speedChange && say("me_speed_delta",
-    {change: decimal(speedChange)});
+  // The dial above is live. This is the official difference at the last timing line.
+  const delta = me.split_delta_ms == null ? null : me.split_delta_ms / 1000;
+  const line = me.timing_sector ? say("h_sector", {n:me.timing_sector}) : say("finish");
   drawWheels(state, me, r);
   const fuel = strategy(me, state.live);
-  const readout = `<div class="speed" title="${esc(say("me_speed"))}">${esc(speed)} <small>km/h</small>`
-      + (speedNote ? `<div class="speed-delta">${esc(speedNote)}${atLine}</div>` : "") + "</div>";
   const title =
     `<div class="me-top"><div class="me-pos">P${esc(r.pos ?? "—")}${arrow(r)}</div>`
     + '<div class="me-who">' + driverHeading(r)
     + standingsSignals(state,r)
-    + (context ? '<div class="me-context">' + context + '</div>' : "") + "</div>"
-    + flagLamps(state, r) + readout + `<div class="gear" title="${esc(say("me_gear"))}">${esc(me.gear ?? "—")}</div></div>`;
+    + (context ? '<div class="me-context">' + context + '</div>' : "") + "</div>" + raceGaps(state)
+    + pilotLamps(state, r) + "</div>";
   updateMarkup($("driver-times"), title
     + `<div class="performance block"><h3>${esc(say("me_performance"))}`
-    + (delta == null ? "" : `<span class="live-delta">${esc(say("me_delta_sub"))}${atLine} `
+    + (delta == null ? "" : `<span class="live-delta">${esc(say("me_delta_sub") + " · " + line)} `
       + `<strong class="${tone(delta, true, 3)}">${esc(signed(delta, 3, "+"))} s</strong></span>`)
     + '</h3><div class="times">' + timingFact(say("me_delta"), lapClock(me.lap_ms))
     + timingFact(say("h_last"), lapTime(r.last_ms), lapClass(r))
@@ -2072,6 +2049,7 @@ function drawDriver(state) {
   const receipt = state.live ? lastStop(me.last_stop) : "";
   updateMarkup($("driver-extras"), fuel + receipt);
   drawTraffic(state);
+  drawPace(state);
 }
 
 function drawLegend(state) {
@@ -2079,7 +2057,8 @@ function drawLegend(state) {
   const race = state.session.mode === "race";
   const own = state.me && state.rows?.[state.me.row]?.plid;
   const pair = comparisonSides.filter(side => slots[side] && slots[side].id !== own).join("");
-  const kind = (state.me ? "driver" : "field") + (race ? "-race" : "-timed") + pair;
+  const kind = (state.me ? "driver" : "field") + (race ? "-race" : "-timed") + pair
+    + (mapLine ? "-line" : "");
   if (legend.dataset.kind === kind) return;
   legend.dataset.kind = kind;
   const podium = [["gold", "lg_first"], ["silver", "lg_second"], ["bronze", "lg_third"]];
@@ -2095,6 +2074,7 @@ function drawLegend(state) {
     entries.push(["pit", "h_pit"]);
   }
   if (race) entries.push(["lapped", "lg_lapped"]);
+  if (mapLine) entries.push(["line", "map_line"]);
   legend.innerHTML = entries.map(([role, key]) => {
     const colour = MAP_COLORS[role];
     const icon = colour ? `class="dot car" style="background:${colour}"` : `class="dot ${role}"`;
@@ -2122,11 +2102,37 @@ function markColour({c, side, podium}) {
   const role = side || (podium ? PODIUM[podium] : c.me ? "own" : c.arrow);
   return MAP_COLORS[role] ?? MAP_COLORS.unknown;
 }
+// How a car looks on every map and instrument: the same arrow, whose colour says
+// its place in the race and where it is against the observed driver.
+function markOf(state,c = {}) {
+  return {c, side:c.me ? null : sideOf(driverKey(c)), podium:podiumPlace(state,c),
+    // By the standings' distance to the leader.
+    lapped:state.session.mode === "race" && c.pos !== 1 && c.laps_down >= 1};
+}
+// It points up, round the point where the painter is.
+function paintCar(g, r, colour, {lapped = false, turned = true} = {}) {
+  g.lineJoin = "round";
+  g.beginPath();
+  if (turned) {
+    CAR.points.forEach(([x,y],i) => i ? g.lineTo(x*r,y*r) : g.moveTo(x*r,y*r));
+    g.closePath();
+  } else {
+    // Older snapshots and delayed cars have no reliable heading.
+    g.rect(-.58*r, -.58*r, 1.16*r, 1.16*r);
+  }
+  g.strokeStyle = "#0b1118"; g.lineWidth = lapped ? 4 : 3; g.stroke();
+  // Keep the arrow colour on the rim, with a dark centre even in traffic.
+  g.fillStyle = lapped ? "#0b1118" : colour;
+  g.fill();
+  if (lapped) {
+    g.strokeStyle = colour; g.lineWidth = 1.7; g.stroke();
+  }
+}
 
 // InSim gives the direction of the nose, anticlockwise from north.
 // Only the car rotates. Its pit marker stays upright.
 function drawCar(g, mark) {
-  const {c, x, y, r, selected, lapped} = mark;
+  const {c, x, y, r, selected} = mark;
   g.save();
   g.translate(x, y);
   if (selected) {
@@ -2135,27 +2141,9 @@ function drawCar(g, mark) {
     g.strokeStyle = "#0b1118"; g.lineWidth = 4; g.stroke();
     g.strokeStyle = "#fff"; g.lineWidth = 2; g.stroke();
   }
-  g.lineJoin = "round";
-  g.beginPath();
-  if (Number.isFinite(c.heading_rad)) {
-    g.rotate(-c.heading_rad);
-    g.moveTo(0, -r);
-    g.lineTo(.72 * r, .8 * r);
-    g.lineTo(0, .48 * r);
-    g.lineTo(-.72 * r, .8 * r);
-    g.closePath();
-  } else {
-    // Older snapshots and delayed cars have no reliable heading.
-    g.rect(-4, -4, 8, 8);
-  }
-  const colour = markColour(mark);
-  g.strokeStyle = "#0b1118"; g.lineWidth = lapped ? 4 : 3; g.stroke();
-  // Keep the arrow colour on the rim, with a dark centre even in traffic.
-  g.fillStyle = lapped ? "#0b1118" : colour;
-  g.fill();
-  if (lapped) {
-    g.strokeStyle = colour; g.lineWidth = 1.7; g.stroke();
-  }
+  const turned = Number.isFinite(c.heading_rad);
+  if (turned) g.rotate(-c.heading_rad);
+  paintCar(g, r, markColour(mark), {...mark,turned});
   g.restore();
 }
 
@@ -2305,7 +2293,7 @@ function mapCarAt(point, box) {
 
 // Keep the manual offset in metres, relative to the circuit or the moving
 // follow target. This changes neither the chosen driver nor the LFS camera.
-let mapView = null, mapZoomButtons = null, mapViewPending = false;
+let mapView = null, mapZoomButtons = null;
 function setupMapZoom() {
   const button = (name, factor, label) => {
     const node = $("map-zoom-" + name);
@@ -2348,13 +2336,9 @@ function changeMapView(factor, point, from = point) {
     }
     v.zoom = zoom;
   }
-  // Share the animation clock with interpolated positions. An idle map
-  // needs just one frame, even when a trackpad emits dozens of events.
-  if (!mapSample) drawMap(currentState());
-  else {
-    mapViewPending = true;
-    if (mapFrame === null) mapFrame = requestAnimationFrame(animateMap);
-  }
+  // An idle map needs just one frame, even when a trackpad emits dozens of events.
+  mapViewPending = true;
+  syncBeat();
 }
 
 function updateMapCursor(canvas, box) {
@@ -2497,108 +2481,38 @@ function syncFollow(state) {
   }
 }
 
-// Only the map runs between snapshots. Its temporary rows must never
-// change the timing data, the inspected driver or the next real sample.
-let mapSample = null, mapFrame = null, nextMapAt = 0;
-
-function mapTransition(previous, state, duration = POLL_MS, pending = null) {
-  if (!previous || previous.session.track !== state.session.track ||
-      previous.session.epoch !== state.session.epoch ||
-      previous.session.mode !== state.session.mode ||
-      state.session.paused || previous.session.paused ||
-      (Number.isFinite(state.session.replay_ms) && Number.isFinite(previous.session.replay_ms)
-       && state.session.replay_ms < previous.session.replay_ms)) return null;
-  const known = new Map(previous.rows.map(r => [driverKey(r), r]));
-  const targets = new Map(pending?.moves.map(m => [driverKey(m.car),m]));
-  const moves = [];
-  const rows = state.rows.map(r => {
-    const id = driverKey(r), p = id && known.get(id);
-    // A garage jump, replacement car or lost position is a cut.
-    // Even at 360 km/h, one normal update covers only ten metres.
-    const entry = entryKey(r);
-    if (!p || entry !== entryKey(p) || (!entry && esc(p.name) !== esc(r.name))
-        || p.pit !== r.pit || p.stops !== r.stops || r.lap < p.lap ||
-        ![p.x,p.y,p.heading_rad,r.x,r.y,r.heading_rad].every(Number.isFinite)) return r;
-    const dx = r.x - p.x, dy = r.y - p.y, turn = r.heading_rad - p.heading_rad;
-    const prior = targets.get(id), from = prior?.target || p;
-    if ((!dx && !dy && !turn) || Math.hypot(r.x-from.x,r.y-from.y) > 30) return r;
-    // Let a repeated position finish the existing motion on schedule.
-    // Never extend a stopped car's movement by another polling interval.
-    const repeated = prior && from.x===r.x && from.y===r.y && from.heading_rad===r.heading_rad;
-    const span = repeated ? prior.remaining : duration;
-    if (!(span > 0)) return r;
-    const car = {...r};
-    moves.push({car, p, dx, dy, angle:Math.atan2(Math.sin(turn), Math.cos(turn)),
-      target:r,span,remaining:span});
-    return car;
-  });
-  return moves.length ? {view:{...state,rows}, moves} : null;
-}
-
-function mapAt(now) {
-  const {state, time, motion} = mapSample;
-  if (!motion) return state;
-  const elapsed = Math.max(0,now - time);
-  let running = false;
-  for (const move of motion.moves) {
-    const {car, p, dx, dy, angle, span} = move;
-    move.remaining = Math.max(0,span-elapsed);
-    if (!move.remaining) {
-      Object.assign(car,move.target);
-      continue;
-    }
-    running = true;
-    const phase = elapsed/span;
-    car.x = p.x + phase * dx;
-    car.y = p.y + phase * dy;
-    car.heading_rad = p.heading_rad + phase * angle;
-  }
-  if (running) return motion.view;
-  mapSample.motion = null;
-  return state;
-}
-
-function stopMapMotion() {
-  if (mapFrame !== null) cancelAnimationFrame(mapFrame);
-  mapFrame = mapSample = null;
-  mapViewPending = false;
-}
-
-function animateMap(now) {
-  mapFrame = null;
-  // Carry fractional frame time across display refreshes. Skip missed
-  // frames instead of trying to catch up when a tab becomes visible.
-  if (now + 0.5 >= nextMapAt) {
-    drawMap(mapAt(now));
-    if (now - nextMapAt >= MAP_FRAME_MS) nextMapAt = now;
-    nextMapAt += MAP_FRAME_MS;
-  }
-  if (mapSample.motion || mapViewPending) mapFrame = requestAnimationFrame(animateMap);
-}
-
+__MOTION_JS__
 function refreshMap(state) {
   syncFollow(state);
-  if (mapHidden()) { stopMapMotion(); return; }
-  const now = performance.now();
-  if (mapSample?.state === state) {
-    drawMap(mapAt(now));  // selection, resize or arriving track outline
-    return;
-  }
-  // Bridge one late or duplicated snapshot, using only confirmed positions.
-  // Longer gaps start from the new reading, as do jumps and session changes.
-  // In slow motion each recorded sample lasts longer.
-  const pace = broadcast?.pace?.() || 1;
-  const previous = state.live && mapSample && now - mapSample.time < 3 * POLL_MS / pace
-    ? mapAt(now) : null;
-  const motion = mapTransition(previous, state, MAP_BLEND_MS / pace, mapSample?.motion);
-  if (!motion) {
-    stopMapMotion();
-    drawMap(state);
-    nextMapAt = now + MAP_FRAME_MS;
-  } else if (mapFrame === null) {
-    mapFrame = requestAnimationFrame(animateMap);
-  }
-  if (state.live) mapSample = {state, time:now, motion};
+  syncMapLine?.(state);
+  if (!mapHidden()) drawMap(seen(state));
+}
+
+// What this browser remembers of the page. Nothing, in a private window.
+const recall = name => {
+  try { return JSON.parse(localStorage.getItem(name)); } catch { return null; }
+};
+function remember(name, value) {
+  try { localStorage.setItem(name,JSON.stringify(value)); } catch { /* private window */ }
+}
+
+// The theoretical line of the circuit, a choice of each engineer.
+let mapLine = false, syncMapLine = null;
+function setupMapLine() {
+  const button = $("map-line"), name = "observer-map-line";
+  let wanted = recall(name) === true;
+  button.title = say("map_line_hint");
+  button.setAttribute("aria-label",say("map_line"));
+  button.onclick = () => {
+    remember(name,wanted = !wanted);
+    if (last && !remoteEnded) refreshMap(currentState());
+  };
+  return state => {
+    const known = !!(state.me && track?.line);
+    mapLine = known && wanted;
+    updateHidden(button,!known);
+    button.setAttribute("aria-pressed",String(mapLine));
+  };
 }
 
 // Keep one decoded Studio picture, reusing it for other layouts in this
@@ -2712,7 +2626,12 @@ function roadProfile(outline) {
     pits.moveTo(...lane[0]);
     for (let i=1; i<lane.length; ++i) pits.lineTo(...lane[i]);
   }
-  const profile = {road,sections,start,pits};
+  let line = null;
+  if (outline.line) {
+    line = new Path2D();
+    outline.line.forEach(([x,y],i) => i ? line.lineTo(x,y) : line.moveTo(x,y));
+  }
+  const profile = {road,sections,start,pits,line};
   roadProfiles.set(outline,profile);
   return profile;
 }
@@ -2735,6 +2654,14 @@ function paintRoad(g,profile,X,Y,k) {
   g.strokeStyle = MAP_STYLE.edge;
   g.lineWidth = 1/k;
   g.stroke(profile.road);
+  if (mapLine && profile.line) {
+    // White dashes, as on the Analysis map. Nothing else here is dashed.
+    g.strokeStyle = MAP_STYLE.line;
+    g.lineWidth = MAP_STYLE.lineWidth/k;
+    g.setLineDash([4*g.lineWidth,2*g.lineWidth]);
+    g.lineCap = "butt";
+    g.stroke(profile.line);
+  }
   g.restore();
 }
 
@@ -2778,6 +2705,7 @@ function fixedMapBase(canvas,profile,X,Y,k,box,ratio,cx,cy) {
     return null;
   }
   if (mapBase && mapBase.track === track && mapBase.image === circuitImage &&
+      mapBase.line === mapLine &&
       mapBase.ratio === ratio && mapBase.w === box.width && mapBase.h === box.height &&
       k === mapBase.k && cx === mapBase.cx && cy === mapBase.cy) return mapBase.surface;
 
@@ -2794,7 +2722,8 @@ function fixedMapBase(canvas,profile,X,Y,k,box,ratio,cx,cy) {
   g.setTransform(ratio,0,0,ratio,0,0);
   g.clearRect(0,0,width/ratio,height/ratio);
   const direction = paintMapBase(g,profile,X,Y,k,box);
-  mapBase = {surface,track,direction,image:circuitImage,ratio,w:box.width,h:box.height,k,cx,cy};
+  mapBase = {surface,track,direction,image:circuitImage,line:mapLine,ratio,
+    w:box.width,h:box.height,k,cx,cy};
   return surface;
 }
 
@@ -2884,12 +2813,8 @@ function drawMap(state) {
   const priority = ({c, selected, side, podium}) => c === centre ? 8 : selected ? 7 :
     c.me ? 6 : side ? 5 : podium ? 5 - podium : c.pit ? 1 : 0;
   const radius = Math.max(6, Math.min(8, Math.max(w, h) * fit / 42));
-  // Use the standings' distance to the leader, independent of the map camera.
-  const race = state.session.mode === "race";
-  const all = cars.map(c => ({c, x:X(c.x), y:Y(c.y), r:radius,
-    side:c.me ? null : sideOf(driverKey(c)),
-    lapped:race && c.pos !== 1 && c.laps_down >= 1,
-    podium:podiumPlace(state,c), selected:driverKey(c) === inspected?.id}));
+  const all = cars.map(c => ({...markOf(state,c), x:X(c.x), y:Y(c.y), r:radius,
+    selected:driverKey(c) === inspected?.id}));
   const shown = ({x,y}) => (!centre && v.zoom === 1) || (x >= 0 && x <= box.width && y >= 0 && y <= box.height);
   const marks = all.filter(shown).sort((a, d) => priority(d) - priority(a));
   const away = all.find(mark => mark.selected && !shown(mark));
@@ -3046,12 +2971,6 @@ function directorPanel() {
   $("camera-tab").textContent = $("camera-title").textContent = say("cam_title");
   $("camera-locked").textContent = globalThis.LFS_REMOTE ? say("cam_locked_guest")
     : onThisPC() ? say("cam_locked_here") : say("cam_locked_lan");
-  const recall = name => {
-    try { return JSON.parse(localStorage.getItem(name)); } catch { return null; /* private mode */ }
-  };
-  function remember(name, value) {
-    try { localStorage.setItem(name,JSON.stringify(value)); } catch { /* private mode */ }
-  }
   // It moves by its heading and comes back where it was left. Only the
   // floating panel reads this place, never the one docked in the Monitor.
   let place = null;
@@ -3340,7 +3259,7 @@ function pauseRemote(waiting) {
   const message = waiting ? say("remote_waiting") : say("remote_retry");
   if (remoteHold === message) return;
   remoteHold = message;
-  stopMapMotion();
+  stopMotion();
   closeDriverMenu();
   resetTrack();
   if (waiting) {
@@ -3356,9 +3275,8 @@ function pauseRemote(waiting) {
   $("state").hidden = $("flag").hidden = $("progress").hidden = true;
   $("track").textContent = $("mode").textContent = $("laps").textContent = "";
   resetWheels(); wheelViews = null;
-  drawRadar();
   $("wheels").innerHTML = "";
-  drawInputs();
+  restInstruments(last);
   for (const id of ["driver-times","driver-extras","fast","session-log"])
     updateMarkup($(id),"");
   broadcast?.sample(last);
@@ -3379,7 +3297,7 @@ function endRemote() {
   syncCamera?.(null);
   disablePits();
   clearTimeout(pollTimer);
-  stopMapMotion();
+  stopMotion();
   closeDriverMenu();
   broadcast?.stop();
   broadcast = last = inspected = followed = null;
@@ -3538,7 +3456,7 @@ async function tick() {
     broadcast?.lost?.();
     syncCamera?.(null);
     disablePits();
-    stopMapMotion();
+    stopMotion();
     if (last) {
       closeDriverMenu();
       const picture = currentState(true);
@@ -3558,11 +3476,13 @@ function draw() {
   if (remoteHold) return;
   const lost = Date.now() - lastSeen > LOST_MS;
   const state = currentState(lost);
+  takeReading(state);
   drawHeader(state, lost);
   const observed = !!(state.me && state.rows[state.me.row]);
   syncTabs(observed);
   if (!observed && workspace?.dataset.view === "driver") showView("overview");
   drawBoard(state); drawDriver(state); refreshMap(state);
+  syncBeat();
 }
 // Keep the same rows, selection and scroll position when revealing hidden sectors.
 function setupTimingColumns() {
@@ -3636,18 +3556,26 @@ async function start() {
   $("h-me").textContent = say("h_me"); $("waiting-text").textContent = say("waiting");
   $("open-next-stop-label").textContent = say("f12_title");
   $("h-inputs").textContent = say("me_inputs");
+  $("name-delta-time").textContent = say("me_delta_time");
+  $("name-delta-speed").textContent = say("me_delta_speed");
+  $("driver-deltas").title = say("me_best_hint");
+  $("name-speed").textContent = say("me_speed");
+  $("name-revs").textContent = say("me_revs");
+  $("gear").title = say("me_gear");
   $("h-radar").textContent = say("me_radar");
+  $("h-line").textContent = say("map_line");
   $("h-traffic").textContent = say("traffic");
-  $("label-throttle").textContent = say("me_throttle");
-  $("label-brake").textContent = say("me_brake");
-  $("label-clutch").textContent = say("me_clutch");
-  $("label-steer").textContent = say("me_steer");
+  $("h-pace").textContent = say("pace");
+  for (const name of ["clutch","brake","throttle","steer"]) {
+    $("label-" + name).textContent = $("input-" + name).title = say("me_" + name);
+  }
   $("input-steer").title = say("me_steer_hint");
   $("map-message").textContent = say("map_pending");
   setupInspection();
   setupFollow();
   setupMapZoom();
   syncCircuitImage = setupCircuitImage();
+  syncMapLine = setupMapLine();
   setupHighlights();
   setupWorkspace();
   setupRemoteLeave();
@@ -3663,6 +3591,7 @@ start();
 </html>
 """.replace("__MAP_ARROW_HEX__", json.dumps(MAP_ARROW_HEX))
     .replace("__MAP_PODIUM_HEX__", json.dumps(MAP_PODIUM_HEX))
+    .replace("__CAR__", json.dumps({"points": CAR_POINTS, "path": CAR_ARROW, "radius": CAR_RADIUS}))
     .replace("__SLOT_CARDS__", _CARDS)
     .replace("__SLOT_ACTIONS__", _ACTIONS)
     .replace("__MAP_STYLE__", json.dumps(MAP_STYLE))
@@ -3677,11 +3606,26 @@ start();
     )
     .replace("__MAP_BG__", str(MAP_STYLE["background"]))
     .replace("__PAIR_COLOURS__", json.dumps(PAIR_COLOURS))
+    .replace("__COCKPIT_STYLE__", COCKPIT_STYLE)
+    .replace("__COCKPIT_DELTAS__", COCKPIT_DELTAS)
+    .replace("__COCKPIT_CONTROLS__", COCKPIT_CONTROLS)
+    .replace("__COCKPIT_JS__", COCKPIT_JS)
     .replace("__WHEELS_STYLE__", WHEELS_STYLE)
     .replace("__WHEELS_JS__", WHEELS_JS)
+    .replace("__DIAL_STYLE__", DIAL_STYLE)
+    .replace("__DIAL_JS__", DIAL_JS)
+    .replace("__GAUGE_STYLE__", GAUGE_STYLE)
+    .replace("__GAUGE_JS__", GAUGE_JS)
     .replace("__RADAR_STYLE__", RADAR_STYLE)
     .replace("__RADAR_PANEL__", RADAR_PANEL)
     .replace("__RADAR_JS__", RADAR_JS)
+    .replace("__LINE_STYLE__", LINE_STYLE)
+    .replace("__LINE_PANEL__", LINE_PANEL)
+    .replace("__LINE_JS__", LINE_JS)
+    .replace("__SCREENS_STYLE__", SCREENS_STYLE)
+    .replace("__SCREENS_PANEL__", SCREENS_PANEL)
+    .replace("__SCREENS_JS__", SCREENS_JS)
+    .replace("__MOTION_JS__", MOTION_JS)
     .replace("__PITS_STYLE__", PITS_STYLE)
     .replace("__PITS_PANEL__", PITS_PANEL)
     .replace("__PITS_JS__", PITS_JS)

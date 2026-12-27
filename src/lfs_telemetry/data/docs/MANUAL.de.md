@@ -1007,44 +1007,52 @@ Wähle unter **Overlay**, welche Fenster über LFS erscheinen. Du kannst
 die Bedienelemente vor der Fahrt ausprobieren.
 
 Als Zuschauer aktivierst du **Regie**, um die
-[LFS-Kamera zu steuern](#109-regie). Dieses eigene Desktopfenster
-funktioniert ohne Aufnahme. Die folgenden Schritte betreffen die 19 Ebenen
-für die Fahrt.
+[LFS-Kamera zu steuern](#109-regie). Dieses eigene Desktopfenster funktioniert
+ohne Aufnahme. Die folgenden Schritte betreffen die 24 Ebenen für die Fahrt.
 
 1. Wähle unter **Ebenen** einen Namen, um die Beschreibung zu lesen und
    Einstellungen in der **Vorschau mit Beispieldaten** auszuprobieren.
    Die Namensauswahl lässt das Live-Fenster unverändert.
-2. Setze das Häkchen, um eine Ebene anzuzeigen. **Alle auswählen**
-   aktiviert alle 19 Ebenen für die Fahrt. **Alle abwählen** blendet die
-   Fenster aus. Mit **Auswahl wiederherstellen** bekommst du deine bisherige
-   Auswahl auch nach einem Neustart von Studio zurück.
+2. Setze das Häkchen, um eine Ebene anzuzeigen. **Alle auswählen** aktiviert
+   alle 24 Ebenen für die Fahrt. **Alle abwählen** blendet die Fenster aus.
+   Mit **Auswahl wiederherstellen** bekommst du deine bisherige Auswahl auch
+   nach einem Neustart von Studio zurück.
 3. Drücke oben **● AUFNEHMEN** für Live-Daten. Um ohne gespeicherte Runden
    zu fahren, aktiviere zuvor **Nur Overlay (keine CSV-Aufnahme)**
    unter **Aufnahmeeinstellungen…**.
 
-Probiere im Training zunächst **Deltabalken** und **Grip** aus. Im Rennen
-kannst du **Radar**, **Flaggen** und **Reichweite in Runden** ergänzen.
-Studio merkt sich aktivierte Ebenen, Position, Größe und Deckkraft.
+Probiere im Training zunächst **Deltalichter** und **Grip** aus. Im Rennen
+kannst du **Radar**, **Flaggen** und **Reichweite in Runden** ergänzen. Studio
+merkt sich aktivierte Ebenen, Position, Größe und Deckkraft.
 
-### 10.1. Die 19 Ebenen
+### 10.1. Die 24 Ebenen
 
 **Zeitnahme**
 
 | Ebene | Anzeige |
 | --- | --- |
-| **Deltabalken** | Vergleicht deine Zeit an dieser Streckenstelle mit deiner besten Runde der Aufnahme. Grün links bedeutet Vorsprung (`−0.024 s`, 24 Millisekunden). Rot rechts bedeutet Rückstand (`+0.054 s`, 54 Millisekunden). |
-| **Tempodelta** | Vergleicht deine Geschwindigkeit an derselben Stelle. Hier bedeutet ein Gewinn höheres Tempo, grün nach rechts. Bei niedrigerem Tempo wächst der Balken rot nach links. Die Skala reicht bis ±20 km/h. |
+| **Deltalichter** | Vergleicht deine Zeit an dieser Streckenstelle mit deiner besten Runde der Aufnahme. Von der Mitte aus leuchten grüne Lichter nach links, wenn du Vorsprung hast (`−0.024 s`, 24 Millisekunden), und rote nach rechts, wenn du zurückliegst (`+0.054 s`, 54 Millisekunden). |
+| **Deltaanzeige** | Derselbe Wert auf einem halben Rundinstrument mit Zeiger. Der Zeiger steht senkrecht, wenn es keinen Unterschied gibt. Bei Zeitgewinn neigt er sich nach links ins Grüne, bei Zeitverlust nach rechts ins Rote. |
+| **Tempodelta-Lichter** | Vergleicht deine Geschwindigkeit an derselben Stelle. Hier bedeutet ein Gewinn höheres Tempo, grün nach rechts. Bei niedrigerem Tempo leuchten rote Lichter nach links. Die Skala reicht bis ±20 km/h. |
+| **Tempodelta-Anzeige** | Derselbe Tempovergleich auf einem halben Rundinstrument mit Zeiger. |
 | **Sitzungsinfo** | Sitzungsart, Position, Runde des Fahrers, aktuelle, letzte und beste Rundenzeit, Delta, Abstände und Klassement. Bei fester Rundenzahl bedeutet `9/20`, dass der Fahrer in der neunten von zwanzig Runden ist. In der Kompaktansicht ist die einzige Warnung deine [aktive Strafe](#122-die-sitzung-verfolgen) in Orange zwischen den beiden Abständen. Das erweiterte Klassement zeigt aktive Strafen jedes Fahrers und markiert Ausfälle mit einem grauen Kreuz. |
 | **Abstand nach vorn**, **Abstand nach hinten** | Position des Gegners, Entfernung und Zeitabstand in Sekunden. Maßgeblich ist zunächst das Klassement. Fehlt ein Nachbar darin, kann die räumliche Nähe entscheiden. |
+| **Rundentempo** | Deine letzten zehn ganzen Runden als Linie. Eine Runde liegt umso höher, je schneller sie war, und ein weißer Punkt markiert die beste. Im Rennen haben das Fahrzeug einen Platz vor dir und das einen Platz hinter dir eigene Linien in den Farben der Karte. **Trend** zeigt, um wie viel sich deine Zeit mit jeder Runde ändert: grün und negativ, solange du schneller wirst. |
 
-Die Deltabalken brauchen eine vollständige Runde zwischen zwei
-Zieldurchfahrten in der Aufnahme. Ein stehender Start zählt für diese
-Referenz nicht. Ein Strich bedeutet, dass noch kein Vergleich möglich
-ist. `+0.000` steht für Gleichstand auf die Millisekunde. Die für die
-Dateianalyse angeheftete Runde wählst du unabhängig davon. Eine
-Pfeilspitze am Balkenende markiert Werte außerhalb der Skala. Du kannst
-am Kurvenausgang schneller sein und auf der Runde noch zurückliegen,
-wenn du beim Anbremsen mehr Zeit verloren hast.
+Die vier Delta-Ebenen brauchen eine vollständige Runde zwischen zwei
+Zieldurchfahrten in der Aufnahme. Ein stehender Start zählt für diese Referenz
+nicht. Ein Strich bedeutet, dass noch kein Vergleich möglich ist. `+0.000`
+steht für Gleichstand auf die Millisekunde. Die für die Dateianalyse
+angeheftete Runde wählst du unabhängig davon. Außerhalb der Skala leuchten
+alle Lichter dieser Seite, der Zeiger bleibt am Ende stehen und die Zahl läuft
+weiter. Du kannst am Kurvenausgang schneller sein und auf der Runde noch
+zurückliegen, wenn du beim Anbremsen mehr Zeit verloren hast.
+
+**Rundentempo** zeichnet nur ganze Runden. Ein **P** am unteren Rand markiert
+einen Boxenbesuch, nach dem eine neue Linie beginnt. Der Trend nutzt die
+letzten fünf Runden seit deinem letzten Stopp, ohne jene, die mehr als 3 %
+langsamer sind als die beste davon, und braucht mindestens vier. In Training
+und Qualifying zeigt die Ebene nur deine eigenen Runden.
 
 Suche deine hellblaue Zeile im Klassement. Im Rennen vergleichst du
 laufende Runde, letzte Rundenzeit, Abstand zum Führenden, Abstand zum
@@ -1069,10 +1077,11 @@ die Entfernung.
 | **Drehzahlmesser** | Rundinstrument mit Zeiger, beziffert in Tausend U/min, darunter der genaue Wert. Gelb und Rot beginnen bei 84 % und 95 % der eingestellten Drehzahlgrenze, dort, wo die blauen und die orangefarbenen **Schaltlichter** angehen. |
 | **Geschwindigkeit** | Geschwindigkeit in km/h. Für ein stehendes Fahrzeug kann `0` ein gültiger Messwert sein. |
 | **Tachometer** | Rundinstrument mit Zeiger in km/h, darunter der genaue Wert. Jenseits des Skalenendes bleibt der Zeiger dort stehen und die Zahl steigt weiter. |
+| **Pedale und Lenkung** | Kupplung, Bremse und Gas stehen in der Reihenfolge der Pedale und füllen sich, je weiter du sie durchtrittst. Das Lenkrad dreht sich viermal so weit wie die Vorderräder, damit du kleine Korrekturen siehst. Die Zahl ist der tatsächliche Winkel der Räder, mit einem Pfeil zu der Seite, zu der sie einschlagen. Die Lenkung erfordert erweitertes OutSim (`OutSim Opts 1ff`). Ohne es erscheint ein Strich und das Lenkrad verblasst. |
 | **Kraftstoff %** | Tankstand neben einer Zapfsäule, darunter ein Streifen mit Viertelmarkierungen. Gelb unter 15 % und rot unter 5 %. |
 | **Reichweite in Runden** | Neben der Zapfsäule die Reichweite beim jüngsten Verbrauch. Bei verfügbarer Zielprognose steht darunter neben einer Zielflagge die Reserve im Ziel. Ihre Farbe ist die Warnung. In der Boxengasse verschwindet die Reserve. |
 | **Grip** | Die vier Reifen von oben, jeder an seinem Platz am Auto. Ein Reifen leert sich, wenn er Grip verliert, und leuchtet ganz mit einem Symbol auf, wenn er blockiert, durchdreht oder rutscht. Abschnitt 10.5 erklärt Farben und Symbole. |
-| **G-Messer** | Der Punkt kombiniert Längs- und Querbeschleunigung. Jeder Ring markiert ein halbes g. Unter 0,5 g ist der Punkt grün, ab 0,5 g gelb und ab 1 g orange. Am Rand zeigt die Zahl weiterhin den Gesamtwert. |
+| **G-Messer** | Der Punkt geht dorthin, wohin die Reifen das Fahrzeug drücken: nach oben beim Beschleunigen, nach unten beim Bremsen und zu der Seite, zu der du lenkst. Die Ringe liegen ein halbes g auseinander, bei einer Skala über 3 g ein ganzes. Unter 0,5 g ist der Punkt grün, ab 0,5 g gelb und ab 1 g orange. Am Rand zeigt die Zahl weiterhin den Gesamtwert. |
 
 **Rennen**
 
@@ -1080,9 +1089,10 @@ die Entfernung.
 | --- | --- |
 | **Flaggen** | Zwei Kontrollleuchten, die an ihrem Platz bleiben, solange das Häkchen gesetzt ist. Links leuchtet Blau bei blauer Flagge für den beobachteten Fahrer. Rechts leuchtet Gelb, wenn LFS ein langsames oder stehendes Fahrzeug meldet. Beide können gleichzeitig leuchten. |
 | **Boxenlimiter** | Bleibt sichtbar, solange das Häkchen gesetzt ist. Eine orangefarbene Kontrollleuchte leuchtet bei aktivem Limiter und blinkt, bis du auf das Limit abgebremst hast. Auf der Strecke siehst du bei ausgeschaltetem Limiter nur **BOXENLIMITER AUS** und das eingestellte Tempolimit der Boxengasse. In der Boxengasse oder bei aktivem Limiter zeigt das Fenster auch dein Tempo und die Differenz zum Limit an und warnt bei zu hohem Tempo. |
-| **Radar** | 360°-Ansicht naher Fahrzeuge. Dein hellblaues Fahrzeug zeigt nach oben. Front und Fenster zeigen die Ausrichtung der Gegner. |
-| **Verkehr** | Deine hellblaue Zeile bleibt in der Mitte. Darüber erscheinen bis zu drei Fahrzeuge vor dir, darunter bis zu drei hinter dir. Die nächsten stehen direkt über und unter deiner Zeile. Links stehen Meter entlang der Strecke, im Rennen rechts die Position. |
+| **Radar** | 360°-Ansicht naher Fahrzeuge auf einem Rundinstrument. Dein grüner Pfeil bleibt in der Mitte und zeigt nach oben. Die anderen Fahrzeuge sind Pfeile in den Farben der [Karte](#108-live-karte-und-farben), gedreht wie das jeweilige Fahrzeug. Das Licht einer Seite leuchtet, sobald dort ein Fahrzeug in den roten Ring kommt. |
+| **Verkehr** | Dein grüner Pfeil bleibt in der Mitte eines Streckenstücks. Darüber erscheinen bis zu drei Fahrzeuge vor dir, darunter bis zu drei hinter dir, in den Farben der Karte. Die nächsten stehen direkt über und unter dir. Links stehen Meter entlang der Strecke, im Rennen rechts die Position. |
 | **Streckenkarte** | Verfolge auf einer erkannten Strecke das gesamte Feld anhand der InSim-Positionen. Jeder Pfeil zeigt in die Richtung der Fahrzeugfront. Bei einer richtungslosen Markierung fehlt die Ausrichtung. |
+| **Theoretische Linie** | Die Strecke dreht sich unter deinem Fahrzeug, mit der theoretischen Linie darauf. Verläuft die Linie nicht unter dem Fahrzeug, leuchtet ein Licht auf der Seite, auf der sie liegt. Die Zahlen zeigen, welchen Teil dieser und der letzten Runde du auf ihr gefahren bist. Siehe [Die Linie unter deinem Fahrzeug](#die-linie-unter-deinem-fahrzeug). |
 
 Wenn die Differenz angezeigt wird, ist die Zahl bei mindestens
 1 km/h unter dem Limit grün und bei mehr als 1 km/h darüber rot.
@@ -1092,11 +1102,11 @@ und alle Fenster werden abgedunkelt, auch in VR.
 
 ### 10.2. Fenster platzieren
 
-- Klassement und Abstände erscheinen links, Fahrzeugdaten und Deltas unten,
-  Warnungen rechts. Die Karte öffnet sich auf breiten Bildschirmen rechts,
-  auf schmaleren links. Bei der ersten Aktivierung versucht sie die
-  Gegenseite, falls eine andere Ebene ihren Platz belegt. Studio behält
-  bereits gespeicherte Positionen und Größen.
+- Klassement, Abstände und Rundentempo erscheinen links, die Instrumente des
+  Fahrzeugs unten, Warnungen, Verkehr und Radar rechts. Die Karte öffnet sich
+  auf breiten Bildschirmen rechts, auf schmaleren links. Bei der ersten
+  Aktivierung versucht sie die Gegenseite, falls eine andere Ebene ihren Platz
+  belegt. Studio behält bereits gespeicherte Positionen und Größen.
 - Ziehe ein Fenster zum Verschieben oder seine untere rechte Ecke zum
   Ändern der Größe. Die Inhalte passen sich an.
 - Du kannst jede Ebene schon vor der Aufnahme platzieren, auch **Flaggen**.
@@ -1110,9 +1120,9 @@ Bleiben Daten für etwa 1,5 s aus, dunkeln die Fenster ab und zeigen
 **KEINE DATEN**. Prüfe, ob die Aufnahme läuft und LFS Telemetrie sendet.
 
 Die Fenster verwenden Buchstaben, die für diese Anwendung im Stil der
-LFS-Anzeigen während der Fahrt gezeichnet wurden. Deine drei Rundenzeiten
-in **Sitzungsinfo**, die Sekunden der Abstandsebenen, die Reichweite in
-Runden und die Werte der beiden Rundinstrumente erscheinen in den Ziffern
+LFS-Anzeigen während der Fahrt gezeichnet wurden. Deine drei Rundenzeiten in
+**Sitzungsinfo**, die Sekunden der Abstandsebenen, die Reichweite in Runden
+und die Werte von Tachometer und Drehzahlmesser erscheinen in den Ziffern
 einer Stoppuhr. Zeichen, die in diesen Schriften fehlen, etwa chinesische,
 erscheinen in einer Systemschrift.
 
@@ -1126,7 +1136,7 @@ die ursprüngliche Größe wieder her.
 
 | Ebene | Einstellung | Vorgabe und Einstellbereich |
 | --- | --- | --- |
-| **Deltabalken** | **Skalenendwert (±)** | 2000 ms je Seite. Einstellbar von 200 bis 10 000 ms. |
+| **Deltalichter**, **Deltaanzeige** | **Skalenendwert (±)** | 2000 ms je Seite. Einstellbar von 200 bis 10 000 ms. Gilt für beide Ebenen. |
 | **Schaltlichter**, **Drehzahlmesser** | **Drehzahlgrenze** | 8000 U/min. Einstellbar von 2000 bis 20 000 U/min. Gilt für beide Ebenen. Bestimmt, wo die Lichter angehen und blinken, wo die Skala des Rundinstruments endet und wo Gelb und Rot beginnen. |
 | **Tachometer** | **Skalenendwert** | 300 km/h. Einstellbar von 100 bis 500 km/h. Der letzte Wert auf dem Rundinstrument. |
 | **G-Messer** | **Skalenendwert** | 2 g am Rand. Einstellbar von 0,5 bis 4 g. |
@@ -1134,6 +1144,10 @@ die ursprüngliche Größe wieder her.
 | **Radar** | **Skalierung** | 30 m. Einstellbar von 5 bis 200 m. |
 | **Radar** | **Rot**, **Gelb**, **Weiß** | Ringe bei 2, 5 und 12 m. Einstellbereiche von 0,5 bis 50 m, 1 bis 80 m und 2 bis 200 m. Halte die Abstände aufsteigend. |
 | **Sitzungsinfo** | **Kompaktansicht** | Blendet das Klassement aus und behält Fahrerdaten und Namen des Führenden. Ein Doppelklick auf das entsperrte Fenster wechselt ebenfalls das Layout. |
+
+Die Rundinstrumente, das Radar und die Leuchte des Boxenlimiters in der
+Ansicht **Ingenieur** des Beobachters richten sich nach denselben
+Einstellungen.
 
 ### 10.4. LFS im Vollbild
 
@@ -1192,27 +1206,27 @@ zurückliegst, im Ziel bist oder zuverlässige Daten fehlen.
 
 ### 10.7. Direkte Gegner und Verkehr unterscheiden
 
-Prüfe mit **Radar** den Platz neben dir. Eine geteilte gelbe Leuchte
-warnt vor einem Fahrzeug in der Nähe auf dieser Seite. Ein durchgehender
-roter Balken bedeutet, dass es neben dir ist. Die Höhe der Warnung zeigt,
-ob das andere Fahrzeug etwas vor oder hinter dir ist. Die Leuchten richten
-sich unabhängig von den farbigen Ringen nach der relativen Position.
+Prüfe mit **Radar** den Platz neben dir. Das Instrument hat auf jeder Seite
+ein rotes Licht. Es leuchtet, sobald auf dieser Seite ein Fahrzeug in den
+roten Ring kommt, gemessen bis zu seiner Karosserie. Ist ein Fahrzeug im Ring
+genau vor oder hinter dir, leuchten beide. Der gelbe und der weiße Ring dienen
+nur als Entfernungshilfe.
 
-Unten links steht die aktuelle Reichweite. Nähert sich ein anderes Fahrzeug,
-zoomt das Radar in zwei Stufen heran. Mit den Standardeinstellungen sinkt
-die Reichweite von 30 auf 15 und dann 10 m. Eine weiße Kontur markiert die
-Gegner der Abstandsebenen. Liegen sie außerhalb des Radars, zeigt der Pfeil
-oben rechts nach Möglichkeit die Entfernung nach vorn und der Pfeil unten
-rechts die Entfernung nach hinten.
+Die Zahl auf dem Glas ist die Entfernung bis zum Rand. Nähert sich ein anderes
+Fahrzeug, zoomt das Radar in zwei Stufen heran. Mit den Standardeinstellungen
+sinkt die Reichweite von 30 auf 15 und dann 10 m. Liegt ein Gegner der
+Abstandsebenen jenseits des Randes, zeigt ein kleiner Pfeil über oder unter
+dem Glas, wie weit er vor oder hinter dir ist.
 
-Suche mit **Verkehr** nach freier Strecke. Die Ebene ordnet Fahrzeuge nach
-der Entfernung entlang des Kurses, auch über die Ziellinie hinweg.
-Überrundete zählen mit, Fahrzeuge in der Boxengasse bleiben außen vor.
-Ein Überrundeter kann 12 m entfernt sein und der Gegner um die Position
-mehrere Sekunden. Beide Angaben können stimmen. Diese Ebene braucht eine
-erkannte Strecke und InSim-Positionsdaten. **Daten unvollständig** warnt
-vor fehlenden oder geschätzten Positionen. Bei der Einfahrt in die
-Boxengasse ersetzt **AN DER BOX** die Liste.
+Suche mit **Verkehr** nach freier Strecke. Die Ebene ordnet Fahrzeuge nach der
+Entfernung entlang des Kurses, auch über die Ziellinie hinweg. Das
+Streckenstück ist nicht maßstäblich: Das nächste Fahrzeug steht immer eine
+Zeile weiter. Überrundete zählen mit, Fahrzeuge in der Boxengasse bleiben
+außen vor. Ein Überrundeter kann 12 m entfernt sein und der Gegner um die
+Position mehrere Sekunden. Beide Angaben können stimmen. Diese Ebene braucht
+eine erkannte Strecke und InSim-Positionsdaten. **Daten unvollständig** warnt
+vor fehlenden oder geschätzten Positionen. Bei der Einfahrt in die Boxengasse
+ersetzt **AN DER BOX** die Liste.
 
 ### 10.8. Live-Karte und Farben
 
@@ -1222,10 +1236,10 @@ für die Anzeige über LFS. Standardmäßig ist sie ausgeschaltet. Sie
 funktioniert im Training, im Qualifying und im Rennen unabhängig vom Beobachter.
 Die Linien aufgezeichneter Runden findest du auf der [Analysekarte](#131-streckenkarte).
 
-Das Overlay zeichnet jeden Pfeil an der zuletzt gemeldeten Position.
-Während der Fahrt aktualisiert die Aufnahme diese Positionen etwa zehnmal
-pro Sekunde. Die Karte im Beobachter verwendet dieselben Daten und
-interpoliert zwischen den Positionen für flüssigere Bewegungen im Browser.
+LFS sendet diese Positionen etwa zehnmal pro Sekunde. Das Overlay führt jeden
+Pfeil von seiner letzten Position aus weiter, mit Tempo und Drehung des
+Fahrzeugs, damit er sich flüssig bewegt. Der Beobachter bewegt die Pfeile
+zwischen den Positionen, die er schon erhalten hat.
 
 Die Ebene zeigt die ganze Strecke, bis du sie näher holst. Klicke auf die
 Lupe unten links in der Ebene über LFS.
@@ -1239,9 +1253,10 @@ Solange die Overlays gesperrt sind, reagiert die Ebene nicht auf die Maus.
 
 Um die theoretische Linie auf der Fahrbahn zu sehen, wähle **Streckenkarte**
 in der Liste der Ebenen und aktiviere **Theoretische Linie**. Es ist dieselbe
-geometrische Schätzung wie auf der Karte der Analyse. Sie berücksichtigt weder
-das Fahrzeug noch den Fahrer. Die vergrößerte Karte zeigt, wo sie auf der
-Fahrbahn verläuft.
+Linie wie auf der Karte der Analyse: der sanfteste Weg um die Strecke, bei dem
+das ganze Auto auf der Fahrbahn bleibt. Sie berücksichtigt weder dein Fahrzeug
+noch den Fahrer. Die vergrößerte Karte zeigt, wo sie auf der Fahrbahn
+verläuft.
 
 Alle Karten verwenden kurze Querstriche über die Fahrbahn ohne Text
 daneben. Die Ziellinie ist weiß. Ein weißer Pfeil daneben zeigt die
@@ -1251,12 +1266,12 @@ Knoten, die zur mitgelieferten Streckenvariante passen. Die Markierung
 liegt am Streckenknoten und kann einige Meter von der genauen Messlinie
 abweichen. Die Sektorzeiten kommen direkt von LFS.
 
-Im Overlay bleibt die Strecke fest stehen, während sich die Pfeile drehen.
-Bei fehlender Ausrichtung erscheint ein Quadrat. Die Pfeile sind für alle
-Fahrzeuge gleich groß. Das beobachtete Fahrzeug ist immer leuchtend grün.
-Ein **P** markiert Fahrzeuge in der Boxengasse. Eine schnellere Zeit
-ändert die Kartenfarben nicht. Aktiviere die separate Ebene **Flaggen**
-für blaue und gelbe Flaggen.
+Im Overlay bleibt die Strecke fest stehen, während sich die Pfeile drehen. Bei
+fehlender Ausrichtung erscheint ein Quadrat. Jedes Fahrzeug ist in allen
+Ebenen und im Beobachter derselbe Pfeil, nur seine Farbe ändert sich. Das
+beobachtete Fahrzeug ist immer leuchtend grün. Ein **P** markiert Fahrzeuge in
+der Boxengasse. Eine schnellere Zeit ändert die Kartenfarben nicht. Aktiviere
+die separate Ebene **Flaggen** für blaue und gelbe Flaggen.
 
 Bei den übrigen Fahrzeugen im Rennen beziehen sich vorn und hinten auf
 die Plätze im Klassement. Für alle Fahrer einschließlich KI-Fahrern gelten
@@ -1287,6 +1302,27 @@ oder im Beobachter das Luftbild aktivierst. Die Ebene erfordert eine
 erkannte Strecke und InSim-Positionen. Fehlt der Streckenumriss, kann der
 [Beobachter](#122-die-sitzung-verfolgen) die relativen Fahrzeugpositionen
 weiter auf leerem Hintergrund anzeigen.
+
+#### Die Linie unter deinem Fahrzeug
+
+Mit **Theoretische Linie** folgst du der Linie, ohne dich auf der Karte zu
+suchen. Dein Fahrzeug steht still, während die Strecke auf es zukommt und sich
+dreht, mit der Linie der Analysekarte darauf. Die Ebene braucht eine erkannte
+Strecke und InSim-Positionsdaten.
+
+- Verläuft die Linie nicht unter deinem Fahrzeug, leuchtet ein Licht auf der
+  Seite, auf der sie liegt. Fahr auf das Licht zu, um zu ihr zurückzukommen.
+- Die große Zahl zeigt, welchen Teil dieser Runde du auf der Linie gefahren
+  bist. Die kleinere darunter gilt für die letzte Runde. LFS gibt nicht an,
+  wie breit ein Fahrzeug ist, deshalb rechnet die Ebene für alle mit 1,8 m.
+- Das karierte Band ist die Ziellinie. Die hellgrauen Linien markieren das
+  Ende jedes Sektors, wie auf den Karten.
+- Die Boxengasse erscheint neben der Strecke in einem dunkleren Grau, auf den
+  83 Streckenvarianten mit bekanntem Weg durch die Boxen. Solange du dort
+  fährst, bleibt das Licht aus und die Meter zählen nicht mit.
+- Klicke auf die Lupe, um mehr oder weniger Strecke vor dir zu sehen. Das
+  Mausrad und die Tasten − und + arbeiten dann wie auf der Karte, und Studio
+  merkt sich die Entfernung.
 
 ### 10.9. Regie
 
@@ -2057,16 +2093,17 @@ privaten Werte. Beim Fahrerwechsel bleibt die öffentliche Zeitnahme verfügbar.
 
 Der Browser fragt alle 100 ms (10 Hz) nach Aktualisierungen. Reihenfolge,
 Positionswechsel, Rennabstände (auf die Zehntelsekunde), Geschwindigkeit,
-Gang, Fahrereingaben, Rundenzeit, Reifentemperaturen, Flaggen und Hinweise
-bleiben live. Die Karte speichert den festen Hintergrund zwischen und
-interpoliert die Positionen auch bei unregelmäßigen Updates mit bis zu 30
-Bildern/s. Dafür entstehen keine zusätzlichen Anfragen an Studio.
+Gang, Fahrereingaben, der Vergleich mit der besten Runde, Rundenzeit,
+Reifentemperaturen, Flaggen und Hinweise bleiben live. Die Karten und die
+Instrumente der Ansicht **Ingenieur** bewegen sich zwischen den
+Aktualisierungen flüssig, meist mit 60 Bildern pro Sekunde, auch wenn diese
+unregelmäßig eintreffen. Was du siehst, ist um einen Sekundenbruchteil
+verzögert. Dafür entstehen keine zusätzlichen Anfragen an Studio.
 
-Trends, Kraftstoffstrategie und die Zeit- und Geschwindigkeitsdifferenzen
-zur Bestzeit des beobachteten Fahrers erscheinen, sobald sie vorliegen.
-Danach bleiben sie bis zur nächsten Zwischenzeit oder Zieldurchfahrt des
-Autos stehen. Ohne Zwischenzeiten aktualisieren sie sich einmal pro
-Runde. Gegner- oder Statuswechsel, Boxenbesuch und Nachtanken
+Trends, Kraftstoff und die Differenz unter **Leistung** erscheinen, sobald sie
+vorliegen. Danach bleiben sie bis zur nächsten Zwischenzeit oder
+Zieldurchfahrt des Autos stehen. Ohne Zwischenzeiten aktualisieren sie sich
+einmal pro Runde. Gegner- oder Statuswechsel, Boxenbesuch und Nachtanken
 aktualisieren betroffene Werte sofort.
 
 Im Tab zeigt **Position** den Platz des beobachteten Fahrers und im
@@ -2104,7 +2141,7 @@ für Strecke und **Aktionen** und kehre für das Klassement zur **Übersicht** z
 | --- | --- |
 | Kopfzeile | Strecke, Sitzungsart, Runde des Führenden, Fortschritt bei bekanntem Gesamtumfang, schnellste Runde und Fahrer. Die gelbe Kontrollleuchte leuchtet, wenn LFS ein langsames oder stehendes Fahrzeug meldet. Daneben stehen die Namen der beteiligten Fahrer. Nach dem Sieg erscheint die Zielflagge. |
 | **Klassement** | Im Rennen stehen die Autos nach Position mit Rückstand zur Spitze, Abstand zum Vordermann, Rundenzeiten und Boxenstopps. In Training und Qualifying zählt die Bestzeit. |
-| **Beobachteter Fahrer** | Position, Runde, Abstand, Gang und Geschwindigkeit. „−3,2 ggü. Ref.“ bedeutet bei der letzten Messung 3,2 km/h weniger als an derselben Stelle der besten Runde dieser Aufnahme. |
+| **Beobachteter Fahrer** | Position, Runde, Abstände und die [Instrumente](#123-bereich-des-beobachteten-fahrers) des Autos. Die beiden halben Rundinstrumente vergleichen den Fahrer an derselben Stelle mit seiner besten Runde dieser Aufnahme. |
 | **Strecke** | Pfeile ohne Zahlen zeigen die Ausrichtung der Autos. Ein **P** kennzeichnet Fahrzeuge in der Boxengasse. |
 
 - In beiden Modi entspricht der Pfeil eines ausgewählten Fahrers seiner
@@ -2256,6 +2293,10 @@ und Namen. Die Karte zentriert das Auto mit Norden oben. Zwischenzeitmarken
 bleiben sichtbar. Das Fadenkreuz steht auch neben dem Fahrernamen im
 Klassement. Diese Auswahl lässt die LFS-Kamera unverändert.
 
+Unter **Ingenieur** zeichnet die Taste neben der Bildtaste die
+**Theoretische Linie** weiß gestrichelt. Es ist die Linie der Analysekarte.
+Der Browser merkt sich, ob du sie eingeschaltet hast.
+
 Zoome mit + und − oder dem Mausrad. Ziehe die Karte zum Verschieben. Auf dem
 Touchscreen kannst du mit zwei Fingern zoomen und die Karte verschieben. Mit
 **Zoom zurücksetzen** oder einem Doppelklick neben den Pfeilen kehrst du zum
@@ -2280,59 +2321,69 @@ Sektorreferenzen, wenn du andere Fahrer markierst. Ein Strich steht für
 einen fehlenden Messwert. Bei einem Fahrerwechsel beginnt ein neuer Verlauf
 für Pace und Reifen, auch wenn sich zwei Fahrer ein Auto teilen.
 
-Die Geschwindigkeitsdifferenz bezieht sich auf dieselbe Stelle deiner
-besten Runde. Neben der Geschwindigkeit sind die beiden Kontrollleuchten des
-Overlays immer sichtbar. Blau leuchtet bei blauer Flagge für den beobachteten
-Fahrer. Gelb leuchtet, wenn LFS ein langsames oder stehendes Fahrzeug meldet.
+Der Bereich ist das Armaturenbrett des beobachteten Autos. Rundinstrumente,
+Leuchten und Anzeigen sind die des [Overlays](#101-die-24-ebenen), mit den
+Skalen und Grenzwerten, die der Fahrer dort eingestellt hat. Jedes Auto ist
+der Pfeil, den es auf der Karte hat, in derselben Farbe. Ohne Signal bleiben
+die Instrumente leer an ihrem Platz.
 
-- **Fahrereingaben** steht neben Reifen und Kraftstoff. **Kupplung**,
-  **Bremse** und **Gas** sind senkrechte Balken in der Reihenfolge der
-  Pedale. Darüber steht jeweils live die Pedalstellung in Prozent aus OutGauge.
-  **Lenkung** erfordert erweitertes OutSim (`OutSim Opts 1ff`). Das
-  Lenkradsymbol dreht sich entsprechend dem angeforderten Lenkwinkel der
-  Räder. Der Wert zeigt den Winkel in Grad nach links oder rechts.
-  Das Lenkrad in deinen Händen kann einen anderen Winkel haben. Die Werte
-  stammen nur aus der Telemetrie des lokalen Fahrers und sind ohne Video
-  verfügbar. Ein Strich (—) steht für einen fehlenden Messwert. Bei 0 %
-  ist ein Pedal vollständig losgelassen.
-- **Radar** zeigt 360° um den beobachteten Fahrer, Fahrzeugfront nach oben.
-  Reichweite, automatischer Zoom und Farbschwellen entsprechen dem Overlay.
-  Ein unterbrochener gelber Balken meldet ein nahes Fahrzeug auf dieser
-  Seite. Ein durchgehender roter Balken bedeutet Überlappung. Das Radar
-  funktioniert bei ausgeschaltetem Video und Overlay. Auch bei Wechsel
-  der Fahrerkarten oder des Kartenziels bleibt es auf das beobachtete
-  Fahrzeug zentriert. Fehlt dessen Position, verschwindet es.
-- **Verkehr** zeigt die Fahrzeuge um dich herum auf der Strecke, wie die
-  gleichnamige
-  [Ebene des Overlays](#107-direkte-gegner-und-verkehr-unterscheiden). Deine
-  Zeile bleibt in der Mitte. Darüber stehen bis zu drei Fahrzeuge vor dir,
-  darunter bis zu drei hinter dir, jeweils mit der Entfernung in Metern.
-  Überrundete zählen mit, Fahrzeuge in der Boxengasse bleiben außen vor.
+Im Rennen steht oben im Bereich auch der Abstand in Sekunden zum Vordermann
+und zum Hintermann und um wie viel sich jeder in der letzten Runde geändert
+hat. Grün ist eine gute Nachricht für den beobachteten Fahrer: Er holt nach
+vorn auf oder setzt sich nach hinten ab. Daneben sind drei Kontrollleuchten
+des Overlays immer sichtbar. Blau leuchtet bei blauer Flagge für den
+beobachteten Fahrer. Gelb leuchtet, wenn LFS ein langsames oder stehendes
+Fahrzeug meldet. Orange leuchtet, solange der Boxenlimiter eingeschaltet ist,
+und blinkt, wenn das Auto das Tempolimit überschreitet.
+
+- **Δ Zeit** und **Δ Tempo** sind die Deltaanzeigen des Overlays. Der Zeiger
+  steht senkrecht, wenn der Fahrer an derselben Stelle der Strecke gleichauf
+  mit seiner besten Runde dieser Aufnahme liegt. Grün bedeutet Gewinn, Rot
+  Verlust. Die Zeit läuft live mit nur einer Nachkommastelle, damit du sie auf
+  einen Blick erfasst.
 - **Leistung** zeigt die laufende Rundenzeit. Das persönliche Delta vergleicht
   die bis zur letzten Zwischenzeit verstrichene Zeit mit derselben Stelle
   der besten Runde. Am Ziel vergleicht es die gerade abgeschlossene Runde
   mit der bisherigen Bestzeit. **Ø 3 Rd.** benötigt drei aufeinanderfolgende
   vollständige gezeitete Runden ohne Boxenbesuch. Darunter stehen die
   [Live-Sektorzeiten](#124-sektoren-live-vergleichen).
-- **Fahrzeug** zeigt das beobachtete Auto von oben. Vorderräder (FL, FR)
-  stehen über den Hinterrädern (RL, RR), links und rechts aus Fahrersicht.
-  Die Reifen sind die der Overlay-Ebene **Grip**. Jeder leert sich, wenn er
-  Grip verliert, und leuchtet ganz auf, wenn er blockiert, durchdreht oder
-  rutscht. [Farben und Symbole](#105-grip-an-jedem-rad-ablesen) sind dieselben.
-  Auf dieser Seite bleibt ein Symbol nach dem letzten Erkennen noch etwa eine
-  Sekunde sichtbar. Die Werte der Vorderreifen stehen über dem Auto, die der
-  Hinterreifen darunter. Die große Zahl ist die aktuelle Lufttemperatur im
-  Reifen.
-  Neben der Zahl erscheint zwei Sekunden lang ein kleiner Pfeil. Orange ↑
-  zeigt Erwärmung, Blau ↓ Abkühlung. Der Pfeil bleibt ruhig, der Hintergrund
-  unverändert. Temperaturen erscheinen nur im Fahrerbereich und nie auf
-  der Streckenkarte. Die kleine Zahl, **Δ am Ziel °C**, vergleicht die
-  letzten beiden aufeinanderfolgenden Zieldurchfahrten. Ein Strich steht für
-  fehlende Daten.
+- **Fahrereingaben** zeigt den Tachometer und den Drehzahlmesser, dessen Gelb
+  und Rot sich nach der Grenze richten, die der Fahrer eingestellt hat.
+  Dazwischen stehen der Gang, das Lenkrad und die Pedale der Ebene
+  **Pedale und Lenkung**. Jedes Pedal füllt sich live nach der Pedalstellung
+  in Prozent aus OutGauge, die darüber steht. Das Lenkrad dreht sich viermal
+  so weit wie die Vorderräder, damit du kleine Korrekturen siehst. Die Zahl
+  ist der tatsächliche Winkel der Räder in Grad, mit einem Pfeil zu der Seite,
+  zu der sie einschlagen, und erfordert erweitertes OutSim
+  (`OutSim Opts 1ff`). Das Lenkrad in den Händen des Fahrers kann einen
+  anderen Winkel haben. Die Werte stammen nur aus der Telemetrie des lokalen
+  Fahrers und sind ohne Video verfügbar. Ein Strich (—) steht für einen
+  fehlenden Messwert. Bei 0 % ist ein Pedal vollständig losgelassen.
+- **Fahrzeug** zeigt die vier Reifen von oben. Die vorderen (FL, FR) stehen
+  über den hinteren (RL, RR), links und rechts aus Fahrersicht. Es sind die
+  der Overlay-Ebene **Grip**. Jeder leert sich, wenn er Grip verliert, und
+  leuchtet ganz auf, wenn er blockiert, durchdreht oder rutscht.
+  [Farben und Symbole](#105-grip-an-jedem-rad-ablesen) sind dieselben. Auf
+  dieser Seite bleibt ein Symbol nach dem letzten Erkennen noch etwa eine
+  Sekunde sichtbar. Neben jedem Reifen ist die große Zahl die aktuelle
+  Lufttemperatur im Reifen. Die Zahl mit `Ø` ist ihr Mittelwert über die
+  letzten vollständigen Runden, höchstens drei. Die letzte Zahl zeigt, um wie
+  viel die letzte Runde wärmer oder kühler war als die davor: orange ab einem
+  halben Grad mehr, blau ab einem halben Grad weniger und grau dazwischen,
+  wenn sich der Reifen eingependelt hat. Unter den Reifen siehst du, welche
+  Achse und welche Seite wärmer läuft und um wie viel. Bis zur ersten
+  vollständigen Runde und nach einem Boxenbesuch gibt es nur den aktuellen
+  Wert und in der Überschrift steht **Luft jetzt °C**.
 
-  Die Kontrollleuchten am Chassis entsprechen OutGauge `ShowLights` für
-  das beobachtete Auto, auch in der Box. Ein gelboranges Motorsymbol meldet
-  einen Schaden, ein rotes mit `!` einen schweren Schaden. Öldruck und
+  Im Lauf einer Runde schwankt die Lufttemperatur um einige Grad, deshalb
+  sagt der Mittelwert mehr aus als ein einzelner Messwert. LFS sendet nur
+  die Lufttemperatur. Der Beobachter beurteilt daher nicht, ob ein Reifen in
+  seinem besten Bereich liegt. Temperaturen erscheinen nur im Fahrerbereich
+  und nie auf der Streckenkarte.
+
+  Die Kontrollleuchten zwischen den Reifen entsprechen OutGauge `ShowLights`
+  für das beobachtete Auto, auch in der Box. Ein gelboranges Motorsymbol
+  meldet einen Schaden, ein rotes mit `!` einen schweren Schaden. Öldruck und
   Batterie leuchten rot, niedriger Kraftstoffstand gelborange. Mehrere
   Leuchten können gleichzeitig erscheinen. Halte den Mauszeiger über ein
   Symbol, um seinen Namen zu lesen. Auch Screenreader lesen die Beschriftung.
@@ -2340,18 +2391,40 @@ Fahrer. Gelb leuchtet, wenn LFS ein langsames oder stehendes Fahrzeug meldet.
   LFS bestimmt, wann die Leuchten erlöschen. Bei fehlenden Daten verschwinden
   sie. Weder Boxenstopp noch Motorstillstand oder Signalverlust bestätigen
   eine Reparatur. Der Beobachter leitet keine Schäden anderer Autos ab.
+- **Strategie** zeigt die beiden Kraftstoffanzeigen des Overlays. In der
+  oberen steht der Restkraftstoff im Tank. In der unteren steht die Reichweite
+  mit dem [Durchschnittsverbrauch](#106-kraftstoffreserve-im-ziel-schätzen)
+  daneben. Bei fester Rundenzahl sehen Fahrer in der Führungsrunde neben der
+  Zielflagge auch eine Zielprognose, in Runden und als Anteil des Tanks. Bei 2
+  % Tankinhalt pro Runde bedeuten `−0.5` Runden beispielsweise ein Defizit von
+  1 % des Tanks. In der Box, nach dem Zieleinlauf und bei Signalverlust
+  verschwindet die Zielprognose und **Δ Tempo** zeigt einen Strich.
+- **Verkehr** zeigt die Fahrzeuge um dich herum auf der Strecke, wie die
+  gleichnamige
+  [Ebene des Overlays](#107-direkte-gegner-und-verkehr-unterscheiden). Deine
+  Zeile bleibt in der Mitte. Darüber stehen bis zu drei Fahrzeuge vor dir,
+  darunter bis zu drei hinter dir, jeweils mit der Entfernung in Metern.
+  Überrundete zählen mit, Fahrzeuge in der Boxengasse bleiben außen vor.
+- **Radar** zeigt 360° um den beobachteten Fahrer, Fahrzeugfront nach oben.
+  Reichweite, Ringe, automatischer Zoom und Lichter entsprechen dem Overlay:
+  Das rote Licht einer Seite leuchtet, sobald dort ein Fahrzeug in den roten
+  Ring kommt. Die Reichweite steht neben dem Titel. Das Radar funktioniert bei
+  ausgeschaltetem Video und Overlay. Auch bei Wechsel der Fahrerkarten oder
+  des Kartenziels bleibt es auf das beobachtete Fahrzeug zentriert. Fehlt
+  dessen Position, bleibt es leer.
+- **Theoretische Linie** zeigt die Strecke und
+  [die Linie unter dem Auto](#die-linie-unter-deinem-fahrzeug), mit der
+  Ziellinie, dem Ende jedes Sektors und der Boxengasse. Die Zahlen zeigen,
+  welchen Teil dieser und der letzten Runde der Fahrer auf ihr gefahren ist.
+- **Rundentempo** zeichnet die letzten zehn ganzen Runden des beobachteten
+  Fahrers und im Rennen die der Autos vor und hinter ihm im Klassement, wie
+  die gleichnamige [Ebene des Overlays](#101-die-24-ebenen). Die Zahl der
+  Runden steht neben dem Titel.
 - **Fahrerverfolgung** zeigt für die Fahrer, die du als A, B, C oder D
   markiert hast, dieselben [Fahrerkarten](#125-fahrerverfolgung) wie die
   **Übersicht**. Um einen Fahrer zu markieren, ohne **Ingenieur** zu
   verlassen, klicke mit der rechten Maustaste auf seinen Pfeil auf der
   Streckenkarte.
-- **Strategie** verwendet die Zapfsäule und die Zielflagge des Overlays.
-  Du siehst Restkraftstoff, [Durchschnittsverbrauch und
-  Reichweite](#106-kraftstoffreserve-im-ziel-schätzen). Bei fester Rundenzahl
-  sehen Fahrer in der Führungsrunde auch eine Zielprognose. Bei 2 %
-  Tankinhalt pro Runde bedeutet `Ziel (Runden) ≈ −0,5` beispielsweise ein Defizit
-  von 1 % des Tanks. In der Box, nach dem Zieleinlauf und bei Signalverlust
-  verschwinden Zielprognose und Geschwindigkeitsvergleich.
 
 ### 12.4. Sektoren live vergleichen
 
@@ -2828,10 +2901,10 @@ Netzwerkadressen.
   Anzeigemodus ab. Siehe [VR-Spiegelung](#11-vr-spiegelung).
 - Die Tests zum Einlesen der Fahrzeugdaten verwenden nachgebildete Dateien.
   Die Prüfung mit einer direkt aus LFS exportierten `CAR_info.bin` steht noch aus.
-- Die gestrichelte theoretische Linie beruht auf Fahrbahnbreite und
-  Krümmung. Vergleiche sie mit den durchgezogenen Linien deiner Aufnahmen.
-  Die beste Linie für dein Fahrzeug hängt auch von den Reifen, dem Verkehr
-  und der nächsten Kurve ab.
+- Die gestrichelte theoretische Linie nimmt die sanftesten Kurven, die mit dem
+  ganzen Auto auf die Fahrbahn passen. Vergleiche sie mit den durchgezogenen
+  Linien deiner Aufnahmen. Die beste Linie für dein Fahrzeug hängt auch von
+  den Reifen, dem Verkehr und der nächsten Kurve ab.
 - Die Streckenbilder stammen aus der LFS-eigenen Karte. Die Genehmigung
   der Entwickler für die Einbindung steht noch aus.
 

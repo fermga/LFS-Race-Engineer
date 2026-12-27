@@ -53,6 +53,7 @@ WINDOW_CLASSES = [
     lm.GearWindow,
     lm.RpmWindow,
     lm.RpmDialWindow,
+    lm.ControlsWindow,
     lm.SpeedDialWindow,
     lm.GapAheadWindow,
     lm.GapBehindWindow,
@@ -64,8 +65,12 @@ WINDOW_CLASSES = [
     lm.RadarWindow,
     lm.TrackTrafficWindow,
     lm.TrackMapWindow,
-    lm.DeltaBarWindow,
-    lm.SpeedDeltaBarWindow,
+    lm.TheoreticalLineWindow,
+    lm.DeltaLightsWindow,
+    lm.DeltaDialWindow,
+    lm.SpeedDeltaLightsWindow,
+    lm.SpeedDeltaDialWindow,
+    lm.PaceWindow,
 ]
 
 

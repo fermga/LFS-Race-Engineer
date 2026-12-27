@@ -40,9 +40,10 @@ def test_the_snapshot_is_what_it_was(case):
     ids = [row.pop("entry_id") for row in snap["standings"]]
     assert all(type(value) is int and value > 0 for value in ids)
     assert len(set(ids)) == len(ids)
-    # These samples predate clutch and steering in the live observer feed.
+    # These samples predate clutch, steering and the exact place of the car.
     assert snap.pop("view_clutch") is None
     assert snap.pop("view_steer_deg") is None
+    assert snap.pop("view_pose") is None
     assert sorted(snap) == sorted(GOLDEN[case])
     for key, expected in GOLDEN[case].items():
         assert snap[key] == expected, key

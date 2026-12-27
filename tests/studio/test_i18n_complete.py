@@ -822,6 +822,7 @@ _SAME_IN_SPANISH = {
     "Auto",
     " (ref)",
     "Crew Chief",  # the names of two programs
+    "Delta",
     "English",
     "Monitor",
     "Manual",  # connection method

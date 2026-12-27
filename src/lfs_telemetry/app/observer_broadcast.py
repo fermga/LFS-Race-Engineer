@@ -712,7 +712,7 @@ function setupBroadcast() {
     full = on;
     drawer = false;
     if (full) {
-      stopMapMotion();
+      stopMotion();
       workspace.dataset.fullscreen = "true";
     } else delete workspace.dataset.fullscreen;
     label(screen,full ? say("bc_exit_fullscreen") : say("bc_fullscreen"));
@@ -875,7 +875,7 @@ function setupBroadcast() {
       busyUntil = performance.now() + 550;
       void post(JSON.stringify({token,speed}), () => canEdit() && token === remoteTime().token);
     } else {
-      if (!video.state().delayed) stopMapMotion();
+      if (!video.state().delayed) stopMotion();
       video.setRate(speed);
     }
     refresh();
@@ -883,7 +883,7 @@ function setupBroadcast() {
   function change(time, pause, event = null) {
     const t = timing();
     if (!t.ready) return;
-    stopMapMotion();
+    stopMotion();
     if (replay()) {
       const token = remoteTime().token;
       const position_ms = time == null ? null : Math.round(Math.max(0,Math.min(time,t.max))*1000);
@@ -1115,7 +1115,7 @@ function setupBroadcast() {
   $("bc-forward").onclick = () => { const t=timing(); change(t.now+10,t.paused); };
   play.onclick = () => change(null,!timing().paused);
   $("bc-rate").onclick = slower;
-  $("bc-now").onclick = () => { video.goLive(); stopMapMotion(); refresh(); draw(); };
+  $("bc-now").onclick = () => { video.goLive(); stopMotion(); refresh(); draw(); };
   slider.addEventListener("input", () => {
     preview = {time:Number(slider.value),token:remoteTime()?.token,session}; refresh();
   });

@@ -7,6 +7,10 @@ until it is pressed. A closer view follows the observed car and stays north
 up. It is kept as the metres of road it shows, so it means the same on
 every circuit and at every size of the layer.
 
+Between two snapshots every car goes on at its speed. Up close the road
+flows under the observed one: it is a picture larger than the map, which is
+moved and only now and then drawn again.
+
 The theoretical line of the Analysis map can be drawn on the road. It is
 off until the user asks for it in the settings of the layer.
 """
@@ -15,43 +19,37 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from typing import Any
 
-from PySide6.QtCore import QEvent, QLineF, QPointF, QRectF, Qt
+from PySide6.QtCore import QLineF, QPointF, QRectF, Qt
 from PySide6.QtGui import (
     QColor,
     QFontMetricsF,
-    QHelpEvent,
     QImage,
-    QMouseEvent,
     QPainter,
     QPainterPath,
     QPen,
+    QPolygonF,
     QTransform,
-    QWheelEvent,
 )
-from PySide6.QtWidgets import QToolTip
 
 from ....lfs_paths import settings_bool, settings_float
 from ....telemetry.map_markers import (
     SplitLine,
-    map_arrow,
-    map_podium,
+    map_role,
     map_splits,
     race_position,
 )
 from ....telemetry.map_style import MAP_SECTOR_COLORS
 from ....telemetry.observer_feed import track_outline
-from ....telemetry.track.loader import find_racing_line_csv
+from ....telemetry.track.loader import cached_theoretical_line
 from ...i18n import tr, upper
 from ...theme import (
     MAP_ARROW_COLORS,
     MAP_FINISH_COLOR,
-    OVERLAY_BORDER,
     OVERLAY_CAPTION,
-    OVERLAY_CARD,
     OVERLAY_DRIVER,
     OVERLAY_GUIDE,
     OVERLAY_INK,
@@ -61,23 +59,47 @@ from ...theme import (
 from .._map_direction import direction_arrow
 from .._map_road import pit_lane_path, pit_lane_pen, road_path, with_pit_bounds
 from ..live_data_source import LiveDataSource, snapshot_observed_row
-from ..racing_line_loader import load_theoretical_line
-from ._base import _LiveModuleWindow
+from ._pose import Pose, fine_pose, number, row_pose
+from ._symbols import paint_car
+from ._zoom import ZOOM_STEP, _ZoomWindow
 
 _CENTER = int(Qt.AlignmentFlag.AlignCenter)
 _SIZE = (244, 228)
 _RADIUS = 5.8
-#: One wheel notch or button press, as on the Analysis map.
-_ZOOM_STEP = 1.25
 #: The closest view, in metres across the shorter side of the map. An
 #: arrow is then about as long as the car it stands for.
 _MIN_SPAN_M = 60.0
-#: Zoom controls, from the lower left corner. The first one switches the rest on.
-_CONTROLS = ("adjust", "out", "in", "fit")
+#: On the whole circuit a car takes seconds to cross its own arrow: a picture
+#: this often, in seconds, moves as evenly as every one the screen can show.
+_WHOLE_S = 0.03
+#: OutSim and InSim never have the observed car this far apart, in metres,
+#: unless they speak of two different ones.
+_ONE_CAR_M = 5.0
+
+
+@dataclass(frozen=True, slots=True)
+class _Placed:
+    """A car of the snapshot on the road, in metres."""
+
+    pose: Pose
+    turned: bool  #: Is its heading known?
+    position: int | None
+    arrow: str
+    pit: bool
+
+    @property
+    def priority(self) -> int:
+        if self.arrow == "own":
+            return 3
+        if self.pit:
+            return 2
+        return 0 if self.arrow == "lap_behind" else 1
 
 
 @dataclass(frozen=True, slots=True)
 class _Car:
+    """A car on the map, in pixels."""
+
     x: float
     y: float
     heading: int | None
@@ -88,14 +110,6 @@ class _Car:
     @property
     def own(self) -> bool:
         return self.arrow == "own"
-
-    @property
-    def priority(self) -> int:
-        if self.own:
-            return 3
-        if self.pit:
-            return 2
-        return 0 if self.arrow == "lap_behind" else 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,23 +174,18 @@ def _circuit(code: str) -> _Circuit | None:
 
 @lru_cache(maxsize=12)
 def _theoretical_line(code: str) -> QPainterPath | None:
-    """The line of the Analysis map, in the coordinates of the road, or ``None``.
+    """The line of the other maps, in the coordinates of the road, or ``None``.
 
-    A geometric estimate from the corridor and the curvature of the circuit,
-    for no car and no driver in particular. Only a closed road with edges has
-    one worth drawing: an open area has no line to follow.
+    The smoothest one inside the road, for no car and no driver in particular.
+    Only a closed circuit has one worth drawing: an open area has no line to
+    follow.
     """
-    circuit = _circuit(code)
-    table = find_racing_line_csv(code)
-    if circuit is None or table is None or not circuit.closed or not circuit.sections:
+    line = cached_theoretical_line(code)
+    if line is None:
         return None
-    points = load_theoretical_line(table).points
-    if len(points) < 3:
-        return None
-    line = QPainterPath(QPointF(*points[0]))
-    for x, y in points[1:]:
-        line.lineTo(x, y)
-    return line
+    path = QPainterPath()
+    path.addPolygon(QPolygonF([QPointF(x, y) for x, y in line.tolist()]))
+    return path
 
 
 def _gate(
@@ -220,55 +229,42 @@ def _follow(area: QRectF, frame: tuple[float, float, float]) -> QTransform:
     return transform
 
 
-def _number(value: object) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, int | float):
-        return None
-    number = float(value)
-    return number if math.isfinite(number) else None
-
-
-def _cars(snap: Mapping[str, Any], projection: QTransform, area: QRectF) -> tuple[_Car, ...]:
-    own = snapshot_observed_row(snap)
+def _on_the_road(snap: Mapping[str, Any]) -> tuple[_Placed, ...]:
+    """The cars whose place is known, the most important first."""
     mode = snap.get("session_mode")
-    place = race_position(own, mode)
+    place = race_position(snapshot_observed_row(snap), mode)
     standings = snap.get("standings")
-    if not isinstance(standings, list):
-        return ()
     cars = []
-    for row in standings:
+    for row in standings if isinstance(standings, list) else ():
         if not isinstance(row, Mapping):
             continue
         # A car on the pit lane can be off the main path, but a delayed
         # car has neither a valid node nor a fresh heading.
         pit = bool(row.get("in_pit"))
-        angle = _number(row.get("heading_rad"))
-        if row.get("node", 0) is None and not (pit and angle is not None):
+        turned = number(row.get("heading_rad")) is not None
+        if row.get("node", 0) is None and not (pit and turned):
             continue
-        x, y = _number(row.get("x")), _number(row.get("y"))
-        if x is None or y is None:
+        pose = row_pose(row if turned else {**row, "heading_rad": 0.0})
+        if pose is None:
             continue
-        point = projection.map(QPointF(x, y))
-        if not area.contains(point):
-            continue
-        # LFS is counter-clockwise from north. Qt turns clockwise in screen space.
-        heading = None if angle is None else round(-math.degrees(angle) / 2) * 2 % 360
         pos = race_position(row, mode)
-        arrow = map_arrow(row, place, pos)
-        if arrow != "own":
-            # The podium of a race keeps its colours whatever the gap.
-            arrow = map_podium(pos) or arrow
-        cars.append(
-            _Car(
-                round(point.x() * 2) / 2,
-                round(point.y() * 2) / 2,
-                heading,
-                pos,
-                arrow,
-                pit,
-            )
-        )
+        cars.append(_Placed(pose, turned, pos, map_role(row, place, pos), pit))
     # A packed grid must never hide the observed driver.
     return tuple(sorted(cars, key=lambda car: car.priority, reverse=True))
+
+
+def _on_the_map(
+    car: _Placed, after_s: float, aside: tuple[float, float], projection: QTransform, area: QRectF
+) -> _Car | None:
+    """That car *after_s* seconds later and moved *aside*, or ``None`` if it is off the map."""
+    pose = car.pose.after(after_s) if after_s else car.pose
+    x = (pose.x + aside[0]) * projection.m11() + projection.dx()
+    y = (pose.y + aside[1]) * projection.m22() + projection.dy()
+    if not area.contains(x, y):
+        return None
+    # LFS is counter-clockwise from north. Qt turns clockwise in screen space.
+    heading = round(-math.degrees(pose.heading)) % 360 if car.turned else None
+    return _Car(round(x * 2) / 2, round(y * 2) / 2, heading, car.position, car.arrow, car.pit)
 
 
 def _pit_badges(
@@ -307,35 +303,6 @@ def _pit_badges(
                 labels.append((car, box))
                 break
     return labels
-
-
-@lru_cache(maxsize=2)
-def map_marker(oriented: bool) -> QPainterPath:
-    """Same notched arrow as the Observer. A square carries no heading."""
-    path = QPainterPath()
-    if oriented:
-        path.moveTo(0, -1)
-        path.lineTo(0.72, 0.8)
-        path.lineTo(0, 0.48)
-        path.lineTo(-0.72, 0.8)
-        path.closeSubpath()
-    else:
-        path.addRoundedRect(QRectF(-0.58, -0.58, 1.16, 1.16), 0.15, 0.15)
-    return path
-
-
-def _draw_car(p: QPainter, car: _Car, unit: float) -> None:
-    radius = _RADIUS * unit
-    transform = QTransform()
-    transform.translate(car.x, car.y)
-    transform.rotate(car.heading or 0)
-    transform.scale(radius, radius)
-    path = transform.map(map_marker(car.heading is not None))
-    fill = MAP_ARROW_COLORS[car.arrow]
-    pen = QPen(OVERLAY_INK, max(1.5, 3 * unit))
-    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-    p.strokePath(path, pen)
-    p.fillPath(path, fill)
 
 
 def _draw_road(
@@ -418,7 +385,7 @@ def _draw_road(
     return tuple(timing)
 
 
-class TrackMapWindow(_LiveModuleWindow):
+class TrackMapWindow(_ZoomWindow):
     """Fixed course, heading arrows and pit lane badges."""
 
     MODULE_ID = "track_map"
@@ -427,13 +394,15 @@ class TrackMapWindow(_LiveModuleWindow):
         self._road_key: tuple[Any, ...] | None = None
         self._road = QImage()
         self._timing_areas: tuple[QRectF, ...] = ()
+        # What is in the middle of the road up close, as it was last drawn.
+        self._road_at = (0.0, 0.0)
         # Metres of road a closer view shows, or ``None`` for the whole circuit.
         self._span: float | None = None
         # Where the observed car was last seen, and on which circuit.
         self._centre: tuple[str, float, float] | None = None
-        # The zoom answers the mouse only while the user has switched it on.
-        self._adjusting = False
-        self._pressed_control = ""
+        # The cars of the last snapshot, and when the last picture was made.
+        self._placed: tuple[_Placed, ...] = ()
+        self._made_at = -math.inf
         # The theoretical line on the road, when the user has asked for it.
         self._guide = False
         super().__init__(source, size=_SIZE, title="LFS Live - track map", opacity=opacity)
@@ -485,12 +454,12 @@ class TrackMapWindow(_LiveModuleWindow):
         area = self._area()
         return _follow(area, frame) if frame else _projection(circuit, area, self._px(13))
 
-    def set_adjusting(self, on: bool) -> None:
-        """Let the wheel and the buttons of the layer change the zoom, or not."""
-        on = bool(on) and not self._locked and not self._example
-        if on != self._adjusting:
-            self._adjusting = on
-            self.update()
+    def _has_zoom(self) -> bool:
+        code = self._code()
+        return bool(code) and _circuit(code) is not None
+
+    def _zoom_area(self) -> QRectF:
+        return self._area()
 
     def zoom(self, steps: float) -> None:
         """Bring the map closer by *steps* notches, or back when negative."""
@@ -499,12 +468,15 @@ class TrackMapWindow(_LiveModuleWindow):
         if circuit is None or not steps:
             return
         fit = self._fit_span(circuit)
-        span = min(fit, self._span or fit) / _ZOOM_STEP ** max(-20.0, min(20.0, steps))
+        span = min(fit, self._span or fit) / ZOOM_STEP ** max(-20.0, min(20.0, steps))
         self._set_span(None if span >= fit * (1 - 1e-6) else max(_MIN_SPAN_M, span))
 
     def fit_circuit(self) -> None:
         """Back to the whole circuit."""
         self._set_span(None)
+
+    def _reset_zoom(self) -> None:
+        self.fit_circuit()
 
     def _set_span(self, span: float | None) -> None:
         if span == self._span:
@@ -519,7 +491,8 @@ class TrackMapWindow(_LiveModuleWindow):
         self._invalidate()
 
     def _can_zoom(self, name: str) -> bool:
-        """Is there anything left for a zoom control to do?"""
+        if name == "fit":
+            return self._span is not None
         code = self._code()
         circuit = _circuit(code) if code else None
         if circuit is None:
@@ -528,190 +501,32 @@ class TrackMapWindow(_LiveModuleWindow):
         span = min(fit, self._span or fit)
         return span > _MIN_SPAN_M * (1 + 1e-6) if name == "in" else span < fit * (1 - 1e-6)
 
-    # ----- Controls on the layer --------------------------------------------
-
-    def _controls(self) -> dict[str, QRectF]:
-        """The buttons on show, each with its place on the layer.
-
-        Only the magnifier is there until it is pressed. The others then stay
-        in view, to show that the zoom still answers. A locked layer has none:
-        it does not see the mouse.
-        """
-        if self._locked or self._example or self._exporting:
-            return {}
-        code = self._code()
-        if not code or _circuit(code) is None:
-            return {}  # no circuit, nothing to bring closer
-        side = max(17.0, self._px(18.0))
-        gap = max(3.0, self._px(3.0))
-        left = self._px(8.0)
-        top = self.height() - self._px(9.0) - side
-        names = _CONTROLS if self._adjusting else _CONTROLS[:1]
-        return {
-            name: QRectF(left + index * (side + gap), top, side, side)
-            for index, name in enumerate(names)
-        }
-
-    def _control_at(self, pos: QPointF) -> str:
-        for name, box in self._controls().items():
-            if box.contains(pos):
-                return name
-        return ""
-
-    def _control_tip(self, name: str) -> str:
-        return {
-            "adjust": tr("Change the map zoom"),
-            "out": tr("Zoom out"),
-            "in": tr("Zoom in"),
-            "fit": tr("Full map"),
-        }[name]
-
-    def _activate(self, name: str) -> None:
-        if name == "adjust":
-            self.set_adjusting(not self._adjusting)
-        elif name == "fit":
-            self.fit_circuit()
-        elif self._can_zoom(name):
-            self.zoom(1 if name == "in" else -1)
-
-    def set_locked(self, locked: bool) -> None:
-        if locked:
-            self._adjusting = False
-            self._pressed_control = ""
-        super().set_locked(locked)
-
-    def hideEvent(self, event) -> None:
-        if not self._reflagging:
-            # Never left switched on where it cannot be seen.
-            self._adjusting = False
-        super().hideEvent(event)
-
-    def mousePressEvent(self, event: QMouseEvent) -> None:
-        if event.button() == Qt.MouseButton.LeftButton:
-            self._pressed_control = self._control_at(event.position())
-            if self._pressed_control:
-                event.accept()
-                return
-        super().mousePressEvent(event)
-
-    def mouseMoveEvent(self, event: QMouseEvent) -> None:
-        if self._pressed_control:
-            event.accept()  # a press on a button never drags the layer
-        elif (
-            self._drag_offset is None and not self._resizing and self._control_at(event.position())
-        ):
-            self.setCursor(Qt.CursorShape.PointingHandCursor)
-        else:
-            super().mouseMoveEvent(event)
-
-    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
-        name, self._pressed_control = self._pressed_control, ""
-        if not name:
-            super().mouseReleaseEvent(event)
-            return
-        if self._control_at(event.position()) == name:
-            self._activate(name)
-        event.accept()
-
-    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
-        pos = event.position()
-        if (
-            event.button() == Qt.MouseButton.LeftButton
-            and self._adjusting
-            and not self._control_at(pos)
-            and self._area().contains(pos)
-        ):
-            # As on the Analysis and Observer maps.
-            self.fit_circuit()
-            event.accept()
-            return
-        # Qt hands it on as a press: the second click of a quick pair on a
-        # button counts like the first, and elsewhere it can start a drag.
-        super().mouseDoubleClickEvent(event)
-
-    def wheelEvent(self, event: QWheelEvent) -> None:
-        delta = event.angleDelta().y() or event.pixelDelta().y()
-        if not self._adjusting or self._locked or not delta:
-            event.ignore()
-            return
-        self.zoom(delta / 120.0)
-        event.accept()
-
-    def event(self, event: QEvent) -> bool:
-        if event.type() == QEvent.Type.ToolTip and isinstance(event, QHelpEvent):
-            name = self._control_at(QPointF(event.pos()))
-            if name:
-                QToolTip.showText(event.globalPos(), self._control_tip(name), self)
-            else:
-                QToolTip.hideText()
-                event.ignore()
-            return True
-        return super().event(event)
-
-    def _paint_controls(self, p: QPainter) -> None:
-        controls = self._controls()
-        if not controls:
-            return
-        unit = max(1.0, self._unit())
-        for name, box in controls.items():
-            armed = name == "adjust" and self._adjusting
-            if name == "adjust":
-                enabled = True
-            elif name == "fit":
-                enabled = self._span is not None
-            else:
-                enabled = self._can_zoom(name)
-            back = QColor(OVERLAY_DRIVER if armed else OVERLAY_CARD)
-            back.setAlpha(245)
-            p.setPen(QPen(OVERLAY_BORDER, 1))
-            p.setBrush(back)
-            p.drawRoundedRect(box, 4 * unit, 4 * unit)
-            ink = QColor(OVERLAY_INK if armed else OVERLAY_TEXT)
-            if not enabled:
-                ink.setAlphaF(0.32)
-            pen = QPen(ink, max(1.6, 1.7 * unit))
-            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-            pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-            p.setPen(pen)
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            centre, reach = box.center(), box.width() * 0.26
-            if name == "adjust":
-                # A magnifier: the glass up and to the left, the handle down to the right.
-                glass = QPointF(centre.x() - reach * 0.3, centre.y() - reach * 0.3)
-                p.drawEllipse(glass, reach * 0.85, reach * 0.85)
-                grip = QPointF(reach * 0.62, reach * 0.62)
-                p.drawLine(glass + grip, glass + grip * 2.15)
-            elif name == "fit":
-                # The four corners of a frame around everything.
-                for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
-                    corner = QPointF(centre.x() + dx * reach, centre.y() + dy * reach)
-                    p.drawLine(corner, QPointF(corner.x() - dx * reach * 0.7, corner.y()))
-                    p.drawLine(corner, QPointF(corner.x(), corner.y() - dy * reach * 0.7))
-            else:
-                p.drawLine(
-                    QPointF(centre.x() - reach, centre.y()), QPointF(centre.x() + reach, centre.y())
-                )
-                if name == "in":
-                    p.drawLine(
-                        QPointF(centre.x(), centre.y() - reach),
-                        QPointF(centre.x(), centre.y() + reach),
-                    )
-
     # ----- View ----------------------------------------------------------
 
     def _ingest(self, snap: dict[str, Any]) -> None:
-        """Remember where the observed car is: a closer view follows it."""
-        own = snapshot_observed_row(snap)
-        code = self._code()
-        if not own or not code:
-            return
-        # The same test as for an arrow: a delayed car has no fresh position.
-        fresh = own.get("node", 0) is not None or (
-            own.get("in_pit") and _number(own.get("heading_rad")) is not None
-        )
-        x, y = _number(own.get("x")), _number(own.get("y"))
-        if fresh and x is not None and y is not None:
-            self._centre = code, round(x, 2), round(y, 2)
+        self._placed = _on_the_road(snap)
+
+    def _find_centre(self, code: str, after_s: float) -> tuple[float, float]:
+        """Remember where the observed car is now: a closer view follows it.
+
+        OutSim tells it better than InSim, but only of that car. Return how far
+        apart they have it, so that the others are moved as much: the places of
+        all the cars in one packet of InSim go together.
+        """
+        own = next((car.pose for car in self._placed if car.arrow == "own"), None)
+        if own is None:
+            return 0.0, 0.0
+        here = own.after(after_s) if after_s else own
+        self._centre = code, here.x, here.y
+        fine = fine_pose(self._live("view_pose")) if self._in_step else None
+        if fine is None:
+            return 0.0, 0.0
+        better = fine.after(self._source.pose_age_s)
+        aside = better.x - here.x, better.y - here.y
+        if math.hypot(*aside) > _ONE_CAR_M:
+            return 0.0, 0.0
+        self._centre = code, better.x, better.y
+        return aside
 
     def _build_view(self) -> _MapView:
         snap = self._snap
@@ -725,11 +540,36 @@ class TrackMapWindow(_LiveModuleWindow):
         if not circuit:
             return _MapView(message=tr("Track reference unavailable"))
         area = self._area()
+        after_s = self._cars_age_s()
+        aside = self._find_centre(code, after_s)
         frame = self._frame(code, circuit)
-        cars = _cars(snap, self._map_projection(circuit, frame), area)
+        projection = self._map_projection(circuit, frame)
+        shown = (_on_the_map(car, after_s, aside, projection, area) for car in self._placed)
+        cars = tuple(car for car in shown if car is not None)
         splits = map_splits(code, snap.get("split_nodes"))
         message = "" if cars else tr("Track position unavailable")
         return _MapView(code, cars, message, splits, frame)
+
+    def _moving(self) -> bool:
+        return any(car.pose.moves for car in self._placed)
+
+    def _in_motion(self, view: _MapView) -> _MapView:
+        if view.frame is None:
+            return view
+        # Nobody sees the road move by less than a quarter of a pixel.
+        span, *place = view.frame
+        step = span / min(self._area().width(), self._area().height()) / 4.0
+        x, y = (round(metres / step) * step for metres in place)
+        return replace(view, frame=(span, x, y))
+
+    def _next_picture(self) -> None:
+        shown = self._shown_state[1] if self._shown_state is not None else None
+        whole = isinstance(shown, _MapView) and shown.frame is None
+        now = self._source.moment
+        if whole and 0.0 <= now - self._made_at < _WHOLE_S:
+            return
+        self._made_at = now
+        super()._next_picture()
 
     def _background(
         self,
@@ -737,15 +577,21 @@ class TrackMapWindow(_LiveModuleWindow):
         splits: tuple[SplitLine, ...],
         frame: tuple[float, float, float] | None = None,
     ) -> QImage:
-        """Rebuild only when the layout, timing lines, view or display geometry changes."""
+        """The road, drawn again only when the layout, the timing lines, the view or the
+        display geometry changes. Up close it goes past the map on every side,
+        and is drawn again when the middle of the map has left what is there."""
         dpr = self.devicePixelRatioF()
-        key = code, splits, self.width(), self.height(), dpr, frame, self._guide
-        if key != self._road_key:
+        room = self._road_room(frame)
+        span = frame[0] if frame else None
+        key = code, splits, self.width(), self.height(), dpr, span, self._guide
+        moved = self._scrolled(frame)
+        spare = self._area().left() - room.left()
+        if key != self._road_key or max(abs(moved.x()), abs(moved.y())) > spare:
             circuit = _circuit(code)
             assert circuit is not None
             image = QImage(
-                round(self.width() * dpr),
-                round(self.height() * dpr),
+                round(room.width() * dpr),
+                round(room.height() * dpr),
                 QImage.Format.Format_ARGB32_Premultiplied,
             )
             image.setDevicePixelRatio(dpr)
@@ -753,23 +599,56 @@ class TrackMapWindow(_LiveModuleWindow):
             painter = QPainter(image)
             try:
                 painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-                area = self._area()
-                if frame:
-                    # Up close the road runs past the map: keep it off the caption.
-                    painter.setClipRect(area)
+                painter.translate(-room.topLeft())
                 self._timing_areas = _draw_road(
                     painter,
                     circuit,
                     self._map_projection(circuit, frame),
                     self._unit(),
                     splits,
-                    area,
+                    room if frame else self._area(),
                     _theoretical_line(code) if self._guide else None,
                 )
             finally:
                 painter.end()
             self._road, self._road_key = image, key
+            if frame:
+                self._road_at = frame[1:]
         return self._road
+
+    def _road_room(self, frame: tuple[float, float, float] | None) -> QRectF:
+        """What the picture of the road covers: the window, or up close more than the map."""
+        if frame is None:
+            return QRectF(self.rect())
+        area, dpr = self._area(), self.devicePixelRatioF()
+        spare = 0.4 * min(area.width(), area.height())
+        room = area.adjusted(-spare, -spare, spare, spare)
+        # On whole pixels of the screen: a road that stands still is sharp.
+        x, y = (math.floor(place * dpr) / dpr for place in (room.left(), room.top()))
+        return QRectF(QPointF(x, y), room.bottomRight())
+
+    def _scrolled(self, frame: tuple[float, float, float] | None) -> QPointF:
+        """How far the road goes, in pixels, from where it was drawn."""
+        if frame is None:
+            return QPointF()
+        span, x, y = frame
+        scale = min(self._area().width(), self._area().height()) / span
+        return QPointF((self._road_at[0] - x) * scale, (y - self._road_at[1]) * scale)
+
+    def _paint_road(self, p: QPainter, view: _MapView) -> tuple[QRectF, ...]:
+        """Return where its timing lines are."""
+        road = self._background(view.track, view.splits, view.frame)
+        if view.frame is None:
+            p.drawImage(0, 0, road)
+            return self._timing_areas
+        moved = self._scrolled(view.frame)
+        p.save()
+        # Up close the road runs past the map: keep it off the caption.
+        p.setClipRect(self._area())
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        p.drawImage(self._road_room(view.frame).topLeft() + moved, road)
+        p.restore()
+        return tuple(place.translated(moved) for place in self._timing_areas)
 
     def _paint_content(self, p: QPainter, view: _MapView) -> None:
         # A known circuit still has timing lines while waiting for positions.
@@ -789,14 +668,21 @@ class TrackMapWindow(_LiveModuleWindow):
                     OVERLAY_CAPTION,
                 )
             return
-        p.drawImage(0, 0, self._background(view.track, view.splits, view.frame))
+        timing = self._paint_road(p, view)
         unit = self._unit()
         for car in reversed(view.cars):
-            _draw_car(p, car, unit)
+            paint_car(
+                p,
+                QPointF(car.x, car.y),
+                _RADIUS * unit,
+                car.heading,
+                MAP_ARROW_COLORS[car.arrow],
+                edge=max(0.75, 1.5 * unit),
+            )
         if any(car.pit for car in view.cars):
             font = self._font(9.5)
             p.setFont(font)
-            badges = _pit_badges(view.cars, area, unit, QFontMetricsF(font), self._timing_areas)
+            badges = _pit_badges(view.cars, area, unit, QFontMetricsF(font), timing)
             for _, box in badges:
                 p.setPen(Qt.PenStyle.NoPen)
                 p.setBrush(OVERLAY_TEXT)

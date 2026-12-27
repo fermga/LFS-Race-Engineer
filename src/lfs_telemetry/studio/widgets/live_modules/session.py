@@ -9,7 +9,6 @@ from typing import Any
 from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import (
     QColor,
-    QFont,
     QFontMetricsF,
     QMouseEvent,
     QPainter,
@@ -52,6 +51,7 @@ from ._base import (
     PAD,
     _LiveModuleWindow,
     fit_width,
+    text_width,
 )
 
 # ---------------------------------------------------------------------------
@@ -263,16 +263,6 @@ _CENTRE = int(Qt.AlignmentFlag.AlignCenter)
 _LAYOUT_COMPACT = "compact"
 _LAYOUT_DETAILED = "detailed"
 _TIMING_COLOURS = {"fastest": OVERLAY_FASTEST, "pb": OVERLAY_GOOD, "bad": OVERLAY_BAD}
-
-
-def _fit_cell(metrics: QFontMetricsF, font: QFont, text: str, width: float) -> QFont:
-    """Keep long times and translated headings inside their own column."""
-    advance = metrics.horizontalAdvance(text)
-    if advance <= width:
-        return font
-    fitted = QFont(font)
-    fitted.setStretch(max(1, int(100 * width / advance)))
-    return fitted
 
 
 def _paint_retirement(p: QPainter, box: QRectF) -> None:
@@ -555,10 +545,9 @@ class SessionInfoWindow(_LiveModuleWindow):
             if view.record:
                 # Keep the leader's own LFS colours. A record may belong to a lapped car.
                 label = view.record_label
-                metrics = QFontMetricsF(caption)
-                if metrics.horizontalAdvance(label) > px(100):
+                if text_width(caption, label) > px(100):
                     label = tr("BEST")
-                width = metrics.horizontalAdvance(label) + px(108)
+                width = text_width(caption, label) + px(108)
                 record = QRectF(leader.right() - width, leader.top(), width, leader.height())
                 leader.setRight(record.left() - px(4))
                 self._paint_pair(
@@ -587,7 +576,7 @@ class SessionInfoWindow(_LiveModuleWindow):
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(OVERLAY_PAST)
         p.drawRoundedRect(badge, self._px(3), self._px(3))
-        p.setFont(_fit_cell(QFontMetricsF(font), font, text, badge.width() - self._px(6)))
+        p.setFont(fit_width(font, text, badge.width() - self._px(6)))
         p.setPen(OVERLAY_INK)
         p.drawText(badge, _CENTRE, text)
 
@@ -612,18 +601,18 @@ class SessionInfoWindow(_LiveModuleWindow):
     ) -> None:
         """A caption and a value in a stable slot. Only names may be elided."""
         caption_font = self._caption_font()
-        label_w = QFontMetricsF(caption_font).horizontalAdvance(label)
         font = self._font(NOTE_PT + 0.5, clock=clock)
-        metrics = QFontMetricsF(font)
-        offset = label_w + self._px(6)
+        offset = text_width(caption_font, label) + self._px(6)
         if template:
-            width = min(row.width() - self._px(6), offset + metrics.horizontalAdvance(template))
+            width = min(row.width() - self._px(6), offset + text_width(font, template))
             row = QRectF(row.center().x() - width / 2, row.top(), width, row.height())
         available = row.adjusted(offset, 0, 0, 0)
         if template:
-            font = _fit_cell(metrics, font, value, available.width())
+            font = fit_width(font, value, available.width())
         else:
-            value = metrics.elidedText(value, Qt.TextElideMode.ElideRight, available.width())
+            value = QFontMetricsF(font).elidedText(
+                value, Qt.TextElideMode.ElideRight, available.width()
+            )
         self._draw_text(p, row, _LEFT, label, caption_font, OVERLAY_CAPTION)
         if runs:
             draw_name(p, available, value, runs, font, OVERLAY_TEXT, edged=self._edged())
@@ -672,7 +661,6 @@ class SessionInfoWindow(_LiveModuleWindow):
             x += width + spacing
 
         head_font = self._font(CAPTION_PT - 1.0)
-        head_metrics = QFontMetricsF(head_font)
         head = QRectF(pad, px(90), inner_w, px(18))
         self._stripe(p, head)
         for (heading, _w, _f), (left, width, flags) in zip(columns, lefts, strict=True):
@@ -681,7 +669,7 @@ class SessionInfoWindow(_LiveModuleWindow):
                 QRectF(left, head.top(), width, head.height()),
                 flags,
                 heading,
-                _fit_cell(head_metrics, head_font, heading, width),
+                fit_width(head_font, heading, width),
                 OVERLAY_CAPTION,
             )
 
@@ -727,7 +715,7 @@ class SessionInfoWindow(_LiveModuleWindow):
                 # With several badges, also use free space before the right-aligned lap.
                 # Keep the lap and every timing column in its normal position.
                 if view.is_race and line.retired:
-                    spare = lefts[2][1] - metrics.horizontalAdvance(line.lap)
+                    spare = lefts[2][1] - text_width(font, line.lap)
                     available += min(px(14), max(0.0, spare))
                 width = px(24 if line.penalty in ("DT", "SG") else 35)
                 badge = QRectF(lefts[1][0] + available - width, y + px(1), width, row_h - px(2))
@@ -754,7 +742,7 @@ class SessionInfoWindow(_LiveModuleWindow):
                     elif index == 1:
                         width = available
                     rect = QRectF(left, y, width, row_h)
-                    fitted = _fit_cell(metrics, font, text, width)
+                    fitted = fit_width(font, text, width)
                     if index == 1 and line.name_runs:
                         draw_name(
                             p, rect, text, line.name_runs, fitted, colour, edged=self._edged()

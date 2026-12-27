@@ -175,3 +175,99 @@ async function check(){
 check().catch(error=>{console.error(error);process.exitCode=1;});
 """
     )
+
+
+def test_the_theoretical_line_is_dashed_over_the_road_and_only_when_chosen():
+    _run_page_script(
+        r"""
+const assert = require("node:assert/strict");
+global.Path2D = class {
+  constructor(){ this.ops=[]; }
+  moveTo(x,y){ this.ops.push(["move",x,y]); }
+  lineTo(x,y){ this.ops.push(["line",x,y]); }
+  closePath(){ this.ops.push(["close"]); }
+};
+const outline={closed:true,xy:[[20,30],[20,70],[80,40]],edges:[[18,30,30,30],[13,70,21,70],[72,40,85,40]]};
+assert.equal(roadProfile(outline).line,null);
+const profile=roadProfile({...outline,line:[[24,30],[17,70],[78,40],[24,30]]});
+assert.deepEqual(profile.line.ops,[["move",24,30],["line",17,70],["line",78,40],["line",24,30]]);
+const strokes=[];
+const g={save(){},restore(){},translate(){},scale(){},fill(){},setLineDash(d){this.dash=d;},
+  stroke(path){strokes.push([path,this.strokeStyle,this.lineWidth,this.dash]);}};
+paintRoad(g,profile,x=>x,y=>y,2);
+assert.deepEqual(strokes.map(s=>s[0]),[profile.road]);
+mapLine=true;
+paintRoad(g,profile,x=>x,y=>y,2);
+// The last thing on the road, as wide on the screen at any zoom.
+const width=MAP_STYLE.lineWidth/2;
+assert.deepEqual(strokes.at(-1),[profile.line,MAP_STYLE.line,width,[4*width,2*width]]);
+paintRoad(g,roadProfile({...outline}),x=>x,y=>y,2);
+assert.equal(strokes.length,4);
+"""
+    )
+
+
+def test_the_engineer_turns_the_theoretical_line_on_and_the_browser_remembers_it():
+    _run_page_script(
+        r"""
+const assert = require("node:assert/strict");
+const button={setAttribute(k,v){this[k]=v;}}, legend={dataset:{}}, saved={};
+global.document={getElementById:id=>({"map-line":button,legend})[id]};
+global.localStorage={getItem:k=>saved[k]??null,setItem(k,v){saved[k]=v;}};
+const engineer={me:{row:0},rows:[{plid:1}],session:{mode:"race"},live:true};
+const spectator={...engineer,me:null};
+let drawn=0;
+refreshMap=state=>{ syncMapLine(state); drawLegend(state); ++drawn; };
+currentState=()=>last;
+last=engineer;
+
+syncMapLine=setupMapLine();
+assert.deepEqual([button.title,button["aria-label"]],["map_line_hint","map_line"]);
+refreshMap(engineer);
+assert.ok(button.hidden && !mapLine);              // No outline yet.
+track={line:[[0,0],[1,1]]};
+refreshMap(spectator);
+assert.ok(button.hidden && !mapLine);              // It is for the engineer.
+refreshMap(engineer);
+assert.ok(!button.hidden && !mapLine);             // Off until asked for.
+assert.equal(button["aria-pressed"],"false");
+assert.doesNotMatch(legend.innerHTML,/map_line/);
+drawn=0; button.onclick();
+assert.ok(mapLine && drawn===1);
+assert.equal(button["aria-pressed"],"true");
+assert.match(legend.innerHTML,/class="dot line"[^>]*><\/i>map_line/);
+refreshMap(spectator); assert.ok(!mapLine && button.hidden);
+track={}; refreshMap(engineer); assert.ok(!mapLine && button.hidden);  // An open area.
+
+// Another visit of the same browser.
+track={line:[[0,0],[1,1]]};
+syncMapLine=setupMapLine(); refreshMap(engineer); assert.ok(mapLine);
+button.onclick(); assert.ok(!mapLine);
+syncMapLine=setupMapLine(); refreshMap(engineer); assert.ok(!mapLine);
+
+// A private window may refuse to remember. The switch works all the same.
+global.localStorage={getItem(){throw Error("denied");},setItem(){throw Error("denied");}};
+syncMapLine=setupMapLine(); refreshMap(engineer); assert.ok(!mapLine);
+button.onclick(); assert.ok(mapLine);
+"""
+    )
+
+
+def test_the_cached_map_is_drawn_again_when_the_line_comes_or_goes():
+    _run_page_script(
+        r"""
+const assert = require("node:assert/strict");
+let painted=0;
+paintMapBase=()=>{ ++painted; };
+const g={setTransform(){},clearRect(){}};
+global.document={createElement:()=>({getContext:()=>g})};
+track={};
+const canvas={width:400,height:300}, box={width:400,height:300};
+const base=()=>fixedMapBase(canvas,null,null,null,1,box,1,0,0);
+const surface=base(); assert.equal(painted,1);
+assert.equal(base(),surface); assert.equal(painted,1);
+mapLine=true; assert.equal(base(),surface); assert.equal(painted,2);
+base(); assert.equal(painted,2);
+mapLine=false; base(); assert.equal(painted,3);
+"""
+    )

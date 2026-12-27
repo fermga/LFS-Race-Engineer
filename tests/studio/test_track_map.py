@@ -6,7 +6,6 @@ import itertools
 import math
 import sys
 from copy import deepcopy
-from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -34,12 +33,12 @@ from lfs_telemetry.studio.theme import MAP_ARROW_COLORS, OVERLAY_GUIDE
 from lfs_telemetry.studio.widgets._plot_items import TrackOutlineItem
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
 from lfs_telemetry.studio.widgets.live_modules._example import ExampleSource
+from lfs_telemetry.studio.widgets.live_modules._symbols import paint_car
 from lfs_telemetry.studio.widgets.live_modules.track_map import (
     _MIN_SPAN_M,
-    _ZOOM_STEP,
+    ZOOM_STEP,
     TrackMapWindow,
     _circuit,
-    _draw_car,
     _gate,
     _pit_badges,
     _projection,
@@ -58,9 +57,14 @@ from lfs_telemetry.telemetry.track.loader import cached_track_geometry
 from tests.studio._live_fixtures import dispose
 
 
+@pytest.fixture(scope="module")
+def qapp():
+    return create_app([sys.argv[0]])
+
+
 @pytest.fixture()
-def panel():
-    app = create_app([sys.argv[0]])
+def panel(qapp):
+    app = qapp
     source = LiveDataSource()
     win = TrackMapWindow(source)
     win.resize(*win._default_size)
@@ -126,24 +130,21 @@ def test_position_colours_include_ai_and_preserve_pit_badges(panel):
     assert all(c.pit for c, _ in _badges(win, tuple(cars.values())))
 
 
-def test_driver_and_rivals_have_identical_size_and_no_glow(panel):
-    win, source, example = panel
-    source.feed(example)
-    own = win._build_view().cars[0]
-    assert own.own
-
-    def marker(arrow):
+def test_driver_and_rivals_have_identical_size_and_no_glow(qapp):
+    def marker(role, heading):
         image = QImage(64, 64, QImage.Format.Format_ARGB32_Premultiplied)
         image.fill(0)
         with QPainter(image) as painter:
-            car = replace(own, x=32, y=32, arrow=arrow)
-            _draw_car(painter, car, 2.0)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            paint_car(painter, QPointF(32, 32), 11.6, heading, MAP_ARROW_COLORS[role], edge=3.0)
         return image
 
     def coverage(image):
         return [image.pixelColor(x, y).alpha() for x in range(64) for y in range(64)]
 
-    assert coverage(marker("own")) == coverage(marker("ahead"))
+    for heading in (0, 30, None):  # None: which way it points is not known
+        shapes = [coverage(marker(role, heading)) for role in MAP_ARROW_COLORS]
+        assert all(shape == shapes[0] for shape in shapes[1:])
 
 
 @pytest.mark.parametrize("mode", ["practice", "qualifying"])
@@ -591,7 +592,7 @@ def test_the_observed_car_stays_green_on_the_podium_of_a_race(panel, place):
     podium = {1: "gold", 2: "silver", 3: "bronze", place: "own"}
     assert {pos: cars[pos].arrow for pos in (1, 2, 3)} == podium
     mine = cars[place]
-    assert mine.own and mine.priority == 3
+    assert mine.own
     assert [car.own for car in view.cars].count(True) == 1 and view.cars[0] is mine
     image = win.render_to_image()
     dpr = image.devicePixelRatio()
@@ -714,8 +715,8 @@ def test_a_closer_view_follows_the_observed_car_north_up(panel):
     _wheel(win, 1)
     view = win._build_view()
     row = next(r for r in example["standings"] if r["view"])
-    assert win._span == pytest.approx(fit / _ZOOM_STEP)
-    assert view.frame == pytest.approx((fit / _ZOOM_STEP, row["x"], row["y"]))
+    assert win._span == pytest.approx(fit / ZOOM_STEP)
+    assert view.frame == pytest.approx((fit / ZOOM_STEP, row["x"], row["y"]))
     # The observed car is in the middle and every arrow keeps its heading.
     assert (_own(view).x, _own(view).y) == pytest.approx(
         (area.center().x(), area.center().y()), abs=0.5
@@ -771,16 +772,16 @@ def test_zoom_runs_from_the_whole_circuit_to_the_closest_view(panel):
     win.mouseReleaseEvent(_mouse(QEvent.Type.MouseButtonRelease, win, centre + QPointF(3, 2)))
     assert win.pos() == place
     once = win._span
-    assert once == pytest.approx(win._fit_span(_circuit("AS5")) / _ZOOM_STEP)
+    assert once == pytest.approx(win._fit_span(_circuit("AS5")) / ZOOM_STEP)
     # Letting go off the button cancels the press.
     win.mousePressEvent(_mouse(QEvent.Type.MouseButtonPress, win, centre))
     win.mouseReleaseEvent(_mouse(QEvent.Type.MouseButtonRelease, win, win._area().center()))
     assert win._span == once and win.pos() == place
     # A quick pair of clicks counts twice.
     _double_click(win, centre)
-    assert win._span == pytest.approx(once / _ZOOM_STEP**2)
+    assert win._span == pytest.approx(once / ZOOM_STEP**2)
     _click(win, controls["out"].center())
-    assert win._span == pytest.approx(once / _ZOOM_STEP)
+    assert win._span == pytest.approx(once / ZOOM_STEP)
 
     # The wheel stops at the closest view, and the plus has nothing left to do.
     _wheel(win, 60)
@@ -824,7 +825,7 @@ def test_the_chosen_zoom_comes_back_and_the_samples_ignore_it(panel):
     win.set_adjusting(True)
     _wheel(win, 5)
     chosen = win._span
-    assert chosen == pytest.approx(win._fit_span(_circuit("AS5")) / _ZOOM_STEP**5)
+    assert chosen == pytest.approx(win._fit_span(_circuit("AS5")) / ZOOM_STEP**5)
 
     again = TrackMapWindow(source)
     sample = TrackMapWindow(ExampleSource("track_map"))

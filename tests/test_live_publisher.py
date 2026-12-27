@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import json
 import math
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from lfs_telemetry.telemetry import live_publisher
+from lfs_telemetry.telemetry.heading import motion_to_local, velocity
 from lfs_telemetry.telemetry.live_publisher import (
     SECTOR_OWN_BEST,
     SECTOR_PLAIN,
@@ -19,6 +21,7 @@ from lfs_telemetry.telemetry.live_publisher import (
     SectorBook,
     build_radar_cars,
     build_snapshot,
+    car_values,
     lap_sectors,
     project_to_local,
     write_snapshot_atomic,
@@ -34,6 +37,7 @@ from lfs_telemetry.telemetry.protocol.packets import (
     ISS_FRONT_END,
     ISS_GAME,
     ISS_MULTI,
+    ISS_PAUSED,
     ISS_REPLAY,
     PENALTY_30,
     PENALTY_DT,
@@ -179,10 +183,139 @@ def test_radar_car_to_dict_uses_short_keys() -> None:
     )
     d = rc.to_dict()
     # Only what the radar reads: where the car is around the view car and
-    # which way it points against it (degrees, + to the left).
-    assert d == {"plid": 7, "x": 1.23, "y": -2.35, "d": 2.6, "h": 0.0, "view": False}
+    # which way it points against it (degrees, + to the left), and how the
+    # three change in a second.
+    still = {"vx": 0.0, "vy": 0.0, "w": 0.0}
+    assert d == {"plid": 7, "x": 1.23, "y": -2.35, "d": 2.6, "h": 0.0, "view": False, **still}
     turned = RadarCar(7, 1.0, 2.0, 2.2, 0.0, False, relative_heading_rad=math.radians(-31.26))
     assert turned.to_dict()["h"] == -31.3
+    moving = replace(
+        rc, vx_local_ms=-3.456, vy_local_ms=12.348, relative_turn_rads=math.radians(-20.04)
+    ).to_dict()
+    assert (moving["vx"], moving["vy"], moving["w"]) == (-3.46, 12.35, -20.0)
+
+
+def test_a_car_that_stands_goes_round_one_that_spins() -> None:
+    spinning = replace(_car(plid=1, x=10.0, y=20.0), ang_vel_rads=0.5)
+    ahead = _car(plid=2, x=10.0, y=24.0)
+    # The nose goes to the left: what was ahead goes to the right.
+    assert motion_to_local(spinning, ahead) == pytest.approx((2.0, 0.0))
+
+
+@pytest.mark.parametrize("heading", [0.0, 0.7, -2.4, 3.1])
+def test_the_movement_of_a_car_takes_it_to_where_it_is_a_moment_later(heading: float) -> None:
+    view = replace(
+        _car(plid=1, x=100.0, y=-50.0, heading_rad=heading, speed_ms=41.0),
+        direction_rad=heading + 0.05,
+        ang_vel_rads=0.4,
+    )
+    other = replace(
+        _car(plid=2, x=106.0, y=-41.0, heading_rad=heading - 0.1, speed_ms=55.0),
+        direction_rad=heading - 0.2,
+        ang_vel_rads=-0.6,
+    )
+
+    def later(car: CompCar, seconds: float) -> CompCar:
+        vx, vy = velocity(car)
+        return replace(
+            car,
+            x_m=car.x_m + vx * seconds,
+            y_m=car.y_m + vy * seconds,
+            heading_rad=car.heading_rad + car.ang_vel_rads * seconds,
+        )
+
+    x, y = project_to_local(view, other)
+    then_x, then_y = project_to_local(later(view, 1e-4), later(other, 1e-4))
+    row = next(row for row in build_radar_cars(view, [view, other]) if not row.is_view)
+    assert (row.vx_local_ms, row.vy_local_ms) == pytest.approx(
+        ((then_x - x) / 1e-4, (then_y - y) / 1e-4), abs=0.01
+    )
+    assert row.relative_turn_rads == pytest.approx(-1.0)
+
+
+# ------------------------------------------------ between two snapshots
+
+
+def test_the_standings_say_how_every_car_moves_and_how_old_that_is(monkeypatch) -> None:
+    monkeypatch.setattr(insim, "time", SimpleNamespace(monotonic=lambda: 100.0))
+    ctx = new_context()
+    feed(ctx, is_npl(2, ptype=PTYPE_REMOTE))
+    cars = [
+        replace(_car(plid=1, x=1.234, y=5.678, speed_ms=30.0), direction_rad=math.pi / 2),
+        replace(_car(plid=2, x=9.0, y=5.0, speed_ms=10.0, position=2), ang_vel_rads=0.12345),
+    ]
+    ctx.update(InSimMCI(cars=cars))
+    snap = build_snapshot(ctx, armed=True, samples_count=1, monotonic_ts=100.04)
+    first, second = snap["standings"]
+    # A heading of a quarter of a turn is west: the way the first car goes.
+    assert (first["x"], first["y"], first["vx"], first["vy"]) == (1.23, 5.68, -30.0, 0.0)
+    assert (second["vx"], second["vy"], second["w"]) == (0.0, 10.0, 0.123)
+    assert snap["cars_age_s"] == pytest.approx(0.04, abs=1e-3)
+    # Without a place there is nothing to move either.
+    gone = build_snapshot(ctx, armed=True, samples_count=1, monotonic_ts=102.5)["standings"]
+    assert len(gone) == 2
+    assert all(row[key] is None for row in gone for key in ("x", "y", "vx", "vy", "w"))
+
+
+@pytest.mark.parametrize(
+    ("state", "speed", "pace"),
+    [(ISS_GAME, 1.0, 1.0), (ISS_GAME | ISS_PAUSED, 1.0, 0.0), (ISS_REPLAY, 0.25, 0.25)],
+)
+def test_the_snapshot_says_how_fast_the_game_goes(state: int, speed: float, pace: float) -> None:
+    ctx = new_context()
+    ctx.state_flags, ctx.replay_speed = state, speed
+    assert build_snapshot(ctx, armed=True, samples_count=1)["game_pace"] == pace
+    assert build_snapshot(None, armed=True, samples_count=1)["game_pace"] == 1.0
+
+
+@pytest.mark.parametrize(("in_race", "told"), [(1, [2, 3, 4]), (2, [3]), (0, [3])])
+def test_the_laps_of_the_viewed_car_and_of_those_it_races(in_race: int, told: list[int]) -> None:
+    ctx = new_context(plid=3)
+    feed(ctx, *(is_npl(plid, ptype=PTYPE_REMOTE) for plid in (1, 2, 4, 5)))
+    ctx.race_in_progress = in_race
+    feed(ctx, *(is_lap(plid, laps_done=1) for plid in range(1, 6)))
+    feed(ctx, *(is_lap(plid, laps_done=2, ltime=80_000 + plid) for plid in range(1, 6)))
+    feed(ctx, is_mci(1, 2, 3, 4, 5, lap=3))
+    rows = build_snapshot(ctx, armed=True, samples_count=1)["standings"]
+    laps = {row["plid"]: row["recent_laps"] for row in rows}
+    assert [plid for plid, kept in laps.items() if kept is not None] == told
+    assert all(laps[plid][-1] == [2, 80_000 + plid] for plid in told)
+
+
+def test_what_moves_of_the_car_is_the_same_told_apart_or_in_the_snapshot() -> None:
+    told = {
+        "last_sample_speed_ms": 41.234,
+        "last_sample_rpm": 7321.4,
+        "last_sample_gear": 4,
+        "last_sample_throttle": 0.7512,
+        "last_sample_brake": 0.0,
+        "last_sample_clutch": 1.0,
+        "last_sample_steer_rad": 0.1,
+        "last_sample_pose": {
+            "x": 12.34567,
+            "y": -5.0,
+            "heading_rad": 1.0,
+            "vx_ms": 3.0,
+            "vy_ms": 40.0,
+            "yaw_rate": 0.2,
+        },
+        "last_sample_accel_lat_ms2": 9.8,
+        "last_sample_accel_lon_ms2": -1.0,
+    }
+    ctx = new_context()
+    values = car_values(live=True, **told)
+    snap = build_snapshot(ctx, armed=True, samples_count=1, **told)
+    assert values == {key: snap[key] for key in values}
+    assert values["view_pose"]["x"] == 12.35
+    # Without InSim it is not sure whose they are.
+    lost = car_values(live=False, **told)
+    assert [key for key, value in lost.items() if value is None] == [
+        "view_throttle",
+        "view_brake",
+        "view_clutch",
+        "view_steer_deg",
+        "view_pose",
+    ]
 
 
 # ---------------------------------------------------------------- snapshot
@@ -729,6 +862,25 @@ def test_invalid_inputs_are_missing_even_when_rounding_would_hide_the_error():
     assert all(
         snap[k] is None for k in ("view_throttle", "view_brake", "view_clutch", "view_steer_deg")
     )
+
+
+def test_the_pose_of_the_viewed_car_is_whole_or_missing() -> None:
+    pose = {"x": 1.234, "y": -5.678, "heading_rad": 1.23456}
+    pose |= {"vx_ms": 40.123, "vy_ms": -0.004, "yaw_rate": 0.33333}
+    options = {"armed": True, "samples_count": 1}
+    snap = build_snapshot(None, last_sample_pose=pose, **options)
+    assert snap["view_pose"] == {
+        "x": 1.23,
+        "y": -5.68,
+        "heading_rad": 1.2346,
+        "vx_ms": 40.12,
+        "vy_ms": 0.0,
+        "yaw_rate": 0.3333,
+    }
+    assert build_snapshot(None, last_sample_pose=pose, ended=True, **options)["view_pose"] is None
+    for key in pose:
+        broken = pose | {key: float("nan")}
+        assert build_snapshot(None, last_sample_pose=broken, **options)["view_pose"] is None
 
 
 def test_build_snapshot_with_mci_populates_cars_and_traffic() -> None:

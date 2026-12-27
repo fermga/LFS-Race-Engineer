@@ -93,6 +93,8 @@ class CenterTabs(QTabWidget):
         self.crew_chief = CrewChiefTab(runner, self)
         self.observer.set_radar_config(*self.live.radar_config())
         self.live.radar_config_changed.connect(self.observer.set_radar_config)
+        self.observer.set_dash_config(*self.live.dash_config())
+        self.live.dash_config_changed.connect(self.observer.set_dash_config)
         self.live.spectator_camera.toggled.connect(self.observer.set_camera_overlay)
         self.observer.camera_closed.connect(self.live.spectator_camera.setChecked)
         self.pages: dict[str, QuestionPage] = {}

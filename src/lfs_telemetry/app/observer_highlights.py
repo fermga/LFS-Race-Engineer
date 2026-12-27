@@ -111,7 +111,8 @@ HIGHLIGHT_STYLE = (
     font: 650 clamp(14px,6.8cqw,16px)/1.3 var(--font); }
   .card-side { display: grid; flex: none; place-items: center; width: 20px; height: 20px; border-radius: 5px;
     background: var(--pair-color); color: var(--pair-ink); font: 700 14px/1 var(--figures); }
-  .card-driver .tracked-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  :is(.card-driver,#traffic-rows,.race-gaps) .tracked-name { min-width: 0; overflow: hidden;
+    white-space: nowrap; text-overflow: ellipsis; }
   @media (hover: hover) {
     #tracked-cards article:hover .tracked-name { text-decoration: underline; text-underline-offset: 3px; }
   }

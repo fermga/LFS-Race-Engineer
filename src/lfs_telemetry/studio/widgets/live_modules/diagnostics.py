@@ -4,23 +4,27 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping
+from typing import Any
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (
     QColor,
+    QFont,
     QFontMetricsF,
     QPainter,
     QPen,
 )
 
 from ....lfs_paths import settings_float
+from ....signs import PIT_LIMIT_KMH, PIT_SPEED_TOLERANCE_KMH
+from ....telemetry.car_alerts import pit_limiter_on
 from ....telemetry.constants import GRAVITY
-from ....telemetry.protocol.packets import DL_PITSPEED
 from ...i18n import tr
 from ...theme import (
     LAMP_ORANGE,
     OVERLAY_BAD,
     OVERLAY_BLUE_FLAG,
+    OVERLAY_BORDER,
     OVERLAY_CAPTION,
     OVERLAY_CAUTION,
     OVERLAY_GOOD,
@@ -32,14 +36,15 @@ from ...theme import (
 from .._format import NO_VALUE, format_g, format_speed_delta_kmh, format_speed_kmh
 from ..live_data_source import LiveDataSource, snapshot_observed_row
 from ._base import (
-    BAR_VALUE_PT,
     CAPTION_PT,
     NOTE_PT,
     PAD,
     _LiveModuleWindow,
     fit_width,
 )
+from ._glide import Glide
 from ._lamp import _FlashingWindow, paint_glow, paint_lamp
+from ._round import _GlassWindow
 
 _CENTRE = int(Qt.AlignmentFlag.AlignCenter)
 _LEFT = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
@@ -49,11 +54,6 @@ _RIGHT_BOTTOM = int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom)
 # ---------------------------------------------------------------------------
 # Thresholds (physical values)
 # ---------------------------------------------------------------------------
-
-#: Band around the pit-lane limit that counts as "on the limit", km/h.
-#: Above it the readout is red (LFS penalises speeding in the pit lane),
-#: below it green.
-PIT_SPEED_TOLERANCE_KMH = 1.0
 
 #: Combined acceleration, in g, at which the G-meter dot changes colour.
 #: A road car corners at about 1 g: below half of that the tyres are
@@ -140,7 +140,7 @@ class PitLimiterWindow(_FlashingWindow):
     """
 
     MODULE_ID = "pit_limiter"
-    DEFAULT_LIMIT_KMH = 80.0
+    DEFAULT_LIMIT_KMH = PIT_LIMIT_KMH
 
     def __init__(
         self,
@@ -166,7 +166,6 @@ class PitLimiterWindow(_FlashingWindow):
             "overlay/pit_limiter/limit_kmh",
             self._limit_kmh,
         )
-        self._keep_the_beat()
         self._invalidate()
 
     def _limiter_on(self) -> bool:
@@ -176,8 +175,7 @@ class PitLimiterWindow(_FlashingWindow):
         """
         if "view_show_lights" not in self._snap:
             return bool(self._snap.get("view_pit_limiter"))
-        lights = self._snap["view_show_lights"]
-        return type(lights) is int and lights >= 0 and bool(lights & DL_PITSPEED)
+        return pit_limiter_on(self._snap["view_show_lights"]) is True
 
     def _over_limit(self) -> float | None:
         """How far the car is over the limit, in km/h; ``None`` without a speed."""
@@ -196,8 +194,8 @@ class PitLimiterWindow(_FlashingWindow):
         The delta level is -1 below the limit, 0 on it and +1 above it
         (``None`` without a speed).
         """
-        active = self._limiter_on()
-        lit = self._flash_lit() if self._flashing() else active
+        active, flash = self._limiter_on(), self._flash_lit()
+        lit = flash if self._flashing() else active
         limit_txt = format_speed_kmh(self._limit_kmh)
         own = snapshot_observed_row(self._snap)
         in_pit_lane = bool(own.get("in_pit")) if own is not None else False
@@ -272,16 +270,25 @@ class PitLimiterWindow(_FlashingWindow):
             unit="km/h",
             template="+88.8",
             colour=colour,
-            base_pt=BAR_VALUE_PT - 1,
+            base_pt=22.0,
             unit_pt=NOTE_PT - 1.0,
         )
         self._draw_text(p, row(17, 20), _CENTRE, speed_txt, self._font(NOTE_PT), OVERLAY_CAPTION)
 
 
-class GMeterWindow(_LiveModuleWindow):
-    """Lateral/longitudinal G dot inside a friction circle."""
+class GMeterWindow(_GlassWindow):
+    """The acceleration as a dot, in the instrument of the radar and the line.
+
+    The dot goes the way the tyres push the car: up while it speeds up, down
+    under braking, and to the side it turns to. The rings are half a g apart,
+    or a whole one on a long scale. The figure is the size of the load, and it
+    still grows past the last ring.
+    """
 
     MODULE_ID = "gmeter"
+    TITLE = "LFS Live - g-meter"
+    #: Nothing here belongs to one side: the glass takes the room of the lamps.
+    GLASS = 90.0
 
     def __init__(
         self,
@@ -290,17 +297,21 @@ class GMeterWindow(_LiveModuleWindow):
         opacity: float = 0.85,
         full_scale_g: float = 2.0,
     ) -> None:
-        super().__init__(
-            source,
-            size=(180, 180),
-            title="LFS Live - g-meter",
-            opacity=opacity,
-        )
+        super().__init__(source, opacity=opacity)
         self._full_scale_g = max(0.5, float(full_scale_g))
+        # The tyres shake more than an eye can follow.
+        self._dot = Glide(0.1), Glide(0.1)
 
     def set_full_scale_g(self, g: float) -> None:
         self._full_scale_g = max(0.5, float(g))
         self._invalidate()
+
+    def _look(self) -> tuple[Any, ...]:
+        return (self._full_scale_g,)
+
+    def _reach(self) -> float:
+        """Where the end of the scale is, a little inside the edge."""
+        return self._px(self.GLASS - 4.0)
 
     def _build_view(self) -> tuple[float, float, str, int] | None:
         """(dot x, dot y, readout, colour level), or ``None`` without data.
@@ -313,69 +324,47 @@ class GMeterWindow(_LiveModuleWindow):
         ay = self._snap.get("view_accel_lon_ms2")
         if ax is None or ay is None:
             return None
-        gx = float(ax) / GRAVITY
-        gy = float(ay) / GRAVITY
-        mag = math.hypot(gx, gy)
-        x, y = clip_to_circle(gx / self._full_scale_g, gy / self._full_scale_g, 1.0)
+        mag = math.hypot(float(ax), float(ay)) / GRAVITY
         if mag < G_MILD:
             level = _LEVEL_MILD
         elif mag < G_HARD:
             level = _LEVEL_FIRM
         else:
             level = _LEVEL_HARD
-        # The dot is kept to half a pixel of the dial as it is now.
+        full = GRAVITY * self._full_scale_g
+        x, y = (float(self._live(f"view_accel_{way}_ms2")) / full for way in ("lat", "lon"))
+        return (*self._kept(*clip_to_circle(x, y, 1.0)), format_g(mag), level)
+
+    def _kept(self, x: float, y: float) -> tuple[float, float]:
+        """The place of the dot, to half a pixel of the dial as it is now."""
         step = self._pixel_step(1.0)
-        return (
-            round(round(x / step) * step, 4),
-            round(round(y / step) * step, 4),
-            format_g(mag),
-            level,
-        )
+        return round(round(x / step) * step, 4), round(round(y / step) * step, 4)
 
-    def _paint_dial(self, p: QPainter, rect: QRectF, radius: float) -> None:
-        """Half-g guides and fixed orientation marks behind the moving dot."""
-        centre = rect.center()
-        cx, cy = centre.x(), centre.y()
-        hairline = max(0.8, self._px(1))
-        p.setPen(QPen(OVERLAY_LINE, hairline))
-        p.setBrush(self._inset())
-        p.drawEllipse(rect)
-        faint = QColor(OVERLAY_LINE)
-        faint.setAlphaF(0.55)
-        p.setPen(QPen(faint, hairline, Qt.PenStyle.DashLine))
-        p.drawLine(QPointF(rect.left(), cy), QPointF(rect.right(), cy))
-        p.drawLine(QPointF(cx, rect.top()), QPointF(cx, rect.bottom()))
-        p.save()
-        p.translate(centre)
-        rim = rect.width() / 2
-        for n in range(12):
-            major = n % 3 == 0
-            tick = self._px(6 if major else 3)
-            p.setPen(
-                QPen(OVERLAY_CAPTION if major else OVERLAY_LINE, hairline * (2 if major else 1))
-            )
-            p.drawLine(QPointF(0, -rim), QPointF(0, -rim + tick))
-            p.rotate(30)
-        p.restore()
+    def _moving(self) -> bool:
+        return self._build_view() is not None
 
-        per_g = radius / self._full_scale_g
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        for halves in range(1, math.ceil(2 * (self._full_scale_g - 1e-6))):
-            r = per_g * halves * 0.5
-            whole = halves % 2 == 0
-            p.setPen(
-                QPen(
-                    OVERLAY_LINE if whole else faint,
-                    hairline,
-                    Qt.PenStyle.SolidLine if whole else Qt.PenStyle.DashLine,
-                )
-            )
-            p.drawEllipse(centre, r, r)
+    def _in_motion(
+        self, view: tuple[float, float, str, int] | None
+    ) -> tuple[float, float, str, int] | None:
+        if view is None:
+            return None
+        now = self._source.moment
+        x, y, figure, level = view
+        across, up = self._dot
+        return (*self._kept(across.to(x, now), up.to(y, now)), figure, level)
 
-    def _paint_scale(self, p: QPainter, centre: QPointF, radius: float) -> None:
-        """Label the whole rings and the rim, keeping the dot in front."""
-        per_g = radius / self._full_scale_g
-        gap = self._px(4)
+    # ----- Painting -------------------------------------------------------
+
+    def _figure_rect(self) -> QRectF:
+        """At the top of the glass: no car speeds up as hard as it brakes and turns."""
+        middle, px = self._middle(), self._px
+        return QRectF(middle.x() - px(36), middle.y() - px(82), px(72), px(27))
+
+    def _labels(self) -> list[tuple[QRectF, str, QFont]]:
+        """The whole rings and the end of the scale, along the line to the right."""
+        centre, gap = self._middle(), self._px(4)
+        per_g = self._reach() / self._full_scale_g
+        labels = []
         for n in range(1, math.ceil(self._full_scale_g - 1e-6) + 1):
             g = min(n, self._full_scale_g)
             label = f"{g:g} g"
@@ -390,53 +379,60 @@ class GMeterWindow(_LiveModuleWindow):
             below = g < n and width + gap > (g - (n - 1)) * per_g
             x = centre.x() + g * per_g - width - self._px(3)
             y = centre.y() + (gap if below else -gap - height)
-            box = QRectF(x, y, width, height)
-            p.fillRect(box, self._inset())
+            labels.append((QRectF(x, y, width, height), label, font))
+        return labels
+
+    def _paint_guides(self, p: QPainter) -> None:
+        """The rings and their figures, cut out of the lines they are written on."""
+        p.save()
+        self._to_design(p)
+        faint = QColor(OVERLAY_LINE)
+        faint.setAlphaF(0.75)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        per_g = (self.GLASS - 4.0) / self._full_scale_g
+        crowded = self._full_scale_g > 3.0
+        for halves in range(1 + crowded, math.ceil(2 * (self._full_scale_g - 1e-6)), 1 + crowded):
+            whole = halves % 2 == 0
+            p.setPen(QPen(OVERLAY_BORDER, 1.2) if whole else QPen(faint, 1.0, Qt.PenStyle.DashLine))
+            p.drawEllipse(QPointF(), per_g * halves / 2.0, per_g * halves / 2.0)
+        self._paint_cross(p)
+        p.restore()
+        labels = self._labels()
+        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Clear)
+        for box in (self._figure_rect(), *(box for box, _label, _font in labels)):
+            p.fillRect(box, OVERLAY_INK)
+        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
+        for box, label, font in labels:
             self._draw_text(p, box, _RIGHT_BOTTOM, label, font, OVERLAY_CAPTION)
+        self._paint_rim(p)
 
     def _paint_content(self, p: QPainter, view: tuple[float, float, str, int] | None) -> None:
-        centre = QRectF(self.rect()).center()
-        side = min(self.width(), self.height()) - self._px(16)
-        rect = QRectF(0, 0, side, side)
-        rect.moveCenter(centre)
-        radius = side / 2 - self._px(4)
-        self._paint_dial(p, rect, radius)
-        corners = self._caption_rect()
-        self._draw_text(p, corners, _LEFT, "G", self._caption_font(), OVERLAY_CAPTION)
-        if view is None:
-            self._paint_scale(p, centre, radius)
-            return
-        x, y, readout, level = view
-        # Leave room for the dot even at full load in the upper-right quadrant.
-        width = self._px(36)
-        right = self.width() - self._px(7)
+        centre, px = self._middle(), self._px
+        self._paint_ground(p)
+        x, y, readout, level = view or (0.0, 0.0, NO_VALUE, _LEVEL_MILD)
+        colour = (OVERLAY_GOOD, OVERLAY_CAUTION, OVERLAY_PAST)[level]
+        point = centre + QPointF(x, -y) * self._reach()
+        if view is not None:
+            # Keep the direction visible when the dot reaches the rim.
+            ray = QColor(colour)
+            ray.setAlphaF(0.65)
+            p.setPen(QPen(ray, max(1.0, px(2))))
+            p.drawLine(centre, point)
+        self._draw_still(p, self._paint_guides)
         self._draw_value(
             p,
-            QRectF(right - width, self._px(4), width, corners.height()),
+            self._figure_rect(),
             readout,
             unit="g",
             template="8.8",
             colour=OVERLAY_TEXT,
-            base_pt=NOTE_PT + (5 if len(readout) <= 3 else 2),
+            base_pt=17.0,
             unit_pt=CAPTION_PT + 1,
         )
-        if level == _LEVEL_MILD:
-            col = OVERLAY_GOOD
-        elif level == _LEVEL_FIRM:
-            col = OVERLAY_CAUTION
-        else:
-            col = OVERLAY_PAST
-        point = centre + QPointF(x * radius, -y * radius)
-        # Keep the direction visible when the dot reaches the rim.
-        ray = QColor(col)
-        ray.setAlphaF(0.65)
-        p.setPen(QPen(ray, max(1.0, self._px(2))))
-        p.drawLine(centre, point)
-        self._paint_scale(p, centre, radius)
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(OVERLAY_CAPTION)
-        p.drawEllipse(centre, self._px(2), self._px(2))
-        dot = self._px(7.5)
-        p.setBrush(col)
-        p.setPen(QPen(OVERLAY_INK, max(1.0, self._px(1.5))))
-        p.drawEllipse(point, dot, dot)
+        p.drawEllipse(centre, px(2), px(2))
+        if view is not None:
+            p.setBrush(colour)
+            p.setPen(QPen(OVERLAY_INK, max(1.0, px(1.5))))
+            p.drawEllipse(point, px(7.5), px(7.5))

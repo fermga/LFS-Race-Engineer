@@ -105,6 +105,7 @@ RU: dict[str, str] = {
     "At cursor": "Под курсором",
     "Available ({n})": "Доступно ({n})",
     "Δ time": "Δ времени",
+    "Δ speed": "Δ скорости",
     "Cursor readings": "Показания под курсором",
     "Group channels with matching units on one axis.": "Объединить каналы с одинаковыми единицами измерения на одной оси.",
     (
@@ -920,9 +921,7 @@ RU: dict[str, str] = {
     "Ahead of personal best at the last split": "Опережает личный рекорд на последней отсечке",
     "Behind personal best at the last split": "Уступает личному рекорду на последней отсечке",
     "Brake": "Тормоз",
-    "Steering demand at the road wheels, in degrees. Arrows show the turn direction.": (
-        "Угол поворота управляемых колёс в градусах. Стрелки указывают направление поворота."
-    ),
+    "Angle of the front wheels in degrees, with an arrow to the side they turn to. The drawing turns four times as far, so that you see small corrections.": "Угол передних колёс в градусах со стрелкой в сторону поворота. Рисунок поворачивается вчетверо сильнее, чтобы были видны небольшие поправки.",
     "Monitor": "Монитор",
     "Driver view": "Вид пилота",
     (
@@ -1240,12 +1239,16 @@ RU: dict[str, str] = {
     "Performance": "Темп",
     "3-lap avg.": "Ср. 3 кр.",
     "Air now °C": "Воздух сейчас, °C",
-    "Air °C · Δ at line": "Воздух, °C · Δ на линии",
-    "Δ at line °C": "Δ на линии, °C",
+    "Air °C · Ø {n}-lap avg.": "Воздух, °C · Ø ср. {n} кр.",
+    "Front {change}": "Спереди {change}",
+    "Rear {change}": "Сзади {change}",
+    "Left {change}": "Слева {change}",
+    "Right {change}": "Справа {change}",
     "Strategy": "Стратегия",
     "Avg. / lap": "Ср. за круг",
     "Range": "Запас хода",
-    "{change} vs ref.": "{change} к эталону",
+    "Against the driver's best lap, at this point of the track": "Относительно лучшего круга пилота в этой точке трассы",
+    "{change}/lap": "{change}/кр.",
     "Previous best": "Предыдущий рекорд",
     "Sectors (s)": "Секторы (с)",
     "S{n}": "S{n}",
@@ -2153,22 +2156,18 @@ RU: dict[str, str] = {
         "Стрелки показывают направление каждой машины. Буква P отмечает машины на пит-лейне."
         " Чтобы приблизить карту, нажмите на лупу на слое поверх игры. Приближенная карта следует за вашей машиной."
     ),
+    "The road turns under your car, with the theoretical line on it. When the line is not under the car, a lamp lights up on the side where it is. The figures are the share of this lap and of the last one that you drove on it. To zoom, click the magnifier on the layer over the game.": "Трасса поворачивается под вашей машиной, на ней нарисована теоретическая траектория. Когда траектория проходит не под машиной, загорается лампа с той стороны, где она находится. Цифры — доля этого и прошлого круга, которую вы проехали по ней. Чтобы приблизить, нажмите на лупу на слое поверх игры.",
     "Your car": "Ваша машина",
     "Has lapped you": "Обогнал вас на круг",
     "You have lapped": "Вы обогнали на круг",
-    (
-        "Up to three cars ahead and three behind. The closest are next to your row. "
-        "Distances follow the track, including lapped cars."
-    ): (
-        "До трёх машин впереди и трёх сзади. Ближайшие расположены рядом с вашей строкой. "
-        "Расстояния считаются вдоль трассы с учётом круговых."
-    ),
+    "Up to three cars ahead and three behind, on a strip of road and in the colors they have on the map. The closest are next to yours. Distances follow the track, including lapped cars.": "До трёх машин впереди и трёх сзади на отрезке трассы, тех же цветов, что и на карте. Ближайшие расположены рядом с вашей. Расстояния считаются вдоль трассы с учётом круговых.",
     "Waiting for InSim": "Ожидание InSim",
     "Track reference unavailable": "Нет данных трассы",
     "Track position unavailable": "Положение на трассе недоступно",
     "Partial data": "Неполные данные",
     "No other cars on track": "Других машин на трассе нет",
-    "Speed delta": "Разница скоростей",
+    "Speed delta lights": "Индикатор разницы скоростей",
+    "Speed delta dial": "Стрелка разницы скоростей",
     "Shift lights": "Индикатор переключения",
     "Rev counter": "Тахометр",
     "Speedometer": "Спидометр",
@@ -2176,14 +2175,19 @@ RU: dict[str, str] = {
     "Laps of fuel": "Запас топлива в кругах",
     "Grip": "Зацеп",
     "Flags": "Флаги",
-    "Time gained or lost against your best lap, at this point of the track": "Выигрыш или потеря времени в этой точке относительно вашего лучшего круга",
-    "Your speed now against your best lap at this point": "Текущая скорость в сравнении с той же точкой вашего лучшего круга",
+    "Time gained or lost against your best lap, at this point of the track. From the middle, green lamps light up to the left as you gain and red ones to the right as you lose.": "Выигрыш или потеря времени в этой точке относительно вашего лучшего круга. От середины влево загораются зелёные лампы, если вы выигрываете, и вправо — красные, если теряете.",
+    "Time gained or lost against your best lap, at this point of the track. The needle is upright while you are level.": "Выигрыш или потеря времени в этой точке относительно вашего лучшего круга. Стрелка стоит вертикально, когда разницы нет.",
+    "Your speed now against your best lap at this point. From the middle, green lamps light up to the right if you are faster and red ones to the left if you are slower.": "Текущая скорость в сравнении с той же точкой вашего лучшего круга. От середины вправо загораются зелёные лампы, если вы едете быстрее, и влево — красные, если медленнее.",
+    "Your speed now against your best lap at this point. The needle is upright while you are level.": "Текущая скорость в сравнении с той же точкой вашего лучшего круга. Стрелка стоит вертикально, когда разницы нет.",
     "Position, lap, lap times, gaps and the standings": "Позиция, круг, время кругов, разрывы и таблица результатов",
     "Seconds and metres to the car ahead of you in the standings": "Секунды и метры до машины на позицию выше",
     "Seconds and metres to the car behind you in the standings": "Секунды и метры до машины на позицию ниже",
+    "Your last ten whole laps as a line: the higher, the faster. In a race it also shows the car ahead of you in the standings and the one behind. The trend is how much slower or faster you get with each lap.": "Последние десять полных кругов в виде линии: чем выше, тем быстрее круг. В гонке видны и круги машин, идущих в классификации перед вами и за вами. Динамика — сколько вы теряете или выигрываете с каждым кругом.",
     "The gear, as one big digit": "Передача одной крупной цифрой",
-    "Lamps light up one by one as the revs rise, as on the wheel of a single-seater. The two orange ones at the end flash close to your redline: time to change up.": "Лампы загораются одна за другой с ростом оборотов, как на руле формульной машины. Две оранжевые в конце мигают вблизи красной зоны: пора переключаться вверх.",
+    "Lamps light up one by one as the revs rise, as on the wheel of a single-seater. The two orange ones at the end flash close to your rev limit: time to change up.": "Лампы загораются одна за другой с ростом оборотов, как на руле формульной машины. Две оранжевые в конце мигают вблизи предельных оборотов: пора переключаться вверх.",
     "Engine speed on a round dial with a needle, as in the car, and as a figure. Red starts where the orange shift lights begin to flash.": "Обороты двигателя на круглой шкале со стрелкой, как в машине, и цифрами. Красная зона начинается там, где начинают мигать оранжевые лампы индикатора переключения.",
+    "Pedals and steering": "Педали и руль",
+    "Clutch, brake and throttle fill up as you press them. The steering wheel shows the angle of the front wheels, and its drawing turns four times as far so that you see small corrections.": "Сцепление, тормоз и газ заполняются по мере нажатия. Руль показывает угол передних колёс, а его рисунок поворачивается вчетверо сильнее, чтобы были видны небольшие поправки.",
     "Speed in km/h": "Скорость в км/ч",
     "Speed in km/h on a round dial with a needle, as in the car, and as a figure": "Скорость в км/ч на круглой шкале со стрелкой, как в машине, и цифрами",
     "Fuel left in the tank": "Остаток топлива в баке",
@@ -2192,13 +2196,7 @@ RU: dict[str, str] = {
     "Braking, acceleration and cornering, as a dot on a dial": "Торможение, разгон и прохождение поворотов в виде точки на шкале",
     "Two lamps, blue on the left and yellow on the right. Each one lights up while its flag is out.": "Две контрольные лампы: синяя слева, жёлтая справа. Каждая горит, пока действует её флаг.",
     "An orange lamp is lit while the limiter is on, and flashes while you are too fast. The pit speed limit is always shown. In the pit lane or with the limiter on, so are your speed and the difference.": "Оранжевая лампа горит при включённом ограничителе и мигает, пока вы едете слишком быстро. Ограничение скорости на пит-лейне показано всегда, а на пит-лейне или при включённом ограничителе — ещё ваша скорость и разница.",
-    (
-        "360° view. A split yellow light means a car is close. A solid red bar means it is "
-        "alongside."
-    ): (
-        "Обзор 360°. Жёлтые сегменты показывают приближение машины. Сплошная красная полоса"
-        " означает, что машина рядом с вами."
-    ),
+    "360° view, with the cars in the colors they have on the map. When one enters the red ring, the lamp on its side lights up.": "Обзор 360°: машины тех же цветов, что и на карте. Когда машина входит в красное кольцо, загорается лампа с её стороны.",
     "Select all": "Выбрать все",
     "Restore selection": "Вернуть выбор",
     "Restore the layers you had selected before selecting or deselecting all.": "Восстанавливает набор слоёв до установки или снятия всех флажков.",
@@ -2217,8 +2215,10 @@ RU: dict[str, str] = {
     "Yellow:": "Жёлтый:",
     "White:": "Белый:",
     "Full scale (±):": "Предел шкалы (±):",
-    "Delta bar": "Шкала дельты",
-    "Redline:": "Красная зона:",
+    "Delta lights": "Индикатор дельты",
+    "Delta dial": "Стрелка дельты",
+    "Delta": "Дельта",
+    "Rev limit:": "Предельные обороты:",
     "Full scale:": "Предел шкалы:",
     "G-meter": "Индикатор перегрузок",
     (
@@ -2312,7 +2312,6 @@ RU: dict[str, str] = {
     "Set up layers at any time. Press Capture above for live data.": "Слои можно настроить в любой момент. Для получения данных нажмите «Запись» вверху.",
     "NO DATA": "НЕТ ДАННЫХ",
     "SPEED": "СКОРОСТЬ",
-    "SPEED DELTA": "Δ СКОРОСТИ",
     "AHEAD": "ВПЕРЕДИ",
     "BEHIND": "СЗАДИ",
     "PIT LIMITER": "ЛИМИТЕР",
@@ -2504,6 +2503,9 @@ RU: dict[str, str] = {
     "total": "всего",
     "Gap ahead": "Разрыв впереди",
     "Gap behind": "Разрыв сзади",
+    "Pace": "Темп кругов",
+    "Trend": "Динамика",
+    "No whole laps yet": "Полных кругов пока нет",
     "Fuel laps left": "Остаток в кругах",
     "Timing": "Хронометраж",
     "Gaps to rivals": "Разрывы с соперниками",

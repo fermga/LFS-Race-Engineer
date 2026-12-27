@@ -998,43 +998,51 @@ sekmesini açın. Piste çıkmadan önce kontrolleri deneyebilirsiniz.
 
 Seyirci olarak izliyorsanız [LFS kamerasını kontrol etmek](#109-reji) için
 **Reji** kutusunu işaretleyin. Bu ayrı masaüstü paneli kayıt olmadan çalışır.
-Aşağıdaki adımlar 19 sürüş katmanını kapsar.
+Aşağıdaki adımlar 24 sürüş katmanını kapsar.
 
 1. **Katmanlar** altında bir ad seçerek açıklamasını okuyun ve ayarları
    **Örnek verilerle önizleme** alanında deneyin. Bir ad seçmek canlı
    pencereyi değiştirmez.
-2. Bir katmanı göstermek için kutusunu işaretleyin.
-   **Tümünü seç** düğmesi 19 sürüş katmanını etkinleştirir.
-   **Tümünün seçimini kaldır** düğmesi pencereleri gizler. Önceki seçiminizi,
-   Studio’yu yeniden başlattıktan sonra bile, **Seçimi geri yükle** düğmesiyle
-   geri getirebilirsiniz.
+2. Bir katmanı göstermek için kutusunu işaretleyin. **Tümünü seç** düğmesi 24
+   sürüş katmanını etkinleştirir. **Tümünün seçimini kaldır** düğmesi
+   pencereleri gizler. Önceki seçiminizi, Studio’yu yeniden başlattıktan sonra
+   bile, **Seçimi geri yükle** düğmesiyle geri getirebilirsiniz.
 3. Canlı veri almak için üst çubuktaki **● KAYIT** düğmesine basın. Turları
    kaydetmeden sürmek için önce **Kayıt ayarları…** penceresinde
    **Yalnızca overlay (CSV kaydı yok)** kutusunu işaretleyin.
 
-Antrenman için sade bir düzen olarak **Delta çubuğu** ve **Tutuş**
+Antrenman için sade bir düzen olarak **Delta ışıkları** ve **Tutuş**
 katmanlarını deneyin. Yarışta bunlara **Radar**, **Bayraklar** ve
 **Tur cinsinden yakıt** katmanlarını ekleyebilirsiniz. Studio; işaretli
 katmanları ve bunların konumunu, boyutunu ve opaklığını hatırlar.
 
-### 10.1. 19 katman
+### 10.1. 24 katman
 
 **Zamanlama**
 
 | Katman | Nasıl okunur |
 | --- | --- |
-| **Delta çubuğu** | Pistin bu noktasındaki zamanınızı kayıttaki en iyi turunuzla karşılaştırır. Solda yeşil, önde olduğunuzu gösterir (`−0.024 s`, 24 milisaniye). Sağda kırmızı, geride olduğunuzu gösterir (`+0.054 s`, 54 milisaniye). |
-| **Hız deltası** | Aynı noktadaki hızınızı karşılaştırır. Burada kazanç daha yüksek hız anlamına gelir ve sağa doğru yeşil renkte gösterilir. Daha düşük hız, çubuğu sola doğru kırmızı renkte uzatır. Çubuğun ölçeği ±20 km/h aralığını kapsar. |
+| **Delta ışıkları** | Pistin bu noktasındaki zamanınızı kayıttaki en iyi turunuzla karşılaştırır. Öndeyseniz ortadan sola doğru yeşil ışıklar (`−0.024 s`, 24 milisaniye), gerideyseniz sağa doğru kırmızı ışıklar yanar (`+0.054 s`, 54 milisaniye). |
+| **Delta kadranı** | Aynı değeri ibreli bir yarım kadranda gösterir. Fark olmadığında ibre dik durur. Zaman kazandığınızda sola, yeşile, kaybettiğinizde sağa, kırmızıya yatar. |
+| **Hız deltası ışıkları** | Aynı noktadaki hızınızı karşılaştırır. Burada kazanç daha yüksek hız anlamına gelir ve sağa doğru yeşil renkte gösterilir. Daha düşük hızda sola doğru kırmızı ışıklar yanar. Ölçek ±20 km/h aralığını kapsar. |
+| **Hız deltası kadranı** | Aynı hız karşılaştırmasını ibreli bir yarım kadranda gösterir. |
 | **Seans bilgisi** | Seans türü, sıra, pilotun turu, mevcut, son ve en iyi tur zamanları, delta, farklar ve sıralama. Tur sayısı sabit bir yarışta `9/20`, pilotun yirmi turluk yarışın dokuzuncu turunda olduğunu gösterir. Kompakt görünümde uyarı olarak yalnızca [etkin cezanız](#122-seansı-takip-etme), iki farkın arasında turuncu renkte görünür. Genişletilmiş sıralama her pilotun etkin cezasını gösterir ve yarış dışı kalanları gri bir çarpıyla işaretler. |
 | **Öndekiyle fark**, **Arkadakiyle fark** | Rakibin sırası, mesafesi ve saniye cinsinden fark. Bu katmanlar sıralamadaki düzene öncelik verir. Sıralamadaki komşu araç yoksa pistteki fiziksel yakınlığı esas alabilirler. |
+| **Tempo** | Son on tam turunuzu bir çizgiyle gösterir. Tur ne kadar hızlıysa o kadar yukarıda yer alır ve beyaz nokta en iyisini işaretler. Yarışta bir sıra önünüzdeki ve bir sıra arkanızdaki aracın da haritadaki renkleriyle kendi çizgisi vardır. **Eğilim**, zamanınızın her turda ne kadar değiştiğini gösterir: hızlandığınız sürece yeşil ve negatiftir. |
 
-Delta çubukları için kayıtta, iki bitiş çizgisi geçişi arasında tamamlanmış
+Dört delta katmanı için kayıtta, iki bitiş çizgisi geçişi arasında tamamlanmış
 bir tur gerekir. Duran start bu referans için sayılmaz. Tire işareti, henüz
 karşılaştırma olmadığını gösterir. `+0.000`, milisaniyesine kadar eşitlik
-demektir. Dosya analizi için sabitlediğiniz tur ise ayrı bir seçimdir.
-Çubuğun iki ucundan birindeki ok ucu, değerin ölçeğin dışında kaldığını
-gösterir. Frenlemede daha fazla süre kaybettiyseniz bir viraj çıkışında daha
-hızlı olsanız bile turda geride olabilirsiniz.
+demektir. Dosya analizi için sabitlediğiniz tur ise ayrı bir seçimdir. Ölçeğin
+dışında o taraftaki tüm ışıklar yanar, ibre uçta bekler ve sayı değişmeye devam
+eder. Frenlemede daha fazla süre kaybettiyseniz bir viraj çıkışında daha hızlı
+olsanız bile turda geride olabilirsiniz.
+
+**Tempo** yalnızca tam turları çizer. Alttaki **P** harfi bir pit ziyaretini
+işaretler ve ardından yeni bir çizgi başlar. Eğilim, son duruşunuzdan bu yana
+tamamladığınız son beş turla hesaplanır. Bunların en iyisinden %3’ten fazla
+yavaş olan turlar sayılmaz ve en az dört tur gerekir. Antrenmanda ve sıralama
+turlarında katman yalnızca kendi turlarınızı gösterir.
 
 Sıralamada açık mavi satırınızı bulun. Yarışta devam eden turu, son tur
 zamanını, liderle farkı, öndeki araçla aralığı ve pit stopları karşılaştırın.
@@ -1053,14 +1061,15 @@ fark katmanları yalnızca mesafeyi gösterir.
 | Katman | Nasıl okunur |
 | --- | --- |
 | **Vites** | İleri vitesler beyaz, boş vites (`N`) açık mavi ve geri vites (`R`) sarı renkte gösterilir. |
-| **Vites ışıkları** | Tek koltuklu yarış araçlarının direksiyonundaki gibi yan yana on beş ışık ve altında sayı. Ayarlanan kırmızı çizginin %60’ından itibaren birer birer yanarlar: beş yeşil, beş kırmızı ve %84’ten itibaren beş mavi. %95’te sıranın sonundaki iki turuncu ışık yanıp sönmeye başlar: vites büyütme zamanı. Kırmızı çizgide on beş ışığın tümü maviye döner. |
-| **Devir saati** | Bin rpm cinsinden numaralandırılmış, ibreli yuvarlak kadran ve altında tam değer. Sarı ve kırmızı, ayarlanan kırmızı çizginin %84’ünde ve %95’inde, **Vites ışıkları** katmanındaki mavi ve turuncu ışıkların yandığı yerde başlar. |
+| **Vites ışıkları** | Tek koltuklu yarış araçlarının direksiyonundaki gibi yan yana on beş ışık ve altında sayı. Ayarlanan devir sınırının %60’ından itibaren birer birer yanarlar: beş yeşil, beş kırmızı ve %84’ten itibaren beş mavi. %95’te sıranın sonundaki iki turuncu ışık yanıp sönmeye başlar: vites büyütme zamanı. Devir sınırında on beş ışığın tümü maviye döner. |
+| **Devir saati** | Bin rpm cinsinden numaralandırılmış, ibreli yuvarlak kadran ve altında tam değer. Sarı ve kırmızı, ayarlanan devir sınırının %84’ünde ve %95’inde, **Vites ışıkları** katmanındaki mavi ve turuncu ışıkların yandığı yerde başlar. |
 | **Hız** | Hız, km/h cinsinden. Duran bir araç geçerli bir `0` okuması verebilir. |
 | **Hız göstergesi** | km/h cinsinden, ibreli yuvarlak kadran ve altında tam değer. Ölçeğin sonu aşılırsa ibre orada kalır, sayı artmaya devam eder. |
+| **Pedallar ve direksiyon** | Debriyaj, fren ve gaz, araçtaki sırasıyla yer alır ve siz bastıkça dolar. Direksiyon, küçük düzeltmeleri görebilmeniz için ön tekerleklerin dört katı döner. Sayı tekerleklerin gerçek açısıdır; yanındaki ok, döndükleri yönü gösterir. Direksiyon için genişletilmiş OutSim (`OutSim Opts 1ff`) gerekir. Bu veri yoksa sayının yerinde tire görünür ve direksiyon soluklaşır. |
 | **Yakıt %** | Pompa simgesinin yanında yakıt seviyesi, altında çeyrek depo işaretli bir şerit. %15’in altında sarı, %5’in altında kırmızıdır. |
 | **Tur cinsinden yakıt** | Pompa simgesinin yanında, son tüketim hızınıza göre menzil. Bitiş tahmini mevcutsa bitişteki yakıt payı altta, damalı bayrağın yanında görünür ve rengi uyarı görevi görür. Bu pay pit yolunda kaybolur. |
 | **Tutuş** | Dört lastiğin üstten görünümü; her biri aracın çevresinde kendi yerindedir. Bir lastik tutuş kaybettikçe boşalır; kilitlendiğinde, patinaj yaptığında veya kaydığında bir simgeyle bütünüyle yanar. Renkler ve simgeler bölüm 10.5’te açıklanır. |
-| **G ölçer** | Nokta, boyuna ve yanal ivmeyi birleştirir. Halkalar yarım g aralıklıdır. Nokta 0,5 g’nin altında yeşil, 0,5 g’den itibaren sarı ve 1 g’den itibaren turuncudur. Kenara ulaşsa bile sayı toplamı göstermeye devam eder. |
+| **G ölçer** | Nokta, lastiklerin aracı ittiği yöne gider: hızlanırken yukarı, frenlerken aşağı ve döndüğünüz tarafa doğru. Halkalar yarım g aralıklıdır, ölçek 3 g’yi aşarsa aralık 1 g olur. Nokta 0,5 g’nin altında yeşil, 0,5 g’den itibaren sarı ve 1 g’den itibaren turuncudur. Kenara ulaşsa bile sayı toplamı göstermeye devam eder. |
 
 **Yarış**
 
@@ -1068,9 +1077,10 @@ fark katmanları yalnızca mesafeyi gösterir.
 | --- | --- |
 | **Bayraklar** | Kutu işaretli olduğu sürece yerinde kalan iki ikaz lambası. Soldaki mavi lamba, gözlemlenen pilota mavi bayrak gösterildiğinde yanar. Sağdaki sarı lamba, LFS yavaş veya duran bir araç için uyarı verdiğinde yanar. İkisi birlikte yanabilir. |
 | **Pit hız sınırlayıcı** | Kutusu işaretli olduğu sürece görünür kalır. Turuncu ikaz lambası sınırlayıcı açıkken yanar ve hızınız sınıra inene kadar yanıp söner. Pistte, sınırlayıcı kapalıyken yalnızca **SINIRLAYICI KAPALI** yazısını ve ayarlanan pit hız sınırını gösterir. Pit yolunda veya sınırlayıcı açıkken hızınızı, sınırla aradaki farkı ve fazla hızlıysanız bir uyarıyı da gösterir. |
-| **Radar** | Yakındaki araçların 360° görünümü. Açık mavi aracınız yukarı bakar. Burun ve camlar her rakibin hangi yöne baktığını gösterir. |
-| **Pist trafiği** | Açık mavi satırınız ortada kalır. Öndeki en fazla üç araç üstünüzde, arkadaki en fazla üç araç altınızda görünür. En yakın olanlar hemen yanınızda yer alır. Sol sütun pist boyunca mesafeyi metre olarak gösterir. Yarışta sağ sütun sırayı gösterir. |
+| **Radar** | Yakındaki araçların yuvarlak bir gösterge üzerinde 360° görünümü. Yeşil okunuz ortada kalır ve yukarı bakar. Diğer araçlar, [haritadaki](#108-canlı-harita-ve-renkler) renkleriyle ve baktıkları yöne dönük oklar olarak görünür. Bir taraftan bir araç kırmızı halkaya girdiğinde o tarafın ikaz lambası yanar. |
+| **Pist trafiği** | Yeşil okunuz bir pist parçasının ortasında kalır. Öndeki en fazla üç araç üstünüzde, arkadaki en fazla üç araç altınızda, haritadaki renkleriyle görünür. En yakın olanlar hemen yanınızda yer alır. Sol sütun pist boyunca mesafeyi metre olarak gösterir. Yarışta sağ sütun sırayı gösterir. |
 | **Pist haritası** | Tanınan bir pistte InSim konumlarını kullanarak tüm araçları takip edin. Her ok, aracın baktığı yönü gösterir. Yönü olmayan bir işaret, yön bilgisinin eksik olduğu anlamına gelir. |
+| **Teorik çizgi** | Pist, üzerindeki teorik çizgiyle birlikte aracınızın altında döner. Çizgi aracın altından geçmiyorsa çizginin bulunduğu taraftaki ikaz lambası yanar. Sayılar, bu turun ve önceki turun ne kadarını çizgi üzerinde sürdüğünüzü gösterir. Bkz. [aracınızın altındaki çizgi](#aracınızın-altındaki-çizgi). |
 
 Fark gösterildiğinde; hızınız sınırın en az 1 km/h altındaysa yeşil,
 sınırın 1 km/h üstünü aşıyorsa kırmızı, ikisinin arasındaysa sarı renktedir.
@@ -1079,10 +1089,10 @@ Rakam hâlâ sarı olsa bile gerçek sınıra uyun. Sinyal kesildiğinde
 
 ### 10.2. Pencereleri yerleştirme
 
-- Sıralama ve farklar solda, araç verileri ve deltalar alt kenar boyunca,
-  uyarılar ise sağda görünür. Harita geniş ekranlarda sağda, daha dar
-  ekranlarda solda açılır. İlk kez etkinleştirildiğinde, yerini başka bir
-  katman kaplıyorsa karşı tarafı dener. Studio, daha önce kaydettiğiniz
+- Sıralama, farklar ve tempo solda, aracın göstergeleri alt kenar boyunca,
+  uyarılar, trafik ve radar ise sağda görünür. Harita geniş ekranlarda sağda,
+  daha dar ekranlarda solda açılır. İlk kez etkinleştirildiğinde, yerini başka
+  bir katman kaplıyorsa karşı tarafı dener. Studio, daha önce kaydettiğiniz
   konumları ve boyutları korur.
 - Bir pencereyi taşımak için sürükleyin. Yeniden boyutlandırmak için sağ alt
   köşesini sürükleyin. İçerik pencereye sığacak şekilde ölçeklenir.
@@ -1098,12 +1108,11 @@ Veri yaklaşık 1,5 s boyunca gelmezse pencereler soluklaşır ve **VERİ YOK**
 yazısını gösterir. Kaydın çalıştığını ve LFS’nin telemetri gönderdiğini
 kontrol edin.
 
-Pencereler, LFS’nin sürüş sırasında gösterdiği harflerin tarzında bu
-uygulama için çizilmiş harfler kullanır. **Seans bilgisi** katmanındaki üç
-tur zamanınız, fark katmanlarındaki saniyeler, tur cinsinden yakıt ve iki
-kadrandaki sayılar kronometre rakamlarıyla yazılır. Çince karakterler gibi
-bu yazı tiplerinde bulunmayan karakterler bir sistem yazı tipiyle
-gösterilir.
+Pencereler, LFS’nin sürüş sırasında gösterdiği harflerin tarzında bu uygulama
+için çizilmiş harfler kullanır. **Seans bilgisi** katmanındaki üç tur zamanınız,
+fark katmanlarındaki saniyeler, tur cinsinden yakıt ile hız göstergesi ve devir
+saatindeki sayılar kronometre rakamlarıyla yazılır. Çince karakterler gibi bu
+yazı tiplerinde bulunmayan karakterler bir sistem yazı tipiyle gösterilir.
 
 ### 10.3. Bir katmanı ayarlama
 
@@ -1114,14 +1123,17 @@ katman gizliyken bile başlangıçtaki boyutu geri yükler.
 
 | Katman | Ayar | Varsayılan değer ve ayar aralığı |
 | --- | --- | --- |
-| **Delta çubuğu** | **Tam ölçek (±)** | Her iki yanda 2000 ms. 200 ile 10 000 ms arasında ayarlanabilir. |
-| **Vites ışıkları**, **Devir saati** | **Kırmızı çizgi** | 8000 rpm. 2000 ile 20 000 rpm arasında ayarlanabilir. İki katman için ortaktır. Işıkların nerede yanacağını ve yanıp sönmeye başlayacağını, kadran ölçeğinin nerede biteceğini ve sarı ile kırmızının nerede başlayacağını belirler. |
+| **Delta ışıkları**, **Delta kadranı** | **Tam ölçek (±)** | Her iki yanda 2000 ms. 200 ile 10 000 ms arasında ayarlanabilir. İki katman için ortaktır. |
+| **Vites ışıkları**, **Devir saati** | **Devir sınırı** | 8000 rpm. 2000 ile 20 000 rpm arasında ayarlanabilir. İki katman için ortaktır. Işıkların nerede yanacağını ve yanıp sönmeye başlayacağını, kadran ölçeğinin nerede biteceğini ve sarı ile kırmızının nerede başlayacağını belirler. |
 | **Hız göstergesi** | **Tam ölçek** | 300 km/h. 100 ile 500 km/h arasında ayarlanabilir. Kadrandaki son değerdir. |
 | **G ölçer** | **Tam ölçek** | Kenarda 2 g. 0,5 ile 4 g arasında ayarlanabilir. |
 | **Pit hız sınırlayıcı** | **Hız sınırı** | 80 km/h. 20 ile 200 km/h arasında ayarlanabilir. Seansın hız sınırıyla eşleştirin. Bu ayar yalnızca göstergeyi değiştirir. |
 | **Radar** | **Ölçek** | 30 m. 5 ile 200 m arasında ayarlanabilir. |
 | **Radar** | **Kırmızı**, **Sarı**, **Beyaz** | 2, 5 ve 12 m mesafedeki halkalar. Ayar aralıkları sırasıyla 0,5 ile 50 m, 1 ile 80 m ve 2 ile 200 m arasındadır. Mesafeleri artan sırada tutun. |
 | **Seans bilgisi** | **Kompakt düzen** | Sıralamayı gizler; pilotun verilerini ve liderin adını bırakır. Düzenler arasında geçiş yapmak için kilidi açık pencereye çift tıklamanız da yeterlidir. |
+
+Gözlemci’nin **Mühendis** görünümündeki kadranlar, radar ve sınırlayıcı lambası
+da aynı ayarları kullanır.
 
 ### 10.4. Tam ekranda LFS
 
@@ -1179,28 +1191,27 @@ bitirdiğinizde veya güvenilir veri olmadığında pay kaybolur.
 
 ### 10.7. Rakipleri trafikten ayırt etme
 
-Yanınızdaki boşluğu kontrol etmek için **Radar** katmanını kullanın. Bölünmüş
-sarı ışık, o tarafta yakın bir araç olduğu konusunda uyarır; kesintisiz
-kırmızı çubuk ise aracın sizinle yan yana olduğunu gösterir. Uyarının
-bulunduğu yükseklik, diğer aracın biraz önde mi yoksa arkada mı olduğunu
-gösterir. Bu ışıklar, renkli halkalardan bağımsız olarak göreli konuma göre
-yanar.
+Yanınızdaki boşluğu kontrol etmek için **Radar** katmanını kullanın. Göstergenin
+her iki yanında kırmızı bir ikaz lambası vardır. O taraftan bir araç kırmızı
+halkaya girdiğinde lamba yanar. Mesafe, aracın gövdesine kadar ölçülür. Halkanın
+içindeki araç tam önünüzde veya tam arkanızdaysa ikisi birden yanar. Sarı ve
+beyaz halkalar yalnızca mesafe için kılavuzdur.
 
-Sol alt köşe geçerli menzili gösterir. Başka bir araç yaklaştıkça radar
-görüntüyü iki kez yakınlaştırır. Varsayılan ayarlarda menzil 30 m’den 15 m’ye,
-ardından 10 m’ye iner. Beyaz bir dış çizgi, fark katmanlarının izlediği
-rakipleri işaretler. Bu rakipler radarın dışındaysa, bilgi mevcut olduğunda
-sağ üstteki ok öndeki mesafeyi, sağ alttaki ok ise arkadaki mesafeyi
-gösterir.
+Camın üzerindeki sayı, kenara kadar olan mesafedir. Başka bir araç yaklaştıkça
+radar görüntüyü iki kademede yakınlaştırır. Varsayılan ayarlarda menzil 30 m’den
+15 m’ye, ardından 10 m’ye iner. Fark katmanlarının izlediği bir rakip kenarın
+dışındaysa camın üstündeki veya altındaki küçük ok, ne kadar önde veya geride
+olduğunu gösterir.
 
-Pistte boş bir bölüm aramak için **Pist trafiği** katmanını kullanın. Bu
-katman araçları, bitiş çizgisinin öte yanındakiler dahil, pist boyunca
-mesafeye göre sıralar. Tur bindirilmiş araçlar sayılır, pitteki araçlar ise
-hariç tutulur. Örneğin tur bindirilmiş bir araç 12 m uzaktayken sıra
-mücadelesi verdiğiniz rakip birkaç saniye uzakta olabilir. Her iki okuma da
-doğru olabilir. Bu katman, tanınan bir pist ve InSim konum verisi gerektirir.
-**Kısmi veri** uyarısı, eksik veya yaklaşık konumları bildirir. Pit yoluna
-girdiğinizde listenin yerini **PİTTE** yazısı alır.
+Pistte boş bir bölüm aramak için **Pist trafiği** katmanını kullanın. Bu katman
+araçları, bitiş çizgisinin öte yanındakiler dahil, pist boyunca mesafeye göre
+sıralar. Pist parçası ölçekli değildir: sonraki araç her zaman bir satır
+ötededir. Tur bindirilmiş araçlar sayılır, pitteki araçlar ise hariç tutulur.
+Örneğin tur bindirilmiş bir araç 12 m uzaktayken sıra mücadelesi verdiğiniz
+rakip birkaç saniye uzakta olabilir. Her iki okuma da doğru olabilir. Bu katman,
+tanınan bir pist ve InSim konum verisi gerektirir. **Kısmi veri** uyarısı, eksik
+veya yaklaşık konumları bildirir. Pit yoluna girdiğinizde listenin yerini
+**PİTTE** yazısı alır.
 
 ### 10.8. Canlı harita ve renkler
 
@@ -1211,10 +1222,9 @@ kapalıdır. Antrenmanda, sıralama turlarında ve yarışlarda, Gözlemci
 sayfasından bağımsız olarak çalışır. Kaydedilen turların çizgilerini görmek
 için [analiz haritasını](#131-pist-haritası) açın.
 
-Overlay, her oku bildirilen son konuma çizer. Sürüş sırasında kayıt bu
-konumları saniyede yaklaşık on kez günceller. Gözlemci haritası aynı verileri
-kullanır ve tarayıcıda daha akıcı bir hareket için konumlar arasında
-enterpolasyon yapar.
+LFS bu konumları saniyede yaklaşık on kez gönderir. Overlay, akıcı bir hareket
+için her oku son konumundan itibaren aracın hızına ve dönüşüne göre ilerletir.
+Gözlemci ise okları daha önce aldığı konumlar arasında hareket ettirir.
 
 Katman, siz yakınlaştırana kadar pistin tamamını gösterir. LFS’nin
 üzerindeki katmanın sol alt köşesindeki büyütece tıklayın. Ardından fare
@@ -1228,8 +1238,9 @@ kilitliyken katman fareyi yok sayar.
 
 Teorik çizgiyi yolun üzerinde görmek için katman listesinde **Pist haritası**
 katmanını seçin ve **Teorik çizgi** kutusunu işaretleyin. Bu, Analiz
-haritasındaki geometrik tahminin aynısıdır. Aracı veya pilotu hesaba katmaz.
-Yakınlaştırılmış harita, çizginin yolun neresinden geçtiğini gösterir.
+haritasındaki çizginin aynısıdır: aracın tamamını yolun içinde tutan en yumuşak
+çizgi. Kullandığınız aracı veya pilotu hesaba katmaz. Yakınlaştırılmış harita,
+çizginin yolun neresinden geçtiğini gösterir.
 
 Tüm haritalarda yolu enine kesen, yanında metin bulunmayan kısa çizgiler
 kullanılır. Bitiş çizgisi beyazdır; yanındaki beyaz ok sürüş yönünü gösterir.
@@ -1239,11 +1250,12 @@ geçerli düğümler gerekir. İşaret pist düğümünün üzerinde durur; bu d
 gerçek zamanlama çizgisinden birkaç metre uzakta olabilir. Sektör zamanları
 doğrudan LFS’den gelir.
 
-Overlay’de pist sabit kalır, oklar ise döner. Kare, yön bilgisinin eksik
-olduğu anlamına gelir. Tüm araçlar aynı ok boyutunu kullanır. Gözlemlenen
-araç her zaman parlak yeşildir. **P** harfi pit yolundaki araçları
-belirtir. Daha hızlı bir zaman yapmak harita renklerini değiştirmez. Mavi ve
-sarı bayrak uyarıları için ayrı **Bayraklar** katmanını etkinleştirin.
+Overlay’de pist sabit kalır, oklar ise döner. Kare, yön bilgisinin eksik olduğu
+anlamına gelir. Her araç, tüm katmanlarda ve Gözlemci’de aynı oktur, yalnızca
+rengi değişir. Gözlemlenen araç her zaman parlak yeşildir. **P** harfi pit
+yolundaki araçları belirtir. Daha hızlı bir zaman yapmak harita renklerini
+değiştirmez. Mavi ve sarı bayrak uyarıları için ayrı **Bayraklar** katmanını
+etkinleştirin.
 
 Yarışta diğer araçlar için “önde” ve “arkada”, sıralamadaki yerleri ifade
 eder. Yapay zekâ pilotları dahil tüm pilotlar aynı renkleri kullanır. Oyun
@@ -1272,6 +1284,26 @@ overlay düz bir arka planı korur. Katman, tanınan bir pist ve InSim konumlar�
 gerektirir. Pistin dış hatları eksikse
 [Gözlemci](#122-seansı-takip-etme), araçların göreli konumlarını boş bir
 arka plan üzerinde yine de gösterebilir.
+
+#### Aracınızın altındaki çizgi
+
+**Teorik çizgi** ile kendinizi haritada aramadan çizgiyi izleyebilirsiniz.
+Aracınız sabit durur, pist ise ona doğru gelir ve döner. Üzerinde analiz
+haritasındaki çizgi bulunur. Katman, tanınan bir pist ve InSim konum verisi
+gerektirir.
+
+- Çizgi aracın altından geçmiyorsa çizginin bulunduğu taraftaki ikaz lambası
+  yanar. Çizgiye dönmek için yanan lambaya doğru ilerleyin.
+- Büyük sayı, bu turun çizgi üzerinde sürdüğünüz kısmıdır. Altındaki küçük sayı
+  önceki tura aittir. LFS araçların genişliğini bildirmediği için hesap tüm
+  araçlarda 1,8 m kullanır.
+- Damalı bant bitiş çizgisidir. Açık gri çizgiler, haritalardaki gibi her
+  sektörün sonunu işaretler.
+- Pit yolu, pit güzergâhı bilinen 83 pist düzeninde pistin yanında daha koyu gri
+  renkte görünür. Siz oradayken lamba sönük kalır ve mesafe sayılmaz.
+- Önünüzde daha fazla veya daha az pist görmek için büyütece tıklayın. Ardından
+  fare tekerleği ile − ve + düğmeleri haritadaki gibi çalışır ve Studio mesafeyi
+  hatırlar.
 
 ### 10.9. Reji
 
@@ -2049,16 +2081,18 @@ kalır.
 
 Tarayıcı, güncellemeleri her 100 ms’de bir (10 Hz) kontrol eder. Yarış
 sıralaması, sıra değişiklikleri, yarıştaki farklar (saniyenin onda birine
-kadar), hız, vites, pilot girdileri, tur kronometresi, lastik sıcaklıkları,
-bayraklar ve uyarılar canlı kalır. Harita, sabit arka planı önbelleğe alır ve
-güncellemeler düzensiz gelse bile konumlar arasında en fazla 30 FPS ile
-enterpolasyon yapar. Bunun için Studio’ya ek istek gönderilmez.
+kadar), hız, vites, pilot girdileri, en iyi turla karşılaştırma, tur
+kronometresi, lastik sıcaklıkları, bayraklar ve uyarılar canlı kalır. Haritalar
+ve **Mühendis** görünümündeki göstergeler, güncellemeler düzensiz gelse bile
+aralarında akıcı biçimde, genellikle saniyede 60 kareyle hareket eder.
+Gördüğünüz görüntü bir saniyeden kısa bir gecikmeyle gelir. Bunun için Studio’ya
+ek istek gönderilmez.
 
-Eğilimler, yakıt stratejisi ve gözlemlenen pilotun en iyi turuna göre zaman ve
-hız farkları, ilk kez elde edildiklerinde görünür. Ardından o araç bir sonraki
-ara zamana veya bitiş çizgisine ulaşana kadar sabit kalır. Ara zamanı olmayan
-pistlerde her turda bir kez güncellenir. Rakibin veya durumun değişmesi, pite
-giriş ya da yakıt ikmali, etkilenen değerleri hemen yeniler.
+Eğilimler, yakıt ve **Performans** bölümündeki fark, ilk kez elde edildiklerinde
+görünür. Ardından o araç bir sonraki ara zamana veya bitiş çizgisine ulaşana
+kadar sabit kalır. Ara zamanı olmayan pistlerde her turda bir kez güncellenir.
+Rakibin veya durumun değişmesi, pite giriş ya da yakıt ikmali, etkilenen
+değerleri hemen yeniler.
 
 Sekmede **Sıra** alanı, gözlemlenen pilotun sıralamadaki yerini ve yarışta
 liderle farkını gösterir. **Tur** alanı, pilotun turunu liderin turundan ayrı
@@ -2097,7 +2131,7 @@ görünümüne dönün.
 | --- | --- |
 | Sayfa başlığı | Pist, seans türü, liderin turu, toplam biliniyorsa ilerleme, en hızlı tur ve bu turu atan pilot. LFS yavaş veya duran bir araç için uyarı verdiğinde sarı ikaz lambası yanar ve yanında ilgili pilotların adları görünür. Yarış kazanıldığında damalı bayrak belirir. |
 | **Sıralama** | Yarışta araçlar; liderle fark, öndeki araçla aralık, tur zamanları ve pit stoplarla birlikte sıraya göre listelenir. Antrenman ve sıralama turlarında araçlar en iyi tura göre listelenir. |
-| **Gözlemlenen pilot** | Sıra, tur, fark, vites ve hız. “referansa göre −3,2” şeklindeki bir hız farkı, pilotun son okumada, kayıttaki en iyi turunun aynı noktasına göre 3,2 km/h daha yavaş olduğu anlamına gelir. |
+| **Gözlemlenen pilot** | Sıra, tur, farklar ve aracın [göstergeleri](#123-gözlemlenen-pilot-paneli). İki yarım kadran, pilotu kayıttaki en iyi turunun aynı noktasıyla karşılaştırır. |
 | **Pist** | Numarasız oklar her aracın baktığı yönü gösterir. **P** harfi pit yolundaki araçları belirtir. |
 
 - Her iki modda da seçili bir pilotun oku, kartıyla aynı renktedir.
@@ -2251,6 +2285,10 @@ sırasına ve adına göre seçin. Harita, kuzey yukarıda olacak şekilde o ara
 ortalar. Ara zaman işaretleri görünür kalır. Aynı nişangâh simgesi sıralamada
 pilotun adının yanında da görünür. Bu seçim LFS kamerasını değiştirmez.
 
+**Mühendis** görünümünde, görüntü düğmesinin yanındaki düğme **Teorik çizgi**
+çizimini beyaz kesikli olarak gösterir. Bu, Analiz haritasındaki çizgidir.
+Tarayıcı, açık bırakıp bırakmadığınızı hatırlar.
+
 Yakınlaştırmak veya uzaklaştırmak için + ve − düğmelerini ya da fare
 tekerleğini kullanın. Kaydırmak için sürükleyin; dokunmatik ekranda haritayı
 yakınlaştırmak ve taşımak için iki parmağınızı kullanın.
@@ -2277,80 +2315,103 @@ ve otomatik sektör referanslarını korur. Tire, bir değerin eksik olduğu
 anlamına gelir. Pilot değişimi, iki pilot aynı aracı paylaşsa bile yeni bir
 tempo ve lastik geçmişi başlatır.
 
-Hız farkı, en iyi turunuzdaki aynı noktaya göre hesaplanır. Overlay’in iki
-ikaz lambası hızın yanında her zaman görünür. Mavi lamba, gözlemlenen pilota
-mavi bayrak gösterildiğinde yanar. Sarı lamba, LFS yavaş veya duran bir araç
-için uyarı verdiğinde yanar.
+Bu panel, gözlemlenen aracın gösterge panelidir. Kadranlar, ikaz lambaları ve
+ekranlar [overlay’dekilerin](#101-24-katman) aynısıdır. Pilotun orada ayarladığı
+ölçekleri ve sınırları kullanırlar. Her araç, haritadaki okun aynısıdır ve aynı
+renktedir. Sinyal yokken göstergeler yerinde boş olarak kalır.
 
-- **Pilot girdileri** bölümü, lastiklerin ve yakıtın yanında yer alır.
-  **Debriyaj**, **Fren** ve **Gaz**, pedalların sırasıyla dizilmiş dikey
-  çubuklardır. Her çubuğun üzerinde OutGauge’den gelen canlı pedal yüzdesi
-  yer alır. **Direksiyon** değeri için genişletilmiş OutSim
-  (`OutSim Opts 1ff`) gerekir. Direksiyon simgesi, tekerleklerde istenen
-  direksiyon açısıyla birlikte döner. Sayısal değer, açıyı derece cinsinden
-  ve sola ya da sağa olarak gösterir.
-  Elinizdeki direksiyon simidi farklı bir açıyla dönebilir.
-  Bu değerler yalnızca yerel pilotun telemetrisini kullanır ve video kapalıyken
-  de çalışır. Tire (—), değer olmadığı anlamına gelir. %0 gösteren bir pedal
-  tamamen bırakılmıştır.
-- **Radar** bölümü, aracın burnu yukarı bakacak şekilde gözlemlenen pilotun
-  çevresini 360° gösterir. Overlay ile aynı menzili, otomatik yakınlaştırmayı
-  ve renk eşiklerini kullanır. Bölünmüş sarı çubuk, o tarafta yakın bir araç
-  olduğunu belirtir. Kesintisiz kırmızı çubuk, araçların yan yana olduğu
-  anlamına gelir. Radar, video ve overlay kapalıyken de çalışır. Kartları veya
-  harita hedefini değiştirdiğinizde gözlemlenen aracın üzerinde ortalanmış
-  kalır. Bu aracın konumu kaybolduğunda gizlenir.
-- **Pist trafiği** bölümü, aynı adlı
-  [overlay katmanı](#107-rakipleri-trafikten-ayırt-etme) gibi pistte
-  çevrenizdeki araçları gösterir. Satırınız ortada kalır. Öndeki en fazla üç
-  araç üstte, arkadaki en fazla üç araç altta, metre cinsinden mesafeleriyle
-  yer alır. Tur bindirilmiş araçlar sayılır, pitteki araçlar ise hariç
-  tutulur.
+Yarışta panelin başlığı, öndeki ve arkadaki araçla aradaki farkı saniye olarak
+ve her birinin son turda ne kadar değiştiğini de gösterir. Yeşil, gözlemlenen
+pilot için iyi haberdir: öndeki araca yaklaşıyor veya arkadakinden
+uzaklaşıyordur. Overlay’in üç ikaz lambası bunların yanında her zaman görünür.
+Mavi lamba, gözlemlenen pilota mavi bayrak gösterildiğinde yanar. Sarı lamba,
+LFS yavaş veya duran bir araç için uyarı verdiğinde yanar. Turuncu lamba, pit
+hız sınırlayıcı açıkken yanar ve araç hız sınırını aştığında yanıp söner.
+
+- **Δ zaman** ve **Δ hız**, overlay’in delta kadranlarıdır. Pilot, pistin aynı
+  noktasında kayıttaki en iyi turuyla başa baş olduğunda ibre dik durur. Yeşil
+  kazanç, kırmızı kayıp demektir. Zaman canlıdır ve bir bakışta okuyabilmeniz
+  için tek ondalık basamakla gösterilir.
 - **Performans** bölümü, süren turun kronometresini gösterir. Kişisel delta,
   son ara zamana kadar geçen süreyi en iyi turdaki aynı noktayla karşılaştırır.
   Bitiş çizgisinde ise tamamlanan turu önceki en iyiyle karşılaştırır.
   **3 tur ort.** değeri için pite girmeden art arda tamamlanmış üç zamanlı tur
   gerekir.
   [Canlı sektör zamanları](#124-sektörleri-canlı-karşılaştırma) bunun altında görünür.
-- **Araç** bölümü, gözlemlenen aracı yukarıdan gösterir. Ön tekerlekler
-  (FL, FR) arka tekerleklerin (RL, RR) üzerinde yer alır; sol ve sağ, pilotun
-  gördüğü gibidir. Lastikler, overlay’in **Tutuş** katmanındaki lastiklerdir.
-  Her lastik tutuş kaybettikçe boşalır; kilitlendiğinde, patinaj yaptığında
-  veya kaydığında ise tamamen yanar.
-  [Renkler ve simgeler](#105-her-tekerlekteki-tutuşu-okuma) aynıdır. Bu sayfada
-  bir simge, son algılamadan sonra yaklaşık bir saniye yanık kalır. Ön
-  lastiklerin değerleri aracın üstünde, arka lastiklerin değerleri altında yer
-  alır. Büyük sayı, lastiğin içindeki havanın
-  güncel sıcaklığıdır. Sayının yanında iki saniyeliğine küçük bir ok belirir:
-  artışta sıcak turuncu ↑, düşüşte mavi ↓. Ok sabit kalır ve arka plan
-  değişmez. Sıcaklıklar yalnızca pilot panelinde görünür, pist haritasında
-  asla görünmez.
-  Küçük sayı olan **Çizgide Δ °C**, bitiş çizgisinde art arda alınan son iki
-  okumayı karşılaştırır. Tire, okumanın olmadığı anlamına gelir.
+- **Pilot girdileri** bölümünde hız göstergesi ve devir saati bulunur. Devir
+  saatinin sarı ve kırmızı bölgeleri, pilotun ayarladığı sınıra göredir.
+  İkisinin arasında vites ile **Pedallar ve direksiyon** katmanının direksiyonu
+  ve pedalları yer alır. Her pedal, OutGauge’den canlı gelen ve üzerinde yazan
+  yüzdeye göre dolar. Direksiyon, küçük düzeltmeleri görebilmeniz için ön
+  tekerleklerin dört katı döner. Sayı, tekerleklerin derece cinsinden gerçek
+  açısıdır; yanındaki ok, döndükleri yönü gösterir. Bu değer için genişletilmiş
+  OutSim (`OutSim Opts 1ff`) gerekir. Pilotun elindeki direksiyon simidi farklı
+  bir açıyla dönebilir. Bu değerler yalnızca yerel pilotun telemetrisini
+  kullanır ve video kapalıyken de çalışır. Tire (—), değer olmadığı anlamına
+  gelir. %0 gösteren bir pedal tamamen bırakılmıştır.
+- **Araç** bölümü, dört lastiği yukarıdan gösterir. Ön lastikler (FL, FR) arka
+  lastiklerin (RL, RR) üzerinde yer alır; sol ve sağ, pilotun gördüğü gibidir.
+  Bunlar, overlay’in **Tutuş** katmanındaki lastiklerdir. Her lastik tutuş
+  kaybettikçe boşalır; kilitlendiğinde, patinaj yaptığında veya kaydığında ise
+  tamamen yanar. [Renkler ve simgeler](#105-her-tekerlekteki-tutuşu-okuma)
+  aynıdır. Bu sayfada bir simge, son algılamadan sonra yaklaşık bir saniye yanık
+  kalır. Her lastiğin yanındaki büyük sayı, içindeki havanın şu anki
+  sıcaklığıdır. `Ø` işaretli sayı, bunun son tam turlardaki ortalamasıdır ve en
+  fazla üç turu kapsar. Son sayı, son turun bir öncekinden ne kadar sıcak veya
+  soğuk geçtiğini gösterir: yarım derece ve üzeri artışta turuncu, yarım derece
+  ve üzeri düşüşte mavi, lastik dengeye ulaşıp fark bunların arasında kaldığında
+  gri. Lastiklerin altında hangi aksın ve hangi tarafın daha sıcak olduğunu ve
+  aradaki farkı görürsünüz. İlk tam tura kadar ve pit ziyaretinden sonra
+  yalnızca şu anki okuma vardır ve başlıkta **Anlık hava °C** yazar.
 
-  Şasi üzerindeki uyarı ışıkları, pitte bile gözlemlenen aracın OutGauge
-  `ShowLights` verisini yansıtır. Turuncu motor simgesi hasar,
-  `!` işaretli kırmızı motor simgesi ise ağır hasar anlamına gelir. Yağ
-  basıncı ve akü ışıkları kırmızıdır. Düşük yakıt ışığı turuncudur.
-  Birkaç ışık aynı anda görünebilir.
-  Adını görmek için imleci herhangi bir simgenin üzerine getirin. Ekran
-  okuyucular da etiketleri okuyabilir.
+  Hava sıcaklığı bir tur boyunca birkaç derece değişir, bu yüzden ortalama,
+  tek bir okumadan daha çok şey anlatır. LFS yalnızca hava sıcaklığını
+  gönderir. Bu nedenle Gözlemci, bir lastiğin en iyi aralığında olup
+  olmadığı konusunda yorum yapmaz. Sıcaklıklar yalnızca pilot panelinde
+  görünür, pist haritasında asla görünmez.
+
+  Lastiklerin arasındaki uyarı ışıkları, pitte bile gözlemlenen aracın OutGauge
+  `ShowLights` verisini yansıtır. Turuncu motor simgesi hasar, `!` işaretli
+  kırmızı motor simgesi ise ağır hasar anlamına gelir. Yağ basıncı ve akü
+  ışıkları kırmızıdır. Düşük yakıt ışığı turuncudur. Birkaç ışık aynı anda
+  görünebilir. Adını görmek için imleci herhangi bir simgenin üzerine getirin.
+  Ekran okuyucular da etiketleri okuyabilir.
 
   Işıkların ne zaman söneceğini LFS belirler. Veri eksikse ışıklar kaybolur.
   Pit stop, durmuş bir motor veya kesilen sinyal asla bir onarımı doğrulamaz.
   Gözlemci, diğer araçlardaki hasar hakkında çıkarım yapmaz.
+- **Strateji** bölümünde overlay’in iki yakıt ekranı bulunur. Üstteki, depoda
+  kalan yakıtı gösterir. Alttaki ise menzili ve yanında
+  [ortalama tüketimi](#106-bitişteki-yakıtı-tahmin-etme) gösterir. Tur sayısı
+  sabit bir yarışta, liderle aynı turdaki pilotlar için damalı bayrağın yanında
+  tur ve depo oranı olarak bir bitiş tahmini de verilir. Örneğin tur başına
+  deponun %2’si harcanıyorsa `−0.5` tur, deponun %1’i kadar yakıtın eksik
+  kalacağı anlamına gelir. Bitiş tahmini pitte, yarışı bitirdikten sonra veya
+  sinyal kesildiğinde kaybolur, **Δ hız** ise tire gösterir.
+- **Pist trafiği** bölümü, aynı adlı
+  [overlay katmanı](#107-rakipleri-trafikten-ayırt-etme) gibi pistte
+  çevrenizdeki araçları gösterir. Satırınız ortada kalır. Öndeki en fazla üç
+  araç üstte, arkadaki en fazla üç araç altta, metre cinsinden mesafeleriyle
+  yer alır. Tur bindirilmiş araçlar sayılır, pitteki araçlar ise hariç
+  tutulur.
+- **Radar** bölümü, aracın burnu yukarı bakacak şekilde gözlemlenen pilotun
+  çevresini 360° gösterir. Overlay ile aynı menzili, halkaları, otomatik
+  yakınlaştırmayı ve lambaları kullanır: bir taraftan bir araç kırmızı halkaya
+  girdiğinde o tarafın kırmızı lambası yanar. Menzil, başlığın yanında yazar.
+  Radar, video ve overlay kapalıyken de çalışır. Kartları veya harita hedefini
+  değiştirdiğinizde gözlemlenen aracın üzerinde ortalanmış kalır. Bu aracın
+  konumu kaybolduğunda boş kalır.
+- **Teorik çizgi** bölümü, pisti ve
+  [aracın altındaki çizgiyi](#aracınızın-altındaki-çizgi) bitiş çizgisi, her
+  sektörün sonu ve pit yoluyla birlikte gösterir. Sayılar, pilotun bu turun ve
+  önceki turun ne kadarını çizgi üzerinde sürdüğünü gösterir.
+- **Tempo** bölümü, gözlemlenen pilotun son on tam turunu, yarışta ise
+  sıralamada önündeki ve arkasındaki araçların turlarını da overlay’in aynı adlı
+  [katmanı](#101-24-katman) gibi çizer. Tur sayısı, başlığın yanında yazar.
 - **Pilot takibi** bölümü, A, B, C veya D olarak işaretlediğiniz pilotlar
   için **Genel bakış** görünümündeki [kartların](#125-pilot-takibi) aynısını
   gösterir. **Mühendis** görünümünden çıkmadan bir pilotu işaretlemek için
   haritadaki okuna sağ tıklayın.
-- **Strateji** bölümü, overlay’in yakıt pompası ve damalı bayrak simgelerini
-  kullanır. Kalan yakıtı,
-  [ortalama tüketimi ve menzili](#106-bitişteki-yakıtı-tahmin-etme) gösterir.
-  Tur sayısı sabit bir yarışta, liderle aynı turdaki pilotlar için bir bitiş
-  tahmini de verilir. Örneğin tur başına deponun %2’si harcanıyorsa
-  `−0,5 tur`, deponun %1’i kadar yakıtın eksik kalacağı anlamına gelir. Bitiş
-  tahmini ve hız karşılaştırması pitte, yarışı bitirdikten sonra veya sinyal
-  kesildiğinde kaybolur.
 
 ### 12.4. Sektörleri canlı karşılaştırma
 
@@ -2825,9 +2886,9 @@ olmadığını kontrol edin.
   da bağlıdır. [VR yansıtması](#11-vr-yansıtması) bölümüne bakın.
 - Araç verisi okuyucusu, doğrudan LFS’den dışa aktarılmış bir dosyayla henüz
   doğrulanmadı.
-- Kesikli teorik çizgi, yol genişliğini ve eğriliği kullanır. Onu kesintisiz
-  kayıt çizgileriyle karşılaştırın. Belirli bir araç için en iyi çizgi
-  lastiklere, trafiğe ve bir sonraki viraja da bağlıdır.
+- Kesikli teorik çizgi, aracın tamamı yolun içinde kalacak biçimde en yumuşak
+  yayları izler. Onu kesintisiz kayıt çizgileriyle karşılaştırın. Belirli bir
+  araç için en iyi çizgi lastiklere, trafiğe ve bir sonraki viraja da bağlıdır.
 - Pist görüntüleri LFS’nin kendi haritasından alınmıştır ve geliştiricilerinin
   izni beklenirken uygulamaya dahil edilmiştir.
 

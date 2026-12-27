@@ -1,9 +1,10 @@
 """Steady the Observer readings, once for all viewers.
 
-The gaps between cars are live, to a tenth of a second. Trends, fuel and the
-comparison with the best lap hold between timing lines. Run after live battle
-and event detection. Only the outgoing display dictionaries are edited. Nothing
-here changes the timing inputs used by the capture or HUD.
+The gaps between cars and the comparison with the best lap are live, to a
+tenth of a second. The comparison also keeps its figure of the last timing
+line. Trends and fuel hold between lines. Run after live battle and event
+detection. Only the outgoing display dictionaries are edited. Nothing here
+changes the timing inputs used by the capture or HUD.
 """
 
 from __future__ import annotations
@@ -19,7 +20,9 @@ _Row = dict[str, Any]
 _Point = tuple[int, int]  # lap in progress, number of splits passed
 _Key = tuple[int | None, DriverKey, int]
 _FUEL = ("fuel_pct", "fuel_laps", "fuel_burn_pct_per_lap", "fuel_margin_laps")
-_PERSONAL = ("delta_ms", "speed_delta_kmh")
+# The speed against the best lap is smoothed as on the driver's overlay: at ten
+# readings a second this is a time constant of about 0.4 s.
+_SPEED_ALPHA = 0.25
 # Capture holds the previous finish projection for one second while InSim
 # catches up with the line crossing. Read the settled value once afterwards.
 _MARGIN_DELAY_S = 1.1
@@ -143,7 +146,20 @@ class _Observed:
     samples: _Row = field(default_factory=dict)
     margin_due: float | None = None
     sector: int | None = None
+    split_delta: int | None = None
+    delta_s: float | None = None
+    speed_delta: float | None = None
     last_fuel: float | None = None
+
+    def _live(self, me: _Row) -> None:
+        """The comparison with the best lap at this point, steady enough to be read."""
+        live, speed = me["delta_ms"], me["speed_delta_kmh"]
+        self.delta_s = None if live is None else steady_tenth(self.delta_s, live / 1000.0)
+        if speed is not None and self.speed_delta is not None:
+            speed = self.speed_delta + _SPEED_ALPHA * (speed - self.speed_delta)
+        self.speed_delta = speed
+        me["delta_s"] = self.delta_s
+        me["speed_delta_kmh"] = None if speed is None else round(speed, 2)
 
     def update(self, row: _Row, me: _Row, point: _Point, now: float) -> None:
         # Without a race clock, MCI can advance while IS_LAP still shows
@@ -158,25 +174,28 @@ class _Observed:
             self.waiting_since = None
         split = point[1]
         if point > self.point:
-            # A missing split reading must not be filled by a later sample.
-            self.samples = {name: me[name] for name in _PERSONAL}
+            self.samples = {}
             self.sector = split
             self.margin_due = None if split else now + _MARGIN_DELAY_S
+            # A missing reading at a split must not be filled by a later one.
+            self.split_delta = me["delta_ms"]
             # At the line the live delta already refers to the next lap.
             # Compare the completed lap with the best before this crossing.
             if not split:
                 last = row["last_ms"]
-                self.samples["delta_ms"] = last - self.best if last and self.best else None
+                self.split_delta = last - self.best if last and self.best else None
             elif (
                 (parts := row["current_sectors"])
                 and len(parts) == split
                 and (ref := row["best_lap_sectors_ms"])
             ):
-                self.samples["delta_ms"] = sum(p["ms"] for p in parts) - sum(ref[:split])
+                self.split_delta = sum(p["ms"] for p in parts) - sum(ref[:split])
             # If IS_LAP came first, keep the old PB until MCI agrees.
             self.point, self.best, self.last = point, row["best_ms"], row["last_ms"]
         if self.sector is not None:
             me["timing_sector"] = self.sector
+            me["split_delta_ms"] = self.split_delta
+        self._live(me)
         fuel = me["fuel_pct"]
         if fuel is not None and self.last_fuel is not None:
             change = fuel - self.last_fuel
@@ -188,15 +207,15 @@ class _Observed:
         if self.margin_due is not None and now >= self.margin_due:
             self.samples.pop("fuel_margin_laps", None)
             self.margin_due = None
-        for name in (*_PERSONAL, *_FUEL):
-            if me[name] is None and name in _FUEL:
+        for name in _FUEL:
+            if me[name] is None:
                 self.samples.pop(name, None)
-            elif me[name] is not None or name in self.samples:
+            else:
                 me[name] = self.samples.setdefault(name, me[name])
 
 
 class TimingWatch:
-    """Live gaps, and the other readings sampled at each driver's own splits.
+    """Live gaps and deltas, and the other readings sampled at each driver's own splits.
 
     Without split data they are sampled at each new lap.
     """
@@ -214,7 +233,9 @@ class TimingWatch:
         """Prepare a fresh observer_state for display. Time is monotonic seconds.
 
         Race rows can include gap_change_ms (leader) and int_change_ms (car
-        ahead). A negative value means the trailing driver gained time.
+        ahead). A negative value means the trailing driver gained time. The
+        observed driver gets delta_s, the live time against the best lap to a
+        tenth, and split_delta_ms, that of the line timing_sector.
         """
         session = state["session"]
         for row in state["rows"]:

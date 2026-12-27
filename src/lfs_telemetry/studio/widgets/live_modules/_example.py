@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from typing import Any
+
+from ....telemetry.line_share import LineShare
 from ..live_data_source import LiveDataSource
 
 # AS5, in race order. Path node, world X/Y in metres and nose angle in radians.
@@ -31,6 +35,28 @@ _TRAFFIC_DRIVERS = (
     (7, "Costa", 9, 367, -58.1, 139.9),
     (16, "Milo", 8, 370, -52.8, 169.0),
 )
+
+
+# BL1, on the way into a bend: the line is 2.4 m to the right of the car.
+_LINE_POSE = {"x": 426.04, "y": -740.32, "heading_rad": 2.8498}
+
+
+# Whole laps, in seconds, of the observed car and of the ones ahead and behind it.
+_PACE = {
+    2: (78.9, 78.4, 78.1, 77.9, 77.7, 77.8, 77.8, 78.0, 78.2, 78.4),
+    1: (78.7, 78.3, 78.2, 78.1, 78.0, 78.1, 78.0, 78.1, 78.0, 78.1),
+    3: (79.3, 78.9, 78.6, 78.3, 78.0, 77.9, 77.7, 77.8, 77.7, 77.8),
+}
+
+
+class _ExampleShare(LineShare):
+    """The figures of the picture, which has no lap behind it."""
+
+    def update(self, snap: Mapping[str, Any]) -> None:
+        """Nothing is driven in a picture."""
+
+    def shares(self) -> tuple[int, int]:
+        return 66, 64
 
 
 class ExampleSource(LiveDataSource):
@@ -63,6 +89,10 @@ class ExampleSource(LiveDataSource):
                 }
             )
             return
+        if layer == "theoretical_line":
+            self.line_share = _ExampleShare()
+            self.feed({"track": "BL1", "standings": [{"view": True, **_LINE_POSE}]})
+            return
         if layer == "track_traffic":
             self.feed(
                 {
@@ -75,6 +105,7 @@ class ExampleSource(LiveDataSource):
                             "name": name,
                             "view": pos == 4,
                             "lap": lap,
+                            "laps_vs_view": lap - 9,
                             "node": node,
                             "x": x,
                             "y": y,
@@ -94,6 +125,10 @@ class ExampleSource(LiveDataSource):
                 "view_gear": 4,
                 # Every shift light on: the picture is there to show them all.
                 "view_rpm": 7640 if layer == "rpm" else 7460,
+                "view_throttle": 0.35,
+                "view_brake": 0.82,
+                "view_clutch": 0.0,
+                "view_steer_deg": 6.4,
                 "view_fuel_pct": 32,
                 "view_pit_limiter": True,
                 "view_accel_lat_ms2": 8.6,
@@ -129,6 +164,9 @@ class ExampleSource(LiveDataSource):
                         "lap": 6,
                         "last_lap_ms": 77964 + i * 200,
                         "best_lap_ms": 77721 + i * 200,
+                        "recent_laps": [
+                            [lap, round(1000 * seconds)] for lap, seconds in enumerate(_PACE[i], 3)
+                        ],
                         "gap_to_leader_s": gap,
                         "interval_s": interval,
                         "speed_kmh": 150 - i,
@@ -138,7 +176,13 @@ class ExampleSource(LiveDataSource):
                         (2, 0.6, 0.6),
                         (3, 1.8, 1.2),
                     )
-                ],
+                ]
+                # One beside the observed car, and one it is about to lap.
+                + (
+                    [{"pos": 4, "plid": 4}, {"pos": 5, "plid": 5, "laps_vs_view": -1}]
+                    if layer == "radar"
+                    else []
+                ),
                 "cars": [
                     {"x": -2.8, "y": -0.4, "d": 2.83, "h": 6, "plid": 4},
                     {"x": 1.2, "y": 5.9, "d": 6.02, "h": 18, "plid": 5},
