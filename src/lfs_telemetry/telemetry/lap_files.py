@@ -100,7 +100,9 @@ def recover_unfinished_laps(
     what was driven after the last line crossing. A file without a whole row
     is deleted, a torn last row is dropped and nothing already on disk is
     replaced. The file of a capture that is still running is left alone (on
-    Windows, where nobody else can delete it). Returns the laps recovered.
+    Windows, where nobody else can move it). The temporary file is the last
+    thing to go: a recovery that cannot finish leaves it for the next one.
+    Returns the laps recovered.
     """
     pattern = re.compile(rf".+_lap\d{{2,}}{re.escape(suffix)}{re.escape(PART_SUFFIX)}")
     try:
@@ -143,6 +145,9 @@ def _seal_unfinished(part: Path, suffix: str, *, in_folders: bool) -> Path | Non
         folder = lap_folder(part.parent, meta["car"], meta["track"], name["stint"])
         final = lap_file_path(folder, name["stem"], tag, int(name["lap"]), suffix)
     if final.exists():
+        if _holds(final, rows):
+            # An earlier recovery made the lap and could not remove this: it is a copy.
+            part.unlink()
         return None
     if "complete" not in meta:  # otherwise only its name was missing
         ends = [value(row, "time_ms") for row in (rows[0], rows[-1])]
@@ -157,12 +162,28 @@ def _seal_unfinished(part: Path, suffix: str, *, in_folders: bool) -> Path | Non
     final.parent.mkdir(parents=True, exist_ok=True)
     whole = final.with_name(final.name + ".tmp")
     try:
+        # Moved onto itself the file stays as it is, and Windows refuses the
+        # move while a capture is writing it: that lap is not ours to seal.
+        os.replace(part, part)
         whole.write_text("".join([*lines[: at + 2], *rows]), encoding="utf-8", newline="")
-        part.unlink()  # refused while a capture is writing it
         os.replace(whole, final)
     finally:
         whole.unlink(missing_ok=True)
+    # Until the lap had its own name this was the only copy of it. If another
+    # program holds it now, the next recovery finds the lap made and removes it.
+    with contextlib.suppress(OSError):
+        part.unlink()
     return final
+
+
+def _holds(lap: Path, rows: list[str]) -> bool:
+    """Whether the lap file ``lap`` has exactly ``rows`` as its data."""
+    try:
+        lines = lap.read_text(encoding="utf-8").splitlines(keepends=True)
+    except (OSError, UnicodeError):
+        return False
+    at = next((i for i, line in enumerate(lines[:3]) if line.startswith("# meta")), None)
+    return at is not None and lines[at + 2 :] == rows
 
 
 def utc_now_text() -> str:
