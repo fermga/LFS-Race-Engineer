@@ -2571,6 +2571,13 @@ aproxima-se dela, os gráficos mostram-na com 100 m de cada lado e o carro
 vai para o seu vértice. Clique em **Volta** para voltar a ver a volta
 inteira.
 
+Em **Além do limite [s]**, cada coisa que os pneus fizeram tem um pequeno
+sinal com a cor da sua luz nos pneus e os seus segundos: vermelho para o
+bloqueio, branco para a patinagem e azul para o deslizamento. O
+deslizamento diz que eixo deslizou, **Frente** ou **Traseira**, ou os
+dois em duas linhas. Cada tipo mantém o mesmo lugar em todas as linhas, e
+ao apontar para um sinal lê-se o que é.
+
 Os gráficos desenham **Δ tempo**, **Velocidade**, **Acelerador e travão**,
 **Direção** e **Mudança** ao longo da volta, com a referência a tracejado.
 As faixas numeradas do fundo são as curvas. Passe o ponteiro pelos

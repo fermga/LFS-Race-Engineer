@@ -2639,6 +2639,13 @@ se acerca a ella, las gráficas la muestran con 100 m a cada lado y el coche
 se coloca en su vértice. Pulsa **Vuelta** para ver de nuevo la vuelta
 entera.
 
+En **Pasado el límite [s]**, cada cosa que hicieron los neumáticos lleva
+un signo pequeño con el color de su luz en los neumáticos y sus segundos:
+rojo para el bloqueo, blanco para el patinaje y azul para el
+deslizamiento. El deslizamiento dice qué eje deslizó, **Delante** o
+**Detrás**, o los dos en dos líneas. Cada tipo ocupa el mismo sitio en
+todas las filas, y al señalar un signo se lee qué es.
+
 Las gráficas dibujan **Δ tiempo**, **Velocidad**, **Acelerador y freno**,
 **Dirección** y **Marcha** a lo largo de la vuelta, con la referencia en
 línea discontinua. Las franjas numeradas del fondo son las curvas. Pasa el

@@ -2631,6 +2631,13 @@ auf eine Kurve, und die Karte zoomt auf sie, die Diagramme zeigen sie mit
 100 m auf jeder Seite und das Auto steht an ihrem Scheitelpunkt. Klicke
 auf **Runde**, um wieder die ganze Runde zu sehen.
 
+In **Über dem Limit [s]** hat alles, was die Reifen getan haben, ein
+kleines Zeichen in der Farbe seiner Lampe an den Reifen, mit seinen
+Sekunden: Rot für Blockieren, Weiß für Durchdrehen und Blau für Rutschen.
+Beim Rutschen steht dabei, welche Achse gerutscht ist, **Vorn** oder
+**Hinten**, oder beide in zwei Zeilen. Jede Art behält in allen Zeilen
+ihren Platz, und wenn du auf ein Zeichen zeigst, steht dort, was es ist.
+
 Die Diagramme zeichnen **Δ Zeit**, **Geschwindigkeit**, **Gas und Bremse**,
 **Lenkung** und **Gang** entlang der Runde, die Referenz gestrichelt. Die
 nummerierten Bänder im Hintergrund sind die Kurven. Bewege den Zeiger über

@@ -578,7 +578,7 @@ def test_without_laps_the_tab_says_so_and_one_lap_is_shown_alone(sample):
   assert.equal((charts.match(/<path class="compared/g) || []).length,5);
   const corners = $("laps-corners").innerHTML;
   assert.equal((corners.match(/<tr data-corner="\\d+"/g) || []).length,LIST.corners.length);
-  assert.equal((corners.match(/<th>/g) || []).length,6);  // nothing is lost against nothing
+  assert.equal((corners.match(/<th[ >]/g) || []).length,6);  // nothing is lost against nothing
   assert.ok(!corners.includes('data-corner="-1"') && !corners.includes("laps-bar"));
   // The laps in their colours; where the time went waits for another lap.
   assert.match($("laps-paint").innerHTML,/<option value="lap" selected>Lap<\\/option><option value="delta" disabled>Time gained \\/ lost<\\/option>/);
@@ -734,6 +734,97 @@ served = {{"laps.json":{json.dumps(listing)}, "laps/1.json":A, "laps/2.json":B}}
 }})().catch(error => {{ console.error(error); process.exitCode = 1; }});
 """
     )
+
+
+def test_what_a_lap_did_past_the_limit_is_a_small_sign_of_each_kind_with_its_seconds(sample):
+    did = [
+        {"locked_s": 0.72, "spinning_s": 0.04, "sliding_front_s": 0.1, "sliding_rear_s": 0.26},
+        {"locked_s": 0.0, "spinning_s": 0.38, "sliding_front_s": 0.0, "sliding_rear_s": 0.049},
+        {"locked_s": 0.0, "spinning_s": 0.0, "sliding_front_s": 0.05, "sliding_rear_s": 0.0},
+    ]
+    calm = {"locked_s": 0.0, "spinning_s": 0.0, "sliding_front_s": 0.0, "sliding_rear_s": 0.0}
+    corners = [
+        {**corner, **(did[place] if place < len(did) else calm)}
+        for place, corner in enumerate(sample.other["corners"])
+    ]
+    _run_page_script(
+        _ASSERT
+        + _documents(sample)
+        + f"const LAP = {{...B, corners:{json.dumps(corners)}}};"
+        + """
+T = {lang:"en", laps_past_lock:"lock {seconds}", laps_past_spin:"spin {seconds}",
+  laps_past_front:"front slide {seconds}", laps_past_rear:"rear slide {seconds}",
+  me_front:"Front {change}", me_rear:"Rear {change}"};
+const cells = lap => lapsCornerTable(LIST,null,lap).match(/<tr data-corner="\\d+"[^>]*>.*?<\\/tr>/g)
+  .map(row => row.match(/<td[^>]*>.*?<\\/td>/g)[5]);
+const sign = (kind,lines,title) => `<span class="laps-past ${kind}" title="${title}">${signIcon(kind)}<span>${lines.join("<br>")}</span></span>`;
+const cell = (lanes,...drawn) => `<td class="laps-pasts-cell"><span class="laps-pasts" style="grid-template-columns:${lanes}">${drawn.join("")}</span></td>`;
+const none = "<i></i>", nothing = '<td class="laps-pasts-cell">—</td>';
+let drawn = cells(LAP);
+// A place for each kind that the lap has: the lock, the spin, the slide. Less than five
+// hundredths of a second is nothing, as in Studio.
+assert.equal(drawn[0],cell("44px 44px 1fr",sign("lock",["0.7"],"lock 0.7"),none,
+  sign("slide",["Front 0.1","Rear 0.3"],"front slide 0.1 · rear slide 0.3")));
+assert.equal(drawn[1],cell("44px 44px 1fr",none,sign("spin",["0.4"],"spin 0.4"),none));
+// A slide is told once, with the axle that slid.
+assert.equal(drawn[2],cell("44px 44px 1fr",none,none,sign("slide",["Front 0.1"],"front slide 0.1")));
+assert.equal(drawn[3],nothing);
+assert.equal(drawn.length,LIST.corners.length);
+const rear = LAP.corners.map((corner,i) => i === 2 ? {...corner, sliding_front_s:0, sliding_rear_s:1.25} : corner);
+assert.equal(cells({...LAP, corners:rear})[2],cell("44px 44px 1fr",none,none,sign("slide",["Rear 1.3"],"rear slide 1.3")));
+// The heading of the column begins where its signs do.
+assert.ok(lapsCornerTable(LIST,null,LAP).includes('<th class="laps-pasts-cell">laps_limit</th>'));
+assert.equal((lapsCornerTable(LIST,null,LAP).match(/class="laps-pasts-cell"/g) || []).length,1+LIST.corners.length);
+// A kind that the lap never did has no place: the others move up.
+const still = corner => ({...corner, sliding_front_s:0, sliding_rear_s:0});
+drawn = cells({...LAP, corners:LAP.corners.map(still)});
+assert.equal(drawn[0],cell("44px 44px",sign("lock",["0.7"],"lock 0.7"),none));
+assert.equal(drawn[1],cell("44px 44px",none,sign("spin",["0.4"],"spin 0.4")));
+assert.equal(drawn[2],nothing);
+drawn = cells({...LAP, corners:LAP.corners.map(still).map(corner => ({...corner, locked_s:0}))});
+assert.deepEqual(drawn.slice(0,3),[nothing,cell("44px",sign("spin",["0.4"],"spin 0.4")),nothing]);
+// A lap that kept within the limit says so in every corner.
+const within = {...LAP, corners:LAP.corners.map(corner => ({...corner, locked_s:0, spinning_s:0, sliding_front_s:0, sliding_rear_s:0}))};
+assert.ok(cells(within).every(html => html === nothing));
+// The seconds as the language of the page writes them, and its words for the two ends.
+T = {...T, lang:"es", laps_past_lock:"bloq. {seconds}", me_front:"Delante {change}", me_rear:"Detrás {change}"};
+assert.equal(cells(LAP)[0],cell("44px 44px 1fr",sign("lock",["0,7"],"bloq. 0,7"),none,
+  sign("slide",["Delante 0,1","Detrás 0,3"],"front slide 0,1 · rear slide 0,3")));
+// What a text says never becomes markup, in the sign or in what it says when pointed at.
+T = {...T, laps_past_lock:'"><img src=x>{seconds}', me_front:"<img src=x>{change}"};
+const hostile = cells(LAP)[0];
+assert.ok(!hostile.includes("<img") && hostile.includes("&quot;&gt;&lt;img src=x&gt;0,7"));
+"""
+    )
+
+
+def test_the_signs_of_the_corners_take_the_colours_of_the_lamps_of_the_tyres():
+    from lfs_telemetry.app.observer_laps import LAPS_STYLE
+    from lfs_telemetry.app.observer_wheels import WHEELS_STYLE
+
+    # On the dark ground of the page, the light that each lamp gives on the tyres.
+    assert "--lock: #ff5050; --spin: #ffffff; --slide: #33bbfd;" in LAPS_STYLE
+    for kind, colour in (("lock", "#ff5050"), ("spin", "#ffffff"), ("slide", "#33bbfd")):
+        assert f".glow .{kind} {{ stop-color: {colour}; }}" in WHEELS_STYLE
+        assert f".laps-past.{kind} {{ --past: var(--{kind}); }}" in LAPS_STYLE
+    # On a light ground a lock is the dark red of its lamp, and the other two are darker.
+    assert ".lamp .lock { stop-color: #9c0a22; }" in WHEELS_STYLE
+    assert (
+        ':root[data-mode="light"] #laps-panel { --lock: #9c0a22; --spin: #5b5f6b; --slide: #0b7fc4; }'
+        in LAPS_STYLE
+    )
+    # Each sign is small, and so is what it says.
+    assert ".laps-past .sign { width: auto; height: 9px; }" in LAPS_STYLE
+    assert "font: 600 11px/15px var(--figures); }" in LAPS_STYLE
+    # The column begins at its left, and the bars beside the time lost are left out of a
+    # box that has no room for them.
+    assert "#laps-panel :is(th,td).laps-pasts-cell { text-align: left; }" in LAPS_STYLE
+    assert (
+        "#laps-corners-box { min-width: 0; overflow-x: auto; container: laps-corners / inline-size; }"
+        in LAPS_STYLE
+    )
+    narrow = LAPS_STYLE.split("@container laps-corners (max-width: 660px) {", 1)[1].split("}", 1)[0]
+    assert narrow.strip() == "#laps-corners .laps-bars { display: none;"
 
 
 def test_the_tab_is_part_of_the_page_and_offered_to_the_engineer_alone():
