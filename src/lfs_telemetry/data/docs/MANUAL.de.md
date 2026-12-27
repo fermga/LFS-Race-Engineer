@@ -1863,6 +1863,14 @@ restriktives NAT oder gesperrtes UDP können die Videoverbindung verhindern.
 Fällt nur das Video aus, bleiben Zeitnahme, Streckenkarte, Fahrerkarten und
 geteilte Telemetrie verfügbar.
 
+Wenn das Video scheitert, sagt die Seite, wo: Der Browser des Gastes hat
+keine öffentliche IPv4-Adresse geliefert, die der Gastgeber prüfen kann; der
+PC des Gastgebers hat keine öffentliche Adresse gefunden oder konnte das
+LFS-Fenster nicht aufnehmen; das Netzwerk des Gastgebers nutzt für jedes
+Ziel einen anderen öffentlichen Port; es gab keinen direkten Weg zwischen
+den beiden Netzwerken; oder die Verbindung ist nach dem Start abgebrochen.
+Studio schreibt dieselbe Ursache ohne Adressen in sein Protokoll.
+
 #### Kamerasteuerung freigeben
 
 Diese Schritte gelten für die Bedienung auf diesem PC oder im lokalen

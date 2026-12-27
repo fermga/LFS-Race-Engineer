@@ -31,6 +31,18 @@ _OFFER = (
 )
 _ANSWER = _OFFER.replace("a=recvonly", "a=sendonly").replace(_VIEWER, _HOST)
 _JOIN = {"action": "join", "sdp": _OFFER}
+# The question itself: the tests of everything else put an answer in its place.
+_PORT_CHANGES = native._port_changes
+
+
+@pytest.fixture(autouse=True)
+def no_question_leaves_this_pc(monkeypatch):
+    """A real sender asks the STUN server about its router. Here nobody knows."""
+
+    async def unknown(local):
+        return None
+
+    monkeypatch.setattr(native, "_port_changes", unknown)
 
 
 @pytest.fixture
@@ -42,6 +54,7 @@ def session(monkeypatch):
         assert remote
         instance = Mock()
         instance.status.return_value = (None, False)
+        instance.reason = ""
         instances.append(instance)
         return instance
 
@@ -379,3 +392,443 @@ async def _watch(rtc, caplog, audio, ready, first_closed, index):
         if record.thread == thread.ident:
             assert "ice-pwd:" not in record.message and _VIEWER not in record.message
     assert viewer_key["token"] not in caplog.text
+
+
+# ---- Why the video of a viewer ended: that viewer is told, once ----
+
+
+def _failed(grant, senders, why) -> dict:
+    """A viewer whose sender has ended by itself for *why*: what it polls with."""
+    status, viewer = grant.exchange(_JOIN, _VIEWER)
+    assert status == 200
+    senders[-1].status.return_value = (None, True)
+    senders[-1].reason = why
+    return dict(viewer, action="poll")
+
+
+@pytest.mark.parametrize("why", sorted(native.ENDINGS))
+def test_the_viewer_is_told_once_why_its_sender_ended_by_itself(session, why):
+    grant, senders, _ = session
+    poll = _failed(grant, senders, why)
+    assert grant.exchange(poll, _VIEWER) == (409, {"reason": why})
+    senders[0].close.assert_called_once()
+    assert grant.exchange(poll, _VIEWER) == (403, {})
+
+
+def test_the_causes_are_the_five_that_the_page_has_a_text_for():
+    assert {"route", "window", "path", "nat", "lost"} == native.ENDINGS
+
+
+@pytest.mark.parametrize("why", ["", "relay", "ROUTE", None, 7, ["nat"], Mock()])
+def test_only_a_known_cause_is_told(session, why):
+    grant, senders, _ = session
+    assert grant.exchange(_failed(grant, senders, why), _VIEWER) == (409, {"reason": ""})
+
+
+def test_the_cause_is_asked_before_the_sender_is_told_to_stop(session):
+    """A sender that is told to stop has no cause any more."""
+    grant, senders, _ = session
+    poll = _failed(grant, senders, "nat")
+    sender = senders[0]
+    sender.close.side_effect = lambda: setattr(sender, "reason", "")
+    assert grant.exchange(poll, _VIEWER) == (409, {"reason": "nat"})
+
+
+def test_the_cause_waits_for_its_viewer_when_the_watch_finds_the_end_first(session):
+    grant, senders, _ = session
+    poll = _failed(grant, senders, "window")
+    grant.expire()
+    senders[0].close.assert_called_once()
+    assert grant.exchange(poll, _HOST) == (403, {}), "another address"
+    assert grant.exchange(dict(poll, token="wrong"), _VIEWER) == (403, {})
+    assert grant.exchange(dict(poll, action="stop"), _VIEWER) == (403, {}), "a stop asks nothing"
+    assert grant.exchange(poll, _VIEWER) == (409, {"reason": "window"})
+    assert grant.exchange(poll, _VIEWER) == (403, {})
+
+
+def test_a_sender_that_ends_between_two_looks_still_says_why(session):
+    """The watch looks first and the poll looks again: it may end in between."""
+    grant, senders, _ = session
+    viewer = grant.exchange(_JOIN, _VIEWER)[1]
+    senders[0].reason = "path"
+    senders[0].status.side_effect = [(None, False), (None, True)]
+    poll = dict(viewer, action="poll")
+    assert grant.exchange(poll, _VIEWER) == (409, {"reason": "path"})
+    senders[0].close.assert_called_once()
+    assert grant.exchange(poll, _VIEWER) == (403, {})
+
+
+def test_a_viewer_that_went_silent_is_told_nothing(session):
+    grant, senders, now = session
+    viewer = grant.exchange(_JOIN, _VIEWER)[1]
+    senders[0].reason = "path"
+    now.return_value = 22.0
+    grant.expire()
+    senders[0].close.assert_called_once()
+    assert grant.exchange(dict(viewer, action="poll"), _VIEWER) == (403, {})
+
+
+def test_the_next_viewer_does_not_hear_of_the_last_one(session):
+    grant, senders, _ = session
+    poll = _failed(grant, senders, "path")
+    grant.expire()
+    again = grant.exchange(_JOIN, _VIEWER)[1]
+    assert grant.exchange(poll, _VIEWER) == (403, {})
+    assert grant.exchange(dict(again, action="poll"), _VIEWER) == (200, {"sdp": None})
+    senders[1].status.return_value = (None, True)
+    senders[1].reason = "lost"
+    assert grant.exchange(dict(again, action="poll"), _VIEWER) == (409, {"reason": "lost"})
+
+
+def test_a_browser_without_an_address_to_check_is_told_that_it_is_its_own_side(session):
+    grant, senders, _ = session
+    for address in ("2606:4700:4700::1111", "10.0.0.1", "100.64.0.1", ""):
+        assert grant.exchange(_JOIN, address) == (403, {"reason": "guest"})
+    for offer in (_OFFER.replace(_CANDIDATE, ""), _OFFER.replace(_VIEWER, _HOST)):
+        assert grant.exchange(dict(_JOIN, sdp=offer), _VIEWER) == (400, {"reason": "guest"})
+    assert grant.exchange(dict(_JOIN, sdp="a" * 65537), _VIEWER) == (413, {})
+    assert not senders
+    grant.close()
+    assert grant.exchange(_JOIN, "2606:4700:4700::1111") == (403, {}), "a closed grant says nothing"
+
+
+def test_an_answer_without_a_public_address_is_the_route_of_the_host(session):
+    grant, senders, _ = session
+    viewer = grant.exchange(_JOIN, _VIEWER)[1]
+    senders[0].status.return_value = (_ANSWER.replace(_HOST, "10.1.1.2"), False)
+    poll = dict(viewer, action="poll")
+    assert grant.exchange(poll, _VIEWER) == (409, {"reason": "route"})
+    senders[0].close.assert_called_once()
+    assert grant.exchange(poll, _VIEWER) == (403, {})
+
+
+# ---- Does the router keep one public port for every destination? ----
+
+
+async def _stun_servers(answers: list) -> tuple[list, list]:
+    """Loopback servers that say where they see who asks: an ``(ip, port)``, the same with a third
+    part to send the answer to another question first, ``None`` for silence, ``"late"`` for one that
+    only answers the second time, or bytes to answer as they are."""
+    stun = pytest.importorskip("aioice.stun")
+
+    transports, asked = [], []
+
+    def server(answer):
+        class Server(asyncio.DatagramProtocol):
+            def connection_made(self, transport):
+                self.transport = transport
+
+            def datagram_received(self, packet, addr):
+                request = stun.parse_message(packet)
+                assert request.message_method == stun.Method.BINDING
+                assert request.message_class == stun.Class.REQUEST and not request.attributes
+                asked.append((answer, addr))
+                if answer is None or (answer == "late" and asked.count((answer, addr)) < 2):
+                    return
+                if isinstance(answer, bytes):
+                    self.transport.sendto(answer, addr)
+                    return
+                where = ("203.0.113.7", 40000) if answer == "late" else answer[:2]
+                if len(answer) == 3:
+                    stray = stun.Message(stun.Method.BINDING, stun.Class.RESPONSE, b"x" * 12)
+                    stray.attributes["XOR-MAPPED-ADDRESS"] = ("198.51.100.1", 1234)
+                    self.transport.sendto(bytes(stray), addr)
+                reply = stun.Message(
+                    stun.Method.BINDING, stun.Class.RESPONSE, request.transaction_id
+                )
+                reply.attributes["XOR-MAPPED-ADDRESS"] = where
+                self.transport.sendto(bytes(reply), addr)
+
+        return Server
+
+    for answer in answers:
+        transport, _ = await asyncio.get_running_loop().create_datagram_endpoint(
+            server(answer), local_addr=(_LOCAL, 0)
+        )
+        transports.append(transport)
+    return transports, asked
+
+
+async def _asked(monkeypatch, first, second) -> tuple[bool | None, list]:
+    transports, asked = await _stun_servers([first, second])
+    ports = [transport.get_extra_info("sockname")[1] for transport in transports]
+    monkeypatch.setattr(native, "_STUN", f"stun:{_LOCAL}:{ports[0]}")
+    monkeypatch.setattr(native, "_STUN_OTHER_PORT", ports[1])
+    monkeypatch.setattr(native, "_PORT_PROBE_S", 0.3)
+    # An answer that is not for us is passed over: it is no error of the loop.
+    loop, errors = asyncio.get_running_loop(), []
+    before = loop.get_exception_handler()
+    loop.set_exception_handler(lambda _loop, context: errors.append(context))
+    try:
+        said = await _PORT_CHANGES(_LOCAL)
+        await asyncio.sleep(0.05)  # for a question that was not to be asked to arrive
+    finally:
+        loop.set_exception_handler(before)
+        for transport in transports:
+            transport.close()
+    assert not errors, errors
+    return said, asked
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "changes"),
+    [
+        (("203.0.113.7", 40000), ("203.0.113.7", 40000), False),
+        (("203.0.113.7", 40000), ("203.0.113.7", 40001), True),
+        (("203.0.113.7", 40000), ("203.0.113.8", 40000), True),
+        (("203.0.113.7", 40000), "late", False),
+        ("late", ("203.0.113.7", 40001), True),
+        (("203.0.113.7", 40000), None, None),
+        (None, ("203.0.113.7", 40000), None),
+        (None, None, None),
+        (("203.0.113.7", 40000), b"not an answer", None),
+        (("203.0.113.7", 40000, "after a stray"), ("203.0.113.7", 40000), False),
+        (("203.0.113.7", 40000), ("203.0.113.7", 40001, "after a stray"), True),
+    ],
+)
+async def test_one_socket_asks_two_ports_whether_the_router_keeps_its_public_port(
+    monkeypatch, first, second, changes
+):
+    said, asked = await _asked(monkeypatch, first, second)
+    assert said is changes
+    sources = {addr for _answer, addr in asked}
+    assert len(sources) == 1 and next(iter(sources))[0] == _LOCAL, (
+        "one socket, on the given address"
+    )
+    if changes is not None and "late" not in (first, second):
+        assert len(asked) == 2, "nobody is asked twice once both have answered"
+
+
+async def test_an_answer_to_another_question_does_not_count(monkeypatch):
+    stun = pytest.importorskip("aioice.stun")
+
+    other = stun.Message(stun.Method.BINDING, stun.Class.RESPONSE, b"x" * 12)
+    other.attributes["XOR-MAPPED-ADDRESS"] = ("203.0.113.7", 40001)
+    said, _ = await _asked(monkeypatch, ("203.0.113.7", 40000), bytes(other))
+    assert said is None
+
+
+async def test_without_the_name_of_the_server_nothing_is_known(monkeypatch):
+    pytest.importorskip("aioice")
+
+    async def nowhere(*_args, **_kwargs):
+        raise OSError("no such name")
+
+    monkeypatch.setattr(asyncio.get_running_loop(), "getaddrinfo", nowhere)
+    assert await _PORT_CHANGES(_LOCAL) is None
+
+
+@pytest.mark.parametrize(
+    ("done", "said"),
+    [
+        (True, True),
+        (False, False),
+        (None, False),
+        ("pending", False),
+        ("cancelled", False),
+        ("error", False),
+    ],
+)
+async def test_only_an_answered_yes_is_a_router_that_changes_its_port(done, said):
+    probe = asyncio.get_running_loop().create_future()
+    if done == "cancelled":
+        probe.cancel()
+    elif done == "error":
+        probe.set_exception(RuntimeError())
+    elif done != "pending":
+        probe.set_result(done)
+    assert native._said_so(probe) is said
+    assert native._said_so(None) is False
+
+
+# ---- A real sender says why it ended ----
+
+
+async def _asks(rtc, grant):
+    """A real viewer that has asked for the video of *grant*: (the viewer, its poll, the sender)."""
+    viewer = rtc.RTCPeerConnection(
+        rtc.RTCConfiguration(
+            iceServers=[rtc.RTCIceServer(urls=native._STUN)],
+            bundlePolicy=rtc.RTCBundlePolicy.MAX_BUNDLE,
+        )
+    )
+    channel = viewer.addTransceiver("video", direction="recvonly")
+    native._bind_route(channel.sender.transport.transport.iceGatherer._connection, _LOCAL)
+    await viewer.setLocalDescription(await viewer.createOffer())
+    offer = viewer.localDescription.sdp.replace(_LOCAL, "browser.local")
+    status, key = grant.exchange(dict(_JOIN, sdp=offer), _VIEWER)
+    assert status == 200
+    return viewer, dict(key, action="poll"), grant._sender
+
+
+async def _told(grant, poll, sender) -> tuple:
+    """What the viewer is told once its sender has ended by itself."""
+    await asyncio.to_thread(sender._thread.join, 8)
+    assert not sender._thread.is_alive()
+    return grant.exchange(poll, _VIEWER)
+
+
+async def _answer(grant, poll) -> str:
+    """The answer of the sender, as soon as it has one."""
+    async with asyncio.timeout(10):
+        while True:
+            status, reply = grant.exchange(poll, _VIEWER)
+            assert status == 200
+            if reply["sdp"]:
+                return reply["sdp"]
+            await asyncio.sleep(0.02)
+
+
+def _router_changes_its_port(monkeypatch) -> None:
+    """It is only the cause when the viewer never arrives."""
+
+    async def changes(local):
+        return True
+
+    monkeypatch.setattr(native, "_port_changes", changes)
+
+
+def _game(monkeypatch) -> Mock:
+    window = Mock(pid=37, fps=30)
+    pixels = np.full((360, 640, 3), 91, np.uint8)
+    pixels.flags.writeable = False
+    window.read.return_value = pixels
+    monkeypatch.setattr(native, "_window", Mock(return_value=window))
+    return window
+
+
+@pytest.mark.parametrize(("port_changes", "why"), [(True, "nat"), (False, "path"), (None, "path")])
+async def test_a_viewer_that_never_arrives_is_told_of_the_path_or_of_the_router_of_the_host(
+    monkeypatch, caplog, port_changes, why
+):
+    rtc = pytest.importorskip("aiortc")
+    server = await _loopback_nat(monkeypatch)
+
+    async def probe(local):
+        assert local == _LOCAL
+        return port_changes
+
+    monkeypatch.setattr(native, "_port_changes", probe)
+    monkeypatch.setattr(native, "_VIDEO_TIMEOUT_S", 0.4)
+    window = _game(monkeypatch)
+    grant = remote.RemoteVideo(audio=False)
+    caplog.set_level(logging.WARNING, logger=native.__name__)
+    viewer, poll, sender = await _asks(rtc, grant)
+    try:
+        # The viewer never takes the answer: nothing of it reaches the sender.
+        await asyncio.to_thread(sender._thread.join, 8)
+        assert sender.reason == why
+        assert await _told(grant, poll, sender) == (409, {"reason": why})
+        assert sender.reason == "", "told, and put away"
+    finally:
+        grant.close()
+        await viewer.close()
+        server.close()
+    window.close.assert_called_once()
+    assert f"Observer Internet video ended ({why})" in caplog.text
+    assert _VIEWER not in caplog.text and _HOST not in caplog.text
+
+
+async def test_a_game_that_cannot_be_captured_is_the_window_of_the_host(monkeypatch, caplog):
+    rtc = pytest.importorskip("aiortc")
+    server = await _loopback_nat(monkeypatch)
+    _router_changes_its_port(monkeypatch)
+    monkeypatch.setattr(native, "_window", Mock(side_effect=RuntimeError("Expected one window")))
+    grant = remote.RemoteVideo(audio=False)
+    caplog.set_level(logging.WARNING, logger=native.__name__)
+    viewer, poll, sender = await _asks(rtc, grant)
+    try:
+        assert await _told(grant, poll, sender) == (409, {"reason": "window"})
+    finally:
+        grant.close()
+        await viewer.close()
+        server.close()
+    assert "Observer video unavailable (RuntimeError)" in caplog.text
+    assert "Observer Internet video ended (window)" in caplog.text
+
+
+async def test_a_pc_without_a_public_address_is_the_route_of_the_host(monkeypatch, caplog):
+    rtc = pytest.importorskip("aiortc")
+    from aioice import ice
+
+    server = await _loopback_nat(monkeypatch)
+    answer = ice.server_reflexive_candidate
+    viewer_thread = threading.get_ident()
+
+    async def lookup(protocol, stun_server):
+        if threading.get_ident() != viewer_thread:
+            raise OSError("no answer from the server")
+        return await answer(protocol, stun_server)
+
+    monkeypatch.setattr(ice, "server_reflexive_candidate", lookup)
+    capture = Mock()
+    monkeypatch.setattr(native, "_window", capture)
+    grant = remote.RemoteVideo(audio=False)
+    caplog.set_level(logging.WARNING, logger=native.__name__)
+    viewer, poll, sender = await _asks(rtc, grant)
+    try:
+        assert await _told(grant, poll, sender) == (409, {"reason": "route"})
+    finally:
+        grant.close()
+        await viewer.close()
+        server.close()
+    capture.assert_not_called()
+    assert "Observer Internet video ended (route)" in caplog.text
+
+
+async def test_a_pc_without_a_way_out_is_the_route_of_the_host(monkeypatch):
+    rtc = pytest.importorskip("aiortc")
+    server = await _loopback_nat(monkeypatch)
+    monkeypatch.setattr(native, "_remote_route", Mock(side_effect=OSError("No outgoing route")))
+    grant = remote.RemoteVideo(audio=False)
+    viewer, poll, sender = await _asks(rtc, grant)
+    try:
+        assert await _told(grant, poll, sender) == (409, {"reason": "route"})
+    finally:
+        grant.close()
+        await viewer.close()
+        server.close()
+
+
+async def test_a_viewer_that_was_watching_and_goes_is_a_video_that_was_lost(monkeypatch, caplog):
+    rtc = pytest.importorskip("aiortc")
+    server = await _loopback_nat(monkeypatch)
+    _router_changes_its_port(monkeypatch)
+    _game(monkeypatch)
+    grant = remote.RemoteVideo(audio=False)
+    caplog.set_level(logging.WARNING, logger=native.__name__)
+    viewer, poll, sender = await _asks(rtc, grant)
+    try:
+        answer = await _answer(grant, poll)
+        async with asyncio.timeout(10):
+            await viewer.setRemoteDescription(rtc.RTCSessionDescription(sdp=answer, type="answer"))
+            assert await viewer.getTransceivers()[0].receiver.track.recv()
+            assert grant.streaming
+        await viewer.close()
+        assert await _told(grant, poll, sender) == (409, {"reason": "lost"})
+    finally:
+        grant.close()
+        await viewer.close()
+        server.close()
+    assert "Observer Internet video ended (lost)" in caplog.text
+
+
+async def test_a_sender_that_is_told_to_stop_leaves_no_cause_and_no_line(monkeypatch, caplog):
+    rtc = pytest.importorskip("aiortc")
+    server = await _loopback_nat(monkeypatch)
+    monkeypatch.setattr(native, "_VIDEO_TIMEOUT_S", 30.0)
+    _game(monkeypatch)
+    grant = remote.RemoteVideo(audio=False)
+    caplog.set_level(logging.WARNING, logger=native.__name__)
+    viewer, poll, sender = await _asks(rtc, grant)
+    try:
+        assert await _answer(grant, poll)
+        assert grant.exchange(dict(poll, action="stop"), _VIEWER) == (200, {})
+        await asyncio.to_thread(sender._thread.join, 8)
+        assert not sender._thread.is_alive() and sender.reason == ""
+        assert grant.exchange(poll, _VIEWER) == (403, {})
+    finally:
+        grant.close()
+        await viewer.close()
+        server.close()
+    assert "Observer Internet video ended" not in caplog.text

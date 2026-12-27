@@ -1040,6 +1040,11 @@ FR: dict[str, str] = {
     "Video requires a browser with WebRTC. Timing continues.": (
         "La vidéo nécessite un navigateur compatible WebRTC. Les chronos restent actifs."
     ),
+    "The host could not check a public IPv4 address for this browser. Turn off any VPN, proxy or WebRTC blocking, or try another browser or network. Timing continues.": "L’hôte n’a pas pu vérifier d’adresse IPv4 publique pour ce navigateur. Désactivez tout VPN, proxy ou blocage de WebRTC, ou essayez un autre navigateur ou un autre réseau. Les chronos restent actifs.",
+    "The host's PC found no public address for the video. The host should check for a VPN or a firewall that blocks UDP. Timing continues.": "Le PC de l’hôte n’a trouvé aucune adresse publique pour la vidéo. L’hôte doit vérifier qu’aucun VPN ni pare-feu ne bloque l’UDP. Les chronos restent actifs.",
+    "The host's PC could not capture the Live for Speed window. It must be open and not minimized. Timing continues.": "Le PC de l’hôte n’a pas pu capturer la fenêtre de Live for Speed. Elle doit être ouverte et non réduite. Les chronos restent actifs.",
+    "Video did not connect: the host's network uses a different public port for each destination, which direct video rarely gets through. Timing continues.": "La vidéo ne s’est pas connectée : le réseau de l’hôte utilise un port public différent pour chaque destination, ce que la vidéo directe franchit rarement. Les chronos restent actifs.",
+    "The video connection was lost. Try again. Timing continues.": "La connexion vidéo a été perdue. Réessayez. Les chronos restent actifs.",
     "The host is not sharing audio.": "L’hôte ne partage pas le son.",
     "Follow on map": "Suivre sur la carte",
     "Launch LFS for spectating": "Lancer LFS en spectateur",

@@ -143,6 +143,19 @@ def page_strings() -> dict[str, str]:
         "bc_remote_error": tr(
             "Could not connect directly to the host. Check both networks or try again. Timing continues."
         ),
+        "bc_remote_guest": tr(
+            "The host could not check a public IPv4 address for this browser. Turn off any VPN, proxy or WebRTC blocking, or try another browser or network. Timing continues."
+        ),
+        "bc_remote_host_route": tr(
+            "The host's PC found no public address for the video. The host should check for a VPN or a firewall that blocks UDP. Timing continues."
+        ),
+        "bc_remote_host_window": tr(
+            "The host's PC could not capture the Live for Speed window. It must be open and not minimized. Timing continues."
+        ),
+        "bc_remote_host_nat": tr(
+            "Video did not connect: the host's network uses a different public port for each destination, which direct video rarely gets through. Timing continues."
+        ),
+        "bc_remote_lost": tr("The video connection was lost. Try again. Timing continues."),
         "bc_remote_ended": tr("This device is disconnected. Ask the host to invite you again."),
         "bc_remote_unsupported": tr("Video requires a browser with WebRTC. Timing continues."),
         "bc_remote_audio_off": tr("The host is not sharing audio."),

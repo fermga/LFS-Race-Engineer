@@ -1833,6 +1833,14 @@ engellenmiş UDP videoyu engelleyebilir. Yalnızca video başarısız olursa
 zamanlama, harita, pilot kartları ve paylaşılan telemetri çalışmaya devam
 eder.
 
+Video başarısız olduğunda sayfa nedenin nerede olduğunu söyler: konuğun
+tarayıcısı ev sahibinin doğrulayabileceği genel bir IPv4 adresi vermemiştir;
+ev sahibinin bilgisayarı genel bir adres bulamamış veya LFS penceresini
+yakalayamamıştır; ev sahibinin ağı her hedef için farklı bir genel bağlantı
+noktası kullanır; iki ağ arasında doğrudan bir yol kurulamamıştır; ya da
+bağlantı başladıktan sonra kesilmiştir. Studio aynı nedeni, adres içermeden
+günlüğüne yazar.
+
 #### Kamera kontrolünü paylaşma
 
 Bu adımlar, bu bilgisayardaki veya yerel ağınızdaki bir operatör için

@@ -27,6 +27,9 @@ vulture, never run: ``_`` stands for "some object".
 # Called by Qt or by the standard library, not by our code
 # ---------------------------------------------------------------------------
 
+# app/observer_native.py
+_.datagram_received  # method. called by asyncio for each answer of the STUN server
+
 # app/observer_server.py
 _.daemon_threads  # variable. read by socketserver: request threads end with the program
 _.allow_reuse_address  # variable. read by socketserver when the port is bound

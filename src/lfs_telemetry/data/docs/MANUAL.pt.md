@@ -1819,6 +1819,13 @@ o bloqueio de UDP podem impedir a transmissão de vídeo. Se falhar apenas o
 vídeo, continuam disponíveis os tempos, o mapa, as fichas dos pilotos e a
 telemetria partilhada.
 
+Quando o vídeo falha, a página diz onde: o navegador do convidado não deu um
+endereço IPv4 público que o anfitrião possa verificar; o PC do anfitrião não
+encontrou um endereço público ou não conseguiu capturar a janela do LFS; a
+rede do anfitrião usa uma porta pública diferente para cada destino; não
+houve caminho direto entre as duas redes; ou a ligação perdeu-se depois de
+começar. O Studio anota a mesma causa no seu registo, sem endereços.
+
 #### Partilhar o controlo da câmara
 
 Siga estes passos para dar o controlo a alguém neste PC ou na rede local. Para um

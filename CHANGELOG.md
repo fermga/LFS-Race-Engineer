@@ -276,6 +276,13 @@ versioning; dates are UTC.
   permission the button has a padlock, and clicking it says how to get one.
 - Choose **Focus in LFS** in the menu of a driver to put them on camera from
   the standings, the map or a card.
+- When the video of an Internet invitation fails, the page says where. It used
+  to say that it could not connect to the host, whatever had happened. It now
+  tells apart a browser that gave no public IPv4 address the host can check, a
+  host PC that found no public address or could not capture the LFS window, a
+  host network that uses a different public port for each destination, two
+  networks with no direct route between them, and a connection that was lost
+  after it started. Studio writes the same cause in its log, without addresses.
 - Decide what your guest may do before you create an Internet link. Tick the
   camera, or the pit stops for an engineer, and the first device you authorise
   gets that permission as soon as LFS allows it.

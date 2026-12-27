@@ -608,6 +608,12 @@ function setupBroadcast() {
       refresh();
     }
   });
+  // What the viewer of the Internet is told for each cause that is known. The way between
+  // the two networks, and any other cause, keep the text there was for all of them.
+  const REMOTE_FAILURES = {__proto__:null, guest:() => say("bc_remote_guest"),
+    route:() => say("bc_remote_host_route"), window:() => say("bc_remote_host_window"),
+    nat:() => say("bc_remote_host_nat"), lost:() => say("bc_remote_lost")};
+  const remoteFailure = why => (REMOTE_FAILURES[why] ?? (() => say("bc_remote_error")))();
   const peer = createBroadcastPeer(() => {
     const p = peer.state();
     // The host can retire the media before our next timing response arrives.
@@ -617,7 +623,7 @@ function setupBroadcast() {
       if (p.stream) video.receive(p.stream);
       else if (video.state().active) video.stop();
     }
-    if (p.error) message = remote ? say("bc_remote_error") : paired ? say("bc_pair_ended")
+    if (p.error) message = remote ? remoteFailure(p.reason) : paired ? say("bc_pair_ended")
       : p.joinStatus === 403 ? say("bc_code_wrong") : p.joinStatus === 409 ? say("bc_code_busy")
       : p.joinStatus === 429 ? say("bc_code_wait") : say("bc_pair_error");
     paired = p.connected;

@@ -1,6 +1,7 @@
 """Exercise the optional sender with in-memory sources, never a real game."""
 
 import asyncio
+import logging
 import sys
 import threading
 from fractions import Fraction
@@ -584,3 +585,102 @@ async def test_real_peer_only_sends_game_tracks_and_releases_sources(monkeypatch
     expected = ["video", "audio"] if has_sound else ["video"]
     assert [kind for action, kind, _ in calls if action == "open"] == expected
     assert [kind for action, kind, _ in calls if action == "close"] == expected[::-1]
+
+
+# ---- Why the video ended: the viewer never arrived, it went, or the picture stopped ----
+
+
+async def _watched(monkeypatch, steps: list[str]) -> str:
+    """What the watch says after *steps*: a state of the peer, ``no picture`` in time, a
+    ``track put away`` by the sender whose viewer closed, or a ``capture ends``."""
+    emitter = pytest.importorskip("pyee").EventEmitter
+    monkeypatch.setattr(native, "_VIDEO_TIMEOUT_S", 0.25)
+    monkeypatch.setattr(native, "_DISCONNECT_GRACE_S", 0.05)
+    loop = asyncio.get_running_loop()
+    peer, video = emitter(), emitter()
+    peer.connectionState = "new"
+    video.readyState = "live"
+    video.last_frame = loop.time()
+    connected = threading.Event()
+    watch = asyncio.ensure_future(native._watch_video(peer, video, connected))
+    await asyncio.sleep(0)
+    for step in steps:
+        if step == "no picture":
+            break
+        if step in ("track put away", "capture ends"):
+            video.no_source = step == "capture ends"
+            video.readyState = "ended"
+            video.emit("ended")
+        elif step == "wait":
+            video.last_frame = loop.time()
+            await asyncio.sleep(0.12)  # longer than the grace of a disconnect
+            video.last_frame = loop.time()
+        else:
+            peer.connectionState = step
+            peer.emit("connectionstatechange")
+        await asyncio.sleep(0)
+    reason = await asyncio.wait_for(watch, 2)
+    assert not connected.is_set()
+    return reason
+
+
+@pytest.mark.parametrize(
+    ("steps", "reason"),
+    [
+        (["connecting", "failed"], "path"),
+        (["connecting", "closed"], "path"),
+        (["connecting", "no picture"], "path"),
+        (["no picture"], "path"),
+        (["connecting", "disconnected", "wait"], "path"),
+        (["connecting", "track put away"], "path"),
+        (["connecting", "capture ends"], "window"),
+        (["connected", "failed"], "lost"),
+        (["connected", "closed"], "lost"),
+        (["connected", "disconnected", "wait"], "lost"),
+        (["connecting", "connected", "disconnected", "connected", "failed"], "lost"),
+        (["connected", "no picture"], "window"),
+        (["connected", "capture ends"], "window"),
+        (["connected", "track put away"], "lost"),
+        (["connected", "connecting", "no picture"], "lost"),
+        (["connected", "disconnected", "connected", "wait", "no picture"], "window"),
+    ],
+)
+async def test_the_watch_says_why_the_video_ended(monkeypatch, steps, reason):
+    assert await _watched(monkeypatch, steps) == reason
+    assert reason in native.ENDINGS
+
+
+def test_a_sender_has_no_cause_until_it_ends_by_itself():
+    sender = native.NativeSender(remote=True)
+    sender._why = "route"
+    assert sender.reason == "", "it has not ended"
+    sender._result = (None, True)
+    assert sender.reason == "route"
+    sender.close()
+    assert sender.reason == "", "one that is told to stop has no cause"
+
+
+async def test_a_capture_that_ends_marks_its_track_and_a_healthy_one_does_not():
+    pytest.importorskip("aiortc")
+    from aiortc.mediastreams import MediaStreamError
+
+    pixels = np.zeros((4, 4, 3), np.uint8)
+    source = Mock()
+    source.read.return_value = pixels
+    track = native._video_track(source, 30)
+    assert await track.recv() and track.no_source is False and track.readyState == "live"
+    source.read.side_effect = RuntimeError("Live for Speed window changed")
+    with pytest.raises(MediaStreamError):
+        await track.recv()
+    assert track.no_source is True and track.readyState == "ended"
+
+
+def test_a_sender_of_the_local_network_writes_no_line_about_the_internet(monkeypatch, caplog):
+    pytest.importorskip("aiortc")
+    monkeypatch.setattr(native, "_window", Mock(side_effect=RuntimeError("no game")))
+    caplog.set_level(logging.WARNING, logger=native.__name__)
+    sender = native.NativeSender()
+    sender._run("not a description", "192.168.1.20", False)
+    assert sender.status() == (None, True) and sender.reason == "window"
+    assert "Observer video unavailable (RuntimeError)" in caplog.text
+    assert "Internet" not in caplog.text
