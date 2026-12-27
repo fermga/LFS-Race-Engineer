@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import math
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -478,7 +479,9 @@ def test_crest_after_the_finish_line_is_marked_before_it(qapp, tmp_path, monkeyp
         assert dock.legend_text() == f"▼ {explained}"
         assert f"color:{BLIND_CREST_COLOR}" in dock._legend.text()
         assert not dock._legend.isHidden()  # the dock itself is not on screen in this test
-        assert "60" not in dock.status_text()
+        # The status names the folder of the terrain, and a folder may have a 60 among the
+        # digits of its name: the metres would be a number of their own.
+        assert not re.search(r"\b60\b", dock.status_text())
     finally:
         dispose(dock)
 
