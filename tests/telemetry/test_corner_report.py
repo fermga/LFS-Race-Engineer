@@ -13,8 +13,12 @@ import pytest
 from lfs_telemetry.telemetry import LapTelemetry
 from lfs_telemetry.telemetry.calibrate import CarSpec
 from lfs_telemetry.telemetry.corner_report import (
+    APPROACH_M,
+    HOLDS_KMH,
+    SLOWS_KMH,
     corner_figures,
     corner_table,
+    slowing_points,
     zone_times,
     zones,
 )
@@ -170,3 +174,95 @@ def test_corners_that_overlap_or_cross_the_line_do_not_break_the_cut():
         assert before.end_m == after.start_m, "no gap and no overlap"
     assert [zone.corner for zone in cut] == [None, 1, 2, None, 3]
     assert zones([], 3000.0) == zones([], 3000.0) and len(zones([], 3000.0)) == 1
+
+
+# ---------------------------------------------------------------------------
+# Where a lap began to slow down, read off its speed alone
+# ---------------------------------------------------------------------------
+
+
+def _speed_kmh(
+    *dips: tuple[float, float, float], top: float = 180.0
+) -> tuple[np.ndarray, np.ndarray]:
+    """A speed every 2 m of 1500 m: ``top``, down to a floor round each ``(middle, floor, reach)``."""
+    position = np.arange(0.0, 1500.1, 2.0)
+    kmh = np.full(position.size, top)
+    for middle, floor, reach in dips:
+        near = np.abs(position - middle) < reach
+        kmh[near] = np.minimum(
+            kmh[near], floor + (top - floor) * np.abs(position[near] - middle) / reach
+        )
+    return position, kmh
+
+
+def test_a_lap_slows_down_from_the_last_place_where_it_went_as_fast_as_on_the_way_in():
+    position, kmh = _speed_kmh((450.0, 80.0, 100.0))
+    # Flat out to 350 m and down to 80 km/h at the apex.
+    assert slowing_points(position, kmh, [FIRST]) == [350.0]
+    # A car that still gains speed on the way in slows down from where it is quickest.
+    rising = kmh + np.where(position < 350.0, (position - 350.0) * 0.02, 0.0)
+    assert slowing_points(position, rising, [FIRST]) == [350.0]
+    # One that loses half a km/h or less is still as fast: the wind, a bump, a rounding.
+    wavering = kmh.copy()
+    wavering[(position >= 300.0) & (position <= 350.0)] -= HOLDS_KMH
+    assert slowing_points(position, wavering, [FIRST]) == [350.0]
+    wavering[(position >= 300.0) & (position <= 350.0)] -= 0.2
+    assert slowing_points(position, wavering, [FIRST]) == [298.0]
+
+
+def test_a_corner_that_costs_little_speed_is_not_slowed_down_for():
+    position, _ = _speed_kmh()
+    for lost, slows in ((SLOWS_KMH + 0.6, True), (SLOWS_KMH - 0.5, False), (0.0, False)):
+        _, kmh = _speed_kmh((450.0, 180.0 - lost, 100.0))
+        assert (slowing_points(position, kmh, [FIRST]) != [None]) is slows, lost
+    # What counts is what it lost from the last place where it was as fast: exactly that
+    # much is enough, and a hundredth less is not.
+    stepped = np.where(position <= 350.0, 180.0, 180.0 - SLOWS_KMH)
+    assert slowing_points(position, stepped, [FIRST]) == [350.0]
+    assert slowing_points(
+        position, np.where(position <= 350.0, 180.0, stepped + 0.01), [FIRST]
+    ) == [None]
+
+
+def test_what_a_lap_slowed_down_for_the_corner_before_is_not_for_this_one():
+    # Down to 80 for the first corner, back up to 163 and down to 100 for the second.
+    position, kmh = _speed_kmh((450.0, 80.0, 100.0), (650.0, 100.0, 150.0))
+    first, second = slowing_points(position, kmh, [FIRST, SECOND])
+    assert first == 350.0
+    # Where it was quickest between the two corners, not on the straight before the first.
+    assert second == pytest.approx(532.0, abs=2.0) and second >= FIRST.end_m
+    # Looked at on its own, the second corner would be given the straight before the first.
+    assert slowing_points(position, kmh, [SECOND]) == [350.0]
+    # A car that is still slowing down when the first corner ends: what it did inside
+    # that corner is not for the second one either.
+    _, kmh = _speed_kmh((450.0, 80.0, 100.0), (650.0, 40.0, 300.0))
+    assert kmh[position == FIRST.start_m][0] > kmh[position == FIRST.end_m][0] == 110.0
+    assert slowing_points(position, kmh, [FIRST, SECOND])[1] == FIRST.end_m
+    # A corner further on than the approach is long is looked at from the approach only.
+    far = Corner(3, 1300.0, 1350.0, 1400.0)
+    _, kmh = _speed_kmh((450.0, 80.0, 100.0), (1350.0, 100.0, 100.0))
+    kmh[position < 400.0] += 20.0  # quicker still long before it
+    assert slowing_points(position, kmh, [far]) == [1250.0]
+    assert 1300.0 - APPROACH_M < 1250.0
+
+
+def test_a_car_that_leaves_a_corner_faster_than_it_came_slowed_down_on_the_way_in():
+    position, _ = _speed_kmh()
+    # 120 km/h up to 420 m, down to 80 at the apex and out of the corner at 150.
+    kmh = np.interp(
+        position, [0.0, 420.0, 450.0, 500.0, 1500.0], [120.0, 120.0, 80.0, 150.0, 150.0]
+    )
+    assert slowing_points(position, kmh, [FIRST]) == [420.0]
+
+
+def test_a_corner_without_speed_has_no_place_and_gaps_are_passed_over():
+    position, kmh = _speed_kmh((450.0, 80.0, 100.0), (650.0, 100.0, 100.0))
+    holed = kmh.copy()
+    holed[(position >= SECOND.start_m) & (position <= SECOND.end_m)] = np.nan
+    assert slowing_points(position, holed, [FIRST, SECOND]) == [350.0, None]
+    # A hole on the way in is not a place where the car went fast.
+    holed = kmh.copy()
+    holed[(position > 340.0) & (position < 360.0)] = np.nan
+    assert slowing_points(position, holed, [FIRST]) == [340.0]
+    assert slowing_points(position, kmh, []) == []
+    assert slowing_points(np.array([]), np.array([]), [FIRST]) == [None]

@@ -2739,6 +2739,27 @@ avec + et −. Une fois le zoom appliqué, faites glisser avec la souris pour vo
 déplacer le long du tour. **Réinitialiser le zoom** ou un double-clic affichent à
 nouveau le tour entier.
 
+La seconde liste déroulante propose aussi **Autres voitures** : le
+meilleur tour de chacune des autres voitures de la session en cours, le
+plus rapide d’abord, avec le nom de qui l’a fait. Choisissez-en un pour
+placer le tour de votre pilote à côté. LFS indique où se trouve chaque
+voiture dix fois par seconde, et rien de ses pédales. Ce tour a donc le
+temps le long du tour, la vitesse et la trajectoire sur la carte, et
+**Accélérateur et frein**, **Direction** et **Rapport** ne montrent que
+votre pilote. Dans **Virage par virage**, **Ralentit [m avant]** prend la
+place de **Frein [m avant]** : l’endroit où chacun a commencé à perdre de
+la vitesse avant le point de corde, c’est-à-dire là où un pilote lève le
+pied quand il le fait avant de freiner. Les temps au tour sont ceux de
+LFS, et le temps de chaque virage est donné au centième de seconde.
+
+Le tour d’une autre voiture compte une fois que LFS l’a chronométré, et
+seulement si la voiture l’a fait de la ligne à la ligne sans passer par
+les stands, sans réinitialisation et sans trou dans ses positions. Les
+tours sont ceux de cette session : un redémarrage les oublie. Ils sont
+proposés sur les circuits dont l’application a une table, dès que votre
+pilote a un tour auquel les comparer. En ligne, la position d’une voiture
+qui accuse du retard est moins exacte, et son tour aussi.
+
 [Retour au sommaire](#sommaire)
 
 ## 13. Carte du circuit et dénivelé

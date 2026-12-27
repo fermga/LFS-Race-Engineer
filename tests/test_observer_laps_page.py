@@ -20,6 +20,7 @@ import pytest
 from lfs_telemetry.app.observer_laps import LAPS_CORNER_VIEW, LAPS_KEPT
 from lfs_telemetry.app.observer_layers import MAP_LAYERS
 from lfs_telemetry.app.observer_page import PAGE
+from lfs_telemetry.telemetry.car_laps import CarLap
 from lfs_telemetry.telemetry.comparison import LapComparison
 from lfs_telemetry.telemetry.display import colour_limits
 from lfs_telemetry.telemetry.lap import LapTelemetry
@@ -1394,6 +1395,349 @@ def test_the_charts_are_zoomed_and_moved_along_the_lap_as_a_map_is():
   assert.deepEqual([lapsShown,lapsSpan],[null,[0,1]]);
   wheel(500,-300); plus.send("click");
   assert.deepEqual(lapsSpan,[0,1]);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+"""
+    )
+
+
+# ---------------------------------------------------------------------------
+# The best lap of another car as what a lap is compared with
+# ---------------------------------------------------------------------------
+
+_RIVAL_TEXTS = (
+    'Object.assign(T,{laps_rivals:"Other cars", laps_slows:"Slows [m before]",'
+    ' laps_brakes:"Brakes [m before]", laps_rival_note:"Only its positions are known."});\n'
+)
+
+
+def _rival_of(
+    sample: SimpleNamespace, document: dict, *, plid: int = 7, driver: str = "Ana"
+) -> dict:
+    """What the server serves of a car that was seen at every place of ``document``."""
+    session = SessionLaps()
+    session.add(sample.reference)
+    traces = document["traces"]
+    seen = CarLap(
+        number=5,
+        time_ms=document["time_ms"],
+        driver=driver,
+        along_m=sample.grid,
+        clock_s=np.array(traces["t"], dtype=float) / 1000.0,
+        kmh=np.array(traces["speed"], dtype=float),
+        x=np.array(traces["x"], dtype=float),
+        y=np.array(traces["y"], dtype=float),
+    )
+    return {"id": f"r{plid}", **session.rival(seen, document["length_m"])}
+
+
+def _rivals(sample: SimpleNamespace) -> str:
+    """The two laps of the driver, and the lap of another car that drove the quicker of them."""
+    rival = _rival_of(sample, sample.one)
+    return (
+        _DRIVER_DOM
+        + _documents(sample)
+        + _TEXTS
+        + _RIVAL_TEXTS
+        + _SERVED
+        + f"""
+const R = {json.dumps(rival)};
+const RIVALS = [{{id:"r7", driver:"Ana", lap:5, time_ms:R.time_ms}},
+                {{id:"r12", driver:"Bea & <b>", lap:3, time_ms:R.time_ms+900}}];
+served = {{"laps.json":{{...LIST, rivals:RIVALS}}, "laps/1.json":A, "laps/2.json":B, "laps/r7.json":R}};
+const cells = () => $("laps-corners").innerHTML.match(/<tr data-corner="\\d+"[^>]*>.*?<\\/tr>/g)
+  .map(row => row.match(/<td[^>]*>.*?<\\/td>/g).map(cell => cell.replace(/<td[^>]*>|<\\/td>/g,"")));
+"""
+    )
+
+
+def test_the_best_lap_of_another_car_is_offered_and_not_read_until_it_is_chosen(sample):
+    _run_page_script(
+        _rivals(sample)
+        + """
+(async () => {
+  await syncLaps(engineer(7));
+  // The newest lap is still set beside the best of the driver's own.
+  assert.deepEqual(asked,["laps.json","laps/1.json","laps/2.json"]);
+  assert.equal(lapsShown.reference.id,1);
+  assert.equal($("laps-wait").textContent,"");
+  // After his laps, the best lap of each other car as the list gives them, the quickest first.
+  assert.equal($("laps-reference").innerHTML,
+    '<option value="1" selected>L1 · 1:18.096</option><optgroup label="Other cars">'
+    + '<option value="r7">Ana · L5 · 1:18.096</option>'
+    + '<option value="r12">Bea &amp; &lt;b&gt; · L3 · 1:18.996</option></optgroup>');
+  // The lap that is looked at is one of his.
+  assert.deepEqual($("laps-compared").innerHTML.match(/value="[^"]*"/g),['value="2"','value="1"']);
+  assert.ok(!$("laps-list").innerHTML.includes("Ana"));
+  // With a lap of his own he compares it with his: the place where the brake went on.
+  assert.ok($("laps-corners").innerHTML.includes("<th>Brakes [m before]</th>"));
+  assert.ok(!$("laps-corners").innerHTML.includes("Slows"));
+})().catch(error => { console.error(error); process.exitCode = 1; });
+"""
+    )
+
+
+def test_a_lap_is_compared_with_the_best_lap_of_another_car_as_with_one_of_the_driver(sample):
+    # A corner where the lap began to slow down some metres before its brake went on.
+    apart = next(
+        place
+        for place, corner in enumerate(sample.other["corners"])
+        if corner["slows_m"] is not None
+        and corner["brake_m"] is not None
+        and round(corner["slows_m"]) != round(corner["brake_m"])
+    )
+    _run_page_script(
+        _rivals(sample)
+        + f"const APART = {apart};"
+        + """
+(async () => {
+  await syncLaps(engineer(7));
+  const own = {delta:lapsShown.delta.slice(), cells:cells(), paint:lapsShown.paint.values.slice()};
+  lapsPick.reference = "r7";
+  await drawLaps();
+  // Its lap is read now, and named by who drove it.
+  assert.deepEqual(asked.slice(3),["laps/r7.json"]);
+  assert.equal(lapsShown.reference.id,"r7");
+  assert.match($("laps-reference").innerHTML,/<option value="r7" selected>Ana · L5 · 1:18\\.096<\\/option>/);
+  assert.ok(!$("laps-reference").innerHTML.includes('value="1" selected'));
+  assert.equal($("laps-wait").textContent,"Only its positions are known.");
+  assert.equal($("laps-corners-note").textContent,"L2 · Ana (ref)");
+  assert.match($("laps-key").innerHTML,/L2 · 1:18\\.752<\\/span>.*Ana · 1:18\\.096 \\(ref\\)<\\/span>/);
+  // The two lap times are those of LFS: to the thousandth.
+  assert.equal($("laps-total").textContent,"+0.656 s");
+  assert.match($("laps-corners").innerHTML,/<b>\\+0\\.656<\\/b>/);
+  // The car drove the quicker lap of the driver: the time lost along the lap is the same.
+  assert.equal(lapsShown.delta.length,own.delta.length);
+  lapsShown.delta.forEach((value,i) => assert.ok(Math.abs(value-own.delta[i]) < 1e-9,String(i)));
+  assert.equal(lapsShown.paint.kind,"delta");
+  lapsShown.paint.values.forEach((value,i) => assert.ok(Math.abs(value-own.paint[i]) < 1e-9,String(i)));
+  // Corner by corner, to the hundredth; and where each began to slow down, in place of
+  // where the brake went on.
+  const corners = $("laps-corners").innerHTML, table = cells();
+  assert.ok(corners.includes("<th>Slows [m before]</th>") && !corners.includes("Brakes"));
+  assert.equal((corners.match(/<th[ >]/g) || []).length,own.cells[0].length);
+  const {rows, straights} = lapsCorners(LIST,R,B);
+  rows.forEach((row,i) => {
+    assert.equal(table[i][6],signed(row.lost,2));
+    assert.ok(Math.abs(row.lost-Number(own.cells[i][6].replace("−","-"))) < 0.002);
+  });
+  assert.ok(corners.includes(">"+signed(straights,2)+"</td>"));
+  assert.ok(!table.some(row => /\\.\\d\\d\\d/.test(row[6])));
+  assert.ok(own.cells.every(row => /\\.\\d\\d\\d$/.test(row[6])));
+  const slows = Math.round(B.corners[APART].slows_m), brakes = Math.round(B.corners[APART].brake_m);
+  assert.ok(table[APART][3].startsWith(String(slows)) && own.cells[APART][3].startsWith(String(brakes)));
+  assert.notEqual(slows,brakes);
+  // The car slowed down where the lap it drove did: beside it, his lap shows the difference.
+  const change = B.corners[APART].slows_m-R.corners[APART].slows_m;
+  assert.equal(table[APART][3].includes("<small"),Number(change.toFixed(0)) !== 0);
+  // What only his lap has is told of it alone.
+  assert.deepEqual(table.map(row => row[4].replace(/<small.*/,"")),own.cells.map(row => row[4].replace(/<small.*/,"")));
+  assert.ok(!table.some(row => row[4].includes("<small")));
+  assert.deepEqual(table.map(row => row[5]),own.cells.map(row => row[5]));
+  // The charts: the time lost and the speed of both; the pedals, the steering and the gear, his.
+  const charts = $("laps-rows").innerHTML;
+  assert.equal((charts.match(/<path class="delta"/g) || []).length,1);
+  assert.deepEqual(charts.match(/<path class="reference[^"]*"/g),['<path class="reference"']);
+  assert.equal((charts.match(/<path class="compared/g) || []).length,5);
+  assert.ok(charts.indexOf('<path class="reference"') > charts.indexOf('id="laps-plot-speed"'));
+  assert.ok(charts.indexOf('<path class="reference"') < charts.indexOf('id="laps-plot-pedals"'));
+  // At a place of the lap: the time lost to the hundredth, the speed of both and the rest of his.
+  lapsLook(500);
+  assert.match($("laps-read-delta").innerHTML,/^[+−]\\d\\.\\d\\d s$/);
+  assert.match($("laps-read-speed").innerHTML,/^\\d+ km\\/h<small>R \\d+ km\\/h<\\/small>$/);
+  for (const id of ["steer","gear","pedals"]) assert.ok($("laps-read-"+id).innerHTML && !$("laps-read-"+id).innerHTML.includes("<small>"),id);
+  // Back with a lap of his own, to the thousandth again.
+  lapsPick.reference = 1;
+  await drawLaps();
+  lapsLook(500);
+  assert.match($("laps-read-delta").innerHTML,/^[+−]\\d\\.\\d\\d\\d s$/);
+  assert.match($("laps-read-gear").innerHTML,/<small>R \\d<\\/small>/);
+  assert.equal($("laps-wait").textContent,"");
+  assert.deepEqual(cells(),own.cells);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+"""
+    )
+
+
+def test_the_lap_of_another_car_is_read_again_when_the_car_betters_it_and_dropped_with_it(sample):
+    _run_page_script(
+        _rivals(sample)
+        + """
+(async () => {
+  lapsPick.reference = "r7";
+  await syncLaps(engineer(7));
+  assert.deepEqual(asked,["laps.json","laps/r7.json","laps/2.json"]);
+  assert.equal(lapsShown.reference.id,"r7");
+  // A newer list that names the same lap of the car: only the list is read.
+  served["laps.json"] = {...LIST, revision:8, rivals:RIVALS};
+  asked.length = 0;
+  await syncLaps(engineer(8));
+  assert.deepEqual(asked,["laps.json"]);
+  // The car betters its lap, which goes by the same name: that lap is read again.
+  const better = {...R, lap:8, time_ms:R.time_ms-500};
+  served["laps.json"] = {...LIST, revision:9, rivals:[{...RIVALS[0], lap:8, time_ms:better.time_ms},RIVALS[1]]};
+  served["laps/r7.json"] = better;
+  asked.length = 0;
+  await syncLaps(engineer(9));
+  assert.deepEqual(asked,["laps.json","laps/r7.json"]);
+  assert.equal(lapsShown.reference.lap,8);
+  assert.equal($("laps-total").textContent,"+1.156 s");
+  assert.match($("laps-reference").innerHTML,/<option value="r7" selected>Ana · L8 · 1:17\\.596<\\/option>/);
+  // The same time on another lap is another lap too.
+  served["laps.json"] = {...LIST, revision:10, rivals:[{...RIVALS[0], lap:9, time_ms:better.time_ms},RIVALS[1]]};
+  served["laps/r7.json"] = {...better, lap:9};
+  asked.length = 0;
+  await syncLaps(engineer(10));
+  assert.deepEqual(asked,["laps.json","laps/r7.json"]);
+  assert.ok(lapsDocs.has("r7") && lapsDocs.size === 2);
+  // And so is the lap of that number in another time: the one of a session that began again.
+  served["laps.json"] = {...LIST, revision:10.5, rivals:[{...RIVALS[0], lap:9, time_ms:better.time_ms+40},RIVALS[1]]};
+  served["laps/r7.json"] = {...better, lap:9, time_ms:better.time_ms+40};
+  asked.length = 0;
+  await syncLaps(engineer(10.5));
+  assert.deepEqual(asked,["laps.json","laps/r7.json"]);
+  assert.equal($("laps-total").textContent,"+1.116 s");
+  // The list names the car no more: its lap is forgotten and the lap of the driver is
+  // set beside his own best again.
+  served["laps.json"] = {...LIST, revision:11, rivals:[RIVALS[1]]};
+  asked.length = 0;
+  await syncLaps(engineer(11));
+  assert.deepEqual(asked,["laps.json","laps/1.json"]);
+  assert.equal(lapsShown.reference.id,1);
+  assert.equal(lapsPick.reference,null);
+  assert.ok(!lapsDocs.has("r7"));
+  assert.equal($("laps-wait").textContent,"");
+  // Another car that comes to go by that name is not the one that was chosen.
+  served["laps.json"] = {...LIST, revision:12, rivals:RIVALS};
+  await syncLaps(engineer(12));
+  assert.equal(lapsShown.reference.id,1);
+  // A lap of his own that was chosen stays chosen whatever the other cars do.
+  lapsPick.reference = 1;
+  served["laps.json"] = {...LIST, revision:13, rivals:[]};
+  await syncLaps(engineer(13));
+  assert.equal(lapsPick.reference,1);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+"""
+    )
+
+
+def test_one_lap_of_the_driver_can_be_set_beside_the_best_lap_of_another_car(sample):
+    _run_page_script(
+        _rivals(sample)
+        + """
+(async () => {
+  served["laps.json"] = {...LIST, laps:[LIST.laps[1]], rivals:RIVALS};
+  await syncLaps(engineer(3));
+  assert.deepEqual(asked,["laps.json","laps/2.json"]);
+  // Nothing of his own to compare it with: the other cars are offered, and none is chosen.
+  assert.equal(lapsShown.reference,null);
+  assert.equal($("laps-wait").textContent,"Another whole lap is needed.");
+  assert.equal($("laps-reference-choice").hidden,false);
+  assert.match($("laps-reference").innerHTML,/^<option value="" selected>—<\\/option><optgroup label="Other cars"><option value="r7">/);
+  lapsPick.reference = "r7";
+  await drawLaps();
+  assert.equal(lapsShown.reference.id,"r7");
+  assert.equal($("laps-total").textContent,"+0.656 s");
+  assert.match($("laps-reference").innerHTML,/^<optgroup label="Other cars"><option value="r7" selected>/);
+  // Without other cars and with one lap there is nothing to choose.
+  served["laps.json"] = {...LIST, revision:9, laps:[LIST.laps[1]]};
+  await syncLaps(engineer(9));
+  assert.equal($("laps-reference-choice").hidden,true);
+  assert.equal(lapsShown.reference,null);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+"""
+    )
+
+
+def test_the_name_of_another_driver_never_becomes_markup(sample):
+    """It is whatever the other player typed."""
+    hostile = '<img src=x onerror="globalThis.PWNED=1">'
+    _run_page_script(
+        _rivals(sample)
+        + f"""
+const hostile = {json.dumps(hostile)};
+served["laps.json"] = {{...LIST, rivals:[{{...RIVALS[0], driver:hostile}}]}};
+served["laps/r7.json"] = {{...R, driver:hostile}};
+(async () => {{
+  lapsPick.reference = "r7";
+  await syncLaps(engineer(7));
+  assert.equal(lapsShown.reference.driver,hostile);
+  assert.equal($("laps-corners-note").textContent,"L2 · "+hostile+" (ref)");
+  lapsLook(500);
+  for (const id of ["laps-list","laps-tiles","laps-corners","laps-rows","laps-key","laps-bands","laps-map-key",
+                    "laps-paint","laps-compared","laps-reference","laps-read-speed","laps-read-delta"])
+    assert.ok(!$(id).innerHTML.includes("<img"),id);
+  assert.ok($("laps-reference").innerHTML.includes("&lt;img src=x onerror=&quot;"));
+  // A car without a name is still a car that can be chosen.
+  served["laps.json"] = {{...LIST, revision:8, rivals:[{{...RIVALS[0], driver:""}}]}};
+  served["laps/r7.json"] = {{...R, driver:""}};
+  await syncLaps(engineer(8));
+  assert.match($("laps-reference").innerHTML,/<option value="r7" selected>— · L5 · /);
+}})().catch(error => {{ console.error(error); process.exitCode = 1; }});
+"""
+    )
+
+
+def test_the_newest_lap_is_set_beside_another_car_only_when_that_car_is_chosen():
+    _run_page_script(
+        _ASSERT
+        + _LAPS
+        + """
+const laps = [lap(1,90000,{flying:false}),lap(2,81000),lap(3,80000),lap(4,80500)];
+const rivals = [{id:"r7", driver:"Ana", lap:5, time_ms:79000}];
+const among = laps => ({...list(laps), rivals});
+// A quicker car is not what a lap is compared with unasked.
+assert.deepEqual(lapsPair(among(laps),free),{reference:3, compared:4});
+assert.deepEqual(lapsPair(among(laps),{...free, reference:"r7"}),{reference:"r7", compared:4});
+assert.deepEqual(lapsPair(among(laps),{reference:"r7", compared:2, follow:false}),{reference:"r7", compared:2});
+// With one lap of his own there is still that car.
+assert.deepEqual(lapsPair(among([lap(1,80000)]),free),{reference:null, compared:1});
+assert.deepEqual(lapsPair(among([lap(1,80000)]),{...free, reference:"r7"}),{reference:"r7", compared:1});
+// A car that the list does not name is not there to be compared with.
+assert.deepEqual(lapsPair(list(laps),{...free, reference:"r7"}),{reference:3, compared:4});
+assert.deepEqual(lapsPair(among(laps),{...free, reference:"r8"}),{reference:3, compared:4});
+// What names the lap of another car, and what does not.
+assert.deepEqual(["r7","r255","7",7,"r","rx","r7x","xr7",null,undefined].map(lapsRivalId),
+  [true,true,false,false,false,false,false,false,false,false]);
+assert.deepEqual([{driver:"Ana"},{driver:""},{lap:3},null].map(lapsRival),[true,true,false,false]);
+assert.deepEqual([{driver:"Ana", lap:5},{driver:"", lap:5},{lap:null}].map(lapsName),["Ana","—","—"]);
+"""
+    )
+
+
+def test_another_car_is_chosen_in_the_menu_of_what_a_lap_is_compared_with():
+    _run_page_script(
+        _MAP
+        + _RIVAL_TEXTS
+        + """
+(async () => {
+  setupLaps();
+  served["laps.json"] = {...LIST, rivals:[{id:"r3", driver:"Bea", lap:4, time_ms:38500}]};
+  served["laps/r3.json"] = {...lapOf("r3",2,38500), lap:4, driver:"Bea"};
+  await syncLaps(engineer(7));
+  const pick = async value => { $("laps-reference").value = value; $("laps-reference").send("change"); await drawLaps(); };
+  await pick("r3");
+  assert.equal(lapsPick.reference,"r3");
+  assert.equal(lapsShown.reference.id,"r3");
+  assert.equal($("laps-total").textContent,"+0.500 s");
+  // The map draws its line under the lap of the driver, and a corner pressed shows both.
+  lapsPaint = "lap";
+  await drawLaps();
+  reset(); paint();
+  assert.ok(base.strokes.includes(LAPS.lines.reference) && base.strokes.includes(LAPS.lines.lap));
+  $("laps-corners").send("click",{target:{closest:() => ({dataset:{corner:"0"}})}});
+  paint();
+  assert.ok(lapsView.zoom > 1);
+  // A lap of his own by its number, and no lap at all.
+  await pick("1");
+  assert.equal(lapsPick.reference,1);
+  assert.equal(lapsShown.reference.id,1);
+  await pick("");
+  assert.equal(lapsPick.reference,null);
+  // What is no name of a lap chooses nothing.
+  for (const name of ["rx","r3x","xr3","r"]) {
+    await pick(name);
+    assert.equal(lapsPick.reference,null,name);
+  }
 })().catch(error => { console.error(error); process.exitCode = 1; });
 """
     )

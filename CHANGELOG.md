@@ -60,6 +60,16 @@ versioning; dates are UTC.
   laps: it keeps nothing and has no way to save them. A guest over the
   Internet sees them only while you tick **Let this engineer see my laps**
   for that device.
+- In **Laps**, a lap of your driver can be compared with the best lap of
+  another car. The second box lists **Other cars**, the quickest first. That
+  lap is made of the positions that LFS sends of every car ten times a
+  second: it has the time along the lap, the speed and the line on the map,
+  and nothing of the pedals, the steering or the gear. **Corner by corner**
+  then shows the time through each corner to the hundredth of a second, the
+  lowest speed, and **Slows [m before]**, where each of the two began to lose
+  speed, in place of **Brakes [m before]**. In a race recorded with LFS 0.8D
+  the time through a corner came out within 2 ms of the lap file of the same
+  car.
 - Every map of Observer has the **Layers** of the Analysis map: **Aerial
   picture**, **Track edges**, **Corner numbers**, **Finish line and sectors**
   and **Theoretical line**. The browser remembers them, and they are the same

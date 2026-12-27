@@ -2597,6 +2597,27 @@ esce. Ingrandisci con la rotellina del mouse, con due dita o con + e −.
 Con lo zoom attivo, trascina con il mouse per spostarti lungo il giro.
 **Reimposta zoom** o un doppio clic mostrano di nuovo il giro intero.
 
+Il secondo elenco a discesa offre anche **Altre auto**: il giro migliore
+di ciascuna delle altre auto della sessione in corso, il più veloce per
+primo, con chi l’ha fatto. Scegline uno per mettere accanto il giro del
+tuo pilota. LFS dice dove si trova ogni auto dieci volte al secondo, e
+nulla dei suoi pedali. Quel giro ha quindi il tempo lungo il giro, la
+velocità e la traiettoria sulla mappa, e **Acceleratore e freno**,
+**Sterzo** e **Marcia** mostrano solo il tuo pilota. In
+**Curva per curva**, **Rallenta [m prima]** prende il posto di
+**Freno [m prima]**: dove ciascuno dei due ha cominciato a perdere
+velocità prima del punto di corda, cioè dove un pilota alza il piede
+quando lo fa prima di frenare. I tempi sul giro sono quelli di LFS, e il
+tempo di ogni curva è dato al centesimo di secondo.
+
+Il giro di un’altra auto conta quando LFS lo ha cronometrato, e solo se
+l’auto lo ha fatto da traguardo a traguardo senza passare dai box, senza
+un reset e senza un vuoto nelle sue posizioni. I giri sono quelli di
+questa sessione: un riavvio li dimentica. Sono offerti sui circuiti di cui
+l’applicazione ha una tabella, appena il tuo pilota ha un giro con cui
+confrontarli. In linea, la posizione di un’auto in ritardo è meno esatta,
+e il suo giro anche.
+
 [Torna all’indice](#indice)
 
 ## 13. Mappa del circuito e altimetria

@@ -459,6 +459,10 @@ TR: dict[str, str] = {
     "Lowest [km/h]": "En düşük [km/h]",
     "Out [km/h]": "Çıkış [km/h]",
     "Brakes [m before]": "Frenleme [m önce]",
+    "Slows [m before]": "Yavaşlama [m önce]",
+    "Of another car only its positions are known: no pedals, steering or gear.": (
+        "Başka bir araçtan yalnızca konumları bilinir: pedal, direksiyon ve vites yoktur."
+    ),
     "Full throttle [m after]": "Tam gaz [m sonra]",
     "same metre": "aynı nokta",
     "{n} m earlier": "{n} m daha erken",

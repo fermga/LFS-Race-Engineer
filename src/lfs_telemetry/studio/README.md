@@ -698,6 +698,19 @@ The Observer tab connects the following components that run without Qt.
   Internet guest reads them only while the driver ticks **Let this
   engineer see my laps** for that device
   (`app.observer_remote.RemoteShare.set_laps`).
+- A lap can be compared with the **best lap of another car**. The tab
+  hands every live snapshot to the same `LapsFeed`, whose thread keeps the
+  best whole lap of each car as the places it was seen at
+  (`telemetry.car_laps.CarLaps`). Once the driver has a lap,
+  `telemetry.session_laps.rival_document` reduces each to a document read
+  at the same places, with the lap clock, the speed and the path and no
+  pedals; the list names them as `rivals` and the server keeps them as
+  `/laps/r<PLID>.json` for as long as the list does. They come with the
+  laps of the driver: the same permission, and forgotten with them. Where
+  a car brakes is not known without its pedal, so beside another car the
+  table shows where each began to slow down, read off the speed alone
+  (`telemetry.corner_report.slowing_points`, `slows_m` in every document).
+  Nothing in the snapshot was added for it.
 - With track edges and a bundled picture, `track.json` includes the
   environment code and image calibration. The browser requests
   `/circuit.webp` separately and checks `X-LFS-Environment` before

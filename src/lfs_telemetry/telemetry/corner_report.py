@@ -36,6 +36,11 @@ _G = 9.80665
 #: how far after it the search for full throttle goes on, in metres.
 APPROACH_M = 250.0
 EXIT_M = 250.0
+#: Read off the speed alone, a car slows down for a corner when it loses at
+#: least this much (km/h) from the fastest of the way in to the slowest of
+#: the corner; and a speed this near (km/h) to that fastest is still it.
+SLOWS_KMH = 5.0
+HOLDS_KMH = 0.5
 
 
 class CornerLike(Protocol):
@@ -220,6 +225,46 @@ def corner_table(
     ]
 
 
+def slowing_points(
+    position_m: np.ndarray, kmh: np.ndarray, corners: Sequence[CornerLike]
+) -> list[float | None]:
+    """Where a lap began to slow down for each corner, read off its speed alone.
+
+    ``kmh`` is the speed of the lap at the places ``position_m`` (metres
+    from the line, growing); ``corners`` in the order driven. For each one,
+    the last place where the car still went as fast as it got on the way
+    in: from :data:`APPROACH_M` before the corner, and no earlier than the
+    end of the corner before it, to the slowest point of the corner.
+    ``None`` for a corner it did not slow down for (:data:`SLOWS_KMH`) and
+    for one the lap has no speed in.
+
+    It is what :attr:`CornerFigures.brake_from_m` says of a lap with its
+    pedals, for a car of which only the speed is known: a driver who lifts
+    before he brakes began to slow down where he lifted. Set a figure of
+    this beside another of this, not beside one read off the pedal.
+    """
+    position = np.asarray(position_m, dtype=float)
+    speed = np.asarray(kmh, dtype=float)
+    known = np.isfinite(position) & np.isfinite(speed)
+    out: list[float | None] = []
+    not_before = -math.inf
+    for corner in corners:
+        inside = np.flatnonzero(known & (position >= corner.start_m) & (position <= corner.end_m))
+        earliest = max(corner.start_m - APPROACH_M, not_before)
+        not_before = float(corner.end_m)
+        if not inside.size:
+            out.append(None)
+            continue
+        low = int(inside[np.argmin(speed[inside])])
+        approach = np.flatnonzero(known & (position >= earliest) & (position <= position[low]))
+        top = float(np.max(speed[approach]))
+        # A car that holds its top speed for a while slows down from the end of that.
+        high = int(approach[np.flatnonzero(speed[approach] >= top - HOLDS_KMH)[-1]])
+        fell = speed[high] - speed[low] >= SLOWS_KMH
+        out.append(float(position[high]) if fell else None)
+    return out
+
+
 def zones(corners: Sequence[CornerLike], lap_length_m: float) -> list[Zone]:
     """The lap from the finish line to the finish line, cut at the corners.
 
@@ -262,6 +307,7 @@ __all__ = [
     "Zone",
     "corner_figures",
     "corner_table",
+    "slowing_points",
     "zone_times",
     "zones",
 ]

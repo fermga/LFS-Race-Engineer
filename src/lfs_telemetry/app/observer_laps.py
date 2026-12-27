@@ -13,6 +13,15 @@ subtraction, done here, with the rule of
 :class:`~lfs_telemetry.telemetry.comparison.LapComparison` so that the
 page and Studio say the same; the tests compare the results with its.
 
+The lap that another is compared with can be the best lap of another car.
+The list names those as ``rivals`` and each comes as a document of the
+same kind, made of the places LFS says the car was at
+(:mod:`lfs_telemetry.telemetry.car_laps`): it has the lap clock, the speed
+and the path, and nothing of the pedals, the steering or the gear, so the
+charts of those show the lap of the driver alone. Where a car brakes
+cannot be known without its pedal: beside another car, the table says
+where each of the two began to slow down, read off the speed.
+
 The map is the one of the other tabs: the page draws the circuit with the
 same code as its map of the session, with the same layers
 (:mod:`.observer_layers`), and offers what the map of Analysis in Studio
@@ -372,8 +381,12 @@ let lapsShown = null;         // what is on screen: the lap looked at and the on
 let lapsCursor = null;        // the place of the lap that is looked at, in points of its channels
 const lapsOffered = observed => observed && lapsGrant;
 
-// A lap by its own number, as the other tabs call it ("L7").
-const lapsName = lap => lap.lap == null ? "—" : lapLabel(lap.lap,true);
+// A lap by its own number, as the other tabs call it ("L7"), and the best lap of another
+// car by who drove it.
+const lapsName = lap => lap.driver != null ? lap.driver || "—" : lap.lap == null ? "—" : lapLabel(lap.lap,true);
+// Whether a lap, or the name of one, is the best lap of another car: "r" and its number.
+const lapsRival = lap => lap?.driver != null;
+const lapsRivalId = id => /^r\d+$/.test(id);
 
 // What takes two laps. Each is a document of the server: channels read at the same places.
 // The time lost so far, in seconds: that of LapComparison, which counts from the line.
@@ -403,13 +416,14 @@ function lapsCorners(list, reference, lap) {
   return {rows, straights:whole-inCorners, whole};
 }
 // The laps to compare. The newest one, unless another was chosen, with the best of the
-// others: the best lap of all, or the best before it when the newest is that one.
+// others: the best lap of all, or the best before it when the newest is that one. The best
+// lap of another car is compared with only when it is chosen.
 function lapsPair(list, pick) {
   const laps = list.laps, byId = id => laps.find(lap => lap.id === id);
   if (!laps.length) return {reference:null, compared:null};
   let compared = pick.follow ? null : byId(pick.compared);
   compared ??= laps[laps.length-1];
-  let reference = byId(pick.reference);
+  let reference = byId(pick.reference) ?? (list.rivals || []).find(rival => rival.id === pick.reference);
   if (!reference || reference.id === compared.id) {
     const others = laps.filter(lap => lap.id !== compared.id);
     const flying = others.filter(lap => lap.flying);
@@ -550,15 +564,18 @@ async function lapsFetch(path) {
   const answer = await fetch(path,request);
   return answer.ok ? await answer.json() : null;
 }
-async function lapsDocument(id) {
-  if (lapsDocs.has(id)) {
-    const kept = lapsDocs.get(id);
+// "listed" is the line of the list for the best lap of another car. It goes by the same
+// name when the car betters it: the one read before is then not the one the list names.
+async function lapsDocument(id, listed = null) {
+  const kept = lapsDocs.get(id);
+  if (kept && (!listed || (kept.lap === listed.lap && kept.time_ms === listed.time_ms))) {
     lapsDocs.delete(id);
     lapsDocs.set(id,kept);  // used last
     return kept;
   }
   const lap = await lapsFetch("laps/"+id+".json").catch(() => null);
   if (!lap?.traces?.t) return null;
+  lapsDocs.delete(id);
   lapsDocs.set(id,lap);
   for (const old of lapsDocs.keys()) {
     if (lapsDocs.size <= LAPS.kept) break;
@@ -580,7 +597,8 @@ async function syncLaps(state) {
     if (!list || !Array.isArray(list.laps)) return;  // asked again with the next picture
     lapsAsked = revision;
     lapsList = list;
-    for (const id of [...lapsDocs.keys()]) if (!list.laps.some(lap => lap.id === id)) lapsDocs.delete(id);
+    const named = [...list.laps,...(list.rivals || [])];
+    for (const id of [...lapsDocs.keys()]) if (!named.some(lap => lap.id === id)) lapsDocs.delete(id);
     await drawLaps();
   } finally { lapsLoading = false; }
 }
@@ -696,7 +714,11 @@ function lapsCornerTable(list, reference, lap) {
     const change = a == null ? 0 : b-a, shown = Number(change.toFixed(digits));
     return decimal(b.toFixed(digits)) + (shown ? `<small class="${(shown > 0) === goodIfMore ? "good" : "bad"}">${esc(decimal(signed(change,digits)))}</small>` : "");
   };
-  const lost = value => compared ? `<td class="${tone(value,true,3)}">${signed(value,3)}</td><td class="laps-bars">${bar(value)}</td>` : "";
+  // Beside another car, where each began to slow down takes the place of where the brake
+  // went on, and the time through a corner is told to the hundredth: its lap is made of
+  // ten places a second.
+  const rival = lapsRival(reference), digits = rival ? 2 : 3, slows = rival ? "slows_m" : "brake_m";
+  const lost = value => compared ? `<td class="${tone(value,true,digits)}">${signed(value,digits)}</td><td class="laps-bars">${bar(value)}</td>` : "";
   // What the lap did past the limit in each corner: locked, spun, slid. For each, the sign
   // that the tyres of the overlay light, small and in the colour of its lamp, with the
   // seconds; pointing at it says what it is, in the words of Studio. A slide is one thing
@@ -720,12 +742,12 @@ function lapsCornerTable(list, reference, lap) {
   const events = b => !past.some(([draw]) => draw(b)) ? "—"
     : `<span class="laps-pasts" style="grid-template-columns:${past.map(([,wide]) => wide).join(" ")}">`
       + past.map(([draw]) => draw(b) || "<i></i>").join("") + "</span>";
-  const head = [say("laps_corner"),say("laps_low_kmh"),say("laps_out_kmh"),say("laps_brakes"),say("laps_floored"),
+  const head = [say("laps_corner"),say("laps_low_kmh"),say("laps_out_kmh"),rival ? say("laps_slows") : say("laps_brakes"),say("laps_floored"),
     say("laps_limit"),...(compared ? [say("laps_lost"),null] : [])]
     .map((name,i) => name == null ? `<th class="laps-bars"></th>` : `<th${i === 5 ? ' class="laps-pasts-cell"' : ""}>${esc(name)}</th>`).join("");
   return `<table><thead><tr>${head}</tr></thead><tbody>`
     + rows.map(({n,i,a,b,lost:value}) => `<tr data-corner="${i}" tabindex="0"><td>${n}</td><td>${pair(a?.min_kmh,b.min_kmh,true)}</td><td>${pair(a?.exit_kmh,b.exit_kmh,true)}</td>`
-      + `<td>${pair(a?.brake_m,b.brake_m,false)}</td><td>${pair(a?.floored_m,b.floored_m,false)}</td><td class="laps-pasts-cell">${events(b)}</td>${lost(value)}</tr>`).join("")
+      + `<td>${pair(a?.[slows],b[slows],false)}</td><td>${pair(a?.floored_m,b.floored_m,false)}</td><td class="laps-pasts-cell">${events(b)}</td>${lost(value)}</tr>`).join("")
     + (compared ? `<tr><td class="off">${esc(say("laps_straights"))}</td><td colspan="5"></td>${lost(compared.straights)}</tr>`
       + `<tr data-corner="-1" tabindex="0"><td><b>${esc(say("h_lap"))}</b></td><td colspan="5"></td><td class="${tone(compared.whole,true,3)}"><b>${signed(compared.whole,3)}</b></td><td class="laps-bars"></td></tr>` : "")
     + "</tbody></table>";
@@ -861,7 +883,7 @@ function lapsRead(shown, at) {
     const b = value(lap,key), a = value(reference,key);
     return b == null ? "" : esc(text(b))+(a == null ? "" : `<small>R ${esc(text(a))}</small>`);
   };
-  set("delta",at == null || delta?.[at] == null ? "" : esc(signed(delta[at],3)+" s"));
+  set("delta",at == null || delta?.[at] == null ? "" : esc(signed(delta[at],lapsRival(reference) ? 2 : 3)+" s"));
   set("speed",two("speed",kmh => decimal(kmh.toFixed(0))+" km/h"));
   set("steer",two("steer",degrees => decimal(degrees.toFixed(1))+"°"));
   set("gear",two("gear",lapsGear));
@@ -1101,6 +1123,10 @@ async function drawLaps() {
   updateHidden($("laps-body"),!laps.length);
   updateText($("laps-note"),laps.length && list.track ? list.track+" · "+(list.car || "") : "");
   if (!laps.length) { lapsShown = null; lapsSpan = [0,1]; return; }
+  // The best lap of another car that the list names no more is not the one that was chosen:
+  // another car can come to go by that name.
+  const rivals = list.rivals || [];
+  if (lapsRivalId(lapsPick.reference) && !rivals.some(rival => rival.id === lapsPick.reference)) lapsPick.reference = null;
   const pair = lapsPair(list,lapsPick);
   updateMarkup($("laps-tiles"),lapsTiles(list));
   updateMarkup($("laps-list"),lapsTable(list,pair));
@@ -1111,19 +1137,28 @@ async function drawLaps() {
   const top = lapsTop(list);
   updateText($("laps-top-note"),top.best == null ? "" : decimal(top.best.toFixed(1))+" km/h");
   updateMarkup($("laps-top"),top.figure);
+  const option = (id,chosen,text) => `<option value="${esc(id)}"${id === chosen ? " selected" : ""}>${esc(text)}</option>`;
   const options = (chosen,skip) => laps.slice().reverse().filter(lap => lap.id !== skip).map(lap =>
-    `<option value="${lap.id}"${lap.id === chosen ? " selected" : ""}>${esc(lapsName(lap)+" · "+lapTime(lap.time_ms))}</option>`).join("");
-  for (const [id,chosen,skip] of [["laps-compared",pair.compared,null],["laps-reference",pair.reference,pair.compared]]) {
+    option(lap.id,chosen,lapsName(lap)+" · "+lapTime(lap.time_ms))).join("");
+  // What a lap is compared with: another lap of the driver or, after those, the best lap
+  // of another car, the quickest first. With a single lap of his own, only those.
+  const others = rivals.length ? `<optgroup label="${esc(say("laps_rivals"))}">`
+    + rivals.map(rival => option(rival.id,pair.reference,lapsName(rival)+" · "+lapLabel(rival.lap,true)+" · "+lapTime(rival.time_ms))).join("")
+    + "</optgroup>" : "";
+  const none = pair.reference == null ? `<option value="" selected>—</option>` : "";
+  for (const [id,html] of [["laps-compared",options(pair.compared,null)],
+      ["laps-reference",none+options(pair.reference,pair.compared)+others]]) {
     const select = $(id);
-    if (document.activeElement !== select) updateMarkup(select,options(chosen,skip));
+    if (document.activeElement !== select) updateMarkup(select,html);
   }
-  updateHidden($("laps-reference-choice"),pair.reference == null);
+  updateHidden($("laps-reference-choice"),pair.reference == null && !rivals.length);
   $("laps-follow").checked = lapsPick.follow;
+  const listed = rivals.find(rival => rival.id === pair.reference) ?? null;
   const asked = [pair.reference,pair.compared].filter(id => id != null);
   const loading = say("laps_loading",{name:lapsName(laps.find(lap => lap.id === pair.compared))});
-  const alone = pair.reference == null ? say("laps_one") : "";
+  const alone = pair.reference == null ? say("laps_one") : listed ? say("laps_rival_note") : "";
   updateText($("laps-wait"),asked.every(id => lapsDocs.has(id)) ? alone : loading);
-  const [reference,lap] = await Promise.all([pair.reference == null ? null : lapsDocument(pair.reference),lapsDocument(pair.compared)]);
+  const [reference,lap] = await Promise.all([pair.reference == null ? null : lapsDocument(pair.reference,listed),lapsDocument(pair.compared)]);
   // Another list, or another choice, may have come while the laps were on their way.
   if (list !== lapsList) return;
   const now = lapsPair(list,lapsPick);
@@ -1195,7 +1230,8 @@ function setupLaps() {
   $("laps-reference").setAttribute("aria-label",say("laps_reference"));
   $("laps-compared").setAttribute("aria-label",say("laps_compared"));
   const choose = () => {
-    lapsPick.reference = Number($("laps-reference").value) || null;
+    const reference = $("laps-reference").value;
+    lapsPick.reference = lapsRivalId(reference) ? reference : Number(reference) || null;
     lapsPick.compared = Number($("laps-compared").value) || null;
     void drawLaps();
   };

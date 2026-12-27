@@ -2661,6 +2661,26 @@ sale. Amplía con la rueda del ratón, con dos dedos o con + y −. Con el zoom
 puesto, arrastra con el ratón para moverte por la vuelta. **Restablecer zoom** o un
 doble clic enseñan de nuevo la vuelta entera.
 
+El segundo desplegable ofrece además **Otros coches**: la mejor vuelta de
+cada uno de los demás coches de la sesión en curso, la más rápida primero,
+con quién la dio. Elige una para poner la vuelta de tu piloto a su lado.
+LFS dice dónde está cada coche diez veces por segundo, y nada de sus
+pedales. Por eso esa vuelta tiene el tiempo a lo largo de la vuelta, la
+velocidad y la trazada en el mapa, y **Acelerador y freno**, **Dirección**
+y **Marcha** enseñan solo a tu piloto. En **Curva a curva**,
+**Decelera [m antes]** ocupa el lugar de **Frena [m antes]**: dónde empezó
+cada uno a perder velocidad antes del vértice, que es donde un piloto
+levanta el pie si lo hace antes de frenar. Los tiempos de vuelta son los
+de LFS, y el tiempo de cada curva se da en centésimas de segundo.
+
+La vuelta de otro coche cuenta cuando LFS la ha cronometrado, y solo si el
+coche la dio de meta a meta sin pasar por boxes, sin un reinicio y sin un
+hueco en sus posiciones. Las vueltas son las de esta sesión: un reinicio
+las olvida. Se ofrecen en los circuitos de los que la aplicación tiene
+tabla, en cuanto tu piloto tiene una vuelta con la que compararlas. En
+línea, la posición de un coche con retraso es menos exacta, y su vuelta
+también.
+
 [Volver al índice](#índice)
 
 ## 13. Mapa y altimetría

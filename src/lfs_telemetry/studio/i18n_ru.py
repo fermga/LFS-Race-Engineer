@@ -653,6 +653,10 @@ RU: dict[str, str] = {
     "Lowest [km/h]": "Мин. [км/ч]",
     "Out [km/h]": "Выход [км/ч]",
     "Brakes [m before]": "Тормоз [м до]",
+    "Slows [m before]": "Замедление [м до]",
+    "Of another car only its positions are known: no pedals, steering or gear.": (
+        "О другой машине известны только её позиции: без педалей, руля и передачи."
+    ),
     "Full throttle [m after]": "Полный газ [м после]",
     "same metre": "в той же точке",
     "{n} m earlier": "на {n} м раньше",

@@ -282,6 +282,7 @@ class _NotedFeed:
 
     def __init__(self) -> None:
         self.offered: list[str] = []
+        self.watched: list[dict] = []
         self.resets = 0
         self.closed = 0
         self.revision = 0
@@ -289,6 +290,9 @@ class _NotedFeed:
     def offer(self, path: str) -> None:
         self.offered.append(path)
         self.revision = 40 + len(self.offered)
+
+    def watch(self, snapshot: dict) -> None:
+        self.watched.append(snapshot)
 
     def reset(self) -> None:
         self.resets += 1
@@ -308,7 +312,7 @@ def test_the_laps_of_the_capture_go_to_the_page_of_the_verified_driver_alone(tab
     # A spectator's page gets nothing of them.
     tab._source.feed(deepcopy(snap))
     assert fetch(tab, "/state.json")["me"] is None
-    assert feed.offered == [] and feed.resets > 0
+    assert feed.offered == [] and feed.watched == [] and feed.resets > 0
     # The engineer's page is told which list of laps there is, and the reader the newest file.
     _engineer(tab, snap)
     assert feed.offered and set(feed.offered) == {"stint/a_lap01.csv"}
@@ -316,11 +320,17 @@ def test_the_laps_of_the_capture_go_to_the_page_of_the_verified_driver_alone(tab
     tab._runner.last_lap_file = "stint/a_lap02.csv"
     tab._source.feed(deepcopy(snap))
     assert feed.offered[-1] == "stint/a_lap02.csv"
+    # The reader is handed every snapshot as well, whole: where the other cars are in it is
+    # what their laps are made of.
+    newest = deepcopy(snap)
+    tab._source.feed(newest)
+    assert len(feed.watched) == len(feed.offered) and feed.watched[-1] is newest
     # With the capture stopped nothing new is read, and what was read is still offered.
     tab._runner.running = False
     seen, revision = len(feed.offered), feed.revision
     tab._source.feed(deepcopy(snap))
-    assert len(feed.offered) == seen and fetch(tab, "/state.json")["me"]["laps"] == revision
+    assert len(feed.offered) == seen == len(feed.watched)
+    assert fetch(tab, "/state.json")["me"]["laps"] == revision
     # Another session, or a driver who is no longer the one verified: the laps are forgotten.
     resets = feed.resets
     tab._source.feed({**snap, "session_generation": 2})
@@ -330,8 +340,11 @@ def test_the_laps_of_the_capture_go_to_the_page_of_the_verified_driver_alone(tab
     tab._owner = None
     told: dict = {"me": {"row": 0}}
     resets = feed.resets
-    tab._feed_laps(told)
+    seen = len(feed.watched)
+    tab._runner.running = True
+    tab._feed_laps(snap, told)
     assert feed.resets == resets + 1 and "laps" not in told["me"]
+    assert len(feed.watched) == seen
     # Closing the tab stops the reader.
     assert feed.closed == 0
     tab.shutdown()

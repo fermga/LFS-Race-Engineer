@@ -2654,6 +2654,28 @@ oder mit + und −. Im Zoom ziehst du mit der Maus, um dich entlang der Runde
 zu bewegen. **Zoom zurücksetzen** oder ein Doppelklick zeigen wieder die
 ganze Runde.
 
+Die zweite Auswahlliste bietet außerdem **Weitere Fahrzeuge** an: die
+beste Runde jedes anderen Fahrzeugs der laufenden Sitzung, die schnellste
+zuerst, mit dem Namen dessen, der sie gefahren ist. Wähle eine, um die
+Runde deines Fahrers daneben zu stellen. LFS meldet zehnmal pro Sekunde,
+wo jedes Fahrzeug ist, und nichts von seinen Pedalen. Diese Runde hat
+deshalb die Zeit entlang der Runde, die Geschwindigkeit und die Linie auf
+der Karte, und **Gas und Bremse**, **Lenkung** und **Gang** zeigen nur
+deinen Fahrer. In **Kurve für Kurve** steht **Verzögert [m davor]**
+anstelle von **Bremse [m davor]**: wo jeder der beiden vor dem
+Scheitelpunkt begann, Geschwindigkeit zu verlieren, also dort, wo ein
+Fahrer vom Gas geht, wenn er das vor dem Bremsen tut. Die Rundenzeiten
+sind die von LFS, und die Zeit jeder Kurve wird auf die Hundertstelsekunde
+angegeben.
+
+Die Runde eines anderen Fahrzeugs zählt, sobald LFS sie gestoppt hat, und
+nur, wenn das Fahrzeug sie von der Linie bis zur Linie gefahren ist, ohne
+Boxenbesuch, ohne Zurücksetzen und ohne Lücke in seinen Positionen. Die
+Runden sind die dieser Sitzung: Ein Neustart vergisst sie. Sie werden auf
+den Strecken angeboten, für die die Anwendung eine Tabelle hat, sobald
+dein Fahrer eine Runde zum Vergleichen hat. Online ist die Position eines
+Fahrzeugs mit Verzögerung weniger genau, und seine Runde ebenso.
+
 [Zurück zum Inhalt](#inhalt)
 
 ## 13. Streckenkarte und Höhenprofil

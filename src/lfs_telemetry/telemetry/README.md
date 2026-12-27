@@ -62,7 +62,8 @@ print(round(float(longitudinal), 3), round(float(lateral), 3))  # 5.0 0.0
 | `comparison` | `LapComparison`: two laps aligned on the track |
 | `sectors` | sector times and the theoretical best |
 | `lap_averages` | which laps count for a mean |
-| `session_laps` | `SessionLaps`, `digest_lap`: the laps of the session under way, each reduced once to what the engineer's page of Observer lists and compares (a few channels every two metres, the figures of each corner, the stint figures) |
+| `session_laps` | `SessionLaps`, `digest_lap`: the laps of the session under way, each reduced once to what the engineer's page of Observer lists and compares (a few channels every two metres, the figures of each corner, the stint figures); `rival_document`: the best lap of another car as a document of the same kind |
+| `car_laps` | `CarLaps`: the best lap of every car of the session, as the places the live snapshot gives of it ten times a second; whole laps that LFS timed, put on the even beat LFS sends the places at |
 | `damper_histogram` | the damper-speed histogram |
 | `track_map` | `TrackMap`, `LapTrace`: the path of a lap, for maps and cursors; `line_paint`, `LinePaint`: a lap as a line painted by a datum (time gained, speed, pedals, tyres), and `paint_colours`: the colours of each of those scales; `TrackAxis`: the middle of the road, to place marks beside it (`outside`: where the number of a bend goes) |
 | `corners` | `corners_of`, `track_corners`, `corner_at`: the corners of a track, numbered from the finish line (one list for the maps, the charts and the tables) |

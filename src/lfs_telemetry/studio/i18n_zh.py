@@ -563,6 +563,10 @@ ZH: dict[str, str] = {
     "Lowest [km/h]": "最低 [km/h]",
     "Out [km/h]": "出弯 [km/h]",
     "Brakes [m before]": "制动 [弯心前 m]",
+    "Slows [m before]": "减速 [弯心前 m]",
+    "Of another car only its positions are known: no pedals, steering or gear.": (
+        "其他车辆只有位置数据：没有踏板、转向和挡位。"
+    ),
     "Full throttle [m after]": "全油门 [弯心后 m]",
     "same metre": "同一米内",
     "{n} m earlier": "提前 {n} m",
