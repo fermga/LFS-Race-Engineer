@@ -578,6 +578,7 @@ def test_the_page_has_a_text_for_everything_it_says():
         "laps_paint_": "lap delta speed pedals tyres",
         "laps_legend_": "delta speed pedals",
         "laps_band_": "1 2 3 4",
+        "laps_past_": "lock spin front rear",
     }.items():
         assert prefix in said
         said.remove(prefix)

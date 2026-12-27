@@ -2575,6 +2575,13 @@ la mappa la ingrandisce, i grafici la mostrano con 100 m per lato e l’auto
 si porta al suo punto di corda. Fai clic su **Giro** per rivedere il giro
 intero.
 
+In **Oltre il limite [s]**, ogni cosa che hanno fatto le gomme ha un
+piccolo segno del colore della sua spia sulle gomme, con i suoi secondi:
+rosso per il bloccaggio, bianco per il pattinamento e blu per lo
+scivolamento. Lo scivolamento dice quale asse è scivolato, **Davanti** o
+**Dietro**, o tutti e due su due righe. Ogni tipo tiene lo stesso posto
+in tutte le righe, e puntando un segno si legge che cos’è.
+
 I grafici disegnano **Δ tempo**, **Velocità**, **Acceleratore e freno**,
 **Sterzo** e **Marcia** lungo il giro, con il riferimento a linea
 tratteggiata. Le fasce numerate sullo sfondo sono le curve. Passa il

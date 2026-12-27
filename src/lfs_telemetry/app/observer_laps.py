@@ -157,9 +157,14 @@ LAPS_STYLE = """
     display: none !important; }
   #laps-panel { grid-area: 1 / 1; flex: 1; container: laps / inline-size;
     --reference: var(--text); --compared: var(--accent); --throttle: var(--good); --brake: var(--bad);
+    /* What a tyre does past its limit, in the colours of its lamps on the overlay. */
+    --lock: #ff5050; --spin: #ffffff; --slide: #33bbfd;
     /* The map, with what is said under it, and the rows of the charts share the height
        of the window. */
     --map: clamp(230px,33vh,430px); --unit: clamp(30px,(100vh - 340px - var(--map))/7.7,64px); }
+  /* On a light ground the lamps would not show: the red of a lock as Studio has it, and
+     the white and the blue darker. */
+  :root[data-mode="light"] #laps-panel { --lock: #9c0a22; --spin: #5b5f6b; --slide: #0b7fc4; }
   #laps-note { margin-left: auto; color: var(--dim); font: 500 13px var(--font); }
   #laps-empty { margin: auto; padding: var(--pad); color: var(--dim); text-align: center; }
   #laps-empty:empty, #laps-wait:empty, #laps-map-key:empty { display: none; }
@@ -243,7 +248,11 @@ LAPS_STYLE = """
   .laps-swatch.brake { border-color: var(--brake); }
   #laps-map-key .laps-swatch { border-top-width: 3px; }
   #laps-map-key .laps-swatch.line { border-top: 2px dashed #fff; }
-  #laps-corners-box { min-width: 0; overflow-x: auto; }
+  #laps-corners-box { min-width: 0; overflow-x: auto; container: laps-corners / inline-size; }
+  /* The bars beside the time lost are for a box with room for them. */
+  @container laps-corners (max-width: 660px) {
+    #laps-corners .laps-bars { display: none; }
+  }
   #laps-corners th { white-space: normal; }
   /* A corner is shown on the map by pressing it. */
   #laps-corners tr[data-corner] { cursor: pointer; }
@@ -252,6 +261,17 @@ LAPS_STYLE = """
   #laps-corners small { margin-left: 3px; font-size: 11px; }
   #laps-corners .good { color: var(--good); }
   #laps-corners .bad { color: var(--bad); }
+  /* Past the limit: a small sign and its seconds for each thing the tyres did, on a
+     patch of its colour. Each kind in a place of its own, from the left of the column. */
+  #laps-panel :is(th,td).laps-pasts-cell { text-align: left; }
+  .laps-pasts { display: grid; gap: 3px; justify-items: start; align-items: center; }
+  .laps-past { display: inline-flex; align-items: center; gap: 3px; padding: 0 5px; border-radius: 4px;
+    color: var(--past); background: color-mix(in srgb,var(--past) 16%,transparent);
+    font: 600 11px/15px var(--figures); }
+  .laps-past .sign { width: auto; height: 9px; }
+  .laps-past.lock { --past: var(--lock); }
+  .laps-past.spin { --past: var(--spin); }
+  .laps-past.slide { --past: var(--slide); }
   .laps-bar { display: inline-block; position: relative; width: 74px; height: 10px; vertical-align: middle;
     background: linear-gradient(90deg,transparent 49%,var(--line) 49%,var(--line) 51%,transparent 51%); }
   .laps-bar i { position: absolute; top: 1px; height: 8px; border-radius: 2px; }
@@ -677,14 +697,35 @@ function lapsCornerTable(list, reference, lap) {
     return decimal(b.toFixed(digits)) + (shown ? `<small class="${(shown > 0) === goodIfMore ? "good" : "bad"}">${esc(decimal(signed(change,digits)))}</small>` : "");
   };
   const lost = value => compared ? `<td class="${tone(value,true,3)}">${signed(value,3)}</td><td class="laps-bars">${bar(value)}</td>` : "";
-  const events = b => [["locked_s","lock"],["spinning_s","spin"],["sliding_front_s","slide"],["sliding_rear_s","slide"]]
-    .filter(([key]) => b[key] >= 0.05).map(([key,sign]) => signIcon(sign)+decimal(b[key].toFixed(1))).join(" ") || "—";
+  // What the lap did past the limit in each corner: locked, spun, slid. For each, the sign
+  // that the tyres of the overlay light, small and in the colour of its lamp, with the
+  // seconds; pointing at it says what it is, in the words of Studio. A slide is one thing
+  // with two ends: it names the axle that slid, and both on two lines when both did. Each
+  // kind that the lap has keeps its own place across the rows, to be read down the table.
+  const seconds = (b,key) => b[key] >= 0.05 ? decimal(b[key].toFixed(1)) : null;
+  const sign = (kind,lines,title) => `<span class="laps-past ${kind}" title="${esc(title)}">${signIcon(kind)}`
+    + `<span>${lines.map(esc).join("<br>")}</span></span>`;
+  const one = (kind,key) => b => {
+    const lasted = seconds(b,key);
+    return lasted && sign(kind,[lasted],say("laps_past_"+kind,{seconds:lasted}));
+  };
+  const slide = b => {
+    const ends = [["front","sliding_front_s"],["rear","sliding_rear_s"]]
+      .map(([end,key]) => [end,seconds(b,key)]).filter(([,lasted]) => lasted);
+    return ends.length ? sign("slide",ends.map(([end,lasted]) => say("me_"+end,{change:lasted})),
+      ends.map(([end,lasted]) => say("laps_past_"+end,{seconds:lasted})).join(" · ")) : null;
+  };
+  const past = [[one("lock","locked_s"),"44px"],[one("spin","spinning_s"),"44px"],[slide,"1fr"]]
+    .filter(([draw]) => rows.some(row => draw(row.b)));
+  const events = b => !past.some(([draw]) => draw(b)) ? "—"
+    : `<span class="laps-pasts" style="grid-template-columns:${past.map(([,wide]) => wide).join(" ")}">`
+      + past.map(([draw]) => draw(b) || "<i></i>").join("") + "</span>";
   const head = [say("laps_corner"),say("laps_low_kmh"),say("laps_out_kmh"),say("laps_brakes"),say("laps_floored"),
     say("laps_limit"),...(compared ? [say("laps_lost"),null] : [])]
-    .map(name => name == null ? `<th class="laps-bars"></th>` : `<th>${esc(name)}</th>`).join("");
+    .map((name,i) => name == null ? `<th class="laps-bars"></th>` : `<th${i === 5 ? ' class="laps-pasts-cell"' : ""}>${esc(name)}</th>`).join("");
   return `<table><thead><tr>${head}</tr></thead><tbody>`
     + rows.map(({n,i,a,b,lost:value}) => `<tr data-corner="${i}" tabindex="0"><td>${n}</td><td>${pair(a?.min_kmh,b.min_kmh,true)}</td><td>${pair(a?.exit_kmh,b.exit_kmh,true)}</td>`
-      + `<td>${pair(a?.brake_m,b.brake_m,false)}</td><td>${pair(a?.floored_m,b.floored_m,false)}</td><td>${events(b)}</td>${lost(value)}</tr>`).join("")
+      + `<td>${pair(a?.brake_m,b.brake_m,false)}</td><td>${pair(a?.floored_m,b.floored_m,false)}</td><td class="laps-pasts-cell">${events(b)}</td>${lost(value)}</tr>`).join("")
     + (compared ? `<tr><td class="off">${esc(say("laps_straights"))}</td><td colspan="5"></td>${lost(compared.straights)}</tr>`
       + `<tr data-corner="-1" tabindex="0"><td><b>${esc(say("h_lap"))}</b></td><td colspan="5"></td><td class="${tone(compared.whole,true,3)}"><b>${signed(compared.whole,3)}</b></td><td class="laps-bars"></td></tr>` : "")
     + "</tbody></table>";

@@ -2606,6 +2606,13 @@ viraja yaklaşır, grafikler virajı her iki yanında 100 m ile gösterir ve
 araç apekse gider. Turun tamamını yeniden görmek için **Tur** satırına
 tıklayın.
 
+**Limit aşımı [s]** sütununda lastiklerin yaptığı her şey, lastiklerdeki
+lambasının renginde küçük bir işaretle ve saniyesiyle gösterilir:
+kilitlenme kırmızı, patinaj beyaz, kayma mavidir. Kayma, hangi aksın
+kaydığını da söyler: **Ön** veya **Arka**, ikisi birden kaydıysa iki
+satırda. Her tür tüm satırlarda aynı yerde durur ve bir işaretin üzerine
+gelince ne olduğu yazar.
+
 Grafikler tur boyunca **Δ zaman**, **Hız**, **Gaz ve fren**, **Direksiyon**
 ve **Vites** değerlerini çizer; referans kesikli çizgidir. Arka plandaki
 numaralı bantlar virajlardır. İki turu o noktada okumak ve aracı haritada

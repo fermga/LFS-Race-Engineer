@@ -2716,6 +2716,13 @@ et la carte zoome dessus, les graphiques le montrent avec 100 m de chaque
 côté et la voiture se place à son point de corde. Cliquez sur **Tour**
 pour revoir le tour entier.
 
+Dans **Au-delà de la limite [s]**, chaque chose que les pneus ont faite
+porte un petit signe de la couleur de son voyant sur les pneus, avec ses
+secondes : rouge pour le blocage, blanc pour le patinage et bleu pour la
+glisse. La glisse indique l’essieu qui a glissé, **Avant** ou
+**Arrière**, ou les deux sur deux lignes. Chaque type garde la même place
+d’une ligne à l’autre, et pointer un signe indique ce que c’est.
+
 Les graphiques tracent **Δ temps**, **Vitesse**, **Accélérateur et frein**,
 **Direction** et **Rapport** le long du tour, avec la référence en
 tirets. Les bandes numérotées à l’arrière-plan sont les virages. Passez

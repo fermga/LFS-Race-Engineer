@@ -2447,6 +2447,12 @@ to the difference between the two laps. Click a corner and the map zooms
 in on it, the charts show it with 100 m on either side and the car goes
 to its apex. Click **Lap** to see the whole lap again.
 
+In **Past the limit [s]**, each thing the tyres did has a small sign in
+the colour of its lamp on the tyres, with its seconds: red for locked
+wheels, white for wheelspin and blue for sliding. A slide names the axle
+that slid, **Front** or **Rear**, or both on two lines. Each kind keeps
+its own place across the rows, and pointing at a sign says what it is.
+
 The charts draw **Δ time**, **Speed**, **Throttle and brake**,
 **Steering** and **Gear** along the lap, with the reference as a dashed
 line. The numbered bands behind them are the corners. Move the pointer
