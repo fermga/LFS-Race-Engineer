@@ -26,6 +26,15 @@ WHEEL_ORDER_WIRE: tuple[str, ...] = ("RL", "RR", "FL", "FR")
 WHEEL_ORDER_CANON: tuple[str, ...] = ("FL", "FR", "RL", "RR")
 # The order of the capture's columns and of every packet: the wire order.
 WHEEL_ORDER: tuple[str, ...] = WHEEL_ORDER_WIRE
+# One colour per wheel on a dark ground: the charts of Studio and the pictures
+# of the tyres that the overlay and the engineer's page draw. (A plot on white
+# has its own: ``plot_axes.WHEEL_COLORS``.)
+WHEEL_DARK_COLORS: dict[str, str] = {
+    "FL": "#4ea3ff",  # blue
+    "FR": "#ffa040",  # orange
+    "RL": "#7ed957",  # green
+    "RR": "#ff5d6c",  # red
+}
 
 # Default LFS networking ports. Canonical defaults documented in
 # ``docs/InSim.txt`` and the LFS ``cfg.txt`` template:

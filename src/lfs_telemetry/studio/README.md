@@ -384,10 +384,12 @@ The overlay modules are in `widgets/live_modules/`: `_base.py` (the
 frameless, always-on-top, click-through-when-locked window every module
 derives from, with the one card, type scale and "no data" state they
 all share), `_layout.py` (where a module appears the first time it is
-shown), `radar.py`, `track_traffic.py`, `track_map.py`,
+shown), `radar.py`, `track_traffic.py`, `race_circle.py` (every car round
+the lap, on the glass of the radar), `track_map.py`,
 `theoretical_line.py`, `diagnostics.py` (flags, pit limiter, G-meter),
 `deltas.py` (time and speed against the best lap, as lamps and with a
-needle), `pace.py`, `session.py`, `tyre_risk.py`, `gaps.py`, `inputs.py`
+needle), `pace.py`, `grip_trend.py` (the grip of the tyres lap after lap,
+in the format of the pace), `session.py`, `tyre_risk.py`, `gaps.py`, `inputs.py`
 (gear, shift lights), `dials.py` (rev counter, speedometer), `controls.py`
 (pedals and steering wheel) and `simple.py`
 (speed, fuel, with the signs of `_symbols.py`). The outlines of the signs,
@@ -735,13 +737,21 @@ The Observer tab connects the following components that run without Qt.
   `telemetry.radar` model on it, and the cars that `telemetry.track_traffic`
   finds around the driver on a strip of road. The centre follows the verified
   local driver independently of map tracking.
+- `app.observer_circle` draws on the same instrument every car round the
+  lap, as `telemetry.race_circle` places them for the overlay too: the
+  finish line at the top, the cars clockwise and those in the pit lane
+  inside the road. It works out nothing about a stop.
 - `app.observer_line` turns the road under the car, with the theoretical line,
   the finish, the ends of the sectors and the way through the pits. They are
   those of the map. `telemetry.line_share` gives the share of each lap driven
   on the line.
 - `app.observer_wheels` draws the tyres of **Driver** with the signs and
-  pilot lamps of the overlay, and the tyre temperatures. Both take their
-  outlines and the grip bands from `lfs_telemetry.signs`.
+  pilot lamps of the overlay, and says which end and which side run warmer.
+  Both take their outlines and the grip bands from `lfs_telemetry.signs`.
+- `app.observer_trends` has the two screens of how the tyres go lap after
+  lap, which `telemetry.tyre_trend` works out: the grip in hand, beside the
+  tyres and on the overlay as well, and the air inside each tyre sector by
+  sector. Both have the format of the pace.
 - `app.observer_gauges` has the dials with a needle: the speed, the revs and
   the two differences against the best lap.
 - `app.observer_cockpit` has the other instruments of the driver: the gear, the
@@ -1026,11 +1036,11 @@ lap (`trend_s`). The sections use the fields described in the
   each sector uses the driver's best lap at the start of the lap
   it belongs to. Dimmed sectors keep the earlier reference.
   Qualifying also uses P1's best lap, or P2's when the driver leads.
-- **Car** shows each tyre as full as its grip, with live indicators for
-  lock-up, wheelspin and lateral sliding. The large figure is the air
-  temperature of now. The mean of the last whole laps (`tyre_laps`, up to
-  three) and the change from one lap to the next join it after the first
-  whole lap.
+- **Grip** shows each tyre as full as its grip, with live indicators for
+  lock-up, wheelspin and lateral sliding. Beside the tyres, the screen of
+  `me["grip_trend"]` draws what each kept in hand over the last whole laps
+  and the mean of the four, with its trend: the picture of the
+  **Grip trend** layer of the overlay.
   The warnings between the tyres mirror the observed car's OutGauge `ShowLights` even
   in the pits. Engine damage is amber, severe damage is red with `!`,
   oil pressure and battery are red, and low fuel is amber. Active
@@ -1040,10 +1050,20 @@ lap (`trend_s`). The sections use the fields described in the
 - **Track traffic** lists up to three cars on each side of the driver. The
   feed sends each one as its row in the standings and its distance in metres,
   with a note when there is nothing to list.
+- **Race circle** has every car of `me["circle"]` at its share of the lap:
+  its row in the standings, the share and whether it is in the pit lane.
+  The engineer reads in it where a stop would put the car back. Neither the
+  feed nor the page work that out.
 - **Theoretical line** takes the road from `track.json` and the ends of the
   sectors from `session["split_lines"]`.
 - **Pace** shows whole laps only. Each car of `me["pace"]` is a row of the
   standings with its lines, one for each run between two pit visits.
+- **Tyres** draws the air inside each tyre in each sector of those laps
+  (`me["air_trend"]`), in the colours the wheels have in Studio, with the
+  reading of now beside each line. Under the picture, which end and which
+  side of the car run warmer: by the mean of the last whole laps
+  (`tyre_laps`, up to three) once there is one, and by the readings of now
+  until then.
 - **Driver tracking** holds the cards of drivers A to D while this view is open.
 - **Strategy** converts `fuel_margin_laps` to a percentage of the tank
   using `fuel_burn_pct_per_lap`. A finish estimate requires live data

@@ -86,6 +86,11 @@ class TrackProximity:
             if adjacent:
                 self._nodes[node] = distances[i], adjacent
 
+    @property
+    def lap_m(self) -> float:
+        """Length of the lap in metres. Zero for a track that does not close on itself."""
+        return self._loop_m
+
     def position(self, node: object, x: object, y: object) -> float | None:
         """Distance from the line in metres, or None without a valid node.
 

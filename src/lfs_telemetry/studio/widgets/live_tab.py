@@ -66,8 +66,10 @@ from .live_modules import (
     GapBehindWindow,
     GearWindow,
     GMeterWindow,
+    GripTrendWindow,
     PaceWindow,
     PitLimiterWindow,
+    RaceCircleWindow,
     RadarWindow,
     RpmDialWindow,
     RpmWindow,
@@ -118,12 +120,14 @@ _MODULES: list[tuple[str, str, _ModuleFactory]] = [
     ("fuel_pct", tr_noop("Fuel %"), _factory(FuelPctWindow)),
     ("fuel_laps", tr_noop("Laps of fuel"), _factory(FuelLapsRemainingWindow)),
     ("grip", tr_noop("Grip"), _factory(TyreRiskWindow)),
+    ("grip_trend", tr_noop("Grip trend"), _factory(GripTrendWindow)),
     ("gmeter", tr_noop("G-meter"), _factory(GMeterWindow)),
     # Race
     ("flags", tr_noop("Flags"), _factory(FlagsWindow)),
     ("pit_limiter", tr_noop("Pit limiter"), _factory(PitLimiterWindow)),
     ("radar", tr_noop("Radar"), _factory(RadarWindow)),
     ("track_traffic", tr_noop("Track traffic"), _factory(TrackTrafficWindow)),
+    ("race_circle", tr_noop("Race circle"), _factory(RaceCircleWindow)),
     ("track_map", tr_noop("Track map"), _factory(TrackMapWindow)),
     ("theoretical_line", tr_noop("Theoretical line"), _factory(TheoreticalLineWindow)),
 ]
@@ -155,12 +159,21 @@ _GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "fuel_pct",
             "fuel_laps",
             "grip",
+            "grip_trend",
             "gmeter",
         ),
     ),
     (
         tr_noop("Race"),
-        ("flags", "pit_limiter", "radar", "track_traffic", "track_map", "theoretical_line"),
+        (
+            "flags",
+            "pit_limiter",
+            "radar",
+            "track_traffic",
+            "race_circle",
+            "track_map",
+            "theoretical_line",
+        ),
     ),
 )
 
@@ -215,6 +228,11 @@ _DESCRIPTIONS: dict[str, str] = {
     "grip": tr_noop(
         "Each tyre empties as it loses grip. It lights up with a sign when it locks, spins or slides."
     ),
+    "grip_trend": tr_noop(
+        "The grip each tyre kept in hand over your last ten whole laps: the higher, the more. "
+        "The thick line is the mean of the four tyres and the thin ones are each tyre in its colour. "
+        "The trend is how much grip you gain or lose with each lap."
+    ),
     "gmeter": tr_noop("Braking, acceleration and cornering, as a dot on a dial"),
     "flags": tr_noop(
         "Two lamps, blue on the left and yellow on the right. Each one lights up while its flag is out."
@@ -231,6 +249,11 @@ _DESCRIPTIONS: dict[str, str] = {
     "track_traffic": tr_noop(
         "Up to three cars ahead and three behind, on a strip of road and in the colors they have on the map. "
         "The closest are next to yours. Distances follow the track, including lapped cars."
+    ),
+    "race_circle": tr_noop(
+        "The lap as a circle, with every car where it is on the track, in the colours they have on the map. "
+        "The finish line is at the top and the cars go round clockwise. A car in the pit lane is inside the circle. "
+        "Use it to judge where you would rejoin after a pit stop."
     ),
     "track_map": tr_noop(
         "Arrows point where each car is facing. A P marks cars in the pit lane. "

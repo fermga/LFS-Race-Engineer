@@ -79,8 +79,11 @@ print(round(float(longitudinal), 3), round(float(lateral), 3))  # 5.0 0.0
 | `map_style` | road, timing and label colours, the colour scales, steps and widths of a lap painted by a datum, plus the default aerial picture opacity: shared by Analysis and Observer |
 | `radar` | the cars around the observed one, the zoom and the lamp of each side, shared by the overlay and the engineer's view |
 | `track_traffic` | the nearest cars along the track on each side of the observed driver, shared by the overlay and the engineer's view |
+| `race_circle` | every car at its share of the lap, for a circle with the finish line at the top and the ends of the sectors marked, shared by the overlay and the engineer's view. It works out nothing about a stop |
 | `line_share` | where the observed car is from the theoretical line and how much of this lap and of the last one it drove on it, shared by the overlay and the engineer's view |
 | `lap_pace` | the last whole laps of the observed car and of the two it races, with their trend, as a picture in a box of 1 by 1 for the overlay and the engineer's view |
+| `tyre_laps` | `TyreLaps`: what the capture keeps of the tyres of the observed car over each of its last whole laps, the grip each kept in hand and the air inside it in each sector |
+| `tyre_trend` | those laps as two pictures in the format of the pace: the grip in hand of each tyre with the mean of the four and its trend, for the overlay and the engineer's view, and the air of each tyre sector by sector, for the engineer's view |
 | `car_now` | the observed car right now, a hundred times a second, in a few bytes of memory that the capture and Studio share |
 | `clocks` | when something happened on our clock, worked out from the even clock of LFS |
 | `car_alerts` | validates public driver events and decodes the observed car's dashboard lamps: the warnings for Observer, the pit limiter for Observer and the overlay |
@@ -571,7 +574,8 @@ picture comes from LFS.
 | `view_previous_best_sectors_ms` | Sectors from the viewed driver's best lap before the last completed one in practice or qualifying. |
 | `qualifying_ref_sectors_ms` | Sectors from the quickest qualifying lap set by another driver. |
 | `pace_3_ms` | Observed driver's mean of three consecutive complete timed laps in milliseconds. It waits for the official lap time. In Race engineer the driver's own panel and any matching driver card use this value. |
-| `tyre_laps` | How warm the tyres ran over the last whole laps: `laps` counts them, up to three, `mean_c` is the mean air temperature of each wheel over them and `change_c` how much the mean of the newest lap differs from that of the lap before it (null with a single lap). An unfinished lap, a pit visit or a lap without wheel data starts again. The current reading, lock-ups, wheelspin and slides come from `tyres`. |
+| `tyre_laps` | How warm the tyres ran over the last whole laps: `laps` counts them, up to three, and `mean_c` is the mean air temperature of each wheel over them. An unfinished lap, a pit visit or a lap without wheel data starts again. The current reading, lock-ups, wheelspin and slides come from `tyres`. |
+| `tyre_trend` | The tyres of the observed car over its last whole laps, up to ten. `laps` has one entry for each: its number (`lap`, the one LFS gives it), the mean grip each tyre kept in hand in per cent of its contact patch (`grip_pct`, by wheel) and the mean air temperature inside each tyre in each sector (`sectors_c`, one entry per sector, by wheel). A lap counts with readings of the four tyres in every sector. A pit visit, a stop or a gap in the samples leaves that lap out. Another car, driver or session starts again. For **Grip trend** and the engineer's view. |
 | `fuel_burn_pct_per_lap` | Average consumption in percentage points of tank capacity per lap. |
 
 Observer exposes the verified local driver's stop in `me["last_stop"]`

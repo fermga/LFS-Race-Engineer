@@ -102,8 +102,12 @@ _DEFAULT_POSES: dict[str, OverlayPose] = {
     "track_traffic": OverlayPose(x=-0.55, y=0.31, z=-1.5, width_m=0.30),
     # Beyond the traffic, as the map is beyond the standings on the other side.
     "pace": OverlayPose(x=-0.86, y=0.31, z=-1.5, width_m=0.28),
+    # Under the pace, with the same laps.
+    "grip_trend": OverlayPose(x=-0.86, y=0.14, z=-1.5, width_m=0.28),
     # Leave the full height of the right-hand standings column for a large grid.
     "track_map": OverlayPose(x=0.87, y=0.31, z=-1.5, width_m=0.30),
+    # Under the map: the same cars, round the lap.
+    "race_circle": OverlayPose(x=0.87, y=0.02, z=-1.5, width_m=0.23),
 }
 
 

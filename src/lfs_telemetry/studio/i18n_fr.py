@@ -1462,8 +1462,6 @@ FR: dict[str, str] = {
     "Finish ≈ {margin} laps": "Arrivée (tours) ≈ {margin}",
     "Performance": "Performance",
     "3-lap avg.": "Moy. 3 t.",
-    "Air now °C": "Air des pneus °C",
-    "Air °C · Ø {n}-lap avg.": "Air °C · Ø moy. {n} t.",
     "Front {change}": "Avant {change}",
     "Rear {change}": "Arrière {change}",
     "Left {change}": "Gauche {change}",
@@ -2470,6 +2468,11 @@ FR: dict[str, str] = {
     "Race": "Course",
     "Radar": "Radar",
     "Track traffic": "Trafic en piste",
+    "Race circle": "Cercle de course",
+    "Grip trend": "Évolution de l’adhérence",
+    "Air by sector °C": "Air par secteur °C",
+    "The grip each tyre kept in hand over your last ten whole laps: the higher, the more. The thick line is the mean of the four tyres and the thin ones are each tyre in its colour. The trend is how much grip you gain or lose with each lap.": "L’adhérence qu’il restait à chaque pneu sur vos dix derniers tours complets : plus c’est haut, plus il en restait. La ligne épaisse est la moyenne des quatre pneus et les fines sont chaque pneu dans sa couleur. L’évolution est ce que vous gagnez ou perdez d’adhérence à chaque tour.",
+    "The lap as a circle, with every car where it is on the track, in the colours they have on the map. The finish line is at the top and the cars go round clockwise. A car in the pit lane is inside the circle. Use it to judge where you would rejoin after a pit stop.": "Le tour sous forme de cercle, avec chaque voiture là où elle se trouve sur la piste, dans les mêmes couleurs que sur la carte. La ligne d’arrivée est en haut et les voitures tournent dans le sens des aiguilles d’une montre. Une voiture dans la voie des stands est à l’intérieur du cercle. Il sert à estimer où vous ressortiriez après un arrêt aux stands.",
     "Change the map zoom": "Modifier le zoom de la carte",
     (
         "Arrows point where each car is facing. A P marks cars in the pit lane. "
@@ -2918,7 +2921,6 @@ FR: dict[str, str] = {
     "{laps} left": "reste {laps}",
     "Stint {n}": "Relais {n}",
     "Start": "Départ",
-    "Air inside at the end of the lap, °C": "Air intérieur en fin de tour, °C",
     "Follow the newest lap": "Suivre le dernier tour",
     "Reference lap": "Tour de référence",
     "Lap to compare": "Tour à comparer",

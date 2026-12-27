@@ -219,15 +219,18 @@ def test_the_observed_driver_and_the_cars_next_to_it():
                 "corner": c,
                 "temp_c": None,
                 "mean_c": None,
-                "change_c": None,
                 "grip_pct": None,
                 "active": [],
             }
             for c in ("FL", "FR", "RL", "RR")
         ],
         "tyre_laps": 0,
-        # Without a node there is no knowing who is near on the track.
+        # Without a node there is no knowing who is near on the track, nor where on the lap.
         "traffic": {"ahead": [], "behind": [], "note": "no_position"},
+        "circle": {"cars": [], "splits": [], "note": "no_position"},
+        # Without a whole lap there is no line to draw of the tyres.
+        "grip_trend": {"trend": None, "count": 0, "tyres": [], "marks": [], "laps": []},
+        "air_trend": {"trend": None, "count": 0, "tyres": [], "marks": [], "laps": []},
         "pace": {"trend_s": None, "count": 0, "cars": [], "best": None, "seconds": [], "laps": []},
         "pace_3_ms": 71_240,
         "fuel_burn_pct_per_lap": 3.75,
@@ -270,6 +273,89 @@ def test_the_pace_of_the_observed_driver_and_of_the_cars_being_raced():
     alone = observer_state(snap(rows, session_mode="practice"))["me"]["pace"]["cars"]
     assert [(c["row"], c["place"]) for c in alone] == [(1, None)]
     assert "recent_laps" not in json.dumps(observer_state(snap(rows), public_only=True))
+
+
+def test_the_circle_of_the_race_is_the_one_of_the_overlay_as_plain_data(monkeypatch):
+    """Every car at its share of the lap, by its row, and who is in the pits told apart."""
+    from lfs_telemetry.telemetry import race_circle as circle
+    from lfs_telemetry.telemetry.track.proximity import TrackProximity
+    from tests.telemetry.test_track_proximity import _path
+
+    # A lap of 40 m round a square, with its line at node 2.
+    route = TrackProximity(_path([(0, 0), (10, 0), (10, 10), (0, 10)], [2, 3, 0, 1], closed=True))
+    monkeypatch.setattr(circle, "cached_proximity", lambda track: route if track == "SQ1" else None)
+    rows = [
+        car(1, 4, "A", node=0, x=10, y=10),
+        car(2, 7, "Me", view=True, node=3, x=8, y=0.5),
+        car(3, 9, "C", node=1, x=0, y=5, in_pit=True),
+    ]
+    shot = snap(rows, track="SQ1")
+    state = observer_state(shot)
+    told = state["me"]["circle"]
+    assert told == {
+        "cars": [[0, 0.5, False], [1, 0.2, False], [2, 0.875, True]],
+        "splits": [],
+        "note": "",
+    }
+    assert [state["rows"][row]["name"] for row, _share, _pit in told["cars"]] == ["A", "Me", "C"]
+    assert state["me"]["row"] == 1
+    view = circle.race_circle(shot)
+    assert [[c.row, c.share, c.pit] for c in view.cars] == told["cars"]
+    assert json.loads(json.dumps(told, allow_nan=False)) == told
+    # A track the application has no table of has no lap to go round, and the page is told so.
+    assert observer_state(snap(rows))["me"]["circle"] == {
+        "cars": [],
+        "splits": [],
+        "note": "no_track",
+    }
+    # Without a signal there is no saying where anybody is.
+    assert observer_state(dict(shot, capture_ended=True))["me"]["circle"] is None
+    # Nobody without the engineer's page is sent it.
+    assert "circle" not in json.dumps(observer_state(shot, public_only=True))
+
+
+def test_the_tyres_lap_after_lap_are_the_pictures_of_the_overlay_as_plain_data():
+    from lfs_telemetry.telemetry.tyre_trend import air_trend, grip_trend
+
+    wheels = ("FL", "FR", "RL", "RR")
+
+    def lap(number, grip, *air):
+        return {
+            "lap": number,
+            "grip_pct": dict(zip(wheels, grip, strict=True)),
+            "sectors_c": [dict(zip(wheels, sector, strict=True)) for sector in air],
+        }
+
+    laps = [
+        lap(3, (60, 64, 70, 72), (50, 52, 40, 42), (52, 54, 41, 43)),
+        lap(4, (58, 62, 69, 71), (53, 55, 42, 44), (54, 56, 43, 45)),
+        lap(5, (57, 60, 68, 70), (55, 57, 44, 46), (56, 58, 45, 47)),
+        lap(6, (55, 59, 66, 69), (57, 59, 46, 48), (58, 60, 47, 49)),
+    ]
+    shot = snap([car(1, 1, "Me", view=True)], tyre_trend={"laps": laps})
+    me = observer_state(shot)["me"]
+
+    def plain(value):
+        return json.loads(json.dumps(value, allow_nan=False))
+
+    for told, view in ((me["grip_trend"], grip_trend(shot)), (me["air_trend"], air_trend(shot))):
+        assert plain(told) == told
+        assert (told["trend"], told["count"]) == (view.trend, view.known)
+        assert [tyre["wheel"] for tyre in told["tyres"]] == [tyre.wheel for tyre in view.tyres]
+        assert [tyre["last"] for tyre in told["tyres"]] == [tyre.last for tyre in view.tyres]
+        assert [tyre["lines"] for tyre in told["tyres"]] == plain([t.lines for t in view.tyres])
+        assert told["marks"] == plain(view.marks) and told["laps"] == plain(view.laps)
+    # The mean of the four is the first line of the grip, and the air has none.
+    assert [tyre["wheel"] for tyre in me["grip_trend"]["tyres"]] == ["", *wheels]
+    assert [tyre["wheel"] for tyre in me["air_trend"]["tyres"]] == list(wheels)
+    assert (me["grip_trend"]["trend"], me["air_trend"]["trend"]) == (-1.4, None)
+    assert me["grip_trend"]["count"] == me["air_trend"]["count"] == 4
+    # They are of laps that are over: they stay when the signal is lost.
+    lost = observer_state(dict(shot, capture_ended=True))["me"]
+    assert (lost["grip_trend"], lost["air_trend"]) == (me["grip_trend"], me["air_trend"])
+    # Nobody without the engineer's page is sent them.
+    public = json.dumps(observer_state(shot, public_only=True))
+    assert "grip_trend" not in public and "air_trend" not in public and "sectors_c" not in public
 
 
 def test_controls_are_private_and_follow_a_single_verified_local_driver():
@@ -501,30 +587,27 @@ def test_tyre_events_are_live_beside_the_temperatures_of_now_and_of_the_last_lap
         tyre_laps={
             "laps": 2,
             "mean_c": {"FL": 88.4, "RL": 81.0, "RR": float("nan")},
-            "change_c": {"FL": 1.6, "RL": -0.2},
         },
     )
     me = observer_state(shot)["me"]
-    shown = [
-        (w["corner"], w["temp_c"], w["mean_c"], w["change_c"], w["active"]) for w in me["tyres"]
-    ]
+    shown = [(w["corner"], w["temp_c"], w["mean_c"], w["active"]) for w in me["tyres"]]
     assert shown == [
-        ("FL", 90, 88.4, 1.6, ["lock", "slide"]),
-        ("FR", None, None, None, []),
-        ("RL", None, 81.0, -0.2, []),
-        ("RR", 82, None, None, ["spin"]),
+        ("FL", 90, 88.4, ["lock", "slide"]),
+        ("FR", None, None, []),
+        ("RL", None, 81.0, []),
+        ("RR", 82, None, ["spin"]),
     ]
     assert me["tyre_laps"] == 2
 
 
-@pytest.mark.parametrize("laps", [None, [], {}, {"laps": 1, "mean_c": None, "change_c": 3}])
+@pytest.mark.parametrize("laps", [None, [], {}, {"laps": 1, "mean_c": None}, {"mean_c": 3}])
 def test_without_a_whole_lap_the_tyres_have_only_the_reading_of_now(laps):
     shot = snap(
         [car(1, 1, "Me", view=True)], tyres=[{"corner": "FL", "temp_c": 41}], tyre_laps=laps
     )
     me = observer_state(shot)["me"]
     front = me["tyres"][0]
-    assert (front["temp_c"], front["mean_c"], front["change_c"]) == (41, None, None)
+    assert (front["temp_c"], front["mean_c"]) == (41, None)
     assert me["tyre_laps"] == (1 if laps and laps.get("laps") else 0)
 
 

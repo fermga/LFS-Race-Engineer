@@ -44,6 +44,8 @@ def test_the_snapshot_is_what_it_was(case):
     assert snap.pop("view_clutch") is None
     assert snap.pop("view_steer_deg") is None
     assert snap.pop("view_pose") is None
+    # And the trend of the tyres, which takes whole laps that LFS has numbered.
+    assert snap.pop("tyre_trend") is None
     assert sorted(snap) == sorted(GOLDEN[case])
     for key, expected in GOLDEN[case].items():
         assert snap[key] == expected, key

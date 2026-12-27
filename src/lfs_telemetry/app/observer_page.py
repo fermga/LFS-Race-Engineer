@@ -36,6 +36,7 @@ from ..telemetry.map_markers import MAP_ARROW_HEX, MAP_PODIUM_HEX
 from ..telemetry.map_style import MAP_STYLE
 from .observer_appearance import CUSTOM_COLOURS, CUSTOM_PROPERTIES, OBSERVER_STYLE
 from .observer_broadcast import BROADCAST_JS, BROADCAST_LAUNCHER, BROADCAST_PANEL, BROADCAST_STYLE
+from .observer_circle import CIRCLE_JS, CIRCLE_PANEL, CIRCLE_STYLE
 from .observer_cockpit import COCKPIT_CONTROLS, COCKPIT_DELTAS, COCKPIT_JS, COCKPIT_STYLE
 from .observer_dial import DIAL_JS, DIAL_STYLE
 from .observer_gauges import GAUGE_JS, GAUGE_STYLE
@@ -48,6 +49,7 @@ from .observer_peer import PEER_JS
 from .observer_pits import PITS_JS, PITS_PANEL, PITS_STYLE
 from .observer_radar import RADAR_JS, RADAR_PANEL, RADAR_STYLE
 from .observer_screens import SCREENS_JS, SCREENS_PANEL, SCREENS_STYLE
+from .observer_trends import TRENDS_JS, TRENDS_PANEL, TRENDS_STYLE
 from .observer_video import VIDEO_JS
 from .observer_wheels import WHEELS_JS, WHEELS_STYLE
 
@@ -507,7 +509,7 @@ __LAPS_STYLE__
   #car-details { display: grid; gap: clamp(7px,1.05cqw,13px);
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas: "driver driver" "deltas deltas" "times times" "inputs inputs"
-      "wheels fuel" "traffic radar" "line pace" "tracked tracked"; }
+      "wheels wheels" "air fuel" "traffic circle" "radar line" "pace pace" "tracked tracked"; }
   #driver-times, #driver-extras { display: contents; }
   #driver-times .me-top { grid-area: driver; padding: 0 3px 2px; }
   #driver-times .me-top:has(.race-gaps) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
@@ -525,8 +527,9 @@ __COCKPIT_STYLE__
     #car-details {
       grid-template-columns:minmax(0,206fr) minmax(0,94fr) minmax(0,66fr) minmax(0,160fr) minmax(0,170fr);
       grid-template-areas:"driver driver driver driver driver" "deltas deltas inputs inputs inputs"
-        "times times inputs inputs inputs" "times times wheels wheels fuel"
-        "traffic radar radar line pace" "tracked tracked tracked tracked tracked"; }
+        "times times inputs inputs inputs" "times times wheels wheels wheels"
+        "traffic circle circle radar line" "pace pace air air fuel"
+        "tracked tracked tracked tracked tracked"; }
   }
   /* Without room in the line, both gaps take the next one. */
   @container (max-width: 659px) {
@@ -538,8 +541,8 @@ __COCKPIT_STYLE__
   }
   @container (max-width: 499px) {
     #car-details {
-      grid-template-areas:"driver driver" "deltas deltas" "times times" "wheels wheels"
-        "inputs inputs" "fuel fuel" "traffic traffic" "radar line" "pace pace" "tracked tracked"; }
+      grid-template-areas:"driver driver" "deltas deltas" "times times" "wheels wheels" "air air"
+        "inputs inputs" "fuel fuel" "traffic traffic" "radar line" "circle pace" "tracked tracked"; }
     #driver-times .me-top { padding: 1px 0; }
     .me-top .me-pos { font-size: 24px; }
     .me-top .me-name { font-size: 16px; }
@@ -547,8 +550,8 @@ __COCKPIT_STYLE__
   }
   @container (max-width: 265px) {
     #car-details { grid-template-columns:minmax(0,1fr);
-      grid-template-areas:"driver" "deltas" "times" "wheels" "inputs" "fuel" "traffic" "radar" "line"
-        "pace" "tracked"; }
+      grid-template-areas:"driver" "deltas" "times" "wheels" "air" "inputs" "fuel" "traffic" "circle"
+        "radar" "line" "pace" "tracked"; }
   }
   #me .k { font-size: 11px; white-space: nowrap; }
   .me-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
@@ -611,9 +614,6 @@ __WHEELS_STYLE__
     #me :is(.block,#driver-inputs) { padding-block: 7px; }
     #me :is(.times,.sectors,#tracked-cards) { margin-top: 5px; }
     #me .sectors :is(td,th) { padding-block: 1px; }
-    #me .corner { padding-block: 1px; }
-    #me .air { font-size: clamp(19px,7.6cqw,21px); }
-    #me .wheel-trend { font-size: clamp(11.5px,4.7cqw,12.5px); }
     #me #tracked-cards .v { line-height: 1.15; }
   }
   @media (min-width: 1001px) and (max-width: 1700px) and (max-height: 1120px) {
@@ -849,8 +849,10 @@ __WHEELS_STYLE__
 __DIAL_STYLE__
 __GAUGE_STYLE__
 __RADAR_STYLE__
+__CIRCLE_STYLE__
 __LINE_STYLE__
 __SCREENS_STYLE__
+__TRENDS_STYLE__
 __PITS_STYLE__
 __HIGHLIGHT_STYLE__
   /* The font shorthand resets numeric variants. Anchor the decimal points
@@ -1044,8 +1046,10 @@ __COCKPIT_DELTAS__
 __COCKPIT_CONTROLS__
         <div id="driver-extras"></div>
 __RADAR_PANEL__
+__CIRCLE_PANEL__
 __LINE_PANEL__
 __SCREENS_PANEL__
+__TRENDS_PANEL__
         <div id="engineer-tracking" class="tracking block">
           <h3 id="h-tracking"></h3>
           <p id="tracking-hint"></p>
@@ -1669,6 +1673,7 @@ function setupInspection() {
 
 __DIAL_JS__
 __RADAR_JS__
+__CIRCLE_JS__
 __LINE_JS__
 __PITS_JS__
 __HIGHLIGHT_SCRIPT__
@@ -1848,7 +1853,7 @@ function drawHeader(state, lost) {
   $("driver").classList.toggle("offline", offline);
   $("detail").classList.toggle("offline", offline);
   if (offline) {
-    resetWheels(); restInstruments(state); drawTraffic();
+    resetWheels(); restInstruments(state); drawTraffic(); drawCircle();
   }
   // The lamp is lit while a car is slow or stopped where it is a danger. The
   // text names it, unless the race has been won: then the chequered flag is out.
@@ -1986,6 +1991,7 @@ function fuelFinish(margin, burn) {
 }
 
 __SCREENS_JS__
+__TRENDS_JS__
 __LAYERS_JS__
 __LAPS_JS__
 __GAUGE_JS__
@@ -2047,7 +2053,9 @@ function drawDriver(state) {
   const receipt = state.live ? lastStop(me.last_stop) : "";
   updateMarkup($("driver-extras"), fuel + receipt);
   drawTraffic(state);
+  drawCircle(state);
   drawPace(state);
+  drawTyreTrends(state);
 }
 
 function drawLegend(state) {
@@ -3641,7 +3649,10 @@ async function start() {
   $("h-radar").textContent = say("me_radar");
   $("h-line").textContent = say("map_line");
   $("h-traffic").textContent = say("traffic");
+  $("h-circle").textContent = say("circle");
   $("h-pace").textContent = say("pace");
+  $("h-air").textContent = say("me_tyres");
+  $("air-note").textContent = say("me_air_sectors");
   for (const name of ["clutch","brake","throttle","steer"]) {
     $("label-" + name).textContent = $("input-" + name).title = say("me_" + name);
   }
@@ -3701,12 +3712,18 @@ start();
     .replace("__RADAR_STYLE__", RADAR_STYLE)
     .replace("__RADAR_PANEL__", RADAR_PANEL)
     .replace("__RADAR_JS__", RADAR_JS)
+    .replace("__CIRCLE_STYLE__", CIRCLE_STYLE)
+    .replace("__CIRCLE_PANEL__", CIRCLE_PANEL)
+    .replace("__CIRCLE_JS__", CIRCLE_JS)
     .replace("__LINE_STYLE__", LINE_STYLE)
     .replace("__LINE_PANEL__", LINE_PANEL)
     .replace("__LINE_JS__", LINE_JS)
     .replace("__SCREENS_STYLE__", SCREENS_STYLE)
     .replace("__SCREENS_PANEL__", SCREENS_PANEL)
     .replace("__SCREENS_JS__", SCREENS_JS)
+    .replace("__TRENDS_STYLE__", TRENDS_STYLE)
+    .replace("__TRENDS_PANEL__", TRENDS_PANEL)
+    .replace("__TRENDS_JS__", TRENDS_JS)
     .replace("__LAYERS_STYLE__", LAYERS_STYLE)
     .replace("__LAYERS_JS__", LAYERS_JS)
     .replace("__MAP_LAYERS__", layers_menu("map", "track-map"))

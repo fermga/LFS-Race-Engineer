@@ -261,18 +261,15 @@ def test_the_zones_add_up_to_the_lap_from_line_to_line():
     assert sum(digest.zones_s) == pytest.approx(digest.traces["t"][-1] / 1000.0, abs=0.005)
 
 
-def test_the_tyres_are_the_last_reading_of_the_lap_front_axle_first():
-    digest = digest_lap(
-        _lap(
-            wheel_FL_air_temp_c=lambda rows: np.linspace(60.0, 80.0, rows),
-            wheel_FR_air_temp_c=lambda rows: np.linspace(61.0, 81.0, rows),
-            wheel_RL_air_temp_c=lambda rows: np.linspace(62.0, 82.0, rows),
-        ),
-        (),
-    )
+def test_the_top_speed_of_the_lap_is_the_one_studio_gives_it():
+    lap = _lap()
+    digest = digest_lap(lap, ())
     assert digest is not None
-    assert digest.tyres_c == (80.0, 81.0, 82.0, None)
-    assert digest.entry()["tyres_c"] == [80.0, 81.0, 82.0, None]
+    assert digest.top_kmh == pytest.approx(lap.summary["top_speed_kmh"])
+    assert digest.entry()["top_kmh"] == round(lap.summary["top_speed_kmh"], 1)
+    faster = digest_lap(_lap(2, scale=1.1), ())
+    assert faster is not None
+    assert faster.top_kmh == pytest.approx(1.1 * digest.top_kmh, rel=1e-3)
 
 
 def test_a_lap_is_plain_json_without_a_nan_in_it():

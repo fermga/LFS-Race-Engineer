@@ -6,11 +6,12 @@ of them: fifteen modules ticked for the first time were a pile. Each
 module now has a place around the edges of the screen, so that the first
 overlay is already usable and leaves the road and the mirror free:
 
-* timing on the left edge: the gaps, with the pace beside them, above the
-  session window, which grows downwards with the grid;
-* the car along the bottom, as on a dashboard: the gear in the middle, the
-  speed and the revs on its sides and over them the two rows of lamps
-  against the best lap, grip and G-meter to the left and fuel to the right;
+* timing on the left edge: the gaps, with the pace and the trend of the grip
+  beside them, above the session window, which grows downwards with the grid;
+* the car along the bottom, as on a dashboard: the gear in the middle, with
+  the race circle over it, the speed and the revs on its sides and over them
+  the two rows of lamps against the best lap, grip and G-meter to the left
+  and fuel to the right;
   above, each half dial over its lamps, and outside them the round ones, with
   the theoretical line at one end and the pedals and the wheel at the other;
 * the race on the right edge: flags, pit limiter and traffic above the radar.
@@ -18,8 +19,10 @@ overlay is already usable and leaves the road and the mirror free:
 
 The places are worked out from the size of the screen. From 1600 x 900
 up no two modules overlap; on a smaller screen they are kept inside it
-and some do. This only applies to a module without a saved place: one
-the user has moved is never touched.
+and some do. The middle of the screen stays clear, but for the top of the
+race circle on a screen less than a thousand pixels high, which has no
+other place for it. This only applies to a module without a saved place:
+one the user has moved is never touched.
 """
 
 from __future__ import annotations
@@ -65,9 +68,16 @@ _SLOTS: dict[str, tuple[float, _Coordinate, float, _Coordinate]] = {
     "gap_ahead": (_LEFT, MARGIN, _TOP, _SIDE_TOP),
     "gap_behind": (_LEFT, MARGIN + 190 + GAP, _TOP, _SIDE_TOP),
     "pace": (_LEFT, MARGIN + 2 * (190 + GAP), _TOP, _SIDE_TOP),
+    # Beside the pace, with the same laps: over the middle of the screen
+    # there is only sky at that height.
+    "grip_trend": (_LEFT, MARGIN + 2 * (190 + GAP) + 260 + GAP, _TOP, _SIDE_TOP),
     "session_info": (_LEFT, MARGIN, _TOP, _SIDE_TOP + 84 + GAP),
     # --- the car: bottom, around the centre -----------------------------------
     "gear": (_CENTRE, ("c", 0), _BOTTOM, -MARGIN),
+    # Between the two half dials, over the rows of lamps: there is no other
+    # place left for a round instrument. On a screen less than a thousand
+    # pixels high it reaches some way up into the middle.
+    "race_circle": (_CENTRE, ("c", 0), _BOTTOM, -(MARGIN + 2 * 84 + GAP + 1)),
     "speed": (_RIGHT, ("c", -(55 + GAP)), _BOTTOM, -MARGIN),
     "rpm": (_LEFT, ("c", 55 + GAP), _BOTTOM, -MARGIN),
     "delta": (_RIGHT, ("c", -(55 + GAP)), _BOTTOM, -(MARGIN + 84 + GAP)),

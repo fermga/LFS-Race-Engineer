@@ -61,7 +61,6 @@ from .track_map import PAINT_SPEED, LapTrace, TrackAxis, lap_trace, line_paint, 
 __all__ = [
     "MAX_POINTS",
     "STEP_M",
-    "WHEELS",
     "LapDigest",
     "SessionLaps",
     "digest_lap",
@@ -74,8 +73,6 @@ __all__ = [
 STEP_M = 2.0
 #: ... and the most points a lap gets: a longer lap is cut in longer steps.
 MAX_POINTS = 2000
-#: The wheels, in the order a car is drawn: front axle first, left first.
-WHEELS = ("FL", "FR", "RL", "RR")
 
 _SPLIT_COLUMNS = (
     "ctx_view_last_split1_ms",
@@ -156,8 +153,6 @@ class LapDigest:
     fuel_used_frac: float | None
     fuel_end_frac: float | None
     refuel: bool
-    #: Air temperature inside each tyre at the end of the lap (:data:`WHEELS`).
-    tyres_c: tuple[float | None, ...]
     top_kmh: float | None
     length_m: float
     speed_scale: tuple[float, float] | None
@@ -184,7 +179,6 @@ class LapDigest:
             "fuel_used_pct": _percent(self.fuel_used_frac),
             "fuel_end_pct": _percent(self.fuel_end_frac),
             "refuel": self.refuel,
-            "tyres_c": [None if value is None else round(value, 1) for value in self.tyres_c],
             "top_kmh": None if self.top_kmh is None else round(self.top_kmh, 1),
         }
 
@@ -326,16 +320,6 @@ def _corner(corner: CornerLike, figures: CornerFigures | None) -> dict[str, Any]
     }
 
 
-def _tyre_end_c(lap: LapTelemetry, wheel: str) -> float | None:
-    """The last reading of the air inside a tyre: what the stint charts of Studio show."""
-    column = f"wheel_{wheel}_air_temp_c"
-    if column not in lap.raw.columns:
-        return None
-    values = pd.to_numeric(lap.raw[column], errors="coerce").to_numpy(dtype=float)
-    values = values[np.isfinite(values)]
-    return float(values[-1]) if values.size else None
-
-
 def digest_lap(
     lap: LapTelemetry, corners: Sequence[CornerLike], *, length_m: float | None = None
 ) -> LapDigest | None:
@@ -380,7 +364,6 @@ def digest_lap(
         fuel_used_frac=_finite(summary.get("fuel_used_frac")),
         fuel_end_frac=_finite(summary.get("fuel_end_frac")),
         refuel=bool(summary.get("refuel", False)),
-        tyres_c=tuple(_tyre_end_c(lap, wheel) for wheel in WHEELS),
         top_kmh=_finite(summary.get("top_speed_kmh")),
         length_m=float(length),
         speed_scale=_speed_scale(lap, trace),

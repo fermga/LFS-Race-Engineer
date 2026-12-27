@@ -1035,8 +1035,6 @@ ZH: dict[str, str] = {
     "Finish ≈ {margin} laps": "冲线余量 ≈ {margin} 圈",
     "Performance": "表现",
     "3-lap avg.": "3 圈均值",
-    "Air now °C": "当前胎内气温 °C",
-    "Air °C · Ø {n}-lap avg.": "胎内气温 °C · Ø {n} 圈均值",
     "Front {change}": "前轮 {change}",
     "Rear {change}": "后轮 {change}",
     "Left {change}": "左侧 {change}",
@@ -1715,6 +1713,11 @@ ZH: dict[str, str] = {
     "Race": "正赛",
     "Radar": "雷达",
     "Track traffic": "赛道车流",
+    "Race circle": "比赛环形图",
+    "Grip trend": "抓地力趋势",
+    "Air by sector °C": "各计时段胎内气温 °C",
+    "The grip each tyre kept in hand over your last ten whole laps: the higher, the more. The thick line is the mean of the four tyres and the thin ones are each tyre in its colour. The trend is how much grip you gain or lose with each lap.": "最近十个完整单圈中每条轮胎剩余的抓地力：越高剩余越多。粗线为四条轮胎的平均值，细线为各条轮胎，各用自己的颜色。趋势表示每圈抓地力增加或减少了多少。",
+    "The lap as a circle, with every car where it is on the track, in the colours they have on the map. The finish line is at the top and the cars go round clockwise. A car in the pit lane is inside the circle. Use it to judge where you would rejoin after a pit stop.": "把一圈画成圆环，每辆车都在其赛道位置上，颜色与地图一致。终点线在顶部，车辆顺时针行驶。维修区通道内的车辆画在圆环内侧。可用来估计进站后会从哪里回到赛道。",
     "Change the map zoom": "调整地图缩放",
     (
         "Arrows point where each car is facing. A P marks cars in the pit lane. "
@@ -2033,7 +2036,6 @@ ZH: dict[str, str] = {
     "{laps} left": "剩余 {laps}",
     "Stint {n}": "连续圈 {n}",
     "Start": "起步",
-    "Air inside at the end of the lap, °C": "圈末胎内气温，°C",
     "Follow the newest lap": "跟随最新一圈",
     "Reference lap": "参考圈",
     "Lap to compare": "对比圈",

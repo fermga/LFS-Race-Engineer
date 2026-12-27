@@ -48,8 +48,8 @@ versioning; dates are UTC.
   **Session**, for spectators too, and the view of the race engineer that was
   **Engineer** is **Driver**. The mode of Studio is still **Race engineer**.
 - **Laps** is a new view for the race engineer. It lists the laps of the
-  session as each one ends, with their sectors, and the pace, fuel and tyre
-  temperatures of the stint. It compares two of them, by default the newest
+  session as each one ends, with their sectors, and the pace, fuel and top
+  speed of the stint. It compares two of them, by default the newest
   with the best of the others: the time gained or lost along the lap, speed,
   pedals, steering and gear, and a table of the corners. Move the pointer over
   the charts to read both laps at that place and to see the car there on the
@@ -71,7 +71,7 @@ versioning; dates are UTC.
 - The **Driver** view of Observer is now the dashboard of the car, with the
   instruments of the overlay. **Driver inputs** has the speedometer, the rev
   counter, the gear and the pedals and steering wheel of the new **Pedals and
-  steering** layer. **Car** has the four tyres that empty as they lose grip and
+  steering** layer. **Grip** has the four tyres that empty as they lose grip and
   light up with the same signs. **Strategy** has the two fuel screens. Three
   lamps show the blue and yellow flags and the pit limiter. Without a signal
   the instruments stay in place, empty.
@@ -82,10 +82,21 @@ versioning; dates are UTC.
   behind and how much each one changed over the last lap.
 - The dials, the radar and the limiter lamp of **Driver** follow the scales
   and limits the driver sets for the overlay.
-- Tyre temperatures in **Driver** keep the reading of now in large figures and
-  add the mean of the last whole laps, up to three. They also tell how much each
-  tyre warmed up or cooled down from one lap to the next, and which end and side
-  of the car run warmer.
+- **Grip trend** is a new layer of the overlay, in the format of **Pace**. It
+  draws the grip each tyre kept in hand over your last ten whole laps, the
+  tyres as thin lines in the colours their wheels have in Analysis and the mean
+  of the four as a thick yellow line, with how much that mean changes with each
+  lap. **Driver** has the same picture beside the tyres, in **Grip**.
+- **Race circle** is a new layer of the overlay, and an instrument of
+  **Driver** beside **Track traffic**. It puts every car round the lap on a
+  circle, with the finish line at the top, the cars going clockwise and those
+  in the pit lane inside the road. Use it to judge among which cars a pit stop
+  would put you back. It works nothing out.
+- **Tyres**, in **Driver**, draws the air temperature inside each tyre sector by
+  sector over the last ten whole laps, each tyre in the colour its wheel has in
+  Analysis and with the reading of now beside it. Under the picture you can see
+  which end and side of the car run warmer. It replaces the figures that were
+  round the tyres.
 - **Driver** also gains **Track traffic**, with the cars around the driver on
   the road, **Theoretical line**, **Pace** and **Driver tracking**, with the
   cards of the drivers you mark as A, B, C or D. They take the place of

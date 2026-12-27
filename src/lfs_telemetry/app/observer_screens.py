@@ -66,7 +66,7 @@ SCREENS_STYLE = """
   /* A lap is higher the faster it was, and each car has its colour on the map. */
   #engineer-pace { grid-area:pace; display:flex; flex-direction:column; gap:5px; }
   #me #h-pace { font:inherit; color:inherit; text-transform:inherit; letter-spacing:inherit; }
-  #pace-screen { flex:1; min-height:118px; padding:6px 9px 4px; display:grid; gap:4px 8px;
+  #pace-screen, .trend-screen { flex:1; min-height:118px; padding:6px 9px 4px; display:grid; gap:4px 8px;
     grid-template:auto minmax(0,1fr) auto / minmax(0,1fr) auto; font:600 12.5px/1.15 "__RACE__",var(--figures); }
   .pace-trend { grid-column:1/-1; display:flex; justify-content:space-between; align-items:baseline; color:#aaacb8; }
   .pace-trend b { font-size:1.16em; color:#f0f0f6; }
@@ -93,7 +93,7 @@ SCREENS_STYLE = """
   .pace-cars li { flex:none; color:var(--car); }
   .pace-cars b { display:block; font-weight:600; font-size:1.1em; color:#f0f0f6; }
   @container (max-width: 659px) {
-    #pace-screen { min-height:150px; }
+    #pace-screen, .trend-screen { min-height:150px; }
   }
   .pace-none { grid-area:2/1/4/3; place-self:center; color:#80828e; text-align:center; }
 """.replace("__RACE__", RACE_DISPLAY).replace("__CLOCK__", RACE_CLOCK)

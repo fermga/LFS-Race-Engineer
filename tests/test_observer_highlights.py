@@ -345,7 +345,7 @@ for (const mode of ["race","practice","qualifying"]) {
   assert.match(comparisonBadge(2),/>A<\/span>/);
   assert.match(comparisonBadge(3),/>B<\/span>/);
   assert.equal(comparisonBadge(1),"");
-  assert.equal($("air-FL").textContent,"97°");
+  assert.ok(lit("spin-FL"));
   assert.match($("driver-times").innerHTML,/A&lt;1.*1:11.000/);
   assert.equal($("figure-speed").textContent,"192");
   assert.match($("driver-extras").innerHTML,/<b>14<\/b><small>%/);

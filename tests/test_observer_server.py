@@ -544,9 +544,11 @@ def test_every_text_from_the_game_is_escaped_before_it_becomes_html():
         assert piece in PAGE
     assert "name: esc(r.name)" in PAGE  # the cell of the board
     assert '<div class="me-name">${esc(r.name)}</div>' in PAGE  # the driver card
-    # Wheel IDs and labels use a fixed list. Packet text cannot add another cell.
+    # Wheel IDs and labels use a fixed list. Packet text cannot add another tyre,
+    # nor a line to the pictures of how the tyres go.
     assert 'const WHEEL_CORNERS = "FL FR RL RR".split(" ");' in PAGE
-    assert "WHEEL_CORNERS.map(cell)" in PAGE
+    assert '${WHEEL_CORNERS.map(tyre).join("")}</svg>' in PAGE
+    assert "view.tyres.filter(tyre => Object.hasOwn(colours,tyre.wheel))" in PAGE
     # The names of a yellow flag and of the fastest lap are set as text.
     for element in ("flag", "fast"):
         assert f"{element}.innerHTML" not in PAGE and f'$("{element}").innerHTML' not in PAGE
@@ -1441,7 +1443,16 @@ assert.ok(strategy(me, true).includes(">2,50 %/tur<"));
 
 
 def test_the_driver_panel_prioritises_pace_wheels_traffic_and_strategy():
-    for key in ("me_performance", "me_car", "traffic", "me_strategy", "me_gear", "me_speed"):
+    for key in (
+        "me_performance",
+        "me_grip",
+        "traffic",
+        "circle",
+        "me_tyres",
+        "me_strategy",
+        "me_gear",
+        "me_speed",
+    ):
         assert f'say("{key}")' in PAGE
     assert PAGE.count("font-variant-numeric: tabular-nums") >= 6
     _run_page_script(
@@ -1454,7 +1465,7 @@ const me = {row: 0, speed_kmh: 173.2, gear: "4", split_delta_ms: -182, timing_se
             ahead: {pos: 2, name: "R<1", gap_s: 2.04, trend_s: -0.3}, behind: {pos: 4, name: "R<2", gap_s: 0.51},
             traffic: {ahead: [[1, 22]], behind: [], note: ""}, fuel_pct: 12.5, fuel_laps: 5.0,
             fuel_burn_pct_per_lap: 2.5, fuel_margin_laps: -0.2, tyre_laps: 2,
-            tyres: [{corner: "FL", temp_c: 93, mean_c: 90.4, change_c: -2.06, active: ["slide"]},
+            tyres: [{corner: "FL", temp_c: 93, mean_c: 90.4, active: ["slide"]},
                     {corner: "<fake>", temp_c: 100, active: ["<fake>"]}]};
 const state = {live: true, session: {mode: "race"},
                rows: [{name:"<Me>", pos: 3}, {name: "R<1", pos: 2, lap: 5}], me};
@@ -1468,18 +1479,15 @@ for (const text of ["&lt;Me&gt;", "R&lt;1", "1:11.123",
   assert.ok(panel().includes(text), text);
 }
 assert.doesNotMatch(panel() + $("wheels").innerHTML, /<Me>|R<[12]|<fake>/);
-assert.equal($("air-FL").textContent, "93°");
-assert.equal($("mean-FL").textContent, "Ø 90°");
-assert.equal($("heat-FL").textContent, "−2,1/v");
-assert.equal($("heat-FL").className, "down");
+// The panel of the grip: the four tyres and, beside them, the screen of how they go.
+assert.ok($("wheels").innerHTML.startsWith('<h3>me_grip <span id="grip-laps"></span></h3><div class="grip-panel">'));
 assert.ok(lit("slide-FL") && !lit("spin-FL") && !lit("lock-FL"));
 assert.ok(!strategy(me, false).includes("Meta"));
 assert.ok(!strategy({...me, fuel_margin_laps:null}, true).includes("Meta"));
 assert.ok(strategy({...me, fuel_burn_pct_per_lap:null}, true).includes('title="Meta ≈ −0,2 v"'));
 drawDriver({...state, me:{row:0}});
 assert.doesNotMatch(panel(), /NaN|undefined|<Me>|Meta|[0-9] %/);
-assert.equal($("air-FL").textContent, "—");
-for (const id of ["mean-FL","heat-FL","tyre-balance"]) assert.equal($(id).textContent, "", id);
+assert.equal($("tyre-balance").textContent, "");
 assert.ok(!lit("slide-FL"));
 """
     )
@@ -1801,16 +1809,15 @@ def test_wheel_diagram_updates_only_what_changes():
         + r"""
 drawTyres();
 const html = $("wheels").innerHTML;
-assert.equal((html.match(/class="corner"/g) || []).length, 4);
 assert.equal((html.match(/<g class="tyre" id="tyre-[FR][LR]" role="img"/g) || []).length, 4);
+// Beside the tyres is the screen of their grip, and no reading is round them any more.
+assert.equal((html.match(/<div class="screen trend-screen" id="grip-screen">/g) || []).length, 1);
+assert.doesNotMatch(html, /class="corner"|id="(air|mean|heat)-/);
 assert.deepEqual(TYRE_EVENTS, ["lock", "spin", "slide"]);
 assert.doesNotMatch(html, /<stop|sign-/);  // nothing is lit yet
 
-fl.temp_c++; rr.temp_c--;
 fl.active = ["lock"]; rr.active = ["spin", "slide"];
 drawTyres();
-assert.equal(reading("air-FL"), "87°");
-assert.equal(reading("air-RR"), "80°");
 for (const corner of ["FL","FR","RL","RR"]) {
   for (const kind of ["lock","spin","slide"]) {
     const id = kind + "-" + corner;
@@ -1824,10 +1831,13 @@ const steady = writes();
 advance(250);
 drawTyres();
 assert.deepEqual(writes(), steady);
-
-fl.temp_c -= 2; fl.active = []; rr.active = ["spin"];
+// The air of now moves all the time, and nothing of the tyres is written again for it.
+fl.temp_c++; rr.temp_c--;
 drawTyres();
-assert.equal(reading("air-FL"), "85°");
+assert.deepEqual(writes(), steady);
+
+fl.active = []; rr.active = ["spin"];
+drawTyres();
 assert.ok(!lit("lock-FL") && lit("spin-RR") && !lit("slide-RR"));
 assert.equal($("lights-FL").innerHTML, "");
 assert.equal($("wheels").writes, 1);
@@ -1835,47 +1845,31 @@ assert.equal($("wheels").writes, 1);
     )
 
 
-def test_the_tyres_have_the_reading_of_now_the_mean_of_the_laps_and_the_trend():
-    assert ".wheels .up { color: #e8ad77;" in PAGE
-    assert ".wheels .down { color: #8ebfe3;" in PAGE
+def test_under_the_air_of_the_tyres_is_which_end_and_which_side_run_warmer():
     _run_page_script(
         _DRIVER_DOM
         + _WHEEL_CLOCK
         + r"""
-T = {lang:"es",me_air:"Aire ahora °C",me_air_mean:"Aire °C · Ø {n} v",me_per_lap:"{change}/v",
-     me_front:"Delante {change}",me_rear:"Detrás {change}",me_left:"Izquierda {change}",
+T = {lang:"es",me_front:"Delante {change}",me_rear:"Detrás {change}",me_left:"Izquierda {change}",
      me_right:"Derecha {change}"};
 const show = (laps, ...tyres) => {
   state.me.tyre_laps = laps;
-  state.me.tyres = tyres.map(([temp_c,mean_c,change_c],i) =>
-    ({corner:WHEEL_CORNERS[i],temp_c,mean_c,change_c,active:[]}));
+  state.me.tyres = tyres.map(([temp_c,mean_c],i) => ({corner:WHEEL_CORNERS[i],temp_c,mean_c,active:[]}));
   drawTyres();
 };
-const tile = corner => ["air","mean","heat"].map(id => reading(id+"-"+corner));
-const mark = corner => $("heat-"+corner).className;
-// Before a whole lap there is only the reading of now, and the heading says so.
+// Before a whole lap the balance is that of the readings of now.
 show(null,[66],[64],[61],[60]);
-assert.equal(reading("tyre-units"),"Aire ahora °C");
-assert.deepEqual(tile("FL"),["66°","",""]);
 assert.equal(reading("tyre-balance"),"Delante +5° · Izquierda +2°");
-// The first lap has a mean. How it changes needs another one.
-show(1,[70,68.4,null],[70,68.4,null],[60,58.4,null],[60,58.4,null]);
-assert.equal(reading("tyre-units"),"Aire °C · Ø 1 v");
-assert.deepEqual(tile("FL"),["70°","Ø 68°",""]);
+// With whole laps it is that of their means, which stay still along the lap, and the sign says so.
+show(1,[70,68.4],[70,68.4],[60,58.4],[60,58.4]);
 assert.equal(reading("tyre-balance"),"Ø Delante +10°");  // both sides alike
-show(3,[80,78.4,1.66],[75,79.1,.46],[84,83.5,-.5],[85,86.6,-.04]);
-assert.equal(reading("tyre-units"),"Aire °C · Ø 3 v");
-assert.deepEqual(tile("FL"),["80°","Ø 78°","+1,7/v"]);
-assert.deepEqual(tile("RR"),["85°","Ø 87°","±0,0/v"]);
-// Less than half a degree a lap is a tyre that has settled.
-assert.deepEqual(WHEEL_CORNERS.map(mark),["up","up","down",""]);
-show(3,[80,78.4,.44],[75,79.1,-.44],[84,83.5,2],[85,86.6,-2]);
-assert.deepEqual(WHEEL_CORNERS.map(mark),["","","up","down"]);
-// The means tell the balance, not the readings of now, and the sign says so.
+show(3,[80,78.4],[75,79.1],[84,83.5],[85,86.6]);
 assert.equal(reading("tyre-balance"),"Ø Detrás +6° · Derecha +2°");
 // Without one of them there is no balance, and no figure is made up.
-show(3,[80,78.4,1],[75,79.1,1],[84,83.5,1]);
-assert.deepEqual(tile("RR"),["—","Ø —",""]);
+show(3,[80,78.4],[75,79.1],[84,83.5]);
+assert.equal(reading("tyre-balance"),"");
+// Less than half a degree is no difference to tell.
+show(3,[80,70.4],[80,70],[80,70],[80,70]);
 assert.equal(reading("tyre-balance"),"");
 """
     )
@@ -1907,7 +1901,7 @@ fl.active = ["lock"]; rr.active = ["spin"];
 drawTyres();
 state.me.tyres = [rr];
 drawTyres();
-assert.equal(reading("air-FL"), "—");
+assert.equal(reading("grip-FL"), "FL · me_no_grip");
 assert.ok(!lit("lock-FL") && lit("spin-RR"));
 state.me.tyres.push(fl);
 drawTyres();

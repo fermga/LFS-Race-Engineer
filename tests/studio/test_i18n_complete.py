@@ -61,6 +61,7 @@ _DYNAMIC_TR = {
     ("widgets/live_modules/_base.py", "tr(self.LABEL)"): "LABEL of each module, tr_noop",
     ("widgets/live_modules/gaps.py", "tr(self.LABEL)"): "LABEL of each module, tr_noop",
     ("widgets/live_modules/track_traffic.py", "tr(_NOTES[found.note])"): "_NOTES, tr_noop",
+    ("widgets/live_modules/race_circle.py", "tr(_NOTES[view.note])"): "_NOTES, tr_noop",
     ("widgets/live_modules/session.py", "tr(_MODE_LABELS.get(mode, 'PRACTICE'))"): (
         "_MODE_LABELS, tr_noop"
     ),

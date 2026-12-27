@@ -1310,7 +1310,6 @@ def test_wheel_events_reach_the_next_page_poll_and_clear_on_signal_loss(tab):
         "temp_c": 76,
         "grip_pct": None,
         "mean_c": None,
-        "change_c": None,
         "active": ["lock"],
     }
     source._lose_data()

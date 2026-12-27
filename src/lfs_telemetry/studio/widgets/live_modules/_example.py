@@ -49,6 +49,17 @@ _PACE = {
 }
 
 
+# The grip each tyre kept in hand over those laps, per cent: the front ones
+# give way first. And how warm the air inside them ran, lap after lap.
+_GRIP = {
+    "FL": (64, 63, 63, 62, 61, 60, 59, 57, 56, 54),
+    "FR": (62, 62, 61, 60, 59, 58, 57, 56, 54, 53),
+    "RL": (71, 71, 70, 70, 70, 69, 69, 68, 68, 67),
+    "RR": (70, 69, 69, 69, 68, 68, 67, 67, 66, 66),
+}
+_AIR = {"FL": 58.0, "FR": 56.0, "RL": 47.0, "RR": 46.0}
+
+
 class _ExampleShare(LineShare):
     """The figures of the picture, which has no lap behind it."""
 
@@ -64,7 +75,7 @@ class ExampleSource(LiveDataSource):
 
     def __init__(self, layer: str) -> None:
         super().__init__()
-        if layer == "track_map":
+        if layer in ("track_map", "race_circle"):
             self.feed(
                 {
                     "track": "AS5",
@@ -74,6 +85,7 @@ class ExampleSource(LiveDataSource):
                     "standings": [
                         {
                             "pos": pos,
+                            "plid": pos,
                             "view": pos == 7,
                             "lap": 10 if pos <= 4 else 7 if pos == 12 else 9,
                             "laps_vs_view": 1 if pos <= 4 else -1 if pos == 12 else 0,
@@ -140,6 +152,19 @@ class ExampleSource(LiveDataSource):
                 "speed_delta_kmh_vs_best": 4.2,
                 "fuel_laps_remaining": 9.5,
                 "fuel_margin_laps": 1.5,
+                "tyre_trend": {
+                    "laps": [
+                        {
+                            "lap": lap,
+                            "grip_pct": {corner: grips[n] for corner, grips in _GRIP.items()},
+                            "sectors_c": [
+                                {corner: air + 0.9 * n + 0.6 * s for corner, air in _AIR.items()}
+                                for s in range(3)
+                            ],
+                        }
+                        for n, lap in enumerate(range(3, 13))
+                    ]
+                },
                 "traffic": {
                     "num_cars": 3,
                     "ahead_pos": 1,

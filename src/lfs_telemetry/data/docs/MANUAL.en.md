@@ -937,12 +937,12 @@ the controls before you go out on track.
 
 If you are spectating, tick **Director** to
 [control the LFS camera](#109-director). This separate desktop panel works
-without a capture. The steps below cover the 24 driving layers.
+without a capture. The steps below cover the 26 driving layers.
 
 1. Under **Layers**, select a name to read the description and try
    settings in the **Preview with sample data**. Selecting a name
    leaves the live window as it is.
-2. Tick the box to show a layer. **Select all** enables the 24 driving
+2. Tick the box to show a layer. **Select all** enables the 26 driving
    layers. **Deselect all** hides the windows. Use **Restore selection**
    to recover your previous choice, even after restarting Studio.
 3. Press **● CAPTURE** on the top bar to receive live data. To drive
@@ -953,7 +953,7 @@ For a simple practice layout, try **Delta lights** and **Grip**. In a race
 you can add **Radar**, **Flags** and **Laps of fuel**. Studio remembers
 the ticked layers, their position, size and opacity.
 
-### 10.1. The 24 layers
+### 10.1. The 26 layers
 
 **Timing**
 
@@ -1006,6 +1006,7 @@ at that moment. Until then, the gap layers show just the distance.
 | **Fuel %** | Fuel level beside a fuel pump, over a strip with quarter-tank marks. Yellow below 15 % and red below 5 %. |
 | **Laps of fuel** | Beside the pump, your range at your recent rate of consumption. When a finish estimate is available, the margin at the flag appears below it, beside a chequered flag, and its colour is the warning. The margin disappears in the pit lane. |
 | **Grip** | Four tyres seen from above, each in its place around the car. A tyre empties as it loses grip, and all of it lights up with a sign when it locks, spins or slides. Section 10.5 explains the colours and signs. |
+| **Grip trend** | How that grip goes from lap to lap, as lines. Each of your last ten whole laps has the mean level of each tyre over it: a lap is higher the more grip the tyres kept in hand. The thick yellow line, with a dot at each lap, is the mean of the four tyres. The thin lines are the tyres, each in the colour its wheel has in **Analysis**, and beside the picture is the last figure of each, in per cent. **Trend** is how much the mean changes with each lap: red and negative while less grip is left. |
 | **G-meter** | The dot goes the way the tyres push the car: up as you speed up, down under braking and to the side you turn to. The rings are half a g apart, or a whole one on a scale beyond 3 g. The dot is green below 0.5 g, yellow from 0.5 g and orange from 1 g. If it reaches the rim, the number still shows the total. |
 
 **Race**
@@ -1016,8 +1017,17 @@ at that moment. Until then, the gap layers show just the distance.
 | **Pit limiter** | Stays visible while its box is ticked. An orange pilot lamp is lit while the limiter is on, and flashes until you are down to the limit. On track with the limiter off, it shows only **PIT LIMITER OFF** and the configured pit speed limit. In the pit lane or with the limiter on it also shows your speed, the difference from the limit and a warning if you are too fast. |
 | **Radar** | A 360° view of the nearby cars on a round instrument. Your green arrow stays in the middle and points up. The other cars are arrows in the colours of the [map](#108-live-map-and-colours), turned the way each one faces. The lamp on a side lights up when a car enters the red ring there. |
 | **Track traffic** | Your green arrow stays in the middle of a strip of road. Up to three cars ahead appear above you and up to three behind appear below, in the colours of the map. The closest sit next to you. The left column shows metres along the track. In a race, the right column shows position. |
+| **Race circle** | The whole lap as a circle on a round instrument, with the finish line at the top. Every car is an arrow in the colours of the map, at the share of the lap it has covered, and they all go round clockwise. Your arrow is the largest. A car in the pit lane is smaller and inside the road. The marks across the road are the ends of the sectors, and those round the edge split the lap in twelve. |
 | **Track map** | Follow the whole field on a recognised circuit using InSim positions. Each arrow points where the car faces. A marker without a direction means the heading is missing. |
 | **Theoretical line** | The road turns under your car with the theoretical line on it. When the line is not under the car, a lamp lights up on the side where it is. The figures are the share of this lap and of the last one that you drove on it. See [the line under your car](#the-line-under-your-car). |
+
+**Grip trend** draws the same whole laps as **Pace**, and a **P** at its
+foot marks a visit to the pits, after which another line begins. The level
+falls as the tyres give less for the same driving, and it also falls when
+you ask more of them, so read it beside **Pace**. Slower laps with less
+grip left point to the tyres. Faster laps with less grip left mean you are
+pushing harder. The trend uses the last five laps since your last stop and
+needs at least four.
 
 When the difference is shown, it is green at least 1 km/h below the
 limit, red more than 1 km/h above it and yellow in between. Respect
@@ -1026,8 +1036,9 @@ is lost, the **Flags** lamps go out and every panel dims, including in VR.
 
 ### 10.2. Placing the windows
 
-- Standings, gaps and pace appear on the left, the instruments of the car
-  along the bottom and alerts, traffic and radar on the right. The map
+- Standings, gaps, pace and the grip trend appear on the left, the
+  instruments of the car along the bottom, with the race circle above them
+  in the middle, and alerts, traffic and radar on the right. The map
   opens on the right on wide screens and on the left on narrower ones.
   When first enabled, it tries the opposite side if another layer occupies
   its space. Studio keeps the positions and sizes you have already saved.
@@ -1146,6 +1157,17 @@ count and cars in the pits are excluded. For example, a lapped car can be
 readings can be correct. This layer needs a recognised track and InSim
 position data. **Partial data** warns of missing or approximate positions.
 When you enter the pit lane, **IN THE PITS** replaces the list.
+
+Use **Race circle** to judge a pit stop. It shows the whole lap at a
+glance: the finish line is at the top and the cars go round clockwise, so
+the car ahead of you on the road is the next arrow clockwise. The layer
+works nothing out. If a stop costs you a quarter of a lap, look a quarter
+of the circle behind your arrow: the cars there are the ones you would
+rejoin among. A car in the pit lane is drawn inside the road, level with
+the place where it is. The circle shows distance along the lap, not time,
+so the cars bunch up in the slow parts. This layer needs a recognised
+track that closes on itself and InSim position data. Without them the
+glass says what is missing.
 
 ### 10.8. Live map and colours
 
@@ -2179,7 +2201,7 @@ driver change starts a new pace and tyre history, even when two drivers
 share a car.
 
 The panel is the dashboard of the observed car. Its dials, lamps and
-screens are those of the [overlay](#101-the-24-layers), with the scales
+screens are those of the [overlay](#101-the-26-layers), with the scales
 and limits the driver has set there. Every car is the arrow it has on the
 map, in the same colour. Without a signal the instruments stay in place,
 empty.
@@ -2215,25 +2237,21 @@ is over the limit.
   through a different angle. These readings use only the local driver's
   telemetry and work with video off. A dash (—) means no reading. A pedal
   at 0% is fully released.
-- **Car** shows the four tyres from above. The front ones (FL, FR) sit
+- **Grip** shows the four tyres from above. The front ones (FL, FR) sit
   above the rear ones (RL, RR), left and right as seen by the driver. They
   are those of the overlay's **Grip** layer. Each one empties as it loses
   grip, and all of it lights up when it locks, spins or slides, with the
   [same colours and signs](#105-reading-grip-at-each-wheel). On this page
-  a sign stays lit for about a second after the last detection. Beside
-  each tyre, the large number is the air temperature inside it now. The
-  one with `Ø` is its mean over the last whole laps, up to three. The last
-  figure tells how much warmer or cooler the last lap ran than the one
-  before: orange from half a degree up, blue from half a degree down and
-  grey in between, when the tyre has settled. Below the tyres you can see
-  which end and which side run warmer, and by how much. Until the first
-  whole lap, and after a pit visit, there is only the reading of now and
-  the heading says **Air now °C**.
+  a sign stays lit for about a second after the last detection.
 
-  The air temperature varies by a few degrees along a lap, so the mean tells
-  you more than a single reading. LFS only sends the air temperature, so
-  Observer does not judge whether a tyre is in its best range. Temperatures
-  appear only in the driver panel, never on the track map.
+  Beside the tyres, a screen shows how their grip goes from lap to lap,
+  like the [overlay layer](#101-the-26-layers) **Grip trend**. The thick
+  yellow line is the mean of the four tyres over each of the last ten
+  whole laps and the thin ones are the tyres. The figures beside them are
+  those of the last lap, and **Trend** is how much the mean changes with
+  each lap. The number of laps is beside the title. The level falls as
+  the tyres give less, and also when the driver asks more of them: read
+  it beside **Pace**.
 
   Warning lights between the tyres mirror OutGauge `ShowLights` for the
   observed car, even in the pits. An amber engine means damage and a red
@@ -2257,6 +2275,12 @@ is over the limit.
   name. Your row stays in the middle, with up to three cars ahead above it
   and up to three behind below it, each with its distance in metres.
   Lapped cars count and cars in the pits are excluded.
+- **Race circle** shows every car round the lap, like the
+  [overlay layer](#107-distinguishing-rivals-from-traffic) of the same
+  name. The finish line is at the top and the cars go round clockwise,
+  each the arrow it is on the map. A car in the pit lane is smaller and
+  inside the road. Use it to judge among which cars a pit stop would put
+  the driver back. The page works nothing out.
 - **Radar** shows 360° around the observed driver, with the nose pointing
   up. It shares the range, the rings, the automatic zoom and the lamps of
   the overlay: the red one on a side lights up when a car enters the red
@@ -2269,8 +2293,21 @@ is over the limit.
   lap and of the last one that the driver spent on it.
 - **Pace** draws the last ten whole laps of the observed driver and, in a
   race, those of the cars ahead and behind in the standings, like the
-  [overlay layer](#101-the-24-layers) of the same name. The number of laps
+  [overlay layer](#101-the-26-layers) of the same name. The number of laps
   is beside the title.
+- **Tyres** draws the air temperature inside each tyre, sector by sector,
+  over the last ten whole laps. The heading says **Air by sector °C**.
+  Each tyre has the colour its wheel has in **Analysis**, and beside its
+  line is the reading of now. Below the picture you can see which end and
+  which side of the car run warmer, and by how much. A `Ø` before them
+  means they compare the means of the last whole laps, up to three.
+  Until the first whole lap, and after a pit visit, they compare the
+  readings of now.
+
+  The air temperature varies by a few degrees along a lap, which is why
+  every sector has a point of its own. LFS only sends the air temperature,
+  so Observer does not judge whether a tyre is in its best range.
+  Temperatures appear only in the driver panel, never on the track map.
 - **Driver tracking** shows the same [cards](#125-driver-tracking) as
   **Session** for the drivers you marked as A, B, C or D. To mark a driver
   without leaving **Driver**, right-click their arrow on the map.
@@ -2381,8 +2418,9 @@ The first block is about the stint under way.
 - **Pace** draws the lap times of the stint, with a green dot on the best
   one and grey dots on the laps that do not count. Beside the title are
   the trend in seconds a lap and **Consistency**, the spread of the times.
-- **Tyres** draws the air temperature inside each tyre at the end of every
-  lap.
+- **Top speed** draws the highest speed of each lap of the stint, with a
+  green dot on the laps that reached the best figure, which is beside the
+  title. A tow, the wind or a damaged car show in it.
 
 The second block compares two laps. The lap you look at, marked `L`, is
 the newest one while **Follow the newest lap** is ticked. Click a lap in
@@ -2774,7 +2812,7 @@ addresses.
 | The **Flags** lamps stay dark | No flag is out or the InSim connection has dropped | Select the layer to see both lamps lit in the preview, then check the [connection light](#92-connection-light). |
 | Observer opens but the data stops updating | The page is available but has no fresh timing data | Check the InSim connection. If a capture is running, check incoming samples too. On another screen, check the displayed address and port as well. |
 | Sector differences are missing | One sector time is missing or the laps do not match | Check the [session reference](#124-comparing-sectors-live). In a race, wait for both cars to pass the same split on the same lap. |
-| The pace average and tyre temperature changes disappeared | A pit visit, driver change or data gap interrupted the sequence | Check the [driver panel](#123-observed-driver-panel). Allow two consecutive finish line readings for the temperature change and three consecutive timed laps for the average. |
+| The pace average and the trend of the grip disappeared | A pit visit, driver change or data gap interrupted the sequence | Check the [driver panel](#123-observed-driver-panel). The average needs three consecutive timed laps, and the trend four whole laps in a row. After a driver change the lines of the tyres start again. |
 | Timing works but there is no video | Video has its own connection | On the LAN, enter Studio’s [video code](#sharing-live-video) in the player. For an [Internet invitation](#sharing-over-the-internet) with video, select **Watch live**. Keep the LFS window open and visible. |
 | The code is rejected | The code expired or belongs to the other connection method | A local video code goes in the player. For Internet access the host enters the guest’s code in Studio. Request a new code if the countdown has ended. |
 | The map follows a different car from the video | The map target and LFS camera are independent | Use **Follow on map** for your own map. Choosing another driver in **Director** affects everyone watching the stream. |

@@ -120,13 +120,23 @@ def _taken(lines: Sequence[Line], left: float, top: float) -> bool:
     return False
 
 
-def _second(down: float, seconds: int, lines: Sequence[Line]) -> Second:
-    """The line of a whole second, with its figure where it can be read."""
+def figure_side(down: float, lines: Sequence[Line]) -> tuple[bool, bool]:
+    """Where the figure of a line across the picture can be read: (far, under).
+
+    Over its line, or under it at the top of the picture where there is no
+    room over it; at the left end, or at the right one when a line of the
+    picture runs through the left one and not through the right one.
+    """
     width, height = _FIGURE
     under = down < height
     top = down if under else down - height
     far = _taken(lines, 0.0, top) and not _taken(lines, 1.0 - width, top)
-    return Second(down, seconds, far, under)
+    return far, under
+
+
+def _second(down: float, seconds: int, lines: Sequence[Line]) -> Second:
+    """The line of a whole second, with its figure where it can be read."""
+    return Second(down, seconds, *figure_side(down, lines))
 
 
 def lap_pace(rows: Sequence[Mapping[str, Any]], mode: object) -> PaceView:
@@ -198,4 +208,15 @@ def lap_pace(rows: Sequence[Mapping[str, Any]], mode: object) -> PaceView:
     )
 
 
-__all__ = ["LEAST_LAPS", "LEAST_MS", "PIT_MARK", "PaceCar", "PaceView", "Second", "lap_pace"]
+__all__ = [
+    "LEAST_LAPS",
+    "LEAST_MS",
+    "PIT_MARK",
+    "Line",
+    "PaceCar",
+    "PaceView",
+    "Point",
+    "Second",
+    "figure_side",
+    "lap_pace",
+]

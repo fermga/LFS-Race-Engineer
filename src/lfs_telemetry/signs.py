@@ -290,6 +290,25 @@ class _RoadDial(NamedTuple):
 ROAD_DIAL = _RoadDial()
 
 
+class _Circle(NamedTuple):
+    """The lap as a circle on the same dial, from its centre (see ``telemetry.race_circle``)."""
+
+    #: The radius of the road, and how wide it is drawn.
+    road: float = 61.0
+    road_width: float = 11.0
+    #: The cars in the pit lane are inside it, at this radius.
+    pit: float = 40.0
+    #: How large the arrow of a car is: on the road, the observed one, and in the pits.
+    car: float = 8.0
+    car_own: float = 10.5
+    car_pit: float = 6.0
+    #: The lap is split in this many parts round the edge of the glass, as a clock.
+    parts: int = 12
+
+
+CIRCLE = _Circle()
+
+
 class _Gauge(NamedTuple):
     """The parts of a dial with a needle, from its centre."""
 

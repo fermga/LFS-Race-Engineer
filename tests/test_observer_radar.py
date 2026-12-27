@@ -28,7 +28,7 @@ def test_every_arrangement_of_the_panel_has_a_place_for_each_part():
     grids = re.findall(r"#car-details \{[^}]*grid-template-areas:\s*((?:\"[^\"]*\"\s*)+);", PAGE)
     assert len(grids) == 4
     parts = {"driver", "deltas", "times", "inputs", "wheels", "fuel"}
-    parts |= {"traffic", "radar", "line", "pace", "tracked"}
+    parts |= {"traffic", "circle", "radar", "line", "pace", "air", "tracked"}
     for areas in grids:
         rows = [row.split() for row in re.findall(r'"([^"]*)"', areas)]
         cells = [(y, x, name) for y, row in enumerate(rows) for x, name in enumerate(row)]

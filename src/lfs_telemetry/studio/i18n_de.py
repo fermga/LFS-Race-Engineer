@@ -1283,8 +1283,6 @@ DE: dict[str, str] = {
     "Finish ≈ {margin} laps": "Ziel (Runden) ≈ {margin}",
     "Performance": "Leistung",
     "3-lap avg.": "Ø 3 Rd.",
-    "Air now °C": "Luft jetzt °C",
-    "Air °C · Ø {n}-lap avg.": "Luft °C · Ø {n} Rd.",
     "Front {change}": "Vorn {change}",
     "Rear {change}": "Hinten {change}",
     "Left {change}": "Links {change}",
@@ -2192,6 +2190,11 @@ DE: dict[str, str] = {
     "Race": "Rennen",
     "Radar": "Radar",
     "Track traffic": "Verkehr",
+    "Race circle": "Rennkreis",
+    "Grip trend": "Grip-Trend",
+    "Air by sector °C": "Luft je Sektor °C",
+    "The grip each tyre kept in hand over your last ten whole laps: the higher, the more. The thick line is the mean of the four tyres and the thin ones are each tyre in its colour. The trend is how much grip you gain or lose with each lap.": "Der Grip, den jeder Reifen in deinen letzten zehn ganzen Runden übrig hatte: je höher, desto mehr. Die dicke Linie ist der Mittelwert der vier Reifen, die dünnen sind die einzelnen Reifen in ihrer Farbe. Der Trend ist das, was du mit jeder Runde an Grip gewinnst oder verlierst.",
+    "The lap as a circle, with every car where it is on the track, in the colours they have on the map. The finish line is at the top and the cars go round clockwise. A car in the pit lane is inside the circle. Use it to judge where you would rejoin after a pit stop.": "Die Runde als Kreis, mit jedem Fahrzeug dort, wo es auf der Strecke ist, in den Farben der Karte. Die Ziellinie ist oben und die Fahrzeuge fahren im Uhrzeigersinn. Ein Fahrzeug in der Boxengasse steht innerhalb des Kreises. So schätzt du ab, wo du nach einem Boxenstopp wieder herauskämst.",
     "Change the map zoom": "Kartenzoom ändern",
     (
         "Arrows point where each car is facing. A P marks cars in the pit lane. "
@@ -2567,7 +2570,6 @@ DE: dict[str, str] = {
     "{laps} left": "noch {laps}",
     "Stint {n}": "Stint {n}",
     "Start": "Start",
-    "Air inside at the end of the lap, °C": "Luft im Reifen am Rundenende, °C",
     "Follow the newest lap": "Der neuesten Runde folgen",
     "Reference lap": "Referenzrunde",
     "Lap to compare": "Vergleichsrunde",

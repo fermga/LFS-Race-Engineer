@@ -1237,8 +1237,6 @@ IT: dict[str, str] = {
     "Finish ≈ {margin} laps": "Arrivo (giri) ≈ {margin}",
     "Performance": "Prestazioni",
     "3-lap avg.": "Med. 3 g.",
-    "Air now °C": "Aria gomme °C",
-    "Air °C · Ø {n}-lap avg.": "Aria °C · Ø med. {n} g.",
     "Front {change}": "Davanti {change}",
     "Rear {change}": "Dietro {change}",
     "Left {change}": "Sinistra {change}",
@@ -2134,6 +2132,11 @@ IT: dict[str, str] = {
     "Race": "Gara",
     "Radar": "Radar",
     "Track traffic": "Traffico in pista",
+    "Race circle": "Cerchio di gara",
+    "Grip trend": "Andamento dell’aderenza",
+    "Air by sector °C": "Aria per settore °C",
+    "The grip each tyre kept in hand over your last ten whole laps: the higher, the more. The thick line is the mean of the four tyres and the thin ones are each tyre in its colour. The trend is how much grip you gain or lose with each lap.": "L’aderenza rimasta a ogni gomma nei tuoi ultimi dieci giri interi: più è in alto, più ne restava. La linea spessa è la media delle quattro gomme e quelle sottili sono le singole gomme, ognuna nel suo colore. L’andamento è quanta aderenza guadagni o perdi a ogni giro.",
+    "The lap as a circle, with every car where it is on the track, in the colours they have on the map. The finish line is at the top and the cars go round clockwise. A car in the pit lane is inside the circle. Use it to judge where you would rejoin after a pit stop.": "Il giro come un cerchio, con ogni auto dove si trova in pista e negli stessi colori della mappa. Il traguardo è in alto e le auto girano in senso orario. Un’auto in corsia box è all’interno del cerchio. Serve a stimare dove rientreresti in pista dopo una sosta ai box.",
     "Change the map zoom": "Modifica lo zoom della mappa",
     (
         "Arrows point where each car is facing. A P marks cars in the pit lane. "
@@ -2511,7 +2514,6 @@ IT: dict[str, str] = {
     "{laps} left": "restano {laps}",
     "Stint {n}": "Stint {n}",
     "Start": "Partenza",
-    "Air inside at the end of the lap, °C": "Aria interna a fine giro, °C",
     "Follow the newest lap": "Segui l’ultimo giro",
     "Reference lap": "Giro di riferimento",
     "Lap to compare": "Giro da confrontare",
