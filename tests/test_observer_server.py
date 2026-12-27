@@ -14,6 +14,7 @@ import select
 import shutil
 import socket
 import subprocess
+import sys
 import time
 from collections.abc import Iterator
 from contextlib import closing
@@ -88,6 +89,16 @@ def test_only_the_bundled_typefaces_are_available(server):
 def test_no_other_file_is_read_as_a_typeface(path):
     """The remote server passes on whatever path it is asked for."""
     assert observer_server.typeface(path) is None
+
+
+def test_a_path_that_is_not_a_typeface_is_not_kept_in_memory():
+    """A guest of the Internet page may ask for any path, as long and as often as it likes."""
+    asked = "/" + "z" * 60_000 + str(time.monotonic_ns())
+    held = sys.getrefcount(asked)
+    assert observer_server.typeface(asked) is None
+    assert sys.getrefcount(asked) == held
+    # The typefaces themselves are still read once.
+    assert observer_server.typeface("/Oxanium.ttf") is observer_server.typeface("/Oxanium.ttf")
 
 
 def test_before_the_first_snapshot_it_serves_an_empty_track(server):

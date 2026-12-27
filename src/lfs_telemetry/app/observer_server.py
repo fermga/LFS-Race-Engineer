@@ -76,11 +76,17 @@ _SIGNAL_LIMIT = 64 * 1024
 _UNAVAILABLE = b'{"director":{"allowed":false},"rows":[]}'
 
 
-@cache
 def typeface(path: str) -> bytes | None:
-    """Fixed package resources. The browser has a system font fallback."""
-    if path not in TYPEFACES:
-        return None
+    """Fixed package resources. The browser has a system font fallback.
+
+    Each of them is read once. Any other path, and a browser may ask for as
+    many as it likes, is answered without keeping it.
+    """
+    return _typeface(path) if path in TYPEFACES else None
+
+
+@cache
+def _typeface(path: str) -> bytes | None:
     try:
         return (data_dir() / "fonts" / path[1:]).read_bytes()
     except OSError:
