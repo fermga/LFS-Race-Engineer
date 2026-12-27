@@ -589,7 +589,7 @@ __WHEELS_STYLE__
   .fuel-margin { font-size: 14px; font-weight: 600; margin-top: 5px; }
   .fuel-margin.low { color: var(--yellow); }
   .offline :is(.penalty,.notice), #board.offline .arrow,
-  #driver.offline :is(.arrow, .race-gaps, .fuel-margin, .comparison, .live-delta) {
+  #driver.offline :is(.arrow, .race-gaps, .fuel-margin, .at-finish, .comparison, .live-delta) {
     visibility: hidden; }
   @container (max-width: 596px) {
     .block { padding: 7px 8px; }

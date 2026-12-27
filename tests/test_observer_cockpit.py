@@ -221,3 +221,28 @@ def test_the_half_dials_are_never_smaller_than_the_dials_beside_them():
     assert dial and half, "the least size of the instruments is no longer where it was"
     assert int(half[1]) >= int(dial[1]) and int(half[2]) > int(half[1])
 
+
+def test_what_is_left_at_the_finish_goes_with_the_signal():
+    """It is an estimate of the moment. The fuel in the tank is a reading, and stays."""
+    hidden = re.search(r"#driver\.offline :is\(([^)]*)\) \{\s*visibility: hidden; \}", PAGE)
+    assert hidden and ".at-finish" in [name.strip() for name in hidden[1].split(",")]
+    # A failed poll draws the header again and nothing else: only this rule clears the row.
+    _run_page_script(
+        r"""
+const assert = require("node:assert/strict");
+T = {lang:"en", me_range:"Laps left", me_burn:"used per lap", me_per_lap:"{change}/lap",
+  me_fuel_margin:"{margin} laps over at the finish"};
+const rows = html => html.match(/<p(?: [^>]*)?>/g);
+const both = rows(rangeScreen(11.4,0.9,4.12));
+assert.equal(both.length,2);
+assert.doesNotMatch(both[0],/class=/);
+assert.match(both[1],/^<p class="at-finish" /);
+// Without it, as when the picture is drawn after the signal is lost, there is one row.
+for (const margin of [null,undefined,NaN]) {
+  const alone = rows(rangeScreen(11.4,margin,4.12));
+  assert.equal(alone.length,1);
+  assert.doesNotMatch(alone[0],/at-finish/);
+}
+assert.doesNotMatch(tankScreen(47.3),/at-finish/);
+"""
+    )

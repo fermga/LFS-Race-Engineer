@@ -113,7 +113,8 @@ function tankScreen(pct) {
     + `<b>${esc(text)}</b><small>${known ? "%" : ""}</small><span class="level"><i style="width:${full}%"></i></span></div>`;
 }
 // A sign, its figure and what the engineer is told beside it.
-const rangeRow = (sign,hint,figure,level,detail = "") => `<p title="${esc(hint)}"${withLevel(level)}>`
+const rangeRow = (sign,hint,figure,level,detail = "",kind = "") =>
+  `<p${kind ? ` class="${kind}"` : ""} title="${esc(hint)}"${withLevel(level)}>`
   + `${signIcon(sign)}<b>${esc(figure)}</b><small>${esc(detail)}</small></p>`;
 function rangeScreen(laps,margin,burn) {
   const known = Number.isFinite(laps), text = known ? laps.toFixed(1) : "—";
@@ -122,9 +123,11 @@ function rangeScreen(laps,margin,burn) {
   if (!known || !Number.isFinite(margin))
     return `<div class="screen range alone">${rangeRow("pump",hint,text,fuelLevel(laps,FUEL.laps_low,FUEL.laps_critical),spent)}</div>`;
   // The amount in the tank is a fact: the colour goes to what is left at the finish.
+  // That one is an estimate of the moment, and goes with the signal (.at-finish).
   const over = burn > 0 ? percentage(decimal(signed(margin*burn,2)),"\u00a0") : "";
   return `<div class="screen range">${rangeRow("pump",hint,text,"",spent)}`
-    + rangeRow("chequered",fuelNote(margin),marginFigure(margin),fuelLevel(margin,FUEL.margin_low,0),over)+"</div>";
+    + rangeRow("chequered",fuelNote(margin),marginFigure(margin),fuelLevel(margin,FUEL.margin_low,0),over,"at-finish")
+    + "</div>";
 }
 function strategy(me,live) {
   return `<div class="strategy block"><h3>${esc(say("me_strategy"))}</h3><div class="fuel-screens">`
