@@ -18,9 +18,11 @@ from lfs_telemetry.telemetry.observer_feed import (
     fastest_lap,
     observer_state,
     track_outline,
+    venue_outline,
 )
 from lfs_telemetry.telemetry.protocol import packets as og
-from lfs_telemetry.telemetry.track.loader import cached_track_geometry
+from lfs_telemetry.telemetry.track import loader
+from lfs_telemetry.telemetry.track.loader import cached_track_geometry, tabled_tracks
 
 
 def car(pos: int, plid: int, name: str, **facts: Any) -> dict[str, Any]:
@@ -1506,6 +1508,69 @@ def test_an_outline_says_where_the_number_of_each_corner_goes():
 @pytest.mark.parametrize("track", [None, "", "ZZ9"])
 def test_no_outline_for_a_track_the_application_has_no_table_of(track):
     assert track_outline(track) is None
+
+
+def test_an_open_configuration_is_shown_on_the_roads_of_its_environment():
+    """It has no path of its own: a map opens on what the configurations beside it take up."""
+    codes = tabled_tracks("BL")
+    assert codes == ["BL1", "BL1R", "BL2", "BL2R", "BL3", "BL3R", "BL4"]
+    boxes = [track_outline(code)["bounds"] for code in codes]
+    venue = venue_outline("BL1X")
+    assert venue == {
+        "track": "BL1X",
+        "venue": "BL",
+        "bounds": [
+            min(box[0] for box in boxes),
+            min(box[1] for box in boxes),
+            max(box[2] for box in boxes),
+            max(box[3] for box in boxes),
+        ],
+    }
+    # The grid LFS gave it in a trial (27 December 2026) is on those roads.
+    x_min, y_min, x_max, y_max = venue["bounds"]
+    assert x_min < -60.23 < x_max and y_min < 111.17 < y_max
+    assert json.loads(json.dumps(venue, allow_nan=False)) == venue
+    # The reversed open configuration is of the same environment.
+    assert venue_outline("bl1y") == {**venue, "track": "bl1y"}
+
+
+@pytest.mark.parametrize("track", [None, "", "BL1", "AU1", "ZZ9", "ZZ1X", "B", "1X"])
+def test_no_venue_for_a_track_with_a_table_or_of_an_environment_without_any(track):
+    assert venue_outline(track) is None
+
+
+def test_the_tables_of_an_environment_are_those_of_every_folder(tmp_path, monkeypatch):
+    bundled = loader.candidate_racing_lines_dirs()
+    names = (
+        "bl9_racing.csv",
+        "BL10R_racing.csv",
+        "AS77_racing.csv",
+        "BLACK_racing.csv",
+        "9_racing.csv",
+    )
+    for name in names:
+        (tmp_path / name).write_text("", encoding="utf-8")
+    (tmp_path / "BL8_racing.csv").mkdir()
+    monkeypatch.setattr(loader, "_candidate_racing_lines_dirs", lambda: [tmp_path, *bundled])
+    assert tabled_tracks("bl") == [
+        "BL1",
+        "BL10R",
+        "BL1R",
+        "BL2",
+        "BL2R",
+        "BL3",
+        "BL3R",
+        "BL4",
+        "BL9",
+    ]
+    assert "AS77" in tabled_tracks("AS") and not tabled_tracks("ZZ") and not tabled_tracks("")
+    # What is no environment has no tables, whatever it would match as a pattern.
+    assert not tabled_tracks("B*") and not tabled_tracks("..") and not tabled_tracks("BLA")
+    # A folder that is not there is passed over: the ones after it are read.
+    monkeypatch.setattr(
+        loader, "_candidate_racing_lines_dirs", lambda: [tmp_path / "none", tmp_path]
+    )
+    assert tabled_tracks("BL") == ["BL10R", "BL9"]
 
 
 # ---------------------------------------------------------------------------

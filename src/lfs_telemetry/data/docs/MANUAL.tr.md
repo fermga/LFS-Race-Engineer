@@ -2308,6 +2308,12 @@ görüntü pistin yalnızca bir kısmını kapsar. Görüntü olmadan da araçla
 edebilirsiniz. Gözlemci yalnızca geçerli ortam için Studio ile birlikte gelen
 görüntüyü sunar. Kendi pist görüntüleriniz bilgisayarınızda kalır.
 
+BL1X gibi açık bir düzenin kendine ait bir pist çizgisi yoktur. Harita bu
+durumda ortamındaki yolları gösterecek şekilde açılır ve havadan görüntüyü
+araçların altında %68 opaklıkla gösterir; pist kenarları, sektörler ve
+viraj numaraları çizilmez. Bu yolların dışına çıkan bir araç haritada
+kalır. **Turlar** haritası aynı görüntüyü turların altında gösterir.
+
 Haritanın pistten neleri çizeceğini harita başlığındaki **Katmanlar** ile
 seçin. Bunlar
 [Analiz haritasının katmanlarıdır](#1312-katmanlar-ve-kalibrasyon):

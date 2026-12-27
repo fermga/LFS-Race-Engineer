@@ -2331,6 +2331,12 @@ aunque falte la imagen. Observador solo comparte la imagen incluida con
 Studio para el entorno actual. Tus propias imágenes de circuitos se quedan
 en tu PC.
 
+Una configuración abierta, como BL1X, no tiene trazado propio. El mapa se
+abre entonces con las carreteras de su entorno y muestra la imagen aérea
+bajo los coches al 68 % de opacidad, sin bordes de pista, sectores ni
+números de curva. Un coche que se sale de esas carreteras sigue en el
+mapa. El mapa de **Vueltas** muestra la misma imagen bajo las vueltas.
+
 Con **Capas**, en la cabecera del mapa, eliges qué dibuja el mapa del
 circuito. Son las
 [capas del mapa de Análisis](#1312-capas-y-calibración):

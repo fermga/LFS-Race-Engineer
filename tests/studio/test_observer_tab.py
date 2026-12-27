@@ -1265,6 +1265,20 @@ def test_restart_without_a_signal_does_not_serve_the_old_track(tab):
     assert fetch(tab, "/track.json")["track"] == "BL1"
 
 
+def test_an_open_configuration_is_served_as_the_picture_of_its_environment(tab):
+    """It has no road to draw: the page gets where its picture lies and what to open on."""
+    tab._serve.setChecked(True)
+    tab._source.feed(real_snapshot(track="BL1X"))
+    venue = fetch(tab, "/track.json")
+    assert venue["track"] == "BL1X" and venue["venue"] == "BL" and "xy" not in venue
+    assert venue["image"]["environment"] == "BL" and len(venue["bounds"]) == 4
+    # Back on a circuit with a table, its road; in a place without a picture, nothing.
+    tab._source.feed(real_snapshot(track="BL1"))
+    assert "xy" in fetch(tab, "/track.json") and "venue" not in fetch(tab, "/track.json")
+    tab._source.feed(real_snapshot(track="ZZ1X"))
+    assert fetch(tab, "/track.json") == {}
+
+
 def test_when_the_data_stop_the_page_keeps_the_picture_and_says_so(tab):
     tab._serve.setChecked(True)
     source = tab._source

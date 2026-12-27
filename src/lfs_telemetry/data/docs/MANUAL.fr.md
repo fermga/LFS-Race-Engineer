@@ -2394,6 +2394,12 @@ L’Observateur fournit uniquement l’image livrée avec Studio pour
 l’environnement en cours. Vos propres images de circuits restent sur votre
 PC.
 
+Une configuration ouverte, comme BL1X, n’a pas de tracé propre. La carte
+s’ouvre alors sur les routes de son environnement et affiche la vue
+aérienne sous les voitures avec une opacité de 68 %, sans bords de piste,
+secteurs ni numéros de virage. Une voiture qui quitte ces routes reste sur
+la carte. La carte de **Tours** affiche la même image sous les tours.
+
 Avec **Calques**, dans l’en-tête de la carte, choisissez ce que la carte
 trace du circuit. Ce sont les
 [calques de la carte de l’analyse](#1312-calques-et-calibrage) :

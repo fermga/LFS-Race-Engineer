@@ -65,6 +65,10 @@ versioning; dates are UTC.
   and **Theoretical line**. The browser remembers them, and they are the same
   for every map of the page. The menu replaces the two buttons for the picture
   and for the line. The numbers of the corners are new on these maps.
+- On an open configuration, such as BL1X, the maps of Observer show the aerial
+  picture of its environment under the cars and under the laps. LFS gives those
+  configurations no road of their own, so the map showed the cars on a blank
+  background. It opens on the roads of the environment.
 - The image of the menu bar of Studio (**Personalization → Custom image**) is
   shown in the header of the Observer pages as well. Anyone who can open the
   page sees it, guests over the Internet included.

@@ -2270,6 +2270,12 @@ seguir os carros mesmo sem imagem. O Observador só partilha a imagem incluída
 no Studio para o local da sessão. As suas próprias imagens de circuitos ficam
 no seu PC.
 
+Uma configuração aberta, como BL1X, não tem traçado próprio. O mapa abre
+então com as estradas do seu local e mostra a imagem aérea por baixo dos
+carros com 68 % de opacidade, sem limites da pista, setores nem números das
+curvas. Um carro que saia dessas estradas continua no mapa. O mapa de
+**Voltas** mostra a mesma imagem por baixo das voltas.
+
 Com **Camadas**, no cabeçalho do mapa, escolhe o que o mapa desenha do
 circuito. São as
 [camadas do mapa da análise](#1312-camadas-e-calibração):
