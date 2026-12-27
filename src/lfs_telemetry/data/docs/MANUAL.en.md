@@ -2464,13 +2464,14 @@ or lost and a single lap keeps its own colour. A choice that the capture
 has no data for is greyed out. The scale is below the map, and the browser
 remembers your choice.
 
-**Corner by corner** is a shorter version of the
-[table in Studio](#51-comparing-a-corner-with-the-reference). The small
-coloured figures are the change from the reference, green when it is for
-the better. **Straights** and **Lap** complete the sum, so the rows add up
-to the difference between the two laps. Click a corner and the map zooms
-in on it, the charts show it with 100 m on either side and the car goes
-to its apex. Click **Lap** to see the whole lap again.
+**Corner by corner** is the [table in
+Studio](#51-comparing-a-corner-with-the-reference), with its columns. The
+figure in brackets is the change from the reference, and for the pedals how
+many metres earlier or later on the track. **Straights** and **Lap**
+complete the sum, so the rows add up to the difference between the two laps.
+Click a corner and the map zooms in on it, the charts show it with 100 m on
+either side and the car goes to its apex. Click **Lap** to see the whole lap
+again.
 
 In **Past the limit [s]**, each thing the tyres did has a small sign in
 the colour of its lamp on the tyres, with its seconds: red for locked

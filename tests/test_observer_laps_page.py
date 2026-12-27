@@ -478,10 +478,30 @@ served = {"laps.json":LIST, "laps/1.json":A, "laps/2.json":B};
   assert.deepEqual($("laps-reference").innerHTML.match(/value="\\d+"( selected)?/g),['value="1" selected']);
   // A row for each corner, which can be pressed, one for the straights and one for the lap.
   const corners = $("laps-corners").innerHTML;
-  assert.deepEqual(corners.match(/<tr data-corner="-?\\d+" tabindex="0">/g).map(row => Number(row.match(/-?\\d+/)[0])),
+  assert.deepEqual(corners.match(/<tr data-corner="-?\\d+" tabindex="0"/g).map(row => Number(row.match(/-?\\d+/)[0])),
     [...LIST.corners.map((_,i) => i),-1]);
   assert.equal((corners.match(/<tr/g) || []).length,1+LIST.corners.length+2);
-  assert.match(corners,/<b>\\+0\\.656<\\/b>/);
+  // The nine columns of the table of the Summary of Studio.
+  assert.deepEqual(corners.match(/<th[^>]*>[^<]*<\\/th>/g).map(th => th.replace(/<[^>]*>/g,"")),
+    ["laps_corner","laps_in_kmh","laps_low_kmh","laps_out_kmh","laps_brakes","laps_floored","laps_limit","laps_time_s","laps_lost"]);
+  // Each corner: its number with the way it turns, each figure with its difference to the
+  // reference in brackets, the pedals as metres earlier or later, its time and what it lost.
+  const [first] = lapsCorners(LIST,A,B).rows, shown = corners.match(/<tr data-corner="0".*?<\\/tr>/)[0];
+  const texts = shown.match(/<td[^>]*>.*?<\\/td>/g).map(cell => cell.replace(/<span class="laps-bar.*?<\\/span>|<[^>]*>/g,""));
+  assert.equal(texts[0],first.n+"  "+(LIST.corners[0].kind === "left" ? "↰" : "↱"));
+  for (const [column,key] of [[1,"entry_kmh"],[2,"min_kmh"],[3,"exit_kmh"]])
+    assert.equal(texts[column],first.b[key].toFixed(0)+" ("+signed(first.b[key]-first.a[key],0,"±")+")",key);
+  assert.match(texts[4],/^\\d+ \\((laps_same_metre|laps_earlier|laps_later)\\)$/);
+  assert.match(texts[5],/^-?\\d+ \\((laps_same_metre|laps_earlier|laps_later)\\)$/);
+  assert.equal(texts[7],(first.b.time_ms/1000).toFixed(2));
+  assert.equal(texts[8],signed(first.lost,2,"±"));
+  // At the foot, the straights together and the lap: their times and what they lost, to the hundredth.
+  const inCorners = B.corners.reduce((sum,corner) => sum+(corner ? corner.time_ms : 0),0);
+  assert.ok(corners.includes(`<td>laps_straights</td><td colspan="6"></td><td class="laps-clock">${((B.time_ms-inCorners)/1000).toFixed(2)}</td>`));
+  assert.ok(corners.endsWith('<tr data-corner="-1" tabindex="0" class="laps-whole"><td>Lap</td><td colspan="6"></td>'
+    + '<td class="laps-clock">78.75</td><td class="laps-delta bad">+0.66</td></tr></tbody></table>'));
+  // One scale for the bars of the corners and the straights, and none for the lap, which is their sum.
+  assert.equal((corners.match(/<span class="laps-bar laps-bars">/g) || []).length,LIST.corners.length+1);
   // The charts of both laps: the delta, and the lap it is compared with in dashes.
   const charts = $("laps-rows").innerHTML;
   for (const id of ["delta","speed","pedals","steer","gear"])
@@ -579,8 +599,11 @@ def test_without_laps_the_tab_says_so_and_one_lap_is_shown_alone(sample):
   assert.equal((charts.match(/<path class="compared/g) || []).length,5);
   const corners = $("laps-corners").innerHTML;
   assert.equal((corners.match(/<tr data-corner="\\d+"/g) || []).length,LIST.corners.length);
-  assert.equal((corners.match(/<th[ >]/g) || []).length,6);  // nothing is lost against nothing
-  assert.ok(!corners.includes('data-corner="-1"') && !corners.includes("laps-bar"));
+  // The same nine columns as in Studio, with a dash where a lap alone has lost nothing to
+  // another: in every corner, in the straights and in the lap. And no figure has brackets.
+  assert.equal((corners.match(/<th[ >]/g) || []).length,9);
+  assert.equal((corners.match(/<td class="laps-delta off">—<\\/td>/g) || []).length,LIST.corners.length+2);
+  assert.ok(corners.includes('data-corner="-1"') && !corners.includes("laps-bar") && !corners.includes("("));
   // The laps in their colours; where the time went waits for another lap.
   assert.match($("laps-paint").innerHTML,/<option value="lap" selected>Lap<\\/option><option value="delta" disabled>Time gained \\/ lost<\\/option>/);
   assert.equal($("laps-map-key").innerHTML.includes("laps-legend"),false);
@@ -757,7 +780,7 @@ T = {lang:"en", laps_past_lock:"lock {seconds}", laps_past_spin:"spin {seconds}"
   laps_past_front:"front slide {seconds}", laps_past_rear:"rear slide {seconds}",
   me_front:"Front {change}", me_rear:"Rear {change}"};
 const cells = lap => lapsCornerTable(LIST,null,lap).match(/<tr data-corner="\\d+"[^>]*>.*?<\\/tr>/g)
-  .map(row => row.match(/<td[^>]*>.*?<\\/td>/g)[5]);
+  .map(row => row.match(/<td[^>]*>.*?<\\/td>/g)[6]);
 const sign = (kind,lines,title) => `<span class="laps-past ${kind}" title="${title}">${signIcon(kind)}<span>${lines.join("<br>")}</span></span>`;
 const cell = (lanes,...drawn) => `<td class="laps-pasts-cell"><span class="laps-pasts" style="grid-template-columns:${lanes}">${drawn.join("")}</span></td>`;
 const none = "<i></i>", nothing = '<td class="laps-pasts-cell">—</td>';
@@ -824,7 +847,7 @@ def test_the_signs_of_the_corners_take_the_colours_of_the_lamps_of_the_tyres():
         "#laps-corners-box { min-width: 0; overflow-x: auto; container: laps-corners / inline-size; }"
         in LAPS_STYLE
     )
-    narrow = LAPS_STYLE.split("@container laps-corners (max-width: 660px) {", 1)[1].split("}", 1)[0]
+    narrow = LAPS_STYLE.split("@container laps-corners (max-width: 980px) {", 1)[1].split("}", 1)[0]
     assert narrow.strip() == "#laps-corners .laps-bars { display: none;"
 
 
@@ -1445,7 +1468,8 @@ const RIVALS = [{{id:"r7", driver:"Ana", lap:5, time_ms:R.time_ms}},
                 {{id:"r12", driver:"Bea & <b>", lap:3, time_ms:R.time_ms+900}}];
 served = {{"laps.json":{{...LIST, rivals:RIVALS}}, "laps/1.json":A, "laps/2.json":B, "laps/r7.json":R}};
 const cells = () => $("laps-corners").innerHTML.match(/<tr data-corner="\\d+"[^>]*>.*?<\\/tr>/g)
-  .map(row => row.match(/<td[^>]*>.*?<\\/td>/g).map(cell => cell.replace(/<td[^>]*>|<\\/td>/g,"")));
+  .map(row => row.match(/<td[^>]*>.*?<\\/td>/g)
+    .map(cell => cell.replace(/<td[^>]*>|<\\/td>|<span class="laps-bar.*?<\\/span>/g,"")));
 """
     )
 
@@ -1504,35 +1528,34 @@ def test_a_lap_is_compared_with_the_best_lap_of_another_car_as_with_one_of_the_d
   assert.match($("laps-key").innerHTML,/L2 · 1:18\\.752<\\/span>.*Ana · 1:18\\.096 \\(ref\\)<\\/span>/);
   // The two lap times are those of LFS: to the thousandth.
   assert.equal($("laps-total").textContent,"+0.656 s");
-  assert.match($("laps-corners").innerHTML,/<b>\\+0\\.656<\\/b>/);
+  assert.ok($("laps-corners").innerHTML.endsWith('<td class="laps-delta bad">+0.66</td></tr></tbody></table>'));
   // The car drove the quicker lap of the driver: the time lost along the lap is the same.
   assert.equal(lapsShown.delta.length,own.delta.length);
   lapsShown.delta.forEach((value,i) => assert.ok(Math.abs(value-own.delta[i]) < 1e-9,String(i)));
   assert.equal(lapsShown.paint.kind,"delta");
   lapsShown.paint.values.forEach((value,i) => assert.ok(Math.abs(value-own.paint[i]) < 1e-9,String(i)));
-  // Corner by corner, to the hundredth; and where each began to slow down, in place of
-  // where the brake went on.
+  // Corner by corner, to the hundredth as in Studio; and where each began to slow down, in
+  // place of where the brake went on.
   const corners = $("laps-corners").innerHTML, table = cells();
   assert.ok(corners.includes("<th>Slows [m before]</th>") && !corners.includes("Brakes"));
   assert.equal((corners.match(/<th[ >]/g) || []).length,own.cells[0].length);
   const {rows, straights} = lapsCorners(LIST,R,B);
   rows.forEach((row,i) => {
-    assert.equal(table[i][6],signed(row.lost,2));
-    assert.ok(Math.abs(row.lost-Number(own.cells[i][6].replace("−","-"))) < 0.002);
+    assert.equal(table[i][8],signed(row.lost,2,"±"));
+    assert.ok(Math.abs(row.lost-Number(own.cells[i][8].replace("−","-").replace("±",""))) < 0.011);
   });
-  assert.ok(corners.includes(">"+signed(straights,2)+"</td>"));
-  assert.ok(!table.some(row => /\\.\\d\\d\\d/.test(row[6])));
-  assert.ok(own.cells.every(row => /\\.\\d\\d\\d$/.test(row[6])));
+  assert.ok(corners.includes("</span>"+signed(straights,2,"±")+"</td>"));
+  assert.ok(table.every(row => /\\.\\d\\d$/.test(row[8])) && own.cells.every(row => /\\.\\d\\d$/.test(row[8])));
   const slows = Math.round(B.corners[APART].slows_m), brakes = Math.round(B.corners[APART].brake_m);
-  assert.ok(table[APART][3].startsWith(String(slows)) && own.cells[APART][3].startsWith(String(brakes)));
+  assert.ok(table[APART][4].startsWith(slows+" (") && own.cells[APART][4].startsWith(brakes+" ("));
   assert.notEqual(slows,brakes);
-  // The car slowed down where the lap it drove did: beside it, his lap shows the difference.
-  const change = B.corners[APART].slows_m-R.corners[APART].slows_m;
-  assert.equal(table[APART][3].includes("<small"),Number(change.toFixed(0)) !== 0);
-  // What only his lap has is told of it alone.
-  assert.deepEqual(table.map(row => row[4].replace(/<small.*/,"")),own.cells.map(row => row[4].replace(/<small.*/,"")));
-  assert.ok(!table.some(row => row[4].includes("<small")));
-  assert.deepEqual(table.map(row => row[5]),own.cells.map(row => row[5]));
+  // The car slowed down where the lap it drove did: beside it, his lap says how many metres apart.
+  const apart = Math.round(R.corners[APART].slows_m-B.corners[APART].slows_m);
+  assert.equal(table[APART][4],slows+" ("+(apart ? (apart < 0 ? "laps_earlier" : "laps_later") : "laps_same_metre")+")");
+  // What only his lap has is told of it alone, without brackets.
+  assert.deepEqual(table.map(row => row[5]),own.cells.map(row => row[5].replace(/ \\(.*/,"")));
+  assert.ok(!table.some(row => row[5].includes("(")) && own.cells.some(row => row[5].includes("(")));
+  assert.deepEqual(table.map(row => row[6]),own.cells.map(row => row[6]));
   // The charts: the time lost and the speed of both; the pedals, the steering and the gear, his.
   const charts = $("laps-rows").innerHTML;
   assert.equal((charts.match(/<path class="delta"/g) || []).length,1);
@@ -1739,5 +1762,58 @@ def test_another_car_is_chosen_in_the_menu_of_what_a_lap_is_compared_with():
     assert.equal(lapsPick.reference,null,name);
   }
 })().catch(error => { console.error(error); process.exitCode = 1; });
+"""
+    )
+
+
+def test_the_corner_table_of_the_page_borrows_the_headings_and_the_level_of_the_one_of_studio():
+    pytest.importorskip("PySide6")
+    from lfs_telemetry.app.observer_laps import LAPS_LEVEL_S
+    from lfs_telemetry.studio.i18n import tr
+    from lfs_telemetry.studio.widgets import corner_table
+    from lfs_telemetry.studio.widgets.observer_tab import page_strings
+
+    texts = page_strings()
+    keys = (
+        "laps_corner",
+        "laps_in_kmh",
+        "laps_low_kmh",
+        "laps_out_kmh",
+        "laps_brakes",
+        "laps_floored",
+        "laps_limit",
+        "laps_time_s",
+        "laps_lost",
+    )
+    assert [texts[key] for key in keys] == [tr(text) for text in corner_table._HEADERS]
+    assert texts["laps_same_metre"] == tr("same metre")
+    assert texts["laps_earlier"] == tr("{n} m earlier") and texts["laps_later"] == tr("{n} m later")
+    assert LAPS_LEVEL_S == corner_table.LEVEL_S
+
+
+def test_the_pedals_say_how_many_metres_earlier_or_later_and_a_level_time_is_no_loss(sample):
+    """As the table of Studio: earlier and later are places on the track, for both pedals."""
+    _run_page_script(
+        _ASSERT
+        + _documents(sample)
+        + """
+T = {lang:"en", laps_same_metre:"same metre", laps_earlier:"{n} m earlier", laps_later:"{n} m later"};
+const with_ = (lap,changes) => ({...lap, corners:lap.corners.map((corner,i) => changes[i] ? {...corner, ...changes[i]} : corner)});
+// The reference brakes 100 m before the apex of each of the first three corners and is flat out 20 m after it.
+const ref = with_(A,[{brake_m:100, floored_m:20, time_ms:4000},{brake_m:100, floored_m:20, time_ms:4000},{brake_m:100, floored_m:20, time_ms:4000}]);
+const lap = with_(B,[{brake_m:110.4, floored_m:25.2, time_ms:4030},   // brakes sooner, flat out later, level
+                     {brake_m:92, floored_m:-3, time_ms:4200},        // brakes later, flat out before the apex
+                     {brake_m:100.3, floored_m:19.8, time_ms:3800}]); // the same metre for both, and quicker
+const rows = lapsCornerTable(LIST,ref,lap).match(/<tr data-corner="\\d+"[^>]*>.*?<\\/tr>/g)
+  .map(row => row.match(/<td[^>]*>.*?<\\/td>/g));
+const text = cell => cell.replace(/<span class="laps-bar.*?<\\/span>|<[^>]*>/g,"");
+assert.deepEqual(rows.slice(0,3).map(row => [text(row[4]),text(row[5])]),
+  [["110 (10 m earlier)","25 (5 m later)"],["92 (8 m later)","-3 (23 m earlier)"],["100 (same metre)","20 (same metre)"]]);
+// Under five hundredths it is neither a gain nor a loss: no colour in the figure or in its bar.
+const lost = rows.slice(0,3).map(row => [row[8].match(/class="laps-delta ?(\\w*)"/)[1],row[8].match(/background:([^"]*)"/)[1],text(row[8])]);
+assert.deepEqual(lost,[["","var(--dim)","+0.03"],["bad","var(--bad)","+0.20"],["good","var(--good)","−0.20"]]);
+// Without a reference each pedal is its distance alone.
+const alone = lapsCornerTable(LIST,null,lap).match(/<tr data-corner="0"[^>]*>.*?<\\/tr>/)[0].match(/<td[^>]*>.*?<\\/td>/g);
+assert.deepEqual([text(alone[4]),text(alone[5])],["110","25"]);
 """
     )

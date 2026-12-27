@@ -682,6 +682,8 @@ class SessionLaps:
             "corners": [
                 {
                     "n": corner.number,
+                    # Which way it turns: the arrow beside its number in the table.
+                    "kind": getattr(corner, "kind", ""),
                     "start_m": round(corner.start_m, 1),
                     "apex_m": round(corner.apex_m, 1),
                     "end_m": round(corner.end_m, 1),

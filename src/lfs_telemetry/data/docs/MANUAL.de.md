@@ -2650,14 +2650,15 @@ Zeitgewinn und -verlust eingefärbt, und eine einzelne Runde behält ihre
 Farbe. Eine Auswahl, für die der Aufnahme die Daten fehlen, erscheint grau.
 Die Skala steht unter der Karte, und der Browser merkt sich deine Auswahl.
 
-**Kurve für Kurve** ist eine kürzere Fassung der
-[Tabelle in Studio](#51-eine-kurve-mit-der-referenz-vergleichen). Die
-kleinen farbigen Zahlen geben die Änderung gegenüber der Referenz an, grün
-bei einer Verbesserung. **Geraden** und **Runde** vervollständigen die
-Summe: Die Zeilen ergeben zusammen die Differenz der beiden Runden. Klicke
-auf eine Kurve, und die Karte zoomt auf sie, die Diagramme zeigen sie mit
-100 m auf jeder Seite und das Auto steht an ihrem Scheitelpunkt. Klicke
-auf **Runde**, um wieder die ganze Runde zu sehen.
+**Kurve für Kurve** ist die [Tabelle in
+Studio](#51-eine-kurve-mit-der-referenz-vergleichen), mit denselben Spalten.
+Die Zahl in Klammern gibt die Änderung gegenüber der Referenz an, bei den
+Pedalen, wie viele Meter früher oder später auf der Strecke. **Geraden** und
+**Runde** vervollständigen die Summe: Die Zeilen ergeben zusammen die
+Differenz der beiden Runden. Klicke auf eine Kurve, und die Karte zoomt auf
+sie, die Diagramme zeigen sie mit 100 m auf jeder Seite und das Auto steht
+an ihrem Scheitelpunkt. Klicke auf **Runde**, um wieder die ganze Runde zu
+sehen.
 
 In **Über dem Limit [s]** hat alles, was die Reifen getan haben, ein
 kleines Zeichen in der Farbe seiner Lampe an den Reifen, mit seinen
