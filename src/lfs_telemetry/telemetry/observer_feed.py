@@ -990,6 +990,45 @@ def track_outline(track: str | None, *, line: bool = False) -> dict[str, Any] | 
     return result
 
 
+def venue_outline(track: str | None) -> dict[str, Any] | None:
+    """What a map can show of a track without a table: where it is driven.
+
+    An open configuration (``BL1X``) has no path of its own, so there is no
+    road to draw, no sector and no lap. It is driven on the roads of its
+    environment, and of that there is a picture. ``venue`` is the
+    environment and ``bounds`` what the configurations of it with a table
+    take up between them, each as in :func:`track_outline`: a map opens on
+    that. There is no ``xy``.
+
+    ``None`` for a track that has a table, and for one of an environment
+    without any.
+    """
+    if not track:
+        return None
+    from .track.loader import cached_track_geometry, tabled_tracks
+    from .track.overlay import track_to_environment
+
+    code = str(track)
+    environment = track_to_environment(code)
+    if not environment or cached_track_geometry(code) is not None:
+        return None
+    boxes = [
+        outline["bounds"] for name in tabled_tracks(environment) if (outline := track_outline(name))
+    ]
+    if not boxes:
+        return None
+    return {
+        "track": code,
+        "venue": environment,
+        "bounds": [
+            min(box[0] for box in boxes),
+            min(box[1] for box in boxes),
+            max(box[2] for box in boxes),
+            max(box[3] for box in boxes),
+        ],
+    }
+
+
 def _corner_numbers(track: str, geometry: Any) -> list[list[float]]:
     """Where the number of each bend of ``track`` goes on a map (see :func:`track_outline`)."""
     from .corners import track_corners
@@ -1017,4 +1056,5 @@ __all__ = [
     "observer_state",
     "steady_tenth",
     "track_outline",
+    "venue_outline",
 ]

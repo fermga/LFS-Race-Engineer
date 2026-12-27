@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import logging
 import math
+import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -120,6 +121,29 @@ def find_racing_line_csv(track: str) -> Path | None:
         if candidate.exists():
             return candidate
     return None
+
+
+def tabled_tracks(environment: str) -> list[str]:
+    """The configurations of *environment* (``BL``) there is a table of, sorted.
+
+    From every candidate folder: an environment is its two letters, and a
+    configuration of it those letters and a number, with a letter after it
+    or without (``BL1``, ``BL1R``).
+    """
+    prefix = environment.upper()
+    if len(prefix) != 2 or not prefix.isalpha():
+        return []
+    name = re.compile(rf"{prefix}\d+[A-Z]?_racing\.csv", re.IGNORECASE)
+    found: set[str] = set()
+    for base in candidate_racing_lines_dirs():
+        try:
+            entries = [path for path in base.iterdir() if name.fullmatch(path.name)]
+        except OSError:
+            continue
+        found.update(
+            path.name.upper().removesuffix("_RACING.CSV") for path in entries if path.is_file()
+        )
+    return sorted(found)
 
 
 def read_racing_table(
@@ -566,4 +590,5 @@ __all__ = [
     "load_track_geometry",
     "node_distance_m",
     "read_racing_table",
+    "tabled_tracks",
 ]

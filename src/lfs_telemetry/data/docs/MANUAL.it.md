@@ -2276,6 +2276,12 @@ inclusa. KY8 e KY8R hanno una copertura parziale. Puoi seguire le auto anche
 senza immagine. L’Osservatore fornisce solo l’immagine inclusa in Studio per
 l’ambiente attuale. Le tue immagini dei circuiti restano sul tuo PC.
 
+Una configurazione aperta, come BL1X, non ha un tracciato proprio. La mappa
+si apre allora sulle strade del suo ambiente e mostra l’immagine aerea sotto
+le auto con opacità del 68 %, senza bordi della pista, settori né numeri
+delle curve. Un’auto che esce da quelle strade resta sulla mappa. La mappa
+di **Giri** mostra la stessa immagine sotto i giri.
+
 Con **Livelli**, nell’intestazione della mappa, scegli che cosa la mappa
 disegna del circuito. Sono i
 [livelli della mappa dell’analisi](#1312-livelli-e-calibrazione):

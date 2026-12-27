@@ -2160,6 +2160,12 @@ follow the cars without a picture. Observer serves only the picture
 included with Studio for the current environment. Your own circuit
 pictures stay on your PC.
 
+An open configuration, such as BL1X, has no road of its own. The map
+then opens on the roads of its environment and shows the aerial picture
+under the cars at 68% opacity, without track edges, sector lines or corner
+numbers. A car that leaves those roads stays on the map. The map of
+**Laps** shows the same picture under the laps.
+
 Use **Layers** in the map header to choose what the map draws of the
 circuit. They are the
 [layers of the Analysis map](#1312-layers-and-calibration):

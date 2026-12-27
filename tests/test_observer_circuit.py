@@ -6,7 +6,7 @@ from pathlib import Path
 from lfs_telemetry import user_dirs
 from lfs_telemetry.app import observer_server
 from lfs_telemetry.app_paths import tracks_dir
-from lfs_telemetry.telemetry.observer_feed import track_outline
+from lfs_telemetry.telemetry.observer_feed import track_outline, venue_outline
 from lfs_telemetry.telemetry.track.overlay import OverlayCalibration, save_user_overlay_calibration
 from tests import test_observer_remote as remote
 from tests import test_observer_server as local
@@ -91,6 +91,35 @@ def test_only_the_current_mapped_environment_can_be_requested(server, monkeypatc
     assert local.ask(server, "/circuit.webp")[0] == 404
 
 
+def test_an_open_configuration_gets_the_picture_of_its_environment_and_no_road(server):
+    venue = venue_outline("BL1X")
+    server.set_track(venue)
+    received = json.loads(local.ask(server, "/track.json")[2])
+    assert received.pop("image") == {
+        "environment": "BL",
+        "scale": 1.0,
+        "dx_m": 0.0,
+        "dy_m": 0.0,
+        "flip_y": True,
+    }
+    assert "image" not in venue and received == venue and "xy" not in received
+    _assert_image(local.ask(server, "/circuit.webp"), "BL")
+    # The picture is the one of the track, whatever the document calls its venue,
+    # and there is none of a place without one or with a name that is no track.
+    server.set_track({"track": "RO1X", "venue": "BL", "bounds": [0, 0, 1, 1]})
+    assert json.loads(local.ask(server, "/track.json")[2])["image"]["environment"] == "RO"
+    _assert_image(local.ask(server, "/circuit.webp"), "RO")
+    for outline in (
+        {"track": "LA1X", "venue": "LA", "bounds": [0, 0, 1, 1]},
+        {"track": "BL/../RO", "venue": "BL", "bounds": [0, 0, 1, 1]},
+        {"track": "BL1X", "venue": "", "bounds": [0, 0, 1, 1]},
+        {"track": "BL1X", "bounds": [0, 0, 1, 1]},
+    ):
+        server.set_track(outline)
+        assert "image" not in json.loads(local.ask(server, "/track.json")[2])
+        assert local.ask(server, "/circuit.webp")[0] == 404
+
+
 def test_circuit_changed_or_cleared_during_read_never_serves_the_old_background(
     server, monkeypatch
 ):
@@ -136,6 +165,18 @@ def test_remote_picture_requires_current_device_and_never_uses_a_client_path(inv
     room.source.set_track(None)
     assert room.call("circuit.webp", cookie=second)[0] == 404
     assert room.call("state.json", cookie=second)[0] == 200
+
+
+def test_a_guest_over_the_internet_gets_the_picture_of_an_open_configuration_too(invite):
+    room = invite()
+    room.source.set_track(venue_outline("BL1X"))
+    assert room.call("circuit.webp")[0] == 403
+    cookie = room.approve()
+    served = json.loads(room.call("track.json", cookie=cookie)[2])
+    assert served["venue"] == "BL" and served["image"]["environment"] == "BL" and "xy" not in served
+    _assert_image(room.call("circuit.webp", cookie=cookie), "BL")
+    room.source.set_track(None)
+    assert room.call("circuit.webp", cookie=cookie)[0] == 404
 
 
 def test_waiting_engineer_loses_both_metadata_and_background_until_the_driver_returns(invite):

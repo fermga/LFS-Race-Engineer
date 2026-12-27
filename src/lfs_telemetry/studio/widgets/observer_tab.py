@@ -52,6 +52,7 @@ from ...telemetry.observer_feed import (
     driver_identity,
     observer_state,
     track_outline,
+    venue_outline,
 )
 from ...telemetry.observer_timing import TimingWatch
 from ...telemetry.radar import RadarModel
@@ -2156,7 +2157,10 @@ class ObserverTab(QWidget):
             track = snap.get("track")
             if track != self._track:
                 self._track = str(track) if track else None
-                self._server.set_track(track_outline(self._track, line=True))
+                # An open configuration has no road of its own: the picture it is driven on.
+                self._server.set_track(
+                    track_outline(self._track, line=True) or venue_outline(self._track)
+                )
         except Exception:
             LOG.exception("could not update spectator timing")
             return

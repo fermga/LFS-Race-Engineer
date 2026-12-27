@@ -911,6 +911,9 @@ let lapsView = null, lapsMapFrame = null, lapsBase = null, lapsFollowing = false
 let lapsFocus = null;         // a rectangle of the world that the map has been asked to show
 // The circuit of these laps, while it is the one of the session on screen.
 const lapsCircuit = () => track && lapsList?.track && track.track === lapsList.track ? track : null;
+// A track without a road of its own, while it is the one of these laps: where the picture
+// of its environment lies. The map stays as large as the lap, which is what is looked at.
+const lapsVenue = () => venue && lapsList?.track && venue.track === lapsList.track ? venue : null;
 // Where the numbers of the corners go: the circuit says it, and a track that the
 // application has no table of takes them from beside the line of the first lap.
 const lapsCornerNumbers = circuit => circuit?.corners
@@ -918,7 +921,7 @@ const lapsCornerNumbers = circuit => circuit?.corners
 // What this map can draw of the circuit: the layers of every map of the page.
 const lapsLayers = () => {
   const circuit = lapsCircuit();
-  return {picture:!!circuit?.image, edges:!!circuit, sectors:!!circuit, line:!!circuit?.line,
+  return {picture:!!(circuit ?? lapsVenue())?.image, edges:!!circuit, sectors:!!circuit, line:!!circuit?.line,
     corners:lapsCornerNumbers(circuit).length > 0};
 };
 // Draw the map with the next frame of the screen, however many times it is asked for. A new
@@ -989,7 +992,9 @@ function lapsPaintMap(g, box, {k,X,Y}, circuit, shown, splits) {
     paintMapBase(g,profile,X,Y,k,box,false,{line:mapLayers.line});
     if (mapLayers.sectors && (profile || splits.length))
       drawSplits(g,splits,X,Y,Math.max(8,circuit.width*k),box,profile,k);
-  }
+  // Without a road, the picture of where it was driven lies under the laps, as clear as
+  // on the map of the session.
+  } else if (lapsVenue()) paintCircuitImage(g,lapsVenue(),X,Y,k,box,true);
   const paint = shown?.paint, paths = [lapsPath(shown?.reference),lapsPath(shown?.lap)];
   g.save();
   g.translate(X(0),Y(0));
@@ -1022,7 +1027,7 @@ function lapsPaintMap(g, box, {k,X,Y}, circuit, shown, splits) {
 function lapsMapBase(canvas, box, ratio, view, circuit, shown, splits) {
   const {width,height} = canvas;
   if (width*height > 4*1024*1024 || Math.max(width,height) > 4096) return null;
-  const key = [circuit,lapsList?.corners,circuitImage,layersKey(),view.k,view.cx,view.cy,box.width,box.height,
+  const key = [circuit,lapsVenue(),lapsList?.corners,circuitImage,layersKey(),view.k,view.cx,view.cy,box.width,box.height,
     ratio,shown,JSON.stringify(splits)];
   if (lapsBase && lapsBase.key.every((value,i) => value === key[i])) return lapsBase.surface;
   const surface = lapsBase?.surface ?? document.createElement?.("canvas");

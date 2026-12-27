@@ -704,6 +704,12 @@ The Observer tab connects the following components that run without Qt.
   drawing it. The fixed path follows the same access rules as the
   outline. Only the current environment's bundled image is served.
   The server withholds it while a remote engineer waits for the driver.
+- A track without a table of an environment that has some, such as the
+  open configuration `BL1X`, gets a `track.json` without a road
+  (`telemetry.observer_feed.venue_outline`): `venue`, the bounds of the
+  roads of the environment and the same image placement. The page keeps
+  it apart from a circuit (`venue`) and draws the picture alone under
+  the cars and under the laps.
 - `lfs_telemetry.app.observer_page` is a self-contained HTML page. It
   requests `strings.json` on startup, `track.json` on a track change
   and `state.json` every 100 ms (10 Hz). When `event_revision` changes,

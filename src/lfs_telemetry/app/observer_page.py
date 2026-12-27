@@ -1142,6 +1142,9 @@ const MAP_STYLE = __MAP_STYLE__;
 const PODIUM = [null,"gold","silver","bronze"];
 const CAR = __CAR__;
 let T = {}, track = null, trackName = null, last = null, lastSeen = 0, asking = false;
+// A track without a road of its own, such as an open configuration: where the picture of
+// its environment lies and what a map opens on. Never together with ``track``.
+let venue = null;
 let loadingTrack = null, retryTrackAt = 0;
 const LOST_MS = 4000;  // this long without an answer, and the page says there is no signal
 const POLL_MS = 100;
@@ -2523,7 +2526,7 @@ function syncMapLine(state) {
   mapLine = !!(state.me && track?.line) && mapLayers.line;
 }
 // What the map of the session can draw of this circuit. A spectator is not offered the line.
-const circuitLayers = () => ({picture:!!track?.image, edges:!!track, sectors:!!track,
+const circuitLayers = () => ({picture:!!(track ?? venue)?.image, edges:!!track, sectors:!!track,
   corners:!!track?.corners?.length, line:last?.me && track?.line ? true : null});
 
 // Keep one decoded Studio picture, reusing it for other layouts in this
@@ -2537,7 +2540,7 @@ function setupCircuitImage() {
     pending = null;
     circuitImage = null;
     layersPicture(false);
-    const meta = track?.image;
+    const meta = (track ?? venue)?.image;
     if (!trackName || (meta && meta.environment !== loaded?.environment)) loaded = null;
     if (!meta) return;
     if (mapLayers.picture && !loaded) {
@@ -2553,7 +2556,7 @@ function setupCircuitImage() {
         const image = new Image(), url = URL.createObjectURL(await reply.blob());
         try { image.src = url; await image.decode(); }
         finally { URL.revokeObjectURL(url); }
-        if (request !== pending || track?.image !== meta || remoteEnded) return;
+        if (request !== pending || (track ?? venue)?.image !== meta || remoteEnded) return;
         loaded = {environment:meta.environment,image};
         layersPicture(true,false);
         redraw = true;
@@ -2792,7 +2795,8 @@ function drawMap(state) {
   mapViewPending = false;
   const cars = state.rows.filter(hasPosition);
   const centre = followed && cars.find(c => driverKey(c) === followed.id);
-  let b = track && track.bounds;
+  const place = track ?? venue;
+  let b = place && place.bounds;
   $("map-body").classList.toggle("portrait", !!b && b[2] - b[0] < .8 * (b[3] - b[1]));
   const hasMap = !!b || cars.length > 0;
   updateHidden($("map-empty"),hasMap);
@@ -2833,7 +2837,8 @@ function drawMap(state) {
   // when somebody else enters the pits or drives out of the picture.
   if (!centre && v.zoom > 1) b = v.bounds;
   else {
-    for (const c of cars) if (c.pit) {
+    // A venue has no road to keep to: wherever a car goes is on the map.
+    for (const c of cars) if (c.pit || !track) {
       b = [Math.min(b[0], c.x), Math.min(b[1], c.y), Math.max(b[2], c.x), Math.max(b[3], c.y)];
     }
     v.bounds = b;
@@ -2852,7 +2857,8 @@ function drawMap(state) {
       g.lineJoin = "round"; g.lineCap = "round";
       direction = mapBase.direction;
     } else direction = paintMapBase(g,profile,X,Y,k,box,!!centre);
-  }
+  // Without a road drawn over it the picture is the map: as clear as round a followed car.
+  } else if (venue && k > 0) paintCircuitImage(g,venue,X,Y,k,box,true);
   // Match by driver ID even between samples, when the map draws temporary rows.
   const priority = ({c, selected, side, podium}) => c === centre ? 8 : selected ? 7 :
     c.me ? 6 : side ? 5 : podium ? 5 - podium : c.pit ? 1 : 0;
@@ -3387,7 +3393,7 @@ function resetTrack(name=null) {
   loadingTrack?.abort();
   loadingTrack = null;
   trackName = name;
-  track = mapBase = mapHits = mapHover = mapView = null;
+  track = venue = mapBase = mapHits = mapHover = mapView = null;
   syncMapZoom();
   retryTrackAt = 0;
   void syncCircuitImage?.();
@@ -3402,12 +3408,18 @@ async function updateTrack(name) {
   if (loadingTrack !== request || remoteEnded) return;
   loadingTrack = null;
   // The server can switch tracks between the state and outline requests.
-  if (!outline || (outline.xy && outline.track !== name)) {
+  if (!outline || ((outline.xy || outline.venue) && outline.track !== name)) {
     retryTrackAt = Date.now() + 1000;
     return;
   }
   if (!outline.xy) {
     retryTrackAt = Infinity;  // A successful empty response means no bundled layout.
+    if (outline.venue && outline.image && outline.bounds?.length === 4) {
+      venue = outline;
+      void syncCircuitImage?.();
+      refreshMap(currentState());
+      lapsMapChanged(true);
+    }
     return;
   }
   track = outline;

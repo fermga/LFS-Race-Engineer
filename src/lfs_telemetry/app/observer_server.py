@@ -136,10 +136,14 @@ def _circuit_path(environment: str) -> Path | None:
 
 
 def _track_image(outline: dict[str, Any]) -> str | None:
-    """Add only placement metadata to the server's own copy, never a path or pixels."""
+    """Add only placement metadata to the server's own copy, never a path or pixels.
+
+    For a road with its edges, and for a track that has none of its own and
+    is drawn as the picture of its environment alone (``venue``).
+    """
     outline.pop("image", None)
     track = outline.get("track")
-    if not outline.get("edges") or not isinstance(track, str):
+    if not (outline.get("edges") or outline.get("venue")) or not isinstance(track, str):
         return None
     if not track.isascii() or not track.isalnum():
         return None

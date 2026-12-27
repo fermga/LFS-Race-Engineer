@@ -2320,6 +2320,12 @@ teilweise abgedeckt. Du kannst den Fahrzeugen auch ohne Bild folgen. Der
 Beobachter liefert nur das mit Studio gelieferte Bild der aktuellen
 Umgebung. Eigene Streckenbilder bleiben auf deinem PC.
 
+Eine offene Konfiguration wie BL1X hat keinen eigenen Streckenverlauf. Die
+Karte zeigt dann die Straßen ihrer Umgebung und das Luftbild unter den
+Fahrzeugen mit 68 % Deckkraft, ohne Streckenränder, Sektoren oder
+Kurvennummern. Ein Fahrzeug, das diese Straßen verlässt, bleibt auf der
+Karte. Die Karte von **Runden** zeigt dasselbe Bild unter den Runden.
+
 Mit **Ebenen** in der Kopfzeile der Karte wählst du, was die Karte von der
 Strecke zeichnet. Es sind die
 [Ebenen der Analysekarte](#1312-ebenen-und-kalibrierung): **Luftbild**,
