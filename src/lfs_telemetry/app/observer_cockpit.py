@@ -85,7 +85,8 @@ COCKPIT_STYLE = r"""
   #driver-deltas { grid-area:deltas; display:grid; gap:inherit; grid-template-columns:repeat(2,minmax(0,1fr)); }
   #driver-deltas .block { display:grid; gap:4px; align-content:space-between; justify-items:center; }
   #driver-deltas h3 { justify-self:stretch; }
-  #driver-deltas .gauge { max-width:min(205px,1.45*var(--dial-room,100vh)); }
+  /* A low window makes them smaller, down to the least size of the dials beside them. */
+  #driver-deltas .gauge { max-width:clamp(118px,1.45*var(--dial-room,100vh),205px); }
 
   /* The dashboard of a car: the speedometer, the gear and the rev counter. Between them are
      the wheel and, under it, the pedals as in LFS: clutch, brake and throttle. */

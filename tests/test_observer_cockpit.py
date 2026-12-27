@@ -206,3 +206,18 @@ assert.ok(!dark());
 """
     )
     assert f'"flash_ms": {1000 * signs.FLASH_S:.0f}' in PAGE
+
+
+def test_the_half_dials_are_never_smaller_than_the_dials_beside_them():
+    """A low window takes room from every instrument, down to a size that can still be read.
+
+    In a browser with its bars on a laptop of 768 lines they were 55 px wide, with figures of 4.
+    """
+    dial = re.search(r"#driver-inputs \{ --dial:clamp\((\d+)px,", PAGE)
+    half = re.search(
+        r"#driver-deltas \.gauge \{ max-width:clamp\((\d+)px,1\.45\*var\(--dial-room,100vh\),(\d+)px\); \}",
+        PAGE,
+    )
+    assert dial and half, "the least size of the instruments is no longer where it was"
+    assert int(half[1]) >= int(dial[1]) and int(half[2]) > int(half[1])
+
