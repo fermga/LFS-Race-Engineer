@@ -374,9 +374,17 @@ def test_a_speed_chosen_in_the_game_afterwards_is_left_alone():
 
 
 async def test_closing_the_observer_leaves_the_replay_at_normal_speed():
+    def commands(conn):
+        return [p for p in conn.received if p[1] == ISP["ISP_MST"]]
+
+    def state(req):
+        # LFS goes on reporting the speed that it was last given.
+        slow = commands(lfs.connections[0])[-1:] == [_rt(b"0.5")]
+        return [_state(req=req, speed=0.5 if slow else 1.0)]
+
     async with FakeInSim(
         on_tiny={
-            TINY["TINY_SST"]: lambda req: [_state(req=req)],
+            TINY["TINY_SST"]: state,
             TINY["TINY_NPL"]: lambda _: [_remote(3), _remote(7), is_mci(3, 7)],
             TINY["TINY_RIP"]: lambda req: [_rip(req=req, paused=False), is_mci(3, 7)],
         }
@@ -392,15 +400,24 @@ async def test_closing_the_observer_leaves_the_replay_at_normal_speed():
                 replay = frame.get("camera_replay")
                 return bool(replay) and feed.request_speed(replay["token"], 0.5)
 
-            def commands():
-                return [p for p in conn.received if p[1] == ISP["ISP_MST"]]
+            def asked():
+                return sum(
+                    p[1] == ISP["ISP_TINY"] and p[3] == TINY["TINY_SST"] for p in conn.received
+                )
 
             await until(ready)
-            await until(lambda: commands() == [_rt(b"0.5")])
+            await until(lambda: commands(conn) == [_rt(b"0.5")])
+            # Stay in slow motion until LFS has said so again: what it says along
+            # with the command can still be of the frame before, and a speed that
+            # LFS reports later is taken for one chosen in the game.
+            before = asked()
+            await until(lambda: asked() > before)
+            for _ in range(2):
+                await until(lambda: feed.take() is not None)
         finally:
             feed.stop()
         await until(conn.closed.is_set)
-        assert commands() == [_rt(b"0.5"), _rt(b"1")]
+        assert commands(conn) == [_rt(b"0.5"), _rt(b"1")]
 
 
 @pytest.mark.parametrize("cancel", ["cancel_replay", "cancel_camera", "stop"])
