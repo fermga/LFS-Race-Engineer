@@ -1067,7 +1067,7 @@ solo la distancia.
 | Capa | Lectura |
 | --- | --- |
 | **Marcha** | Marchas hacia delante en blanco, punto muerto (`N`) en celeste y marcha atrás (`R`) en amarillo. |
-| **Luces de cambio** | Quince luces en fila, como las del volante de un monoplaza, y debajo la cifra. Se encienden una a una desde el 60 % del límite de RPM configurado: cinco verdes, cinco rojas y cinco azules, estas desde el 84 %. Al 95 % empiezan a parpadear otras dos, naranjas, al final de la fila: es el momento de subir de marcha. Al llegar al límite, las quince se ponen azules. |
+| **Luces de cambio** | Quince luces en fila, como las del volante de un monoplaza, y debajo la cifra. Se encienden una a una desde el 60 % del límite de RPM configurado: cinco verdes, cinco rojas y cinco azules, estas desde el 84 %. Al 95 % empiezan a parpadear otras dos, naranjas, al final de la fila: es el momento de subir de marcha. Al llegar al límite, las quince se ponen azules. LFS no dice el límite de revoluciones de un coche, pero sí enciende su testigo de cambio. Si lo enciende sin que haya ninguna luz de la fila encendida, el límite es demasiado alto para ese coche y la fila muestra **Baja el límite de RPM en Studio** hasta que lo cambies. |
 | **Cuentarrevoluciones** | Esfera con aguja, numerada en miles de rpm, y debajo la cifra exacta. El amarillo y el rojo empiezan en el 84 % y el 95 % del límite de RPM configurado, donde se encienden las azules y las naranjas de **Luces de cambio**. |
 | **Velocidad** | Velocidad en km/h. Un `0` con el coche detenido es una lectura válida. |
 | **Velocímetro** | Esfera con aguja, en km/h, y debajo la cifra exacta. Si pasas del final de la escala, la aguja espera ahí y la cifra sigue subiendo. |

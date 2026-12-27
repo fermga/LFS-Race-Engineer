@@ -1790,6 +1790,7 @@ ZH: dict[str, str] = {
     "Delta lights": "时间差灯",
     "Delta dial": "时间差表",
     "Delta": "时间差",
+    "Lower the rev limit in Studio": "请在 Studio 中调低转速上限",
     "Rev limit:": "转速上限:",
     "Full scale:": "满量程:",
     "G-meter": "G 值表",

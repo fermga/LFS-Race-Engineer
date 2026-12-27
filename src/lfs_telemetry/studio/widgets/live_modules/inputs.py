@@ -14,6 +14,8 @@ from ....signs import (
     RPM_RED_FROM,
     SHIFT_LIGHT_STEPS,
 )
+from ....telemetry.car_alerts import shift_lamp_on
+from ...i18n import tr
 from ...theme import (
     LAMP_ORANGE,
     OVERLAY_ABSENT,
@@ -25,6 +27,7 @@ from ...theme import (
 from .._format import NO_VALUE, format_gear, format_rpm
 from ..live_data_source import LiveDataSource
 from ._base import (
+    NOTE_PT,
     VALUE_PT,
     _LiveModuleWindow,
     fit_width,
@@ -85,6 +88,11 @@ class RpmWindow(_FlashingWindow):
     of the rev counter: they flash when it is time to change up. At the
     limit the fifteen turn blue. The number of lamps says the same as
     their colour.
+
+    The limit is set by hand, because LFS does not tell it. LFS does light
+    the shift lamp of the car: when it does and not one lamp of the row is
+    lit, the limit is too high for that car, and the row says so until the
+    limit is changed.
     """
 
     MODULE_ID = "rpm"
@@ -103,10 +111,35 @@ class RpmWindow(_FlashingWindow):
             opacity=opacity,
         )
         self._rev_limit = max(MIN_REV_LIMIT_RPM, float(rev_limit))
+        # The car that LFS lit its shift lamp for while the whole row was dark.
+        self._too_high_for: str | None = None
 
     def set_rev_limit(self, rpm: float) -> None:
         self._rev_limit = max(MIN_REV_LIMIT_RPM, float(rpm))
+        self._too_high_for = None
         self._invalidate()
+
+    def _limit_too_high(self) -> bool:
+        """Has LFS lit the shift lamp of the driver's car with the whole row dark?
+
+        Lamp and revs are those of the snapshot, read at the same moment: the
+        revs told since may already be those of the next gear. Once seen, it
+        stays so until the limit is changed. Another car is another matter,
+        and so is a car that somebody else drives.
+        """
+        snap = self._snap
+        car = snap.get("view_car_id") if snap.get("view_local_driver") is True else None
+        if not isinstance(car, str):
+            return False
+        rpm = snap.get("view_rpm")
+        if (
+            shift_lamp_on(snap.get("view_show_lights"))
+            and rpm is not None
+            and format_rpm(rpm) != NO_VALUE
+            and float(rpm) / self._rev_limit < SHIFT_LIGHT_STEPS[0]
+        ):
+            self._too_high_for = car
+        return self._too_high_for == car
 
     def _share(self) -> float:
         """The revs as a share of the limit; 0 without a reading."""
@@ -121,18 +154,33 @@ class RpmWindow(_FlashingWindow):
     def _flashing(self) -> bool:
         return self._share() >= RPM_RED_FROM
 
-    def _build_view(self) -> tuple[str, int, bool]:
-        """(readout, lamps lit in the row, those at the end lit).
+    def _build_view(self) -> tuple[str, int, bool, bool]:
+        """(readout, lamps lit in the row, those at the end lit, the limit is too high).
 
         One lamp more than the row has: the limit.
         """
         lit = bisect_right(SHIFT_LIGHT_STEPS, self._share())
-        return (format_rpm(self._snap.get("view_rpm")), lit, self._flash_lit())
+        text = format_rpm(self._snap.get("view_rpm"))
+        return (text, lit, self._flash_lit(), self._limit_too_high())
 
-    def _paint_content(self, p: QPainter, view: tuple[str, int, bool]) -> None:
-        text, lit, end = view
+    def _paint_content(self, p: QPainter, view: tuple[str, int, bool, bool]) -> None:
+        text, lit, end, too_high = view
         px = self._px
         strip = QRectF(px(8.0), px(9.0), self.width() - 2.0 * px(8.0), px(24.0))
+        if too_high and not lit:
+            # Where the lamps would be, as dark as they all are: what to do about it.
+            paint_row(p, strip, self._unit(), [])
+            notice = tr("Lower the rev limit in Studio")
+            self._draw_text(
+                p,
+                strip,
+                int(Qt.AlignmentFlag.AlignCenter),
+                notice,
+                fit_width(self._font(NOTE_PT), notice, strip.width() - px(16.0)),
+                OVERLAY_CAUTION,
+            )
+            self._paint_figure(p, strip, text)
+            return
         count = len(SHIFT_LIGHTS) * LAMPS_PER_COLOUR
         row = [
             (SHIFT_LIGHTS[-1 if lit > count else n // LAMPS_PER_COLOUR], n < lit)
@@ -151,9 +199,18 @@ class RpmWindow(_FlashingWindow):
                 for n, (colour, on) in enumerate(row)
             ],
         )
+        self._paint_figure(p, strip, text)
+
+    def _paint_figure(self, p: QPainter, strip: QRectF, text: str) -> None:
+        """The revs in figures, under the row."""
         self._draw_value(
             p,
-            QRectF(0.0, strip.bottom(), self.width(), self.height() - strip.bottom() - px(3.0)),
+            QRectF(
+                0.0,
+                strip.bottom(),
+                self.width(),
+                self.height() - strip.bottom() - self._px(3.0),
+            ),
             text,
             unit="rpm",
             template="88888",

@@ -185,6 +185,10 @@ versioning; dates are UTC.
   it had.
 - **Redline** in the overlay settings is now **Rev limit**, which is what it
   sets: the red starts at 95 % of it. Your saved value stays.
+- **Shift lights** says when your **Rev limit** is too high for the car. LFS
+  does not tell the limit of a car, but it lights the car's own shift lamp. If
+  it does while not one lamp of the row is lit, the row shows **Lower the rev
+  limit in Studio** until you change the limit.
 - **Pit limiter** has a pilot lamp like those of **Flags**, in orange, in place
   of the coloured band. It is lit while the limiter is on and flashes until you
   are down to the limit. The texts and figures beside it are the same.

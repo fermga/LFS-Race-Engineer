@@ -1046,7 +1046,7 @@ apenas a distância.
 | Camada | Como interpretar |
 | --- | --- |
 | **Mudança** | Mudanças para a frente a branco, ponto morto (`N`) a azul-claro e marcha-atrás (`R`) a amarelo. |
-| **Luzes de mudança** | Quinze luzes em fila, como no volante de um monolugar, e o valor por baixo. Acendem-se uma a uma a partir dos 60 % do limite configurado: cinco verdes, cinco vermelhas e cinco azuis, estas a partir dos 84 %. Aos 95 %, outras duas, laranja, começam a piscar no fim da fila: é altura de subir de mudança. No limite, as quinze ficam azuis. |
+| **Luzes de mudança** | Quinze luzes em fila, como no volante de um monolugar, e o valor por baixo. Acendem-se uma a uma a partir dos 60 % do limite configurado: cinco verdes, cinco vermelhas e cinco azuis, estas a partir dos 84 %. Aos 95 %, outras duas, laranja, começam a piscar no fim da fila: é altura de subir de mudança. No limite, as quinze ficam azuis. O LFS não indica o limite de rotações de um carro, mas acende a luz de mudança do próprio carro. Se a acender sem que nenhuma luz da fila esteja acesa, o limite é demasiado alto para esse carro e a fila mostra **Baixe o limite de RPM no Studio** até o alterar. |
 | **Conta-rotações** | Mostrador com ponteiro, numerado em milhares de rpm, com o valor exato por baixo. O amarelo e o vermelho começam aos 84 % e aos 95 % do limite configurado, onde se acendem as azuis e as laranja de **Luzes de mudança**. |
 | **Velocidade** | Velocidade em km/h. Com o carro parado, `0` é uma leitura válida. |
 | **Velocímetro** | Mostrador com ponteiro em km/h, com o valor exato por baixo. Para lá do fim da escala, o ponteiro fica aí parado e o número continua a subir. |

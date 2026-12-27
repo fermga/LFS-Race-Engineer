@@ -2557,6 +2557,7 @@ FR: dict[str, str] = {
     "Delta lights": "Voyants de delta",
     "Delta dial": "Cadran de delta",
     "Delta": "Delta",
+    "Lower the rev limit in Studio": "Baissez le régime maximal dans Studio",
     "Rev limit:": "Régime maximal :",
     "Full scale:": "Pleine échelle :",
     "G-meter": "Accéléromètre",

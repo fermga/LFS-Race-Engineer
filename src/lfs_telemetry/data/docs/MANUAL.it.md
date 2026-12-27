@@ -1048,7 +1048,7 @@ la distanza.
 | Livello | Come leggerlo |
 | --- | --- |
 | **Marcia** | Marce avanti in bianco, folle (`N`) in azzurro e retromarcia (`R`) in giallo. |
-| **Luci di cambiata** | Quindici luci in fila, come sul volante di una monoposto, e sotto il numero. Si accendono una dopo l’altra dal 60 % del limite di giri configurato: cinque verdi, cinque rosse e cinque blu, queste ultime dall’84 %. Al 95 % altre due, arancioni, iniziano a lampeggiare alla fine della fila: è il momento di salire di marcia. Al limite tutte e quindici diventano blu. |
+| **Luci di cambiata** | Quindici luci in fila, come sul volante di una monoposto, e sotto il numero. Si accendono una dopo l’altra dal 60 % del limite di giri configurato: cinque verdi, cinque rosse e cinque blu, queste ultime dall’84 %. Al 95 % altre due, arancioni, iniziano a lampeggiare alla fine della fila: è il momento di salire di marcia. Al limite tutte e quindici diventano blu. LFS non comunica il limite di giri di un’auto, ma ne accende la spia di cambiata. Se la accende mentre nessuna luce della fila è accesa, il limite è troppo alto per quell’auto e la fila mostra **Abbassa il limite di giri in Studio** finché non lo cambi. |
 | **Contagiri** | Quadrante con lancetta, numerato in migliaia di giri/min, con il valore esatto sotto. Il giallo e il rosso iniziano all’84 % e al 95 % del limite di giri configurato, dove si accendono le blu e le arancioni di **Luci di cambiata**. |
 | **Velocità** | Velocità in km/h. Un’auto ferma può dare una lettura valida di `0`. |
 | **Tachimetro** | Quadrante con lancetta in km/h, con il valore esatto sotto. Oltre la fine della scala la lancetta resta ferma lì e il numero continua a salire. |

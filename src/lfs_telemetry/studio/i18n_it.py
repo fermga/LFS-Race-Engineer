@@ -2212,6 +2212,7 @@ IT: dict[str, str] = {
     "Delta lights": "Luci delta",
     "Delta dial": "Quadrante delta",
     "Delta": "Delta",
+    "Lower the rev limit in Studio": "Abbassa il limite di giri in Studio",
     "Rev limit:": "Limite di giri:",
     "Full scale:": "Fondo scala:",
     "G-meter": "Misuratore G",
