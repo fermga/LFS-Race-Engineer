@@ -436,7 +436,7 @@ and in the VR mirror.
 
 Track traffic uses `standings[].node` and world coordinates to estimate
 distances along the bundled track path. `telemetry.track_traffic` chooses the
-cars for this layer and for **Engineer** in Observer. A lagging car or one outside
+cars for this layer and for **Driver** in Observer. A lagging car or one outside
 the path has a null node. Older snapshots omit the field. Missing
 reference data produces an unavailable or partial data message.
 The driver's arrow stays in the centre of a strip of road, which is not to
@@ -663,9 +663,39 @@ The Observer tab connects the following components that run without Qt.
   `/camera.json` and submit choices via `POST /camera` for Studio to
   validate. The default binding is 127.0.0.1. LAN access requires a
   separate opt-in. The server uses plain HTTP.
-- On a closed circuit `track.json` carries the theoretical line. Only
-  **Engineer** draws it, on its map if asked to and in the dial of
-  `app.observer_line`.
+- On a closed circuit `track.json` carries the theoretical line. Only the
+  engineer's page draws it: on its maps when its layer is ticked, and in
+  the dial of `app.observer_line`. `track.json` also says where the number
+  of each corner goes (`corners`), as the map of Analysis places it
+  (`telemetry.track_map.TrackAxis.outside`).
+- `app.observer_layers` holds the layers of the maps of the page: the
+  aerial picture, the track edges, the corner numbers, the finish line
+  with the sectors and the theoretical line. They are the layers of the
+  map of Analysis. Every map of the page has the same **Layers** menu and
+  all of them share one choice, which the browser keeps
+  (`observer-map-layers`). The colours, widths and steps of a painted lap
+  come from `telemetry.map_style`, where Studio takes them from too.
+- The image of the menu bar (`widgets/personalization.py`) is shown in the
+  header of the page as well. `ObserverTab` hands the server the pixels as
+  a PNG (`set_header_image`): what `_read_image` keeps of a file, reduced
+  and without metadata. The appearance carries a mark of the picture and
+  the page fetches `/header.png` apart, also through an Internet
+  invitation. Anyone who can open the page sees it.
+- **Laps**, on the engineer's page alone, lists the laps of the session as
+  their files are written and compares two of them: the time lost along
+  the lap, speed, pedals, steering and gear, a table of the corners and
+  the map, painted by what the map of Analysis paints a lap by.
+  `telemetry.session_laps` reduces each lap once to a small document;
+  `app.observer_laps_feed.LapsFeed` reads the files on a thread of its
+  own, without the lap cache of Studio; the server publishes the list
+  (`/laps.json`) and one document for each lap, and forgets them when the
+  picture stops being the engineer's. What takes two laps is a subtraction
+  that the page does (`app.observer_laps`), with the rules of the Studio
+  tabs, and the tests compare the results with theirs. The page only
+  shows: it keeps a few laps in memory and has no way to save one. An
+  Internet guest reads them only while the driver ticks **Let this
+  engineer see my laps** for that device
+  (`app.observer_remote.RemoteShare.set_laps`).
 - With track edges and a bundled picture, `track.json` includes the
   environment code and image calibration. The browser requests
   `/circuit.webp` separately and checks `X-LFS-Environment` before
@@ -681,12 +711,12 @@ The Observer tab connects the following components that run without Qt.
   Positions, speed, gear, driver inputs, the running lap clock, tyres
   and alerts update with each response. It escapes driver names before
   displaying them in HTML. Standings rows follow InSim player IDs.
-  **Overview** is the same page in both modes. It holds the standings, the
+  **Session** is the same page in both modes. It holds the standings, the
   cards of the tracked drivers, the optional picture and, on desktop, the
   map with the scrollable log underneath, one event per line. **Race
-  engineer** only adds **Engineer**, the full telemetry of the observed car
-  with the map and log alongside. `tabOffered` decides which tabs a viewer
-  gets. **Map** is a tab only on screens up to 1000 pixels wide, which show
+  engineer** adds **Driver**, the full telemetry of the observed car with
+  the map and log alongside, and **Laps**, the laps of the session with two
+  of them compared. `tabOffered` decides which tabs a viewer gets. **Map** is a tab only on screens up to 1000 pixels wide, which show
   one task per view. On wider ones **Enlarge** in the map header gives the
   circuit most of the page and **Back** restores the previous view.
   The private panel shows
@@ -701,7 +731,7 @@ The Observer tab connects the following components that run without Qt.
   refresh of the screen shows what lies between the two readings around that
   moment. It never goes past a reading.
 - `app.observer_dial` is the round instrument that the radar and the
-  theoretical line share in **Engineer**. `app.observer_radar` draws the
+  theoretical line share in **Driver**. `app.observer_radar` draws the
   `telemetry.radar` model on it, and the cars that `telemetry.track_traffic`
   finds around the driver on a strip of road. The centre follows the verified
   local driver independently of map tracking.
@@ -709,7 +739,7 @@ The Observer tab connects the following components that run without Qt.
   the finish, the ends of the sectors and the way through the pits. They are
   those of the map. `telemetry.line_share` gives the share of each lap driven
   on the line.
-- `app.observer_wheels` draws the tyres of **Engineer** with the signs and
+- `app.observer_wheels` draws the tyres of **Driver** with the signs and
   pilot lamps of the overlay, and the tyre temperatures. Both take their
   outlines and the grip bands from `lfs_telemetry.signs`.
 - `app.observer_gauges` has the dials with a needle: the speed, the revs and
@@ -723,11 +753,11 @@ The Observer tab connects the following components that run without Qt.
   `telemetry.lap_pace` works out for the overlay as well.
 - `app.observer_broadcast` supplies the optional player. Video and
   sound start off. In **Race engineer** the player appears in every view.
-  **Engineer** shows a larger picture alongside the telemetry. A single stream
+  **Driver** shows a larger picture alongside the telemetry. A single stream
   continues across tabs. Engineers can go directly to **Full screen**
   from any player. They cannot control the LFS camera.
   Neither mode adds a dedicated video tab.
-- Spectators start video in the compact player of **Overview**. **Enlarge**
+- Spectators start video in the compact player of **Session**. **Enlarge**
   opens the expanded **Monitor**, with the tracked drivers under the picture.
   **Back** restores the previous
   view on the same connection. The expanded player keeps the user's
@@ -808,7 +838,7 @@ The Observer tab connects the following components that run without Qt.
   It preserves the window's aspect ratio without upscaling. Local
   Studio sharing connects one viewer and has no replay buffer.
 - For LAN and Internet streams, the expanded spectator player and
-  the **Engineer** tab display the received video dimensions. Where
+  the **Driver** tab display the received video dimensions. Where
   supported, the browser estimates playback fps from the change in
   displayed frame count over about two seconds, excluding dropped frames.
   The source, computer, encoder, browser and network can result in a
@@ -891,7 +921,7 @@ The Observer tab connects the following components that run without Qt.
   When a close-up leaves the driver out, a mark at the edge of the map
   gives the direction. This leaves cards, map tracking and
   the LFS camera unchanged. A second click or Esc clears only the highlight.
-  One set of cards moves between **Overview**, **Monitor** and **Engineer**.
+  One set of cards moves between **Session**, **Monitor** and **Driver**.
   They repeat the readings and colours of the standings, whatever columns
   the table has room for, and add the three-lap average. In practice and
   qualifying the split time against the driver's own best lap takes the
@@ -948,7 +978,7 @@ default when available. LA lacks a picture. KY8 and KY8R have partial coverage.
 The picture button in the **Map** header toggles the background or
 retries a failed download. The map stays usable without the picture.
 
-The map and the instruments of **Engineer** move on the beat of
+The map and the instruments of **Driver** move on the beat of
 `app.observer_motion`, usually at 60 pictures a second and a fraction of a
 second behind the last update. The browser draws cars
 even without a circuit outline. When an outline is available, the map
@@ -971,7 +1001,7 @@ earlier sectors dim. Purple indicates a session best. Green indicates
 a personal best or a gain against the same sector on the driver's best
 lap. Red indicates a loss. Colours are provisional during the lap.
 
-In a race, the deltas of **Engineer** with the cars ahead and behind use
+In a race, the deltas of **Driver** with the cars ahead and behind use
 the latest comparable times for each sector. Race
 lap numbers must match. Older results stay dim until both cars cross
 again. A dash means that no comparable times are available.

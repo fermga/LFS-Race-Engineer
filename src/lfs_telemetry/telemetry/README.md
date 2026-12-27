@@ -62,9 +62,10 @@ print(round(float(longitudinal), 3), round(float(lateral), 3))  # 5.0 0.0
 | `comparison` | `LapComparison`: two laps aligned on the track |
 | `sectors` | sector times and the theoretical best |
 | `lap_averages` | which laps count for a mean |
+| `session_laps` | `SessionLaps`, `digest_lap`: the laps of the session under way, each reduced once to what the engineer's page of Observer lists and compares (a few channels every two metres, the figures of each corner, the stint figures) |
 | `damper_histogram` | the damper-speed histogram |
-| `track_map` | `TrackMap`, `LapTrace`: the path of a lap, for maps and cursors; `line_paint`, `LinePaint`: a lap as a line painted by a datum (time gained, speed, pedals, tyres); `TrackAxis`: the middle of the road, to place marks beside it |
-| `corners` | `corners_of`, `corner_at`: the corners of a track, numbered from the finish line (one list for the map, the charts and the tables) |
+| `track_map` | `TrackMap`, `LapTrace`: the path of a lap, for maps and cursors; `line_paint`, `LinePaint`: a lap as a line painted by a datum (time gained, speed, pedals, tyres), and `paint_colours`: the colours of each of those scales; `TrackAxis`: the middle of the road, to place marks beside it (`outside`: where the number of a bend goes) |
+| `corners` | `corners_of`, `track_corners`, `corner_at`: the corners of a track, numbered from the finish line (one list for the maps, the charts and the tables) |
 | `channels`, `channel_interpretations`, `channel_catalogue` | channel registry, units, English labels and help, and rules for looking up translations |
 | `i18n_es`, `i18n_fr`, `i18n_de`, `i18n_it`, `i18n_pt`, `i18n_ru`, `i18n_zh`, `i18n_tr` | channel catalogues for Spanish, French, German, Italian, Portuguese, Russian, Simplified Chinese and Turkish |
 | `catalog` | listing the captures of a folder without reading them |
@@ -75,7 +76,7 @@ print(round(float(longitudinal), 3), round(float(lateral), 3))  # 5.0 0.0
 | `lap_summary`, `predict`, `fuel_tracker`, `node_delta`, `traffic`, `live_gaps`, `live_publisher` | what the live overlay is computed from: lap records, predicted lap, fuel range, delta to the best lap, the neighbours, the gaps in seconds, the JSON snapshot |
 | `map_markers` | the colour of each car's arrow, shared by the maps and by every instrument of the overlay and Observer with cars on it |
 | `map_pits` | independent open pit paths matched to the active layout and its finish node |
-| `map_style` | road, timing and label colours plus the default aerial picture opacity shared by Analysis and Observer |
+| `map_style` | road, timing and label colours, the colour scales, steps and widths of a lap painted by a datum, plus the default aerial picture opacity: shared by Analysis and Observer |
 | `radar` | the cars around the observed one, the zoom and the lamp of each side, shared by the overlay and the engineer's view |
 | `track_traffic` | the nearest cars along the track on each side of the observed driver, shared by the overlay and the engineer's view |
 | `line_share` | where the observed car is from the theoretical line and how much of this lap and of the last one it drove on it, shared by the overlay and the engineer's view |

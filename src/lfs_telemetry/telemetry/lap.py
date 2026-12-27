@@ -334,6 +334,7 @@ class LapTelemetry:
         path: str | Path,
         *,
         car: CarSpec | str | None = None,
+        cache: bool = True,
     ) -> LapTelemetry:
         """Load a captured CSV from :func:`write_csv_replay`.
 
@@ -347,9 +348,13 @@ class LapTelemetry:
         the channels are the same as when it was written; otherwise the
         CSV is not parsed again but the derived channels are recomputed.
         Warm hits return in roughly 10-30 ms.
+
+        ``cache=False`` reads the file without looking in that cache or
+        adding to it: for a reader that goes through every lap once, as
+        it is written, and would only push out the laps the user works on.
         """
         path = Path(path)
-        key = _lap_cache.CacheKey.for_path(path)
+        key = _lap_cache.CacheKey.for_path(path) if cache else None
         preamble = read_preamble(path)
         cached = _lap_cache.load(key) if key is not None else None
         raw = cached.raw() if cached is not None else None

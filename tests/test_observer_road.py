@@ -136,8 +136,8 @@ def test_picture_download_is_reused_and_cannot_reappear_after_a_track_change():
     _run_page_script(
         r"""
 const assert = require("node:assert/strict");
-const button={setAttribute(k,v){this[k]=v;}};
-global.document={getElementById:()=>button};
+const row={setAttribute(k,v){this[k]=v;}};
+global.document={getElementById:()=>row};
 let requested=[],released=0,resolve,hold=false;
 global.Image=class { async decode(){} };
 URL.createObjectURL=()=>"blob:map";
@@ -150,26 +150,36 @@ global.fetch=async(path,{signal})=>{
   return {ok:code!=="SO",headers:{get:()=>code},blob:()=>({})};
 };
 async function check(){
+  // The row of the picture, in the menu of the layers of a map, says how it goes.
+  layerMenus.push({prefix:"map",can:()=>({}),changed(){}});
   const sync=setupCircuitImage();
-  await sync(); assert.ok(button.hidden); assert.equal(requested.length,0);
+  await sync(); assert.equal(circuitImage,null); assert.equal(requested.length,0);
   trackName="BL1"; track={image:{environment:"BL"}};
   await sync(); assert.ok(circuitImage); assert.equal(released,1);
   const original=circuitImage;
-  button.onclick(); assert.equal(circuitImage,null);
-  button.onclick(); assert.equal(circuitImage,original);
+  // Its layer hides it and shows it again, without another download.
+  mapLayers.picture=false; await sync(true); assert.equal(circuitImage,null);
+  mapLayers.picture=true; await sync(true); assert.equal(circuitImage,original);
+  assert.equal(requested.length,1);
   trackName="BL2R"; track=null; await sync(); assert.equal(circuitImage,null);
   track={image:{environment:"BL"}}; await sync();
   assert.equal(circuitImage,original); assert.equal(requested.length,1);
   hold=true; trackName="RO1"; track={image:{environment:"RO"}};
-  const loading=sync(); assert.equal(button["aria-busy"],"true");
+  const loading=sync(); assert.equal(row["aria-busy"],"true");
   trackName="LA1"; track={}; await sync();
-  assert.ok(requested.at(-1).aborted && button.hidden);
+  assert.ok(requested.at(-1).aborted); assert.equal(row["aria-busy"],"false");
   resolve(); await loading; assert.equal(circuitImage,null);
   hold=false; trackName="SO2"; track={image:{environment:"SO"}};
-  await sync(); assert.equal(button.title,"map_photo_retry");
+  await sync(); assert.equal(row.title,"map_photo_retry"); assert.equal(circuitImage,null);
+  // Ticking the layer again asks for it once more.
+  const asked=requested.length;
+  await sync(true); assert.equal(requested.length,asked+1);
   trackName="AS1"; track={image:{environment:"AS"}};
   await sync(); assert.ok(circuitImage && circuitImage!==original);
-  assert.equal(button["aria-pressed"],"true");
+  assert.equal(row.title,"");
+  // While the layer is not ticked, the picture of a new circuit is not fetched.
+  mapLayers.picture=false; trackName="KY1"; track={image:{environment:"KY"}};
+  await sync(); assert.equal(circuitImage,null); assert.equal(requested.length,asked+2);
   trackName=track=null; await sync(); assert.equal(circuitImage,null);
 }
 check().catch(error=>{console.error(error);process.exitCode=1;});
@@ -211,44 +221,54 @@ def test_the_engineer_turns_the_theoretical_line_on_and_the_browser_remembers_it
     _run_page_script(
         r"""
 const assert = require("node:assert/strict");
-const button={setAttribute(k,v){this[k]=v;}}, legend={dataset:{}}, saved={};
-global.document={getElementById:id=>({"map-line":button,legend})[id]};
+const nodes={}, legend={dataset:{}};
+let saved={};
+const node=id=>nodes[id]??={setAttribute(k,v){this[k]=v;},addEventListener(name,heard){this.heard=heard;}};
+global.document={getElementById:id=>id==="legend"?legend:node(id),addEventListener(){}};
 global.localStorage={getItem:k=>saved[k]??null,setItem(k,v){saved[k]=v;}};
 const engineer={me:{row:0},rows:[{plid:1}],session:{mode:"race"},live:true};
 const spectator={...engineer,me:null};
 let drawn=0;
-refreshMap=state=>{ syncMapLine(state); drawLegend(state); ++drawn; };
-currentState=()=>last;
-last=engineer;
+refreshMap=state=>{ last=state; syncMapLine(state); syncLayers(); drawLegend(state); ++drawn; };
+const box=node("map-layer-line"), row=node("map-layer-line-row");
+const ticked=on=>{ box.checked=on; box.heard(); };
 
-syncMapLine=setupMapLine();
-assert.deepEqual([button.title,button["aria-label"]],["map_line_hint","map_line"]);
+recallLayers();
+setupLayers("map",circuitLayers,()=>refreshMap(last));
+assert.deepEqual([node("map-layers-name").textContent,row.title],["map_layers","map_line_hint"]);
 refreshMap(engineer);
-assert.ok(button.hidden && !mapLine);              // No outline yet.
+assert.ok(row.hidden && !mapLine);                 // No outline yet.
 track={line:[[0,0],[1,1]]};
 refreshMap(spectator);
-assert.ok(button.hidden && !mapLine);              // It is for the engineer.
+assert.ok(row.hidden && !mapLine);                 // It is for the engineer.
 refreshMap(engineer);
-assert.ok(!button.hidden && !mapLine);             // Off until asked for.
-assert.equal(button["aria-pressed"],"false");
+assert.ok(!row.hidden && !box.disabled && !box.checked && !mapLine);  // Off until asked for.
 assert.doesNotMatch(legend.innerHTML,/map_line/);
-drawn=0; button.onclick();
+drawn=0; ticked(true);
 assert.ok(mapLine && drawn===1);
-assert.equal(button["aria-pressed"],"true");
 assert.match(legend.innerHTML,/class="dot line"[^>]*><\/i>map_line/);
-refreshMap(spectator); assert.ok(!mapLine && button.hidden);
-track={}; refreshMap(engineer); assert.ok(!mapLine && button.hidden);  // An open area.
+assert.deepEqual(JSON.parse(saved["observer-map-layers"]),
+  {picture:true,edges:true,corners:true,sectors:true,line:true});
+refreshMap(spectator); assert.ok(!mapLine && row.hidden);
+track={}; refreshMap(engineer); assert.ok(!mapLine && row.hidden);  // An open area.
 
 // Another visit of the same browser.
 track={line:[[0,0],[1,1]]};
-syncMapLine=setupMapLine(); refreshMap(engineer); assert.ok(mapLine);
-button.onclick(); assert.ok(!mapLine);
-syncMapLine=setupMapLine(); refreshMap(engineer); assert.ok(!mapLine);
+mapLayers.line=false; recallLayers(); refreshMap(engineer); assert.ok(mapLine && box.checked);
+ticked(false); assert.ok(!mapLine);
+mapLayers.line=true; recallLayers(); refreshMap(engineer); assert.ok(!mapLine && !box.checked);
+// The line had a button of its own before the menu: what the browser kept of it still counts.
+saved={"observer-map-line":"true"};
+recallLayers(); refreshMap(engineer); assert.ok(mapLine);
+// What was kept as something else than a yes or a no is not a choice.
+saved={"observer-map-layers":JSON.stringify({picture:"no",edges:0,line:false})};
+recallLayers();
+assert.deepEqual([mapLayers.picture,mapLayers.edges,mapLayers.line],[true,true,false]);
 
-// A private window may refuse to remember. The switch works all the same.
+// A private window may refuse to remember. The layer works all the same.
 global.localStorage={getItem(){throw Error("denied");},setItem(){throw Error("denied");}};
-syncMapLine=setupMapLine(); refreshMap(engineer); assert.ok(!mapLine);
-button.onclick(); assert.ok(mapLine);
+recallLayers(); refreshMap(engineer); assert.ok(!mapLine);
+ticked(true); assert.ok(mapLine);
 """
     )
 
@@ -269,5 +289,57 @@ assert.equal(base(),surface); assert.equal(painted,1);
 mapLine=true; assert.equal(base(),surface); assert.equal(painted,2);
 base(); assert.equal(painted,2);
 mapLine=false; base(); assert.equal(painted,3);
+// And when any layer of the map is ticked or unticked.
+for (const name of LAYERS.names) {
+  mapLayers[name]=!mapLayers[name]; base(); base();
+}
+assert.equal(painted,3+LAYERS.names.length);
+"""
+    )
+
+
+def test_the_layers_say_what_a_map_draws_of_the_circuit():
+    """The road, the way round at the finish and the numbers, each with its layer."""
+    _run_page_script(
+        r"""
+const assert = require("node:assert/strict");
+global.Path2D = class { moveTo(){} lineTo(){} closePath(){} };
+const made = () => ({fills:0, strokes:[], texts:[], dashes:0,
+  save(){}, restore(){}, translate(){}, scale(){}, beginPath(){}, closePath(){}, moveTo(){}, lineTo(){}, arc(){},
+  setLineDash(){ this.dashes++; }, measureText:text => ({width:6*text.length}),
+  fill(path){ if (path) this.fills++; }, fillText(text){ this.texts.push(text); },
+  stroke(){ this.strokes.push(this.strokeStyle); }});
+const box={width:400,height:300}, X=x=>x, Y=y=>300-y;
+track={closed:true,width:10,xy:[[20,30],[20,70],[80,40]],edges:[[18,30,30,30],[13,70,21,70],[72,40,85,40]],
+  line:[[24,30],[17,70],[78,40],[24,30]],corners:[[1,50,50,1,0],[12,60,60,0,1],[3,9000,9000,1,0]]};
+const drawn = () => { const g=made(); paintMapBase(g,roadProfile(track),X,Y,1,box); return g; };
+let g=drawn();
+assert.equal(g.fills,1);
+assert.ok(g.strokes.includes(MAP_STYLE.edge) && g.strokes.includes(MAP_STYLE.finish));
+// A number beside its place: pushed away from it, by more the wider it is. One out of sight is not drawn.
+assert.deepEqual(g.texts,["1","12"]);
+assert.equal(g.strokes.filter(colour => colour===MAP_STYLE.labelBorder).length,2);
+assert.equal(g.dashes,0);
+mapLayers.corners=false; g=drawn();
+assert.deepEqual(g.texts,[]);
+mapLayers.edges=false; g=drawn();
+assert.ok(g.fills===0 && !g.strokes.includes(MAP_STYLE.edge) && g.strokes.includes(MAP_STYLE.finish));
+mapLayers.sectors=false; g=drawn();
+assert.deepEqual(g.strokes,[]);
+// The line is the engineer's: the map of the session draws it when he may see it.
+mapLayers.line=true; g=drawn();
+assert.equal(g.dashes,0);
+mapLine=true; g=drawn();
+assert.ok(g.dashes===1 && g.strokes.at(-1)===MAP_STYLE.line);
+// A circuit without edges is a strip, and it follows the same layers.
+track={closed:true,width:10,xy:[[20,30],[20,70],[80,40]],corners:[[1,50,50,1,0]]};
+for (const name of LAYERS.names) mapLayers[name]=true;
+g=made(); paintMapBase(g,null,X,Y,1,box);
+assert.deepEqual(g.strokes.slice(0,3),[MAP_STYLE.edge,MAP_STYLE.background,MAP_STYLE.tarmac]);
+assert.ok(g.strokes.includes(MAP_STYLE.finish));
+assert.deepEqual(g.texts,["1"]);
+mapLayers.edges=mapLayers.sectors=mapLayers.corners=false;
+g=made(); paintMapBase(g,null,X,Y,1,box);
+assert.deepEqual([g.strokes,g.texts],[[],[]]);
 """
     )

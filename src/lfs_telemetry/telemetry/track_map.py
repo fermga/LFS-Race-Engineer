@@ -47,6 +47,16 @@ from .constants import WHEEL_ORDER_CANON
 from .display import colour_limits, display_for
 from .lap import LapTelemetry
 from .lap_position import LapAxis
+from .map_style import (
+    MAP_DIVERGING_LEVELS,
+    MAP_GAIN_COLOR,
+    MAP_LEVEL_COLOR,
+    MAP_LOSS_COLOR,
+    MAP_SPEED_COLORS,
+    MAP_SPEED_LEVELS,
+    MAP_TYRE_BAND_COLORS,
+    colour_ramp,
+)
 from .tyre_state import FAR_PAST_PEAK, MIN_LOAD_N, NEAR_LIMIT_SLIP_FRACTION, slip_in_peaks
 
 if TYPE_CHECKING:
@@ -739,6 +749,26 @@ def paint_problem(kind: str, lap: LapTelemetry, reference: LapTelemetry | None =
     return "" if kind == PAINT_TYRES and _tyre_wheels(table) else NO_CHANNEL
 
 
+def paint_colours(kind: str) -> list[str]:
+    """The colours of the scale of ``kind``, from its low end to its high end (``#rrggbb``).
+
+    Of every kind of :data:`PAINT_KINDS` but the first, which paints
+    nothing. A scale is quantised: the painted line is drawn with one
+    path per colour.
+    """
+    if kind == PAINT_SPEED:
+        return colour_ramp(MAP_SPEED_COLORS, MAP_SPEED_LEVELS)
+    if kind == PAINT_TYRES:
+        return list(MAP_TYRE_BAND_COLORS)
+    if kind == PAINT_PEDALS:
+        # Brake below zero, throttle above.
+        stops = (MAP_LOSS_COLOR, MAP_LEVEL_COLOR, MAP_GAIN_COLOR)
+    else:
+        # Time gained below zero, time lost above.
+        stops = (MAP_GAIN_COLOR, MAP_LEVEL_COLOR, MAP_LOSS_COLOR)
+    return colour_ramp(stops, MAP_DIVERGING_LEVELS)
+
+
 def _mean_by(values: np.ndarray, starts: np.ndarray) -> np.ndarray:
     """Mean of ``values`` over each stretch that begins at ``starts`` (NaN left out)."""
     known = np.isfinite(values)
@@ -961,6 +991,22 @@ class TrackAxis:
             float(np.interp(where, self.s_m, self.left_m)),
             float(np.interp(where, self.s_m, self.right_m)),
         )
+
+    def outside(self, position_m: float, kind: str) -> tuple[float, float, float, float] | None:
+        """Where the number of a bend goes: ``(x, y, away_x, away_y)``.
+
+        The point of the edge of the road at ``position_m``, on the outside
+        of a bend of ``kind`` ("left" or "right"), and the direction (east,
+        north) that leaves the road there: a number is pushed along it so
+        that it never sits on the line. ``None`` where the axis does not reach.
+        """
+        at = self.at(position_m)
+        if at is None:
+            return None
+        # A left-hand bend has its outside on the right of the car.
+        sign, edge = (1.0, at.right_m) if kind == "left" else (-1.0, at.left_m)
+        away_x, away_y = sign * at.right_x, sign * at.right_y
+        return at.x_m + away_x * edge, at.y_m + away_y * edge, away_x, away_y
 
 
 # ---------------------------------------------------------------------------

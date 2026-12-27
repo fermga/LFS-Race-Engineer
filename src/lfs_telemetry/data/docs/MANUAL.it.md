@@ -17,7 +17,7 @@ F. Martinez Gamo (wuu su LFS, naiqun su CESAV) ha creato LFS Race Engineer ispir
 | Primi passi | [1. Installazione](#1-installazione-e-aggiornamenti) · [2. Collegare LFS](#2-collegamento-a-lfs) · [3. Finestra e tasti](#3-orientarsi-in-studio) · [4. Scegliere i giri](#4-scegliere-i-giri-e-fissare-un-riferimento) |
 | Confronto | [5. Analisi e canali](#5-analisi-e-canali-di-telemetria) · [6. Ammortizzatori](#6-ammortizzatori) · [7. Settori](#7-settori) · [8. Stint](#8-stint) |
 | Diretta | [9. Registrazione](#9-registrare-una-sessione) · [10. Overlay](#10-scheda-overlay) · [11. VR](#11-duplicazione-vr) · [12. Osservatore](#12-scheda-osservatore) |
-| In pista | [Traffico e radar](#107-distinguere-gli-avversari-dal-traffico) · [Mappa in diretta e colori](#108-mappa-in-diretta-e-colori) · [Pannello del pilota](#123-pannello-del-pilota-osservato) · [Confronto dei settori](#124-confrontare-i-settori-in-diretta) |
+| In pista | [Traffico e radar](#107-distinguere-gli-avversari-dal-traffico) · [Mappa in diretta e colori](#108-mappa-in-diretta-e-colori) · [Pannello del pilota](#123-pannello-del-pilota-osservato) · [Confronto dei settori](#124-confrontare-i-settori-in-diretta) · [Giri della sessione](#126-giri-della-sessione) |
 | Consultazione | [13. Mappa e altimetria](#13-mappa-del-circuito-e-altimetria) · [14. Menu e RAF](#14-menu-e-importazione-di-replay) · [15. Dati delle auto](#15-dati-delle-auto) · [16. File e backup](#16-file-e-backup) |
 | Condivisione | [Condividere la pagina](#condividere-la-pagina) · [Condividere il video in diretta](#condividere-il-video-in-diretta) · [Condividere via Internet](#condividere-via-internet) · [Condividere il controllo della telecamera](#condividere-il-controllo-della-telecamera) · [Prossima sosta (F12)](#prossima-sosta-f12) |
 | Aiuto | [17. Esempi](#17-tre-esempi-pratici) · [18. Risoluzione dei problemi](#18-risoluzione-dei-problemi) · [19. Limiti](#19-interpretare-i-risultati) |
@@ -1120,7 +1120,7 @@ dimensione iniziale anche con il livello nascosto.
 | **Radar** | **Rosso**, **Giallo**, **Bianco** | Anelli a 2, 5 e 12 m. Gli intervalli sono rispettivamente da 0,5 a 50 m, da 1 a 80 m e da 2 a 200 m. Mantieni le distanze in ordine crescente. |
 | **Info sessione** | **Vista compatta** | Nasconde la classifica e mantiene i dati del pilota e il nome del leader. Puoi anche fare doppio clic sulla finestra sbloccata per cambiare vista. |
 
-I quadranti, il radar e la spia del limitatore nella vista **Ingegnere**
+I quadranti, il radar e la spia del limitatore nella vista **Pilota**
 dell’Osservatore seguono queste stesse impostazioni.
 
 ### 10.4. LFS a schermo intero
@@ -1522,7 +1522,7 @@ cronologia man mano che riceve giri ed eventi.
    verificato che la registrazione riceve i dati del pilota umano locale.
    L’opzione non è disponibile per gli spettatori, per le auto controllate
    dall’IA, nei replay o quando la telecamera di LFS segue un pilota remoto.
-3. Apri **Ingegnere** nel browser per vedere la telemetria del pilota accanto al
+3. Apri **Pilota** nel browser per vedere la telemetria del pilota accanto al
    [video facoltativo](#trasmissione-sul-pc-di-lfs). Il video è inizialmente
    disattivato. Puoi
    [condividerlo con un altro dispositivo](#condividere-il-video-in-diretta).
@@ -1556,7 +1556,7 @@ diretta con InSim sullo stesso PC di Studio e LFS. Il video è facoltativo.
    autorizzato. Togli la spunta per revocarla anche durante la sospensione.
    Fuori gara concedi di nuovo l’accesso per ogni sosta. Puoi mettere la spunta
    anche [prima di creare il link](#condividere-via-internet).
-3. Apri **Ingegnere** nel browser e seleziona **Prossima sosta** accanto a
+3. Apri **Pilota** nel browser e seleziona **Prossima sosta** accanto a
    **Pilota osservato**. Il collegamento compare quando hai l’autorizzazione e
    l’auto può ricevere istruzioni. Aprire il pannello non invia ordini. In
    **Autonomia desiderata (giri)** inserisci l’autonomia totale desiderata
@@ -1613,7 +1613,7 @@ valide le istruzioni su carburante e usura delle gomme. Verifica la scelta delle
 riparazioni in F12. Revocare l’accesso lascia in gioco le istruzioni già
 inviate.
 
-**Ultima sosta** è disponibile in **Ingegnere** anche senza il controllo di F12.
+**Ultima sosta** è disponibile in **Pilota** anche senza il controllo di F12.
 Appena LFS segnala la fine di una sosta, mostra il tempo da fermo. Se arrivano i
 dettagli dell’intervento, mostra anche numero della sosta, giri completati,
 gomme montate o mantenute su ciascuna ruota, rifornimento, riparazioni e
@@ -1639,8 +1639,9 @@ l’impostazione della rete locale dopo il riavvio.
 
 La pagina locale usa HTTP e non richiede password. Con l’accesso LAN attivo,
 qualsiasi dispositivo che possa raggiungere indirizzo e porta può vedere la
-sessione, inclusa la telemetria del pilota in **Ingegnere di pista**. Il codice
-video protegge solo l’accesso alla trasmissione. Studio prova prima la
+sessione, inclusi la telemetria e i giri del pilota in
+**Ingegnere di pista**. Il codice video protegge solo l’accesso alla
+trasmissione. Studio prova prima la
 porta 8765. Se è occupata ne sceglie una libera e la include nell’indirizzo.
 Copia di nuovo il link se cambia.
 
@@ -1707,7 +1708,7 @@ indipendentemente dalla telecamera di LFS.
    condividono lo stesso indirizzo IP. Studio elenca **Dispositivo 1** e
    **Dispositivo 2** in ordine di autorizzazione.
 9. Se hai incluso il video, ogni spettatore può premere **Guarda in diretta**
-   in **Generale**. Studio inizia ad acquisire la finestra del gioco quando si
+   in **Sessione**. Studio inizia ad acquisire la finestra del gioco quando si
    collega il primo spettatore. Il lettore parte con l’audio disattivato. Fai
    clic su **Attiva audio** se l’audio del gioco è disponibile. Il video remoto
    è solo in diretta, senza pausa né riavvolgimento.
@@ -1753,6 +1754,12 @@ facoltativa vale solo per l’invito **Spettatore** attuale.
 Un ospite via Internet non può usare **Auto**, mettere in pausa, riavvolgere o
 far avanzare un replay di LFS né richiedere il download delle livree.
 
+*Lasciare che un ingegnere veda i tuoi giri.* In **Ingegnere di pista**,
+spunta **Consenti a questo ingegnere di vedere i miei giri** nella riga del
+dispositivo autorizzato per dare a quel browser la vista
+[Giri](#126-giri-della-sessione). Ogni dispositivo ha la sua casella.
+Deselezionala per togliergli i giri.
+
 *Fra una gara e l’altra.* Il tuo ingegnere rimane associato durante passaggi ai
 box, riavvii della gara e cambi di sessione. Se la registrazione non riesce a
 verificare il pilota locale, **In attesa del pilota** sostituisce le letture
@@ -1774,9 +1781,10 @@ manualmente modalità o accesso di rete, disattivando la pagina Osservatore,
 chiudendo Studio o perdendo il tunnel. Crea un nuovo link per cambiare le
 autorizzazioni video.
 
-Cloudflare gestisce pagina, immagine del circuito, dati della sessione,
-telemetria condivisa del pilota, scelte di telecamera autorizzate e informazioni
-di connessione scambiate per avviare il video. Il servizio temporaneo Quick
+Cloudflare gestisce pagina, immagine della sua intestazione, immagine del
+circuito, dati della sessione, telemetria e giri condivisi del pilota,
+scelte di telecamera autorizzate e informazioni di connessione scambiate per
+avviare il video. Il servizio temporaneo Quick
 Tunnel è pensato per le prove e non offre garanzie di disponibilità. Condividi
 solo dati che accetti di inviare tramite questo servizio.
 
@@ -1863,7 +1871,7 @@ Internet segui [Condividere via Internet](#condividere-via-internet).
    **Apri nel browser** per usare l’indirizzo `127.0.0.1`. Se l’accesso dalla
    rete locale è disattivato, il video si connette da solo. Su un altro
    dispositivo apri il normale indirizzo di rete indicato da Studio.
-4. Trova il lettore in **Generale**. Se non è ancora connesso, inserisci il
+4. Trova il lettore in **Sessione**. Se non è ancora connesso, inserisci il
    codice e tocca **Connetti**. Hai cinque minuti per collegarti. Questo limite
    vale solo per l’accesso. Il lettore parte con l’audio disattivato. Tocca
    **Attiva audio** per sentire il gioco.
@@ -1952,7 +1960,7 @@ in tutta la pagina il gesto di trascinamento verso il basso che potrebbe
 ricaricarla per errore. Puoi comunque ricaricarla dal menu del browser.
 
 Per controllare la qualità del video sul dispositivo ricevente in rete locale o
-via Internet, fai clic su **Ingrandisci** in **Spettatore** o apri **Ingegnere**
+via Internet, fai clic su **Ingrandisci** in **Spettatore** o apri **Pilota**
 in **Ingegnere di pista**. Il lettore mostra la risoluzione ricevuta. Nei
 browser compatibili dopo alcuni secondi compare anche la frequenza
 approssimativa dei fotogrammi. La finestra di origine, il computer, il browser,
@@ -1960,13 +1968,13 @@ il codificatore e la rete possono limitare il flusso. Risoluzione o frequenza
 possono essere inferiori anche con il gioco in Full HD.
 
 In **Ingegnere di pista** il lettore è disponibile in tutte le viste. Apri
-**Ingegnere** per vedere un’immagine grande in diretta accanto al
+**Pilota** per vedere un’immagine grande in diretta accanto al
 [pannello del pilota](#123-pannello-del-pilota-osservato). Vedi la finestra di
 LFS del pilota, senza comandi della telecamera. Scegliere un pilota per una
 scheda o la mappa non cambia l’immagine. Puoi attivare **Schermo intero**
 direttamente da ogni vista.
 
-In **Spettatore** avvia e guarda il video in **Generale**. Fai clic su
+In **Spettatore** avvia e guarda il video in **Sessione**. Fai clic su
 **Ingrandisci** nel lettore compatto per aprire **Monitor** con i comandi di
 riproduzione disponibili. I piloti che hai contrassegnato restano sotto
 l’immagine. Fai clic su **Indietro** per tornare alla vista precedente
@@ -1989,8 +1997,8 @@ Quando Studio conferma che qualcuno riceve il video nativo in modalità
 **Spettatore**, inizia ad alternare F9 e F10 in LFS. Devi essere spettatore nel
 gioco o guardare un replay multigiocatore. Un codice di associazione
 inutilizzato, una finestra scelta manualmente nel browser e la modalità
-**Ingegnere** lasciano invariati i pannelli. LFS mantiene i propri nomi, tempi e
-posizioni.
+**Ingegnere di pista** lasciano invariati i pannelli. LFS mantiene i propri
+nomi, tempi e posizioni.
 
 Usa **Pannello LFS** nella [Regia](#109-regia), in Studio o nel browser con
 l’autorizzazione per la telecamera su questo PC o sulla LAN. Gli ospiti via
@@ -2058,7 +2066,7 @@ Il browser cerca aggiornamenti ogni 100 ms (10 Hz). Ordine di gara, cambi di
 posizione, distacchi in gara (al decimo di secondo), velocità, marcia, comandi
 del pilota, confronto con il miglior giro, cronometro del giro, temperature
 delle gomme, bandiere e avvisi restano in diretta. Le mappe e gli strumenti
-della vista **Ingegnere** si muovono in modo fluido tra un aggiornamento e
+della vista **Pilota** si muovono in modo fluido tra un aggiornamento e
 l’altro, di solito a 60 immagini al secondo, anche se arrivano a intervalli
 irregolari. Ciò che vedi è in ritardo di una frazione di secondo. Studio non
 riceve altre richieste.
@@ -2075,14 +2083,15 @@ del leader e indica se il pilota è ai box o ha finito. **Ultimo giro** mostra i
 confronto con il miglior tempo personale. **Miglior giro** mostra quello con il
 giro più veloce della sessione.
 
-**Generale** è la stessa pagina per tutti. **Ingegnere di pista** aggiunge
-un’altra vista, **Ingegnere**. Passando da una vista all’altra conservi la
-selezione e l’auto seguita sulla mappa.
+**Sessione** è la stessa pagina per tutti. **Ingegnere di pista** aggiunge
+due viste, **Pilota** e **Giri**. Passando da una vista all’altra conservi
+la selezione e l’auto seguita sulla mappa.
 
 | Vista | Funzioni |
 | --- | --- |
-| **Generale** | Segui in un’unica pagina la classifica, i piloti che contrassegni, il video, la mappa e le **Azioni**. È uguale nelle due modalità. |
-| **Ingegnere** | Solo in **Ingegnere di pista**. Segui [la tua telemetria](#123-pannello-del-pilota-osservato) in dettaglio, con le auto che ti circondano e i piloti che segui. Su desktop trovi a lato mappa e **Azioni**. |
+| **Sessione** | Segui in un’unica pagina la classifica, i piloti che contrassegni, il video, la mappa e le **Azioni**. È uguale nelle due modalità. |
+| **Pilota** | Solo in **Ingegnere di pista**. Segui [la tua telemetria](#123-pannello-del-pilota-osservato) in dettaglio, con le auto che ti circondano e i piloti che segui. Su desktop trovi a lato mappa e **Azioni**. |
+| **Giri** | Solo in **Ingegnere di pista**. Ripercorri [i giri della sessione](#126-giri-della-sessione) man mano che terminano e confrontane due sulla mappa, nei grafici e curva per curva. |
 | **Mappa** | Solo sul telefono e sugli altri schermi stretti, che mostrano una cosa alla volta. Riunisce il circuito e il pannello [Azioni](#leggere-le-azioni). |
 
 Il pulsante con quattro angoli nell’intestazione mostra l’intero Osservatore a
@@ -2090,7 +2099,7 @@ schermo intero. Premilo ancora per uscire. Compare quando il browser supporta lo
 schermo intero per una pagina. Il pulsante del lettore ingrandisce solo il
 video.
 
-In **Generale** le [schede](#125-piloti-seguiti) dei piloti contrassegnati
+In **Sessione** le [schede](#125-piloti-seguiti) dei piloti contrassegnati
 compaiono sotto la classifica. Su desktop, **Ingrandisci** nell’intestazione
 della mappa dà al circuito la maggior parte della pagina e **Indietro**
 ripristina la vista precedente. Se **Classifica** è stretta, usa il pulsante
@@ -2098,7 +2107,7 @@ delle colonne per vedere tutti i tempi. Scorri lateralmente mantenendo fermi i
 nomi e premi di nuovo il pulsante per la vista compatta.
 
 Su un telefono concentrati su un’attività per vista. Apri **Mappa** per il
-circuito e le **Azioni**, poi torna a **Generale** per la classifica.
+circuito e le **Azioni**, poi torna a **Sessione** per la classifica.
 
 | Nel browser | Contenuto |
 | --- | --- |
@@ -2147,7 +2156,7 @@ circuito e le **Azioni**, poi torna a **Generale** per la classifica.
   accanto alla posizione indica il saldo dalla partenza. Ad esempio P5 con `+3`
   significa che il pilota è partito ottavo. Serve la griglia completa acquisita
   prima che le auto si muovano.
-- **Classifica**, schede A–D e intestazione **Ingegnere** mostrano gli stessi
+- **Classifica**, schede A–D e intestazione **Pilota** mostrano gli stessi
   avvisi. Vedrai solo penalità attive e una croce grigia per i ritiri. In
   classifica le lettere A–D e l’indicatore di inseguimento sulla mappa
   identificano le auto scelte. **Box** mostra il numero di soste.
@@ -2155,7 +2164,7 @@ circuito e le **Azioni**, poi torna a **Generale** per la classifica.
   penalità di tempo. L’etichetta scompare quando LFS rimuove la penalità. Studio
   mantiene l’ordine comunicato da LFS senza applicare autonomamente la penalità.
 - Consulta [Azioni](#leggere-le-azioni) per bandiere, ingressi e uscite dai box,
-  riparazioni, incidenti e cambi pilota. Lo schema dell’auto in **Ingegnere**
+  riparazioni, incidenti e cambi pilota. Lo schema dell’auto in **Pilota**
   mostra le [spie del cruscotto](#123-pannello-del-pilota-osservato).
 - I [tempi di settore](#124-confrontare-i-settori-in-diretta) si aggiornano a
   ogni intermedio InSim e sul traguardo. Il viola indica il miglior settore
@@ -2240,21 +2249,28 @@ scheda per aprire il menu del pilota. Su un touchscreen tieni il dito premuto.
 
 La mappa si apre sull’intero circuito. Se disponibile, l’immagine aerea
 calibrata appare con opacità del 35 %. Seguendo un’auto l’opacità sale al 68 %
-per distinguere meglio la sede stradale agli incroci. Usa il pulsante
-dell’immagine nell’intestazione di **Mappa** per nasconderla, ripristinarla o
-riprovare il caricamento se fallisce. LA non ha un’immagine inclusa. KY8 e KY8R
-hanno una copertura parziale. Puoi seguire le auto anche senza immagine.
-L’Osservatore fornisce solo l’immagine inclusa in Studio per l’ambiente attuale.
-Le immagini personali restano sul tuo PC.
+per distinguere meglio la sede stradale agli incroci. LA non ha un’immagine
+inclusa. KY8 e KY8R hanno una copertura parziale. Puoi seguire le auto anche
+senza immagine. L’Osservatore fornisce solo l’immagine inclusa in Studio per
+l’ambiente attuale. Le tue immagini dei circuiti restano sul tuo PC.
+
+Con **Livelli**, nell’intestazione della mappa, scegli che cosa la mappa
+disegna del circuito. Sono i
+[livelli della mappa dell’analisi](#1312-livelli-e-calibrazione):
+**Immagine aerea**, **Bordi della pista**, **Numeri delle curve**,
+**Traguardo e settori** e **Traiettoria teorica**. Tutti tranne l’ultimo
+partono spuntati, e un livello che il circuito non ha appare in grigio. Il
+browser ricorda la tua scelta, che vale per tutte le mappe della pagina. Se
+l’immagine non si carica, deseleziona **Immagine aerea** e spuntala di nuovo
+per riprovare.
 
 Nell’intestazione della mappa usa **Segui sulla mappa** per scegliere un pilota
 per posizione e nome. La mappa si centra sull’auto con il nord in alto. I segni
 degli intermedi restano visibili. Lo stesso mirino appare accanto al nome del
 pilota in classifica. Questa scelta non modifica la telecamera di LFS.
 
-In **Ingegnere**, il pulsante accanto a quello dell’immagine disegna la
-**Traiettoria teorica** con trattini bianchi. È la linea della mappa
-dell’analisi. Il browser ricorda se l’hai lasciata attiva.
+**Traiettoria teorica** è disponibile solo in **Ingegnere di pista**.
+Disegna con trattini bianchi la linea della mappa dell’analisi.
 
 Regola lo zoom con + e − o con la rotellina. Trascina la mappa per spostarla.
 Su uno schermo tattile usa due dita per regolare lo zoom e spostare la mappa.
@@ -2269,7 +2285,7 @@ indipendentemente da telemetria e overlay.
 
 ### 12.3. Pannello del pilota osservato
 
-In **Ingegnere di pista** apri **Ingegnere** per vedere la telemetria del
+In **Ingegnere di pista** apri **Pilota** per vedere la telemetria del
 pilota osservato, le spie del cruscotto e **Ultima sosta**. Quando il pilota
 autorizza in Studio le istruzioni ai box, accanto al titolo del pannello
 compare **Prossima sosta** per [preparare la sosta](#prossima-sosta-f12).
@@ -2375,8 +2391,8 @@ limitatore box è inserito e lampeggia se l’auto supera il limite.
   [livello dell’overlay](#101-i-24-livelli) con lo stesso nome. Il numero di
   giri è accanto al titolo.
 - **Piloti seguiti** mostra le stesse [schede](#125-piloti-seguiti) di
-  **Generale** per i piloti che hai contrassegnato come A, B, C o D. Per
-  contrassegnare un pilota senza uscire da **Ingegnere**, fai clic destro sulla
+  **Sessione** per i piloti che hai contrassegnato come A, B, C o D. Per
+  contrassegnare un pilota senza uscire da **Pilota**, fai clic destro sulla
   sua freccia nella mappa.
 
 ### 12.4. Confrontare i settori in diretta
@@ -2407,7 +2423,7 @@ sull’intero giro. Alla radio potresti dire «Ti riprende due decimi nel second
 settore. Sei più veloce negli altri due».
 
 Per verificare se il vantaggio aumenta guarda **Intervallo** nella classifica di
-**Generale**. Nella tua riga il verde significa che ti avvicini all’auto davanti
+**Sessione**. Nella tua riga il verde significa che ti avvicini all’auto davanti
 e il rosso che si allontana. Nella riga sotto il verde significa che
 l’inseguitore si avvicina a te.
 
@@ -2421,7 +2437,7 @@ Ogni pilota può avere una sola lettera. Per toglierla scegli **Libera** in quel
 menu.
 
 Le schede sono uguali nelle due modalità. Compaiono sotto la classifica in
-**Generale**, sotto l’immagine in **Monitor** e in **Ingegnere**. Fai clic su
+**Sessione**, sotto l’immagine in **Monitor** e in **Pilota**. Fai clic su
 una scheda per localizzare il suo pilota in classifica e sulla mappa.
 
 Ogni scheda mostra posizione, nome e velocità del pilota, il suo giro, il
@@ -2454,6 +2470,80 @@ la media non è affidabile appare un trattino (—).
 In **Ingegnere di pista** un punto verde identifica il pilota osservato in
 classifica. Per confrontarlo con le auto davanti e dietro usa i
 [riferimenti automatici](#124-confrontare-i-settori-in-diretta).
+
+### 12.6. Giri della sessione
+
+In **Ingegnere di pista**, apri **Giri** per ripercorrere i giri della
+sessione man mano che il pilota li completa e per confrontarne due. La
+vista elenca i giri completi e cronometrati che la registrazione salva,
+quindi con **Solo overlay (senza registrare CSV)** resta vuota. Un’altra
+auto, un altro circuito o un altro pilota fanno ripartire l’elenco.
+
+La pagina mostra soltanto i giri. Non ha modo di salvarli e non lascia
+nulla sul dispositivo dell’ingegnere: chiudendo la pagina vengono
+dimenticati. I file restano sul PC del pilota.
+
+Su questo PC e nella tua rete locale, **Giri** compare ogni volta che la
+pagina mostra la telemetria del pilota. Un ospite via Internet la ottiene
+solo finché tieni spuntata
+[**Consenti a questo ingegnere di vedere i miei giri**](#condividere-via-internet)
+per quel dispositivo.
+
+Il primo blocco riguarda lo stint in corso.
+
+- Quattro cifre lo riassumono: **Miglior giro**, **Tempo medio** con il
+  numero di giri considerati, **Miglior tempo teorico**, che somma i
+  migliori settori, e **Consumo per giro** con i giri che il carburante
+  rimasto consente. La media esclude una partenza dalla griglia e i giri
+  di ingresso e di uscita dai box.
+- L’elenco ha il giro più recente in alto, con il tempo, i settori e il
+  carburante consumato, come quota del serbatoio. Il verde indica il
+  miglior giro e il miglior settore di ogni tipo. **Partenza** e **Box**
+  segnalano una partenza dalla griglia e un giro finito ai box. Quando gli
+  stint sono più di uno, ognuno ha il suo titolo.
+- **Passo** disegna i tempi dello stint, con un punto verde sul giro
+  migliore e punti grigi su quelli che non contano. Accanto al titolo ci
+  sono l’andamento in secondi al giro e **Costanza**, la dispersione dei
+  tempi.
+- **Gomme** disegna la temperatura dell’aria in ogni gomma alla fine di
+  ciascun giro.
+
+Il secondo blocco confronta due giri. Il giro che guardi, contrassegnato
+con `L`, è il più recente finché **Segui l’ultimo giro** è spuntato. Fai
+clic su un giro dell’elenco, o sceglilo nel primo elenco a discesa, per
+guardarne un altro. Il riferimento, contrassegnato con `R`, è il migliore
+degli altri giri, a meno che tu ne scelga uno nel secondo elenco a discesa.
+La cifra grande accanto è la differenza fra i due tempi. Un giro solo viene
+mostrato da solo.
+
+La mappa è quella delle altre viste, con gli stessi **Livelli**, lo stesso
+zoom e gli stessi gesti. Disegna entrambi i giri, e un’auto segna il punto
+che guardi nei grafici. L’elenco accanto a **Livelli** sceglie con che cosa
+si colora il giro, come
+[nella mappa dell’analisi](#1311-colorare-i-giri): **Giro**,
+**Tempo guadagnato / perso**, **Velocità**, **Acceleratore / freno** o
+**Stato gomme**. Finché non scegli, due giri sono colorati in base al tempo
+guadagnato o perso e un giro solo mantiene il suo colore. Una scelta per
+cui la registrazione non ha dati appare in grigio. La scala è sotto la
+mappa, e il browser ricorda la tua scelta.
+
+**Curva per curva** è una versione più breve della
+[tabella di Studio](#51-confrontare-una-curva-con-il-riferimento). Le
+piccole cifre colorate sono la variazione rispetto al riferimento, in verde
+quando è in meglio. **Rettilinei** e **Giro** completano la somma: le
+righe danno insieme la differenza fra i due giri. Fai clic su una curva e
+la mappa la ingrandisce, i grafici la mostrano con 100 m per lato e l’auto
+si porta al suo punto di corda. Fai clic su **Giro** per rivedere il giro
+intero.
+
+I grafici disegnano **Δ tempo**, **Velocità**, **Acceleratore e freno**,
+**Sterzo** e **Marcia** lungo il giro, con il riferimento a linea
+tratteggiata. Le fasce numerate sullo sfondo sono le curve. Passa il
+puntatore sui grafici, o toccali, per leggere i due giri in quel punto e
+vedere lì l’auto sulla mappa. Il punto resta segnato quando il puntatore
+esce. Ingrandisci con la rotellina del mouse, con due dita o con + e −.
+Con lo zoom attivo, trascina con il mouse per spostarti lungo il giro.
+**Reimposta zoom** o un doppio clic mostrano di nuovo il giro intero.
 
 [Torna all’indice](#indice)
 
@@ -2620,8 +2710,8 @@ lettere dell’overlay. Per ogni tema puoi passare da **Scuro** a **Chiaro** e
 viceversa. Studio applica subito le modifiche e ricorda le tue scelte.
 
 La pagina Osservatore adotta il tema e la modalità chiara o scura di
-Studio senza dover ricaricare la pagina. La tua immagine resta in Studio.
-Le mappe e il video rimangono senza filtri.
+Studio senza dover ricaricare la pagina, e mostra nella sua intestazione
+l’immagine della barra dei menu. Le mappe e il video rimangono senza filtri.
 
 Con **Tema personalizzato** scegli i tuoi colori e caratteri. In
 **Personalizzazione → Tema** seleziona **Modifica tema personalizzato…**,
@@ -2643,7 +2733,9 @@ mostrare la tua immagine nella barra dei menu. Usa un file PNG, JPG
 o WebP di massimo 8 MB e 25 megapixel. Studio salva una copia ridotta
 nel profilo locale. L’immagine resta visibile quando cambi tema. Seleziona
 **Nessuna immagine** per nasconderla o **Live for Speed** per ripristinare
-il logo originale.
+il logo originale. L’intestazione della pagina Osservatore mostra la stessa
+immagine. La vede chiunque possa aprire la pagina, compresi gli ospiti via
+Internet.
 
 Su Windows, Studio riproduce un breve suono all’avvio. Per disattivarlo,
 deseleziona **Personalizzazione → Suono di avvio**.

@@ -14,6 +14,10 @@ With LAN enabled, the local browser can separately open a one-viewer
 WebRTC handshake. Studio can also offer a direct game feed on Windows.
 The HTTP handler only carries signalling, never video or audio.
 Pedals and steering are part of the engineer's own telemetry only.
+So are the laps of the session (``laps.json``, and each lap whole as
+``laps/<id>.json``, see :mod:`lfs_telemetry.telemetry.session_laps`): the
+server keeps them only while the picture it serves is the engineer's, and
+gives them to an Internet guest only with a permission of their own.
 
 The ordinary page is read-only. Studio can separately grant camera control
 for one run of the server. Only a browser with that temporary permission
@@ -29,9 +33,11 @@ The HTTP server uses the standard library and runs on its own thread without Qt.
 from __future__ import annotations
 
 import gzip
+import hashlib
 import json
 import logging
 import math
+import re
 import secrets
 import socket
 import sys
@@ -74,6 +80,27 @@ _CAMERA_TTL_S = 0.5
 _COMMAND_LIMIT = 512
 _SIGNAL_LIMIT = 64 * 1024
 _UNAVAILABLE = b'{"director":{"allowed":false},"rows":[]}'
+#: The laps of the session of the verified driver: their list, and each lap by its number.
+LAPS_PATH = "/laps.json"
+#: The image of the menu bar of Studio, for the header of the page: a PNG of
+#: 544 by 128 pixels at the most, which weighs far less than this.
+HEADER_PATH = "/header.png"
+HEADER_MAX_BYTES = 512 * 1024
+_PNG = b"\x89PNG\r\n\x1a\n"
+_LAP_PATH = re.compile(r"/laps/[1-9][0-9]{0,8}\.json")
+_TIMING_DOCUMENTS = ("state.json", "events.json", "track.json", "strings.json", "laps.json")
+
+
+def is_laps_path(path: str) -> bool:
+    """Whether ``path`` is the list of the laps or one lap of it."""
+    return path == LAPS_PATH or _LAP_PATH.fullmatch(path) is not None
+
+
+def _compressible(path: str) -> bool:
+    """The read-only documents of the timing, whatever the tunnel puts before them."""
+    return path.rsplit("/", 1)[-1] in _TIMING_DOCUMENTS or (
+        re.search(r"/laps/[1-9][0-9]{0,8}\.json$", path) is not None
+    )
 
 
 def typeface(path: str) -> bytes | None:
@@ -235,8 +262,7 @@ class _ObserverHandler(BaseHTTPRequestHandler):
             and self.command in ("GET", "HEAD")
             and len(body) >= 1024
             and kind == _JSON
-            and self.path.rsplit("/", 1)[-1]
-            in ("state.json", "events.json", "track.json", "strings.json")
+            and _compressible(self.path)
         ):
             self.send_header("Vary", "Accept-Encoding")
             encodings = self.headers.get("Accept-Encoding", "").lower().split(",")
@@ -467,6 +493,9 @@ class ObserverServer:
         self._events: list[dict[str, Any]] = []
         self._revision = 0
         self._appearance: dict[str, Any] | None = None
+        self._skin: dict[str, Any] | None = None
+        self._header: bytes | None = None
+        self._header_mark = ""
         self._documents: dict[str, bytes] = {
             # Before the first snapshot: the picture of an empty track.
             "/state.json": _encode(observer_state({})),
@@ -501,8 +530,38 @@ class ObserverServer:
         """Share the user's own skin as plain colours, a radius and typeface names."""
         self._share_appearance(custom_appearance(skin))
 
-    def _share_appearance(self, appearance: dict[str, Any]) -> None:
+    def set_header_image(self, png: bytes | None) -> None:
+        """Share the image of the menu bar of Studio, or take it away with ``None``.
+
+        The picture alone, as Studio shows it: already reduced and with
+        none of what its file said besides (``studio/widgets/personalization.py``).
+        The pages learn of it through the appearance, which carries a mark
+        of the picture and nothing of it, and fetch it apart.
+        """
+        if png is not None and (
+            type(png) is not bytes or not png.startswith(_PNG) or len(png) > HEADER_MAX_BYTES
+        ):
+            raise ValueError("Invalid Observer header image")
         with self._lock:
+            self._header = png
+            self._header_mark = hashlib.sha256(png).hexdigest()[:12] if png else ""
+            skin = self._skin
+        if skin is not None:
+            self._share_appearance(skin)
+
+    def header_image(self) -> bytes | None:
+        """The image of the header, for whoever is shown the page.
+
+        It says nothing of the driver, so a guest who waits for one has it
+        too: the appearance that their page is given names it.
+        """
+        with self._lock:
+            return self._header
+
+    def _share_appearance(self, skin: dict[str, Any]) -> None:
+        with self._lock:
+            self._skin = skin
+            appearance = {**skin, "image": self._header_mark} if self._header_mark else skin
             if self._appearance == appearance:
                 return
             self._appearance = appearance
@@ -530,6 +589,8 @@ class ObserverServer:
         with self._lock:
             if not engineer or not state.get("live"):
                 self.pits.update(None)
+            if not engineer:
+                self._forget_laps()
             if self._engineer != engineer or self._driver_away != away:
                 self._engineer = engineer
                 self._driver_away = away
@@ -582,8 +643,12 @@ class ObserverServer:
             )
         )
 
-    def remote_document(self, session: object, path: str) -> bytes | None:
-        """Limit each invitation to the timing documents for its own session."""
+    def remote_document(self, session: object, path: str, *, laps: bool = False) -> bytes | None:
+        """Limit each invitation to the timing documents for its own session.
+
+        ``laps`` adds the laps of the session, for a guest of the engineer's page
+        that the host has let see them.
+        """
         with self._lock:
             if not self._remote_live(session):
                 if session is not None and session is self._engineer_invitation:
@@ -591,7 +656,9 @@ class ObserverServer:
                         return self._documents[path]
                     return self._empty_track.get(path)
                 return None
-            if path not in ("/state.json", "/track.json", "/events.json", "/strings.json"):
+            if path not in ("/state.json", "/track.json", "/events.json", "/strings.json") and not (
+                laps and self._engineer and is_laps_path(path)
+            ):
                 return None
             return self._documents.get(path)
 
@@ -637,6 +704,31 @@ class ObserverServer:
     def set_strings(self, strings: dict[str, str]) -> None:
         """The texts of the page, by key, in the language to show."""
         self._put("/strings.json", strings)
+
+    def set_lap(self, lap_id: int, document: dict[str, Any]) -> None:
+        """One lap of the session whole, for the engineer's page to compare with another.
+
+        It is the telemetry of the verified driver: like the list of :meth:`set_laps`,
+        it is only taken while the picture served is the engineer's.
+        """
+        body = _encode_timing(document)
+        with self._lock:
+            if self._engineer:
+                self._documents[f"/laps/{int(lap_id)}.json"] = body
+
+    def set_laps(self, listing: dict[str, Any] | None) -> None:
+        """The list of the laps of the session. ``None``: there are none, forget every lap."""
+        body = None if listing is None else _encode_timing(listing)
+        with self._lock:
+            if body is None or not self._engineer:
+                self._forget_laps()
+            else:
+                self._documents[LAPS_PATH] = body
+
+    def _forget_laps(self) -> None:
+        """Called with the lock held."""
+        for path in [path for path in self._documents if is_laps_path(path)]:
+            del self._documents[path]
 
     def enable_camera(self) -> str:
         """Grant access from Studio. A new grant immediately replaces the old link."""
@@ -836,6 +928,13 @@ class ObserverServer:
                         self._reply(HTTPStatus.NOT_FOUND)
                     else:
                         self._reply(HTTPStatus.OK, image[0], "image/webp", environment=image[1])
+                    return
+                if self.path == HEADER_PATH:
+                    header = owner.header_image()
+                    if header is None:
+                        self._reply(HTTPStatus.NOT_FOUND)
+                    else:
+                        self._reply(HTTPStatus.OK, header, "image/png")
                     return
                 if self.command == "GET" and self.path == "/video.json":
                     if not self._same_origin(loopback=True):

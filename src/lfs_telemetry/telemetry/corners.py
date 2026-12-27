@@ -77,6 +77,7 @@ __all__ = [
     "Corner",
     "corner_at",
     "corners_of",
+    "track_corners",
 ]
 
 #: A stretch whose radius is above this is straight: the limit
@@ -127,16 +128,26 @@ def corners_of(lap: LapTelemetry) -> list[Corner]:
     is nothing to tell corners from: a track without bends, or an unknown
     track and a lap without lap position.
     """
-    track = lap.track
+    known = track_corners(lap.track)
+    return _corners_of_own_path(lap) if known is None else known
+
+
+def track_corners(track: str | None) -> list[Corner] | None:
+    """The corners of a track the application knows, in driving order.
+
+    From the track's own path, with no lap: what a map of the circuit
+    numbers its bends by. ``None`` for a track the application has no
+    table of.
+    """
     geometry = cached_track_geometry(track) if track else None
-    if geometry is not None and geometry.num_nodes >= 3:
-        return _corners(
-            geometry.s_m,
-            geometry.curvature_1_per_m,
-            geometry.segment_kind,
-            lap_length_m=float(geometry.lap_length_m) if geometry.closed else None,
-        )
-    return _corners_of_own_path(lap)
+    if geometry is None or geometry.num_nodes < 3:
+        return None
+    return _corners(
+        geometry.s_m,
+        geometry.curvature_1_per_m,
+        geometry.segment_kind,
+        lap_length_m=float(geometry.lap_length_m) if geometry.closed else None,
+    )
 
 
 def corner_at(corners: Sequence[Corner], position_m: float) -> Corner | None:

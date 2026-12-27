@@ -44,25 +44,49 @@ versioning; dates are UTC.
 - Empty check boxes stand out in every dark skin, number fields show their two
   arrows in all skins and drop-down lists have a clean one. The title of the
   floating lap list is readable again in dark skins.
-- The **Engineer** view of Observer is now the dashboard of the car, with the
+- The views of the Observer page have new names. **Overview** is now
+  **Session**, for spectators too, and the view of the race engineer that was
+  **Engineer** is **Driver**. The mode of Studio is still **Race engineer**.
+- **Laps** is a new view for the race engineer. It lists the laps of the
+  session as each one ends, with their sectors, and the pace, fuel and tyre
+  temperatures of the stint. It compares two of them, by default the newest
+  with the best of the others: the time gained or lost along the lap, speed,
+  pedals, steering and gear, and a table of the corners. Move the pointer over
+  the charts to read both laps at that place and to see the car there on the
+  map. The wheel zooms the charts about the pointer and dragging moves them.
+  Click a corner of the table and the map and every chart show it. The map can
+  be painted as the Analysis map of Studio: **Lap**, **Time gained / lost**,
+  **Speed**, **Throttle / brake** or **Tyre state**. The page only shows the
+  laps: it keeps nothing and has no way to save them. A guest over the
+  Internet sees them only while you tick **Let this engineer see my laps**
+  for that device.
+- Every map of Observer has the **Layers** of the Analysis map: **Aerial
+  picture**, **Track edges**, **Corner numbers**, **Finish line and sectors**
+  and **Theoretical line**. The browser remembers them, and they are the same
+  for every map of the page. The menu replaces the two buttons for the picture
+  and for the line. The numbers of the corners are new on these maps.
+- The image of the menu bar of Studio (**Personalization → Custom image**) is
+  shown in the header of the Observer pages as well. Anyone who can open the
+  page sees it, guests over the Internet included.
+- The **Driver** view of Observer is now the dashboard of the car, with the
   instruments of the overlay. **Driver inputs** has the speedometer, the rev
   counter, the gear and the pedals and steering wheel of the new **Pedals and
   steering** layer. **Car** has the four tyres that empty as they lose grip and
   light up with the same signs. **Strategy** has the two fuel screens. Three
   lamps show the blue and yellow flags and the pit limiter. Without a signal
   the instruments stay in place, empty.
-- **Engineer** also has the two delta dials of the overlay, **Δ time** and
+- **Driver** also has the two delta dials of the overlay, **Δ time** and
   **Δ speed**, against the driver's best lap. The time is live, to a tenth of a
   second, and **Performance** keeps the exact difference at the last timing
   line. In a race, the top of the panel shows the gaps to the cars in front and
   behind and how much each one changed over the last lap.
-- The dials, the radar and the limiter lamp of **Engineer** follow the scales
+- The dials, the radar and the limiter lamp of **Driver** follow the scales
   and limits the driver sets for the overlay.
-- Tyre temperatures in **Engineer** keep the reading of now in large figures and
+- Tyre temperatures in **Driver** keep the reading of now in large figures and
   add the mean of the last whole laps, up to three. They also tell how much each
   tyre warmed up or cooled down from one lap to the next, and which end and side
   of the car run warmer.
-- **Engineer** also gains **Track traffic**, with the cars around the driver on
+- **Driver** also gains **Track traffic**, with the cars around the driver on
   the road, **Theoretical line**, **Pace** and **Driver tracking**, with the
   cards of the drivers you mark as A, B, C or D. They take the place of
   **Rivals**. **Performance** still compares your sectors with those of the cars
@@ -71,9 +95,9 @@ versioning; dates are UTC.
   usually 60 pictures a second. The map used to stop at 30, and a reading that
   came late made the cars jump. What you see is a fraction of a second behind
   the last reading.
-- **Overview** is now a single Observer page for everybody, with the standings,
+- **Session** is now a single Observer page for everybody, with the standings,
   the drivers you track, the video, the map and **Actions**. **Race engineer**
-  only adds **Engineer**. The **Driver tracking** tab and the option **Video on
+  only adds **Driver**. The **Driver tracking** tab and the option **Video on
   other tabs** are gone. **Map** stays on phones and other narrow screens. On
   wider ones, **Enlarge** in the map header opens the large circuit.
 - Right-click a driver in the standings, on the map or on a card to track them
@@ -173,8 +197,9 @@ versioning; dates are UTC.
   the road. It used to come within a wheel of the edge, bend sharply between two
   points of the track table and leave a step at the finish line. The three maps
   draw the same line.
-- The map of **Engineer** in Observer can draw the theoretical line. Use the
-  button beside the picture one. The browser remembers your choice.
+- The maps of the race engineer in Observer can draw the theoretical line.
+  Tick **Theoretical line** under **Layers**. The browser remembers your
+  choice.
 - Turkish joins the languages of Studio, the overlay, Observer, the channel
   guide, the user manual and the installer. Choose **Türkçe** under
   **View → Language**. Titles in capitals keep the dot of the Turkish i, and

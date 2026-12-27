@@ -111,6 +111,24 @@ assert.deepEqual(screen.matrix,base.matrix);
     )
 
 
+def test_the_gates_of_the_sectors_are_drawn_only_while_their_layer_is_ticked():
+    _run_page_script(
+        _CANVAS
+        + r"""
+const gates = () => screen.strokes.filter(v => v===MAP_STYLE.sector || v===MAP_STYLE.finish);
+drawMap(state);
+// The finish line and the line of the one split of this circuit.
+assert.deepEqual(gates(),[MAP_STYLE.finish,MAP_STYLE.sector]);
+mapLayers.sectors = false;
+screen.strokes.length = 0;
+drawMap(state);
+assert.deepEqual(gates(),[]);
+// The cars are drawn all the same.
+assert.equal(screen.cars,2);
+"""
+    )
+
+
 def test_track_image_pit_extent_and_pixel_geometry_invalidate_one_reusable_canvas():
     _run_page_script(
         _CANVAS

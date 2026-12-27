@@ -17,7 +17,7 @@ F. Martinez Gamo (wuu sur LFS, naiqun sur CESAV) a créé LFS Race Engineer en s
 | Démarrage | [1. Installation](#1-installation-et-mises-à-jour) · [2. Connexion à LFS](#2-connexion-à-lfs) · [3. Fenêtre et raccourcis](#3-se-repérer-dans-studio) · [4. Sélection des tours](#4-choisir-les-tours-et-fixer-une-référence) |
 | Comparaison | [5. Analyse et canaux](#5-analyse-et-canaux-de-télémétrie) · [6. Amortisseurs](#6-amortisseurs) · [7. Secteurs](#7-secteurs) · [8. Relais](#8-relais) |
 | Direct | [9. Capture](#9-enregistrer-une-session) · [10. Overlay](#10-onglet-overlay) · [11. VR](#11-duplication-vr) · [12. Observateur](#12-onglet-observateur) |
-| En piste | [Trafic et radar](#107-distinguer-les-rivaux-du-trafic) · [Carte en direct et couleurs](#108-carte-en-direct-et-couleurs) · [Panneau du pilote](#123-panneau-du-pilote-observé) · [Comparaison des secteurs](#124-comparer-les-secteurs-en-direct) |
+| En piste | [Trafic et radar](#107-distinguer-les-rivaux-du-trafic) · [Carte en direct et couleurs](#108-carte-en-direct-et-couleurs) · [Panneau du pilote](#123-panneau-du-pilote-observé) · [Comparaison des secteurs](#124-comparer-les-secteurs-en-direct) · [Tours de la session](#126-tours-de-la-session) |
 | Référence | [13. Carte et dénivelé](#13-carte-du-circuit-et-dénivelé) · [14. Menus et RAF](#14-menus-et-importation-de-replays) · [15. Données des voitures](#15-données-des-voitures) · [16. Fichiers et sauvegardes](#16-fichiers-et-sauvegardes) |
 | Partage | [Partager la page](#partager-la-page) · [Partager la vidéo en direct](#partager-la-vidéo-en-direct) · [Partager sur Internet](#partager-sur-internet) · [Partager les commandes de caméra](#partager-les-commandes-de-caméra) · [Prochain arrêt (F12)](#prochain-arrêt-f12) |
 | Aide | [17. Exemples](#17-trois-exemples-pratiques) · [18. Dépannage](#18-dépannage) · [19. Limites](#19-interpréter-les-résultats) |
@@ -1152,7 +1152,7 @@ initiale même si le calque est masqué.
 | **Radar** | **Rouge**, **Jaune**, **Blanc** | Anneaux à 2, 5 et 12 m. Plages respectives de 0,5 à 50 m, de 1 à 80 m et de 2 à 200 m. Gardez les distances dans l’ordre croissant. |
 | **Infos de session** | **Vue compacte** | Masque le classement et conserve les données du pilote et le nom du leader. Vous pouvez aussi double-cliquer sur la fenêtre déverrouillée pour changer de vue. |
 
-Les cadrans, le radar et le voyant du limiteur de la vue **Ingénieur** de
+Les cadrans, le radar et le voyant du limiteur de la vue **Pilote** de
 l’Observateur suivent ces mêmes réglages.
 
 ### 10.4. LFS en plein écran
@@ -1566,7 +1566,7 @@ les tours et les événements.
    Studio a vérifié que la capture reçoit les données du pilote humain local.
    Cette option est indisponible pour les spectateurs, les voitures pilotées
    par l’IA, les replays et lorsque la caméra de LFS suit un pilote distant.
-3. Dans le navigateur, ouvrez **Ingénieur** pour afficher la télémétrie du
+3. Dans le navigateur, ouvrez **Pilote** pour afficher la télémétrie du
    pilote à côté de la [vidéo facultative](#diffusion-sur-le-pc-de-lfs).
    La vidéo est désactivée au départ. Vous pouvez
    [la partager avec un autre appareil](#partager-la-vidéo-en-direct).
@@ -1604,7 +1604,7 @@ Studio et LFS. La vidéo est facultative.
    case pour révoquer l’autorisation, même pendant la suspension. Hors
    course, accordez de nouveau l’accès à chaque arrêt. Vous pouvez aussi
    cocher cette case [avant de créer le lien](#partager-sur-internet).
-3. Dans le navigateur, ouvrez l’onglet **Ingénieur** et sélectionnez
+3. Dans le navigateur, ouvrez l’onglet **Pilote** et sélectionnez
    **Prochain arrêt** à côté de **Pilote observé**. Ce raccourci apparaît si
    vous avez l’autorisation et que la voiture peut recevoir des consignes. Ouvrir le
    panneau n’envoie aucun ordre. Dans **Autonomie visée (tours)**, indiquez
@@ -1668,7 +1668,7 @@ les consignes de carburant et d’usure des pneus. Vérifiez le choix de
 réparation dans F12. Révoquer l’accès laisse dans le jeu les consignes
 déjà envoyées.
 
-**Dernier arrêt** est disponible dans **Ingénieur** même sans accès aux
+**Dernier arrêt** est disponible dans **Pilote** même sans accès aux
 commandes F12. Dès que LFS signale la fin d’un arrêt, le temps d’immobilisation
 s’affiche. Si les détails de l’intervention sont disponibles, le panneau
 indique aussi le numéro de l’arrêt, les tours accomplis, les pneus montés
@@ -1696,8 +1696,9 @@ Studio conserve le réglage du réseau local après un redémarrage.
 
 La page locale utilise HTTP et ne demande aucun mot de passe. Quand l’accès
 au réseau local est activé, tout appareil qui peut joindre l’adresse et le
-port peut suivre la session, y compris la télémétrie du pilote en mode
-**Ingénieur de course**. Le code vidéo protège uniquement l’accès au flux.
+port peut suivre la session, y compris la télémétrie et les tours du pilote
+en mode **Ingénieur de course**. Le code vidéo protège uniquement l’accès
+au flux.
 Studio essaie d’abord le port 8765. S’il est occupé, Studio choisit un port
 libre et l’inclut dans l’adresse. Copiez à nouveau le lien s’il change.
 
@@ -1770,7 +1771,7 @@ carte indépendamment de la caméra de LFS.
    deuxième navigateur, même si les deux ont la même adresse IP. Studio
    affiche **Appareil 1** et **Appareil 2** dans l’ordre des autorisations.
 9. Si vous avez inclus la vidéo, chaque invité peut appuyer sur
-   **Voir le direct** dans **Vue d’ensemble**. Studio commence à capturer la
+   **Voir le direct** dans **Session**. Studio commence à capturer la
    fenêtre du jeu dès que le premier spectateur se connecte. Le lecteur
    démarre en sourdine. Cliquez sur **Activer le son** si le son du jeu est
    disponible. Sur Internet, la vidéo est uniquement en direct, sans pause
@@ -1819,6 +1820,12 @@ Un invité sur Internet ne peut ni utiliser **Auto**, ni mettre en pause,
 rembobiner ou avancer un replay dans LFS, ni demander le téléchargement
 des skins.
 
+*Laisser un ingénieur voir vos tours.* En mode **Ingénieur de course**,
+cochez **Laisser cet ingénieur voir mes tours** sur la ligne de l’appareil
+autorisé pour donner à ce navigateur la vue
+[Tours](#126-tours-de-la-session). Chaque appareil a sa propre case.
+Décochez-la pour lui retirer les tours.
+
 *Entre les courses.* Votre ingénieur reste associé pendant les passages
 aux stands, les redémarrages de course et les changements de session.
 Si la capture ne peut pas vérifier l’identité du pilote local, **En attente du pilote**
@@ -1841,9 +1848,10 @@ ou d’accès réseau, si vous désactivez la page Observateur, si vous quittez
 Studio ou si le tunnel est interrompu. Créez un nouveau lien pour modifier
 les autorisations vidéo.
 
-Cloudflare traite la page, l’image du circuit, les données de session, la
-télémétrie du pilote partagée, les choix de caméra autorisés et les
-informations de connexion échangées au démarrage de la vidéo. Le service
+Cloudflare traite la page, l’image de son en-tête, l’image du circuit, les
+données de session, la télémétrie et les tours du pilote partagés, les
+choix de caméra autorisés et les informations de connexion échangées au
+démarrage de la vidéo. Le service
 temporaire Quick Tunnel est destiné aux essais et ne garantit pas sa
 disponibilité. Partagez uniquement les données que vous acceptez de
 transmettre par ce service.
@@ -1940,7 +1948,7 @@ Internet, consultez [Partager sur Internet](#partager-sur-internet).
    l’accès depuis le réseau local est désactivé, la vidéo se connecte toute
    seule. Sur un autre appareil, ouvrez l’adresse réseau habituelle affichée
    par Studio.
-4. Repérez le lecteur dans **Vue d’ensemble**. S’il n’est pas encore
+4. Repérez le lecteur dans **Session**. S’il n’est pas encore
    connecté, saisissez le code et appuyez sur **Connexion**. Vous disposez
    de cinq minutes pour vous connecter. Ce délai s’applique uniquement à
    l’établissement de la connexion. Le lecteur démarre en sourdine. Appuyez
@@ -2036,7 +2044,7 @@ inadvertance. Vous pouvez toujours l’actualiser par le menu du navigateur.
 
 Pour vérifier la qualité vidéo sur l’appareil qui reçoit le flux par
 réseau local ou Internet, cliquez sur **Agrandir** en mode **Spectateur**
-ou ouvrez **Ingénieur** en mode **Ingénieur de course**. Le lecteur indique
+ou ouvrez **Pilote** en mode **Ingénieur de course**. Le lecteur indique
 la résolution reçue. Si le navigateur le permet, une estimation du nombre
 d’images par seconde apparaît après quelques secondes. La fenêtre source,
 l’ordinateur, le navigateur, l’encodeur et le réseau peuvent limiter le
@@ -2044,13 +2052,13 @@ flux. La résolution ou la fréquence d’images peut être inférieure à la
 cible même si la fenêtre du jeu est en Full HD.
 
 En mode **Ingénieur de course**, le lecteur est disponible dans toutes les
-vues. Ouvrez **Ingénieur** pour voir l’image en direct en grand à côté du
+vues. Ouvrez **Pilote** pour voir l’image en direct en grand à côté du
 [panneau du pilote](#123-panneau-du-pilote-observé). Vous voyez la fenêtre
 LFS du pilote, sans commande de caméra. Choisir un pilote pour une fiche ou
 pour la carte ne change pas l’image. Vous pouvez passer directement en
 **Plein écran** depuis chaque vue.
 
-En mode **Spectateur**, lancez et regardez la vidéo dans **Vue d’ensemble**.
+En mode **Spectateur**, lancez et regardez la vidéo dans **Session**.
 Cliquez sur **Agrandir** dans le lecteur compact pour ouvrir **Moniteur**
 avec les commandes de lecture auxquelles vous avez accès. Les pilotes que
 vous avez marqués restent sous l’image. Cliquez sur **Retour** pour
@@ -2073,7 +2081,7 @@ Quand Studio confirme que quelqu’un reçoit la vidéo native en mode
 **Spectateur**, il commence à alterner F9 et F10 dans LFS. Vous devez être
 spectateur dans le jeu ou regarder un replay multijoueur. Un code
 d’association inutilisé, une fenêtre choisie manuellement dans le navigateur
-et le mode **Ingénieur** laissent les panneaux inchangés. LFS conserve son
+et le mode **Ingénieur de course** laissent les panneaux inchangés. LFS conserve son
 propre affichage des noms, des temps et des positions.
 
 Utilisez **Panneau LFS** dans [Réalisation](#109-réalisation), dans Studio
@@ -2150,7 +2158,7 @@ course, les changements de position, les écarts en course (au dixième de
 seconde), la vitesse, le rapport engagé, les commandes du pilote, la comparaison
 avec le meilleur tour, le chrono du tour, la température des pneus, les drapeaux
 et les alertes restent en direct. Les cartes et les instruments de la vue
-**Ingénieur** bougent avec fluidité entre deux mises à jour, en général à 60
+**Pilote** bougent avec fluidité entre deux mises à jour, en général à 60
 images par seconde, même si elles arrivent à intervalles irréguliers. Ce que
 vous voyez a une fraction de seconde de retard. Cela ne demande aucune requête
 supplémentaire à Studio.
@@ -2169,14 +2177,15 @@ ou a terminé. **Dernier tour** compare le dernier chrono au meilleur tour
 personnel du pilote. **Meilleur tour** compare ce record personnel au
 meilleur temps de la session.
 
-**Vue d’ensemble** est la même page pour tout le monde. Le mode
-**Ingénieur de course** ajoute une vue, **Ingénieur**. Changer de vue
-conserve votre sélection et la voiture suivie sur la carte.
+**Session** est la même page pour tout le monde. Le mode
+**Ingénieur de course** ajoute deux vues, **Pilote** et **Tours**. Changer
+de vue conserve votre sélection et la voiture suivie sur la carte.
 
 | Vue | Fonctions |
 | --- | --- |
-| **Vue d’ensemble** | Suivez sur une seule page le classement, les pilotes que vous marquez, la vidéo, la carte et les **Actions**. Elle est identique dans les deux modes. |
-| **Ingénieur** | Uniquement en mode **Ingénieur de course**. Suivez [votre télémétrie](#123-panneau-du-pilote-observé) en détail, avec les voitures qui vous entourent et les pilotes que vous suivez. Sur ordinateur, la carte et les **Actions** restent à côté. |
+| **Session** | Suivez sur une seule page le classement, les pilotes que vous marquez, la vidéo, la carte et les **Actions**. Elle est identique dans les deux modes. |
+| **Pilote** | Uniquement en mode **Ingénieur de course**. Suivez [votre télémétrie](#123-panneau-du-pilote-observé) en détail, avec les voitures qui vous entourent et les pilotes que vous suivez. Sur ordinateur, la carte et les **Actions** restent à côté. |
+| **Tours** | Uniquement en mode **Ingénieur de course**. Revoyez [les tours de la session](#126-tours-de-la-session) à mesure qu’ils se terminent et comparez-en deux sur la carte, sur les graphiques et virage par virage. |
 | **Carte** | Uniquement sur téléphone et sur les autres écrans étroits, qui affichent une chose à la fois. Elle réunit le circuit et le panneau [Actions](#lire-les-actions). |
 
 Le bouton à quatre coins dans l’en-tête affiche tout l’Observateur en
@@ -2184,7 +2193,7 @@ plein écran. Appuyez à nouveau pour quitter ce mode. Ce bouton apparaît
 si le navigateur prend en charge le plein écran pour une page entière.
 Le bouton du lecteur agrandit uniquement la vidéo.
 
-Dans **Vue d’ensemble**, les [fiches](#125-suivi-des-pilotes) des pilotes
+Dans **Session**, les [fiches](#125-suivi-des-pilotes) des pilotes
 marqués apparaissent sous le classement. Sur ordinateur, **Agrandir** dans
 l’en-tête de la carte donne au circuit la plus grande partie de la page et
 **Retour** rétablit la vue précédente. Quand **Classement** est étroit, le
@@ -2193,7 +2202,7 @@ tableau horizontalement en gardant les noms fixes et appuyez à nouveau sur
 le bouton pour revenir à la vue compacte.
 
 Sur un téléphone, privilégiez une tâche par vue. Ouvrez **Carte** pour
-voir le circuit et les **Actions**, puis revenez à **Vue d’ensemble** pour
+voir le circuit et les **Actions**, puis revenez à **Session** pour
 consulter le classement.
 
 | Dans le navigateur | Informations affichées |
@@ -2248,7 +2257,7 @@ consulter le classement.
   Par exemple, P5 avec `+3` indique que le pilote est parti huitième.
   Il faut avoir enregistré la grille complète avant que les voitures
   ne se mettent en mouvement.
-- **Classement**, les fiches A à D et l’en-tête **Ingénieur** affichent les
+- **Classement**, les fiches A à D et l’en-tête **Pilote** affichent les
   mêmes alertes. Seules les pénalités actives et une croix grise en cas
   d’abandon apparaissent. Dans le classement, les lettres A à D et le repère
   de suivi sur la carte identifient les voitures choisies. **Stands**
@@ -2258,7 +2267,7 @@ consulter le classement.
   Studio conserve l’ordre fourni par LFS sans appliquer lui-même la pénalité.
 - Consultez les [Actions](#lire-les-actions) pour les drapeaux, entrées et
   sorties des stands, réparations, incidents et changements de pilote.
-  Le schéma de la voiture dans **Ingénieur** montre vos
+  Le schéma de la voiture dans **Pilote** montre vos
   [voyants du tableau de bord](#123-panneau-du-pilote-observé).
 - Les [temps par secteur](#124-comparer-les-secteurs-en-direct)
   s’actualisent à chaque intermédiaire InSim et sur la ligne d’arrivée. Le
@@ -2353,12 +2362,21 @@ doigt appuyé dessus.
 La carte s’ouvre sur le circuit entier. Quand elle est disponible, la vue
 aérienne calibrée apparaît avec une opacité de 35 %. Le suivi d’une voiture
 porte cette valeur à 68 % pour rendre la chaussée plus visible aux
-intersections. Le bouton d’image dans l’en-tête de **Carte** permet de
-masquer ou de rétablir l’image, ou de réessayer en cas d’échec du
-chargement. Aucune image n’est fournie pour LA. La couverture de KY8 et
+intersections. Aucune image n’est fournie pour LA. La couverture de KY8 et
 KY8R est partielle. Vous pouvez suivre les voitures même sans image.
 L’Observateur fournit uniquement l’image livrée avec Studio pour
-l’environnement en cours. Vos images personnelles restent sur votre PC.
+l’environnement en cours. Vos propres images de circuits restent sur votre
+PC.
+
+Avec **Calques**, dans l’en-tête de la carte, choisissez ce que la carte
+trace du circuit. Ce sont les
+[calques de la carte de l’analyse](#1312-calques-et-calibrage) :
+**Image aérienne**, **Bords de piste**, **Numéros des virages**,
+**Ligne d’arrivée et secteurs** et **Trajectoire théorique**. Tous sauf le
+dernier sont cochés au départ, et un calque que le circuit n’a pas est
+grisé. Le navigateur mémorise votre choix, qui vaut pour toutes les cartes
+de la page. Si l’image ne se charge pas, décochez **Image aérienne** puis
+cochez-la à nouveau pour réessayer.
 
 Dans l’en-tête de la carte, utilisez **Suivre sur la carte** pour choisir un
 pilote par position et par nom. La carte se centre sur cette voiture avec le
@@ -2366,9 +2384,9 @@ nord en haut. Les repères des intermédiaires restent visibles. Le même
 réticule apparaît à côté du nom du pilote dans le classement. Ce choix ne
 modifie pas la caméra de LFS.
 
-Dans **Ingénieur**, le bouton voisin de celui de l’image trace la
-**Trajectoire théorique** en tirets blancs. C’est la ligne de la carte de
-l’analyse. Le navigateur se souvient si vous l’avez laissée affichée.
+**Trajectoire théorique** n’est proposé qu’en mode
+**Ingénieur de course**. Ce calque trace en tirets blancs la ligne de la
+carte de l’analyse.
 
 Utilisez + et − ou la molette pour zoomer. Faites glisser la carte pour la
 déplacer. Sur écran tactile, utilisez deux doigts pour zoomer et déplacer la
@@ -2383,7 +2401,7 @@ contrôle sa carte indépendamment de la télémétrie et de l’overlay.
 
 ### 12.3. Panneau du pilote observé
 
-En mode **Ingénieur de course**, ouvrez **Ingénieur** pour voir la
+En mode **Ingénieur de course**, ouvrez **Pilote** pour voir la
 télémétrie du pilote observé, les voyants du tableau de bord et le
 **Dernier arrêt**. Dès que le pilote autorise les consignes aux stands dans
 Studio, **Prochain arrêt** apparaît à côté du titre du panneau pour
@@ -2501,8 +2519,8 @@ clignote si la voiture dépasse la limite.
   [calque de l’overlay](#101-les-24-calques) du même nom. Le nombre de tours
   figure à côté du titre.
 - **Suivi** présente les mêmes [fiches](#125-suivi-des-pilotes) que
-  **Vue d’ensemble** pour les pilotes que vous avez marqués A, B, C ou D.
-  Pour marquer un pilote sans quitter **Ingénieur**, faites un clic droit
+  **Session** pour les pilotes que vous avez marqués A, B, C ou D.
+  Pour marquer un pilote sans quitter **Pilote**, faites un clic droit
   sur sa flèche sur la carte.
 
 ### 12.4. Comparer les secteurs en direct
@@ -2535,7 +2553,7 @@ rapide de 0,236 s sur l’ensemble du tour.
 deuxième secteur. Tu es plus rapide dans les deux autres. »
 
 Pour vérifier si l’avance augmente, consultez **Intervalle** au classement
-de la **Vue d’ensemble**. Sur votre ligne, le vert signifie que vous vous
+de la **Session**. Sur votre ligne, le vert signifie que vous vous
 rapprochez de la voiture de devant et le rouge qu’elle s’éloigne. Sur la
 ligne du dessous, le vert signifie que le poursuivant se rapproche de vous.
 
@@ -2549,8 +2567,8 @@ une fiche et choisissez **Marquer comme** avec une lettre de A à D. Sur un
 seule lettre. Pour la libérer, choisissez **Effacer** dans ce menu.
 
 Les fiches sont identiques dans les deux modes. Elles apparaissent sous le
-classement dans **Vue d’ensemble**, sous l’image dans **Moniteur** et dans
-**Ingénieur**. Cliquez sur une fiche pour localiser son pilote au classement
+classement dans **Session**, sous l’image dans **Moniteur** et dans
+**Pilote**. Cliquez sur une fiche pour localiser son pilote au classement
 et sur la carte.
 
 Chaque fiche indique la position, le nom et la vitesse du pilote, son tour,
@@ -2586,6 +2604,82 @@ En mode **Ingénieur de course**, un point vert identifie le pilote observé
 au classement. Pour le comparer aux voitures de devant et de derrière,
 utilisez les
 [références automatiques](#124-comparer-les-secteurs-en-direct).
+
+### 12.6. Tours de la session
+
+En mode **Ingénieur de course**, ouvrez **Tours** pour revoir les tours de
+la session à mesure que le pilote les boucle et pour en comparer deux. La
+vue reprend les tours complets et chronométrés que la capture enregistre :
+avec **Overlay seul (sans enregistrement CSV)**, elle reste donc vide. Une
+autre voiture, un autre circuit ou un autre pilote font repartir la liste
+de zéro.
+
+La page ne fait que montrer les tours. Elle n’offre aucun moyen de les
+enregistrer et ne garde rien sur l’appareil de l’ingénieur : fermer la
+page les efface. Les fichiers restent sur le PC du pilote.
+
+Sur ce PC et sur votre réseau local, **Tours** apparaît dès que la page
+affiche la télémétrie du pilote. Un invité sur Internet ne l’obtient que
+tant que vous cochez
+[**Laisser cet ingénieur voir mes tours**](#partager-sur-internet) pour
+cet appareil.
+
+Le premier bloc porte sur le relais en cours.
+
+- Quatre chiffres le résument : **Meilleur tour**, **Temps moyen** avec le
+  nombre de tours pris en compte, **Meilleur tour théorique**, qui
+  additionne les meilleurs secteurs, et **Conso par tour** avec le nombre
+  de tours que permet le carburant restant. La moyenne écarte un départ
+  depuis la grille et les tours d’entrée et de sortie des stands.
+- La liste place le tour le plus récent en haut, avec son temps, ses
+  secteurs et le carburant consommé, en part du réservoir. Le vert signale
+  le meilleur tour et le meilleur secteur de chaque type. **Départ** et
+  **Stands** signalent un départ depuis la grille et un tour terminé aux
+  stands. Dès qu’il y a deux relais, chacun a son titre.
+- **Rythme** trace les temps du relais, avec un point vert sur le meilleur
+  tour et des points gris sur ceux qui ne comptent pas. À côté du titre
+  figurent la tendance en secondes par tour et **Régularité**, la
+  dispersion des temps.
+- **Pneus** trace la température de l’air dans chaque pneu à la fin de
+  chaque tour.
+
+Le second bloc compare deux tours. Le tour examiné, marqué `L`, est le plus
+récent tant que **Suivre le dernier tour** est coché. Cliquez sur un tour
+de la liste, ou choisissez-le dans la première liste déroulante, pour en
+examiner un autre. La référence, marquée `R`, est le meilleur des autres
+tours, sauf si vous en choisissez une dans la seconde liste déroulante. Le
+grand chiffre à côté est l’écart entre les deux temps. Un tour unique est
+affiché seul.
+
+La carte est celle des autres vues, avec les mêmes **Calques**, le même
+zoom et les mêmes gestes. Elle trace les deux tours, et une voiture marque
+l’endroit que vous examinez sur les graphiques. La liste à côté de
+**Calques** choisit ce qui colore le tour, comme
+[sur la carte de l’analyse](#1311-colorer-les-tours) : **Tour**,
+**Temps gagné / perdu**, **Vitesse**, **Accélérateur / frein** ou
+**État des pneus**. Tant que vous n’avez rien choisi, deux tours sont
+colorés selon le temps gagné ou perdu et un tour seul garde sa couleur. Un
+choix pour lequel la capture n’a pas de données est grisé. L’échelle se
+trouve sous la carte, et le navigateur mémorise votre choix.
+
+**Virage par virage** est une version abrégée du
+[tableau de Studio](#51-comparer-un-virage-à-la-référence). Les petits
+chiffres en couleur donnent l’écart avec la référence, en vert quand il
+est favorable. **Lignes droites** et **Tour** complètent le total : la
+somme des lignes donne l’écart entre les deux tours. Cliquez sur un virage
+et la carte zoome dessus, les graphiques le montrent avec 100 m de chaque
+côté et la voiture se place à son point de corde. Cliquez sur **Tour**
+pour revoir le tour entier.
+
+Les graphiques tracent **Δ temps**, **Vitesse**, **Accélérateur et frein**,
+**Direction** et **Rapport** le long du tour, avec la référence en
+tirets. Les bandes numérotées à l’arrière-plan sont les virages. Passez
+le pointeur sur les graphiques, ou touchez-les, pour lire les deux tours à
+cet endroit et y voir la voiture sur la carte. L’endroit reste marqué
+quand le pointeur s’en va. Zoomez avec la molette, avec deux doigts ou
+avec + et −. Une fois le zoom appliqué, faites glisser avec la souris pour vous
+déplacer le long du tour. **Réinitialiser le zoom** ou un double-clic affichent à
+nouveau le tour entier.
 
 [Retour au sommaire](#sommaire)
 
@@ -2757,8 +2851,8 @@ ainsi que les lettres de l’overlay. Chaque thème propose les modes
 mémorise.
 
 La page Observateur reprend le thème et le mode clair ou sombre de Studio
-sans avoir à la recharger. Votre image personnalisée reste dans Studio.
-Les cartes et la vidéo s’affichent sans filtre.
+sans avoir à la recharger, et affiche dans son en-tête l’image de la barre
+de menus. Les cartes et la vidéo s’affichent sans filtre.
 
 Avec **Thème personnalisé**, vous choisissez vos propres couleurs et
 polices. Dans **Personnalisation → Thème**, sélectionnez
@@ -2781,7 +2875,9 @@ afficher votre image dans la barre de menus. Utilisez un fichier PNG,
 JPG ou WebP de 8 Mo et 25 mégapixels maximum. Studio enregistre une copie
 réduite dans votre profil local. L’image reste en place si vous changez
 de thème. Sélectionnez **Aucune image** pour la masquer ou **Live for Speed**
-pour rétablir le logo d’origine.
+pour rétablir le logo d’origine. L’en-tête de la page Observateur affiche
+la même image. Toute personne qui peut ouvrir la page la voit, y compris
+les invités sur Internet.
 
 Sous Windows, Studio joue un son bref au démarrage. Pour le désactiver,
 décochez **Personnalisation → Son au démarrage**.

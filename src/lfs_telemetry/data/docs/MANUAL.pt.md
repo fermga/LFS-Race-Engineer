@@ -16,7 +16,7 @@ F. Martinez Gamo (wuu no LFS, naiqun na CESAV) criou o LFS Race Engineer inspira
 | Início | [1. Instalação](#1-instalação-e-atualizações) · [2. Ligar ao LFS](#2-ligação-ao-lfs) · [3. Janela e atalhos](#3-a-janela-do-studio) · [4. Escolher voltas](#4-selecionar-voltas-e-fixar-uma-referência) |
 | Comparação | [5. Análise e canais](#5-análise-e-canais-de-telemetria) · [6. Amortecedores](#6-amortecedores) · [7. Setores](#7-setores) · [8. Série de voltas](#8-série-de-voltas) |
 | Em direto | [9. Gravar](#9-gravar-uma-sessão) · [10. Overlay](#10-o-separador-overlay) · [11. RV](#11-duplicar-o-overlay-em-rv) · [12. Observador](#12-o-separador-observador) |
-| Na pista | [Tráfego e radar](#107-distinguir-adversários-e-tráfego) · [Mapa em direto e cores](#108-mapa-em-direto-e-cores) · [Painel do piloto](#123-painel-do-piloto-observado) · [Comparar setores](#124-comparar-setores-em-direto) |
+| Na pista | [Tráfego e radar](#107-distinguir-adversários-e-tráfego) · [Mapa em direto e cores](#108-mapa-em-direto-e-cores) · [Painel do piloto](#123-painel-do-piloto-observado) · [Comparar setores](#124-comparar-setores-em-direto) · [Voltas da sessão](#126-voltas-da-sessão) |
 | Consulta | [13. Mapa e altimetria](#13-mapa-e-altimetria) · [14. Menus e RAF](#14-menus-e-importação-de-repetições) · [15. Dados do carro](#15-dados-do-carro) · [16. Ficheiros e cópias](#16-ficheiros-e-cópias-de-segurança) |
 | Partilhar | [Partilhar a página](#partilhar-a-página) · [Partilhar vídeo em direto](#partilhar-vídeo-em-direto) · [Partilhar pela Internet](#partilhar-pela-internet) · [Partilhar o controlo da câmara](#partilhar-o-controlo-da-câmara) · [Próxima paragem (F12)](#próxima-paragem-f12) |
 | Ajuda | [17. Exemplos](#17-três-formas-de-trabalhar) · [18. Resolver problemas](#18-resolução-de-problemas) · [19. Limites](#19-como-interpretar-os-resultados) |
@@ -1120,7 +1120,7 @@ repõe o tamanho inicial mesmo com a camada oculta.
 | **Radar** | **Vermelho**, **Amarelo**, **Branco** | Anéis a 2, 5 e 12 m. Os intervalos de ajuste são de 0,5 a 50 m, de 1 a 80 m e de 2 a 200 m, respetivamente. Mantenha as distâncias por ordem crescente. |
 | **Informação da sessão** | **Vista compacta** | Oculta a classificação e mantém os dados do piloto e o nome do líder. Também pode alternar entre vistas com um duplo clique na janela desbloqueada. |
 
-Os mostradores, o radar e a luz do limitador da vista **Engenheiro** do
+Os mostradores, o radar e a luz do limitador da vista **Piloto** do
 Observador seguem estas mesmas definições.
 
 ### 10.4. LFS em ecrã inteiro
@@ -1520,7 +1520,7 @@ voltas e eventos.
    que a captura recebe dados do piloto humano local. A opção está indisponível
    para espectadores, pilotos de IA, repetições ou quando a câmara do LFS segue
    um piloto remoto.
-3. Abra **Engenheiro** no navegador para ver a telemetria ao lado do
+3. Abra **Piloto** no navegador para ver a telemetria ao lado do
    [vídeo opcional](#transmissão-no-pc-do-lfs) da janela do piloto. O vídeo
    começa desligado. Pode
    [partilhá-lo com outro dispositivo](#partilhar-vídeo-em-direto).
@@ -1555,7 +1555,7 @@ Studio e LFS no mesmo PC. O vídeo é opcional.
    desmarcar a opção mesmo durante a pausa. Fora de corrida, autorize cada
    paragem separadamente. Também pode marcar a opção
    [antes de criar o link](#partilhar-pela-internet).
-3. No navegador, abra **Engenheiro** e clique em **Próxima paragem** junto a
+3. No navegador, abra **Piloto** e clique em **Próxima paragem** junto a
    **Piloto observado**. O botão aparece quando tem autorização e o carro aceita
    instruções. Abrir o painel não envia ordens. Em
    **Autonomia pretendida (voltas)** indique o total de voltas que pretende
@@ -1610,7 +1610,7 @@ também cancela as alterações pendentes do piloto. Repõe a simetria e conserv
 instruções de combustível e desgaste. Verifique a opção de reparação em F12.
 Revogar a autorização mantém no jogo as ordens já enviadas.
 
-Em **Engenheiro**, consulte **Última paragem** mesmo sem permissão para F12.
+Em **Piloto**, consulte **Última paragem** mesmo sem permissão para F12.
 Quando o LFS confirma o fim da paragem, aparece o tempo parado. Se houver dados
 do serviço, verá também o número da paragem, as voltas concluídas, os pneus
 montados ou mantidos em cada roda, o reabastecimento, as reparações e os ajustes.
@@ -1634,8 +1634,9 @@ ao reiniciar.
 
 A página local usa HTTP sem palavra-passe. Ao ativar o acesso local, qualquer
 dispositivo que consiga chegar ao endereço e à porta pode consultar a sessão,
-incluindo a telemetria do piloto em **Engenheiro de pista**. O código de vídeo
-protege apenas a transmissão. O Studio tenta usar a porta 8765. Se estiver
+incluindo a telemetria e as voltas do piloto em **Engenheiro de pista**. O
+código de vídeo protege apenas a transmissão. O Studio tenta usar a
+porta 8765. Se estiver
 ocupada, escolhe outra e inclui-a no endereço. Copie novamente o link se este
 mudar.
 
@@ -1704,7 +1705,7 @@ independentemente da câmara do LFS.
    o código do segundo navegador, mesmo que ambos usem o mesmo endereço IP. O
    Studio apresenta **Dispositivo 1** e **Dispositivo 2** pela ordem de
    autorização.
-9. Se incluiu vídeo, clique em **Ver em direto** no separador **Geral** de cada
+9. Se incluiu vídeo, clique em **Ver em direto** no separador **Sessão** de cada
    navegador. O Studio começa a captar a janela do jogo quando o primeiro
    convidado se liga. O leitor começa sem som. Se houver áudio do jogo, clique
    em **Ativar som**. O vídeo remoto é transmitido em direto, sem pausa nem
@@ -1749,6 +1750,12 @@ vale para o convite de **Espectador** em curso.
 O convidado ligado pela Internet não pode usar **Auto**, pausar, recuar ou
 avançar numa repetição do LFS, nem pedir a transferência de pinturas dos carros.
 
+*Deixar um engenheiro ver as suas voltas.* Em **Engenheiro de pista**, marque
+**Permitir a este engenheiro ver as minhas voltas** na linha do dispositivo
+autorizado para dar a esse navegador a vista
+[Voltas](#126-voltas-da-sessão). Cada dispositivo tem a sua caixa.
+Desmarque-a para lhe retirar as voltas.
+
 *Entre corridas.* O engenheiro mantém a ligação quando entra nas boxes, a corrida
 recomeça ou a sessão muda. Se a captura não conseguir confirmar a identidade do
 piloto local, aparece **A aguardar o piloto** no lugar dos dados privados. Assim
@@ -1769,9 +1776,10 @@ manualmente o modo ou o acesso à rede, desativar a página do Observador, sair 
 Studio ou perder a ligação ao túnel. Para alterar as permissões de vídeo, crie
 outro link.
 
-A página, a imagem do circuito, os dados da sessão, a telemetria que decidir
-partilhar, os comandos de câmara autorizados e os dados necessários para
-estabelecer a ligação de vídeo passam pela Cloudflare. O serviço temporário Quick
+A página, a imagem do seu cabeçalho, a imagem do circuito, os dados da sessão,
+a telemetria e as voltas que decidir partilhar, os comandos de câmara
+autorizados e os dados necessários para estabelecer a ligação de vídeo passam
+pela Cloudflare. O serviço temporário Quick
 Tunnel destina-se a testes e não garante disponibilidade. Partilhe apenas os
 dados que aceita enviar através desse serviço.
 
@@ -1858,7 +1866,7 @@ Internet, consulte [Partilhar pela Internet](#partilhar-pela-internet).
    **Abrir no navegador** para usar o endereço `127.0.0.1`. Se o acesso pela
    rede local estiver desativado, o vídeo liga-se sozinho. Noutro dispositivo,
    abra o endereço normal da rede indicado pelo Studio.
-4. Procure o leitor em **Geral**. Se ainda não estiver ligado, introduza o
+4. Procure o leitor em **Sessão**. Se ainda não estiver ligado, introduza o
    código e clique em **Ligar**. Tem cinco minutos para estabelecer a ligação
    inicial. Esse prazo não limita a duração da transmissão. O leitor começa sem
    som. Clique em **Ativar som** para ouvir o jogo.
@@ -1945,19 +1953,19 @@ navegador.
 
 Pode verificar a qualidade no dispositivo que recebe o vídeo, tanto na rede local
 como pela Internet. Em **Espectador**, clique em **Ampliar**. Em
-**Engenheiro de pista**, abra **Engenheiro**. O leitor indica a resolução
+**Engenheiro de pista**, abra **Piloto**. O leitor indica a resolução
 recebida e, se o navegador o permitir, após alguns segundos mostra também os fps
 aproximados. A resolução e o número de fotogramas por segundo podem diminuir
 consoante a janela de origem, o equipamento, o navegador, o codificador e a rede.
 
 Em **Engenheiro de pista**, o leitor está disponível em todas as vistas. Abra
-**Engenheiro** para ver a imagem em direto ampliada junto da telemetria do
+**Piloto** para ver a imagem em direto ampliada junto da telemetria do
 [painel do piloto](#123-painel-do-piloto-observado). Vê a mesma janela do LFS
 que o piloto, sem controlos de câmara. A seleção de pilotos nas fichas ou no
 mapa não altera essa imagem. Pode passar diretamente para **Ecrã inteiro** em
 qualquer vista.
 
-Em **Espectador**, inicie e veja o vídeo em **Geral**. Clique em **Ampliar** no
+Em **Espectador**, inicie e veja o vídeo em **Sessão**. Clique em **Ampliar** no
 leitor compacto para abrir **Monitor** com os controlos de reprodução
 disponíveis. Os pilotos que marcou continuam por baixo da imagem. Clique em
 **Voltar** para regressar à vista anterior sem mudar de transmissão. Ampliar o
@@ -1978,7 +1986,7 @@ Quando o Studio recebe a confirmação de que alguém está a ver o vídeo nativ
 **Espectador**, começa a alternar entre F9 e F10 no LFS. Tem de estar como
 espectador no jogo ou a ver uma repetição multijogador em curso. O código de
 ligação por si só, a captura manual de uma janela no navegador e o modo
-**Engenheiro** não ativam esta função. O LFS mantém os seus próprios nomes,
+**Engenheiro de pista** não ativam esta função. O LFS mantém os seus próprios nomes,
 tempos e posições.
 
 Use **Painel do LFS** na [Realização](#109-realização), no Studio ou num
@@ -2046,7 +2054,7 @@ mudanças de posição, as diferenças de corrida (à décima de segundo), a
 velocidade, a mudança engrenada, os pedais, a direção, a comparação com a
 melhor volta, o cronómetro da volta, a temperatura dos pneus, as bandeiras e
 os avisos são atualizados em direto. Os mapas e os instrumentos da vista
-**Engenheiro** movem-se com suavidade entre uma atualização e a seguinte,
+**Piloto** movem-se com suavidade entre uma atualização e a seguinte,
 normalmente a 60 imagens por segundo, mesmo quando os dados chegam a
 intervalos irregulares. O que vê tem uma fração de segundo de atraso. Isto não
 exige mais consultas ao Studio.
@@ -2063,15 +2071,15 @@ distingue a volta do piloto da do líder e indica se o piloto está nas boxes ou
 terminou. **Última volta** compara o tempo com o melhor do piloto e
 **Melhor volta** compara o melhor tempo do piloto com o mais rápido da sessão.
 
-**Geral** é a mesma página para todos. **Engenheiro de pista** acrescenta uma
-vista, **Engenheiro**. Ao mudar de vista, mantém os pilotos selecionados e o
-carro que segue no mapa.
+**Sessão** é a mesma página para todos. **Engenheiro de pista** acrescenta
+duas vistas, **Piloto** e **Voltas**. Ao mudar de vista, mantém os pilotos
+selecionados e o carro que segue no mapa.
 
 Para ver todo o Observador em ecrã inteiro, clique no ícone com quatro cantos no
 cabeçalho. Volte a clicar para sair. O ícone só aparece se o navegador permitir
 este modo. O botão do leitor amplia apenas o vídeo.
 
-Em **Geral**, as [fichas](#125-acompanhamento) dos pilotos que marcar aparecem
+Em **Sessão**, as [fichas](#125-acompanhamento) dos pilotos que marcar aparecem
 por baixo da classificação. No computador, **Ampliar** no cabeçalho do mapa dá
 ao circuito a maior parte da página e **Voltar** repõe a vista anterior. Se
 houver pouco espaço para a **Classificação**, clique no ícone das colunas para
@@ -2080,12 +2088,13 @@ Volte a clicar no ícone para regressar à vista compacta.
 
 | Vista | O que pode fazer |
 | --- | --- |
-| **Geral** | Acompanhe numa só página a classificação, os pilotos que marcar, o vídeo, o mapa e o painel **Ações**. É igual nos dois modos. |
-| **Engenheiro** | Só no modo **Engenheiro de pista**. Consulte [a sua telemetria](#123-painel-do-piloto-observado) em pormenor, com os carros que o rodeiam e os pilotos que acompanha. No computador, o mapa e o painel **Ações** aparecem ao lado. |
+| **Sessão** | Acompanhe numa só página a classificação, os pilotos que marcar, o vídeo, o mapa e o painel **Ações**. É igual nos dois modos. |
+| **Piloto** | Só no modo **Engenheiro de pista**. Consulte [a sua telemetria](#123-painel-do-piloto-observado) em pormenor, com os carros que o rodeiam e os pilotos que acompanha. No computador, o mapa e o painel **Ações** aparecem ao lado. |
+| **Voltas** | Só no modo **Engenheiro de pista**. Reveja [as voltas da sessão](#126-voltas-da-sessão) à medida que cada uma termina e compare duas delas no mapa, nos gráficos e curva a curva. |
 | **Mapa** | Só no telemóvel e noutros ecrãs estreitos, que mostram uma coisa de cada vez. Reúne o circuito e o painel [Ações](#consultar-as-ações). |
 
 No telemóvel, cada vista centra-se numa tarefa. Abra **Mapa** para consultar o
-circuito e as **Ações** e volte a **Geral** para ver a classificação.
+circuito e as **Ações** e volte a **Sessão** para ver a classificação.
 
 | No navegador | O que mostra |
 | --- | --- |
@@ -2136,7 +2145,7 @@ circuito e as **Ações** e volte a **Geral** para ver a classificação.
   a partida. Por exemplo, P5 com `+3` significa que o piloto partiu do oitavo
   lugar. Este dado só está disponível se o Studio tiver registado a grelha
   completa com os carros parados.
-- A **Classificação**, as fichas A–D e o cabeçalho de **Engenheiro** mostram os
+- A **Classificação**, as fichas A–D e o cabeçalho de **Piloto** mostram os
   mesmos avisos. Só verá as penalizações ativas e, em caso de abandono, um X
   cinzento. Na tabela, as letras A–D e o indicador de acompanhamento no mapa
   identificam os carros que escolheu. **Boxes** indica o número de paragens.
@@ -2147,7 +2156,7 @@ circuito e as **Ações** e volte a **Geral** para ver a classificação.
 - Consulte [Ações](#consultar-as-ações) para ver as bandeiras, as entradas e
   saídas das boxes, as reparações, os incidentes e as trocas de piloto. Os
   [indicadores do painel de instrumentos](#123-painel-do-piloto-observado) do seu
-  carro aparecem no diagrama de **Engenheiro**.
+  carro aparecem no diagrama de **Piloto**.
 - Os [tempos por setor](#124-comparar-setores-em-direto) são atualizados à
   passagem por cada parcial do InSim e pela meta. O roxo assinala o melhor tempo
   da sessão nesse setor. O verde indica um novo recorde pessoal ou um setor mais
@@ -2231,21 +2240,29 @@ premido.
 
 Ao abrir o mapa, vê todo o circuito. Quando existe uma imagem aérea calibrada,
 esta aparece com 35 % de opacidade. Ao seguir um carro, a opacidade sobe para 68
-% para que se distinga melhor o asfalto nos cruzamentos e nos acessos. Use o
-botão da imagem no cabeçalho de **Mapa** para a ocultar, voltar a mostrá-la ou
-tentar carregá-la de novo em caso de falha. Não há imagem para LA. Em KY8 e KY8R,
-a imagem cobre apenas parte do traçado. Pode seguir os carros mesmo sem imagem. O
-Observador só partilha a imagem incluída no Studio para o local da sessão. As
-suas imagens pessoais ficam no seu PC.
+% para que se distinga melhor o asfalto nos cruzamentos e nos acessos. Não há
+imagem para LA. Em KY8 e KY8R, a imagem cobre apenas parte do traçado. Pode
+seguir os carros mesmo sem imagem. O Observador só partilha a imagem incluída
+no Studio para o local da sessão. As suas próprias imagens de circuitos ficam
+no seu PC.
+
+Com **Camadas**, no cabeçalho do mapa, escolhe o que o mapa desenha do
+circuito. São as
+[camadas do mapa da análise](#1312-camadas-e-calibração):
+**Imagem aérea**, **Limites da pista**, **Números das curvas**,
+**Meta e setores** e **Trajetória teórica**. Todas menos a última começam
+marcadas, e uma camada que o circuito não tem aparece esbatida. O navegador
+lembra-se da sua escolha, que é a mesma para todos os mapas da página. Se a
+imagem não carregar, desmarque **Imagem aérea** e volte a marcá-la para
+tentar de novo.
 
 Na lista **Seguir no mapa**, no cabeçalho, selecione o piloto pela posição e
 pelo nome. O mapa centra-se no carro, com o norte para cima. As marcas dos
 parciais continuam visíveis. A mesma mira aparece junto ao nome do piloto na
 classificação. Esta escolha não altera a câmara do LFS.
 
-Em **Engenheiro**, o botão ao lado do da imagem desenha a
-**Trajetória teórica** a tracejado branco. É a linha do mapa da análise. O
-navegador lembra-se se a deixou ativa.
+**Trajetória teórica** só é oferecida em **Engenheiro de pista**. Desenha a
+tracejado branco a linha do mapa da análise.
 
 Use + e − ou a roda do rato para ajustar o zoom. Arraste o mapa para o
 deslocar. Num ecrã tátil, use dois dedos para ajustar o zoom e deslocar o
@@ -2260,7 +2277,7 @@ afetar a telemetria nem o overlay.
 
 ### 12.3. Painel do piloto observado
 
-No modo **Engenheiro de pista**, abra **Engenheiro** para consultar a telemetria
+No modo **Engenheiro de pista**, abra **Piloto** para consultar a telemetria
 do piloto observado, as luzes de aviso do carro e a **Última paragem**. Quando o
 piloto autoriza no Studio as instruções às boxes, junto ao título do painel
 aparece **Próxima paragem** para [preparar a paragem](#próxima-paragem-f12).
@@ -2371,8 +2388,8 @@ carros.
   [camada do overlay](#101-as-24-camadas) com o mesmo nome. O número de voltas
   está junto ao título.
 - **Acompanhamento** mostra as mesmas [fichas](#125-acompanhamento) que
-  **Geral** para os pilotos que marcou como A, B, C ou D. Para marcar um piloto
-  sem sair de **Engenheiro**, clique com o botão direito na seta dele no mapa.
+  **Sessão** para os pilotos que marcou como A, B, C ou D. Para marcar um piloto
+  sem sair de **Piloto**, clique com o botão direito na seta dele no mapa.
 
 ### 12.4. Comparar setores em direto
 
@@ -2402,7 +2419,7 @@ volta. Uma mensagem útil pelo rádio seria «Ele está a ganhar-te duas décima
 segundo setor. És mais rápido nos outros dois.»
 
 Para verificar se a vantagem está a aumentar, consulte **Intervalo** na
-classificação de **Geral**. Na sua linha, o verde significa que se aproxima do
+classificação de **Sessão**. Na sua linha, o verde significa que se aproxima do
 carro da frente e o vermelho que ele se afasta. Na linha de baixo, o verde
 significa que o perseguidor se aproxima de si.
 
@@ -2415,7 +2432,7 @@ o dedo premido para abrir o mesmo [menu](#seguir-um-carro-no-mapa). Cada piloto
 só pode ter uma letra. Para a retirar, escolha **Limpar** nesse menu.
 
 As fichas são iguais nos dois modos. Aparecem por baixo da classificação em
-**Geral**, por baixo da imagem em **Monitor** e em **Engenheiro**. Clique numa
+**Sessão**, por baixo da imagem em **Monitor** e em **Piloto**. Clique numa
 ficha para localizar o piloto na classificação e no mapa.
 
 Cada ficha mostra a posição, o nome e a velocidade do piloto, a volta em que
@@ -2449,6 +2466,78 @@ aparece um traço (—).
 No modo **Engenheiro de pista**, um ponto verde na classificação assinala o
 piloto observado. Para o comparar com os carros da frente e de trás, use as
 [referências automáticas](#124-comparar-setores-em-direto).
+
+### 12.6. Voltas da sessão
+
+Em **Engenheiro de pista**, abra **Voltas** para rever as voltas da sessão
+à medida que o piloto as completa e para comparar duas delas. A vista
+reúne as voltas completas e cronometradas que a captura grava, pelo que
+com **Só overlay (sem gravar CSV)** fica vazia. Outro carro, outro circuito
+ou outro piloto fazem a lista recomeçar.
+
+A página limita-se a mostrar as voltas. Não tem forma de as guardar nem
+deixa nada no dispositivo do engenheiro: ao fechar a página, são
+esquecidas. Os ficheiros ficam no PC do piloto.
+
+Neste PC e na sua rede local, **Voltas** aparece sempre que a página mostra
+a telemetria do piloto. Um convidado pela Internet só a tem enquanto
+mantiver marcada
+[**Permitir a este engenheiro ver as minhas voltas**](#partilhar-pela-internet)
+para esse dispositivo.
+
+O primeiro bloco trata da série em curso.
+
+- Quatro valores resumem-na: **Melhor volta**, **Tempo médio** com o
+  número de voltas que contam, **Melhor teórica**, que soma os melhores
+  setores, e **Consumo por volta** com as voltas que o combustível restante
+  permite. A média deixa de fora uma partida da grelha e as voltas de
+  entrada e de saída das boxes.
+- A lista tem a volta mais recente em cima, com o tempo, os setores e o
+  combustível gasto, em parte do depósito. O verde assinala a melhor volta
+  e o melhor setor de cada tipo. **Partida** e **Boxes** assinalam uma
+  partida da grelha e uma volta que terminou nas boxes. Quando há mais de
+  uma série, cada uma tem o seu título.
+- **Ritmo** desenha os tempos da série, com um ponto verde na melhor volta
+  e pontos cinzentos nas que não contam. Junto ao título estão a tendência
+  em segundos por volta e **Regularidade**, a dispersão dos tempos.
+- **Pneus** desenha a temperatura do ar em cada pneu no fim de cada volta.
+
+O segundo bloco compara duas voltas. A volta que está a ver, marcada com
+`L`, é a mais recente enquanto **Seguir a volta mais recente** estiver
+marcada. Clique numa volta da lista, ou escolha-a na primeira lista
+pendente, para ver outra. A referência, marcada com `R`, é a melhor das
+restantes, a menos que escolha uma na segunda lista pendente. O valor
+grande ao lado é a diferença entre os dois tempos. Uma volta única é
+mostrada sozinha.
+
+O mapa é o das outras vistas, com as mesmas **Camadas**, o mesmo zoom e os
+mesmos gestos. Desenha as duas voltas, e um carro assinala o ponto que
+está a ver nos gráficos. A lista ao lado de **Camadas** escolhe com que se
+pinta a volta, como
+[no mapa da análise](#1311-colorir-as-voltas): **Volta**,
+**Tempo ganho / perdido**, **Velocidade**, **Acelerador / travão** ou
+**Estado dos pneus**. Enquanto não escolher, duas voltas são pintadas pelo
+tempo ganho ou perdido e uma volta única mantém a sua cor. Uma opção para
+a qual a captura não tem dados aparece esbatida. A escala fica por baixo
+do mapa, e o navegador lembra-se da sua escolha.
+
+**Curva a curva** é uma versão mais curta da
+[tabela do Studio](#51-comparar-uma-curva-com-a-referência). Os pequenos
+valores a cores são a variação em relação à referência, a verde quando é
+para melhor. **Retas** e **Volta** completam a soma: as linhas dão, em
+conjunto, a diferença entre as duas voltas. Clique numa curva e o mapa
+aproxima-se dela, os gráficos mostram-na com 100 m de cada lado e o carro
+vai para o seu vértice. Clique em **Volta** para voltar a ver a volta
+inteira.
+
+Os gráficos desenham **Δ tempo**, **Velocidade**, **Acelerador e travão**,
+**Direção** e **Mudança** ao longo da volta, com a referência a tracejado.
+As faixas numeradas do fundo são as curvas. Passe o ponteiro pelos
+gráficos, ou toque-lhes, para ler as duas voltas nesse ponto e ver aí o
+carro no mapa. O ponto fica assinalado quando o ponteiro sai. Amplie com a
+roda do rato, com dois dedos ou com + e −. Com o zoom aplicado, arraste
+com o rato para se deslocar ao longo da volta. **Repor zoom** ou um duplo clique
+voltam a mostrar a volta inteira.
 
 [Voltar ao índice](#índice)
 
@@ -2625,8 +2714,8 @@ do overlay. Em qualquer tema pode alternar entre **Escuro** e **Claro**. O
 Studio aplica as alterações de imediato e guarda as suas escolhas.
 
 O Observador adota o tema e o modo claro ou escuro do Studio sem que
-seja preciso recarregar a página. A imagem personalizada fica no Studio.
-Os mapas e o vídeo são apresentados sem filtros.
+seja preciso recarregar a página, e mostra no seu cabeçalho a imagem da
+barra de menus. Os mapas e o vídeo são apresentados sem filtros.
 
 Com **Tema personalizado** escolhe as suas próprias cores e tipos de letra.
 Em **Personalização → Tema**, selecione **Editar tema personalizado…**,
@@ -2647,7 +2736,9 @@ Em **Imagem personalizada**, clique em **Escolher imagem…** para mostrar
 a sua imagem na barra de menus. Use um ficheiro PNG, JPG ou WebP com
 até 8 MB e 25 megapíxeis. O Studio guarda uma cópia reduzida no perfil
 local. A imagem mantém-se quando muda de tema. Selecione **Sem imagem**
-para a ocultar ou **Live for Speed** para repor o logótipo original.
+para a ocultar ou **Live for Speed** para repor o logótipo original. O
+cabeçalho da página do Observador mostra a mesma imagem. Vê-a quem puder
+abrir a página, incluindo os convidados pela Internet.
 
 No Windows, o Studio reproduz um som breve ao iniciar. Para o desativar,
 desmarque **Personalização → Som de arranque**.

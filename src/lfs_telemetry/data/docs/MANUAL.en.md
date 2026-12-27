@@ -16,7 +16,7 @@ F. Martinez Gamo (wuu in LFS, naiqun in CESAV) created LFS Race Engineer, inspir
 | Start | [1. Install](#1-installation-and-updates) · [2. Connect LFS](#2-connecting-to-lfs) · [3. Window and keys](#3-finding-your-way-around-studio) · [4. Select laps](#4-choosing-laps-and-setting-a-reference) |
 | Compare | [5. Analysis and channels](#5-analysis-and-telemetry-channels) · [6. Dampers](#6-dampers) · [7. Sectors](#7-sectors) · [8. Stint](#8-stint) |
 | Live | [9. Capture](#9-recording-a-session) · [10. Overlay](#10-the-overlay-tab) · [11. VR](#11-vr-mirror) · [12. Observer](#12-the-observer-tab) |
-| On track | [Traffic and radar](#107-distinguishing-rivals-from-traffic) · [Live map and colours](#108-live-map-and-colours) · [Driver panel](#123-observed-driver-panel) · [Compare sectors](#124-comparing-sectors-live) |
+| On track | [Traffic and radar](#107-distinguishing-rivals-from-traffic) · [Live map and colours](#108-live-map-and-colours) · [Driver panel](#123-observed-driver-panel) · [Compare sectors](#124-comparing-sectors-live) · [Laps of the session](#126-laps-of-the-session) |
 | Reference | [13. Map and elevation](#13-track-map-and-elevation) · [14. Menus and RAF](#14-menus-and-replay-import) · [15. Car data](#15-car-data) · [16. Files and backups](#16-files-and-backups) |
 | Sharing | [Sharing the page](#sharing-the-page) · [Sharing live video](#sharing-live-video) · [Sharing over the Internet](#sharing-over-the-internet) · [Sharing camera control](#sharing-camera-control) · [Next stop (F12)](#next-stop-f12) |
 | Help | [17. Examples](#17-three-practical-workflows) · [18. Troubleshooting](#18-troubleshooting) · [19. Limits](#19-interpreting-the-results) |
@@ -1068,7 +1068,7 @@ the initial size even while the layer is hidden.
 | **Radar** | **Red**, **Yellow**, **White** | Rings at 2, 5 and 12 m. Their ranges are 0.5 to 50 m, 1 to 80 m and 2 to 200 m respectively. Keep the distances in increasing order. |
 | **Session info** | **Compact layout** | Hides the standings and keeps the driver's data and the leader's name. You can also double-click the unlocked window to switch layouts. |
 
-The dials, the radar and the limiter lamp in the **Engineer** view of
+The dials, the radar and the limiter lamp in the **Driver** view of
 Observer follow these same settings.
 
 ### 10.4. LFS in full screen
@@ -1456,7 +1456,7 @@ Studio receives laps and events.
    capture is receiving data from the local human driver. This option
    is unavailable for spectators, AI cars, replays or when the LFS
    camera follows a remote driver.
-3. Open **Engineer** in the browser to see the driver's telemetry
+3. Open **Driver** in the browser to see the driver's telemetry
    alongside the [optional video](#broadcast-on-the-lfs-pc). The video
    starts off. You can [share it with one other device](#sharing-live-video).
 
@@ -1488,7 +1488,7 @@ same PC as Studio and LFS. Video is optional.
    permission even while paused. Outside a race, grant access again for each
    stop. You can also tick it
    [before you create the link](#sharing-over-the-internet).
-3. Open **Engineer** in the browser and select **Next stop** beside
+3. Open **Driver** in the browser and select **Next stop** beside
    **Observed driver**. This shortcut appears when you have permission
    and the car can accept instructions. Opening the panel sends no
    orders. In **Target range (laps)**,
@@ -1542,7 +1542,7 @@ symmetry and leaves the fuel and tyre wear instructions in place.
 Check the repair choice in F12. Removing access leaves previously
 sent instructions in the game.
 
-**Last stop** is available in **Engineer** without F12 control. Once
+**Last stop** is available in **Driver** without F12 control. Once
 LFS reports a completed stop, it shows time stationary. With service
 details it also shows the stop number, laps completed, tyres fitted
 or kept at each wheel, refuelling, repairs and setup changes. A dash
@@ -1566,8 +1566,8 @@ the local network setting after a restart.
 
 The local page uses HTTP and requires no password. With LAN access on,
 any device that can reach the address and port can view the session,
-including the driver's telemetry in **Race engineer**. The video code
-only protects access to the stream.
+including the driver's telemetry and laps in **Race engineer**. The video
+code only protects access to the stream.
 Studio tries port 8765 first. If it is busy, Studio chooses a free
 port and includes it in the address. Copy the link again if it changes.
 
@@ -1630,7 +1630,7 @@ map independently of the LFS camera.
    the second browser's own code, even when both share an IP address.
    Studio lists **Device 1** and **Device 2** in approval order.
 9. If you included video, each viewer can press **Watch live** in
-   **Overview**. Studio starts capturing the game window when the first
+   **Session**. Studio starts capturing the game window when the first
    viewer connects. The player starts muted. Click **Unmute** if game audio
    is available. Remote video is live only, without pause or rewind.
 
@@ -1673,6 +1673,11 @@ to the current **Spectator** invitation.
 An Internet guest cannot use **Auto**, pause, rewind or advance an LFS
 replay, or request skin downloads.
 
+*Let an engineer see your laps.* In **Race engineer**, tick
+**Let this engineer see my laps** in the authorised device's row to give
+that browser the [Laps](#126-laps-of-the-session) view. Each device has
+its own box. Untick it to take the laps away.
+
 *Between races.* Your engineer stays paired through pit visits, race
 restarts and session changes. If capture cannot verify the local
 driver, **Waiting for the driver** replaces private readings. Fresh
@@ -1691,8 +1696,9 @@ access for everyone. Manually changing mode or network access, disabling
 the Observer page, quitting Studio or losing the tunnel also ends
 sharing. Create a new link to change video permissions.
 
-Cloudflare handles the page, circuit picture, session data, shared driver telemetry,
-permitted camera choices and the connection details exchanged to start video.
+Cloudflare handles the page, its header image, the circuit picture, session
+data, shared driver telemetry and laps, permitted camera choices and the
+connection details exchanged to start video.
 The temporary Quick Tunnel service is intended for testing and has no
 availability guarantee. Only share data you are willing to send through
 this service.
@@ -1773,7 +1779,7 @@ follow [Sharing over the Internet](#sharing-over-the-internet).
    **Open in browser** to use the `127.0.0.1` address. With local network
    access off, the video connects by itself. On another device, open the
    regular network address shown by Studio.
-4. Find the player in **Overview**. If it is not connected yet, enter the
+4. Find the player in **Session**. If it is not connected yet, enter the
    code and tap **Connect**. You have five minutes to connect. This limit
    only applies to joining. The player starts muted. Tap **Unmute** if you
    want to hear the game.
@@ -1856,7 +1862,7 @@ On touchscreens, supported browsers block accidental pull-to-refresh
 across the page. You can still reload from the browser menu.
 
 To check video quality on the receiving device over your local network
-or the Internet, click **Enlarge** in **Spectator** or open **Engineer**
+or the Internet, click **Enlarge** in **Spectator** or open **Driver**
 in **Race engineer**. The player shows the resolution you receive.
 Where supported, the approximate frame rate appears after a few seconds.
 The source window, computer, browser, encoder and network can limit
@@ -1864,12 +1870,12 @@ the stream. A lower resolution or frame rate is possible even with
 a full HD game window.
 
 In **Race engineer**, the player is available in every view. Open
-**Engineer** for a large live picture alongside the
+**Driver** for a large live picture alongside the
 [driver panel](#123-observed-driver-panel). You see the driver's LFS window,
 without camera controls. Choosing a driver for a card or the map leaves the
 picture unchanged. You can enter **Full screen** directly from each view.
 
-In **Spectator**, start and watch the video in **Overview**. Click
+In **Spectator**, start and watch the video in **Session**. Click
 **Enlarge** in the compact player to open **Monitor** with the playback
 controls available to you. The drivers you marked stay below the picture.
 Click **Back** to return to your previous view on the same stream. The
@@ -1889,7 +1895,7 @@ remains visible.
 When Studio confirms that someone is receiving native **Spectator**
 video, it starts cycling F9 and F10 in LFS. You must be spectating in
 the game or playing a multiplayer replay. An unused pairing code, a
-window picked manually in the browser and **Engineer** mode leave the
+window picked manually in the browser and **Race engineer** mode leave the
 panels alone. LFS keeps its own names, times and positions.
 
 Use **LFS panel** in [Director](#109-director), in Studio or in the browser
@@ -1953,7 +1959,7 @@ engineer. During a handover public timing remains available.
 The browser checks for updates every 100 ms (10 Hz). Race order, position
 changes, race gaps (to a tenth of a second), speed, gear, driver inputs,
 the comparison with the best lap, lap clock, tyre temperatures, flags and
-alerts stay live. The maps and the instruments of **Engineer** move
+alerts stay live. The maps and the instruments of **Driver** move
 smoothly between updates, usually at 60 pictures a second, even when those
 arrive unevenly. What you see is a fraction of a second old. This adds no
 requests to Studio.
@@ -1970,21 +1976,22 @@ driver's lap from the leader's and shows if the driver is in the pits
 or has finished. **Last lap** compares with the driver's personal best.
 **Best lap** compares with the fastest lap of the session.
 
-**Overview** is the same page for everybody. **Race engineer** adds one more
-view, **Engineer**. Changing views keeps your selection and the car you
-follow on the map.
+**Session** is the same page for everybody. **Race engineer** adds two
+views, **Driver** and **Laps**. Changing views keeps your selection and the
+car you follow on the map.
 
 | View | What you can do |
 | --- | --- |
-| **Overview** | Follow the standings, the drivers you mark, the video, the map and **Actions** on a single page. It is the same in both modes. |
-| **Engineer** | Only in **Race engineer**. Follow [your telemetry](#123-observed-driver-panel) in detail, with the cars around you and the drivers you track. On desktop the map and **Actions** are alongside. |
+| **Session** | Follow the standings, the drivers you mark, the video, the map and **Actions** on a single page. It is the same in both modes. |
+| **Driver** | Only in **Race engineer**. Follow [your telemetry](#123-observed-driver-panel) in detail, with the cars around you and the drivers you track. On desktop the map and **Actions** are alongside. |
+| **Laps** | Only in **Race engineer**. Go over [the laps of the session](#126-laps-of-the-session) as each one ends and compare two of them on the map, on the charts and corner by corner. |
 | **Map** | Only on phones and other narrow screens, which show one thing at a time. It holds the circuit and the [Actions](#reading-actions) panel. |
 
 The four-corner button in the header puts the entire Observer in full
 screen. Press again to exit. This button appears when the browser
 supports full screen for a page. The player's button expands just the video.
 
-In **Overview**, the [cards](#125-driver-tracking) of the drivers you mark
+In **Session**, the [cards](#125-driver-tracking) of the drivers you mark
 appear below the standings. On desktop, **Enlarge** in the map header gives
 the circuit most of the page and **Back** restores the previous view. When
 **Classification** is narrow, use the columns button to reveal all timing
@@ -1992,7 +1999,7 @@ columns. Scroll sideways with the names in place and press the button again
 for the compact view.
 
 On a phone, focus on one task per view. Open **Map** for the circuit
-and **Actions**, then return to **Overview** for the standings.
+and **Actions**, then return to **Session** for the standings.
 
 | In the browser | What it shows |
 | --- | --- |
@@ -2039,7 +2046,7 @@ and **Actions**, then return to **Overview** for the standings.
   number beside the position shows the net change since the start.
   For instance, P5 with `+3` means the driver started eighth. This needs
   a complete starting grid captured before the cars moved.
-- **Classification**, the A–D cards and the **Engineer** header show the
+- **Classification**, the A–D cards and the **Driver** header show the
   same alerts. You will only see active penalties and a grey cross for
   retirement. In the standings, the A–D labels and map tracking indicator
   identify the cars you picked. **Pits** shows the number of stops.
@@ -2047,7 +2054,7 @@ and **Actions**, then return to **Overview** for the standings.
   a time penalty. The label disappears when LFS clears the penalty.
   Studio keeps the order reported by LFS without applying the penalty itself.
 - See [Actions](#reading-actions) for flags, pit entries and exits, repairs,
-  incidents and handovers. The car diagram in **Engineer** shows your
+  incidents and handovers. The car diagram in **Driver** shows your
   [dashboard lights](#123-observed-driver-panel).
 - The [sector times](#124-comparing-sectors-live) update at each InSim split
   and at the finish line. Purple marks the session's best sector. Green
@@ -2125,21 +2132,28 @@ driver's menu. On a touchscreen, hold your finger on it.
 
 The map opens on the full circuit. When available, the calibrated
 aerial picture appears at 35% opacity. Following a car raises it to 68%
-so you can see nearby pavement at junctions. Use the picture button in the
-**Map** header to hide or restore it, or to retry if loading fails.
+so you can see nearby pavement at junctions.
 LA has no bundled picture. KY8 and KY8R have partial coverage. You can still
 follow the cars without a picture. Observer serves only the picture
-included with Studio for the current environment. Your own images
-stay on your PC.
+included with Studio for the current environment. Your own circuit
+pictures stay on your PC.
+
+Use **Layers** in the map header to choose what the map draws of the
+circuit. They are the
+[layers of the Analysis map](#1312-layers-and-calibration):
+**Aerial picture**, **Track edges**, **Corner numbers**,
+**Finish line and sectors** and **Theoretical line**. All but the last
+start ticked, and a layer that the circuit lacks is greyed out. The browser
+remembers your choice, which every map of the page shares. If the picture
+fails to load, untick **Aerial picture** and tick it again to retry.
 
 In the map header, use **Follow on map** to choose any driver by position
 and name. The map centres that car with north up. Split marks stay visible.
 The same crosshair appears beside the driver's name in the standings. This
 selection leaves the LFS camera unchanged.
 
-In **Engineer**, the button beside the picture one draws the
-**Theoretical line** in white dashes. It is the line of the Analysis map.
-The browser remembers whether you left it on.
+**Theoretical line** is offered only in **Race engineer**. It draws the
+line of the Analysis map in white dashes.
 
 Use + and − or the mouse wheel to zoom. Drag to pan, or use two fingers to
 zoom and move the map on a touch screen. **Reset zoom** or a double-click away
@@ -2154,7 +2168,7 @@ and the overlay.
 
 ### 12.3. Observed driver panel
 
-In **Race engineer**, open **Engineer** for the observed driver's telemetry,
+In **Race engineer**, open **Driver** for the observed driver's telemetry,
 dashboard lights and **Last stop**. Once the driver allows pit instructions
 in Studio, **Next stop** appears beside the title of the panel so that you
 can [plan the stop](#next-stop-f12).
@@ -2258,8 +2272,8 @@ is over the limit.
   [overlay layer](#101-the-24-layers) of the same name. The number of laps
   is beside the title.
 - **Driver tracking** shows the same [cards](#125-driver-tracking) as
-  **Overview** for the drivers you marked as A, B, C or D. To mark a driver
-  without leaving **Engineer**, right-click their arrow on the map.
+  **Session** for the drivers you marked as A, B, C or D. To mark a driver
+  without leaving **Driver**, right-click their arrow on the map.
 
 ### 12.4. Comparing sectors live
 
@@ -2289,7 +2303,7 @@ A useful radio call would be “They're gaining two tenths in sector two.
 You're quicker in the other two.”
 
 To check whether the lead is growing, look at **Interval** in the
-standings of **Overview**. On your row, green means that you are closing
+standings of **Session**. On your row, green means that you are closing
 on the car ahead and red that it is getting away. On the row below, green
 means that the chasing driver is closing on you.
 
@@ -2302,7 +2316,7 @@ same [menu](#following-a-car-on-the-map). Each driver can hold only one
 letter. To release it, choose **Clear** in that menu.
 
 The cards are the same in both modes. They appear below the standings in
-**Overview**, below the picture in **Monitor** and in **Engineer**. Click a
+**Session**, below the picture in **Monitor** and in **Driver**. Click a
 card to locate its driver in the standings and on the map.
 
 Each card shows the driver's position, name and speed, their lap, the gap to
@@ -2335,6 +2349,74 @@ visit. A dash (—) appears until the average is reliable.
 In **Race engineer**, a green dot marks the observed driver in the
 standings. To compare them with the cars ahead and behind, use the
 [automatic references](#124-comparing-sectors-live).
+
+### 12.6. Laps of the session
+
+In **Race engineer**, open **Laps** to go over the laps of the session as
+the driver completes them and to compare two of them. The view lists the
+whole, timed laps that the capture records, so
+**Overlay only (no CSV recording)** leaves it empty. Another car, another
+track or another driver starts the list again.
+
+The page only shows the laps. It has no way to save them and keeps nothing
+on the engineer's device, so closing the page forgets them. The files stay
+on the driver's PC.
+
+On this PC and on your local network, **Laps** appears whenever the page
+shows the driver's telemetry. An Internet guest gets it only while you tick
+[**Let this engineer see my laps**](#sharing-over-the-internet) for that
+device.
+
+The first block is about the stint under way.
+
+- Four tiles show **Best lap**, **Mean lap** with the number of laps it
+  takes, **Theoretical best**, which adds up the best sectors, and
+  **Fuel per lap** with the laps that the fuel left would last. The mean
+  leaves out a launch from the grid and the laps into and out of the pits.
+- The list has the newest lap first, with its time, its sectors and the
+  fuel it used as a share of the tank. Green marks the best lap and the
+  best sector of each kind. **Start** and **Pits** mark a launch from the
+  grid and a lap that ended in the pits. Each stint has a heading of its
+  own once there are two.
+- **Pace** draws the lap times of the stint, with a green dot on the best
+  one and grey dots on the laps that do not count. Beside the title are
+  the trend in seconds a lap and **Consistency**, the spread of the times.
+- **Tyres** draws the air temperature inside each tyre at the end of every
+  lap.
+
+The second block compares two laps. The lap you look at, marked `L`, is
+the newest one while **Follow the newest lap** is ticked. Click a lap in
+the list, or choose it in the first box, to look at another. The
+reference, marked `R`, is the best of the other laps unless you choose
+one in the second box. The large figure beside them is the difference
+between the two lap times. A single lap is shown by itself.
+
+The map is that of the other views, with the same **Layers**, zoom and
+gestures. It draws both laps, and a car marks the place you look at on
+the charts. The list beside **Layers** chooses what paints the lap, as
+[on the Analysis map](#1311-colouring-the-laps): **Lap**,
+**Time gained / lost**, **Speed**, **Throttle / brake** or
+**Tyre state**. Until you choose, two laps are painted by the time gained
+or lost and a single lap keeps its own colour. A choice that the capture
+has no data for is greyed out. The scale is below the map, and the browser
+remembers your choice.
+
+**Corner by corner** is a shorter version of the
+[table in Studio](#51-comparing-a-corner-with-the-reference). The small
+coloured figures are the change from the reference, green when it is for
+the better. **Straights** and **Lap** complete the sum, so the rows add up
+to the difference between the two laps. Click a corner and the map zooms
+in on it, the charts show it with 100 m on either side and the car goes
+to its apex. Click **Lap** to see the whole lap again.
+
+The charts draw **Δ time**, **Speed**, **Throttle and brake**,
+**Steering** and **Gear** along the lap, with the reference as a dashed
+line. The numbered bands behind them are the corners. Move the pointer
+over the charts, or tap them, to read both laps at that place and to see
+the car there on the map. The place stays marked when the pointer leaves.
+Zoom with the mouse wheel, with two fingers or with + and −. Once zoomed
+in, drag with the mouse to move along the lap. **Reset zoom** or a
+double-click shows the whole lap again.
 
 [Back to contents](#contents)
 
@@ -2501,7 +2583,8 @@ Each skin supports **Dark mode** and **Light mode**. Studio applies changes
 immediately and remembers your choices.
 
 The Observer page follows Studio’s skin and light or dark mode without
-a refresh. Your custom image stays in Studio. Maps and video stay unfiltered.
+a refresh, and shows the image of the menu bar in its header. Maps and
+video stay unfiltered.
 
 With **Custom skin** you choose your own colours and typefaces. In
 **Personalization → Skin**, select **Edit custom skin…**, pick the design to
@@ -2521,7 +2604,8 @@ Under **Custom image**, select **Choose image…** to put your own image
 on the menu bar. Use a PNG, JPG or WebP up to 8 MB and 25 megapixels.
 Studio stores a small copy in your local profile. Changing the skin
 keeps the image. Select **No image** to hide it or **Live for Speed**
-to restore the default logo.
+to restore the default logo. The header of the Observer page shows the
+same image. Anyone who can open the page sees it, Internet guests included.
 
 On Windows, Studio plays a short sound at startup. To turn it off,
 clear **Personalization → Startup sound**.

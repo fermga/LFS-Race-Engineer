@@ -20,7 +20,7 @@ edindiği deneyimden ilham alarak LFS Race Engineer uygulamasını geliştirdi.
 | Başlangıç | [1. Kurulum](#1-kurulum-ve-güncellemeler) · [2. LFS’ye bağlanma](#2-lfsye-bağlanma) · [3. Pencere ve tuşlar](#3-studioda-gezinme) · [4. Tur seçme](#4-tur-seçme-ve-referans-belirleme) |
 | Karşılaştırma | [5. Analiz ve kanallar](#5-analiz-ve-telemetri-kanalları) · [6. Amortisörler](#6-amortisörler) · [7. Sektörler](#7-sektörler) · [8. Stint](#8-stint) |
 | Canlı | [9. Kayıt](#9-seans-kaydetme) · [10. Overlay](#10-overlay-sekmesi) · [11. VR](#11-vr-yansıtması) · [12. Gözlemci](#12-gözlemci-sekmesi) |
-| Pistte | [Trafik ve radar](#107-rakipleri-trafikten-ayırt-etme) · [Canlı harita ve renkler](#108-canlı-harita-ve-renkler) · [Pilot paneli](#123-gözlemlenen-pilot-paneli) · [Sektörleri karşılaştırma](#124-sektörleri-canlı-karşılaştırma) |
+| Pistte | [Trafik ve radar](#107-rakipleri-trafikten-ayırt-etme) · [Canlı harita ve renkler](#108-canlı-harita-ve-renkler) · [Pilot paneli](#123-gözlemlenen-pilot-paneli) · [Sektörleri karşılaştırma](#124-sektörleri-canlı-karşılaştırma) · [Seansın turları](#126-seansın-turları) |
 | Başvuru | [13. Harita ve yükselti](#13-pist-haritası-ve-yükselti) · [14. Menüler ve RAF](#14-menüler-ve-tekrarları-içe-aktarma) · [15. Araç verileri](#15-araç-verileri) · [16. Dosyalar ve yedekler](#16-dosyalar-ve-yedekler) |
 | Paylaşım | [Sayfayı paylaşma](#sayfayı-paylaşma) · [Canlı videoyu paylaşma](#canlı-video-paylaşma) · [İnternet üzerinden paylaşma](#sayfayı-internet-üzerinden-paylaşma) · [Kamera kontrolünü paylaşma](#kamera-kontrolünü-paylaşma) · [Sonraki pit stop (F12)](#sonraki-pit-stop-f12) |
 | Yardım | [17. Örnekler](#17-üç-pratik-iş-akışı) · [18. Sorun giderme](#18-sorun-giderme) · [19. Sınırlar](#19-sonuçları-yorumlama) |
@@ -1132,7 +1132,7 @@ katman gizliyken bile başlangıçtaki boyutu geri yükler.
 | **Radar** | **Kırmızı**, **Sarı**, **Beyaz** | 2, 5 ve 12 m mesafedeki halkalar. Ayar aralıkları sırasıyla 0,5 ile 50 m, 1 ile 80 m ve 2 ile 200 m arasındadır. Mesafeleri artan sırada tutun. |
 | **Seans bilgisi** | **Kompakt düzen** | Sıralamayı gizler; pilotun verilerini ve liderin adını bırakır. Düzenler arasında geçiş yapmak için kilidi açık pencereye çift tıklamanız da yeterlidir. |
 
-Gözlemci’nin **Mühendis** görünümündeki kadranlar, radar ve sınırlayıcı lambası
+Gözlemci’nin **Pilot** görünümündeki kadranlar, radar ve sınırlayıcı lambası
 da aynı ayarları kullanır.
 
 ### 10.4. Tam ekranda LFS
@@ -1536,7 +1536,7 @@ bilinmeyebilir. Tempo ve geçmiş, Studio turları ve olayları aldıkça oluşu
    zekâ araçları ve tekrarlar için ya da LFS kamerası uzaktaki bir pilotu takip
    ederken kullanılamaz.
 3. Pilotun telemetrisini [isteğe bağlı videoyla](#lfsnin-çalıştığı-bilgisayarda-yayın)
-   birlikte görmek için tarayıcıda **Mühendis** sekmesini açın. Video
+   birlikte görmek için tarayıcıda **Pilot** sekmesini açın. Video
    başlangıçta kapalıdır. Videoyu
    [başka tek bir cihazla paylaşabilirsiniz](#canlı-video-paylaşma).
 
@@ -1572,7 +1572,7 @@ bilgisayarda InSim bağlantılı canlı bir kayıt kullanın. Video isteğe bağ
    Kutuyu
    [bağlantıyı oluşturmadan önce](#sayfayı-internet-üzerinden-paylaşma) de
    işaretleyebilirsiniz.
-3. Tarayıcıda **Mühendis** sekmesini açın ve **Gözlemlenen pilot** başlığının
+3. Tarayıcıda **Pilot** sekmesini açın ve **Gözlemlenen pilot** başlığının
    yanındaki **Sonraki pit stop** kısayolunu seçin. Bu kısayol, izniniz olduğunda
    ve araç talimat kabul edebildiğinde görünür. Paneli açmak hiçbir talimat
    göndermez. **Hedef menzil (tur)** alanına, şimdi pit stop yaparsanız pitten
@@ -1627,7 +1627,7 @@ sıfırlar; yakıt ve lastik aşınması talimatları ise yerinde kalır. Onarı
 seçimini F12’de kontrol edin. Erişim kaldırılsa da daha önce gönderilen
 talimatlar oyunda kalır.
 
-**Son pit stop** bölümü, F12 kontrolü olmadan da **Mühendis** sekmesinde
+**Son pit stop** bölümü, F12 kontrolü olmadan da **Pilot** sekmesinde
 kullanılabilir. LFS tamamlanan bir pit stopu bildirdiğinde duruş süresini
 gösterir. İşlem ayrıntıları varsa pit stop numarasını, tamamlanan turları, her
 tekerlekte takılan veya değiştirilmeyen lastikleri, yakıt ikmalini, onarımları
@@ -1653,9 +1653,10 @@ hatırlar.
 
 Yerel sayfa HTTP kullanır ve parola gerektirmez. Yerel ağ erişimi açıkken adrese
 ve porta ulaşabilen her cihaz, **Yarış mühendisi** modundaki pilot telemetrisi
-de dahil olmak üzere seansı görüntüleyebilir. Video kodu yalnızca yayına erişimi
-korur. Studio önce 8765 numaralı portu dener. Bu port meşgulse boş bir port
-seçer ve onu adrese ekler. Bağlantı değişirse yeniden kopyalayın.
+ve turları da dahil olmak üzere seansı görüntüleyebilir. Video kodu yalnızca
+yayına erişimi korur. Studio önce 8765 numaralı portu dener. Bu port
+meşgulse boş bir port seçer ve onu adrese ekler. Bağlantı değişirse yeniden
+kopyalayın.
 
 Sayfayı yalnızca bu bilgisayarda tutmak için yerel ağ erişiminin işaretini
 kaldırın ve varsa internet davetini sonlandırın. Sayfanın herkese sunulmasını
@@ -1720,7 +1721,7 @@ edebilir.
    kabul eder. Sayfayı erken açtıysanız yenileyin. İkisi aynı IP adresini
    paylaşsa bile 6. ve 7. adımları ikinci tarayıcının kendi koduyla tekrarlayın.
    Studio, **Cihaz 1** ve **Cihaz 2** öğelerini onay sırasına göre listeler.
-9. Videoyu eklediyseniz her izleyici **Genel bakış** sekmesinde
+9. Videoyu eklediyseniz her izleyici **Seans** sekmesinde
    **Canlı izle** düğmesine basabilir. Studio, ilk izleyici bağlandığında
    oyun penceresini yakalamaya başlar. Oynatıcı sesi kapalı olarak başlar.
    Oyun sesi varsa **Sesi aç** düğmesine tıklayın. Uzaktan video yalnızca
@@ -1767,6 +1768,12 @@ mevcut **Seyirci** daveti için geçerlidir.
 tekrarını duraklatamaz, geri veya ileri saramaz ve kaplama indirme isteğinde
 bulunamaz.
 
+*Bir mühendisin turlarınızı görmesine izin verme.* **Yarış mühendisi**
+modunda, Studio’da yetkili cihazın satırındaki
+**Bu mühendisin turlarımı görmesine izin ver** kutusunu işaretleyin. O
+tarayıcıda [Turlar](#126-seansın-turları) görünümü açılır. Her cihazın kendi
+kutusu vardır. Turları geri almak için işareti kaldırın.
+
 *Yarışlar arasında.* Mühendisiniz pit ziyaretleri, yarışın yeniden başlatılması
 ve seans değişiklikleri boyunca eşleşmiş kalır. Kayıt yerel pilotu
 doğrulayamazsa özel değerlerin yerini **Pilot bekleniyor** ifadesi alır. LFS
@@ -1786,9 +1793,10 @@ erişimini elle değiştirmek, Gözlemci sayfasını devre dışı bırakmak, St
 çıkmak ya da tüneli kaybetmek de paylaşımı sonlandırır. Video izinlerini
 değiştirmek için yeni bir bağlantı oluşturun.
 
-Sayfa, pist görüntüsü, seans verileri, paylaşılan pilot telemetrisi, izin
-verilen kamera seçimleri ve videoyu başlatmak için karşılıklı gönderilen
-bağlantı bilgileri Cloudflare üzerinden iletilir. Geçici Quick Tunnel hizmeti
+Sayfa, sayfa başlığındaki görüntü, pist görüntüsü, seans verileri, paylaşılan
+pilot telemetrisi ve turları, izin verilen kamera seçimleri ve videoyu
+başlatmak için karşılıklı gönderilen bağlantı bilgileri Cloudflare üzerinden
+iletilir. Geçici Quick Tunnel hizmeti
 test amaçlıdır ve kullanılabilirlik garantisi sunmaz. Yalnızca bu hizmet
 üzerinden göndermeye razı olduğunuz verileri paylaşın.
 
@@ -1883,7 +1891,7 @@ adımları izleyin.
    adresini kullanmak için **Tarayıcıda aç** düğmesine tıklayın. Yerel ağ
    erişimi kapalıysa video kendiliğinden bağlanır. Başka bir cihazda,
    Studio’nun gösterdiği normal ağ adresini açın.
-4. Oynatıcıyı **Genel bakış** görünümünde bulun. Henüz bağlı değilse kodu
+4. Oynatıcıyı **Seans** görünümünde bulun. Henüz bağlı değilse kodu
    girin ve **Bağlan** düğmesine dokunun. Bağlanmak için beş dakikanız var.
    Bu süre sınırı yalnızca katılmak için geçerlidir. Oynatıcı, sesi kapalı
    olarak başlar. Oyunu duymak isterseniz **Sesi aç** düğmesine dokunun.
@@ -1978,7 +1986,7 @@ menüsünden yine de yeniden yükleyebilirsiniz.
 
 Yerel ağınız veya internet üzerinden alıcı cihazdaki video kalitesini
 kontrol etmek için **Seyirci** modunda **Büyüt** düğmesine tıklayın veya
-**Yarış mühendisi** modunda **Mühendis** görünümünü açın. Oynatıcı, aldığınız
+**Yarış mühendisi** modunda **Pilot** görünümünü açın. Oynatıcı, aldığınız
 çözünürlüğü gösterir. Desteklendiği yerlerde yaklaşık kare hızı birkaç
 saniye sonra görünür. Kaynak pencere, bilgisayar, tarayıcı, kodlayıcı ve ağ
 yayını sınırlayabilir. Oyun penceresi Full HD olsa bile daha düşük bir
@@ -1986,12 +1994,12 @@ yayını sınırlayabilir. Oyun penceresi Full HD olsa bile daha düşük bir
 
 **Yarış mühendisi** modunda oynatıcı her görünümde kullanılabilir.
 [Pilot panelinin](#123-gözlemlenen-pilot-paneli) yanında büyük bir canlı
-görüntü için **Mühendis** görünümünü açın. Pilotun LFS penceresini kamera
+görüntü için **Pilot** görünümünü açın. Pilotun LFS penceresini kamera
 kontrolleri olmadan görürsünüz. Bir kart veya harita için pilot seçmek
 görüntüyü değiştirmez. Her görünümden doğrudan **Tam ekran** moduna
 geçebilirsiniz.
 
-**Seyirci** modunda videoyu **Genel bakış** görünümünde başlatıp izleyin.
+**Seyirci** modunda videoyu **Seans** görünümünde başlatıp izleyin.
 Kompakt oynatıcıdaki **Büyüt** düğmesine tıklayarak **Monitör** görünümünü,
 kullanabildiğiniz oynatma kontrolleriyle birlikte açın. İşaretlediğiniz
 pilotlar görüntünün altında kalır. Aynı yayında kalarak önceki görünümünüze
@@ -2013,7 +2021,7 @@ Studio, doğrudan paylaştığı **Seyirci** videosunu birinin aldığını
 doğruladığında LFS’de F9 ile F10 arasında dönüşümlü geçiş yapmaya başlar.
 Bunun için oyunda seyirci olmanız veya çok oyunculu bir tekrar oynatıyor
 olmanız gerekir. Kullanılmamış bir eşleştirme kodu, tarayıcıda elle seçilen
-bir pencere ve **Mühendis** modu panellere dokunmaz. LFS kendi ad, zaman ve
+bir pencere ve **Yarış mühendisi** modu panellere dokunmaz. LFS kendi ad, zaman ve
 sıra bilgilerini korur.
 
 **LFS paneli** seçeneğini [Reji panelinde](#109-reji), Studio’da veya yerel
@@ -2083,7 +2091,7 @@ Tarayıcı, güncellemeleri her 100 ms’de bir (10 Hz) kontrol eder. Yarış
 sıralaması, sıra değişiklikleri, yarıştaki farklar (saniyenin onda birine
 kadar), hız, vites, pilot girdileri, en iyi turla karşılaştırma, tur
 kronometresi, lastik sıcaklıkları, bayraklar ve uyarılar canlı kalır. Haritalar
-ve **Mühendis** görünümündeki göstergeler, güncellemeler düzensiz gelse bile
+ve **Pilot** görünümündeki göstergeler, güncellemeler düzensiz gelse bile
 aralarında akıcı biçimde, genellikle saniyede 60 kareyle hareket eder.
 Gördüğünüz görüntü bir saniyeden kısa bir gecikmeyle gelir. Bunun için Studio’ya
 ek istek gönderilmez.
@@ -2100,14 +2108,15 @@ gösterir; pilot pitteyse veya yarışı bitirdiyse bunu da belirtir.
 **Son tur** değeri, pilotun kişisel en iyisiyle karşılaştırılır.
 **En iyi tur** değeri ise seansın en hızlı turuyla karşılaştırılır.
 
-**Genel bakış** herkes için aynı sayfadır. **Yarış mühendisi** modu buna bir
-görünüm daha ekler: **Mühendis**. Görünüm değiştirdiğinizde seçiminiz ve
-haritada takip ettiğiniz araç korunur.
+**Seans** herkes için aynı sayfadır. **Yarış mühendisi** modu buna iki
+görünüm daha ekler: **Pilot** ve **Turlar**. Görünüm değiştirdiğinizde
+seçiminiz ve haritada takip ettiğiniz araç korunur.
 
 | Görünüm | Yapabilecekleriniz |
 | --- | --- |
-| **Genel bakış** | Sıralamayı, işaretlediğiniz pilotları, videoyu, haritayı ve **Eylemler** panelini tek bir sayfada takip edin. İki modda da aynıdır. |
-| **Mühendis** | Yalnızca **Yarış mühendisi** modunda. [Telemetrinizi](#123-gözlemlenen-pilot-paneli), çevrenizdeki araçları ve takip ettiğiniz pilotları ayrıntılı olarak izleyin. Masaüstünde harita ve **Eylemler** paneli yan tarafta yer alır. |
+| **Seans** | Sıralamayı, işaretlediğiniz pilotları, videoyu, haritayı ve **Eylemler** panelini tek bir sayfada takip edin. İki modda da aynıdır. |
+| **Pilot** | Yalnızca **Yarış mühendisi** modunda. [Telemetrinizi](#123-gözlemlenen-pilot-paneli), çevrenizdeki araçları ve takip ettiğiniz pilotları ayrıntılı olarak izleyin. Masaüstünde harita ve **Eylemler** paneli yan tarafta yer alır. |
+| **Turlar** | Yalnızca **Yarış mühendisi** modunda. [Seansın turlarını](#126-seansın-turları) her biri biter bitmez gözden geçirin ve ikisini haritada, grafiklerde ve viraj viraj karşılaştırın. |
 | **Harita** | Yalnızca telefonlarda ve aynı anda tek bir şey gösteren diğer dar ekranlarda. Pisti ve [Eylemler](#olay-günlüğünü-okuma) panelini bir araya getirir. |
 
 Sayfa başlığındaki dört köşe simgeli düğme, Gözlemci’nin tamamını tam ekrana
@@ -2115,7 +2124,7 @@ alır. Çıkmak için düğmeye yeniden basın. Bu düğme, tarayıcı bir sayfa
 ekran olmasını destekliyorsa görünür. Oynatıcının düğmesi ise yalnızca videoyu
 büyütür.
 
-**Genel bakış** görünümünde, işaretlediğiniz pilotların
+**Seans** görünümünde, işaretlediğiniz pilotların
 [kartları](#125-pilot-takibi) sıralamanın altında yer alır. Masaüstünde
 harita başlığındaki **Büyüt** düğmesi sayfanın büyük bölümünü piste ayırır,
 **Geri** düğmesi önceki görünüme döndürür. **Sıralama** paneli dar olduğunda,
@@ -2124,7 +2133,7 @@ yerinde kalırken yana doğru kaydırın; kompakt görünüme dönmek için dü�
 yeniden basın.
 
 Telefonda her görünümde tek bir işe odaklanın. Pist ve **Eylemler** paneli
-için **Harita** görünümünü açın, ardından sıralama için **Genel bakış**
+için **Harita** görünümünü açın, ardından sıralama için **Seans**
 görünümüne dönün.
 
 | Tarayıcıda | Gösterdiği bilgiler |
@@ -2175,7 +2184,7 @@ görünümüne dönün.
   değişimi gösterir. Örneğin P5’in yanındaki `+3`, pilotun yarışa sekizinci
   sırada başladığı anlamına gelir. Bunun için araçlar hareket etmeden önce
   eksiksiz bir kalkış sıralamasının kaydedilmiş olması gerekir.
-- **Sıralama** paneli, A–D kartları ve **Mühendis** başlığı aynı uyarıları
+- **Sıralama** paneli, A–D kartları ve **Pilot** başlığı aynı uyarıları
   gösterir. Yalnızca etkin cezaları ve yarış dışı kalmayı belirten gri bir
   çarpıyı görürsünüz. Sıralamada A–D etiketleri ve harita takip göstergesi,
   seçtiğiniz araçları belirtir. **Pit** sütunu pit stop sayısını gösterir.
@@ -2184,7 +2193,7 @@ görünümüne dönün.
   cezayı kendisi uygulamadan LFS’nin bildirdiği sıralamayı korur.
 - Bayraklar, pit giriş ve çıkışları, onarımlar, pist olayları ve pilot
   değişimleri için [Eylemler](#olay-günlüğünü-okuma) paneline bakın.
-  **Mühendis** görünümündeki araç şeması
+  **Pilot** görünümündeki araç şeması
   [gösterge paneli ışıklarınızı](#123-gözlemlenen-pilot-paneli) gösterir.
 - [Sektör zamanları](#124-sektörleri-canlı-karşılaştırma) her InSim ara
   zamanında ve bitiş çizgisinde güncellenir. Mor, seansın en iyi sektörünü
@@ -2272,22 +2281,29 @@ bir karta sağ tıklayın. Dokunmatik ekranda parmağınızı üzerinde basılı
 
 Harita, pistin tamamını göstererek açılır. Varsa kalibre edilmiş havadan
 görüntü %35 opaklıkla görünür. Bir aracı takip ettiğinizde, kavşaklarda
-yakındaki asfaltı görebilmeniz için opaklık %68’e çıkar. Görüntüyü gizlemek
-veya geri getirmek ya da yükleme başarısız olursa yeniden denemek için
-**Harita** başlığındaki görüntü düğmesini kullanın.
+yakındaki asfaltı görebilmeniz için opaklık %68’e çıkar.
 LA için uygulamayla birlikte gelen bir görüntü yoktur. KY8 ve KY8R için
 görüntü pistin yalnızca bir kısmını kapsar. Görüntü olmadan da araçları takip
 edebilirsiniz. Gözlemci yalnızca geçerli ortam için Studio ile birlikte gelen
-görüntüyü sunar. Kendi görüntüleriniz bilgisayarınızda kalır.
+görüntüyü sunar. Kendi pist görüntüleriniz bilgisayarınızda kalır.
+
+Haritanın pistten neleri çizeceğini harita başlığındaki **Katmanlar** ile
+seçin. Bunlar
+[Analiz haritasının katmanlarıdır](#1312-katmanlar-ve-kalibrasyon):
+**Havadan görüntü**, **Pist kenarları**, **Viraj numaraları**,
+**Bitiş çizgisi ve sektörler** ve **Teorik çizgi**. Sonuncusu dışındakiler
+başlangıçta işaretlidir, pistte bulunmayan bir katman ise gri görünür.
+Tarayıcı seçiminizi hatırlar ve sayfadaki bütün haritalar bu seçimi paylaşır.
+Görüntü yüklenemezse **Havadan görüntü** işaretini kaldırıp yeniden
+işaretleyerek tekrar deneyin.
 
 Harita başlığındaki **Haritada takip et** listesinden herhangi bir pilotu
 sırasına ve adına göre seçin. Harita, kuzey yukarıda olacak şekilde o aracı
 ortalar. Ara zaman işaretleri görünür kalır. Aynı nişangâh simgesi sıralamada
 pilotun adının yanında da görünür. Bu seçim LFS kamerasını değiştirmez.
 
-**Mühendis** görünümünde, görüntü düğmesinin yanındaki düğme **Teorik çizgi**
-çizimini beyaz kesikli olarak gösterir. Bu, Analiz haritasındaki çizgidir.
-Tarayıcı, açık bırakıp bırakmadığınızı hatırlar.
+**Teorik çizgi** yalnızca **Yarış mühendisi** modunda sunulur. Analiz
+haritasındaki çizgiyi beyaz kesikli olarak çizer.
 
 Yakınlaştırmak veya uzaklaştırmak için + ve − düğmelerini ya da fare
 tekerleğini kullanın. Kaydırmak için sürükleyin; dokunmatik ekranda haritayı
@@ -2305,7 +2321,7 @@ overlay’den bağımsız olarak kontrol eder.
 ### 12.3. Gözlemlenen pilot paneli
 
 **Yarış mühendisi** modunda, gözlemlenen pilotun telemetrisi, gösterge paneli
-ışıkları ve **Son pit stop** bölümü için **Mühendis** görünümünü açın. Pilot,
+ışıkları ve **Son pit stop** bölümü için **Pilot** görünümünü açın. Pilot,
 Studio’da pit talimatlarına izin verdiğinde panel başlığının yanında
 **Sonraki pit stop** kısayolu belirir. Bu kısayolla
 [pit stopu planlayabilirsiniz](#sonraki-pit-stop-f12).
@@ -2409,8 +2425,8 @@ hız sınırlayıcı açıkken yanar ve araç hız sınırını aştığında ya
   sıralamada önündeki ve arkasındaki araçların turlarını da overlay’in aynı adlı
   [katmanı](#101-24-katman) gibi çizer. Tur sayısı, başlığın yanında yazar.
 - **Pilot takibi** bölümü, A, B, C veya D olarak işaretlediğiniz pilotlar
-  için **Genel bakış** görünümündeki [kartların](#125-pilot-takibi) aynısını
-  gösterir. **Mühendis** görünümünden çıkmadan bir pilotu işaretlemek için
+  için **Seans** görünümündeki [kartların](#125-pilot-takibi) aynısını
+  gösterir. **Pilot** görünümünden çıkmadan bir pilotu işaretlemek için
   haritadaki okuna sağ tıklayın.
 
 ### 12.4. Sektörleri canlı karşılaştırma
@@ -2440,7 +2456,7 @@ turun tamamında 0,236 s daha hızlıdır.
 Yararlı bir telsiz mesajı şöyle olabilir: “Arkadaki pilot ikinci sektörde onda
 iki kazanıyor. Diğer iki sektörde sen daha hızlısın.”
 
-Farkın açılıp açılmadığını kontrol etmek için **Genel bakış** görünümündeki
+Farkın açılıp açılmadığını kontrol etmek için **Seans** görünümündeki
 sıralamada **Aralık** sütununa bakın. Kendi satırınızda yeşil, öndeki araca
 yaklaştığınızı, kırmızı ise onun uzaklaştığını gösterir. Alttaki satırda yeşil,
 takip eden pilotun size yaklaştığını gösterir.
@@ -2454,8 +2470,8 @@ Dokunmatik ekranda aynı [menüyü](#haritada-bir-aracı-takip-etme) açmak içi
 parmağınızı üzerinde basılı tutun. Her pilotun yalnızca bir harfi olabilir.
 Harfi kaldırmak için aynı menüden **işaretini kaldır** komutunu seçin.
 
-Kartlar iki modda da aynıdır. **Genel bakış** görünümünde sıralamanın
-altında, **Monitör** görünümünde görüntünün altında ve **Mühendis**
+Kartlar iki modda da aynıdır. **Seans** görünümünde sıralamanın
+altında, **Monitör** görünümünde görüntünün altında ve **Pilot**
 görünümünde yer alır. Bir kartın pilotunu sıralamada ve haritada bulmak için
 karta tıklayın.
 
@@ -2489,6 +2505,77 @@ güvenilir hale gelene kadar tire (—) görünür.
 **Yarış mühendisi** modunda yeşil bir nokta, sıralamada gözlemlenen pilotu
 belirtir. Bu pilotu önündeki ve arkasındaki araçlarla karşılaştırmak için
 [otomatik referansları](#124-sektörleri-canlı-karşılaştırma) kullanın.
+
+### 12.6. Seansın turları
+
+**Yarış mühendisi** modunda **Turlar** görünümünü açarak seansın turlarını
+pilot tamamladıkça gözden geçirin ve ikisini karşılaştırın. Görünüm, kaydın
+sakladığı tam ve zamanlı turları listeler. Bu nedenle
+**Yalnızca overlay (CSV kaydı yok)** seçiliyken boş kalır. Başka bir araç,
+başka bir pist veya başka bir pilot listeyi baştan başlatır.
+
+Sayfa turları yalnızca gösterir. Onları kaydetmenin bir yolu yoktur ve
+mühendisin cihazında hiçbir şey bırakmaz: sayfa kapatıldığında unutulurlar.
+Dosyalar pilotun bilgisayarında kalır.
+
+Bu bilgisayarda ve yerel ağınızda **Turlar**, sayfa pilotun telemetrisini
+gösterdiği sürece görünür. İnternet üzerinden bağlanan bir konuk bu görünümü
+yalnızca o cihaz için
+[**Bu mühendisin turlarımı görmesine izin ver**](#sayfayı-internet-üzerinden-paylaşma)
+kutusunu işaretli tuttuğunuz sürece görür.
+
+İlk bölüm, sürmekte olan stinti ele alır.
+
+- Dört değer stinti özetler: **En iyi tur**, sayılan tur sayısıyla birlikte
+  **Ortalama tur**, en iyi sektörlerin toplamı olan **Teorik en iyi** ve
+  kalan yakıtın yeteceği tur sayısıyla birlikte **Tur başına yakıt**.
+  Ortalama; duran startı, pite giriş turunu ve çıkış turunu saymaz.
+- Listede en yeni tur en üsttedir; zamanı, sektörleri ve deponun yüzdesi
+  olarak harcadığı yakıt görünür. Yeşil, en iyi turu ve her sektörün en
+  iyisini belirtir. **Start** ve **Pit** etiketleri, duran startı ve pitte
+  biten turu işaretler. Birden fazla stint olduğunda her birinin kendi
+  başlığı vardır.
+- **Tempo**, stintin tur zamanlarını çizer; en iyi turda yeşil, sayılmayan
+  turlarda gri bir nokta bulunur. Başlığın yanında tur başına saniye
+  cinsinden eğilim ve zamanların dağılımını veren **İstikrar** yer alır.
+- **Lastikler**, her turun sonunda her lastiğin içindeki hava sıcaklığını
+  çizer.
+
+İkinci bölüm iki turu karşılaştırır. **En yeni turu izle** işaretli olduğu
+sürece baktığınız tur, yani `L` ile işaretlenen tur, en yeni turdur. Başka
+bir tura bakmak için listede o tura tıklayın veya ilk açılır listeden seçin.
+`R` ile işaretlenen referans, ikinci açılır listeden başka bir tur
+seçmediğiniz sürece diğer turların en iyisidir. Yanlarındaki büyük sayı iki
+tur zamanı arasındaki farktır. Tek bir tur varsa yalnız gösterilir.
+
+Harita, diğer görünümlerdeki haritanın aynısıdır: aynı **Katmanlar**, aynı
+yakınlaştırma ve aynı hareketler. İki turu da çizer ve bir araç, grafiklerde
+baktığınız yeri işaretler. **Katmanlar** düğmesinin yanındaki liste turun
+neye göre boyanacağını belirler; seçenekler
+[Analiz haritasındakilerle](#1311-turları-renklendirme) aynıdır: **Tur**,
+**Kazanılan / kaybedilen süre**, **Hız**, **Gaz / fren** veya
+**Lastik durumu**. Siz seçim yapana kadar iki tur kazanılan ve kaybedilen
+süreye göre boyanır, tek bir tur ise kendi rengini korur. Kayıtta verisi
+bulunmayan bir seçenek gri görünür. Ölçek haritanın altındadır ve tarayıcı
+seçiminizi hatırlar.
+
+**Viraj viraj** tablosu,
+[Studio’daki tablonun](#51-bir-virajı-referansla-karşılaştırma) daha kısa bir
+sürümüdür. Küçük renkli sayılar referansa göre değişimi gösterir; iyileşme
+yeşildir. **Düzlükler** ve **Tur** satırları toplamı tamamlar: satırların
+toplamı iki tur arasındaki farkı verir. Bir viraja tıkladığınızda harita o
+viraja yaklaşır, grafikler virajı her iki yanında 100 m ile gösterir ve
+araç apekse gider. Turun tamamını yeniden görmek için **Tur** satırına
+tıklayın.
+
+Grafikler tur boyunca **Δ zaman**, **Hız**, **Gaz ve fren**, **Direksiyon**
+ve **Vites** değerlerini çizer; referans kesikli çizgidir. Arka plandaki
+numaralı bantlar virajlardır. İki turu o noktada okumak ve aracı haritada
+orada görmek için işaretçiyi grafiklerin üzerine getirin veya grafiklere
+dokunun. İşaretçi ayrıldığında nokta işaretli kalır. Fare tekerleğiyle, iki
+parmakla veya + ve − düğmeleriyle yakınlaştırın. Yakınlaştırdıktan sonra tur
+boyunca ilerlemek için fareyle sürükleyin. **Yakınlaştırmayı sıfırla** düğmesi veya
+çift tıklama turun tamamını yeniden gösterir.
 
 [Bölümlere dön](#bölümler)
 
@@ -2661,8 +2748,8 @@ altın renklerini ve overlay harflerini kullanır. Her tema **Koyu mod** ve
 seçimlerinizi hatırlar.
 
 Gözlemci sayfası, Studio’nun temasını ve açık veya koyu modunu sayfayı
-yenilemeye gerek kalmadan izler. Özel görüntünüz Studio’da kalır. Haritalara
-ve videoya filtre uygulanmaz.
+yenilemeye gerek kalmadan izler ve menü çubuğundaki görüntüyü kendi
+başlığında gösterir. Haritalara ve videoya filtre uygulanmaz.
 
 **Özel tema** ile kendi renklerinizi ve yazı tiplerinizi seçersiniz.
 **Kişiselleştirme → Tema** menüsünde **Özel temayı düzenle…** öğesini seçin,
@@ -2685,7 +2772,9 @@ Menü çubuğuna kendi görüntünüzü yerleştirmek için **Özel görüntü**
 PNG, JPG veya WebP dosyası kullanın. Studio, yerel profilinizde küçük bir
 kopya saklar. Temayı değiştirdiğinizde görüntü korunur. Görüntüyü gizlemek
 için **Görüntü yok** öğesini, varsayılan logoyu geri yüklemek için
-**Live for Speed** öğesini seçin.
+**Live for Speed** öğesini seçin. Gözlemci sayfasının başlığı da aynı
+görüntüyü gösterir. Sayfayı açabilen herkes, İnternet üzerinden bağlanan
+konuklar dahil, bu görüntüyü görür.
 
 Windows’ta Studio, açılışta kısa bir ses çalar. Bunu kapatmak için
 **Kişiselleştirme → Başlangıç sesi** seçeneğinin işaretini kaldırın.

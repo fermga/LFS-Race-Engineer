@@ -371,3 +371,58 @@ def test_a_skin_file_carries_only_colours_and_typefaces_between_computers(
                 dialog.reject()
                 dispose(dialog)
     assert theme.current_skin() is original
+
+
+def test_the_image_of_the_menu_bar_is_shared_as_it_is_shown(build_menu, monkeypatch, tmp_path):
+    """Whoever shows it elsewhere (the pages of Observer) gets the pixels, and nothing else."""
+    from PySide6.QtCore import QObject
+
+    class Listener(QObject):
+        def __init__(self) -> None:
+            super().__init__()
+            self.heard = 0
+
+        def changed(self) -> None:
+            self.heard += 1
+
+    def shared() -> QImage:
+        png = ui.header_image_png()
+        assert png is not None and png.startswith(b"\x89PNG\r\n\x1a\n")
+        return QImage.fromData(png, "PNG")
+
+    menu = build_menu()
+    listener = Listener()
+    ui.on_header_image_change(listener.changed)
+    logo = shared()
+    largest = ui._HEADER_SIZE * ui._PIXEL_RATIO
+    assert 0 < logo.width() <= largest.width() and 0 < logo.height() <= largest.height()
+    assert len(ui.header_image_png()) < 512 * 1024
+    # No image is none to share.
+    menu._images.actions()[1].trigger()
+    assert ui.header_image_png() is None and listener.heard == 1
+    # An image of the user's own: reduced to the header, without what its file said besides.
+    source = tmp_path / "team photograph.png"
+    picture = QImage(1200, 300, QImage.Format.Format_ARGB32)
+    picture.fill(Qt.GlobalColor.red)
+    picture.setText("Author", "somebody")
+    picture.setText("Comment", "taken at home")
+    assert picture.save(str(source))
+    assert b"somebody" in source.read_bytes()
+    _choose(menu, monkeypatch, source)
+    own = shared()
+    assert listener.heard == 2 and own != logo
+    assert (own.width(), own.height()) == (512, largest.height()) == (512, 128)
+    assert own.textKeys() == [] and own.pixelColor(10, 10).red() == 255
+    png = ui.header_image_png()
+    assert b"somebody" not in png and b"taken at home" not in png and b"team photograph" not in png
+    # The same image again changes nothing; the logo of Live for Speed comes back as it was.
+    menu._show_image("custom")
+    assert listener.heard == 2
+    menu._images.actions()[0].trigger()
+    assert shared() == logo and listener.heard == 3
+    # A listener that is gone is no longer told.
+    import shiboken6
+
+    shiboken6.delete(listener)
+    menu._images.actions()[1].trigger()
+    assert ui.header_image_png() is None

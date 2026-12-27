@@ -140,6 +140,49 @@ def test_only_the_chosen_paired_engineer_can_set_the_next_stop(rig):
     assert ui.active and not ui._pit_boxes[2].isChecked()
 
 
+def test_each_paired_engineer_sees_the_laps_only_if_the_driver_ticks_it(rig):
+    tab, ui = rig.tab, rig.invitation
+    tab._runner.running = True
+    tab.set_insim_target("127.0.0.1", 29999)
+    tab._serve.click()
+    snap = _driver(session_generation=1, session_mode="race", track="SO4", view_car_id="XFG")
+    _engineer(tab, snap)
+    share = _start(rig)
+    assert all(box.isHidden() for box in ui._lap_boxes.values())
+    for number in (1, 2):
+        if number == 2:
+            ui._add.click()
+        _, data, ticket = share._pair("request", "")
+        ui._code.setText(data["code"])
+        ui._approve.click()
+        assert share._pair("check", ticket)[0] == 200
+        ui._check()
+        box = ui._lap_boxes[number]
+        # Offered as soon as the device is paired, and off until the driver says so.
+        assert not box.isHidden() and box.isEnabled() and not box.isChecked()
+        assert not share.laps_allowed(number)
+        said = tr(
+            "The laps of this session as you drive them, to compare two of them. "
+            "The page cannot save them."
+        )
+        assert box.toolTip() == box.accessibleDescription() == said
+    # A permission to read, for each engineer by itself: both may have it, unlike the pits.
+    ui._lap_boxes[2].click()
+    assert share.laps_allowed(2) and not share.laps_allowed(1)
+    assert ui._lap_boxes[2].isChecked() and not ui._lap_boxes[1].isChecked()
+    ui._lap_boxes[1].click()
+    assert share.laps_allowed(1) and share.laps_allowed(2)
+    ui._lap_boxes[2].click()
+    assert share.laps_allowed(1) and not share.laps_allowed(2)
+    assert ui._lap_boxes[1].isChecked() and not ui._lap_boxes[2].isChecked()
+    # It gives nothing else: neither the pits nor the camera.
+    assert share.pit_operator() == 0 and not share.camera_allowed
+    # A device that is taken out loses it, and the one that takes its place starts without it.
+    assert share.disconnect(1)
+    ui._check()
+    assert not share.laps_allowed(1) and not ui._lap_boxes[1].isChecked()
+
+
 def _authorize_engineer(rig, snap):
     tab, ui = rig.tab, rig.invitation
     tab._runner.running = True

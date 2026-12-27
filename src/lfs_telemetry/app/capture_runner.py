@@ -216,6 +216,12 @@ class CaptureRunner:
         with self._lock:
             return self._proc is not None and self._proc.poll() is None
 
+    @property
+    def last_lap_file(self) -> str:
+        """Path of the newest lap file of the capture; empty until there is one."""
+        with self._lock:
+            return self._progress.last_lap_file
+
     def status(self) -> dict:
         """The state of the capture now.
 

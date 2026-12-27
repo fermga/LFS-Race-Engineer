@@ -265,3 +265,54 @@ def test_axis_of_a_lap_is_the_line_it_drove_and_ends_where_the_file_does(track):
     basic = make_lap(track, "basic.csv", ruler=False)
     basic.raw = basic.raw.drop(columns=["current_lap_dist_m"])
     assert TrackAxis.from_trace(lap_trace(basic)) is None
+
+
+def test_the_number_of_a_bend_goes_on_its_outside_at_the_edge_of_the_road(track):
+    axis = TrackAxis.from_profile(track.profile)
+    here = np.array(track.at(123.0)[0][:2])
+    outward = here / RADIUS
+    # The ring is driven anticlockwise: a left-hand bend, with its outside on the right.
+    x, y, away_x, away_y = axis.outside(123.0, "left")
+    assert (away_x, away_y) == pytest.approx(tuple(outward), abs=0.02)
+    assert (x, y) == pytest.approx(tuple(here + 5.0 * outward), abs=0.15)
+    # A right-hand bend there would have it on the other side of the road.
+    x, y, away_x, away_y = axis.outside(123.0, "right")
+    assert (away_x, away_y) == pytest.approx(tuple(-outward), abs=0.02)
+    assert (x, y) == pytest.approx(tuple(here - 5.0 * outward), abs=0.15)
+    assert axis.outside(float("nan"), "left") is None
+    # The line of a lap has no edges: the number goes beside the line itself.
+    lap_axis = TrackAxis.from_trace(lap_trace(make_lap(track, start_m=100.0, length_m=200.0)))
+    at = lap_axis.at(150.0)
+    assert lap_axis.outside(150.0, "left")[:2] == pytest.approx((at.x_m, at.y_m))
+    assert lap_axis.outside(400.0, "left") is None
+
+
+def test_the_colours_of_each_scale_run_from_its_low_end_to_its_high_end():
+    from lfs_telemetry.telemetry.map_style import (
+        MAP_GAIN_COLOR,
+        MAP_LEVEL_COLOR,
+        MAP_LOSS_COLOR,
+        MAP_SPEED_COLORS,
+        MAP_TYRE_BAND_COLORS,
+        colour_ramp,
+    )
+    from lfs_telemetry.telemetry.track_map import paint_colours
+
+    delta, speed, pedals, tyres = (paint_colours(kind) for kind in PAINT_KINDS[1:])
+    # An odd count for the two scales with a middle: "neither" has a colour of its own.
+    assert len(delta) == len(pedals) == 21 and len(speed) == 24
+    assert (delta[0], delta[10], delta[-1]) == (MAP_GAIN_COLOR, MAP_LEVEL_COLOR, MAP_LOSS_COLOR)
+    assert pedals == delta[::-1]  # the brake below zero and the throttle above
+    assert (speed[0], speed[-1]) == (MAP_SPEED_COLORS[0], MAP_SPEED_COLORS[-1])
+    assert tyres == list(MAP_TYRE_BAND_COLORS)
+    # A ramp goes in even steps from stop to stop, each part of the colour by itself.
+    assert colour_ramp(("#000000", "#ffffff"), 3) == ["#000000", "#808080", "#ffffff"]
+    assert colour_ramp(("#000000", "#102030", "#ff0000"), 5) == [
+        "#000000",
+        "#081018",
+        "#102030",
+        "#881018",
+        "#ff0000",
+    ]
+    assert colour_ramp(("#AbCdEf",), 2) == ["#abcdef", "#abcdef"]
+    assert colour_ramp(("#000000", "#ffffff"), 1) == ["#000000"]

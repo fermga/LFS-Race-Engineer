@@ -40,6 +40,8 @@ from .observer_cockpit import COCKPIT_CONTROLS, COCKPIT_DELTAS, COCKPIT_JS, COCK
 from .observer_dial import DIAL_JS, DIAL_STYLE
 from .observer_gauges import GAUGE_JS, GAUGE_STYLE
 from .observer_highlights import HIGHLIGHT_SCRIPT, HIGHLIGHT_STYLE, PAIR_COLOURS
+from .observer_laps import LAPS_JS, LAPS_PANEL, LAPS_STYLE, LAPS_TAB
+from .observer_layers import LAYERS_JS, LAYERS_STYLE, layers_menu
 from .observer_line import LINE_JS, LINE_PANEL, LINE_STYLE
 from .observer_motion import MOTION_JS
 from .observer_peer import PEER_JS
@@ -180,6 +182,8 @@ PAGE = (
   .state.paused { color: var(--yellow); }
   .state.lost { color: var(--bad); }
   .state.away { color: #b5cbff; letter-spacing: .025em; }
+  /* The image of the menu bar of Studio, at the size it has there. */
+  #header-image { flex: none; height: 32px; max-width: 136px; object-fit: contain; }
   /* The yellow lamp of the overlay, with its text beside it. A long list of
      drivers is cut short: it must not push the page down. */
   .flag { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px;
@@ -310,6 +314,8 @@ PAGE = (
   main[data-view=driver] #driver { grid-area: 1 / 1; overflow-y: auto; }
   main[data-view=map] #detail, main[data-view=driver] #timing,
   main:not([data-view=driver]) #driver { display: none; }
+__LAYERS_STYLE__
+__LAPS_STYLE__
   .open-panel { display: inline-flex; gap: 5px; align-items: center; margin-left: auto;
     border: 1px solid var(--outline); background: var(--active); color: var(--accent); padding: 4px 8px;
     font: 600 13px var(--font); cursor: pointer; border-radius: 5px; }
@@ -350,13 +356,13 @@ PAGE = (
   #total { margin-left: auto; color: var(--dim); display: inline-flex; gap: 6px; align-items: center;
     font-size: 13px; font-variant-numeric: tabular-nums; }
   #total svg { width: 16px; height: 16px; color: inherit; }
-  #timing-columns, #map-photo, #map-line { display: grid; place-items: center; cursor: pointer;
+  #timing-columns { display: grid; place-items: center; cursor: pointer;
     flex: none; width: var(--control); height: var(--control); margin-block: -6px;
     padding: 3px; border: 1px solid var(--outline); border-radius: 7px;
     background: var(--panel); color: var(--dim); }
-  #timing-columns svg, #map-photo svg, #map-line svg { color: inherit; }
-  :is(#timing-columns,#map-photo,#map-line):hover { border-color: var(--accent); color: var(--accent); }
-  :is(#timing-columns,#map-photo,#map-line)[aria-pressed=true] {
+  #timing-columns svg { color: inherit; }
+  #timing-columns:hover { border-color: var(--accent); color: var(--accent); }
+  #timing-columns[aria-pressed=true] {
     color: var(--accent); background: var(--active); border-color: var(--accent); }
   @media (min-width: 1240px) {
     main:not(.s4)[data-view=overview] #board:not(.all-times) #timing-columns { display: none; }
@@ -645,8 +651,7 @@ __WHEELS_STYLE__
   .map-zoom .map-action { justify-content:center; width:var(--control); height:var(--control);
     padding:0; margin: -2px 0; font-size:20px; touch-action:manipulation; }
   .map-zoom svg { color:inherit; }
-  #map-photo, #map-line { margin-block: -2px; margin-left: 0; }
-  #map-photo[aria-busy=true] { opacity:.65; cursor:progress; }
+  #map-layers summary { margin-block: -2px; }
   #map .follow-choice { margin-left:0; }
   @container map (width < 630px) {
     #map h2 { gap:5px; padding-inline:8px; }
@@ -725,6 +730,7 @@ __WHEELS_STYLE__
     .track { font-size: 21px; }
     .session { order: 2; }
     .state { font-size: 11px; }
+    #header-image { height: 24px; max-width: 102px; }
     .record { order: 3; }
     #views { order: 4; flex: 1 0 100%; min-height: 40px; border-top: 1px solid var(--line); }
     #views button { flex: 1; padding-inline: 3px; }
@@ -955,8 +961,10 @@ __OBSERVER_STYLE__
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="m3 10 7 2 2 9 2-9 7-2"/></svg>
       <span id="view-driver"></span>
     </button>
+__LAPS_TAB__
   </nav>
   <span class="state" id="state" role="status"></span>
+  <img id="header-image" alt="" hidden>
 __BROADCAST_LAUNCHER__
   <button type="button" aria-pressed="false" aria-controls="camera-panel" id="view-lfs" hidden disabled>
     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="13" height="14" rx="2"/><path d="M15 10l7-4v12l-7-4z"/></svg>
@@ -1046,6 +1054,7 @@ __PITS_PANEL__
       </div>
     </div>
   </section>
+__LAPS_PANEL__
 __BROADCAST_PANEL__
   <section id="camera-panel" aria-labelledby="camera-title" hidden>
     <h2>
@@ -1083,20 +1092,7 @@ __BROADCAST_PANEL__
         </button>
         <button type="button" class="map-action" id="map-zoom-in" aria-controls="track-map" disabled>+</button>
       </span>
-      <button type="button" class="map-action" id="map-photo" aria-controls="track-map"
-        aria-pressed="false" hidden>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-          <rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="9" r="2"/>
-          <path d="m3 17 4-3 3 2 6-6 6 6"/>
-        </svg>
-      </button>
-      <button type="button" class="map-action" id="map-line" aria-controls="track-map"
-        aria-pressed="false" hidden>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-          <path d="M4 22C4 10 10 4 22 4M13 22c0-5 4-9 9-9"/>
-          <path stroke-dasharray="3 2.6" d="M6.5 22C7 14 14.5 14 22 6.5"/>
-        </svg>
-      </button>
+      __MAP_LAYERS__
       <label class="follow-choice">
         <span id="follow-label"></span>
         <span class="driver-select"><select id="map-follow" aria-controls="track-map" disabled></select><span class="driver-caption" aria-hidden="true"></span></span>
@@ -1990,6 +1986,8 @@ function fuelFinish(margin, burn) {
 }
 
 __SCREENS_JS__
+__LAYERS_JS__
+__LAPS_JS__
 __GAUGE_JS__
 __COCKPIT_JS__
 // What moves on the engineer's page, at the moment of *picture*. With reduced motion
@@ -2317,28 +2315,66 @@ function syncMapZoom() {
   updateDisabled(mapZoomButtons.reset,!view || (view.zoom === 1 && !view.x && !view.y));
 }
 
-function changeMapView(factor, point, from = point) {
-  const v = mapView;
-  if (!v || !Number.isFinite(factor)) return;
+// Zoom the view of a map about a point of its canvas. A factor of 0 goes back
+// to the whole picture.
+function zoomView(v, factor, canvas, point, from = point) {
   if (!factor) {
     v.zoom = 1;
     v.x = v.y = 0;
-  } else {
-    const zoom = Math.max(v.min,Math.min(v.max,v.zoom * factor));
-    if (point) {
-      // The old world point under the cursor (or pinch midpoint) must
-      // project to the new cursor position, including consecutive gestures
-      // that arrive before the next animation frame.
-      const box = $("track-map").getBoundingClientRect();
-      const mx = box.left + box.width/2, my = box.top + box.height/2;
-      v.x += ((from.clientX-mx)/v.zoom - (point.clientX-mx)/zoom)/v.scale;
-      v.y -= ((from.clientY-my)/v.zoom - (point.clientY-my)/zoom)/v.scale;
-    }
-    v.zoom = zoom;
+    return;
   }
+  const zoom = Math.max(v.min,Math.min(v.max,v.zoom * factor));
+  if (point) {
+    // The old world point under the cursor (or pinch midpoint) must
+    // project to the new cursor position, including consecutive gestures
+    // that arrive before the next animation frame.
+    const box = canvas.getBoundingClientRect();
+    const mx = box.left + box.width/2, my = box.top + box.height/2;
+    v.x += ((from.clientX-mx)/v.zoom - (point.clientX-mx)/zoom)/v.scale;
+    v.y -= ((from.clientY-my)/v.zoom - (point.clientY-my)/zoom)/v.scale;
+  }
+  v.zoom = zoom;
+}
+
+function changeMapView(factor, point, from = point) {
+  const v = mapView;
+  if (!v || !Number.isFinite(factor)) return;
+  zoomView(v,factor,$("track-map"),point,from);
   // An idle map needs just one frame, even when a trackpad emits dozens of events.
   mapViewPending = true;
   syncBeat();
+}
+
+// The wheel and two fingers zoom a map about the place they point at. One
+// finger is left to the page, to scroll it; "second" hears of the second one.
+function zoomGestures(canvas, view, change, second = () => {}) {
+  canvas.addEventListener("wheel", e => {
+    if (!view() || !e.deltaY || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    const pixels = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 300 : 1);
+    change(Math.exp(-Math.max(-300,Math.min(300,pixels)) / 300),e);
+  },{passive:false});
+  const fingers = ([a,b]) => ({
+    clientX:(a.clientX+b.clientX)/2,clientY:(a.clientY+b.clientY)/2,
+    distance:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)
+  });
+  let pinch = null;
+  canvas.addEventListener("touchstart", e => {
+    pinch = null;
+    if (e.touches.length < 2) return;
+    second();
+    if (view() && e.targetTouches.length === 2 && !(globalThis.visualViewport?.scale > 1))
+      pinch = fingers(e.targetTouches);
+  },{passive:true});
+  canvas.addEventListener("touchmove", e => {
+    if (!pinch || e.targetTouches.length !== 2) return;
+    if (e.cancelable) e.preventDefault();
+    const next = fingers(e.targetTouches);
+    if (pinch.distance && next.distance) change(next.distance/pinch.distance,next,pinch);
+    pinch = next;
+  },{passive:false});
+  for (const type of ["touchend","touchcancel"])
+    canvas.addEventListener(type, () => { pinch = null; },{passive:true});
 }
 
 function updateMapCursor(canvas, box) {
@@ -2348,7 +2384,7 @@ function updateMapCursor(canvas, box) {
 }
 
 function setupMapSelection(canvas) {
-  let press = null, drag = null, pinch = null, blankClick = false;
+  let press = null, drag = null, blankClick = false;
   function endDrag() {
     if (drag?.view.dragging) {
       drag.view.dragging = false;
@@ -2356,32 +2392,8 @@ function setupMapSelection(canvas) {
     }
     drag = null;
   }
-  canvas.addEventListener("wheel", e => {
-    if (!mapView || !e.deltaY || e.ctrlKey || e.metaKey) return;
-    e.preventDefault();
-    const pixels = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 300 : 1);
-    changeMapView(Math.exp(-Math.max(-300,Math.min(300,pixels)) / 300),e);
-  },{passive:false});
-  const fingers = ([a,b]) => ({
-    clientX:(a.clientX+b.clientX)/2,clientY:(a.clientY+b.clientY)/2,
-    distance:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)
-  });
-  canvas.addEventListener("touchstart", e => {
-    pinch = null;
-    if (e.touches.length < 2) return;
-    press = null;
-    if (mapView && e.targetTouches.length === 2 && !(globalThis.visualViewport?.scale > 1))
-      pinch = fingers(e.targetTouches);
-  },{passive:true});
-  canvas.addEventListener("touchmove", e => {
-    if (!pinch || e.targetTouches.length !== 2) return;
-    if (e.cancelable) e.preventDefault();
-    const next = fingers(e.targetTouches);
-    if (pinch.distance && next.distance) changeMapView(next.distance/pinch.distance,next,pinch);
-    pinch = next;
-  },{passive:false});
-  for (const type of ["touchend","touchcancel"])
-    canvas.addEventListener(type, () => { pinch = null; },{passive:true});
+  // A second finger makes a pinch of what began as a press on a car.
+  zoomGestures(canvas,() => mapView,changeMapView,() => { press = null; });
   canvas.addEventListener("pointermove", e => {
     if (e.pointerType === "touch") return;
     mapHover = {clientX:e.clientX, clientY:e.clientY};
@@ -2484,7 +2496,8 @@ function syncFollow(state) {
 __MOTION_JS__
 function refreshMap(state) {
   syncFollow(state);
-  syncMapLine?.(state);
+  syncMapLine(state);
+  syncLayers();
   if (!mapHidden()) drawMap(seen(state));
 }
 
@@ -2496,49 +2509,33 @@ function remember(name, value) {
   try { localStorage.setItem(name,JSON.stringify(value)); } catch { /* private window */ }
 }
 
-// The theoretical line of the circuit, a choice of each engineer.
-let mapLine = false, syncMapLine = null;
-function setupMapLine() {
-  const button = $("map-line"), name = "observer-map-line";
-  let wanted = recall(name) === true;
-  button.title = say("map_line_hint");
-  button.setAttribute("aria-label",say("map_line"));
-  button.onclick = () => {
-    remember(name,wanted = !wanted);
-    if (last && !remoteEnded) refreshMap(currentState());
-  };
-  return state => {
-    const known = !!(state.me && track?.line);
-    mapLine = known && wanted;
-    updateHidden(button,!known);
-    button.setAttribute("aria-pressed",String(mapLine));
-  };
+// The theoretical line of the circuit is for the engineer, who ticks its layer.
+let mapLine = false;
+function syncMapLine(state) {
+  mapLine = !!(state.me && track?.line) && mapLayers.line;
 }
+// What the map of the session can draw of this circuit. A spectator is not offered the line.
+const circuitLayers = () => ({picture:!!track?.image, edges:!!track, sectors:!!track,
+  corners:!!track?.corners?.length, line:last?.me && track?.line ? true : null});
 
 // Keep one decoded Studio picture, reusing it for other layouts in this
 // environment. A late response must never repaint a revoked session.
+// Every map paints it while the layer of the picture is ticked.
 let circuitImage = null, syncCircuitImage = null;
 function setupCircuitImage() {
-  const button = $("map-photo");
-  button.title = say("map_photo");
-  button.setAttribute("aria-label",button.title);
-  let enabled = true, pending = null, loaded = null, retry = false;
+  let pending = null, loaded = null;
   async function sync(redraw=false) {
     pending?.abort();
     pending = null;
-    retry = false;
     circuitImage = null;
+    layersPicture(false);
     const meta = track?.image;
-    button.hidden = !meta;
-    button.setAttribute("aria-pressed",String(enabled && !!meta));
-    button.setAttribute("aria-busy","false");
-    button.title = enabled ? say("map_photo_hide") : say("map_photo");
     if (!trackName || (meta && meta.environment !== loaded?.environment)) loaded = null;
     if (!meta) return;
-    if (enabled && !loaded) {
+    if (mapLayers.picture && !loaded) {
       const request = pending = new AbortController();
       const timer = setTimeout(()=>request.abort(),15000);
-      button.setAttribute("aria-busy","true");
+      layersPicture(true);
       try {
         const reply = await fetch("circuit.webp",{cache:"no-store",mode:"same-origin",
           credentials:"same-origin",redirect:"error",signal:request.signal});
@@ -2550,21 +2547,21 @@ function setupCircuitImage() {
         finally { URL.revokeObjectURL(url); }
         if (request !== pending || track?.image !== meta || remoteEnded) return;
         loaded = {environment:meta.environment,image};
+        layersPicture(true,false);
         redraw = true;
       } catch {
         if (request !== pending || remoteEnded) return;
-        retry = true;
-        button.setAttribute("aria-pressed","false");
-        button.title = say("map_photo_retry");
+        // Ticking the layer again asks for the picture once more.
+        layersPicture(true,true);
       } finally {
         clearTimeout(timer);
-        if (request === pending) { pending = null; button.setAttribute("aria-busy","false"); }
+        if (request === pending) { pending = null; layersPicture(false); }
       }
     }
-    circuitImage = enabled && loaded ? loaded.image : null;
+    circuitImage = mapLayers.picture && loaded ? loaded.image : null;
     if (redraw && last && !remoteEnded) refreshMap(currentState());
+    if (redraw) lapsMapChanged();
   }
-  button.onclick = () => { enabled = retry || !enabled; void sync(true); };
   return sync;
 }
 
@@ -2636,11 +2633,11 @@ function roadProfile(outline) {
   return profile;
 }
 
-function paintRoad(g,profile,X,Y,k) {
+function paintRoad(g,profile,X,Y,k,{edges = true, line = mapLine} = {}) {
   g.save();
   g.translate(X(0),Y(0));
   g.scale(k,-k);
-  if (profile.pits) {
+  if (edges && profile.pits) {
     g.strokeStyle = MAP_STYLE.pitLane;
     g.lineWidth = MAP_STYLE.pitWidth;
     g.stroke(profile.pits);
@@ -2648,13 +2645,15 @@ function paintRoad(g,profile,X,Y,k) {
     g.lineWidth = 2/k;
     g.stroke(profile.pits);
   }
-  g.fillStyle = MAP_STYLE.tarmac;
-  // Match the native maps. At a bridge the two road strips overlap.
-  g.fill(profile.road,"nonzero");
-  g.strokeStyle = MAP_STYLE.edge;
-  g.lineWidth = 1/k;
-  g.stroke(profile.road);
-  if (mapLine && profile.line) {
+  if (edges) {
+    g.fillStyle = MAP_STYLE.tarmac;
+    // Match the native maps. At a bridge the two road strips overlap.
+    g.fill(profile.road,"nonzero");
+    g.strokeStyle = MAP_STYLE.edge;
+    g.lineWidth = 1/k;
+    g.stroke(profile.road);
+  }
+  if (line && profile.line) {
     // White dashes, as on the Analysis map. Nothing else here is dashed.
     g.strokeStyle = MAP_STYLE.line;
     g.lineWidth = MAP_STYLE.lineWidth/k;
@@ -2665,34 +2664,64 @@ function paintRoad(g,profile,X,Y,k) {
   g.restore();
 }
 
-function paintMapBase(g,profile,X,Y,k,box,closeUp=false) {
+// The number of each corner on a round dark chip beside the road, on the outside of the
+// bend: where the map of Analysis writes it, and of one size whatever the zoom. Each is
+// [number, x, y, east, north]: a point of the world and the way that leaves the road there.
+function paintCornerNumbers(g, numbers, X, Y, box) {
+  g.save();
+  g.font = "700 11px Segoe UI, system-ui, sans-serif";
+  g.textAlign = "center"; g.textBaseline = "middle";
+  for (const [number,east,north,awayEast,awayNorth] of numbers) {
+    const text = String(number), size = Math.max(g.measureText(text).width+8,17);
+    const reach = 8+(Math.abs(awayEast)+Math.abs(awayNorth))*size/2;
+    const x = X(east)+awayEast*reach, y = Y(north)-awayNorth*reach;
+    if (x < -size || x > box.width+size || y < -size || y > box.height+size) continue;
+    g.beginPath(); g.arc(x,y,size/2,0,2*Math.PI);
+    g.fillStyle = MAP_STYLE.labelBackground; g.fill();
+    g.strokeStyle = MAP_STYLE.labelBorder; g.lineWidth = 1; g.stroke();
+    g.fillStyle = MAP_STYLE.labelText; g.fillText(text,x,y+.5);
+  }
+  g.restore();
+}
+
+// The circuit under everything else on a map, with the layers that are ticked: the
+// picture, the road with its edges, the theoretical line, the way round at the finish
+// and the numbers of the corners. The sector lines are drawn over it, by drawSplits.
+function paintMapBase(g,profile,X,Y,k,box,closeUp=false,{line = mapLine} = {}) {
   g.lineJoin = "round"; g.lineCap = "round";
+  const {edges, sectors} = mapLayers, numbers = mapLayers.corners && track.corners;
+  let direction;
   if (profile) {
     paintCircuitImage(g,track,X,Y,k,box,closeUp);
-    paintRoad(g,profile,X,Y,k);
-    if (profile.start) {
+    paintRoad(g,profile,X,Y,k,{edges,line});
+    if (sectors && profile.start) {
       const {mx,my,nx,ny,width} = profile.start;
-      return drawDirection(g,X(mx),Y(my),nx,ny,gateReach(width,k,track.width*k),box);
+      direction = drawDirection(g,X(mx),Y(my),nx,ny,gateReach(width,k,track.width*k),box);
     }
-    return;
+  } else {
+    const road = Math.max(8, track.width * k);
+    if (edges) {
+      g.beginPath();
+      track.xy.forEach(([x, y], i) => (i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))));
+      if (track.closed) g.closePath();
+      g.strokeStyle = MAP_STYLE.edge; g.lineWidth = road + 2; g.stroke();
+      g.strokeStyle = MAP_STYLE.background; g.lineWidth = road; g.stroke();
+      g.strokeStyle = MAP_STYLE.tarmac; g.stroke();
+    }
+    const finish = track.closed ? 0 : track.finish_index;
+    if (sectors && Number.isInteger(finish) && track.xy[finish]) {
+      const [fx,fy] = track.xy[finish];
+      const [tx,ty] = track.xy[finish+1] ?? [2*fx-track.xy[finish-1][0],2*fy-track.xy[finish-1][1]];
+      const angle = Math.atan2(ty-fy,tx-fx);
+      const reach = gateReach(0,k,road);
+      const dx = Math.sin(angle)*reach, dy = Math.cos(angle)*reach;
+      g.beginPath(); g.moveTo(X(fx)-dx,Y(fy)-dy); g.lineTo(X(fx)+dx,Y(fy)+dy);
+      g.strokeStyle = MAP_STYLE.finish; g.lineWidth = 3; g.stroke();
+      direction = drawDirection(g,X(fx),Y(fy),Math.sin(angle),-Math.cos(angle),reach,box);
+    }
   }
-  const road = Math.max(8, track.width * k);
-  g.beginPath();
-  track.xy.forEach(([x, y], i) => (i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))));
-  if (track.closed) g.closePath();
-  g.strokeStyle = MAP_STYLE.edge; g.lineWidth = road + 2; g.stroke();
-  g.strokeStyle = MAP_STYLE.background; g.lineWidth = road; g.stroke();
-  g.strokeStyle = MAP_STYLE.tarmac; g.stroke();
-  const finish = track.closed ? 0 : track.finish_index;
-  if (!Number.isInteger(finish) || !track.xy[finish]) return;
-  const [fx,fy] = track.xy[finish];
-  const [tx,ty] = track.xy[finish+1] ?? [2*fx-track.xy[finish-1][0],2*fy-track.xy[finish-1][1]];
-  const angle = Math.atan2(ty-fy,tx-fx);
-  const reach = gateReach(0,k,road);
-  const dx = Math.sin(angle)*reach, dy = Math.cos(angle)*reach;
-  g.beginPath(); g.moveTo(X(fx)-dx,Y(fy)-dy); g.lineTo(X(fx)+dx,Y(fy)+dy);
-  g.strokeStyle = MAP_STYLE.finish; g.lineWidth = 3; g.stroke();
-  return drawDirection(g,X(fx),Y(fy),Math.sin(angle),-Math.cos(angle),reach,box);
+  if (numbers) paintCornerNumbers(g,numbers,X,Y,box);
+  return direction;
 }
 
 // Keep one transparent bitmap at device resolution, at most 16 MiB of RGBA.
@@ -2705,7 +2734,7 @@ function fixedMapBase(canvas,profile,X,Y,k,box,ratio,cx,cy) {
     return null;
   }
   if (mapBase && mapBase.track === track && mapBase.image === circuitImage &&
-      mapBase.line === mapLine &&
+      mapBase.line === mapLine && mapBase.layers === layersKey() &&
       mapBase.ratio === ratio && mapBase.w === box.width && mapBase.h === box.height &&
       k === mapBase.k && cx === mapBase.cx && cy === mapBase.cy) return mapBase.surface;
 
@@ -2722,9 +2751,33 @@ function fixedMapBase(canvas,profile,X,Y,k,box,ratio,cx,cy) {
   g.setTransform(ratio,0,0,ratio,0,0);
   g.clearRect(0,0,width/ratio,height/ratio);
   const direction = paintMapBase(g,profile,X,Y,k,box);
-  mapBase = {surface,track,direction,image:circuitImage,line:mapLine,ratio,
+  mapBase = {surface,track,direction,image:circuitImage,line:mapLine,layers:layersKey(),ratio,
     w:box.width,h:box.height,k,cx,cy};
   return surface;
+}
+
+// The rectangle b of the world in the box of a map, north up, zoomed and moved
+// as its view says, or round a followed car.
+function projectMap(v, b, box, centre = null) {
+  const pad = Math.min(24, box.width / 4, box.height / 4);
+  const w = Math.max(b[2] - b[0], 1), h = Math.max(b[3] - b[1], 1);
+  const fit = Math.min((box.width - 2 * pad) / w, (box.height - 2 * pad) / h);
+  // Use the interpolated position for both the camera and its arrow. Keep
+  // north up and enough pixels per metre to separate cars running side by side.
+  v.scale = centre ? Math.max(fit, 6, Math.min(box.width, box.height) / 50) : fit;
+  v.min = centre ? Math.max(fit/v.scale,1/8) : 1;
+  v.max = centre ? 4 : 64;
+  v.zoom = Math.max(v.min,v.zoom);
+  const k = v.scale*v.zoom;
+  // Never pan past the full circuit, or lose a followed driver off screen.
+  const limit = (size,span) => centre ? .4*size/k : Math.min(span/2,size*(v.zoom-1)/(2*k));
+  const horizontal = limit(box.width,w), vertical = limit(box.height,h);
+  v.x = Math.max(-horizontal,Math.min(horizontal,v.x));
+  v.y = Math.max(-vertical,Math.min(vertical,v.y));
+  const cx = (centre ? centre.x : (b[0]+b[2])/2) + v.x;
+  const cy = (centre ? centre.y : (b[1]+b[3])/2) + v.y;
+  return {k, cx, cy, w, h, fit,
+    X:x => box.width / 2 + (x - cx) * k, Y:y => box.height / 2 + (cy - y) * k};
 }
 
 function drawMap(state) {
@@ -2777,25 +2830,8 @@ function drawMap(state) {
     }
     v.bounds = b;
   }
-  const pad = Math.min(24, box.width / 4, box.height / 4);
-  const w = Math.max(b[2] - b[0], 1), h = Math.max(b[3] - b[1], 1);
-  const fit = Math.min((box.width - 2 * pad) / w, (box.height - 2 * pad) / h);
-  // Use the interpolated position for both the camera and its arrow. Keep
-  // north up and enough pixels per metre to separate cars running side by side.
-  v.scale = centre ? Math.max(fit, 6, Math.min(box.width, box.height) / 50) : fit;
-  v.min = centre ? Math.max(fit/v.scale,1/8) : 1;
-  v.max = centre ? 4 : 64;
-  v.zoom = Math.max(v.min,v.zoom);
-  const k = v.scale*v.zoom;
-  // Never pan past the full circuit, or lose a followed driver off screen.
-  const limit = (size,span) => centre ? .4*size/k : Math.min(span/2,size*(v.zoom-1)/(2*k));
-  const horizontal = limit(box.width,w), vertical = limit(box.height,h);
-  v.x = Math.max(-horizontal,Math.min(horizontal,v.x));
-  v.y = Math.max(-vertical,Math.min(vertical,v.y));
+  const {k,cx,cy,w,h,fit,X,Y} = projectMap(v,b,box,centre);
   syncMapZoom();
-  const cx = (centre ? centre.x : (b[0]+b[2])/2) + v.x;
-  const cy = (centre ? centre.y : (b[1]+b[3])/2) + v.y;
-  const X = x => box.width / 2 + (x - cx) * k, Y = y => box.height / 2 + (cy - y) * k;
   const profile = roadProfile(track);
   let direction;
   if (track && track.xy.length > 1 && k > 0) {
@@ -2819,7 +2855,7 @@ function drawMap(state) {
   const marks = all.filter(shown).sort((a, d) => priority(d) - priority(a));
   const away = all.find(mark => mark.selected && !shown(mark));
   const labels = mapLabels(marks, box.width, box.height, direction);
-  if (profile || (track && state.session.split_lines?.length)) {
+  if (mapLayers.sectors && (profile || (track && state.session.split_lines?.length))) {
     drawSplits(g, state.session.split_lines ?? [], X, Y, Math.max(8, track.width * k), box, profile, k);
   }
   for (const {x, y, label} of labels) {
@@ -3329,6 +3365,9 @@ async function json(path, stop = new AbortController()) {
       const engineer = pitOperator || globalThis.LFS_REMOTE?.engineer === true;
       pitGrant = engineer && !leaving && pitDriver(data) ? answer.headers?.get?.("X-LFS-Pits") || "" : "";
     }
+    // The laps are the engineer's on this network. Over the Internet, Studio lets each guest.
+    if (path === "state.json")
+      lapsGrant = !globalThis.LFS_REMOTE || answer.headers?.get?.("X-LFS-Laps") === "1";
     if (globalThis.LFS_REMOTE && path === "state.json")
       remoteCameraGrant = globalThis.LFS_REMOTE.engineer === false && !data?.me
         && !data?.session?.driver_away && !data?.session?.waiting_driver
@@ -3344,6 +3383,7 @@ function resetTrack(name=null) {
   syncMapZoom();
   retryTrackAt = 0;
   void syncCircuitImage?.();
+  lapsMapChanged(true);
 }
 async function updateTrack(name) {
   if (name !== trackName) resetTrack(name);
@@ -3365,6 +3405,7 @@ async function updateTrack(name) {
   track = outline;
   void syncCircuitImage?.();
   refreshMap(currentState());
+  lapsMapChanged(true);
 }
 // Never overlap timing requests. A reply taking 105 ms can be followed
 // immediately instead of waiting until the 200 ms interval boundary.
@@ -3418,6 +3459,39 @@ function syncAppearance(value) {
     else html.style.removeProperty(name);
   }
   html.style.setProperty("color-scheme",custom ? mode : "");
+  void syncHeaderImage(value.image);
+}
+// The image of the menu bar of Studio: the logo of Live for Speed, or one of the user's
+// own. The appearance carries a mark of it and nothing else: the picture is fetched apart
+// when the mark changes, and a page that cannot have it is shown without it.
+let headerMark = "", headerUrl = "", headerAsked = null;
+async function syncHeaderImage(mark) {
+  const wanted = typeof mark === "string" && /^[0-9a-f]{12}$/.test(mark) ? mark : "";
+  if (wanted === headerMark) return;
+  headerMark = wanted;
+  headerAsked?.abort();
+  const request = headerAsked = wanted ? new AbortController() : null;
+  let url = "";
+  if (request) {
+    try {
+      const reply = await fetch("header.png",{cache:"no-store",mode:"same-origin",
+        credentials:"same-origin",redirect:"error",signal:request.signal});
+      if (reply.ok && reply.headers.get("Content-Type") === "image/png") url = URL.createObjectURL(await reply.blob());
+    } catch { /* without its image */ }
+    if (request !== headerAsked) {
+      if (url) URL.revokeObjectURL(url);
+      return;
+    }
+    headerAsked = null;
+    // It did not come: asked for again in a while, with a picture of the timing.
+    if (!url) setTimeout(() => { if (headerMark === wanted && !headerUrl) headerMark = ""; },5000);
+  }
+  const image = $("header-image");
+  if (headerUrl) URL.revokeObjectURL(headerUrl);
+  headerUrl = url;
+  if (url) image.src = url;
+  else image.removeAttribute("src");
+  updateHidden(image,!url);
 }
 async function tick() {
   if (remoteEnded || leaving || (retryTimingAt && Date.now() < retryTimingAt)) return;
@@ -3442,6 +3516,7 @@ async function tick() {
     broadcast?.sample(state);
     syncCamera?.(state);
     syncPits(state);
+    void syncLaps(state);
     // Keep timing, flags and fuel current while a slow track request completes.
     void updateTrack(state.session.track);
     draw();
@@ -3481,6 +3556,7 @@ function draw() {
   const observed = !!(state.me && state.rows[state.me.row]);
   syncTabs(observed);
   if (!observed && workspace?.dataset.view === "driver") showView("overview");
+  if (!lapsOffered(observed) && workspace?.dataset.view === "laps") showView("overview");
   drawBoard(state); drawDriver(state); refreshMap(state);
   syncBeat();
 }
@@ -3574,10 +3650,16 @@ async function start() {
   setupInspection();
   setupFollow();
   setupMapZoom();
+  recallLayers();
+  // A layer that is ticked draws the maps again; the picture is fetched when it is first wanted.
+  setupLayers("map",circuitLayers,name => {
+    if (name === "picture") void syncCircuitImage(true);
+    else if (last && !remoteEnded) refreshMap(currentState());
+  });
   syncCircuitImage = setupCircuitImage();
-  syncMapLine = setupMapLine();
   setupHighlights();
   setupWorkspace();
+  setupLaps();
   setupRemoteLeave();
   setupObserverScreen();
   setupTimingColumns();
@@ -3625,6 +3707,13 @@ start();
     .replace("__SCREENS_STYLE__", SCREENS_STYLE)
     .replace("__SCREENS_PANEL__", SCREENS_PANEL)
     .replace("__SCREENS_JS__", SCREENS_JS)
+    .replace("__LAYERS_STYLE__", LAYERS_STYLE)
+    .replace("__LAYERS_JS__", LAYERS_JS)
+    .replace("__MAP_LAYERS__", layers_menu("map", "track-map"))
+    .replace("__LAPS_STYLE__", LAPS_STYLE)
+    .replace("__LAPS_TAB__", LAPS_TAB)
+    .replace("__LAPS_PANEL__", LAPS_PANEL)
+    .replace("__LAPS_JS__", LAPS_JS)
     .replace("__MOTION_JS__", MOTION_JS)
     .replace("__PITS_STYLE__", PITS_STYLE)
     .replace("__PITS_PANEL__", PITS_PANEL)

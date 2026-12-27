@@ -1400,9 +1400,7 @@ FR: dict[str, str] = {
     "takes the chequered flag": "passe sous le drapeau à damier",
     "takes the chequered flag in P{pos}": "passe sous le drapeau à damier en P{pos}",
     "Grid P{pos}": "Grille P{pos}",
-    "Overview": "Vue d’ensemble",
     "Driver tracking": "Suivi",
-    "Engineer": "Ingénieur",
     "Mark drivers on the map or in {view} to follow them here.": (
         "Marquez des pilotes sur la carte ou dans {view} pour les suivre ici."
     ),
@@ -2450,8 +2448,6 @@ FR: dict[str, str] = {
     "Show {layer}": "Afficher {layer}",
     "Preview with sample data": "Aperçu avec des données d’exemple",
     "Background opacity": "Opacité du fond",
-    "Show the Studio circuit image": "Afficher l’image du circuit de Studio",
-    "Hide the Studio circuit image": "Masquer l’image du circuit de Studio",
     "Circuit image unavailable. Click to retry.": (
         "Image du circuit indisponible. Cliquez pour réessayer."
     ),
@@ -2918,6 +2914,21 @@ FR: dict[str, str] = {
     "Pace": "Rythme",
     "Trend": "Évolution",
     "No whole laps yet": "Aucun tour complet pour l’instant",
+    "Each lap appears here as it ends.": "Chaque tour apparaît ici dès qu’il se termine.",
+    "{laps} left": "reste {laps}",
+    "Stint {n}": "Relais {n}",
+    "Start": "Départ",
+    "Air inside at the end of the lap, °C": "Air intérieur en fin de tour, °C",
+    "Follow the newest lap": "Suivre le dernier tour",
+    "Reference lap": "Tour de référence",
+    "Lap to compare": "Tour à comparer",
+    "Another whole lap is needed to compare two.": (
+        "Il faut un autre tour complet pour en comparer deux."
+    ),
+    "Let this engineer see my laps": "Laisser cet ingénieur voir mes tours",
+    "The laps of this session as you drive them, to compare two of them. The page cannot save them.": (
+        "Les tours de cette session à mesure qu’ils sont bouclés, pour en comparer deux. La page ne peut pas les enregistrer."
+    ),
     "Fuel laps left": "Autonomie en tours",
     "Timing": "Chronos",
     "Gaps to rivals": "Écarts avec les rivaux",

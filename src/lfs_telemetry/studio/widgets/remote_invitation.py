@@ -225,6 +225,7 @@ class RemoteInvitation(QFrame):
         self._device_labels: dict[int, QLabel] = {}
         self._cameras: dict[int, ObserverCheckBox] = {}
         self._pit_boxes: dict[int, ObserverCheckBox] = {}
+        self._lap_boxes: dict[int, ObserverCheckBox] = {}
         self._disconnects: dict[int, QPushButton] = {}
         self._devices = QHBoxLayout()
         self._devices.setSpacing(10)
@@ -265,6 +266,16 @@ class RemoteInvitation(QFrame):
             pits.toggled.connect(lambda checked, n=number: self._set_pits(checked, n))
             pits.setAccessibleDescription(pits.toolTip())
             body.addWidget(pits)
+            laps = self._lap_boxes[number] = ObserverCheckBox(tr("Let this engineer see my laps"))
+            laps.setToolTip(
+                tr(
+                    "The laps of this session as you drive them, to compare two of them. "
+                    "The page cannot save them."
+                )
+            )
+            laps.setAccessibleDescription(laps.toolTip())
+            laps.toggled.connect(lambda checked, n=number: self._set_laps(checked, n))
+            body.addWidget(laps)
             self._devices.addWidget(row, 1)
         self._camera = self._cameras[1]
         self._camera_note = self._caption("")
@@ -428,6 +439,13 @@ class RemoteInvitation(QFrame):
                 self._pit_choice = (number, identity) if self._pit_scope else None
         self._display()
 
+    def _set_laps(self, checked: bool, number: int) -> None:
+        """A permission to read, for each engineer by itself."""
+        share = self._share
+        if share:
+            share.set_laps(number, checked, expected=share.pit_device(number))
+        self._display()
+
     def allow_spectator_camera(self, available: bool) -> None:
         if self._can_direct == available:
             return
@@ -552,6 +570,11 @@ class RemoteInvitation(QFrame):
             )
             with QSignalBlocker(pits):
                 pits.setChecked(engineer == number)
+            laps = self._lap_boxes[number]
+            laps.setVisible(known and self._engineer)
+            laps.setEnabled(self._engineer and number in devices)
+            with QSignalBlocker(laps):
+                laps.setChecked(bool(self._share and self._share.laps_allowed(number)))
             if box.isChecked() != (operator == number):
                 with QSignalBlocker(box):
                     box.setChecked(operator == number)
@@ -572,6 +595,7 @@ class RemoteInvitation(QFrame):
                     )
                 box.setAccessibleName(f"{name} · {box.text()}")
                 pits.setAccessibleName(f"{name} · {pits.text()}")
+                laps.setAccessibleName(f"{name} · {laps.text()}")
                 remove = self._disconnects[number]
                 remove.setVisible(bool(devices))
                 remove.setText(tr("Cancel") if joining == number else tr("Disconnect"))

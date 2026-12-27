@@ -1359,9 +1359,7 @@ _ES: dict[str, str] = {
     "takes the chequered flag": "recibe la bandera a cuadros",
     "takes the chequered flag in P{pos}": "recibe la bandera a cuadros en P{pos}",
     "Grid P{pos}": "Salida P{pos}",
-    "Overview": "General",
     "Driver tracking": "Seguimiento",
-    "Engineer": "Ingeniero",
     "Mark drivers on the map or in {view} to follow them here.": (
         "Marca pilotos en el mapa o en {view} para seguirlos aquí."
     ),
@@ -2128,8 +2126,6 @@ _ES: dict[str, str] = {
     "Show {layer}": "Mostrar {layer}",
     "Preview with sample data": "Vista previa con datos de ejemplo",
     "Background opacity": "Opacidad del fondo",
-    "Show the Studio circuit image": "Mostrar la imagen del circuito de Studio",
-    "Hide the Studio circuit image": "Ocultar la imagen del circuito de Studio",
     "Circuit image unavailable. Click to retry.": "Imagen del circuito no disponible. Pulsa para reintentar.",
     "Original size": "Tamaño original",
     "Display and VR": "Pantalla y RV",
@@ -2552,6 +2548,21 @@ _ES: dict[str, str] = {
     "Pace": "Ritmo",
     "Trend": "Tendencia",
     "No whole laps yet": "Aún no hay vueltas enteras",
+    "Each lap appears here as it ends.": "Cada vuelta aparece aquí al terminar.",
+    "{laps} left": "quedan {laps}",
+    "Stint {n}": "Tanda {n}",
+    "Start": "Salida",
+    "Air inside at the end of the lap, °C": "Aire interior al acabar la vuelta, °C",
+    "Follow the newest lap": "Seguir la última vuelta",
+    "Reference lap": "Vuelta de referencia",
+    "Lap to compare": "Vuelta que se compara",
+    "Another whole lap is needed to compare two.": (
+        "Hace falta otra vuelta entera para comparar dos."
+    ),
+    "Let this engineer see my laps": "Permitir que este ingeniero vea mis vueltas",
+    "The laps of this session as you drive them, to compare two of them. The page cannot save them.": (
+        "Las vueltas de esta sesión según las vas dando, para comparar dos. La página no puede guardarlas."
+    ),
     "Fuel laps left": "Vueltas de combustible restantes",
     "Timing": "Tiempos",
     "Gaps to rivals": "Diferencias con los rivales",
