@@ -413,6 +413,9 @@ versioning; dates are UTC.
 - The third-party notices of the installer include colorama. pyqtgraph
   brings it into the executable, and it was filed as a tool that only builds
   the installer, so its licence was left out.
+- **Fuel used**, on the Engine page of Analysis, shows a dash for a lap with a
+  refuel, as the Stint tab leaves that lap without a bar. It showed the fuel
+  that went in as a negative figure.
 
 ## [0.7.3] — 2026-12-24
 

@@ -27,7 +27,7 @@ import numpy as np
 import pandas as pd
 
 from .constants import WHEEL_ORDER_CANON
-from .lap import LapTelemetry
+from .lap import LapTelemetry, fuel_of_the_lap
 from .tyre_state import SATURATED_SLIP_FRACTION
 
 _G = 9.80665
@@ -194,14 +194,18 @@ def gear_changes(lap: LapTelemetry) -> Kpi:
 
 
 def fuel_used(lap: LapTelemetry) -> Kpi:
-    """Fuel burnt over the lap, in per cent of the tank."""
-    fuel = _column(_body(lap), "fuel")
-    if fuel is None:
+    """Fuel burnt over the lap, in per cent of the tank.
+
+    A lap with a refuel has no figure, as in the Stint tab: the level at
+    its end is higher than at its start, and the difference is not fuel
+    burnt.
+    """
+    body = _body(lap)
+    fuel = _column(body, "fuel")
+    if fuel is None or np.count_nonzero(np.isfinite(fuel)) < 2:
         return _NONE
-    finite = fuel[np.isfinite(fuel)]
-    if finite.size < 2:
-        return _NONE
-    return Kpi(100.0 * float(finite[0] - finite[-1]), "%", 2)
+    used = fuel_of_the_lap(body).get("fuel_used_frac")
+    return _NONE if used is None else Kpi(100.0 * float(used), "%", 2)
 
 
 # ---------------------------------------------------------------------------
