@@ -43,6 +43,9 @@ LFS analysieren.
    Konto, wähle auch den Ordner für deine Runden. Das Installationsprogramm
    zeigt, wie sie darin geordnet werden. Du kannst eine Desktopverknüpfung
    anlegen und Studio als Anwendung zum Öffnen von CSV-Dateien anbieten.
+   Öffnest du dann eine Rundendatei im Explorer, startet Studio mit dieser
+   Runde ausgewählt; der Arbeitsbereich wechselt nur, wenn die Datei
+   außerhalb des aktuellen liegt.
 4. Öffne *LFS Race Engineer* über das Startmenü oder die Desktopverknüpfung.
    Für bestehende Runden gehe direkt zu [Runden auswählen](#4-runden-auswählen-und-eine-referenz-festlegen).
    Für Aufnahmen und Live-Daten lies [LFS verbinden](#2-lfs-verbinden).
@@ -246,10 +249,10 @@ Mauszeiger wegbewegst, sofern du nicht gerade suchst.
 | Spalte | Bedeutung |
 | --- | --- |
 | **Datei** | Dateiname |
+| **Runde (s)** | Von LFS gemeldete Rundenzeit oder ersatzweise die in der Datei gemessene Zeit. Bei Sitzungen leer |
 | **Typ** | **Sitzung** steht für eine komplette Ausfahrt, **Runde** und die Nummer für eine einzelne Runde. **Import** bezeichnet eine aus LFS importierte Runde. **(Teilrunde)** kennzeichnet eine unvollständige Runde, **(Start)** eine Runde aus der Startaufstellung. |
 | **Fahrzeug**, **Strecke** | LFS-Codes wie `XFG` und `BL1` |
 | **Messwerte** | Anzahl der Messwerte in der Datei |
-| **Runde (s)** | Von LFS gemeldete Rundenzeit oder ersatzweise die in der Datei gemessene Zeit. Bei Sitzungen leer |
 | **Distanz (m)** | Zurückgelegte Strecke |
 | **Größe (KB)** | Dateigröße |
 | **Ordner** | Ordner im Arbeitsbereich. Leer, wenn die Datei direkt darin liegt |
@@ -318,7 +321,8 @@ die Schaltflächen rechts.
 - **Gewählte Runden hierher verschieben** bringt die in der Liste angehakten
   Runden in diesen Ordner. **Rückgängig** bringt sie zurück. Du kannst auch
   mit der rechten Maustaste auf eine Runde klicken und
-  **In einen Ordner verschieben…** wählen.
+  **In einen Ordner verschieben…** wählen. Dasselbe Menü bietet
+  **Nur den zugehörigen Ordner anzeigen** und **Zugehörigen Ordner öffnen**.
 - **Runden anzeigen** lässt in der Liste nur die Runden dieses Ordners.
   Lösche den Filter, um wieder alle zu sehen.
 - **Im Explorer öffnen** öffnet den Ordner in Windows, um Dateien zu
@@ -469,12 +473,14 @@ Untersteuern an, bei −0,5° oder weniger Übersteuern und dazwischen neutrales
 Verhalten. Bei gewählter Kurve verwendet **Schräglaufbalance** die Messwerte
 innerhalb der Markierung. Vergleiche den Wert mit der Rutschdauer jeder
 Achse. Ein Median nahe null kann einen Balancewechsel zwischen Ein- und
-Ausgang verdecken.
+Ausgang verdecken. **Schräglaufwinkel** stellt **Schräglaufwinkelbalance**
+neben **Schwimmwinkel des Fahrzeugs**.
 
 In **G-G · ganze Runde** kombiniert jeder Punkt die Querbeschleunigung auf
 der horizontalen Achse mit der Längsbeschleunigung auf der vertikalen Achse.
-Kreise markieren 0,5 g, 1 g und 1,5 g. Auch bei gewählter Kurve zeigt das
-Diagramm die auf der ganzen Runde erreichten Kombinationen.
+Alle 0,5 g ist ein Kreis eingezeichnet, bis zum größten dargestellten Wert.
+Auch bei gewählter Kurve zeigt das Diagramm die auf der ganzen Runde
+erreichten Kombinationen.
 
 In **Reifen** beschreiben zwei Anzeigen unterschiedliche Aspekte der Haftung.
 
@@ -589,16 +595,16 @@ hinzuzufügen oder daraus zu entfernen. Die geschlossene Seitenleiste
 | Gruppe | Inhalt |
 | --- | --- |
 | **Fahrer** | Gas, Bremse, Kupplung, Handbremse, Lenkung, Lenkmoment |
-| **Fahrzeug** | Tachoanzeige und tatsächliche Geschwindigkeit über Grund |
 | **Motor** | Drehzahl, Gang, Kraftstoff, Turbo |
+| **Fahrzeug** | Tachoanzeige und tatsächliche Geschwindigkeit über Grund |
 | **Chassis** | Beschleunigung, Geschwindigkeit, Drehung und Lage des Fahrzeugs |
 | **Federung** | Federweg, Last, Dämpfergeschwindigkeit, Lenkwinkel |
 | **Reifen** | Schlupf, Kräfte, Temperatur, Bodenkontakt |
 | **Berechnete Kanäle** | Untersteuern, Lastverlagerung, Reibwertausnutzung und weitere Größen |
-| **Strecke** | Krümmung, Steigung, Breite, Abstand zur Referenzlinie |
 | **Fahrhilfen** | Kontrollleuchten für Traktionskontrolle, ABS, Boxenlimiter und Blinker |
-| **Runde** | Zeit und Position auf der Runde |
 | **Kontext** | Fahrzeug, Strecke, Wetter, Runden- und Zwischenzeiten |
+| **Runde** | Zeit und Position auf der Runde |
+| **Strecke** | Krümmung, Steigung, Breite, Abstand zur Referenzlinie |
 
 Suche nach Name, Gruppe, CSV-Kennung oder Einheit. Die Suche akzeptiert
 mehrere Wörter und ignoriert Akzente. Englische Namen funktionieren in
@@ -719,14 +725,14 @@ gefüllten Balken. Die zweite ist B mit Umrissen über A. Wenn du weitere
 Runden markierst, werden nur die ersten beiden verglichen. Prüfe ihre
 Namen in der Legende.
 
-Jedes Histogramm zeigt, wie häufig sich die Kolbenstange des Dämpfers
-am jeweiligen Rad mit welcher Geschwindigkeit bewegt hat. Links ist
-die Zugstufe, rechts die Druckstufe. Jeder Balken zeigt den prozentualen
-Anteil der Messpunkte in Bewegung im jeweiligen Geschwindigkeitsbereich.
-Messwerte mit stillstehender Kolbenstange (0 mm/s) zählen auch dann
-nicht mit, wenn das Auto fährt. Machen sie in einer der Runden mindestens
-0,05 % der Messwerte aus, wird ihr Anteil für das Rad separat angezeigt.
-Alle vier Räder und beide Runden teilen sich eine Skala.
+Jedes Histogramm zeigt, wie häufig sich die Kolbenstange des Dämpfers am
+jeweiligen Rad mit welcher Geschwindigkeit bewegt hat. Links ist die
+Zugstufe, rechts die Druckstufe. Jeder Balken zeigt den prozentualen Anteil
+der Messpunkte in Bewegung im jeweiligen Geschwindigkeitsbereich. Messwerte
+mit stillstehender Kolbenstange (0 mm/s) zählen auch dann nicht mit, wenn
+das Auto fährt. Machen sie in einer der Runden mindestens 0,05 % der
+Messwerte aus, wird ihr Anteil für das Rad separat angezeigt. Alle vier
+Räder und beide Runden teilen sich eine Skala.
 
 **Grenze für langsame Bewegung** legt die beiden gestrichelten Linien fest. Die
 Vorgabe beträgt 25 mm/s. Du kannst 5 bis 100 mm/s einstellen. Zwischen den
@@ -871,8 +877,10 @@ der Anzahl der Messwerte an.
    inaktiv. Der Text unter der Leuchte zeigt, worauf Studio wartet.
 3. Fahre im Cockpit oder in der benutzerdefinierten Ansicht. Wechsle bei
    Bedarf in LFS mit V die Kamera. Prüfe, ob die Anzahl der Messwerte
-   steigt. **Aufgezeichnete Runden** zählt die beim Überqueren der Ziellinie
-   geschriebenen Dateien.
+   steigt. **Aufgezeichnete Runden** zählt die vollständigen Runden, die
+   beim Überqueren der Ziellinie geschrieben werden. Die Strecke bis zur
+   ersten Überquerung und die von **■ STOPP** abgebrochene Runde zählen
+   nicht als Runden: Der Zähler ergänzt dafür „(+ Ausfahrrunde)“.
 4. Drücke **■ STOPP** und warte, bis Studio die Dateien fertig geschrieben
    hat. Prüfe die neuen Dateien unter **Aufnahmen**. Lies eine eventuelle
    Fehlermeldung vor dem nächsten Start.
@@ -982,12 +990,14 @@ laufende Runde als Teilrunde erhalten. Wurde auch Studio geschlossen,
 erscheint diese Runde bei der nächsten Aufnahme. Aufnahmen früherer
 Versionen enthalten zusätzlich eine Sitzungsdatei mit der gesamten Fahrt.
 
-- Einzeldateien enthalten Fahrzeug, Strecke und Rundennummer im Namen.
-  Runde 00 reicht vom Aufnahmestart bis zur ersten Überquerung der Ziellinie.
-  Das kann eine Ausfahrt aus der Box oder ein stehender Start sein.
-  Auch die beim Drücken von **■ STOPP** laufende Runde bleibt erhalten.
-  **Aufnahmen** kennzeichnet solche Fälle gegebenenfalls mit **(Teilrunde)**
-  oder **(Start)**.
+- Einzeldateien enthalten Fahrzeug, Strecke und Rundennummer im Namen. Runde
+  00 reicht vom Aufnahmestart bis zur ersten Überquerung der Ziellinie. Das
+  kann eine Ausfahrt aus der Box oder ein stehender Start sein. Auch die
+  beim Drücken von **■ STOPP** laufende Runde bleibt erhalten. **Aufnahmen**
+  kennzeichnet solche Fälle gegebenenfalls mit **(Teilrunde)** oder
+  **(Start)**. Ein Name sieht so aus:
+  `stint_20260705-105953_XFG_BL1_lap01.csv`, also Beginn des Stints,
+  Fahrzeug, Strecke und Runde.
 
 Studio schreibt während der Fahrt und verwendet nach Möglichkeit die
 LFS-Rundenzeit. Meldet die Aufnahmeleiste einen Schreibfehler, stoppe die
@@ -1013,9 +1023,10 @@ ohne Aufnahme. Die folgenden Schritte betreffen die 26 Ebenen für die Fahrt.
    Einstellungen in der **Vorschau mit Beispieldaten** auszuprobieren.
    Die Namensauswahl lässt das Live-Fenster unverändert.
 2. Setze das Häkchen, um eine Ebene anzuzeigen. **Alle auswählen** aktiviert
-   alle 26 Ebenen für die Fahrt. **Alle abwählen** blendet die Fenster aus.
-   Mit **Auswahl wiederherstellen** bekommst du deine bisherige Auswahl auch
-   nach einem Neustart von Studio zurück.
+   alle 26 Ebenen für die Fahrt. **Alle abwählen** blendet die Fenster aus
+   und entfernt das Häkchen bei **Regie**. Mit **Auswahl wiederherstellen**
+   bekommst du deine bisherige Auswahl auch nach einem Neustart von Studio
+   zurück.
 3. Drücke oben **● AUFNEHMEN** für Live-Daten. Um ohne gespeicherte Runden
    zu fahren, aktiviere zuvor **Nur Overlay (keine CSV-Aufnahme)**
    unter **Aufnahmeeinstellungen…**.
@@ -1155,6 +1166,7 @@ die ursprüngliche Größe wieder her.
 | **Radar** | **Skalierung** | 30 m. Einstellbar von 5 bis 200 m. |
 | **Radar** | **Rot**, **Gelb**, **Weiß** | Ringe bei 2, 5 und 12 m. Einstellbereiche von 0,5 bis 50 m, 1 bis 80 m und 2 bis 200 m. Halte die Abstände aufsteigend. |
 | **Sitzungsinfo** | **Kompaktansicht** | Blendet das Klassement aus und behält Fahrerdaten und Namen des Führenden. Ein Doppelklick auf das entsperrte Fenster wechselt ebenfalls das Layout. |
+| **Streckenkarte** | **Theoretische Linie** | Aus. Aktiviere sie, um die theoretische Linie der Strecke auf der Karte zu zeichnen. |
 
 Die Rundinstrumente, das Radar und die Leuchte des Boxenlimiters in der
 Ansicht **Fahrer** des Beobachters richten sich nach denselben
@@ -1166,10 +1178,11 @@ Wähle unter der Ebenenliste **Anzeige und VR**. Unter **Anzeigekompatibilität*
 hält **Randloser Fenstermodus** das Overlay über anderen Fenstern. Die
 Option ist standardmäßig aktiv.
 
-Im exklusiven Vollbild verhindert Windows, dass diese Fenster über dem
-Spiel erscheinen. Starte LFS im Fenster oder setze bei geschlossenem LFS
+Im exklusiven Vollbild verhindert Windows, dass diese Fenster über dem Spiel
+erscheinen. Starte LFS im Fenster oder setze bei geschlossenem LFS
 `Full screen window 1` in der `cfg.txt`. Diese Einschränkung des Desktops
-betrifft das VR-Headset nicht.
+betrifft das VR-Headset nicht. **LFS konfigurieren…** erledigt das für dich,
+wenn **Anzeigemodus** auf **Fenster** steht.
 
 ### 10.5. Grip an jedem Rad ablesen
 
@@ -1306,6 +1319,13 @@ unverändert.
 | Weniger als eine Runde Abstand | Dunkelgrün | Rot |
 | Mindestens eine volle Runde Abstand | Hellgelb | Rosa |
 
+Der Rundenabstand wird entlang der Strecke gemessen und nicht an den
+Rundenzählern abgelesen. Fahren zwei Fahrzeuge in derselben Runde eine
+Sekunde nacheinander über die Linie, beträgt ihr Abstand auch dann weniger
+als eine Runde, wenn ihre Rundenzähler kurzzeitig voneinander abweichen. Im
+Training und im Qualifying sowie bei unbekannter Rennreihenfolge haben die
+übrigen Fahrzeuge eine neutrale Farbe.
+
 Kräftige Farben stehen für direkte Gegner, blasse für Fahrzeuge mit einer
 vollen Runde Abstand. Die Farben unterscheiden sich auch in der Helligkeit
 und bleiben so bei Rot-Grün-Schwäche unterscheidbar.
@@ -1313,12 +1333,6 @@ und bleiben so bei Rot-Grün-Schwäche unterscheidbar.
 Im Rennen sind die ersten drei Plätze stattdessen gold, silber und bronze,
 unabhängig vom Rundenabstand. Dein eigenes Auto ist die Ausnahme: Es bleibt
 auch auf dem Podium grün.
-
-Die letzte Zeile hat Vorrang. Fahren zwei Fahrzeuge in derselben Runde
-eine Sekunde nacheinander über die Linie, beträgt ihr Abstand auch dann
-weniger als eine Runde, wenn ihre Rundenzähler kurzzeitig voneinander
-abweichen. Im Training und im Qualifying sowie bei unbekannter Rennreihenfolge
-haben die übrigen Fahrzeuge eine neutrale Farbe.
 
 Der Hintergrund des Overlays bleibt einfarbig, auch wenn du in der Analyse
 oder im Beobachter das Luftbild aktivierst. Die Ebene erfordert eine
@@ -1679,7 +1693,9 @@ ist optional.
    Tankgröße aus einer passenden `CAR_info.bin` im Studio-Profil bestätigen.
    Bestätige nur, wenn der Wert dem vollen Tank dieses Fahrzeugs entspricht.
    Benenne bei einem Mod den Export mit der sechsstelligen ID, z. B.
-   `012abc_CAR_info.bin`.
+   `012abc_CAR_info.bin`. Das Kästchen steht in Studio unter
+   **Lokale Berechtigungen** und nennt „Tankvolumen für“, das Fahrzeug und
+   die Liter.
 6. Wähle, ob Schäden repariert werden sollen. Unter **Reifenwechsel**
    gibt es **Immer**, **Nie** und **Nach Verschleiß** mit einem prozentualen
    Grenzwert. **Reifenmischung vorn** und **Reifenmischung hinten** legen
@@ -1845,8 +1861,10 @@ nur für die aktuelle Einladung im Modus **Zuschauer**.
    entfällt die InSim-Berechtigung, verschwinden die Bedienelemente sofort.
    Beide Browser können die Seite und das verbundene Video weiter ansehen.
 
-Internetgäste haben keinen Zugriff auf **Auto**, die Wiedergabesteuerung
-von LFS (Pause, Zurück- oder Vorspulen) oder das Abrufen von Skins.
+Internetgäste haben keinen Zugriff auf **Auto**, die Wiedergabesteuerung von
+LFS (Pause, Zurück- oder Vorspulen) oder das Abrufen von Skins. Dieser Gast
+hat die Ansichten und die vier **Fahrten**, aber weder **LFS-Anzeige** noch
+**Diese Kamera auslassen** oder **Alle wieder nutzen**.
 
 *Einem Ingenieur deine Runden zeigen.* Aktiviere im Modus **Renningenieur**
 in der Zeile des autorisierten Geräts
@@ -1992,7 +2010,8 @@ Wiederverbinden offen.
 Die Zeitnahme funktioniert ohne Code. Für einen anderen Tab, ein anderes
 Gerät, nach Ablauf des Codes oder nach gescheiterter Wiederverbindung
 brauchst du einen neuen Code. Klicke in Studio bei laufender Freigabe auf
-**Video beenden** und anschließend auf **LFS-Video teilen**.
+**Video beenden** und anschließend auf **LFS-Video teilen**. Nach fünf
+falschen Codes bittet der Player, 30 Sekunden zu warten.
 
 Studio startet Windows Graphics Capture erst beim Verbinden des Zuschauers.
 Erfasst wird das Spielfenster von `LFS.exe`. Desktop, andere Fenster,
@@ -2066,12 +2085,12 @@ Quellfenster, Rechner, Browser, Encoder und Netz können die Übertragung
 begrenzen. Selbst bei einem Full-HD-Spielfenster sind niedrigere
 Auflösungen und Bildraten möglich.
 
-Im Modus **Renningenieur** findest du den Player in jeder Ansicht. Öffne
-**Fahrer** für ein großes Livebild neben dem
-[Fahrerbereich](#123-bereich-des-beobachteten-fahrers). Du siehst das
-LFS-Fenster des Fahrers ohne Kamerasteuerung. Die Fahrerauswahl für eine
-Karteikarte oder die Streckenkarte lässt das Bild unverändert. **Vollbild**
-ist direkt in jeder Ansicht verfügbar.
+Im Modus **Renningenieur** findest du den Player in **Sitzung** und
+**Fahrer**; **Runden** zeigt ihn nicht. Öffne **Fahrer** für ein großes
+Livebild neben dem [Fahrerbereich](#123-bereich-des-beobachteten-fahrers).
+Du siehst das LFS-Fenster des Fahrers ohne Kamerasteuerung. Die
+Fahrerauswahl für eine Karteikarte oder die Streckenkarte lässt das Bild
+unverändert. **Vollbild** ist in beiden direkt verfügbar.
 
 Als **Zuschauer** startest und verfolgst du das Video in der **Sitzung**.
 **Vergrößern** im kompakten Player öffnet **Monitor** mit den für dich
@@ -2891,9 +2910,12 @@ bedeutet, dass die Datei keinen Messwert liefert. Sie steht nicht für null.
 
 ### 14.2. Ansicht
 
-Blende einzelne Fensterbereiche über die entsprechenden Einträge ein
-oder aus. **Anordnung zurücksetzen** stellt die ursprüngliche Anordnung
-wieder her. **Sprache** wechselt die Sprache beim Neustart.
+**Vollbild** (<kbd>F11</kbd>) lässt Studio den ganzen Bildschirm füllen,
+dieselbe Taste stellt das Fenster wieder her. **Runden wählen** öffnet die
+Rundenliste wie die Schaltfläche in der oberen Leiste. Blende einzelne
+Fensterbereiche über die entsprechenden Einträge ein oder aus.
+**Anordnung zurücksetzen** stellt die ursprüngliche Anordnung wieder her.
+**Sprache** wechselt die Sprache beim Neustart.
 
 ### 14.3. Personalisierung
 
@@ -2981,7 +3003,9 @@ ersetzt nur die Werte, die sie selbst liefert.
 4. Eine Kalibrierung misst die Masse und die Gewichtsverteilung bei
    stehendem Fahrzeug auf der Strecke und speichert das Ergebnis in
    `cars.json`. Du startest sie über die Kommandozeile
-   (`lfs-telemetry calibrate`). Die README des Projekts beschreibt den Ablauf.
+   (`lfs-telemetry calibrate`). Die README des Projekts beschreibt den
+   Ablauf. Diesen Befehl bringt die Installation aus dem Quellcode mit,
+   nicht der Windows-Installer.
 
 Für ein unbekanntes Fahrzeug, etwa einen Mod, verwendet Studio als
 Ausgangswerte die Daten eines typischen Einsitzers. Auch nach dem Import
@@ -3103,7 +3127,7 @@ Netzwerkadressen.
 | Der Analysekarte fehlt das Bild oder die theoretische Linie | Möglicherweise fehlen mitgelieferte Daten für die Strecke | Die gefahrenen Runden werden weiter gezeichnet. Du kannst dein eigenes Bild ergänzen (Abschnitt 16). |
 | Das Höhenprofil meldet ausgeschaltetes Gelände | Das Netz fehlt oder ist unlesbar | Prüfe die `.smx`-Datei im Datenordner (Abschnitt 13.2). Das Höhenprofil funktioniert weiter. |
 | Lastverlagerung oder Reibwertausnutzung wirken bei einem Mod falsch | Die Anwendung kennt das Fahrzeug nicht | Siehe Abschnitt 15. |
-| Studio schließt sich nach einem Update beim Start | Die gespeicherte Fensteranordnung ist möglicherweise inkompatibel | Prüfe Version und [Protokolle](#16-dateien-und-sicherungen). Bei einem Absturz in `_restore_state` beim Gruppieren von Fenstern verwende einen Build mit korrigierter Layoutmigration. Behalte `settings.ini` und deine Aufnahmen. |
+| Studio schließt sich nach einem Update beim Start | Die gespeicherte Fensteranordnung ist möglicherweise inkompatibel | Prüfe Version und [Protokolle](#16-dateien-und-sicherungen). Behalte `settings.ini` und deine Aufnahmen. |
 | Windows fragt beim Start nach Netzwerkzugriff | Der Beobachter setzt möglicherweise eine Freigabe fort | Prüfe den Modus im [Beobachter](#12-der-tab-beobachter). Beim Auswerten gespeicherter Runden kannst du die Freigabe ausschalten. |
 | Der Ordner wirkt leer | Ein Filter verbirgt Dateien, die Suche läuft oder der falsche Ordner ist offen | Lösche den Filter, prüfe den Pfad in **Aufnahmen** und drücke <kbd>F5</kbd>. Wähle einen Ordner mit Aufnahmedateien statt eines Diagrammexports. |
 | Der Vergleich verwendet eine andere Runde | Für Fahrzeug und Strecke ist eine Referenz festgelegt | Suche nach dem Stern in der Liste und prüfe die [Referenz](#4-runden-auswählen-und-eine-referenz-festlegen). |
@@ -3117,6 +3141,9 @@ Netzwerkadressen.
 | Der Code wird abgelehnt | Er ist abgelaufen oder gehört zur anderen Verbindungsart | Der lokale Videocode wird im Player eingegeben. Bei Internetzugriff gibt der Gastgeber den Code des Gastes in Studio ein. Fordere nach Ablauf der Frist einen neuen Code an. |
 | Die Karte folgt einem anderen Auto als das Video | Karte und LFS-Kamera sind unabhängig | Mit **Auf Karte folgen** änderst du nur deine Karte. Wählst du in **Regie** einen anderen Fahrer, sehen das alle Zuschauer des Videos. |
 | **Nächster Stopp** fehlt | Die Freigabe fehlt oder das Auto kann gerade keine Anweisungen annehmen | Prüfe in Studio [Boxenfreigabe und aktiven Fahrer](#nächster-stopp-f12). Warte nach einem Fahrerwechsel, bis der lokale Fahrer mit demselben Auto wieder auf der Strecke ist. |
+| **Strecke** zeigt eine Mauer, einen Zaun oder einen Baum | Studio platziert diese Kameras anhand des Streckenverlaufs und kann nicht wissen, was neben der Strecke steht | Drücke **Diese Kamera auslassen**, solange diese Kamera auf Sendung ist. Ihre Nachbarn decken ihren Abschnitt ab, und **Alle wieder nutzen** holt sie zurück. |
+| **Strecke** ist ausgegraut | Die Strecke hat keine Streckentabelle: offene Konfiguration oder sehr kurze Runde | Nutze **Front**, **Seite** oder **Bodennah**, die keinen Streckenverlauf brauchen. |
+| Im **Monitor** fehlt die Schaltfläche **Einblendungen** | Einblendungen liegen über dem Video, und die Seite des Ingenieurs hat keine | Starte das Video im Zuschauermodus; die Schaltfläche erscheint mit dem Bild. |
 
 [Zurück zum Inhalt](#inhalt)
 

@@ -39,7 +39,9 @@ LFS closed. For live telemetry, use LFS 0.8B or later.
    requires administrator rights. If you install for your account alone,
    choose the folder for your laps too. The installer shows how they are
    arranged in it. You can add a desktop shortcut and offer Studio as an
-   application for opening CSV files.
+   application for opening CSV files. Opening a lap file from Explorer then
+   starts Studio with that lap selected; the workspace changes only when the
+   file is outside the one in use.
 4. Open *LFS Race Engineer* from Start or the desktop shortcut. To look
    at existing laps, go straight to [Choosing laps](#4-choosing-laps-and-setting-a-reference). To record
    or use live data, follow [Connecting to LFS](#2-connecting-to-lfs).
@@ -230,10 +232,10 @@ move away unless you are still searching.
 | Column | What it says |
 | --- | --- |
 | **File** | File name |
+| **Lap (s)** | the lap time LFS reported or, without it, the time measured in the file. Empty for a session |
 | **Type** | **Session** for the file of a whole run. **Lap** and its number for one lap. **Import** for a lap imported from LFS. **(partial)** marks a lap that is not complete and **(start)** one that began on the grid |
 | **Car**, **Track** | Codes LFS uses, such as `XFG` and `BL1` |
 | **Samples** | how many samples the file has |
-| **Lap (s)** | the lap time LFS reported or, without it, the time measured in the file. Empty for a session |
 | **Dist (m)** | Distance travelled |
 | **Size (KB)** | the size of the file |
 | **Folder** | Folder inside the workspace. Empty if the file is directly in it |
@@ -296,7 +298,8 @@ captures each one holds. Choose one and use the buttons on the right.
   example one for a league.
 - **Move the selected laps here** takes the laps ticked in the list to that
   folder. **Undo** takes them back. You can also right-click a lap and
-  choose **Move to folder…**.
+  choose **Move to folder…**. The same menu has **Show only its folder** and
+  **Open its folder**.
 - **Show its laps** leaves only the laps of that folder in the list. Clear
   the filter to see them all again.
 - **Open in Explorer** opens the folder in Windows to copy or delete files.
@@ -432,19 +435,20 @@ more rotation at a similar speed.
 
 **Balance in corners** estimates which axle slips more. At each sample,
 Studio averages the magnitude of the slip-angle tangent across the two
-wheels of each axle, then subtracts the rear average from the front.
-This approximates the angle difference for small slip angles. The lap
-value is the median while lateral acceleration is at least 0.5 g in
-either direction. Studio labels +0.5° and above as understeer, −0.5°
-and below as oversteer, and the range in between as neutral. When you select a corner, **Slip balance**
-uses the samples within the band. Compare that value with the time
-each axle spent sliding. A median near zero can hide a change in
-balance between entry and exit.
+wheels of each axle, then subtracts the rear average from the front. This
+approximates the angle difference for small slip angles. The lap value is
+the median while lateral acceleration is at least 0.5 g in either direction.
+Studio labels +0.5° and above as understeer, −0.5° and below as oversteer,
+and the range in between as neutral. When you select a corner,
+**Slip balance** uses the samples within the band. Compare that value with
+the time each axle spent sliding. A median near zero can hide a change in
+balance between entry and exit. **Slip angles** puts **Slip angle balance**
+beside **Sideslip of the car**.
 
 In **G-G · full lap**, each dot combines lateral acceleration on the
-horizontal axis and longitudinal acceleration on the vertical axis.
-Circles mark 0.5 g, 1 g and 1.5 g. The diagram shows the combinations
-reached over the whole lap, even with a corner selected.
+horizontal axis and longitudinal acceleration on the vertical axis. A circle
+marks every 0.5 g, out to the largest value plotted. The diagram shows the
+combinations reached over the whole lap, even with a corner selected.
 
 In **Tyres**, two readings describe different aspects of grip.
 
@@ -553,16 +557,16 @@ it. If you close the panel, reopen it with **View → Channels** while in
 | Group | What is in it |
 | --- | --- |
 | **Driver** | throttle, brake, clutch, handbrake, steering, steering torque |
-| **Vehicle** | the speed on the speedometer and the true speed over the ground |
 | **Engine** | revs, gear, fuel, turbo |
+| **Vehicle** | the speed on the speedometer and the true speed over the ground |
 | **Chassis** | acceleration, velocity, rotation and attitude of the car |
 | **Suspension** | travel, load, damper speed, steering angle |
 | **Tyre** | slip, forces, temperature, contact with the ground |
 | **Derived** | understeer, load transfer, friction use and more |
-| **Track** | curvature, slope, width, distance to the reference line |
 | **Aids** | dashboard lights for traction control, ABS, pit limiter, indicators |
-| **Lap** | time and position on the lap |
 | **Context** | car, track, weather, lap and split times |
+| **Lap** | time and position on the lap |
+| **Track** | curvature, slope, width, distance to the reference line |
 
 Search by name, group, CSV identifier or unit. Search accepts several
 words and ignores accents. English names work in all nine languages.
@@ -671,13 +675,13 @@ Tick one or two laps in **Captures**. The first is A, shown as filled
 bars. The second is B, drawn as an outline over A. If you tick more
 laps, only the first two are compared. Check their names in the legend.
 
-Each histogram shows how often the damper shaft at that wheel moved
-at different speeds. Rebound is on the left and compression on the
-right. Each bar shows the percentage of moving samples in that speed
-range. Samples with no shaft movement (0 mm/s) are excluded even when
-the car is moving. If they account for at least 0.05% of either lap,
-their share is shown separately for that wheel. All four wheels and
-both laps share a scale.
+Each histogram shows how often the damper shaft at that wheel moved at
+different speeds. Rebound is on the left and compression, which the tab
+calls **Bump**, on the right. Each bar shows the percentage of moving
+samples in that speed range. Samples with no shaft movement (0 mm/s) are
+excluded even when the car is moving. If they account for at least 0.05% of
+either lap, their share is shown separately for that wheel. All four wheels
+and both laps share a scale.
 
 **Low-speed boundary** sets the two dashed lines. It starts at 25 mm/s
 and accepts values from 5 to 100 mm/s. The middle region often reflects
@@ -812,7 +816,9 @@ driver. It reports the InSim connection separately from the sample count.
    starts. The text below the light shows what it is waiting for.
 3. Drive in cockpit or custom view. Use V in LFS to change camera if
    necessary. Check that the sample count increases. **Laps recorded**
-   counts the files written as you cross the line.
+   counts the complete laps written as you cross the line. The run to the
+   first crossing, and a lap that **■ STOP** cuts short, are not laps: the
+   counter adds “(+ out-lap)” for them.
 4. Press **■ STOP** and let Studio finish writing. Check the new files
    in **Captures**. If an error appears, read it before starting again.
 
@@ -914,11 +920,13 @@ progress is kept as a partial lap. If Studio closed as well, that lap
 appears the next time you record. Recordings made with earlier versions also
 contain a session file with the whole run.
 
-- Individual files have the car, track and lap number in their names.
-  Lap 00 runs from the start of recording to the first finish-line
-  crossing. This may be an out-lap or a standing start. The lap in
-  progress when you press **■ STOP** is also kept. **Captures** marks
-  these cases **(partial)** or **(start)** where appropriate.
+- Individual files have the car, track and lap number in their names. Lap 00
+  runs from the start of recording to the first finish-line crossing. This
+  may be an out-lap or a standing start. The lap in progress when you press
+  **■ STOP** is also kept. **Captures** marks these cases **(partial)** or
+  **(start)** where appropriate. A name reads
+  `stint_20260705-105953_XFG_BL1_lap01.csv`: when the stint began, the car,
+  the track and the lap.
 
 Studio writes as you drive and uses the lap time from LFS when available.
 If the capture bar reports a write error, stop the capture, check free
@@ -943,8 +951,9 @@ without a capture. The steps below cover the 26 driving layers.
    settings in the **Preview with sample data**. Selecting a name
    leaves the live window as it is.
 2. Tick the box to show a layer. **Select all** enables the 26 driving
-   layers. **Deselect all** hides the windows. Use **Restore selection**
-   to recover your previous choice, even after restarting Studio.
+   layers. **Deselect all** hides the windows and unticks **Director**. Use
+   **Restore selection** to recover your previous choice, even after
+   restarting Studio.
 3. Press **● CAPTURE** on the top bar to receive live data. To drive
    without saving laps, first tick **Overlay only (no CSV recording)**
    in **Capture settings…**.
@@ -1078,6 +1087,7 @@ the initial size even while the layer is hidden.
 | **Radar** | **Scale** | 30 m. Adjustable from 5 to 200 m. |
 | **Radar** | **Red**, **Yellow**, **White** | Rings at 2, 5 and 12 m. Their ranges are 0.5 to 50 m, 1 to 80 m and 2 to 200 m respectively. Keep the distances in increasing order. |
 | **Session info** | **Compact layout** | Hides the standings and keeps the driver's data and the leader's name. You can also double-click the unlocked window to switch layouts. |
+| **Track map** | **Theoretical line** | Off. Tick it to draw the theoretical line of the circuit on the map. |
 
 The dials, the radar and the limiter lamp in the **Driver** view of
 Observer follow these same settings.
@@ -1088,10 +1098,11 @@ Select **Display and VR** below the list of layers. Under **Display
 compatibility**, **Borderless window mode** keeps the overlay above
 other windows. It is enabled by default.
 
-In exclusive full screen, Windows prevents these windows from appearing
-over the game. Run LFS in a window or, with LFS closed, set
-`Full screen window 1` in its `cfg.txt`. This desktop limitation does
-not affect the VR headset.
+In exclusive full screen, Windows prevents these windows from appearing over
+the game. Run LFS in a window or, with LFS closed, set
+`Full screen window 1` in its `cfg.txt`. This desktop limitation does not
+affect the VR headset. **Configure LFS…** does it for you with
+**Display mode** set to **Windowed**.
 
 ### 10.5. Reading grip at each wheel
 
@@ -1221,6 +1232,11 @@ Changing your in-game colours leaves this palette unchanged.
 | Less than one lap apart | Dark green | Red |
 | One full lap or more apart | Pale yellow | Pink |
 
+The gap in laps is measured along the track, not read from the lap counters.
+Two cars crossing the line a second apart on the same lap remain less than a
+lap apart even while their lap counters differ. In practice and qualifying,
+or if the race order is unknown, other cars use a neutral colour.
+
 Strong colours are direct rivals and pale colours are a full lap away.
 The colours also differ in lightness, which keeps them apart for
 drivers who confuse red and green.
@@ -1228,11 +1244,6 @@ drivers who confuse red and green.
 In a race, the first three places are gold, silver and bronze instead,
 whatever the gap in laps. Your own car is the exception: it stays green
 on the podium.
-
-The last row takes priority. Two cars crossing the line a second apart
-on the same lap remain less than a lap apart even while their lap
-counters differ. In practice and qualifying, or if the race order is
-unknown, other cars use a neutral colour.
 
 The overlay keeps a plain background even when you enable the aerial
 picture in Analysis or Observer. The layer needs a recognised circuit
@@ -1559,11 +1570,12 @@ same PC as Studio and LFS. Video is optional.
    figures are in laps. Red means a shortfall, yellow means less than
    half a lap in reserve and green means at least half a lap in reserve.
    The margin stays hidden without a valid reference or when a lap down.
-5. To see the fuel to add in litres alongside the lap estimate, the
-   driver can confirm the tank capacity from a matching `CAR_info.bin`
-   in the Studio profile. Confirm only if the figure is correct for a
-   full tank on this car. For a mod, name the export with its six-digit
-   ID, e.g. `012abc_CAR_info.bin`.
+5. To see the fuel to add in litres alongside the lap estimate, the driver
+   can confirm the tank capacity from a matching `CAR_info.bin` in the
+   Studio profile. Confirm only if the figure is correct for a full tank on
+   this car. For a mod, name the export with its six-digit ID, e.g.
+   `012abc_CAR_info.bin`. The box is under **Local permissions** in Studio
+   and reads “Full tank for”, the car and the litres.
 6. Choose whether to repair damage. Under **When to change tyres**,
    select **Always**, **Never** or **By wear** with a percentage threshold.
    **Front compound** and **Rear compound** set the tyre type for each
@@ -1720,7 +1732,8 @@ to the current **Spectator** invitation.
    keep watching the page and any connected video.
 
 An Internet guest cannot use **Auto**, pause, rewind or advance an LFS
-replay, or request skin downloads.
+replay, or request skin downloads. That guest has the views and the four
+**Shots**, and not **LFS panel**, **Skip this camera** or **Use all again**.
 
 *Let an engineer see your laps.* In **Race engineer**, tick
 **Let this engineer see my laps** in the authorised device's row to give
@@ -1849,10 +1862,10 @@ If timing stops but video still arrives, playback continues. If the browser
 briefly loses contact with Studio, leave the tab open while it tries to
 reconnect.
 
-Timing works without a code. You need a new code to watch in another
-tab or on another device, or if the code expires or reconnection fails.
-In Studio, click **Stop video** if sharing is still active, then
-**Share LFS video**.
+Timing works without a code. You need a new code to watch in another tab or
+on another device, or if the code expires or reconnection fails. In Studio,
+click **Stop video** if sharing is still active, then **Share LFS video**.
+After five wrong codes the player asks you to wait 30 seconds.
 
 Studio starts Windows Graphics Capture only when the viewer connects.
 It captures the game window belonging to `LFS.exe`. The desktop, other
@@ -1925,11 +1938,12 @@ The source window, computer, browser, encoder and network can limit
 the stream. A lower resolution or frame rate is possible even with
 a full HD game window.
 
-In **Race engineer**, the player is available in every view. Open
-**Driver** for a large live picture alongside the
-[driver panel](#123-observed-driver-panel). You see the driver's LFS window,
-without camera controls. Choosing a driver for a card or the map leaves the
-picture unchanged. You can enter **Full screen** directly from each view.
+In **Race engineer**, the player is available in **Session** and **Driver**;
+**Laps** leaves it out. Open **Driver** for a large live picture alongside
+the [driver panel](#123-observed-driver-panel). You see the driver's LFS
+window, without camera controls. Choosing a driver for a card or the map
+leaves the picture unchanged. You can enter **Full screen** directly from
+either.
 
 In **Spectator**, start and watch the video in **Session**. Click
 **Enlarge** in the compact player to open **Monitor** with the playback
@@ -2690,9 +2704,11 @@ missing reading as a limitation of the file. A gap does not mean zero.
 
 ### 14.2. View
 
-Use the panel entries to show or hide individual panels.
-**Reset Layout** restores the original arrangement.
-**Language** changes the language on restart.
+**Full screen** (<kbd>F11</kbd>) fills the screen with Studio, and the same
+key brings the window back. **Choose laps** opens the list of laps, as the
+button of the top bar does. Use the panel entries to show or hide individual
+panels. **Reset Layout** restores the original arrangement. **Language**
+changes the language on restart.
 
 ### 14.3. Personalization
 
@@ -2770,10 +2786,11 @@ the fields it supplies. All other fields keep their earlier values.
    folder if needed and keep the original file name.
 3. Your own file, `cars.json` in the data folder (section 16), where you
    write the values you want to impose for a car.
-4. A calibration, which measures the mass and the weight distribution
-   with the car standing still on the track. It is run from the command
-   line (`lfs-telemetry calibrate`) and is described in the README of
-   the project.
+4. A calibration, which measures the mass and the weight distribution with
+   the car standing still on the track. It is run from the command line
+   (`lfs-telemetry calibrate`) and is described in the README of the
+   project. That command comes with the installation from source, not with
+   the Windows installer.
 
 A car none of them knows, a mod for example, gets the values of a
 generic single-seater until you add it to `cars.json`, copy its export
@@ -2887,7 +2904,7 @@ addresses.
 | The analysis map has no picture or no theoretical line | The track may lack bundled data | The laps are still drawn. You can add your own picture (section 16). |
 | The elevation says the terrain is off | The mesh is missing or unreadable | Check the `.smx` file in your data folder (section 13.2). The height profile still works. |
 | Load transfer or friction use look wrong for a mod | The application does not know the car | See section 15. |
-| Studio closes at startup after an update | The saved panel layout may be incompatible | Check the version and [logs](#16-files-and-backups). For a crash in `_restore_state` while grouping panels, use a build with the layout migration fix. Keep `settings.ini` and your recordings. |
+| Studio closes at startup after an update | The saved panel layout may be incompatible | Check the version and [logs](#16-files-and-backups). Keep `settings.ini` and your recordings. |
 | Windows prompts for network access at startup | Observer may be resuming a page you left shared | Check [Observer](#12-the-observer-tab) mode. You can turn sharing off when reviewing saved laps. |
 | The folder looks empty | A filter hides files, scanning is still in progress or the wrong folder is open | Clear the filter, check the path in **Captures** and press <kbd>F5</kbd>. Choose a folder with recording files, not a chart export. |
 | The comparison uses a different lap | A reference is fixed for this car and track | Look for the star in the list and check the [reference](#4-choosing-laps-and-setting-a-reference). |
@@ -2901,6 +2918,9 @@ addresses.
 | The code is rejected | The code expired or belongs to the other connection method | A local video code goes in the player. For Internet access the host enters the guest’s code in Studio. Request a new code if the countdown has ended. |
 | The map follows a different car from the video | The map target and LFS camera are independent | Use **Follow on map** for your own map. Choosing another driver in **Director** affects everyone watching the stream. |
 | **Next stop** is missing | Pit control is unavailable or has not been granted | Check the [driver and pit permissions](#next-stop-f12) in Studio. During a handover, wait for the local driver to return to the same car on track. |
+| **Trackside** shows a wall, a fence or a tree | Studio places those cameras from the road of the circuit and cannot know what stands beside it | While that camera is on air, press **Skip this camera**. Its neighbours cover its stretch, and **Use all again** brings it back. |
+| **Trackside** is greyed | The circuit has no road table: an open configuration or a very short lap | Use **Front**, **Side** or **Low**, which need no road. |
+| There is no **Captions** button in **Monitor** | Captions go over the video, and the engineer's page has none | Start the video in spectator mode; the button appears with the picture. |
 
 [Back to contents](#contents)
 

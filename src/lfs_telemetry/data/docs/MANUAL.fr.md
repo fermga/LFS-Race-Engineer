@@ -45,6 +45,9 @@ récente. Vous pouvez analyser des tours enregistrés même si LFS est fermé.
    pour votre seul compte, choisissez aussi le dossier de vos tours. Le
    programme montre comment ils y sont rangés. Vous pouvez ajouter un
    raccourci sur le bureau et proposer Studio pour ouvrir les fichiers CSV.
+   Ouvrir un fichier de tour depuis l’Explorateur lance alors Studio avec ce
+   tour sélectionné ; l’espace de travail ne change que si le fichier se
+   trouve hors de celui en cours.
 4. Ouvrez *LFS Race Engineer* dans le menu Démarrer ou avec le raccourci du
    bureau. Pour analyser des tours existants, passez à
    [Choisir les tours](#4-choisir-les-tours-et-fixer-une-référence). Pour
@@ -257,10 +260,10 @@ clic à l’extérieur ou avec <kbd>Échap</kbd>. Elle se ferme aussi quand vous
 | Colonne | Contenu |
 | --- | --- |
 | **Fichier** | Nom du fichier |
+| **Tour (s)** | Temps indiqué par LFS ou, à défaut, mesuré dans le fichier. Vide pour une session |
 | **Type** | **Session** pour un enregistrement complet. **Tour** et son numéro pour un seul tour. **Tour importé** pour un tour issu d’un fichier RAF de LFS. **(partiel)** indique un tour incomplet et **(départ)** un tour commencé sur la grille |
 | **Voiture**, **Circuit** | Codes LFS, par exemple `XFG` et `BL1` |
 | **Échantillons** | Nombre d’échantillons du fichier |
-| **Tour (s)** | Temps indiqué par LFS ou, à défaut, mesuré dans le fichier. Vide pour une session |
 | **Dist. (m)** | Distance parcourue |
 | **Taille (KB)** | Taille du fichier |
 | **Dossier** | Dossier dans l’espace de travail. Vide si le fichier s’y trouve directement |
@@ -330,7 +333,8 @@ et utilisez les boutons de droite.
 - **Déplacer ici les tours sélectionnés** place dans ce dossier les tours
   cochés dans la liste. **Annuler les changements** les remet à leur place.
   Vous pouvez aussi faire un clic droit sur un tour et choisir
-  **Déplacer vers un dossier…**.
+  **Déplacer vers un dossier…**. Le même menu propose
+  **Afficher uniquement son dossier** et **Ouvrir son dossier**.
 - **Afficher ses tours** ne laisse dans la liste que les tours de ce
   dossier. Effacez le filtre pour les revoir tous.
 - **Ouvrir dans l’Explorateur** ouvre le dossier dans Windows pour copier ou
@@ -472,21 +476,24 @@ la voiture et du braquage. À signe égal, la courbe la
 plus éloignée de zéro indique la rotation la plus rapide. Vérifiez si la voiture
 tourne davantage quand vous braquez plus à vitesse comparable.
 
-**Équilibre en virage** indique l’écart médian de dérive (avant moins arrière)
-lorsque l’accélération latérale atteint au moins 0,5 g dans un sens ou dans
-l’autre. Pour chaque essieu, Studio fait la moyenne des valeurs absolues de
-tan(α) des deux roues. Pour de petits angles, cette tangente est proche de
-l’angle de dérive α en radians. Après conversion en degrés, un écart d’au moins
-+0,5° indique un sous-virage, un écart de −0,5° ou moins un survirage. Entre les
-deux, l’équilibre est considéré comme neutre. Quand vous sélectionnez un virage,
-**Écart de dérive** utilise les échantillons de la bande. Comparez cette valeur
-à la durée de glisse de chaque essieu. Une médiane proche de zéro peut masquer
-un changement d’équilibre entre l’entrée et la sortie.
+**Équilibre en virage** indique l’écart médian de dérive (avant moins
+arrière) lorsque l’accélération latérale atteint au moins 0,5 g dans un sens
+ou dans l’autre. Pour chaque essieu, Studio fait la moyenne des valeurs
+absolues de tan(α) des deux roues. Pour de petits angles, cette tangente est
+proche de l’angle de dérive α en radians. Après conversion en degrés, un
+écart d’au moins +0,5° indique un sous-virage, un écart de −0,5° ou moins un
+survirage. Entre les deux, l’équilibre est considéré comme neutre. Quand
+vous sélectionnez un virage, **Écart de dérive** utilise les échantillons de
+la bande. Comparez cette valeur à la durée de glisse de chaque essieu. Une
+médiane proche de zéro peut masquer un changement d’équilibre entre l’entrée
+et la sortie. **Angles de dérive** place **Équilibre des angles de dérive**
+à côté de **Dérive de la voiture**.
 
-Dans **G-G · tour complet**, chaque point associe accélération latérale sur l’axe
-horizontal et accélération longitudinale sur l’axe vertical. Les cercles marquent
-0,5 g, 1 g et 1,5 g. Le diagramme montre les combinaisons atteintes sur le tour
-entier, même si un virage est sélectionné.
+Dans **G-G · tour complet**, chaque point associe accélération latérale sur
+l’axe horizontal et accélération longitudinale sur l’axe vertical. Un cercle
+marque chaque palier de 0,5 g, jusqu’à la plus grande valeur tracée. Le
+diagramme montre les combinaisons atteintes sur le tour entier, même si un
+virage est sélectionné.
 
 Dans **Pneus**, deux mesures décrivent des aspects différents de l’adhérence.
 
@@ -603,16 +610,16 @@ retirer. Si vous fermez le panneau, rouvrez-le avec **Affichage → Canaux** dan
 | Groupe | Contenu |
 | --- | --- |
 | **Pilote** | accélérateur, frein, embrayage, frein à main, direction, couple de direction |
-| **Véhicule** | vitesse au compteur et vitesse réelle au sol |
 | **Moteur** | régime, rapport, carburant, turbo |
+| **Véhicule** | vitesse au compteur et vitesse réelle au sol |
 | **Châssis** | accélération, vitesse, rotation et assiette de la voiture |
 | **Suspension** | débattement, charge, vitesse d’amortisseur, angle de braquage |
 | **Pneus** | glissement, forces, température, contact avec le sol |
 | **Canaux calculés** | sous-virage, transfert de charge, utilisation de l’adhérence et autres grandeurs |
-| **Circuit** | courbure, pente, largeur, distance à la trajectoire de référence |
 | **Aides** | voyants du tableau de bord pour l’antipatinage, l’ABS, le limiteur de stands et les clignotants |
-| **Tour** | temps et position sur le tour |
 | **Contexte** | voiture, circuit, météo, temps au tour et intermédiaires |
+| **Tour** | temps et position sur le tour |
+| **Circuit** | courbure, pente, largeur, distance à la trajectoire de référence |
 
 Recherchez un nom, un groupe, un identifiant CSV ou une unité. La recherche
 accepte plusieurs mots et ignore les accents. Les noms anglais fonctionnent dans
@@ -731,13 +738,14 @@ barres pleines. Le second, B, est dessiné en contour par-dessus A. Si vous coch
 davantage de tours, seuls les deux premiers sont comparés. Vérifiez leurs noms
 dans la légende.
 
-Chaque histogramme montre la fréquence des différentes vitesses de déplacement de
-la tige d’amortisseur de la roue concernée. La détente est à gauche et la
-compression à droite. Chaque barre indique la proportion des échantillons en
-mouvement dans cette plage de vitesse. Les relevés où la tige est immobile sont
-exclus, même si la voiture roule. Si ces relevés à 0 mm/s représentent au
-moins 0,05 % des mesures de l’un des tours, leur proportion est indiquée
-à part pour cette roue. L’échelle est commune aux quatre roues et aux deux tours.
+Chaque histogramme montre la fréquence des différentes vitesses de
+déplacement de la tige d’amortisseur de la roue concernée. La détente est à
+gauche et la compression à droite. Chaque barre indique la proportion des
+échantillons en mouvement dans cette plage de vitesse. Les relevés où la
+tige est immobile sont exclus, même si la voiture roule. Si ces relevés à 0
+mm/s représentent au moins 0,05 % des mesures de l’un des tours, leur
+proportion est indiquée à part pour cette roue. L’échelle est commune aux
+quatre roues et aux deux tours.
 
 Le **Seuil de basse vitesse** fixe les deux lignes en pointillés. Il vaut
 initialement 25 mm/s et accepte de 5 à 100 mm/s. La zone centrale traduit souvent
@@ -877,9 +885,12 @@ un pilote. Elle indique séparément la connexion InSim et le nombre d’échant
 2. Appuyez sur **● CAPTURE**. Vous pouvez commencer dans un menu, au garage ou en
    piste. Le bouton devient brièvement indisponible le temps que l’enregistreur
    démarre. Le texte sous le voyant précise ce qu’il attend.
-3. Roulez en vue cockpit ou personnalisée. Si nécessaire, utilisez V dans LFS pour
-   changer de caméra. Vérifiez que le nombre d’échantillons augmente.
-   **Tours enregistrés** compte les fichiers écrits à chaque passage sur la ligne.
+3. Roulez en vue cockpit ou personnalisée. Si nécessaire, utilisez V dans
+   LFS pour changer de caméra. Vérifiez que le nombre d’échantillons
+   augmente. **Tours enregistrés** compte les tours complets écrits à chaque
+   passage sur la ligne. Le trajet jusqu’au premier passage et le tour
+   interrompu par **■ ARRÊT** ne sont pas des tours : le compteur ajoute
+   « (+ tour de sortie) » pour eux.
 4. Appuyez sur **■ ARRÊT** et laissez Studio terminer l’écriture. Vérifiez les
    nouveaux fichiers dans **Captures**. Si une erreur s’affiche, lisez-la avant de
    recommencer.
@@ -990,11 +1001,14 @@ aussi, ce tour apparaît au prochain enregistrement. Les enregistrements des
 versions précédentes contiennent aussi un fichier de session couvrant tout
 le roulage.
 
-- Les fichiers individuels portent le nom de la voiture, le circuit et le numéro
-  du tour. Le tour 00 s’étend du début de l’enregistrement au premier passage sur
-  la ligne d’arrivée. Il peut s’agir d’un tour de sortie des stands ou d’un départ
-  arrêté. Le tour en cours quand vous appuyez sur **■ ARRÊT** est aussi conservé.
-  **Captures** signale ces tours par **(partiel)** ou **(départ)** selon le cas.
+- Les fichiers individuels portent le nom de la voiture, le circuit et le
+  numéro du tour. Le tour 00 s’étend du début de l’enregistrement au premier
+  passage sur la ligne d’arrivée. Il peut s’agir d’un tour de sortie des
+  stands ou d’un départ arrêté. Le tour en cours quand vous appuyez sur
+  **■ ARRÊT** est aussi conservé. **Captures** signale ces tours par
+  **(partiel)** ou **(départ)** selon le cas. Un nom se lit ainsi :
+  `stint_20260705-105953_XFG_BL1_lap01.csv`, soit le début du relais, la
+  voiture, le circuit et le tour.
 
 Studio écrit pendant que vous roulez et utilise le temps au tour de LFS lorsqu’il
 est disponible. Si la barre de capture signale une erreur d’écriture, arrêtez la
@@ -1020,10 +1034,10 @@ de pilotage.
 1. Dans **Calques**, sélectionnez un nom pour lire la description et essayer les
    paramètres dans l’**Aperçu avec des données d’exemple**. Sélectionner un nom ne
    modifie pas la fenêtre en direct.
-2. Cochez la case pour afficher un calque. **Tout sélectionner** active les 26
-   calques de pilotage. **Tout désélectionner** masque les fenêtres.
-   **Rétablir la sélection** retrouve les calques cochés auparavant, même après
-   le redémarrage de Studio.
+2. Cochez la case pour afficher un calque. **Tout sélectionner** active les
+   26 calques de pilotage. **Tout désélectionner** masque les fenêtres et
+   décoche **Réalisation**. **Rétablir la sélection** retrouve les calques
+   cochés auparavant, même après le redémarrage de Studio.
 3. Appuyez sur **● CAPTURE** dans la barre du haut pour recevoir les données en
    direct. Pour rouler sans enregistrer de tours, cochez d’abord
    **Overlay seul (sans enregistrement CSV)** dans **Paramètres de capture…**.
@@ -1167,6 +1181,7 @@ initiale même si le calque est masqué.
 | **Radar** | **Échelle** | 30 m. De 5 à 200 m. |
 | **Radar** | **Rouge**, **Jaune**, **Blanc** | Anneaux à 2, 5 et 12 m. Plages respectives de 0,5 à 50 m, de 1 à 80 m et de 2 à 200 m. Gardez les distances dans l’ordre croissant. |
 | **Infos de session** | **Vue compacte** | Masque le classement et conserve les données du pilote et le nom du leader. Vous pouvez aussi double-cliquer sur la fenêtre déverrouillée pour changer de vue. |
+| **Carte du circuit** | **Trajectoire théorique** | Désactivée. Cochez-la pour tracer sur la carte la trajectoire théorique du circuit. |
 
 Les cadrans, le radar et le voyant du limiteur de la vue **Pilote** de
 l’Observateur suivent ces mêmes réglages.
@@ -1177,9 +1192,11 @@ Sélectionnez **Affichage et VR** sous la liste des calques. Dans
 **Compatibilité de l’affichage**, le **Mode fenêtré sans bordure** garde l’overlay
 au-dessus des autres fenêtres. Il est activé par défaut.
 
-En plein écran exclusif, Windows empêche ces fenêtres de s’afficher par-dessus le
-jeu. Lancez LFS en mode fenêtré ou, LFS fermé, réglez `Full screen window 1` dans
-son fichier `cfg.txt`. Cette limitation du bureau ne concerne pas le casque VR.
+En plein écran exclusif, Windows empêche ces fenêtres de s’afficher
+par-dessus le jeu. Lancez LFS en mode fenêtré ou, LFS fermé, réglez
+`Full screen window 1` dans son fichier `cfg.txt`. Cette limitation du
+bureau ne concerne pas le casque VR. **Configurer LFS…** le fait pour vous
+avec **Mode d’affichage** réglé sur **Fenêtré**.
 
 ### 10.5. Lire l’adhérence de chaque roue
 
@@ -1318,6 +1335,13 @@ IA. Les couleurs choisies dans le jeu ne modifient pas cette palette.
 | Moins d’un tour d’écart | Vert foncé | Rouge |
 | Un tour complet d’écart ou plus | Jaune pâle | Rose |
 
+L’écart en tours se mesure le long de la piste, il ne se lit pas sur les
+compteurs de tours. Deux voitures qui franchissent la ligne à une seconde
+d’intervalle dans le même tour restent à moins d’un tour d’écart même quand
+leurs compteurs de tours diffèrent. En essais et en qualifications, ou si le
+classement en course est inconnu, les autres voitures prennent une couleur
+neutre.
+
 Les couleurs vives désignent vos rivaux directs et les couleurs pâles les
 voitures à un tour complet. Elles diffèrent aussi par leur clarté et restent
 distinctes pour qui confond le rouge et le vert.
@@ -1325,11 +1349,6 @@ distinctes pour qui confond le rouge et le vert.
 En course, les trois premières places sont or, argent et bronze, quel que soit
 l’écart en tours. Votre voiture fait exception et reste verte même sur le
 podium.
-
-La dernière ligne est prioritaire. Deux voitures qui franchissent la ligne à une
-seconde d’intervalle dans le même tour restent à moins d’un tour d’écart même
-quand leurs compteurs de tours diffèrent. En essais et en qualifications, ou si le
-classement en course est inconnu, les autres voitures prennent une couleur neutre.
 
 L’overlay conserve un fond uni même si vous activez la vue aérienne dans Analyse
 ou Observateur. Le calque nécessite un circuit reconnu et des positions InSim. Si
@@ -1692,11 +1711,12 @@ Studio et LFS. La vidéo est facultative.
    La marge reste masquée sans référence valide ou si vous avez au moins
    un tour de retard.
 5. Pour afficher les litres à ajouter avec l’estimation en tours, le pilote
-   peut confirmer la capacité du réservoir à partir du fichier `CAR_info.bin`
-   correspondant dans le profil Studio. Ne confirmez que si la valeur
-   correspond au plein de cette voiture. Pour un mod, nommez le fichier
-   exporté avec son identifiant à six caractères, par exemple
-   `012abc_CAR_info.bin`.
+   peut confirmer la capacité du réservoir à partir du fichier
+   `CAR_info.bin` correspondant dans le profil Studio. Ne confirmez que si
+   la valeur correspond au plein de cette voiture. Pour un mod, nommez le
+   fichier exporté avec son identifiant à six caractères, par exemple
+   `012abc_CAR_info.bin`. La case se trouve sous **Autorisations locales**
+   dans Studio et indique « Réservoir », la voiture et les litres.
 6. Choisissez si les dégâts doivent être réparés. Dans **Changement de pneus**,
    sélectionnez **Toujours**, **Jamais** ou **Selon l’usure** avec un seuil
    en pourcentage. **Gomme avant** et **Gomme arrière** définissent le type
@@ -1876,8 +1896,9 @@ limitée à l’invitation **Spectateur** en cours.
    navigateurs conservent l’accès à la page et à la vidéo déjà connectée.
 
 Un invité sur Internet ne peut ni utiliser **Auto**, ni mettre en pause,
-rembobiner ou avancer un replay dans LFS, ni demander le téléchargement
-des skins.
+rembobiner ou avancer un replay dans LFS, ni demander le téléchargement des
+skins. Cet invité dispose des vues et des quatre **Plans**, mais pas de
+**Panneau LFS**, **Écarter cette caméra** ni **Tout rétablir**.
 
 *Laisser un ingénieur voir vos tours.* En mode **Ingénieur de course**,
 cochez **Laisser cet ingénieur voir mes tours** sur la ligne de l’appareil
@@ -2034,7 +2055,8 @@ Studio, laissez l’onglet ouvert pendant la tentative de reconnexion.
 Le chronométrage fonctionne sans code. Il faut un nouveau code pour regarder
 dans un autre onglet ou sur un autre appareil, si le code expire ou si la
 reconnexion échoue. Dans Studio, cliquez sur **Arrêter la vidéo** si le
-partage est toujours actif, puis sur **Partager la vidéo de LFS**.
+partage est toujours actif, puis sur **Partager la vidéo de LFS**. Après
+cinq codes erronés, le lecteur demande d’attendre 30 secondes.
 
 Studio lance Windows Graphics Capture uniquement à la connexion du
 spectateur. La capture se limite à la fenêtre du jeu appartenant à `LFS.exe`.
@@ -2118,12 +2140,13 @@ l’ordinateur, le navigateur, l’encodeur et le réseau peuvent limiter le
 flux. La résolution ou la fréquence d’images peut être inférieure à la
 cible même si la fenêtre du jeu est en Full HD.
 
-En mode **Ingénieur de course**, le lecteur est disponible dans toutes les
-vues. Ouvrez **Pilote** pour voir l’image en direct en grand à côté du
+En mode **Ingénieur de course**, le lecteur est disponible dans **Session**
+et **Pilote** ; **Tours** ne l’affiche pas. Ouvrez **Pilote** pour voir
+l’image en direct en grand à côté du
 [panneau du pilote](#123-panneau-du-pilote-observé). Vous voyez la fenêtre
 LFS du pilote, sans commande de caméra. Choisir un pilote pour une fiche ou
 pour la carte ne change pas l’image. Vous pouvez passer directement en
-**Plein écran** depuis chaque vue.
+**Plein écran** depuis l’une ou l’autre.
 
 En mode **Spectateur**, lancez et regardez la vidéo dans **Session**.
 Cliquez sur **Agrandir** dans le lecteur compact pour ouvrir **Moniteur**
@@ -2976,9 +2999,12 @@ comme une limite du fichier. Une absence de mesure ne signifie pas zéro.
 
 ### 14.2. Affichage
 
-Utilisez les entrées des panneaux pour les afficher ou les masquer
-individuellement. **Réinitialiser la disposition** rétablit l’agencement
-d’origine. **Langue** change la langue au redémarrage.
+**Plein écran** (<kbd>F11</kbd>) fait occuper tout l’écran à Studio, et la
+même touche rétablit la fenêtre. **Choisir les tours** ouvre la liste des
+tours, comme le bouton de la barre supérieure. Utilisez les entrées des
+panneaux pour les afficher ou les masquer individuellement.
+**Réinitialiser la disposition** rétablit l’agencement d’origine. **Langue**
+change la langue au redémarrage.
 
 ### 14.3. Personnalisation
 
@@ -3064,9 +3090,11 @@ précédentes.
    destination si nécessaire et gardez le nom de fichier d’origine.
 3. Votre propre fichier `cars.json` dans le dossier de données (section 16), où
    vous indiquez les valeurs à imposer pour une voiture.
-4. Un calibrage qui mesure la masse et sa répartition lorsque la voiture est à
-   l’arrêt sur la piste. Il se lance en ligne de commande
-   (`lfs-telemetry calibrate`) et est décrit dans le README du projet.
+4. Un calibrage qui mesure la masse et sa répartition lorsque la voiture est
+   à l’arrêt sur la piste. Il se lance en ligne de commande
+   (`lfs-telemetry calibrate`) et est décrit dans le README du projet. Cette
+   commande est fournie par l’installation depuis les sources, pas par
+   l’installateur Windows.
 
 Une voiture inconnue de ces quatre sources, un mod par exemple, reçoit les valeurs
 d’une monoplace générique jusqu’à ce que vous l’ajoutiez à `cars.json`, copiiez
@@ -3189,7 +3217,7 @@ personnels ou des adresses réseau.
 | La carte d’analyse n’a pas d’image ou de trajectoire théorique | Les données intégrées de ce circuit peuvent manquer | Les tours restent tracés. Vous pouvez ajouter votre propre image (section 16). |
 | Le dénivelé indique que le terrain est désactivé | Le maillage manque ou est illisible | Vérifiez le fichier `.smx` dans votre dossier de données (section 13.2). Le profil d’altitude fonctionne toujours. |
 | Le transfert de charge ou l’utilisation de l’adhérence semblent incorrects pour un mod | L’application ne connaît pas la voiture | Voir la section 15. |
-| Studio se ferme au démarrage après une mise à jour | La disposition enregistrée des panneaux est peut-être incompatible | Vérifiez la version et les [journaux](#16-fichiers-et-sauvegardes). En cas de plantage dans `_restore_state` lors du regroupement des panneaux, utilisez une version intégrant le correctif de migration de la disposition. Conservez `settings.ini` et vos enregistrements. |
+| Studio se ferme au démarrage après une mise à jour | La disposition enregistrée des panneaux est peut-être incompatible | Vérifiez la version et les [journaux](#16-fichiers-et-sauvegardes). Conservez `settings.ini` et vos enregistrements. |
 | Windows demande l’accès au réseau au démarrage | L’Observateur reprend peut-être une page que vous aviez laissée partagée | Vérifiez le mode de l’[Observateur](#12-onglet-observateur). Vous pouvez désactiver le partage pendant l’analyse des tours enregistrés. |
 | Le dossier semble vide | Un filtre masque les fichiers, la recherche est en cours ou le mauvais dossier est ouvert | Effacez le filtre, vérifiez le chemin dans **Captures** et appuyez sur <kbd>F5</kbd>. Choisissez un dossier contenant des fichiers d’enregistrement plutôt qu’un export de graphique. |
 | La comparaison utilise un autre tour | Une référence est fixée pour cette voiture et ce circuit | Repérez l’étoile dans la liste et vérifiez la [référence](#4-choisir-les-tours-et-fixer-une-référence). |
@@ -3203,6 +3231,9 @@ personnels ou des adresses réseau.
 | Le code est refusé | Le code a expiré ou correspond à l’autre mode de connexion | Saisissez le code vidéo local dans le lecteur. Sur Internet, l’hôte saisit le code de l’invité dans Studio. Demandez un nouveau code si le compte à rebours est terminé. |
 | La carte et la vidéo suivent deux pilotes différents | La carte est indépendante de la caméra de LFS | Utilisez **Suivre sur la carte** pour modifier votre carte. Choisir un autre pilote dans **Réalisation** modifie la vue de tous les spectateurs de la vidéo. |
 | **Prochain arrêt** est absent | L’autorisation manque ou la voiture ne peut pas recevoir de consignes | Dans Studio, vérifiez [les autorisations et le pilote actif](#prochain-arrêt-f12). Lors d’un relais, attendez que le pilote local reprenne la piste dans la même voiture. |
+| **Bord de piste** montre un mur, un grillage ou un arbre | Studio place ces caméras d’après le tracé et ne peut pas savoir ce qui borde la piste | Tant que cette caméra est à l’antenne, appuyez sur **Écarter cette caméra**. Ses voisines couvrent son tronçon, et **Tout rétablir** la ramène. |
+| **Bord de piste** est grisé | Le circuit n’a pas de table de tracé : configuration ouverte ou tour très court | Utilisez **Avant**, **Côté** ou **Ras du sol**, qui n’ont pas besoin du tracé. |
+| Pas de bouton **Habillage** dans **Moniteur** | L’habillage se pose sur la vidéo, et la page de l’ingénieur n’en a pas | Lancez la vidéo en mode spectateur ; le bouton apparaît avec l’image. |
 
 [Retour au sommaire](#sommaire)
 

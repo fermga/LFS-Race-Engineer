@@ -40,11 +40,14 @@ LFS 0.8B o successivo.
    con il nome effettivo del file. Confronta il risultato con il checksum
    fornito per quella build. Se non corrisponde, fermati e scarica una nuova
    copia.
-3. Esegui l’installazione per il tuo account o per tutti gli utenti. La seconda
-   opzione richiede i diritti di amministratore. Se installi solo per il tuo
-   account, scegli anche la cartella dei tuoi giri. Il programma mostra come
-   vengono ordinati al suo interno. Puoi aggiungere un collegamento sul desktop
-   e proporre Studio tra le applicazioni per aprire i CSV.
+3. Esegui l’installazione per il tuo account o per tutti gli utenti. La
+   seconda opzione richiede i diritti di amministratore. Se installi solo
+   per il tuo account, scegli anche la cartella dei tuoi giri. Il programma
+   mostra come vengono ordinati al suo interno. Puoi aggiungere un
+   collegamento sul desktop e proporre Studio tra le applicazioni per aprire
+   i CSV. Aprire un file di giro da Esplora file avvia quindi Studio con
+   quel giro selezionato; l’area di lavoro cambia solo se il file è fuori da
+   quella in uso.
 4. Apri *LFS Race Engineer* dal menu Start o dal collegamento sul desktop. Per
    esaminare giri esistenti, passa a
    [Scegliere i giri](#4-scegliere-i-giri-e-fissare-un-riferimento). Per
@@ -254,10 +257,10 @@ stia ancora eseguendo una ricerca.
 | Colonna | Contenuto |
 | --- | --- |
 | **File** | Nome del file |
+| **Giro (s)** | Tempo sul giro fornito da LFS o, in mancanza, misurato nel file. Vuoto per le sessioni |
 | **Tipo** | **Sessione** per il file di un’intera uscita. **Giro** e relativo numero per un solo giro. **Giro importato** per un giro importato da LFS. **(parziale)** indica un giro incompleto e **(partenza)** un giro iniziato dalla griglia |
 | **Auto**, **Circuito** | Codici usati da LFS, ad esempio `XFG` e `BL1` |
 | **Campioni** | Numero di campioni nel file |
-| **Giro (s)** | Tempo sul giro fornito da LFS o, in mancanza, misurato nel file. Vuoto per le sessioni |
 | **Dist. (m)** | Distanza percorsa |
 | **Dim. (KB)** | Dimensioni del file |
 | **Cartella** | Cartella dentro l’area di lavoro. Vuota se il file si trova direttamente in essa |
@@ -324,8 +327,9 @@ i pulsanti a destra.
 - **Nuova cartella…** e **Rinomina…** ti permettono di aggiungere cartelle tue,
   per esempio una per un campionato.
 - **Sposta qui i giri selezionati** porta in quella cartella i giri spuntati
-  nell’elenco. **Annulla modifiche** li riporta al loro posto. Puoi anche fare
-  clic destro su un giro e scegliere **Sposta in una cartella…**.
+  nell’elenco. **Annulla modifiche** li riporta al loro posto. Puoi anche
+  fare clic destro su un giro e scegliere **Sposta in una cartella…**. Lo
+  stesso menu ha **Mostra solo la sua cartella** e **Apri la sua cartella**.
 - **Mostra i suoi giri** lascia nell’elenco solo i giri di quella cartella.
   Cancella il filtro per rivederli tutti.
 - **Apri in Esplora file** apre la cartella in Windows per copiare o eliminare
@@ -462,21 +466,23 @@ veloce. Verifica se aumentando la sterzata l’auto ruota di più a velocità
 simili.
 
 **Bilanciamento in curva** stima quale asse presenta più deriva. Per ogni
-campione Studio calcola la media dei valori assoluti della tangente dell’angolo
-di deriva delle due ruote di ciascun asse, poi sottrae la media posteriore da
-quella anteriore. Per piccoli angoli di deriva il risultato approssima la
-differenza fra gli angoli. Il valore sul giro è la mediana nei tratti con
-accelerazione laterale di almeno 0,5 g in una delle due direzioni. Studio indica
-sottosterzo da +0,5° in su, sovrasterzo da −0,5° in giù e comportamento neutro
-fra i due valori. Se selezioni una curva, **Differenza di deriva** usa i
-campioni nella fascia. Confronta il valore con il tempo di scivolamento di ogni
-asse. Una mediana vicina a zero può nascondere un cambio di bilanciamento fra
-ingresso e uscita.
+campione Studio calcola la media dei valori assoluti della tangente
+dell’angolo di deriva delle due ruote di ciascun asse, poi sottrae la media
+posteriore da quella anteriore. Per piccoli angoli di deriva il risultato
+approssima la differenza fra gli angoli. Il valore sul giro è la mediana nei
+tratti con accelerazione laterale di almeno 0,5 g in una delle due
+direzioni. Studio indica sottosterzo da +0,5° in su, sovrasterzo da −0,5° in
+giù e comportamento neutro fra i due valori. Se selezioni una curva,
+**Differenza di deriva** usa i campioni nella fascia. Confronta il valore
+con il tempo di scivolamento di ogni asse. Una mediana vicina a zero può
+nascondere un cambio di bilanciamento fra ingresso e uscita.
+**Angoli di deriva** affianca **Bilanciamento degli angoli di deriva** e
+**Angolo di assetto**.
 
-In **G-G · giro completo** ogni punto combina l’accelerazione laterale sull’asse
-orizzontale e quella longitudinale sull’asse verticale. I cerchi indicano 0,5 g,
-1 g e 1,5 g. Il diagramma mostra le combinazioni raggiunte nell’intero giro
-anche quando selezioni una curva.
+In **G-G · giro completo** ogni punto combina l’accelerazione laterale
+sull’asse orizzontale e quella longitudinale sull’asse verticale. Un cerchio
+segna ogni 0,5 g, fino al valore più alto tracciato. Il diagramma mostra le
+combinazioni raggiunte nell’intero giro anche quando selezioni una curva.
 
 In **Gomme** due misure descrivono aspetti diversi dell’aderenza.
 
@@ -590,16 +596,16 @@ mentre sei in **Canali di telemetria**.
 | Gruppo | Contenuto |
 | --- | --- |
 | **Pilota** | acceleratore, freno, frizione, freno a mano, sterzo e coppia allo sterzo |
-| **Veicolo** | velocità indicata dal tachimetro e velocità reale al suolo |
 | **Motore** | regime, marcia, carburante e turbo |
+| **Veicolo** | velocità indicata dal tachimetro e velocità reale al suolo |
 | **Telaio** | accelerazione, velocità, rotazione e assetto dell’auto |
 | **Sospensioni** | escursione, carico, velocità dell’ammortizzatore e angolo di sterzata |
 | **Gomme** | slittamento, forze, temperatura e contatto a terra |
 | **Canali calcolati** | sottosterzo, trasferimento di carico, utilizzo dell’attrito e altro |
-| **Circuito** | curvatura, pendenza, larghezza e distanza dalla linea di riferimento |
 | **Ausili** | spie di controllo trazione, ABS, limitatore box e indicatori di direzione |
-| **Giro** | tempo e posizione sul giro |
 | **Contesto** | auto, circuito, meteo, tempi sul giro e intertempi |
+| **Giro** | tempo e posizione sul giro |
+| **Circuito** | curvatura, pendenza, larghezza e distanza dalla linea di riferimento |
 
 Cerca per nome, gruppo, identificativo CSV o unità. La ricerca accetta più
 parole e ignora gli accenti. I nomi inglesi funzionano in tutte le lingue. Ad
@@ -713,12 +719,13 @@ piene. Il secondo è B, tracciato come contorno sopra A. Se spunti più giri,
 vengono confrontati solo i primi due. Controlla i nomi nella legenda.
 
 Ogni istogramma mostra la frequenza con cui lo stelo dell’ammortizzatore di
-quella ruota si è mosso alle diverse velocità. A sinistra trovi l’estensione, a
-destra la compressione. Ogni barra indica la percentuale dei campioni in
-movimento in quella fascia di velocità. I campioni con stelo fermo (0 mm/s) sono
-esclusi anche quando l’auto è in movimento. Se rappresentano almeno lo 0,05 % di
-uno dei due giri, la loro quota appare separatamente per quella ruota. La scala
-è comune alle quattro ruote e ai due giri.
+quella ruota si è mosso alle diverse velocità. A sinistra trovi
+l’estensione, a destra la compressione. Ogni barra indica la percentuale dei
+campioni in movimento in quella fascia di velocità. I campioni con stelo
+fermo (0 mm/s) sono esclusi anche quando l’auto è in movimento. Se
+rappresentano almeno lo 0,05 % di uno dei due giri, la loro quota appare
+separatamente per quella ruota. La scala è comune alle quattro ruote e ai
+due giri.
 
 **Soglia di bassa velocità** fissa le due linee tratteggiate. Il valore iniziale
 è 25 mm/s e puoi sceglierlo da 5 a 100 mm/s. La zona centrale spesso riflette
@@ -853,10 +860,12 @@ pilota. Indica la connessione InSim separatamente dal conteggio dei campioni.
 2. Premi **● REGISTRA**. Puoi iniziare in un menu, in garage o in pista. Il
    pulsante si disabilita brevemente durante l’avvio del registratore. Il testo
    sotto la spia indica cosa sta aspettando.
-3. Guida dalla visuale dell’abitacolo o da quella personalizzata. Se necessario,
-   premi V in LFS per cambiare telecamera. Verifica che il conteggio dei
-   campioni aumenti. **Giri registrati** conta i file scritti quando passi sul
-   traguardo.
+3. Guida dalla visuale dell’abitacolo o da quella personalizzata. Se
+   necessario, premi V in LFS per cambiare telecamera. Verifica che il
+   conteggio dei campioni aumenti. **Giri registrati** conta i giri completi
+   scritti quando passi sul traguardo. Il tratto fino al primo passaggio e
+   il giro interrotto da **■ FERMA** non sono giri: il contatore aggiunge
+   «(+ giro di uscita)» per questi.
 4. Premi **■ FERMA** e attendi che Studio finisca di scrivere. Controlla i nuovi
    file in **Registrazioni**. Se compare un errore, leggilo prima di ripartire.
 
@@ -961,11 +970,14 @@ in corso resta come giro parziale. Se si è chiuso anche Studio, quel giro
 compare alla registrazione successiva. Le registrazioni delle versioni
 precedenti contengono anche un file di sessione con l’intera uscita.
 
-- I nomi dei file singoli comprendono auto, circuito e numero del giro. Il giro
-  00 va dall’inizio della registrazione al primo passaggio sul traguardo. Può
-  essere un giro di uscita o una partenza da fermo. Viene conservato anche il
-  giro in corso quando premi **■ FERMA**. Il pannello **Registrazioni**
-  identifica questi casi con **(parziale)** o **(partenza)**, secondo il caso.
+- I nomi dei file singoli comprendono auto, circuito e numero del giro. Il
+  giro 00 va dall’inizio della registrazione al primo passaggio sul
+  traguardo. Può essere un giro di uscita o una partenza da fermo. Viene
+  conservato anche il giro in corso quando premi **■ FERMA**. Il pannello
+  **Registrazioni** identifica questi casi con **(parziale)** o
+  **(partenza)**, secondo il caso. Un nome si legge così:
+  `stint_20260705-105953_XFG_BL1_lap01.csv`, cioè inizio dello stint, auto,
+  circuito e giro.
 
 Studio scrive mentre guidi e usa il tempo di LFS quando disponibile. Se la barra
 segnala un errore di scrittura, ferma la registrazione, verifica spazio libero e
@@ -990,10 +1002,10 @@ livelli per la guida.
 1. In **Livelli** seleziona un nome per leggere la descrizione e provare le
    impostazioni nell’**Anteprima con dati di esempio**. Selezionare il nome non
    modifica la finestra in diretta.
-2. Spunta la casella per mostrare un livello. **Seleziona tutto** attiva i 26
-   livelli di guida. **Deseleziona tutto** nasconde le finestre. Con
-   **Ripristina selezione** recuperi la selezione precedente anche dopo il
-   riavvio di Studio.
+2. Spunta la casella per mostrare un livello. **Seleziona tutto** attiva i
+   26 livelli di guida. **Deseleziona tutto** nasconde le finestre e toglie
+   la spunta a **Regia**. Con **Ripristina selezione** recuperi la selezione
+   precedente anche dopo il riavvio di Studio.
 3. Premi **● REGISTRA** sulla barra superiore per ricevere i dati in diretta.
    Per guidare senza salvare i giri spunta prima
    **Solo overlay (senza registrare CSV)** in
@@ -1132,6 +1144,7 @@ dimensione iniziale anche con il livello nascosto.
 | **Radar** | **Scala** | 30 m. Regolabile da 5 a 200 m. |
 | **Radar** | **Rosso**, **Giallo**, **Bianco** | Anelli a 2, 5 e 12 m. Gli intervalli sono rispettivamente da 0,5 a 50 m, da 1 a 80 m e da 2 a 200 m. Mantieni le distanze in ordine crescente. |
 | **Info sessione** | **Vista compatta** | Nasconde la classifica e mantiene i dati del pilota e il nome del leader. Puoi anche fare doppio clic sulla finestra sbloccata per cambiare vista. |
+| **Mappa del circuito** | **Traiettoria teorica** | Disattivata. Selezionala per disegnare sulla mappa la traiettoria teorica del circuito. |
 
 I quadranti, il radar e la spia del limitatore nella vista **Pilota**
 dell’Osservatore seguono queste stesse impostazioni.
@@ -1142,10 +1155,11 @@ Seleziona **Schermo e VR** sotto l’elenco dei livelli. Nella sezione
 **Compatibilità dello schermo**, **Finestra senza bordi** mantiene l’overlay
 sopra le altre finestre. È attiva per impostazione predefinita.
 
-A schermo intero esclusivo Windows impedisce a queste finestre di apparire sopra
-il gioco. Esegui LFS in finestra oppure, con LFS chiuso, imposta
+A schermo intero esclusivo Windows impedisce a queste finestre di apparire
+sopra il gioco. Esegui LFS in finestra oppure, con LFS chiuso, imposta
 `Full screen window 1` nel suo `cfg.txt`. Questa limitazione del desktop non
-influisce sul visore VR.
+influisce sul visore VR. **Configura LFS…** lo fa per te con
+**Modalità schermo** impostata su **In finestra**.
 
 ### 10.5. Leggere l’aderenza di ogni ruota
 
@@ -1276,17 +1290,18 @@ dall’IA. I colori personalizzati nel gioco non modificano questa legenda.
 | Meno di un giro di differenza | Verde scuro | Rosso |
 | Un giro intero o più di differenza | Giallo chiaro | Rosa |
 
+Il distacco in giri si misura lungo la pista, non si legge dai contatori dei
+giri. Due auto che nello stesso giro superano il traguardo a un secondo di
+distanza restano a meno di un giro di distacco anche quando i contatori
+differiscono. In prova e in qualifica, o se non si conosce l’ordine di gara,
+le altre auto hanno un colore neutro.
+
 I colori intensi indicano i rivali diretti, quelli chiari le auto a un giro
 intero di distanza. I colori si distinguono anche per luminosità e restano
 riconoscibili per chi confonde rosso e verde.
 
 In gara, i primi tre posti sono invece oro, argento e bronzo, qualunque sia
 il distacco in giri. La tua auto fa eccezione: resta verde anche sul podio.
-
-L’ultima riga ha la precedenza. Due auto che nello stesso giro superano il
-traguardo a un secondo di distanza restano a meno di un giro di distacco anche
-quando i contatori differiscono. In prova e in qualifica, o se non si conosce
-l’ordine di gara, le altre auto hanno un colore neutro.
 
 L’overlay mantiene lo sfondo semplice anche se attivi l’immagine aerea in
 Analisi o Osservatore. Il livello richiede un circuito riconosciuto e le
@@ -1633,11 +1648,13 @@ diretta con InSim sullo stesso PC di Studio e LFS. Il video è facoltativo.
    giallo una riserva inferiore a mezzo giro e il verde almeno mezzo giro di
    riserva. Il margine resta nascosto senza un riferimento valido o se sei
    doppiato.
-5. Per vedere i litri da aggiungere accanto alla stima in giri, il pilota può
-   confermare la capacità del serbatoio dal file `CAR_info.bin` corrispondente
-   nel profilo di Studio. Conferma solo se il dato è corretto per il pieno di
-   questa auto. Per una mod usa come prefisso l’ID di sei caratteri, ad esempio
-   `012abc_CAR_info.bin`.
+5. Per vedere i litri da aggiungere accanto alla stima in giri, il pilota
+   può confermare la capacità del serbatoio dal file `CAR_info.bin`
+   corrispondente nel profilo di Studio. Conferma solo se il dato è corretto
+   per il pieno di questa auto. Per una mod usa come prefisso l’ID di sei
+   caratteri, ad esempio `012abc_CAR_info.bin`. La casella si trova sotto
+   **Permessi locali** in Studio e riporta «Serbatoio pieno per», l’auto e i
+   litri.
 6. Scegli se riparare i danni. In **Cambio gomme** seleziona **Sempre**, **Mai**
    o **In base all’usura** con una soglia percentuale. **Mescola anteriore** e
    **Mescola posteriore** definiscono il tipo di gomma per ogni asse. Pressione
@@ -1803,8 +1820,10 @@ facoltativa vale solo per l’invito **Spettatore** attuale.
    perdendo l’autorizzazione di InSim, i comandi spariscono subito. Entrambi i
    browser possono continuare a vedere la pagina e l’eventuale video collegato.
 
-Un ospite via Internet non può usare **Auto**, mettere in pausa, riavvolgere o
-far avanzare un replay di LFS né richiedere il download delle livree.
+Un ospite via Internet non può usare **Auto**, mettere in pausa, riavvolgere
+o far avanzare un replay di LFS né richiedere il download delle livree.
+Questo ospite ha le viste e le quattro **Riprese**, ma non **Pannello LFS**,
+**Escludi questa telecamera** né **Ripristina tutte**.
 
 *Lasciare che un ingegnere veda i tuoi giri.* In **Ingegnere di pista**,
 spunta **Consenti a questo ingegnere di vedere i miei giri** nella riga del
@@ -1946,10 +1965,11 @@ Se il cronometraggio si interrompe ma il video continua ad arrivare, la
 riproduzione prosegue. Se il browser perde brevemente il contatto con Studio,
 lascia aperta la scheda mentre tenta di riconnettersi.
 
-Il cronometraggio funziona senza codice. Serve un nuovo codice per guardare in
-un’altra scheda o su un altro dispositivo, se il codice scade o se la
+Il cronometraggio funziona senza codice. Serve un nuovo codice per guardare
+in un’altra scheda o su un altro dispositivo, se il codice scade o se la
 riconnessione non riesce. In Studio fai clic su **Ferma video** se la
-condivisione è ancora attiva, poi su **Condividi video di LFS**.
+condivisione è ancora attiva, poi su **Condividi video di LFS**. Dopo cinque
+codici sbagliati il lettore chiede di attendere 30 secondi.
 
 Studio avvia Windows Graphics Capture solo quando si collega lo spettatore.
 Acquisisce la finestra di gioco di `LFS.exe`. Desktop, altre finestre, microfono
@@ -2027,12 +2047,13 @@ approssimativa dei fotogrammi. La finestra di origine, il computer, il browser,
 il codificatore e la rete possono limitare il flusso. Risoluzione o frequenza
 possono essere inferiori anche con il gioco in Full HD.
 
-In **Ingegnere di pista** il lettore è disponibile in tutte le viste. Apri
-**Pilota** per vedere un’immagine grande in diretta accanto al
-[pannello del pilota](#123-pannello-del-pilota-osservato). Vedi la finestra di
-LFS del pilota, senza comandi della telecamera. Scegliere un pilota per una
-scheda o la mappa non cambia l’immagine. Puoi attivare **Schermo intero**
-direttamente da ogni vista.
+In **Ingegnere di pista** il lettore è disponibile in **Sessione** e in
+**Pilota**; **Giri** non lo mostra. Apri **Pilota** per vedere un’immagine
+grande in diretta accanto al
+[pannello del pilota](#123-pannello-del-pilota-osservato). Vedi la finestra
+di LFS del pilota, senza comandi della telecamera. Scegliere un pilota per
+una scheda o la mappa non cambia l’immagine. Puoi attivare
+**Schermo intero** direttamente da entrambe.
 
 In **Spettatore** avvia e guarda il video in **Sessione**. Fai clic su
 **Ingrandisci** nel lettore compatto per aprire **Monitor** con i comandi di
@@ -2826,9 +2847,12 @@ zero.
 
 ### 14.2. Visualizza
 
-Usa le voci dei pannelli per mostrarli o nasconderli singolarmente.
-**Ripristina disposizione** ripristina la disposizione originale. **Lingua**
-cambia la lingua al riavvio.
+**Schermo intero** (<kbd>F11</kbd>) fa occupare a Studio tutto lo schermo, e
+lo stesso tasto ripristina la finestra. **Scegli giri** apre l’elenco dei
+giri, come il pulsante della barra superiore. Usa le voci dei pannelli per
+mostrarli o nasconderli singolarmente. **Ripristina disposizione**
+ripristina la disposizione originale. **Lingua** cambia la lingua al
+riavvio.
 
 ### 14.3. Personalizzazione
 
@@ -2910,9 +2934,11 @@ campi che fornisce. Gli altri mantengono i valori precedenti.
    di destinazione e mantieni il nome originale del file.
 3. Il tuo file `cars.json` nella cartella dati (sezione 16), dove specifichi i
    valori da usare per una determinata auto.
-4. Una calibrazione che misura massa e distribuzione dei pesi con l’auto ferma
-   in pista. Si avvia dalla riga di comando (`lfs-telemetry calibrate`) ed è
-   descritta nel README del progetto.
+4. Una calibrazione che misura massa e distribuzione dei pesi con l’auto
+   ferma in pista. Si avvia dalla riga di comando
+   (`lfs-telemetry calibrate`) ed è descritta nel README del progetto.
+   Questo comando arriva con l’installazione dai sorgenti, non con
+   l’installer di Windows.
 
 Per un’auto sconosciuta a tutte le fonti, ad esempio una mod, si usano i valori
 di una monoposto generica finché non aggiungi l’auto a `cars.json`, copi
@@ -3031,7 +3057,7 @@ personali o indirizzi di rete.
 | Sulla mappa di analisi manca l’immagine o la traiettoria teorica | Potrebbero mancare i dati integrati per il circuito | I giri restano visibili. Puoi aggiungere un’immagine personale (sezione 16). |
 | L’altimetria indica che il terreno è disattivato | Il modello manca o è illeggibile | Controlla il file `.smx` nella cartella dati (sezione 13.2). Il profilo altimetrico funziona comunque. |
 | Il trasferimento di carico o l’uso dell’attrito sembrano errati per una mod | L’applicazione non conosce l’auto | Vedi la sezione 15. |
-| Studio si chiude all’avvio dopo un aggiornamento | La disposizione dei pannelli salvata potrebbe essere incompatibile | Verifica la versione e i [registri](#16-file-e-backup). Se l’errore avviene in `_restore_state` mentre raggruppi i pannelli, usa una build con la correzione della migrazione del layout. Conserva `settings.ini` e le registrazioni. |
+| Studio si chiude all’avvio dopo un aggiornamento | La disposizione dei pannelli salvata potrebbe essere incompatibile | Verifica la versione e i [registri](#16-file-e-backup). Conserva `settings.ini` e le registrazioni. |
 | Windows chiede l’accesso alla rete all’avvio | L’Osservatore potrebbe riaprire una pagina che avevi lasciato condivisa | Verifica la modalità dell’[Osservatore](#12-scheda-osservatore). Puoi disattivare la condivisione quando analizzi giri salvati. |
 | La cartella sembra vuota | Un filtro nasconde i file, la ricerca è in corso o è aperta la cartella sbagliata | Cancella il filtro, controlla il percorso in **Registrazioni** e premi <kbd>F5</kbd>. Scegli una cartella con file di registrazione, non un grafico esportato. |
 | Il confronto usa un altro giro | C’è un riferimento fisso per questa auto e questo circuito | Cerca la stella nell’elenco e verifica il [riferimento](#4-scegliere-i-giri-e-fissare-un-riferimento). |
@@ -3045,6 +3071,9 @@ personali o indirizzi di rete.
 | Il codice viene rifiutato | Il codice è scaduto o appartiene all’altro metodo di connessione | Il codice video locale va nel lettore. Per l’accesso via Internet chi ospita la sessione inserisce in Studio il codice dell’ospite. Richiedi un altro codice se il conto alla rovescia è terminato. |
 | La mappa segue un’auto diversa da quella del video | La mappa e la telecamera di LFS sono indipendenti | Usa **Segui sulla mappa** per la tua mappa. Scegliere un altro pilota in **Regia** influisce su tutti gli spettatori della trasmissione. |
 | Manca **Prossima sosta** | Il controllo dei box non è disponibile o non è stato autorizzato | Verifica [pilota e autorizzazioni per i box](#prossima-sosta-f12) in Studio. Durante un cambio pilota attendi che il pilota locale torni in pista con la stessa auto. |
+| **Bordo pista** mostra un muro, una rete o un albero | Studio colloca queste telecamere in base al tracciato e non può sapere che cosa c’è accanto alla pista | Mentre quella telecamera è in onda, premi **Escludi questa telecamera**. Le vicine coprono il suo tratto, e **Ripristina tutte** la riporta. |
+| **Bordo pista** è disattivato | Il circuito non ha la tabella del tracciato: configurazione aperta o giro molto corto | Usa **Frontale**, **Laterale** o **Radente**, che non richiedono il tracciato. |
+| In **Monitor** manca il pulsante **Grafiche** | Le grafiche stanno sopra il video, e la pagina dell’ingegnere non le ha | Avvia il video in modalità spettatore; il pulsante compare con l’immagine. |
 
 [Torna all’indice](#indice)
 

@@ -44,10 +44,12 @@ edebilirsiniz. Canlı telemetri için LFS 0.8B veya sonraki bir sürümü kullan
    devam etmeyin ve yeni bir kopya edinin.
 3. Kurulum programını kendi hesabınız için veya tüm kullanıcılar için
    çalıştırın. İkinci seçenek yönetici hakları gerektirir. Yalnızca kendi
-   hesabınıza kuruyorsanız turlarınızın klasörünü de seçin. Kurulum programı,
-   turların bu klasörde nasıl düzenlendiğini gösterir. Masaüstü kısayolu
-   ekleyebilir ve Studio’yu CSV dosyalarını açabilecek uygulamalardan biri
-   olarak sunabilirsiniz.
+   hesabınıza kuruyorsanız turlarınızın klasörünü de seçin. Kurulum
+   programı, turların bu klasörde nasıl düzenlendiğini gösterir. Masaüstü
+   kısayolu ekleyebilir ve Studio’yu CSV dosyalarını açabilecek
+   uygulamalardan biri olarak sunabilirsiniz. Bundan sonra Gezgin’den bir
+   tur dosyası açmak Studio’yu o tur seçili olarak başlatır; çalışma alanı
+   yalnızca dosya kullanılanın dışındaysa değişir.
 4. *LFS Race Engineer* uygulamasını Başlat menüsünden veya masaüstü
    kısayolundan açın. Mevcut turlara bakmak için doğrudan
    [Tur seçme](#4-tur-seçme-ve-referans-belirleme) bölümüne gidin. Kayıt
@@ -256,10 +258,10 @@ uzaklaştırdığınızda da kapanır.
 | Sütun | Ne gösterir |
 | --- | --- |
 | **Dosya** | Dosya adı |
+| **Tur (s)** | LFS’nin bildirdiği tur zamanı veya bu yoksa dosyada ölçülen zaman. Seans için boştur |
 | **Tip** | Bir sürüşün tamamını içeren dosya için **Seans**. Tek bir tur için **Tur** ve numarası. LFS’den içe aktarılan bir tur için **İçe aktarılan**. **(kısmi)** tamamlanmamış bir turu, **(kalkış)** ise gridden başlayan bir turu belirtir |
 | **Araç**, **Pist** | LFS’nin kullandığı kodlar; örneğin `XFG` ve `BL1` |
 | **Örnek sayısı** | Dosyadaki örnek sayısı |
-| **Tur (s)** | LFS’nin bildirdiği tur zamanı veya bu yoksa dosyada ölçülen zaman. Seans için boştur |
 | **Mesafe (m)** | Katedilen mesafe |
 | **Boyut (KB)** | Dosyanın boyutu |
 | **Klasör** | Çalışma alanı içindeki klasör. Dosya doğrudan çalışma alanındaysa boştur |
@@ -324,7 +326,8 @@ düğmeleri kullanın.
   ekleyebilirsiniz; örneğin bir lig için.
 - **Seçili turları buraya taşı**, listede işaretlediğiniz turları o klasöre
   taşır. **Geri al** onları yerlerine döndürür. Bir tura sağ tıklayıp
-  **Klasöre taşı…** seçeneğini de kullanabilirsiniz.
+  **Klasöre taşı…** seçeneğini de kullanabilirsiniz. Aynı menüde
+  **Yalnızca klasörünü göster** ve **Klasörünü aç** da vardır.
 - **Turlarını göster**, listede yalnızca o klasörün turlarını bırakır. Tümünü
   yeniden görmek için filtreyi temizleyin.
 - **Dosya Gezgini’nde aç**, dosya kopyalamak veya silmek için klasörü
@@ -463,21 +466,23 @@ hesaplanan tahminle karşılaştırın. İkisinin işareti aynıysa sıfırdan d
 olan çizgi daha hızlı dönüşü gösterir. Benzer bir hızda direksiyonu daha fazla
 çevirmenin daha fazla dönüş sağlayıp sağlamadığını kontrol edin.
 
-**Virajlarda denge**, hangi aksın daha fazla kaydığını tahmin eder. Studio her
-örnekte, her aksın iki tekerleğindeki kayma açısı tanjantının mutlak değerinin
-ortalamasını alır, ardından ön ortalamadan arka ortalamayı çıkarır. Bu, küçük
-kayma açılarında açı farkına yaklaşık olarak eşittir. Tur değeri, yanal ivmenin
-herhangi bir yönde en az 0,5 g olduğu örneklerin medyanıdır. Studio +0,5° ve
-üzerini önden kayma, −0,5° ve altını arkadan kayma, ikisinin arasını ise nötr
-olarak etiketler. Bir viraj seçtiğinizde **Kayma dengesi**, bant içindeki
-örnekleri kullanır. Bu değeri her aksın kayarak geçirdiği süreyle
-karşılaştırın. Sıfıra yakın bir medyan, giriş ile çıkış arasındaki denge
-değişimini gizleyebilir.
+**Virajlarda denge**, hangi aksın daha fazla kaydığını tahmin eder. Studio
+her örnekte, her aksın iki tekerleğindeki kayma açısı tanjantının mutlak
+değerinin ortalamasını alır, ardından ön ortalamadan arka ortalamayı
+çıkarır. Bu, küçük kayma açılarında açı farkına yaklaşık olarak eşittir. Tur
+değeri, yanal ivmenin herhangi bir yönde en az 0,5 g olduğu örneklerin
+medyanıdır. Studio +0,5° ve üzerini önden kayma, −0,5° ve altını arkadan
+kayma, ikisinin arasını ise nötr olarak etiketler. Bir viraj seçtiğinizde
+**Kayma dengesi**, bant içindeki örnekleri kullanır. Bu değeri her aksın
+kayarak geçirdiği süreyle karşılaştırın. Sıfıra yakın bir medyan, giriş ile
+çıkış arasındaki denge değişimini gizleyebilir. **Kayma açıları**,
+**Kayma açısı dengesi** ile **Aracın yan kayması** grafiklerini yan yana
+gösterir.
 
 **G-G · tüm tur** grafiğinde her nokta, yatay eksendeki yanal ivme ile dikey
-eksendeki boyuna ivmeyi birleştirir. Çemberler 0,5 g, 1 g ve 1,5 g değerlerini
-işaretler. Diyagram, bir viraj seçili olsa bile tüm tur boyunca ulaşılan
-kombinasyonları gösterir.
+eksendeki boyuna ivmeyi birleştirir. Çizilen en büyük değere kadar her 0,5 g
+için bir çember vardır. Diyagram, bir viraj seçili olsa bile tüm tur boyunca
+ulaşılan kombinasyonları gösterir.
 
 **Lastikler** sekmesinde iki değer, tutuşun farklı yönlerini açıklar.
 
@@ -595,16 +600,16 @@ sekmesindeyken **Görünüm → Kanallar** komutuyla yeniden açın.
 | Grup | Neler içerir |
 | --- | --- |
 | **Pilot** | gaz, fren, debriyaj, el freni, direksiyon, direksiyon torku |
-| **Araç** | hız göstergesindeki hız ve yere göre gerçek hız |
 | **Motor** | devir, vites, yakıt, turbo |
+| **Araç** | hız göstergesindeki hız ve yere göre gerçek hız |
 | **Şasi** | aracın ivmesi, hızı, dönüşü ve gövde açıları |
 | **Süspansiyon** | süspansiyon hareketi, yük, amortisör hızı, direksiyon açısı |
 | **Lastikler** | kayma, kuvvetler, sıcaklık, yerle temas |
 | **Türetilmiş** | önden kayma, yük transferi, sürtünme kullanımı ve daha fazlası |
-| **Pist** | eğrilik, eğim, genişlik, referans çizgisine uzaklık |
 | **Sürüş yardımcıları** | çekiş kontrolü, ABS, pit hız sınırlayıcı ve sinyaller için gösterge ışıkları |
-| **Tur** | turdaki zaman ve konum |
 | **Bağlam** | araç, pist, hava durumu, tur zamanları ve ara zamanlar |
+| **Tur** | turdaki zaman ve konum |
+| **Pist** | eğrilik, eğim, genişlik, referans çizgisine uzaklık |
 
 Ada, gruba, CSV tanımlayıcısına veya birime göre arama yapın. Arama birden çok
 sözcüğü kabul eder ve aksan işaretlerini yok sayar. İngilizce adlar dokuz dilin
@@ -727,9 +732,9 @@ Her histogram, o tekerlekteki amortisör milinin farklı hızlarda ne sıklıkta
 hareket ettiğini gösterir. Geri dönüş solda, sıkışma sağdadır. Her çubuk,
 hareketli örneklerin yüzde kaçının o hız aralığına düştüğünü gösterir. Milin
 hareket etmediği örnekler (0 mm/s), araç hareket halindeyken bile hariç
-tutulur. Bu örnekler iki turdan herhangi birinin en az %0,05’ini oluşturuyorsa
-payları o tekerlek için ayrıca gösterilir. Dört tekerleğin tümü ve her iki tur
-aynı ölçeği kullanır.
+tutulur. Bu örnekler iki turdan herhangi birinin en az %0,05’ini
+oluşturuyorsa payları o tekerlek için ayrıca gösterilir. Dört tekerleğin
+tümü ve her iki tur aynı ölçeği kullanır.
 
 **Düşük hız eşiği**, iki kesikli çizginin yerini belirler.
 Başlangıç değeri 25 mm/s’dir; 5 ile 100 mm/s arasındaki değerler kabul edilir.
@@ -864,10 +869,12 @@ bildirir.
 2. **● KAYIT** düğmesine basın. Kaydı bir menüde, garajda veya pistte
    başlatabilirsiniz. Kaydedici başlatılırken düğme kısa bir süre devre dışı
    kalır. Işığın altındaki metin neyin beklendiğini gösterir.
-3. Kokpit görünümünde veya özel görünümde sürün. Gerekirse kamerayı değiştirmek
-   için LFS’de V tuşunu kullanın. Örnek sayısının arttığını kontrol edin.
-   **Kaydedilen turlar** sayacı, siz bitiş çizgisini geçtikçe yazılan dosyaları
-   sayar.
+3. Kokpit görünümünde veya özel görünümde sürün. Gerekirse kamerayı
+   değiştirmek için LFS’de V tuşunu kullanın. Örnek sayısının arttığını
+   kontrol edin. **Kaydedilen turlar** sayacı, siz bitiş çizgisini geçtikçe
+   yazılan tam turları sayar. İlk geçişe kadarki bölüm ve **■ DURDUR** ile
+   yarıda kesilen tur, tur sayılmaz: sayaç bunlar için “(+ çıkış turu)”
+   ekler.
 4. **■ DURDUR** düğmesine basın ve Studio’nun yazmayı bitirmesini bekleyin. Yeni
    dosyaları **Kayıtlar** panelinde kontrol edin. Bir hata görünürse yeniden
    başlamadan önce okuyun.
@@ -974,11 +981,13 @@ sürmekte olan tur kısmi tur olarak saklanır. Studio da kapandıysa bu tur bir
 sonraki kayıtta görünür. Önceki sürümlerle yapılan kayıtlarda ayrıca tüm
 sürüşü içeren bir seans dosyası bulunur.
 
-- Her tur dosyasının adında araç, pist ve tur numarası bulunur. Tur 00, kaydın
-  başlangıcından bitiş çizgisinin ilk geçilişine kadar sürer. Bu bir çıkış turu
-  veya duran start olabilir. **■ DURDUR** düğmesine bastığınızda sürmekte olan
-  tur da saklanır. **Kayıtlar** paneli bu durumları, hangisi uygunsa
-  **(kısmi)** veya **(kalkış)** olarak işaretler.
+- Her tur dosyasının adında araç, pist ve tur numarası bulunur. Tur 00,
+  kaydın başlangıcından bitiş çizgisinin ilk geçilişine kadar sürer. Bu bir
+  çıkış turu veya duran start olabilir. **■ DURDUR** düğmesine bastığınızda
+  sürmekte olan tur da saklanır. **Kayıtlar** paneli bu durumları, hangisi
+  uygunsa **(kısmi)** veya **(kalkış)** olarak işaretler. Bir ad şöyle
+  görünür: `stint_20260705-105953_XFG_BL1_lap01.csv`; sırasıyla stintin
+  başladığı an, araç, pist ve tur.
 
 Studio siz sürerken yazar ve mümkün olduğunda LFS’nin bildirdiği tur zamanını
 kullanır. Kayıt çubuğu bir yazma hatası bildirirse kaydı durdurun, boş alanı ve
@@ -1003,10 +1012,11 @@ Aşağıdaki adımlar 26 sürüş katmanını kapsar.
 1. **Katmanlar** altında bir ad seçerek açıklamasını okuyun ve ayarları
    **Örnek verilerle önizleme** alanında deneyin. Bir ad seçmek canlı
    pencereyi değiştirmez.
-2. Bir katmanı göstermek için kutusunu işaretleyin. **Tümünü seç** düğmesi 26
-   sürüş katmanını etkinleştirir. **Tümünün seçimini kaldır** düğmesi
-   pencereleri gizler. Önceki seçiminizi, Studio’yu yeniden başlattıktan sonra
-   bile, **Seçimi geri yükle** düğmesiyle geri getirebilirsiniz.
+2. Bir katmanı göstermek için kutusunu işaretleyin. **Tümünü seç** düğmesi
+   26 sürüş katmanını etkinleştirir. **Tümünün seçimini kaldır** düğmesi
+   pencereleri gizler ve **Reji** kutusunun işaretini kaldırır. Önceki
+   seçiminizi, Studio’yu yeniden başlattıktan sonra bile,
+   **Seçimi geri yükle** düğmesiyle geri getirebilirsiniz.
 3. Canlı veri almak için üst çubuktaki **● KAYIT** düğmesine basın. Turları
    kaydetmeden sürmek için önce **Kayıt ayarları…** penceresinde
    **Yalnızca overlay (CSV kaydı yok)** kutusunu işaretleyin.
@@ -1142,6 +1152,7 @@ katman gizliyken bile başlangıçtaki boyutu geri yükler.
 | **Radar** | **Ölçek** | 30 m. 5 ile 200 m arasında ayarlanabilir. |
 | **Radar** | **Kırmızı**, **Sarı**, **Beyaz** | 2, 5 ve 12 m mesafedeki halkalar. Ayar aralıkları sırasıyla 0,5 ile 50 m, 1 ile 80 m ve 2 ile 200 m arasındadır. Mesafeleri artan sırada tutun. |
 | **Seans bilgisi** | **Kompakt düzen** | Sıralamayı gizler; pilotun verilerini ve liderin adını bırakır. Düzenler arasında geçiş yapmak için kilidi açık pencereye çift tıklamanız da yeterlidir. |
+| **Pist haritası** | **Teorik çizgi** | Kapalı. Haritaya pistin teorik çizgisini çizmek için işaretleyin. |
 
 Gözlemci’nin **Pilot** görünümündeki kadranlar, radar ve sınırlayıcı lambası
 da aynı ayarları kullanır.
@@ -1155,7 +1166,8 @@ overlay’i diğer pencerelerin üstünde tutar. Varsayılan olarak etkindir.
 Özel tam ekranda Windows, bu pencerelerin oyunun üzerinde görünmesini
 engeller. LFS’yi pencerede çalıştırın veya LFS kapalıyken `cfg.txt`
 dosyasında `Full screen window 1` ayarını yapın. Bu masaüstü kısıtlaması VR
-başlığını etkilemez.
+başlığını etkilemez. **LFS’yi yapılandır…**, **Ekran modu** **Pencereli**
+olarak ayarlandığında bunu sizin yerinize yapar.
 
 ### 10.5. Her tekerlekteki tutuşu okuma
 
@@ -1287,6 +1299,11 @@ içi renklerinizi değiştirmek bu paleti değiştirmez.
 | Aradaki fark bir turdan az | Koyu yeşil | Kırmızı |
 | Aradaki fark bir tam tur veya daha fazla | Soluk sarı | Pembe |
 
+Tur farkı, tur sayaçlarından okunmaz; pist boyunca ölçülür. Aynı turda
+çizgiyi bir saniye arayla geçen iki aracın tur sayaçları farklı olsa bile
+aralarındaki fark bir turdan az kalır. Antrenmanda ve sıralama turlarında
+veya yarıştaki sıralama bilinmiyorsa diğer araçlar nötr bir renk kullanır.
+
 Doygun renkler doğrudan rakipleri, soluk renkler ise bir tam tur uzaktaki
 araçları belirtir. Renkler açıklık bakımından da birbirinden ayrılır; bu
 sayede kırmızı ile yeşili karıştıran pilotlar da onları ayırt edebilir.
@@ -1294,11 +1311,6 @@ sayede kırmızı ile yeşili karıştıran pilotlar da onları ayırt edebilir.
 Yarışta ilk üç sıra, tur farkı ne olursa olsun, bunların yerine altın, gümüş
 ve bronz renktedir. Kendi aracınız ise istisnadır: podyumda da yeşil
 kalır.
-
-Tablodaki son satır önceliklidir. Aynı turda çizgiyi bir saniye arayla geçen
-iki aracın tur sayaçları farklı olsa bile aralarındaki fark bir turdan az
-kalır. Antrenmanda ve sıralama turlarında veya yarıştaki sıralama
-bilinmiyorsa diğer araçlar nötr bir renk kullanır.
 
 Analiz sekmesinde veya Gözlemci’de havadan görüntüyü etkinleştirseniz bile
 overlay düz bir arka planı korur. Katman, tanınan bir pist ve InSim konumları
@@ -1640,11 +1652,13 @@ bilgisayarda InSim bağlantılı canlı bir kayıt kullanın. Video isteğe bağ
    yetmeyeceğini, sarı yarım turdan az yedek kaldığını, yeşil ise en az yarım
    turluk yedek kaldığını gösterir. Geçerli bir referans yoksa veya araca tur
    bindirilmişse pay gizli kalır.
-5. Eklenecek yakıtı tur tahmininin yanında litre olarak da görmek için pilot,
-   Studio profilindeki eşleşen bir `CAR_info.bin` dosyasından depo kapasitesini
-   onaylayabilir. Yalnızca değer bu aracın dolu deposu için doğruysa onaylayın.
-   Bir mod için dışa aktarılan dosyayı modun altı haneli kimliğiyle adlandırın;
-   örneğin `012abc_CAR_info.bin`.
+5. Eklenecek yakıtı tur tahmininin yanında litre olarak da görmek için
+   pilot, Studio profilindeki eşleşen bir `CAR_info.bin` dosyasından depo
+   kapasitesini onaylayabilir. Yalnızca değer bu aracın dolu deposu için
+   doğruysa onaylayın. Bir mod için dışa aktarılan dosyayı modun altı haneli
+   kimliğiyle adlandırın; örneğin `012abc_CAR_info.bin`. Kutu Studio’da
+   **Yerel izinler** altındadır; aracı ve litreyi “için dolu depo”
+   ifadesiyle gösterir.
 6. Hasarın onarılıp onarılmayacağını seçin. **Lastik değişimi** altında
    **Her zaman**, **Asla** veya bir yüzde eşiğiyle birlikte **Aşınmaya göre**
    seçeneğini belirleyin. **Ön lastik hamuru** ve **Arka lastik hamuru** alanları
@@ -1810,9 +1824,11 @@ mevcut **Seyirci** daveti için geçerlidir.
    veya InSim iznini kaybetmek kontrolleri hemen kaldırır. Her iki tarayıcı da
    sayfayı ve varsa bağlı videoyu izlemeye devam edebilir.
 
-İnternet üzerinden bağlanan bir konuk **Otomatik** modunu kullanamaz, bir LFS
-tekrarını duraklatamaz, geri veya ileri saramaz ve kaplama indirme isteğinde
-bulunamaz.
+İnternet üzerinden bağlanan bir konuk **Otomatik** modunu kullanamaz, bir
+LFS tekrarını duraklatamaz, geri veya ileri saramaz ve kaplama indirme
+isteğinde bulunamaz. Bu konuk görünümleri ve dört **Çekimler** seçeneğini
+kullanabilir; **LFS paneli**, **Bu kamerayı atla** ve **Tümünü geri al** ise
+onda yoktur.
 
 *Bir mühendisin turlarınızı görmesine izin verme.* **Yarış mühendisi**
 modunda, Studio’da yetkili cihazın satırındaki
@@ -1964,7 +1980,7 @@ Zamanlama için kod gerekmez. Başka bir sekmede veya başka bir cihazda
 izlemek için ya da kodun süresi dolarsa veya yeniden bağlanma başarısız
 olursa yeni bir kod gerekir. Studio’da, paylaşım hâlâ etkinse
 **Videoyu durdur** düğmesine, ardından **LFS videosunu paylaş** düğmesine
-tıklayın.
+tıklayın. Beş yanlış koddan sonra oynatıcı 30 saniye beklemenizi ister.
 
 Studio, Windows Graphics Capture özelliğini yalnızca izleyici bağlandığında
 başlatır. `LFS.exe` uygulamasına ait oyun penceresini yakalar. Masaüstü,
@@ -2046,11 +2062,12 @@ saniye sonra görünür. Kaynak pencere, bilgisayar, tarayıcı, kodlayıcı ve 
 yayını sınırlayabilir. Oyun penceresi Full HD olsa bile daha düşük bir
 çözünürlük veya kare hızı mümkündür.
 
-**Yarış mühendisi** modunda oynatıcı her görünümde kullanılabilir.
+**Yarış mühendisi** modunda oynatıcı **Seans** ve **Pilot** görünümlerinde
+kullanılabilir; **Turlar** görünümünde yoktur.
 [Pilot panelinin](#123-gözlemlenen-pilot-paneli) yanında büyük bir canlı
 görüntü için **Pilot** görünümünü açın. Pilotun LFS penceresini kamera
 kontrolleri olmadan görürsünüz. Bir kart veya harita için pilot seçmek
-görüntüyü değiştirmez. Her görünümden doğrudan **Tam ekran** moduna
+görüntüyü değiştirmez. Bu iki görünümden doğrudan **Tam ekran** moduna
 geçebilirsiniz.
 
 **Seyirci** modunda videoyu **Seans** görünümünde başlatıp izleyin.
@@ -2854,9 +2871,12 @@ anlamına gelmez.
 
 ### 14.2. Görünüm
 
-Panelleri tek tek göstermek veya gizlemek için menüdeki panel girişlerini
-kullanın. **Düzeni sıfırla** komutu orijinal yerleşimi geri yükler.
-**Dil** menüsü dili değiştirir; değişiklik yeniden başlatmada geçerli olur.
+**Tam ekran** (<kbd>F11</kbd>) Studio’nun tüm ekranı kaplamasını sağlar;
+aynı tuş pencereyi geri getirir. **Tur seç**, üst çubuktaki düğme gibi tur
+listesini açar. Panelleri tek tek göstermek veya gizlemek için menüdeki
+panel girişlerini kullanın. **Düzeni sıfırla** komutu orijinal yerleşimi
+geri yükler. **Dil** menüsü dili değiştirir; değişiklik yeniden başlatmada
+geçerli olur.
 
 ### 14.3. Kişiselleştirme
 
@@ -2943,7 +2963,8 @@ alanları değiştirir. Diğer tüm alanlar önceki değerlerini korur.
    geçerli olmasını istediğiniz değerleri buraya yazarsınız.
 4. Araç pistte hareketsiz dururken kütleyi ve ağırlık dağılımını ölçen bir
    kalibrasyon. Komut satırından çalıştırılır (`lfs-telemetry calibrate`) ve
-   projenin README dosyasında açıklanır.
+   projenin README dosyasında açıklanır. Bu komut kaynaktan kurulumla gelir,
+   Windows yükleyicisiyle gelmez.
 
 Bunların hiçbirinin tanımadığı bir araç, örneğin bir mod, siz onu `cars.json`
 dosyasına ekleyene, dışa aktarılan verisini `car_info` klasörüne kopyalayana
@@ -3066,7 +3087,7 @@ olmadığını kontrol edin.
 | Analiz haritasında görüntü veya teorik çizgi yok | Pist için uygulamayla birlikte gelen veri olmayabilir | Turlar yine de çizilir. Kendi görüntünüzü ekleyebilirsiniz (bölüm 16). |
 | Yükselti paneli arazinin kapalı olduğunu bildiriyor | Model eksik veya okunamıyor | Veri klasörünüzdeki `.smx` dosyasını kontrol edin (bölüm 13.2). Yükseklik profili yine de çalışır. |
 | Bir modda yük transferi veya sürtünme kullanımı yanlış görünüyor | Uygulama aracı tanımıyor | Bölüm 15’e bakın. |
-| Studio bir güncellemeden sonra açılışta kapanıyor | Kaydedilmiş panel düzeni uyumsuz olabilir | Sürümü ve [günlükleri](#16-dosyalar-ve-yedekler) kontrol edin. Paneller gruplanırken `_restore_state` içinde oluşan bir çökme için, düzen geçişi düzeltmesini içeren bir derleme kullanın. `settings.ini` dosyasını ve kayıtlarınızı saklayın. |
+| Studio bir güncellemeden sonra açılışta kapanıyor | Kaydedilmiş panel düzeni uyumsuz olabilir | Sürümü ve [günlükleri](#16-dosyalar-ve-yedekler) kontrol edin. `settings.ini` dosyasını ve kayıtlarınızı saklayın. |
 | Windows açılışta ağ erişimi için izin istiyor | Gözlemci, paylaşımda bıraktığınız bir sayfayı sürdürüyor olabilir | [Gözlemci](#12-gözlemci-sekmesi) modunu kontrol edin. Kayıtlı turları incelerken paylaşımı kapatabilirsiniz. |
 | Klasör boş görünüyor | Bir filtre dosyaları gizliyor, tarama hâlâ sürüyor veya yanlış klasör açık | Filtreyi temizleyin, **Kayıtlar** panelindeki yolu kontrol edin ve <kbd>F5</kbd> tuşuna basın. Grafik dışa aktarımlarının değil, kayıt dosyalarının bulunduğu bir klasör seçin. |
 | Karşılaştırma farklı bir tur kullanıyor | Bu araç ve pist için bir referans sabitlenmiş | Listede yıldızı arayın ve [referansı](#4-tur-seçme-ve-referans-belirleme) kontrol edin. |
@@ -3080,6 +3101,9 @@ olmadığını kontrol edin.
 | Kod reddediliyor | Kodun süresi doldu veya kod diğer bağlantı yöntemine ait | Yerel video kodu oynatıcıya girilir. İnternet erişimi için ev sahibi, konuğun kodunu Studio’ya girer. Geri sayım bittiyse yeni bir kod isteyin. |
 | Harita, videodakinden farklı bir aracı takip ediyor | Haritanın hedefi ve LFS kamerası birbirinden bağımsızdır | Kendi haritanız için **Haritada takip et** seçeneğini kullanın. **Reji** panelinde başka bir pilot seçmek, yayını izleyen herkesi etkiler. |
 | **Sonraki pit stop** bölümü görünmüyor | Pit kontrolü kullanılamıyor veya izin verilmemiş | Studio’da [pilot ve pit izinlerini](#sonraki-pit-stop-f12) kontrol edin. Pilot değişimi sırasında, yerel pilotun pistte aynı araca dönmesini bekleyin. |
+| **Pist kenarı** bir duvar, tel örgü veya ağaç gösteriyor | Studio bu kameraları pistin çizgisine göre yerleştirir ve pistin kenarında ne olduğunu bilemez | O kamera yayındayken **Bu kamerayı atla** düğmesine basın. Bölümünü komşuları kapatır; **Tümünü geri al** onu geri getirir. |
+| **Pist kenarı** soluk görünüyor | Pistin çizgi tablosu yok: açık konfigürasyon veya çok kısa tur | Pist çizgisine ihtiyaç duymayan **Önden**, **Yandan** veya **Alçak** çekimlerini kullanın. |
+| **Monitör** içinde **Grafikler** düğmesi yok | Grafikler videonun üzerine çizilir ve mühendis sayfasında bulunmaz | Videoyu izleyici modunda başlatın; düğme görüntüyle birlikte görünür. |
 
 [Bölümlere dön](#bölümler)
 

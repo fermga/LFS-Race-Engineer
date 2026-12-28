@@ -42,7 +42,9 @@ LFS cerrado. Para recibir telemetría en directo, usa LFS 0.8B o posterior.
    instalas solo para tu usuario, elige también la carpeta de tus vueltas.
    El instalador explica cómo se ordenan en ella. Puedes crear un acceso
    directo en el Escritorio y añadir Studio a las aplicaciones disponibles
-   para abrir archivos CSV.
+   para abrir archivos CSV. Abrir un archivo de vuelta desde el Explorador
+   arranca entonces Studio con esa vuelta seleccionada; el espacio de
+   trabajo solo cambia si el archivo está fuera del que se usa.
 4. Abre *LFS Race Engineer* desde Inicio o el acceso directo. Si ya
    tienes vueltas, ve a [Seleccionar vueltas](#4-seleccionar-vueltas-y-fijar-una-referencia). Para grabar o ver
    datos en directo, sigue los pasos de [Conexión con LFS](#2-conexión-con-lfs).
@@ -250,10 +252,10 @@ usando el buscador.
 | Columna | Qué indica |
 | --- | --- |
 | **Archivo** | Nombre del archivo |
+| **Vuelta (s)** | Tiempo que dio LFS o, si no lo hay, el medido en el archivo. Vacío en una sesión |
 | **Tipo** | **Sesión** para el archivo de una tanda entera. **Vuelta** y su número para una vuelta suelta. **Importada** para una vuelta importada de LFS. **(parcial)** señala una vuelta incompleta y **(salida)**, una que empezó en la parrilla |
 | **Coche**, **Circuito** | los códigos que usa LFS, como `XFG` y `BL1` |
 | **Muestras** | cuántas muestras tiene el archivo |
-| **Vuelta (s)** | Tiempo que dio LFS o, si no lo hay, el medido en el archivo. Vacío en una sesión |
 | **Dist. (m)** | la longitud recorrida |
 | **Tamaño (KB)** | el tamaño del archivo |
 | **Carpeta** | Carpeta dentro del espacio de trabajo. Vacía si el archivo está directamente en él |
@@ -324,7 +326,8 @@ hay en cada una. Elige una y usa los botones de la derecha.
   por ejemplo una para una liga.
 - **Mover aquí las vueltas seleccionadas** lleva a esa carpeta las vueltas
   marcadas en la lista. **Deshacer** las devuelve a su sitio. También puedes
-  hacer clic derecho en una vuelta y elegir **Mover a una carpeta…**.
+  hacer clic derecho en una vuelta y elegir **Mover a una carpeta…**. El
+  mismo menú tiene **Mostrar solo su carpeta** y **Abrir su carpeta**.
 - **Ver sus vueltas** deja en la lista solo las vueltas de esa carpeta.
   Borra el filtro para volver a verlas todas.
 - **Abrir en el Explorador** abre la carpeta en Windows para copiar o borrar
@@ -472,12 +475,13 @@ sobreviraje si el valor es igual o inferior a −0,5° y equilibrio neutro
 entre ambos. Al elegir una curva, **Balance de deriva** usa las muestras de
 esa franja. Compara sus valores con los segundos de deslizamiento de cada
 eje. Una mediana cercana a cero puede ocultar un cambio de comportamiento
-entre entrada y salida.
+entre entrada y salida. **Ángulos de deriva** pone
+**Deriva delantera − trasera** junto a **Deriva del coche**.
 
-En **G-G · vuelta completa**, cada punto combina aceleración lateral
-en horizontal y longitudinal en vertical. Los círculos marcan 0,5 g,
-1 g y 1,5 g. El diagrama muestra las combinaciones alcanzadas en toda
-la vuelta, incluso si habías elegido una curva.
+En **G-G · vuelta completa**, cada punto combina aceleración lateral en
+horizontal y longitudinal en vertical. Hay un círculo cada 0,5 g, hasta el
+mayor valor dibujado. El diagrama muestra las combinaciones alcanzadas en
+toda la vuelta, incluso si habías elegido una curva.
 
 En **Neumáticos**, distingue dos medidas.
 
@@ -591,16 +595,16 @@ mientras estás en **Canales de telemetría**.
 | Grupo | Qué contiene |
 | --- | --- |
 | **Piloto** | acelerador, freno, embrague, freno de mano, dirección y par en el volante |
-| **Vehículo** | la velocidad que marca el velocímetro y la velocidad real sobre el suelo |
 | **Motor** | revoluciones, marcha, combustible, turbo |
+| **Vehículo** | la velocidad que marca el velocímetro y la velocidad real sobre el suelo |
 | **Chasis** | aceleración, velocidad, giro e inclinación del coche |
 | **Suspensión** | recorrido, carga, velocidad del amortiguador, ángulo de dirección |
 | **Neumáticos** | deslizamiento, fuerzas, temperatura, contacto con el suelo |
 | **Derivados** | subviraje, transferencia de carga, uso de fricción y otros |
-| **Circuito** | curvatura, pendiente, anchura, distancia a la línea de referencia |
 | **Ayudas** | testigos de control de tracción, ABS, limitador de boxes, intermitentes |
-| **Vuelta** | tiempo y posición en la vuelta |
 | **Contexto** | coche, circuito, meteorología, tiempos de vuelta y parciales |
+| **Vuelta** | tiempo y posición en la vuelta |
+| **Circuito** | curvatura, pendiente, anchura, distancia a la línea de referencia |
 
 Busca por nombre, grupo, identificador del CSV o unidad. Puedes combinar
 palabras sin tildes y buscar también el nombre inglés. Por ejemplo,
@@ -721,14 +725,13 @@ con barras rellenas. La segunda es B y se dibuja como un contorno sobre
 las barras de A. Si marcas más vueltas, solo se comparan las dos primeras.
 Comprueba sus nombres en la leyenda.
 
-Cada histograma indica con qué frecuencia se movió el vástago de esa
-rueda a distintas velocidades. A la izquierda está la extensión y a la
-derecha, la compresión. La altura de una barra es el porcentaje de
-muestras en ese intervalo de velocidad, entre las muestras en movimiento.
-Las muestras con el vástago inmóvil (0 mm/s) se excluyen aunque el coche
-circule. Si alcanzan el 0,05 % en alguna de las vueltas, su porcentaje
-se muestra aparte para esa rueda. Las cuatro ruedas y ambas
-vueltas comparten escala.
+Cada histograma indica con qué frecuencia se movió el vástago de esa rueda a
+distintas velocidades. A la izquierda está la extensión y a la derecha, la
+compresión. La altura de una barra es el porcentaje de muestras en ese
+intervalo de velocidad, entre las muestras en movimiento. Las muestras con
+el vástago inmóvil (0 mm/s) se excluyen aunque el coche circule. Si alcanzan
+el 0,05 % en alguna de las vueltas, su porcentaje se muestra aparte para esa
+rueda. Las cuatro ruedas y ambas vueltas comparten escala.
 
 **Umbral de baja velocidad** fija las dos líneas discontinuas. Empieza
 en 25 mm/s y admite de 5 a 100 mm/s. La zona central suele reflejar el
@@ -867,9 +870,11 @@ de muestras.
    pista. El botón queda atenuado mientras arranca la captura. La línea
    bajo la luz indica qué está esperando.
 3. Conduce desde la vista del piloto o una vista personalizada. Si hace
-   falta, pulsa V en LFS para cambiar de cámara. Comprueba que aumenta
-   el contador de muestras. **Vueltas grabadas** cuenta los archivos
-   escritos al pasar por meta.
+   falta, pulsa V en LFS para cambiar de cámara. Comprueba que aumenta el
+   contador de muestras. **Vueltas grabadas** cuenta las vueltas completas
+   escritas al pasar por meta. El tramo hasta el primer paso por meta y la
+   vuelta que corta **■ DETENER** no son vueltas: el contador añade
+   «(+ vuelta de salida)» por ellas.
 4. Pulsa **■ DETENER** y deja que Studio termine de escribir. Comprueba
    los nuevos archivos en **Capturas**. Si aparece un error, léelo
    antes de volver a empezar.
@@ -976,10 +981,11 @@ anteriores incluyen además un archivo de sesión con toda la tanda.
 
 - Los archivos individuales llevan el coche, el circuito y el número de
   vuelta en el nombre. La vuelta 00 cubre desde el inicio de la captura
-  hasta el primer paso por meta. Puede ser una salida de boxes o una
-  salida desde la parrilla. Se conserva también la vuelta en curso al
-  pulsar **■ DETENER**. En **Capturas** verás **(parcial)** o **(salida)**
-  según corresponda.
+  hasta el primer paso por meta. Puede ser una salida de boxes o una salida
+  desde la parrilla. Se conserva también la vuelta en curso al pulsar
+  **■ DETENER**. En **Capturas** verás **(parcial)** o **(salida)** según
+  corresponda. Un nombre es así: `stint_20260705-105953_XFG_BL1_lap01.csv`,
+  con el momento en que empezó la tanda, el coche, el circuito y la vuelta.
 
 Studio escribe mientras conduces y usa el tiempo de LFS cuando está
 disponible. Si la barra de captura indica un error de escritura, detén la
@@ -1006,10 +1012,10 @@ capas de pilotaje.
 1. En **Capas**, pulsa el nombre de una capa para leer su descripción y
    probar los ajustes en la **Vista previa con datos de ejemplo**.
    Seleccionar el nombre deja la ventana en su estado actual.
-2. Marca la casilla para mostrar la capa. **Marcar todas** activa las 26 capas
-   de pilotaje. **Desmarcar todas** oculta las ventanas. Con
-   **Recuperar selección** vuelves a la selección anterior, incluso después de
-   reiniciar Studio.
+2. Marca la casilla para mostrar la capa. **Marcar todas** activa las 26
+   capas de pilotaje. **Desmarcar todas** oculta las ventanas y desmarca
+   **Realización**. Con **Recuperar selección** vuelves a la selección
+   anterior, incluso después de reiniciar Studio.
 3. Pulsa **● CAPTURAR** en la barra superior para recibir datos reales.
    Si quieres conducir sin guardar vueltas, marca antes **Solo overlay
    (sin grabar CSV)** en **Ajustes de captura…**.
@@ -1149,6 +1155,7 @@ opacas y llevan un contorno oscuro cuando el fondo es tenue.
 | **Radar** | **Escala** | 30 m. Admite de 5 a 200 m. |
 | **Radar** | **Rojo**, **Amarillo**, **Blanco** | Anillos a 2, 5 y 12 m. Admiten de 0,5 a 50 m, de 1 a 80 m y de 2 a 200 m respectivamente. Mantén las distancias en orden creciente. |
 | **Información de sesión** | **Disposición compacta** | Oculta la clasificación y conserva los datos del piloto y el nombre del líder. También puedes alternar las vistas con doble clic en la ventana desbloqueada. |
+| **Mapa del circuito** | **Trazada teórica** | Apagada. Márcala para dibujar en el mapa la trazada teórica del circuito. |
 
 Las esferas, el radar y la luz del limitador de la vista **Piloto** del
 Observador siguen estos mismos ajustes.
@@ -1159,10 +1166,11 @@ Pulsa **Pantalla y RV** debajo de la lista de capas. En
 **Compatibilidad de pantalla**, **Modo de ventana sin bordes** mantiene
 las ventanas del overlay encima de otras ventanas. Viene activado.
 
-En pantalla completa exclusiva, Windows impide dibujar estas ventanas
-sobre el juego. Usa LFS en ventana o, con LFS cerrado, configura
-`Full screen window 1` en su `cfg.txt`. Esta limitación del escritorio
-no afecta al visor de RV.
+En pantalla completa exclusiva, Windows impide dibujar estas ventanas sobre
+el juego. Usa LFS en ventana o, con LFS cerrado, configura
+`Full screen window 1` en su `cfg.txt`. Esta limitación del escritorio no
+afecta al visor de RV. **Configurar LFS…** lo hace por ti con
+**Modo de pantalla** en **En ventana**.
 
 ### 10.5. Leer el agarre de cada rueda
 
@@ -1298,6 +1306,12 @@ La paleta se mantiene aunque personalices los colores en el juego.
 | Menos de una vuelta de diferencia | Verde oscuro | Rojo |
 | Una vuelta completa o más de diferencia | Amarillo pálido | Rosa |
 
+La diferencia de vueltas se mide sobre la pista, no con los contadores de
+vueltas. Si dos coches completan la misma vuelta con un segundo de
+diferencia, conservan sus colores habituales aunque durante ese segundo sus
+contadores de vueltas sean distintos. En práctica y clasificación, o si
+falta el orden de carrera, los otros coches aparecen en un tono neutro.
+
 Los colores intensos son rivales directos y los pálidos están a una vuelta
 completa. También se diferencian por su claridad, para que los distinga
 quien confunde el rojo y el verde.
@@ -1305,12 +1319,6 @@ quien confunde el rojo y el verde.
 En carrera, los tres primeros puestos son oro, plata y bronce, sea cual
 sea la diferencia de vueltas. Tu coche es la excepción: sigue verde
 también en el podio.
-
-La última fila tiene prioridad. Si dos coches completan la misma vuelta
-con un segundo de diferencia, conservan sus colores habituales aunque
-durante ese segundo sus contadores de vueltas sean distintos.
-En práctica y clasificación, o si falta el orden de carrera, los otros
-coches aparecen en un tono neutro.
 
 El overlay conserva el fondo liso aunque actives la imagen aérea en
 Análisis u Observador. La capa necesita un trazado reconocido y
@@ -1661,11 +1669,13 @@ es opcional.
    rojo si falta combustible, amarillo de cero a menos de media vuelta
    y verde a partir de media vuelta. Sin una referencia válida o con
    vuelta perdida se omite el margen.
-5. Para ver también cuántos litros se añadirán, el piloto puede confirmar
-   la capacidad del depósito si el perfil de Studio contiene un
-   `CAR_info.bin` del coche. Marca esa casilla solo si la cifra corresponde
-   al depósito lleno de ese coche. Para un mod, nombra el archivo con su
-   identificador de seis dígitos, por ejemplo `012abc_CAR_info.bin`.
+5. Para ver también cuántos litros se añadirán, el piloto puede confirmar la
+   capacidad del depósito si el perfil de Studio contiene un `CAR_info.bin`
+   del coche. Marca esa casilla solo si la cifra corresponde al depósito
+   lleno de ese coche. Para un mod, nombra el archivo con su identificador
+   de seis dígitos, por ejemplo `012abc_CAR_info.bin`. La casilla está bajo
+   **Permisos locales** en Studio y dice «Depósito lleno del», el coche y
+   los litros.
 6. Elige si se reparan los daños. En **Cuándo cambiar gomas**, elige
    **Siempre**, **Nunca** o **Por desgaste** con un umbral en porcentaje.
    **Compuesto delantero** y **Compuesto trasero** indican qué goma
@@ -1841,7 +1851,9 @@ vale para la invitación actual de **Espectador**.
    Ambos navegadores conservan el acceso a la página y al vídeo conectado.
 
 El invitado por Internet no puede usar **Auto**, pausar, retroceder o
-avanzar en una repetición de LFS ni solicitar descargas de skins.
+avanzar en una repetición de LFS ni solicitar descargas de skins. Ese
+invitado tiene las vistas y los cuatro **Planos**, pero no **Panel LFS**,
+**Quitar esta cámara** ni **Recuperar todas**.
 
 *Dejar que un ingeniero vea tus vueltas.* En **Ingeniero de carrera**,
 marca **Permitir que este ingeniero vea mis vueltas** en la fila del
@@ -1985,10 +1997,11 @@ Si se interrumpe el cronometraje pero sigue llegando vídeo, la imagen
 continúa. Si el navegador pierde brevemente la comunicación con Studio, deja
 abierta la pestaña mientras intenta recuperar la conexión.
 
-Para ver los tiempos no hace falta código. Necesitas un código nuevo
-para ver el vídeo en otra pestaña u otro dispositivo, si caduca el
-anterior o si falla la reconexión. En Studio, pulsa **Detener vídeo** si
-aún hay una emisión activa y vuelve a pulsar **Compartir vídeo de LFS**.
+Para ver los tiempos no hace falta código. Necesitas un código nuevo para
+ver el vídeo en otra pestaña u otro dispositivo, si caduca el anterior o si
+falla la reconexión. En Studio, pulsa **Detener vídeo** si aún hay una
+emisión activa y vuelve a pulsar **Compartir vídeo de LFS**. Tras cinco
+códigos equivocados, el reproductor pide esperar 30 segundos.
 
 Studio inicia la captura de imagen de Windows solo cuando el espectador
 se conecta. Captura la ventana del juego que pertenece a `LFS.exe`.
@@ -2070,12 +2083,13 @@ al cabo de unos segundos muestra también los fps aproximados. La emisión
 puede bajar de resolución o mostrar menos fotogramas por segundo según
 la ventana de origen, el equipo, el navegador, el codificador y la red.
 
-En **Ingeniero de carrera**, el reproductor está disponible en todas las
-vistas. Abre **Piloto** para ver el directo en grande junto a la
-telemetría del [panel del piloto](#123-panel-del-piloto-observado). Ves la
-misma ventana de LFS que el piloto, sin mandos de cámara. Elegir pilotos en
-las fichas o en el mapa no cambia esa imagen. Puedes pasar a
-**Pantalla completa** directamente desde cualquier vista.
+En **Ingeniero de carrera**, el reproductor está disponible en **Sesión** y
+en **Piloto**; **Vueltas** no lo lleva. Abre **Piloto** para ver el directo
+en grande junto a la telemetría del
+[panel del piloto](#123-panel-del-piloto-observado). Ves la misma ventana de
+LFS que el piloto, sin mandos de cámara. Elegir pilotos en las fichas o en
+el mapa no cambia esa imagen. Puedes pasar a **Pantalla completa**
+directamente desde cualquiera de las dos.
 
 En **Espectador**, inicia y mira el vídeo en **Sesión**. Pulsa **Ampliar**
 en el reproductor compacto para abrir **Monitor** con los mandos de
@@ -2887,9 +2901,11 @@ datos como una limitación del archivo. Un hueco no equivale a cero.
 
 ### 14.2. Ver
 
-Usa las entradas de cada panel para mostrarlo u ocultarlo.
-**Restablecer disposición** recupera la distribución inicial.
-**Idioma** cambia el idioma al reiniciar.
+**Pantalla completa** (<kbd>F11</kbd>) hace que Studio ocupe toda la
+pantalla, y la misma tecla devuelve la ventana. **Elegir vueltas** abre la
+lista de vueltas, como el botón de la barra superior. Usa las entradas de
+cada panel para mostrarlo u ocultarlo. **Restablecer disposición** recupera
+la distribución inicial. **Idioma** cambia el idioma al reiniciar.
 
 ### 14.3. Personalización
 
@@ -2973,8 +2989,9 @@ los valores que tiene. El resto sigue viniendo del anterior.
    donde escribes los valores que quieras imponer para un coche.
 4. Una calibración, que mide la masa y el reparto de pesos con el coche
    parado en pista. Se ejecuta desde la línea de comandos
-   (`lfs-telemetry calibrate`) y está descrita en el README del
-   proyecto.
+   (`lfs-telemetry calibrate`) y está descrita en el README del proyecto.
+   Ese comando viene con la instalación desde el código fuente, no con el
+   instalador de Windows.
 
 Un coche que ninguna de las fuentes conoce (un mod, por ejemplo) recibe
 los valores de un monoplaza genérico hasta que lo añadas a `cars.json`,
@@ -3094,7 +3111,7 @@ personales o direcciones de red.
 | El mapa de análisis no tiene imagen o no tiene trazada teórica | Pueden faltar datos de ese circuito | Las vueltas se dibujan igualmente. Puedes añadir tu propia imagen (sección 16). |
 | La altimetría dice que el terreno está desactivado | Falta la malla o no se puede leer | Comprueba el archivo `.smx` en tu carpeta de datos (sección 13.2). El perfil de altura sigue disponible. |
 | La transferencia de carga o el uso de fricción no cuadran en un mod | La aplicación no conoce el coche | Consulta la sección 15. |
-| Studio se cierra al abrirlo tras una actualización | La distribución de paneles guardada puede ser incompatible | Comprueba la versión y los [registros](#16-archivos-y-copias-de-seguridad). Si el fallo ocurre en `_restore_state` al agrupar paneles, usa una compilación con la corrección de migración. Conserva `settings.ini` y tus grabaciones. |
+| Studio se cierra al abrirlo tras una actualización | La distribución de paneles guardada puede ser incompatible | Comprueba la versión y los [registros](#16-archivos-y-copias-de-seguridad). Conserva `settings.ini` y tus grabaciones. |
 | Aparece un aviso de red al arrancar | El Observador puede reactivar una página que dejaste compartida | Comprueba el modo de [Observador](#12-la-pestaña-observador). Para consultar vueltas guardadas puedes dejar de compartir la página. |
 | La carpeta parece vacía | El filtro oculta archivos, la lectura sigue en curso o has abierto otra carpeta | Borra el filtro, comprueba la ruta en **Capturas** y pulsa <kbd>F5</kbd>. Elige una carpeta con archivos de captura, no una exportación de gráfica. |
 | La comparación usa otra vuelta | Hay una referencia fija para ese coche y circuito | Busca la estrella en la lista y revisa la [referencia](#4-seleccionar-vueltas-y-fijar-una-referencia). |
@@ -3108,6 +3125,9 @@ personales o direcciones de red.
 | El sistema rechaza el código | Ha caducado o corresponde al otro tipo de conexión | El código de vídeo local se introduce en el reproductor. Por Internet, el anfitrión introduce en Studio el código del invitado. Si la cuenta atrás ha terminado, pide otro código. |
 | El mapa sigue a un piloto distinto al del vídeo | El mapa y la cámara de LFS son independientes | Usa **Seguir en el mapa** para cambiar solo tu mapa. Elegir otro piloto en **Realización** afecta a todos los que ven el vídeo. |
 | No aparece **Próxima parada** | Falta el permiso o el coche no admite órdenes en ese momento | Comprueba en Studio los [permisos de boxes y el piloto activo](#próxima-parada-f12). Durante un relevo, espera a que el piloto local vuelva a pista con el mismo coche. |
+| **Pista** enseña un muro, una valla o un árbol | Studio coloca esas cámaras a partir del trazado y no puede saber qué hay junto a la pista | Mientras esa cámara está en el aire, pulsa **Quitar esta cámara**. Sus vecinas cubren su tramo, y **Recuperar todas** la devuelve. |
+| **Pista** aparece atenuado | El circuito no tiene tabla de trazado: es una configuración abierta o una vuelta muy corta | Usa **Frontal**, **Lateral** o **Rasante**, que no necesitan trazado. |
+| No hay botón **Rótulos** en **Monitor** | Los rótulos van sobre el vídeo, y la página del ingeniero no los lleva | Inicia el vídeo en modo espectador; el botón aparece con la imagen. |
 
 [Volver al índice](#índice)
 
