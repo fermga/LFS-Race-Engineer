@@ -3033,7 +3033,7 @@ function cameraAccess(secret) {
       if (remote) {
         const cut = JSON.parse(body);
         if (!Number.isInteger(cut.token) || !Number.isInteger(cut.plid) || cut.plid < 1 || cut.plid > 254
-            || ![0,1,2,3,255].includes(cut.view)
+            || !(cut.view === 255 || lfsCamera?.views.includes(cut.view))
             || ("suggestion" in cut && !Number.isInteger(cut.suggestion))
             || Object.keys(cut).some(k => !["token","plid","view","suggestion"].includes(k))) return;
       }
@@ -3361,7 +3361,8 @@ function cameraControls(send) {
     if (status.textContent !== message) status.textContent = message;
   }
   disable();  // Until LFS confirms what can be changed.
-  return {render,disable,shot,cut};
+  // What a guest over the Internet may ask for is what these buttons offer.
+  return {render,disable,shot,cut,views:views.map(({view}) => view)};
 }
 
 let remoteEnded = false, leaving = false, remoteHold = "", retryTimingAt = 0, pollTimer = 0;

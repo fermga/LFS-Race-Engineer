@@ -911,3 +911,47 @@ render();
 assert.ok(!beside.hidden && !skip.disabled && !all.disabled);
 """
     )
+
+
+def test_a_guest_over_the_internet_can_send_every_view_that_the_panel_offers():
+    """The page checks a cut of a guest before it sends it, and knew only the views of LFS.
+
+    The four shots were buttons that did nothing: the server would have taken them.
+    """
+    _run_page_script(
+        _DIRECTOR_DOM
+        + r"""
+const requests = [];
+const camera = {director:{allowed:true,token:5,leader:1,target:1,view:2,suggestions:[],track_cameras:[11,1]},
+  rows:[{plid:1,name:"A",entry_id:41}]};
+globalThis.fetch = async (path,options) => {
+  requests.push([path,options.method,options.body ? JSON.parse(options.body) : null]);
+  return {status:200,ok:true,json:async()=>(options.body ? {ok:true} : camera)};
+};
+globalThis.LFS_REMOTE = {engineer:false};
+remoteCameraGrant = true;
+last = {live:true,me:null,session:{},rows:[]};
+lastSeen = Date.now();
+const turn = () => new Promise(resolve=>setImmediate(resolve));
+(async () => {
+  const sync = cameraAccess("");
+  sync(last);
+  await turn();
+  assert.deepEqual(requests.splice(0),[["camera.json","GET",null]]);
+  // The buttons of the guest's own panel, after those of the panel of the harness.
+  // Each panel leaves four views, four shots and the row of the cameras beside the track.
+  const own = [...$("camera-views").children.slice(4),...$("camera-shots").children.slice(5,9)];
+  assert.equal(own.length,8);
+  const sent = [];
+  for (const button of own.slice(1)) {
+    click(button);
+    await turn(); await turn();
+    sent.push(...requests.splice(0).filter(([path]) => path === "camera").map(([,,body]) => body.view));
+    sync(last);
+    await turn();
+    requests.splice(0);
+  }
+  assert.deepEqual(sent,[3,0,1,16,17,18,19]);
+})().catch(error=>{console.error(error);process.exitCode=1;});
+""",
+    )
