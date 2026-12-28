@@ -192,6 +192,13 @@ versioning; dates are UTC.
   is to the hundredth, with its bar beside it where there is room.
   **Straights** and **Lap** close the table also for a lap alone.
   **Past the limit [s]** keeps its small signs in colour.
+- **Monitor** has **Captions**, those of a sports broadcast over the picture,
+  off until you press the button: the standings top left, with the gap to the
+  leader in a race and the best lap otherwise; the driver on camera bottom
+  left, with its position and best lap; and, when it is within a second of
+  another car, the battle and the gap, also bottom right with both names. They
+  follow the timing of the picture, also when it is delayed, and keep their
+  share of it at any size. The picture of LFS stays as it is until you ask.
 - **Director** has three shots of its own that travel with the car, in a row
   called **Shots** under the views of LFS: **Front** looks back at the car from
   ahead, with whoever follows in the picture; **Side** rides beside it; **Low**

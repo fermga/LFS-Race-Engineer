@@ -1960,7 +1960,16 @@ access restores the previous panel visibility.
 
 The picture sits in a flat monitor, which disappears in full screen. Its
 frame preserves the game's aspect ratio. Observer draws nothing over the LFS
-picture.
+picture unless you press **Captions** in **Monitor**: they are those of a
+sports broadcast. The standings are top left, with the gap to the leader in
+a race and the best lap in practice and qualifying; they have ten lines, and
+a car on camera further back is shown between its two neighbours. The driver
+on camera is bottom left with its position and best lap and, when it is
+within a second of another car, the battle and the gap, which also appear
+bottom right with both names. The captions belong to your browser, which
+remembers the choice; they follow the timing of the picture, also when it is
+delayed, and they are not drawn on a picture too small to read them or on
+the engineer's video.
 
 *Live session in Spectator.* With the browser window picker and a supported
 browser on the LFS PC, you can review up to three minutes of video held in

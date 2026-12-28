@@ -540,8 +540,14 @@ def test_every_text_from_the_game_is_escaped_before_it_becomes_html():
         "paintedName(car) || esc(car.name)",
         "paintedName(rival) || esc(rival.name)",
         "const label = esc(text);",
+        # The captions over the picture of the Monitor: the tower and the two cars of a battle.
+        '<span dir="auto">${esc(line.name)}</span><em>${esc(line.gap)}</em>',
+        '<span dir="auto">${esc(duel.front.name)}</span>',
+        '<span dir="auto">${esc(duel.rear.name)}</span>',
     ):
         assert piece in PAGE
+    # The driver on camera is set as text.
+    assert 'updateText($("bc-third-name"),third.name);' in PAGE
     assert "name: esc(r.name)" in PAGE  # the cell of the board
     assert '<div class="me-name">${esc(r.name)}</div>' in PAGE  # the driver card
     # Wheel IDs and labels use a fixed list. Packet text cannot add another tyre,

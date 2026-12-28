@@ -80,6 +80,48 @@ BROADCAST_STYLE = r"""
   #bc-frame { overflow:hidden; box-shadow:0 0 0 1px #000; }
   #bc-case:has(+ #bc-frame[hidden]) { display:none; }
   #bc-frame video { width:100%; height:100%; position:absolute; left:0; top:0; object-fit:fill; }
+  /* Captions of a sports broadcast over the picture: the standings, the driver on
+     camera and its battle. 1em is a hundredth of the width of the picture, set by
+     the script, so they keep their share of it at any size. Nothing here takes a
+     click from the picture. */
+  #bc-captions { position:absolute; inset:0; pointer-events:none; color:#f4f7fb; font-size:16px;
+    font-family:Oxanium,"Bahnschrift","Segoe UI",sans-serif; font-variant-numeric:tabular-nums;
+    --cap:rgba(10,16,24,.82); --cap-dim:#b9c4d2; --cap-accent:#58c7f3; }
+  #bc-ranks, #bc-third, #bc-duel { position:absolute; box-shadow:0 .4em 1.4em rgba(0,0,0,.45); }
+  #bc-ranks { left:1.75em; top:1.6em; width:14.5em; background:var(--cap); border-radius:.4em;
+    overflow:hidden; }
+  #bc-ranks-head { display:flex; justify-content:space-between; gap:.6em; padding:.5em .75em;
+    background:linear-gradient(90deg,#0e5d86,#12384f); font-size:.94em; font-weight:700;
+    letter-spacing:.06em; white-space:nowrap; }
+  #bc-ranks-head span:last-child { color:#d9f2ff; font-weight:600; overflow:hidden;
+    text-overflow:ellipsis; }
+  .bc-row { display:grid; grid-template-columns:1.9em minmax(0,1fr) auto; gap:.5em; align-items:center;
+    padding:.3em .75em .3em 0; font-size:1.06em; border-top:1px solid rgba(255,255,255,.07); }
+  .bc-row b { text-align:right; font-weight:700; }
+  .bc-row span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; letter-spacing:.03em; }
+  .bc-row em { font-style:normal; color:var(--cap-dim); font-size:.9em; }
+  .bc-row.on { background:rgba(88,199,243,.28); }
+  .bc-row.on em { color:#fff; }
+  .bc-row.gap { border-top:.2em solid rgba(255,255,255,.22); }
+  #bc-third { left:1.75em; bottom:2.1em; display:flex; align-items:stretch; max-width:52em; }
+  #bc-third-pos { min-width:1.6em; padding:0 .25em; background:var(--cap-accent); color:#06202e;
+    font-size:2.9em; font-weight:700; display:grid; place-items:center; border-radius:.14em 0 0 .14em; }
+  #bc-third-who { background:var(--cap); padding:.55em 1.25em .55em 1em; min-width:14em;
+    display:grid; align-content:center; }
+  #bc-third-who:last-child, #bc-third-tag { border-radius:0 .4em .4em 0; }
+  #bc-third-name { font-size:1.75em; font-weight:700; letter-spacing:.03em; overflow:hidden;
+    text-overflow:ellipsis; white-space:nowrap; max-width:20em; }
+  #bc-third-note { color:var(--cap-dim); font-size:1em; letter-spacing:.05em; }
+  #bc-third-note:empty { display:none; }
+  #bc-third-tag { background:#12384f; padding:0 1.1em; display:grid; align-content:center; }
+  #bc-third-tag small { color:#9fdcff; font-size:.8em; letter-spacing:.12em; text-transform:uppercase; }
+  #bc-third-tag b { font-size:1.55em; }
+  #bc-duel { right:1.75em; bottom:2.1em; background:var(--cap); border-radius:.4em; padding:.6em 1em;
+    display:grid; grid-template-columns:auto auto auto; gap:.9em; align-items:center; font-size:1.2em; }
+  #bc-duel div { max-width:9em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #bc-duel small { display:block; color:var(--cap-dim); font-size:.62em; letter-spacing:.12em; }
+  #bc-duel b { font-size:1.55em; font-weight:700; color:#ffd166; }
+  #bc-captions-toggle[aria-pressed=true] { color:var(--accent); border-color:var(--accent); }
   #bc-audio { width:16px; height:16px; margin:0; flex:none; accent-color:var(--accent); }
   /* The monitor takes its space outside the picture, never over it, so that the
      game keeps its proportions. --rim is the case around the picture and --chin
@@ -349,6 +391,7 @@ BROADCAST_PANEL = r"""
       </span>
       <span id="bc-quality" hidden></span>
       <button type="button" id="bc-board" aria-pressed="true" hidden></button>
+      <button type="button" id="bc-captions-toggle" aria-pressed="false" aria-controls="bc-captions" hidden></button>
       <button type="button" id="bc-cam" aria-pressed="false" aria-controls="camera-panel" hidden></button>
       <output id="bc-pair" hidden></output>
       <button type="button" id="bc-share" aria-pressed="false" hidden></button>
@@ -379,6 +422,14 @@ BROADCAST_PANEL = r"""
         <div id="bc-frame" hidden>
           <video id="bc-live" muted playsinline disablepictureinpicture hidden></video>
           <video id="bc-delay" muted playsinline disablepictureinpicture hidden></video>
+          <div id="bc-captions" aria-hidden="true" hidden>
+            <div id="bc-ranks"><div id="bc-ranks-head"><span id="bc-ranks-track"></span><span id="bc-ranks-lap"></span></div>
+              <div id="bc-ranks-rows"></div></div>
+            <div id="bc-third" hidden><b id="bc-third-pos"></b>
+              <div id="bc-third-who"><span id="bc-third-name" dir="auto"></span><span id="bc-third-note"></span></div>
+              <div id="bc-third-tag" hidden><small id="bc-third-why"></small><b id="bc-third-gap"></b></div></div>
+            <div id="bc-duel" hidden></div>
+          </div>
         </div>
       </div>
       <div id="bc-intro">
@@ -539,6 +590,57 @@ function timingArchive() {
 let broadcast = null;
 // Measure the remote picture actually presented by this browser. Decoded
 // dimensions and frame counters are independent of the player's CSS size.
+// Under a second between two cars on the same lap is a battle, as in the list of alerts.
+const CAPTION_BATTLE_MS = 1000, CAPTION_ROWS = 10, CAPTION_MIN_PX = 560;
+// What the captions over the picture say for one frame of timing, the one that
+// goes with the picture also when it is delayed: the standings, the driver on
+// camera and its battle. Nothing without timing, and no driver without a car
+// that LFS confirms on camera.
+function broadcastCaptions(frame) {
+  const s = frame?.session;
+  if (!frame?.live || frame.missingTiming || !s || !Array.isArray(frame.rows)) return null;
+  // The names go from here as plain text: whoever draws them escapes them or sets them as text.
+  const rows = frame.rows.filter(row => Number.isInteger(row.pos) && row.pos > 0).sort((a,b) => a.pos-b.pos);
+  if (!rows.length) return null;
+  const race = s.mode === "race", at = rows.findIndex(row => row.plid === s.on_air);
+  // The gaps of the standings beside the picture, written the same way.
+  const behind = row => !race ? lapTime(row.best_ms)
+    : row.pos === rows[0].pos ? say("me_leader")
+    : gap(row.gap_s,row.gap_ms,row.laps_down) || "—";
+  const interval = row => Number.isFinite(row.int_s) ? row.int_s*1000
+    : Number.isFinite(row.int_ms) ? row.int_ms : null;
+  // Ten lines at most: the first ones, and the car on camera between its
+  // neighbours when it runs further back.
+  let shown = rows.slice(0,CAPTION_ROWS), split = -1;
+  if (at >= CAPTION_ROWS) {
+    const from = Math.min(at-1,rows.length-3);
+    shown = [...rows.slice(0,CAPTION_ROWS-3),...rows.slice(from,from+3)];
+    split = CAPTION_ROWS-3;  // some cars are left out between that line and the one before
+  }
+  const tower = shown.map((row,i) =>
+    ({pos:row.pos,name:row.name,gap:behind(row),on:row.plid === s.on_air,gap_before:i === split}));
+  const lap = race && s.laps_total
+    ? say("lap_of",{lap:Math.min(s.leader_lap || 1,s.laps_total),total:s.laps_total})
+    : say("mode_" + s.mode);
+  let third = null, duel = null;
+  if (at >= 0) {
+    const shown_car = rows[at];
+    third = {pos:shown_car.pos,name:shown_car.name,
+      note:shown_car.best_ms > 0 ? say("laps_best") + " " + lapTime(shown_car.best_ms) : ""};
+    // The car ahead first: who chases is the story. Then who chases the car on camera.
+    const chases = (rear,front) => race && rear && front && !rear.pit && !front.pit && !rear.finished
+      && !front.finished && rear.laps_down === front.laps_down
+      && interval(rear) !== null && interval(rear) >= 0 && interval(rear) < CAPTION_BATTLE_MS;
+    const pair = chases(shown_car,rows[at-1]) ? [rows[at-1],shown_car]
+      : chases(rows[at+1],shown_car) ? [shown_car,rows[at+1]] : null;
+    if (pair) {
+      const [front,rear] = pair;
+      duel = {why:say("bc_battle",{pos:front.pos}),gap:(interval(rear)/1000).toFixed(1),
+        front:{pos:front.pos,name:front.name},rear:{pos:rear.pos,name:rear.name}};
+    }
+  }
+  return {track:s.track || "",lap,tower,third,duel};
+}
 function receivedQuality(player, output) {
   let source = null, previous = null, sampled = 0, size = "";
   return function update(enabled, now) {
@@ -923,6 +1025,54 @@ function setupBroadcast() {
   }
   // The operator roster refreshes less often than timing. Never put the new
   // car's speed next to the previous name during a cut.
+  // Captions are a choice of this browser, off until asked for: the picture of
+  // LFS is shown as it is. The engineer's picture never carries them.
+  const captionsBox = $("bc-captions"), captionsButton = $("bc-captions-toggle");
+  let captionsOn = false, captionsDrawn = "";
+  try { captionsOn = localStorage.getItem("observer-captions") === "1"; } catch {}
+  captionsButton.textContent = say("bc_captions");
+  captionsButton.title = say("bc_captions_hint");
+  captionsButton.onclick = () => {
+    captionsOn = !captionsOn;
+    try { localStorage.setItem("observer-captions",captionsOn ? "1" : "0"); } catch {}
+    refresh();
+  };
+  function showCaptions(v,picture) {
+    const offered = !driver && v.active;
+    updateHidden(captionsButton,!offered);
+    pressed(captionsButton,captionsOn);
+    const width = $("bc-frame").clientWidth;
+    const say_ = offered && captionsOn && width >= CAPTION_MIN_PX ? broadcastCaptions(picture) : null;
+    updateHidden(captionsBox,!say_);
+    if (!say_) { captionsDrawn = ""; return; }
+    const size = (width/100).toFixed(2) + "px";
+    if (captionsBox.style.fontSize !== size) captionsBox.style.fontSize = size;
+    const drawn = JSON.stringify(say_);
+    if (drawn === captionsDrawn) return;
+    captionsDrawn = drawn;
+    updateText($("bc-ranks-track"),say_.track);
+    updateText($("bc-ranks-lap"),say_.lap);
+    $("bc-ranks-rows").innerHTML = say_.tower.map(line =>
+      `<div class="bc-row${line.on ? " on" : ""}${line.gap_before ? " gap" : ""}"><b>${Number(line.pos)}</b>`
+      + `<span dir="auto">${esc(line.name)}</span><em>${esc(line.gap)}</em></div>`).join("");
+    const third = say_.third, duel = say_.duel;
+    updateHidden($("bc-third"),!third);
+    if (third) {
+      updateText($("bc-third-pos"),String(third.pos));
+      updateText($("bc-third-name"),third.name);
+      updateText($("bc-third-note"),third.note);
+      updateHidden($("bc-third-tag"),!duel);
+      if (duel) {
+        updateText($("bc-third-why"),duel.why);
+        updateText($("bc-third-gap"),duel.gap + " s");
+      }
+    }
+    updateHidden($("bc-duel"),!duel);
+    if (duel) $("bc-duel").innerHTML =
+      `<div><small>P${Number(duel.front.pos)}</small><span dir="auto">${esc(duel.front.name)}</span></div>`
+      + `<b>${esc(duel.gap)}</b>`
+      + `<div><small>P${Number(duel.rear.pos)}</small><span dir="auto">${esc(duel.rear.name)}</span></div>`;
+  }
   function showSpeed(v,picture) {
     if (!(full ? drawer : controls) || v.delayed || !operator) return;
     const d = operator.director, target = picture.session.on_air;
@@ -983,6 +1133,7 @@ function setupBroadcast() {
         : !v.audio ? say("bc_no_audio") : v.muted ? say("bc_muted") : say("bc_audible"));
       showSpeed(v,picture);
       refreshFrame(v.active,p.insets,receiving);
+      showCaptions(v,picture);
       // The picture can be an MPR even for a guest without replay transport.
       updateText($("bc-mode"),driver || ready ? $("bc-label").textContent
         : last?.session?.replay ? say("replay") : v.delayed ? say("bc_delay")

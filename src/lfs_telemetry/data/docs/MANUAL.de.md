@@ -2104,7 +2104,17 @@ Ein Widerruf stellt die vorherige Sichtbarkeit wieder her.
 
 Das Bild erscheint in einem flachen Monitor, der im Vollbild verschwindet.
 Der Rahmen bewahrt das Seitenverhältnis des Spiels. Der Beobachter zeichnet
-nichts über das Bild von LFS.
+nichts über das Bild von LFS, außer du drückst **Einblendungen** im
+**Monitor**: Es sind die einer Sportübertragung. Die Rangliste steht oben
+links, im Rennen mit dem Abstand zum Führenden, im Training und Qualifying
+mit der besten Runde; sie hat zehn Zeilen, und ein weiter hinten fahrendes
+Auto im Bild wird zwischen seinen beiden Nachbarn gezeigt. Der Fahrer im
+Bild steht unten links mit Position und bester Runde und, wenn er weniger
+als eine Sekunde von einem anderen Auto entfernt ist, mit Zweikampf und
+Abstand, die auch unten rechts mit beiden Namen erscheinen. Die
+Einblendungen gehören zu deinem Browser, der die Wahl behält; sie folgen den
+Zeiten des Bildes, auch zeitversetzt, und werden weder auf einem Bild
+gezeichnet, das zum Lesen zu klein ist, noch auf dem Video des Ingenieurs.
 
 *Live-Sitzung als Zuschauer.* Mit der Fensterauswahl eines unterstützten
 Browsers am LFS-PC kannst du bis zu drei Minuten Video im Arbeitsspeicher

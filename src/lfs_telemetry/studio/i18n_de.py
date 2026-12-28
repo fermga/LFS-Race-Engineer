@@ -782,6 +782,8 @@ DE: dict[str, str] = {
     "Front": "Front",
     "Side": "Seite",
     "Low": "Bodennah",
+    "Captions": "Einblendungen",
+    "Show the standings, the driver on camera and its battle over the picture": "Zeigt über dem Bild die Rangliste, den Fahrer im Bild und seinen Zweikampf",
     "Aerial": "Luftbild",
     "Choose a driver": "Fahrer wählen",
     "Driver ahead": "Vordermann",

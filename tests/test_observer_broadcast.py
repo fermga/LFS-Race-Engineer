@@ -758,6 +758,8 @@ assert.deepEqual(starts,[[false,false,true]]);
 broadcast.access({director:{target:1}},msg=>posts.push(msg));
 assert.ok($("bc-transport").hidden && $("bc-cam").hidden);
 assert.ok($("bc-enlarge").hidden && !$("bc-fullscreen").hidden);
+// The engineer's video is the driver's own: no captions are offered over it.
+assert.ok(v.active && $("bc-captions-toggle").hidden && $("bc-captions").hidden);
 last.session.epoch++;
 broadcast.sample(last);
 workspace.dataset.view="driver";broadcast.viewChanged();
@@ -784,3 +786,155 @@ assert.ok($("view-broadcast").hidden && $("bc-enlarge").hidden && !posts.length)
 assert.deepEqual(starts,[[false,false,true],[true,false,false]]);
 })().catch(error=>{console.error(error);process.exitCode=1;});
 """)
+
+
+_CAPTION_FRAME = r"""
+const assert = require("node:assert/strict");
+const car = (pos, plid, more = {}) => ({pos, plid, name:"D" + plid, best_ms:90000 + plid, gap_ms:pos * 1000,
+  int_ms:2000, laps_down:0, pit:false, finished:false, ...more});
+const frame = (rows, session = {}) => ({live:true, rows,
+  session:{mode:"race", track:"BL1", laps_total:8, leader_lap:5, on_air:null, ...session}});
+"""
+
+
+def test_captions_say_nothing_without_timing_and_no_driver_without_a_car_on_camera():
+    _run_page_script(
+        _CAPTION_FRAME
+        + r"""
+assert.equal(broadcastCaptions(null), null);
+assert.equal(broadcastCaptions({...frame([car(1,7)]), live:false}), null);
+assert.equal(broadcastCaptions({...frame([car(1,7)]), missingTiming:true}), null);
+assert.equal(broadcastCaptions(frame([])), null);
+assert.equal(broadcastCaptions(frame([car(null,7), car(0,8)])), null);
+const quiet = broadcastCaptions(frame([car(2,8), car(1,7)]));
+assert.equal(quiet.third, null);
+assert.equal(quiet.duel, null);
+assert.deepEqual(quiet.tower.map(line => line.on), [false,false]);
+// A car that LFS shows and the standings do not have is nobody to name.
+assert.equal(broadcastCaptions(frame([car(1,7)], {on_air:99})).third, null);
+"""
+    )
+
+
+def test_the_tower_is_the_standings_of_that_moment_with_the_gaps_of_a_race_or_the_best_laps():
+    _run_page_script(
+        _CAPTION_FRAME
+        + r"""
+const race = broadcastCaptions(frame([car(2,8,{gap_ms:1830}), car(1,7), car(3,9,{laps_down:1}),
+  car(4,10,{laps_down:2}), car(5,11,{gap_ms:null})], {on_air:9}));
+assert.deepEqual(race.tower.map(line => [line.pos,line.name,line.gap,line.on]), [
+  [1,"D7","me_leader",false], [2,"D8","+1.8",false], [3,"D9","+1 lap_down",true],
+  [4,"D10","+2 laps_down",false], [5,"D11","—",false]]);
+assert.equal(race.track, "BL1");
+assert.equal(race.lap, "lap_of");
+// Out of a race there are no gaps: each car has its best lap, and the session its name.
+const practice = broadcastCaptions(frame([car(1,7), car(2,8,{best_ms:null})], {mode:"qualifying"}));
+assert.deepEqual(practice.tower.map(line => line.gap), ["1:30.007","—"]);
+assert.equal(practice.lap, "mode_qualifying");
+assert.equal(practice.duel, null);
+"""
+    )
+
+
+def test_the_tower_keeps_ten_lines_and_the_car_on_camera_between_its_neighbours():
+    _run_page_script(
+        _CAPTION_FRAME
+        + r"""
+const grid = Array.from({length:20}, (_, i) => car(i + 1, 100 + i));
+const places = on_air => broadcastCaptions(frame(grid, {on_air})).tower.map(line => line.pos);
+const breaks = on_air => broadcastCaptions(frame(grid, {on_air})).tower.findIndex(line => line.gap_before);
+assert.deepEqual(places(null), [1,2,3,4,5,6,7,8,9,10]);
+assert.deepEqual(places(103), [1,2,3,4,5,6,7,8,9,10]);
+assert.equal(breaks(103), -1);
+// Fifteenth: the first seven, a break, and fourteenth to sixteenth.
+assert.deepEqual(places(114), [1,2,3,4,5,6,7,14,15,16]);
+assert.equal(breaks(114), 7);
+// Last: its two neighbours ahead. Eleventh: no break, the lines run on.
+assert.deepEqual(places(119), [1,2,3,4,5,6,7,18,19,20]);
+assert.deepEqual(places(110), [1,2,3,4,5,6,7,10,11,12]);
+assert.equal(breaks(110), 7);
+assert.deepEqual(places(108), [1,2,3,4,5,6,7,8,9,10]);
+assert.equal(breaks(108), -1);
+"""
+    )
+
+
+def test_the_driver_on_camera_has_its_best_lap_and_the_battle_it_is_in():
+    _run_page_script(
+        _CAPTION_FRAME
+        + r"""
+// Two texts with their blanks, to see which place and which lap they speak of.
+T.bc_battle = "battle {pos}";
+T.lap_of = "lap {lap}/{total}";
+const rows = more => [car(1,7), car(2,8,{int_ms:2600}), car(3,9,{int_ms:300, ...more}), car(4,10,{int_ms:700})];
+let c = broadcastCaptions(frame(rows(), {on_air:9}));
+assert.deepEqual(c.third, {pos:3, name:"D9", note:"laps_best 1:30.009"});
+// It chases the car ahead: that is the battle, for the place of the car ahead.
+assert.deepEqual(c.duel, {why:"battle 2", gap:"0.3", front:{pos:2,name:"D8"}, rear:{pos:3,name:"D9"}});
+// Nobody close ahead: the car that chases it, for the place of the car on camera.
+c = broadcastCaptions(frame(rows({int_ms:1000}), {on_air:9}));
+assert.deepEqual(c.duel, {why:"battle 3", gap:"0.7", front:{pos:3,name:"D9"}, rear:{pos:4,name:"D10"}});
+// The lap of the leader out of those of the race, and never past the last one.
+assert.equal(c.lap, "lap 5/8");
+assert.equal(broadcastCaptions(frame(rows(), {leader_lap:9})).lap, "lap 8/8");
+// The leader has nobody ahead, and a car without a lap has no best lap to show.
+c = broadcastCaptions(frame(rows(), {on_air:7}));
+assert.equal(c.duel, null);
+assert.equal(broadcastCaptions(frame([car(1,7,{best_ms:0})], {on_air:7})).third.note, "");
+// No battle with a car in the pits, one that has finished, one a lap down, or out of a race.
+for (const more of [{pit:true}, {finished:true}, {laps_down:1}, {int_ms:null}, {int_ms:-1}]) {
+  const alone = broadcastCaptions(frame([car(1,7), car(2,8,{int_ms:2600}), car(3,9,{int_ms:300, ...more})], {on_air:9}));
+  assert.equal(alone.duel, null, JSON.stringify(more));
+}
+assert.equal(broadcastCaptions(frame(rows(), {on_air:9, mode:"practice"})).duel, null);
+"""
+    )
+
+
+def test_captions_are_off_until_asked_for_and_are_drawn_from_the_timing_of_the_picture():
+    _guest(
+        _LOCAL_PLAYER
+        + r"""
+const box = $("bc-captions"), button = $("bc-captions-toggle"), rows = $("bc-ranks-rows");
+const row = (pos, plid, name, int_ms) => ({pos, plid, name, best_ms:91000, gap_ms:pos*1000, int_ms, laps_down:0});
+$("bc-frame").clientWidth = 1600;
+last = {...last, rows:[row(1,7,"Ada",null), row(2,8,"<b>Bo</b>",400)],
+  session:{...last.session, on_air:8, laps_total:8, leader_lap:3}};
+broadcast.refresh();
+assert.equal(button.textContent, "bc_captions");
+assert.ok(!button.hidden, "offered with the picture");
+assert.ok(box.hidden, "and off: the picture of LFS as it is");
+button.onclick();
+assert.ok(!box.hidden);
+assert.equal(box.style.fontSize, "16.00px");
+// A name of the game is never read as HTML.
+assert.ok(rows.innerHTML.includes("&lt;b&gt;Bo&lt;/b&gt;") && !rows.innerHTML.includes("<b>Bo"));
+assert.ok(rows.innerHTML.includes('class="bc-row on"'));
+assert.equal($("bc-third-name").textContent, "<b>Bo</b>");
+assert.equal($("bc-third-pos").textContent, "2");
+assert.ok(!$("bc-third").hidden && !$("bc-third-tag").hidden && !$("bc-duel").hidden);
+assert.equal($("bc-third-gap").textContent, "0.4 s");
+assert.ok($("bc-duel").innerHTML.includes("&lt;b&gt;Bo") && $("bc-duel").innerHTML.includes("Ada"));
+// The battle is over: its two captions go, the driver stays.
+last = {...last, rows:[row(1,7,"Ada",null), row(2,8,"Bo",3000)]};
+broadcast.refresh();
+assert.ok(!$("bc-third").hidden && $("bc-third-tag").hidden && $("bc-duel").hidden);
+// Half the width has its share of it. A picture too small to read has none.
+$("bc-frame").clientWidth = 800;
+broadcast.refresh();
+assert.equal(box.style.fontSize, "8.00px");
+$("bc-frame").clientWidth = 400;
+broadcast.refresh();
+assert.ok(box.hidden && !button.hidden);
+$("bc-frame").clientWidth = 1600;
+// Without the timing of that moment, as in a recording that has not got there, nothing is said.
+last = {...last, live:false};
+broadcast.refresh();
+assert.ok(box.hidden);
+last = {...last, live:true};
+broadcast.refresh();
+assert.ok(!box.hidden);
+button.onclick();
+assert.ok(box.hidden, "off again");
+"""
+    )

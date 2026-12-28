@@ -39,14 +39,28 @@ class _Outline(HTMLParser):
             self.words.setdefault(self._open[-1], []).append(data.strip())
 
 
-def test_nothing_is_drawn_over_the_picture_of_lfs():
+def test_nothing_is_drawn_over_the_picture_of_lfs_until_captions_are_asked_for():
     """Standings, events, camera and pedals have places of their own around the video."""
     player = _Outline(BROADCAST_PANEL)
     # The invitation to start is the only neighbour of the picture, and it goes with the video.
     assert player.inside["bc-stage"] == ["bc-fit", "bc-intro"]
     assert player.inside["bc-fit"] == ["bc-case", "bc-frame"]
-    assert player.inside["bc-frame"] == ["bc-live", "bc-delay"]
-    for place in ("bc-stage", "bc-fit", "bc-case", "bc-frame", "bc-live", "bc-delay"):
+    # Over the picture there is one thing, the captions of a broadcast: hidden as the
+    # page is served, until their button is pressed, and never in the way of a click.
+    assert player.inside["bc-frame"] == ["bc-live", "bc-delay", "bc-captions"]
+    assert player.inside["bc-captions"] == ["bc-ranks", "bc-third", "bc-duel"]
+    assert '<div id="bc-captions" aria-hidden="true" hidden>' in BROADCAST_PANEL
+    assert "#bc-captions { position:absolute; inset:0; pointer-events:none;" in PAGE
+    assert "let captionsOn = false," in PAGE
+    for place in (
+        "bc-stage",
+        "bc-fit",
+        "bc-case",
+        "bc-frame",
+        "bc-live",
+        "bc-delay",
+        "bc-captions",
+    ):
         assert place not in player.words
     assert not {"bc-case", "bc-live", "bc-delay"} & player.inside.keys()
     for old in ("layers", "graphics", "on-air", "event", "record", "battle", "pits", "session"):

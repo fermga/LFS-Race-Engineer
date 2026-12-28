@@ -2052,9 +2052,18 @@ Se também abriu o painel flutuante, pode marcar **Ocultar controlos flutuantes*
 no Studio depois de autorizar o controlo. Quando retirar a autorização, o painel
 volta ao estado de visibilidade anterior.
 
-A imagem aparece dentro de um monitor plano, que desaparece em ecrã inteiro. A
-moldura respeita as proporções do jogo. O Observador não desenha nada sobre a
-imagem do LFS.
+A imagem aparece dentro de um monitor plano, que desaparece em ecrã inteiro.
+A moldura respeita as proporções do jogo. O Observador não desenha nada
+sobre a imagem do LFS, a não ser que prima **Grafismos** em **Monitor**: são
+os de uma transmissão desportiva. A classificação fica em cima à esquerda,
+com a diferença para o líder em corrida e a melhor volta em treino e
+qualificação; tem dez linhas, e um carro em câmara mais atrás é mostrado
+entre os seus dois vizinhos. O piloto em câmara fica em baixo à esquerda com
+a posição e a melhor volta e, quando está a menos de um segundo de outro
+carro, a luta e a diferença, que aparecem também em baixo à direita com os
+dois nomes. Os grafismos são do seu navegador, que guarda a escolha; seguem
+os tempos da imagem, também em diferido, e não são desenhados numa imagem
+demasiado pequena para os ler nem no vídeo do engenheiro.
 
 *Sessão em direto no modo Espectador.* Com o seletor de janelas e um navegador
 compatível no PC do LFS, pode rever até três minutos de vídeo guardados em

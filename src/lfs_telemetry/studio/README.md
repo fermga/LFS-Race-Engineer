@@ -935,8 +935,12 @@ The Observer tab connects the following components that run without Qt.
   receiver connected, the direct InSim feed defaults to **Cycle**
   (F9 for 12 seconds, F10 for six). A browser window selection alone
   cannot trigger this. Local changes in LFS take precedence.
-- Nothing is drawn over the picture of LFS, in any view. The standings and
-  **Actions** stay around it. Full screen shows camera tools only to an
+- Nothing is drawn over the picture of LFS, in any view, until the viewer
+  presses **Captions** in the Monitor: `broadcastCaptions(frame)` then says
+  the standings, the driver that `session["on_air"]` confirms and its battle,
+  from the timing that goes with the picture. The choice stays in that
+  browser, and the engineer's video never carries them. The standings and
+  **Actions** stay around the picture. Full screen shows camera tools only to an
   authorised operator. The speed in the web camera panel belongs to the car
   that `session["on_air"]` confirms, never to one still being requested.
 - An MPR uses the replay clock instead of a local buffer. With operator
