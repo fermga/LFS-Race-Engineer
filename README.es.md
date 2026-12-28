@@ -33,7 +33,7 @@ manual en el idioma activo. **F1** abre la guía de canales con las unidades
 y las indicaciones para interpretar cada señal.
 
 En [Personalización](src/lfs_telemetry/data/docs/MANUAL.es.md#143-personalización)
-puedes elegir entre trece skins para Studio, alternar entre el modo claro
+puedes elegir entre trece skins para Studio o hacer el tuyo, alternar entre el modo claro
 y el oscuro o sustituir el logotipo de Live for Speed de la barra de
 menús por tu propia imagen.
 El Observador refleja los cambios de skin y modo sin recargar la página,
@@ -354,16 +354,19 @@ Activa InSim local, detén la captura si la hay y marca
 en *Overlay*. Este panel de escritorio funciona sin navegador y empieza
 en *TV* por defecto. Puedes elegir
 entre *TV*, *Cabina*, *Persecución* y *Aérea* en cualquier momento.
-Studio conserva la vista que elijas al cambiar de piloto.
+Studio conserva la vista que elijas al cambiar de piloto. Debajo,
+*Planos* tiene cuatro propios de Studio: *Frontal*, *Lateral* y *Rasante*
+viajan con el coche, y *Pista* lo enseña desde cámaras junto al asfalto.
 
 Elige un piloto, pulsa *Líder* o usa *Ver* junto a un aviso. Los avisos siguen
 el orden de la clasificación. *En cámara* marca al piloto confirmado
 por LFS. Con ↑ y ↓ pasas al piloto de delante o de detrás en la
 clasificación sin cambiar de vista. *Auto* se activa al abrir este panel
 o compartir el vídeo de espectador desde Studio. En carrera
-da preferencia a los incidentes y las luchas. Si eliges piloto o vista
-a mano o pausas la repetición, pulsa *Auto* para reanudarlo. Abrir
-solo los tiempos deja la cámara como estaba.
+da preferencia a los incidentes y las luchas, y dice debajo de los
+avisos por qué enseña un coche. Elegir piloto o vista a mano, o pausar,
+lo apaga. Pulsa *Auto* para reanudarlo. Abrir solo los tiempos deja la
+cámara como estaba.
 
 En *Panel LFS* puedes elegir *Gomas (F9)*, *Averías (F10)*, *Alternar*
 o *Apagar*. El enlace de control de la red local ofrece los mismos mandos.
@@ -390,7 +393,7 @@ conduces.
 | Grupo | Guía para el piloto |
 | --- | --- |
 | Tiempos | *Luces de delta* y *Luces de delta de velocidad* comparan tu tiempo y tu velocidad en ese punto con tu mejor vuelta de la sesión en directo. *Aguja de delta* y *Aguja de delta de velocidad* muestran lo mismo con una aguja. *Ritmo* dibuja tus últimas diez vueltas enteras y, en carrera, las de los coches un puesto por delante y por detrás. *Información de sesión* alterna entre un resumen compacto y la clasificación. *Diferencia delante* y *Diferencia detrás* se refieren a los coches contiguos en la clasificación. |
-| Coche | Consulta marcha, RPM, velocidad, porcentaje y vueltas estimadas de combustible, agarre y aceleración. *Luces de cambio* es una fila de luces que se encienden con las revoluciones, y las dos del final parpadean cuando toca subir de marcha. Puedes ver las RPM y la velocidad en cifras, en las esferas *Cuentarrevoluciones* y *Velocímetro*, o de las dos formas. *Agarre* muestra los cuatro neumáticos desde arriba. Cada uno se vacía según se adhiere menos parte de su huella y se enciende entero con una señal cuando se bloquea, patina o desliza. *Tendencia de agarre* dibuja cuánto agarre le quedó a cada neumático en tus diez últimas vueltas enteras, con la media de los cuatro. |
+| Coche | Consulta marcha, RPM, velocidad, porcentaje y vueltas estimadas de combustible, agarre y aceleración. *Luces de cambio* es una fila de luces que se encienden con las revoluciones, y las dos del final parpadean cuando toca subir de marcha. Puedes ver las RPM y la velocidad en cifras, en las esferas *Cuentarrevoluciones* y *Velocímetro*, o de las dos formas. *Agarre* muestra los cuatro neumáticos desde arriba. Cada uno se vacía según se adhiere menos parte de su huella y se enciende entero con una señal cuando se bloquea, patina o desliza. *Tendencia de agarre* dibuja cuánto agarre le quedó a cada neumático en tus diez últimas vueltas enteras, con la media de los cuatro. *Pedales y dirección* muestra los tres pedales y el volante, y *Medidor de g* un punto que va hacia donde los neumáticos empujan el coche. |
 | Carrera | *Radar* cubre los 360° alrededor del coche y enciende una luz en el lado por el que se acerca otro. *Tráfico en pista* y *Mapa del circuito* ayudan a buscar un hueco. *Círculo de carrera* pone todos los coches alrededor de la vuelta, en un círculo, para calcular entre qué coches te dejaría una parada en boxes. *Trazada teórica* gira la pista bajo tu coche, con la trazada dibujada. *Banderas* tiene dos luces piloto que se encienden con las banderas azules y amarillas. *Limitador de boxes* se mantiene visible mientras esté marcada la casilla. Su piloto naranja se enciende con el limitador activo. En pista, con el limitador apagado, solo muestra *LIMITADOR APAGADO* y el límite de velocidad de boxes. En la calle de boxes o con el limitador activo añade tu velocidad, la diferencia y un aviso si vas demasiado rápido. |
 
 ### Mapa y tráfico en pista
@@ -535,8 +538,9 @@ El vídeo es opcional. En Windows, deja LFS en ventana o a pantalla completa
 sin bordes. Si pilotas, elige la cabina. El invitado ve todo lo que aparece
 dentro de la ventana del juego, incluidos menús y chat. El overlay del
 piloto usa ventanas independientes y queda en privado. Al compartir vídeo
-en *Espectador* desde Studio se activa *Auto*. En *Monitor → Capas*
-puedes elegir el rótulo del piloto y los avisos temporales.
+en *Espectador* desde Studio se activa *Auto*. El Observador no dibuja
+nada sobre la imagen salvo que quien mira encienda los *Rótulos* del
+Monitor en su navegador.
 
 - El [reproductor](src/lfs_telemetry/data/docs/MANUAL.es.md#usar-el-reproductor) empieza silenciado. Pulsa
   *Activar sonido* si se comparte el audio. El piloto seguirá oyendo el
@@ -556,7 +560,7 @@ puedes elegir el rótulo del piloto y los avisos temporales.
 
 | Síntoma | Comprobación |
 | --- | --- |
-| Indicador verde sin muestras | El verde confirma InSim. Revisa la cámara, los dos puertos UDP y `OutSim Opts 1ff`, y circula a más de 3 m/s. Cierra otros programas que usen el mismo puerto o configura el reenvío. |
+| Indicador rojo sin muestras | El rojo indica que la grabadora está conectada por InSim. Revisa la cámara, los dos puertos UDP y `OutSim Opts 1ff`, y circula a más de 3 m/s. Cierra otros programas que usen el mismo puerto o configura el reenvío. |
 | Faltan datos de ruedas o la comparación por distancia | Revisa `OutSim Opts 1ff` en LFS y el formato de paquete que espera la captura. El paquete básico de 64 bytes carece de datos por rueda, mandos del piloto, par de dirección y distancia de vuelta. Usa el eje de tiempo con archivos sin distancia. |
 | Faltan vueltas | Comprueba la carpeta de trabajo y el filtro de búsqueda. Actualiza con **F5**. Confirma que el modo de solo overlay estaba desactivado al grabar. Una gráfica exportada es un informe independiente de la captura. |
 | La vista en directo está vacía | Inicia la captura, comprueba que el coche esté en movimiento y consulta el registro de captura. Prueba el overlay con *Marcha* y *Velocidad*. Las luces de *Banderas* solo se encienden si LFS muestra una bandera azul o amarilla. |
@@ -770,6 +774,7 @@ aparecen cuando usas la función correspondiente o añades archivos.
   smx\<TRACK>.pth
   smx\*.smx
   knw\
+  crew-chief\
   logs\studio.log
   logs\studio-crash.log
 ```
@@ -785,6 +790,7 @@ aparecen cuando usas la función correspondiente o añades archivos.
 | `track_overlays.json` | Posición de la imagen guardada al calibrar el mapa. |
 | `racing_lines`, `tracks` | Tablas de circuitos e imágenes opcionales. Un archivo local tiene prioridad sobre el incluido en la aplicación. Se admiten imágenes PNG, JPEG, TIFF y WebP. |
 | `smx`, `knw` | En Análisis, un archivo del trazado en `smx`, como `BL1.pth` para Blackwood GP, tiene prioridad sobre los bordes incluidos. Una malla `.smx` local puede añadir el terreno. La trazada teórica usa los bordes de las tablas incluidas. Los archivos antiguos de `knw` están en desuso en el mapa. |
+| `crew-chief` | Las cinco últimas versiones de cada perfil de Crew Chief que Studio ha cambiado. |
 | `logs` | Mensajes de Studio, informes de errores y diagnósticos de cierres inesperados. |
 
 En Linux, la ubicación habitual de los datos es

@@ -651,8 +651,8 @@ ZH: dict[str, str] = {
     "Driver behind": "后一名车手",
     "On camera": "当前镜头车手",
     "Waiting for LFS": "等待 LFS",
-    "Click {button} within five minutes and the video connects by itself. In a page that is already open, enter the code in the {view} panel on Overview.": (
-        "请在五分钟内点击“{button}”，视频会自动连接。如果页面已经打开，请在“概览”的“{view}”面板中输入验证码。"
+    "Click {button} within five minutes and the video connects by itself. In a page that is already open, enter the code in the {view} panel on Session.": (
+        "请在五分钟内点击“{button}”，视频会自动连接。如果页面已经打开，请在“场次”的“{view}”面板中输入验证码。"
     ),
     "Hide floating controls": "隐藏浮动控件",
     "Share over the Internet": "通过互联网共享",
@@ -832,9 +832,9 @@ ZH: dict[str, str] = {
     "Stop sharing in the browser before starting another video.": "开始另一段视频前，请先在浏览器中停止共享。",
     "Video code  {code}": "视频验证码  {code}",
     (
-        "Open the address above on one device. In the {view} panel on Overview, enter the "
+        "Open the address above on one device. In the {view} panel on Session, enter the "
         "code and press Connect within five minutes."
-    ): "在一台设备上打开上方地址，在“概览”的“{view}”面板中输入验证码，并在五分钟内点击“连接”。",
+    ): "在一台设备上打开上方地址，在“场次”的“{view}”面板中输入验证码，并在五分钟内点击“连接”。",
     "One device paired. To switch devices, stop video and share again.": "已有一台设备配对。要更换设备，请停止视频后重新共享。",
     "If switching windows silences the game, enable “Sound when window is inactive” in the LFS sound options.": "如果切换窗口时游戏静音，请在 LFS 声音选项中启用“Sound when window is inactive”。",
     (

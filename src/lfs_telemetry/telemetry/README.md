@@ -50,7 +50,7 @@ print(round(float(longitudinal), 3), round(float(lateral), 3))  # 5.0 0.0
 | Module | What it holds |
 | --- | --- |
 | `live` | `LiveTelemetry`: the UDP listeners and the InSim client joined into one stream of `TelemetrySample` |
-| `protocol/` | the packets of OutSim, OutGauge and InSim (`packets`, `packets_outsim`) and the InSim client with the race state (`insim`: `InSimClient`, `RaceContext`) |
+| `protocol/` | the packets of OutSim, OutGauge and InSim (`packets`, `packets_outsim`) and the InSim client with the race state (`insim`: `InSimClient`, `RaceContext`); the shots of the director that hold the free view of LFS (`follow_shot`, `track_shot`) |
 | `replay` | the CSV format: `write_csv_replay`, `read_csv_replay`, `read_csv_dataframe`, `SCHEMA_VERSION`, `SCHEMA_COLUMNS` |
 | `csv_meta` | the two comment lines on top of a capture: schema and `# meta` |
 | `lap_slicer`, `lap_files` | where a lap begins and ends (`LapTracker`), cutting a session into lap files (`reslice_csv`) |

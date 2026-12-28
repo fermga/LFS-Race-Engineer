@@ -1,6 +1,6 @@
 # Contributing
 
-The [localization guide](LOCALIZATION.md) lists the eight supported
+The [localization guide](LOCALIZATION.md) lists the nine supported
 languages, their catalogues and the checks for each translation.
 
 Use these steps to reproduce the checks that run on a pull request.

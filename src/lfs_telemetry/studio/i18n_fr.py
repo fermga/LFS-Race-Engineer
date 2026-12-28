@@ -884,8 +884,8 @@ FR: dict[str, str] = {
     "Driver behind": "Pilote derrière",
     "On camera": "À l’écran",
     "Waiting for LFS": "En attente de LFS",
-    "Click {button} within five minutes and the video connects by itself. In a page that is already open, enter the code in the {view} panel on Overview.": (
-        "Cliquez sur {button} dans les cinq minutes et la vidéo se connecte toute seule. Si la page est déjà ouverte, saisissez le code dans le panneau {view} de Vue d’ensemble."
+    "Click {button} within five minutes and the video connects by itself. In a page that is already open, enter the code in the {view} panel on Session.": (
+        "Cliquez sur {button} dans les cinq minutes et la vidéo se connecte toute seule. Si la page est déjà ouverte, saisissez le code dans le panneau {view} de Session."
     ),
     "Hide floating controls": "Masquer les commandes flottantes",
     "Share over the Internet": "Partager sur Internet",
@@ -1192,10 +1192,10 @@ FR: dict[str, str] = {
     ),
     "Video code  {code}": "Code vidéo  {code}",
     (
-        "Open the address above on one device. In the {view} panel on Overview, enter the "
+        "Open the address above on one device. In the {view} panel on Session, enter the "
         "code and press Connect within five minutes."
     ): (
-        "Ouvrez l’adresse ci-dessus sur un seul appareil. Dans Vue d’ensemble, panneau "
+        "Ouvrez l’adresse ci-dessus sur un seul appareil. Dans Session, panneau "
         "{view}, saisissez le code et appuyez sur Connexion dans les cinq minutes."
     ),
     "One device paired. To switch devices, stop video and share again.": (

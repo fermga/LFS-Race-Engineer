@@ -1070,8 +1070,8 @@ _ES: dict[str, str] = {
     "Driver behind": "Piloto de detrás",
     "On camera": "En cámara",
     "Waiting for LFS": "Esperando a LFS",
-    "Click {button} within five minutes and the video connects by itself. In a page that is already open, enter the code in the {view} panel on Overview.": (
-        "Pulsa «{button}» antes de cinco minutos y el vídeo se conecta solo. Si la página ya está abierta, introduce el código en el panel «{view}» de General."
+    "Click {button} within five minutes and the video connects by itself. In a page that is already open, enter the code in the {view} panel on Session.": (
+        "Pulsa «{button}» antes de cinco minutos y el vídeo se conecta solo. Si la página ya está abierta, introduce el código en el panel «{view}» de Sesión."
     ),
     "Hide floating controls": "Ocultar controles flotantes",
     "Share over the Internet": "Compartir por Internet",
@@ -1216,7 +1216,7 @@ _ES: dict[str, str] = {
     "Share LFS video": "Compartir vídeo de LFS",
     "Stop sharing in the browser before starting another video.": "Deja de compartir desde el navegador antes de iniciar otro vídeo.",
     "Video code  {code}": "Código de vídeo  {code}",
-    "Open the address above on one device. In the {view} panel on Overview, enter the code and press Connect within five minutes.": "Abre la dirección de arriba en un dispositivo. En General, introduce el código en el panel «{view}» y pulsa «Conectar» antes de cinco minutos.",
+    "Open the address above on one device. In the {view} panel on Session, enter the code and press Connect within five minutes.": "Abre la dirección de arriba en un dispositivo. En Sesión, introduce el código en el panel «{view}» y pulsa «Conectar» antes de cinco minutos.",
     "One device paired. To switch devices, stop video and share again.": "Un dispositivo vinculado. Para cambiarlo, detén el vídeo y vuelve a compartir.",
     "If switching windows silences the game, enable “Sound when window is inactive” in the LFS sound options.": "Si el juego deja de sonar al cambiar de ventana, activa el sonido en segundo plano en las opciones de sonido de LFS («Sound when window is inactive»).",
     "Choose whether to include audio, then share LFS video to get a one-use code. Timing works without a code.": "Elige si quieres audio y pulsa «Compartir vídeo de LFS» para obtener un código de un solo uso. Para ver los tiempos no hace falta código.",
