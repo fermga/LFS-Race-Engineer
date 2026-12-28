@@ -52,6 +52,7 @@ from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QScrollArea, QVBox
 
 from ...telemetry import LapTelemetry, StintTelemetry
 from ...telemetry.display import axis_range, display_for
+from ...telemetry.finite import finite
 from ...telemetry.sectors import shared_split_distances_m
 from ...telemetry.session_naming import lap_index_of, without_lap_index
 from .. import theme
@@ -70,8 +71,8 @@ from ._format import (
     LEVEL_CRITICAL,
     LEVEL_LOW,
     format_lap_time_s,
-    format_signed_delta_s,
     fuel_laps_level,
+    signed,
 )
 from ._info_button import InfoButton
 from ._session_help import session_help
@@ -106,26 +107,6 @@ _FUEL_LEVELS = {LEVEL_LOW: "warn", LEVEL_CRITICAL: "bad"}
 
 # A tile: its value, the note under it and its level (``None``: neutral).
 TileValue = tuple[str, str, str | None]
-
-
-def _fmt_time(s: float | None) -> str:
-    return format_lap_time_s(s)
-
-
-def _fmt_gap(s: float | None) -> str:
-    return format_signed_delta_s(s)
-
-
-def _number(value: object) -> float | None:
-    """``value`` as a float when it is a finite real number, else ``None``.
-
-    The stint table has NaN where a figure could not be worked out (the
-    slope of a one-lap stint, for instance) and keys that may be absent.
-    """
-    if isinstance(value, bool) or not isinstance(value, (int, float, np.integer, np.floating)):
-        return None
-    number = float(value)
-    return number if math.isfinite(number) else None
 
 
 def damper_rms_mps(lap: LapTelemetry) -> dict[str, float]:
@@ -275,16 +256,16 @@ def _theoretical_tile(stint: StintTelemetry) -> TileValue:
     except Exception:
         LOG.warning("theoretical best lap could not be computed", exc_info=True)
         return ("", "", None)
-    theoretical = _number(best.get("theoretical_best_s")) if best else None
+    theoretical = finite(best.get("theoretical_best_s")) if best else None
     if theoretical is None or theoretical <= 0.0:
         return ("", "", None)
     note = ""
-    gap = _number(best.get("gap_s"))
+    gap = finite(best.get("gap_s"))
     if gap is not None and gap >= -_GAP_TOLERANCE_S:
         # This compares two sums of sectors. The recorded time in the
         # adjacent tile can differ from a crossing interpolated in the data.
         note = tr("Gap by sectors {gap} s").format(gap=f"{max(gap, 0.0):.3f}")
-    return (_fmt_time(theoretical), note, None)
+    return (format_lap_time_s(theoretical), note, None)
 
 
 def _pace_tiles(
@@ -298,21 +279,21 @@ def _pace_tiles(
 
     times = _column(df, "lap_time_s")
     counted = np.where(_in_stint(stint, df), times, np.nan) if times is not None else None
-    best = _number(trends.get("lap_time_best_s"))
+    best = finite(trends.get("lap_time_best_s"))
     tiles["best"] = (
-        _fmt_time(best) if best is not None else "",
+        format_lap_time_s(best) if best is not None else "",
         _lap_of(counted, numbers, highest=False) if best is not None else "",
         None,
     )
-    averaged = int(_number(trends.get("num_laps")) or 0)
-    mean = _number(trends.get("lap_time_mean_s"))
+    averaged = int(finite(trends.get("num_laps")) or 0)
+    mean = finite(trends.get("lap_time_mean_s"))
     tiles["mean"] = (
-        _fmt_time(mean) if mean is not None else "",
+        format_lap_time_s(mean) if mean is not None else "",
         tr("over {n} lap(s)").format(n=averaged) if mean is not None else "",
         None,
     )
     # One lap has no spread: a deviation of zero would read as perfection.
-    spread = _number(trends.get("lap_time_stdev_s")) if averaged >= 2 else None
+    spread = finite(trends.get("lap_time_stdev_s")) if averaged >= 2 else None
     tiles["consistency"] = (
         f"±{spread:.3f} s" if spread is not None else "",
         tr("standard deviation") if spread is not None else "",
@@ -320,12 +301,12 @@ def _pace_tiles(
     )
     tiles["theoretical"] = _theoretical_tile(stint)
     # A slope needs two laps: with one it is NaN and says nothing.
-    slope = _number(trends.get("pace_dropoff_s_per_lap"))
+    slope = finite(trends.get("pace_dropoff_s_per_lap"))
     if slope is None:
         tiles["pace"] = ("", "", None)
     else:
         # The fitted slope need not describe every individual lap.
-        text = _fmt_gap(slope) if abs(slope) >= 0.0005 else "0.000"
+        text = signed(slope, 3, zero="")
         two_times = counted is not None and np.isfinite(counted).sum() == 2
         note = tr("2 laps · one interval") if two_times else tr("Change per lap")
         tiles["pace"] = (f"{text} s", note, None)
@@ -336,14 +317,14 @@ def _fuel_tiles(df: pd.DataFrame, trends: dict[str, Any]) -> dict[str, TileValue
     """Fuel used per lap (% of the tank) and the laps the tank still holds."""
     tiles: dict[str, TileValue] = {}
     # Already a percentage, like the per-lap column it is the mean of.
-    mean = _number(trends.get("fuel_pct_per_lap_mean"))
+    mean = finite(trends.get("fuel_pct_per_lap_mean"))
     used = _column(df, "fuel_pct_used")
     note = ""
     if used is not None:
         note = tr("{total:.2f} % used in all").format(total=float(np.nansum(used)))
     tiles["fuel_lap"] = (f"{mean:.2f} %" if mean is not None else "", note, None)
 
-    left = _number(trends.get("fuel_laps_remaining"))
+    left = finite(trends.get("fuel_laps_remaining"))
     at_end = _column(df, "fuel_pct_end")
     note = ""
     if left is not None:  # the level the laps are worked out from
@@ -559,18 +540,18 @@ class _Chart(QWidget):
         if self._wheel_keys:
             pieces = []
             for wheel, key in self._wheel_keys.items():
-                value = _number(self.columns[key][row])
+                value = finite(self.columns[key][row])
                 text = f"{value:.2f}" if value is not None else EMDASH
                 pieces.append(swatch_html(theme.wheel_color(wheel), f"{wheel}\u00a0{text}"))
             reading = " &nbsp; ".join(pieces)
         else:
-            value = _number(next(iter(self.columns.values()))[row])
+            value = finite(next(iter(self.columns.values()))[row])
             if value is None:
                 reading = EMDASH
             elif self.unit == "%":
                 reading = f"{value:.2f} %"
             else:
-                reading = _fmt_time(value)
+                reading = format_lap_time_s(value)
         self._reading.setText(f"<b style='color:{guide_color()}'>L{number}</b> &nbsp; {reading}")
         self._reading.show()
 
@@ -812,7 +793,7 @@ class StintTab(QWidget):
                 if delta > 0
                 else theme.current_skin().ink
             )
-            text = _fmt_gap(delta / 1000) if delta else "0.000"
+            text = signed(delta / 1000, 3, zero="")
             return (
                 f"{html.escape(label)}&nbsp; "
                 f"<span style=\"font-family:'{theme.current_skin().digits}'; "
@@ -901,7 +882,7 @@ class StintTab(QWidget):
                 x,
                 self._lap_colors(stint.laps, ordered),
                 in_stint,
-                _number(stint.trends.get("lap_time_best_s")),
+                finite(stint.trends.get("lap_time_best_s")),
                 labelled,
             ),
             self._c_fuel: self._render_fuel_left(df, x, labelled),
@@ -1033,9 +1014,9 @@ class StintTab(QWidget):
         plot = self._p_times
         rule = display_for("lap_time_s")
         y = rule.shown(stored)
-        finite = np.isfinite(y)
-        counted = in_stint & finite
-        limits = axis_range([("lap_time_s", stored[counted if counted.any() else finite])])
+        known = np.isfinite(y)
+        counted = in_stint & known
+        limits = axis_range([("lap_time_s", stored[counted if counted.any() else known])])
         low, high = limits or (0.0, 1.0)
 
         if counted.sum() >= 2:
@@ -1070,10 +1051,10 @@ class StintTab(QWidget):
         at = np.where((y >= low) & (y <= high), y, at)
         symbols = ["t1" if value > high else "t" if value < low else "o" for value in y]
         points = pg.ScatterPlotItem(
-            x=x[finite],
-            y=at[finite],
+            x=x[known],
+            y=at[known],
             size=11,
-            symbol=[s for s, ok in zip(symbols, finite, strict=True) if ok],
+            symbol=[s for s, ok in zip(symbols, known, strict=True) if ok],
             # Hollow: a lap that is not in the averages.
             brush=[
                 pg.mkBrush(color)
@@ -1083,12 +1064,12 @@ class StintTab(QWidget):
                     if theme.current_skin().key == "classic"
                     else theme.current_skin().paper
                 )
-                for color, inside, ok in zip(colors, in_stint, finite, strict=True)
+                for color, inside, ok in zip(colors, in_stint, known, strict=True)
                 if ok
             ],
             pen=[
                 pg.mkPen(theme.current_skin().bg, width=1) if inside else pg.mkPen(color, width=2)
-                for color, inside, ok in zip(colors, in_stint, finite, strict=True)
+                for color, inside, ok in zip(colors, in_stint, known, strict=True)
                 if ok
             ],
         )
@@ -1096,7 +1077,7 @@ class StintTab(QWidget):
         self._add(plot, points, in_bounds=False)
 
         last = len(x) - 1
-        for index in np.flatnonzero(finite):
+        for index in np.flatnonzero(known):
             off_axis = symbols[index] != "o"
             # With many laps only what stands out has its time: the best
             # lap, the laps left out of the averages, the laps off the axis.
@@ -1107,7 +1088,7 @@ class StintTab(QWidget):
                 plot,
                 float(x[index]),
                 float(at[index]),
-                _fmt_time(float(stored[index])),
+                format_lap_time_s(float(stored[index])),
                 # Over the point in the lower half of the chart, under it in the upper one.
                 above=bool(at[index] < (low + high) / 2.0),
                 colour=theme.current_skin().ink if in_stint[index] else theme.current_skin().soft,
@@ -1245,6 +1226,5 @@ __all__ = [
     "selection_status_html",
     "stint_notes_html",
     "stint_tiles",
-    "swatch_html",
     "with_failures",
 ]

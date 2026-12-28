@@ -25,13 +25,13 @@ Nothing here decides for the driver: it is a broadcast, not a pit wall.
 
 from __future__ import annotations
 
-import math
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 from .car_alerts import dashboard_warnings, driver_events, pit_limiter_on
 from .constants import WHEEL_ORDER_CANON
+from .finite import finite
 from .lap_pace import lap_pace
 from .map_markers import map_arrow, map_finish_index, map_splits, penalty_label, race_position
 from .map_pits import map_pit_paths
@@ -79,14 +79,6 @@ def _int(value: Any) -> int | None:
         return int(value) if value is not None else None
     except (TypeError, ValueError):
         return None
-
-
-def _number(value: Any) -> float | None:
-    try:
-        number = float(value) if value is not None else None
-    except (TypeError, ValueError):
-        return None
-    return number if number is not None and math.isfinite(number) else None
 
 
 def _mode(snap: Mapping[str, Any]) -> str:
@@ -221,7 +213,7 @@ class PlaceWatch:
         after it gained (+1) or lost (-1) a place. The key is the one
         :func:`observer_state` looks its rows up by.
         """
-        clock = _number(snap.get("ts"))
+        clock = finite(snap.get("ts"))
         if clock is None:
             clock = self._clock
         rows = _rows(snap)
@@ -336,10 +328,10 @@ class GapWatch:
         # The trailing car carries the interval. A full lap apart gives no
         # interval, but two close cars can straddle the finish line.
         trailing = row if offset < 0 else other
-        rival, gap = _stint(other), _number(trailing.get("interval_s"))
+        rival, gap = _stint(other), finite(trailing.get("interval_s"))
         point: tuple[str, int] | None = None
         if gap is None:
-            ms = _number(trailing.get("interval_ms"))
+            ms = finite(trailing.get("interval_ms"))
             if ms is None or row.get("lap") != other.get("lap"):
                 return None
             gap = ms / 1000
@@ -493,7 +485,7 @@ class TyreWatch:
             driver.get("pit_stops"),
         )
         lap = _int(driver.get("lap"))
-        clock = _number(snap.get("ts"))
+        clock = finite(snap.get("ts"))
         if (
             clock is None
             or clock < self._clock
@@ -535,8 +527,8 @@ def _tyres(snap: Mapping[str, Any], active: Mapping[str, list[str]] | None) -> l
         result.append(
             {
                 "corner": corner,
-                "temp_c": _number(now.get("temp_c")),
-                "mean_c": _number(means.get(corner)),
+                "temp_c": finite(now.get("temp_c")),
+                "mean_c": finite(means.get(corner)),
                 "grip_pct": None if grip is None else round(100.0 * grip, 1),
                 "active": [event for event in _TYRE_EVENTS if now.get(event) is True]
                 if active is None
@@ -733,7 +725,7 @@ def observer_state(
     ``fuel_margin_laps`` is the capture's estimated surplus at the finish.
     """
     rows = _rows(snap)
-    taken, age = _number(snap.get("ts")), _number(snap.get("cars_age_s"))
+    taken, age = finite(snap.get("ts")), finite(snap.get("cars_age_s"))
     if public_only:
         rows = [{**row, "view": False} if row.get("view") else row for row in rows]
     mode = _mode(snap)
@@ -755,7 +747,7 @@ def observer_state(
         # A fresh off-path report still includes the car's speed. Older
         # snapshots with a null node cannot distinguish this case from lag.
         has_report = row.get("node", 0) is not None or row.get("off_path") is True
-        speed = _number(row.get("speed_kmh")) if live and has_report else None
+        speed = finite(row.get("speed_kmh")) if live and has_report else None
         # The observed car has stricter capture checks for gaps. Keep
         # its figure identical in both panels, including older snapshots.
         pace = _int((snap if row.get("view") else row).get("pace_3_ms"))
@@ -785,9 +777,9 @@ def observer_state(
             "penalty": penalty_label(row.get("penalty")) if live else "",
             "events": driver_events(row) if live else {},
             "stops": _int(row.get("pit_stops")) or 0,
-            "x": _number(row.get("x")),
-            "y": _number(row.get("y")),
-            "heading_rad": _number(row.get("heading_rad")),
+            "x": finite(row.get("x")),
+            "y": finite(row.get("y")),
+            "heading_rad": finite(row.get("heading_rad")),
             "arrow": map_arrow(row, viewed_pos, race_position(row, mode)),
             "blue": bool(row.get("blue_flag")),
             "yellow": bool(row.get("yellow_flag")),
@@ -836,7 +828,7 @@ def observer_state(
         # time, how it compares with the best and the gaps say nothing.
         racing = not out_rows[mine]["finished"]
         on_track = live and racing and not out_rows[mine]["pit"]
-        closing = {side: _number(trends.get(side)) if on_track else None for side in GapWatch.SIDES}
+        closing = {side: finite(trends.get(side)) if on_track else None for side in GapWatch.SIDES}
         previous = _reference_times(snap.get("view_previous_best_sectors_ms"), sectors)
         qualifying = _reference_times(snap.get("qualifying_ref_sectors_ms"), sectors)
         # A reference without the corresponding classified time cannot identify a rival.
@@ -867,10 +859,10 @@ def observer_state(
             ),
             "behind": _rival(behind, behind, closing["behind"]) if behind is not None else None,
             # What the capture knows of the car it runs beside, and of no other.
-            "speed_kmh": _number(snap.get("view_speed_kmh")),
-            "speed_delta_kmh": (_number(snap.get("speed_delta_kmh_vs_best")) if on_track else None),
+            "speed_kmh": finite(snap.get("view_speed_kmh")),
+            "speed_delta_kmh": (finite(snap.get("speed_delta_kmh_vs_best")) if on_track else None),
             "gear": _gear(snap.get("view_gear")),
-            "rpm": _number(snap.get("view_rpm")),
+            "rpm": finite(snap.get("view_rpm")),
             "limiter": pit_limiter_on(snap.get("view_show_lights")) if current else None,
             "throttle_pct": _pedal_pct(inputs.get("view_throttle")),
             "brake_pct": _pedal_pct(inputs.get("view_brake")),
@@ -887,12 +879,12 @@ def observer_state(
             "pace": _pace(rows, mode),
             "lap_ms": _int(snap.get("current_lap_ms")) if racing else None,
             "delta_ms": _int(snap.get("delta_vs_best_ms")) if racing else None,
-            "fuel_pct": _number(snap.get("view_fuel_pct")),
-            "fuel_laps": _number(snap.get("fuel_laps_remaining")),
-            "fuel_burn_pct_per_lap": _number(snap.get("fuel_burn_pct_per_lap")),
+            "fuel_pct": finite(snap.get("view_fuel_pct")),
+            "fuel_laps": finite(snap.get("fuel_laps_remaining")),
+            "fuel_burn_pct_per_lap": finite(snap.get("fuel_burn_pct_per_lap")),
             # A lapped driver may take the flag before completing the full distance.
             "fuel_margin_laps": (
-                _number(snap.get("fuel_margin_laps"))
+                finite(snap.get("fuel_margin_laps"))
                 if on_track and laps_total and laps_total > 0 and not out_rows[mine]["laps_down"]
                 else None
             ),

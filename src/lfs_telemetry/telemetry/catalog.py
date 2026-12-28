@@ -49,6 +49,7 @@ from typing import TYPE_CHECKING, Any, TypeVar
 from .. import user_dirs
 from .csv_meta import KIND_IMPORT, KIND_LAP, KIND_SESSION, Preamble, read_preamble
 from .file_identity import file_key
+from .finite import positive
 from .lap_position import RULER_COLUMN, TRAVELLED_COLUMN
 from .session_naming import lap_index_of, without_lap_index
 
@@ -317,14 +318,6 @@ def _stat(path: Path) -> os.stat_result | None:
     return st if stat_module.S_ISREG(st.st_mode) else None
 
 
-def _number(value: Any) -> float | None:
-    """A JSON number as a positive finite float, else ``None``."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
-    number = float(value)
-    return number if number == number and 0.0 < number < float("inf") else None
-
-
 def _text(value: Any) -> str | None:
     return value.strip() or None if isinstance(value, str) else None
 
@@ -352,8 +345,8 @@ def _from_preamble(path: Path, st: os.stat_result, preamble: Preamble) -> Captur
         else lap_index_of(path)
     )
     complete = False if session else meta.get("complete") is not False
-    duration = _number(meta.get("duration_s"))
-    lap_time_ms = None if session else _number(meta.get("lap_time_ms"))
+    duration = positive(meta.get("duration_s"))
+    lap_time_ms = None if session else positive(meta.get("lap_time_ms"))
     lap_time = None
     if lap_time_ms is not None:
         lap_time = lap_time_ms / 1000.0

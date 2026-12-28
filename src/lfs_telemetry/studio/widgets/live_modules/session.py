@@ -47,8 +47,12 @@ from ..live_data_source import (
 )
 from ._base import (
     CAPTION_PT,
+    CENTRE,
+    DEFAULT_OPACITY,
+    LEFT,
     NOTE_PT,
     PAD,
+    RIGHT,
     _LiveModuleWindow,
     fit_width,
     text_width,
@@ -256,10 +260,6 @@ def build_session_view(snap: Mapping[str, Any], *, compact: bool = False) -> Ses
 # Window
 # ---------------------------------------------------------------------------
 
-_LEFT = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-_RIGHT = int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-_CENTRE = int(Qt.AlignmentFlag.AlignCenter)
-
 _LAYOUT_COMPACT = "compact"
 _LAYOUT_DETAILED = "detailed"
 _TIMING_COLOURS = {"fastest": OVERLAY_FASTEST, "pb": OVERLAY_GOOD, "bad": OVERLAY_BAD}
@@ -300,7 +300,7 @@ class SessionInfoWindow(_LiveModuleWindow):
         self,
         source: LiveDataSource,
         *,
-        opacity: float = 0.85,
+        opacity: float = DEFAULT_OPACITY,
     ) -> None:
         super().__init__(
             source,
@@ -488,9 +488,9 @@ class SessionInfoWindow(_LiveModuleWindow):
         # Changes in the number of cars never move the lap or the delta.
         caption = self._caption_font()
         fields = (
-            (view.mode, view.position, _LEFT, OVERLAY_DRIVER),
-            (tr("LAP"), view.lap, _CENTRE, OVERLAY_TEXT),
-            (tr("DELTA"), view.delta, _RIGHT, delta_colour),
+            (view.mode, view.position, LEFT, OVERLAY_DRIVER),
+            (tr("LAP"), view.lap, CENTRE, OVERLAY_TEXT),
+            (tr("DELTA"), view.delta, RIGHT, delta_colour),
         )
         for i, (label, value, flags, colour) in enumerate(fields):
             left = pad + i * third
@@ -578,7 +578,7 @@ class SessionInfoWindow(_LiveModuleWindow):
         p.drawRoundedRect(badge, self._px(3), self._px(3))
         p.setFont(fit_width(font, text, badge.width() - self._px(6)))
         p.setPen(OVERLAY_INK)
-        p.drawText(badge, _CENTRE, text)
+        p.drawText(badge, CENTRE, text)
 
     def _stripe(self, p: QPainter, area: QRectF) -> None:
         """Separate the classification from the timing panel in both layouts."""
@@ -613,14 +613,14 @@ class SessionInfoWindow(_LiveModuleWindow):
             value = QFontMetricsF(font).elidedText(
                 value, Qt.TextElideMode.ElideRight, available.width()
             )
-        self._draw_text(p, row, _LEFT, label, caption_font, OVERLAY_CAPTION)
+        self._draw_text(p, row, LEFT, label, caption_font, OVERLAY_CAPTION)
         if runs:
             draw_name(p, available, value, runs, font, OVERLAY_TEXT, edged=self._edged())
             return
         self._draw_text(
             p,
             available,
-            _RIGHT if template else _LEFT,
+            RIGHT if template else LEFT,
             value,
             font,
             OVERLAY_CAPTION if value in (NO_VALUE, "--:--.---") else colour,
@@ -641,14 +641,14 @@ class SessionInfoWindow(_LiveModuleWindow):
         time_head = tr("LAST") if view.is_race else tr("BEST")
         time_column = 3 if view.is_race else 2
         columns: list[tuple[str, float, int]] = [
-            ("#", px(16.0), _RIGHT),
-            (tr("DRIVER"), 0.0, _LEFT),
-            *([(tr("LAP"), px(34.0), _RIGHT)] if view.is_race else []),
-            (time_head, px(58.0), _RIGHT),
+            ("#", px(16.0), RIGHT),
+            (tr("DRIVER"), 0.0, LEFT),
+            *([(tr("LAP"), px(34.0), RIGHT)] if view.is_race else []),
+            (time_head, px(58.0), RIGHT),
             # Timed sessions leave the lap column free for thousandths.
-            (tr("GAP"), px(34.0 if view.is_race else 43.0), _RIGHT),
-            (tr("INT"), px(32.0 if view.is_race else 43.0), _RIGHT),
-            (tr("PIT"), px(39.0), _RIGHT),
+            (tr("GAP"), px(34.0 if view.is_race else 43.0), RIGHT),
+            (tr("INT"), px(32.0 if view.is_race else 43.0), RIGHT),
+            (tr("PIT"), px(39.0), RIGHT),
         ]
         spacing = px(5.0)
         fixed = sum(width for _head, width, _flags in columns) + spacing * (len(columns) - 1)
@@ -679,7 +679,7 @@ class SessionInfoWindow(_LiveModuleWindow):
             self._draw_text(
                 p,
                 QRectF(pad, top, inner_w, row_h),
-                _LEFT,
+                LEFT,
                 tr("-- no classification yet --"),
                 self._font(NOTE_PT - 0.5),
                 OVERLAY_CAPTION,

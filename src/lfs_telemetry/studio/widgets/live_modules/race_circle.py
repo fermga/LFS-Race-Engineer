@@ -21,12 +21,9 @@ from ...theme import (
     OVERLAY_ROAD,
     OVERLAY_TEXT,
 )
-from ._base import NOTE_PT
+from ._base import CENTRE, NOTE_PT, WRAP
 from ._round import _GlassWindow
 from ._symbols import paint_car
-
-_CENTRE = int(Qt.AlignmentFlag.AlignCenter)
-_WRAP = int(Qt.TextFlag.TextWordWrap)
 
 _NOTES = {
     WAITING: tr_noop("Waiting for InSim"),
@@ -148,7 +145,7 @@ class RaceCircleWindow(_GlassWindow):
                 room = QRectF(middle.x() - reach, middle.y() - reach, 2.0 * reach, 2.0 * reach)
                 font = self._font(NOTE_PT - 1.0)
                 self._draw_text(
-                    p, room, _CENTRE | _WRAP, tr(_NOTES[view.note]), font, OVERLAY_CAPTION
+                    p, room, CENTRE | WRAP, tr(_NOTES[view.note]), font, OVERLAY_CAPTION
                 )
             return
         p.save()

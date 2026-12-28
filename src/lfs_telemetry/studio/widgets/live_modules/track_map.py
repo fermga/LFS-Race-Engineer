@@ -35,6 +35,7 @@ from PySide6.QtGui import (
 )
 
 from ....lfs_paths import settings_bool, settings_float
+from ....telemetry.finite import finite
 from ....telemetry.map_markers import (
     SplitLine,
     map_role,
@@ -58,8 +59,9 @@ from ...theme import (
 )
 from .._map_direction import direction_arrow
 from .._map_road import pit_lane_path, pit_lane_pen, road_path, with_pit_bounds
-from ..live_data_source import LiveDataSource, snapshot_observed_row
-from ._pose import Pose, fine_pose, number, row_pose
+from ..live_data_source import LiveDataSource, snapshot_observed_row, snapshot_track
+from ._base import DEFAULT_OPACITY
+from ._pose import Pose, fine_pose, row_pose
 from ._symbols import paint_car
 from ._zoom import ZOOM_STEP, _ZoomWindow
 
@@ -241,7 +243,7 @@ def _on_the_road(snap: Mapping[str, Any]) -> tuple[_Placed, ...]:
         # A car on the pit lane can be off the main path, but a delayed
         # car has neither a valid node nor a fresh heading.
         pit = bool(row.get("in_pit"))
-        turned = number(row.get("heading_rad")) is not None
+        turned = finite(row.get("heading_rad")) is not None
         if row.get("node", 0) is None and not (pit and turned):
             continue
         pose = row_pose(row if turned else {**row, "heading_rad": 0.0})
@@ -390,7 +392,7 @@ class TrackMapWindow(_ZoomWindow):
 
     MODULE_ID = "track_map"
 
-    def __init__(self, source: LiveDataSource, *, opacity: float = 0.85) -> None:
+    def __init__(self, source: LiveDataSource, *, opacity: float = DEFAULT_OPACITY) -> None:
         self._road_key: tuple[Any, ...] | None = None
         self._road = QImage()
         self._timing_areas: tuple[QRectF, ...] = ()
@@ -425,11 +427,6 @@ class TrackMapWindow(_ZoomWindow):
 
     # ----- Zoom ----------------------------------------------------------
 
-    def _code(self) -> str:
-        track = self._snap.get("track") if self._snap else None
-        code = track.strip().upper() if isinstance(track, str) else ""
-        return code if code.isascii() and code.isalnum() else ""
-
     def _fit_span(self, circuit: _Circuit) -> float:
         """Metres across the shorter side of the map while the whole circuit fits."""
         area = self._area()
@@ -455,7 +452,7 @@ class TrackMapWindow(_ZoomWindow):
         return _follow(area, frame) if frame else _projection(circuit, area, self._px(13))
 
     def _has_zoom(self) -> bool:
-        code = self._code()
+        code = snapshot_track(self._snap)
         return bool(code) and _circuit(code) is not None
 
     def _zoom_area(self) -> QRectF:
@@ -463,7 +460,7 @@ class TrackMapWindow(_ZoomWindow):
 
     def zoom(self, steps: float) -> None:
         """Bring the map closer by *steps* notches, or back when negative."""
-        code = self._code()
+        code = snapshot_track(self._snap)
         circuit = _circuit(code) if code else None
         if circuit is None or not steps:
             return
@@ -493,7 +490,7 @@ class TrackMapWindow(_ZoomWindow):
     def _can_zoom(self, name: str) -> bool:
         if name == "fit":
             return self._span is not None
-        code = self._code()
+        code = snapshot_track(self._snap)
         circuit = _circuit(code) if code else None
         if circuit is None:
             return False
@@ -532,11 +529,10 @@ class TrackMapWindow(_ZoomWindow):
         snap = self._snap
         if not snap or snap.get("capture_ended") or snap.get("insim_connected") is False:
             return _MapView(message=tr("Waiting for InSim"))
-        track = snap.get("track")
-        code = track.strip().upper() if isinstance(track, str) else ""
+        code = snapshot_track(snap)
         if not code:
             return _MapView(message=tr("Waiting for InSim"))
-        circuit = _circuit(code) if code.isascii() and code.isalnum() else None
+        circuit = _circuit(code)
         if not circuit:
             return _MapView(message=tr("Track reference unavailable"))
         area = self._area()

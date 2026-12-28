@@ -21,6 +21,7 @@ from lfs_telemetry.studio.theme import (
     OVERLAY_TEXT,
 )
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
+from lfs_telemetry.studio.widgets.live_modules import grip_trend as grip_layer
 from lfs_telemetry.studio.widgets.live_modules._example import ExampleSource
 from lfs_telemetry.studio.widgets.live_modules.grip_trend import GripTrendWindow
 from lfs_telemetry.studio.widgets.live_modules.pace import PaceWindow
@@ -186,7 +187,7 @@ def test_the_mean_is_drawn_over_the_tyres_where_their_lines_cross(layer):
         view = win._build_view()
         (mean,) = view.tyres[0].lines
         assert all(tyre.lines[0][1] == mean[1] for tyre in view.tyres)
-        _room, plot, _column = win._rooms()
+        plot = win._plot(win._px(grip_layer._NAME + grip_layer._FIGURE))
         across, down = mean[1]
         image = win.render_to_image()
         ratio = image.width() / win.width()

@@ -71,6 +71,7 @@ from .derived import (
     sample_period_s,
     track_code,
 )
+from .finite import positive
 from .frames import world_to_car
 from .lap_position import RULER_COLUMN, TRAVELLED_COLUMN, LapAxis, lap_axis_from_frame
 from .observables import CarSpec, car_spec_for
@@ -902,14 +903,6 @@ def _first_text(df: pd.DataFrame, column: str) -> str | None:
     return str(values.iloc[0]) if not values.empty else None
 
 
-def _positive(value: Any) -> float | None:
-    """``value`` as a positive finite float, else ``None`` (booleans are not numbers)."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
-    number = float(value)
-    return number if np.isfinite(number) and number > 0.0 else None
-
-
 def _last_positive(df: pd.DataFrame, column: str) -> float | None:
     """Last finite, positive value of a numeric column."""
     if column not in df.columns:
@@ -1062,7 +1055,7 @@ def _lap_time(
     lap: LapTelemetry, *, complete: bool, race_start: bool, duration_s: float | None
 ) -> tuple[float | None, str | None]:
     """Lap time of a lap file and where it comes from (see :class:`LapFacts`)."""
-    declared = _positive(lap.meta.get("lap_time_ms"))
+    declared = positive(lap.meta.get("lap_time_ms"))
     if declared is not None:
         return declared / 1000.0, LAP_TIME_OFFICIAL
     if not complete:
@@ -1104,7 +1097,7 @@ def _describe(lap: LapTelemetry) -> LapFacts:
     samples = len(df)
 
     start_ms: float | None = None
-    duration: float | None = _positive(meta.get("duration_s"))
+    duration: float | None = positive(meta.get("duration_s"))
     if "time_ms" in df.columns and samples:
         stamps = pd.to_numeric(df["time_ms"], errors="coerce").to_numpy(dtype=float)
         timed = stamps[np.isfinite(stamps)]

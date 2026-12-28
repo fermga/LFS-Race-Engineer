@@ -101,7 +101,7 @@ print(round(float(longitudinal), 3), round(float(lateral), 3))  # 5.0 0.0
 | `corner_report` | what a lap did in each corner (speed in, lowest and out, where the brake went on and the throttle was floored, seconds locked, spinning or sliding, balance, time through it) and the lap cut into zones, corners and the stretches between them, whose times add up to the lap: where the time went |
 | `track/` | LFS track files and the track tables (see [section 11](#11-tracks)) |
 | `plot_axes` | which channel goes on which axis in the viewer scripts |
-| `dsp`, `heading`, `constants`, `session_naming`, `file_identity` | small helpers |
+| `dsp`, `heading`, `constants`, `session_naming`, `file_identity`, `finite` | small helpers |
 
 `lfs_telemetry.telemetry` re-exports the names most code needs
 (`LapTelemetry`, `StintTelemetry`, `LapComparison`, `read_csv_dataframe`

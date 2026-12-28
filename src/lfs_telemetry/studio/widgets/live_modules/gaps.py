@@ -16,7 +16,7 @@ from ...theme import (
 )
 from .._format import format_gap_meters, format_gap_seconds, format_position
 from ..live_data_source import LiveDataSource
-from ._base import NOTE_PT, PAD, VALUE_PT, _LiveModuleWindow
+from ._base import DEFAULT_OPACITY, NOTE_PT, PAD, VALUE_PT, _LiveModuleWindow
 
 _POSITION_SEPARATOR = "  "
 
@@ -31,7 +31,7 @@ class _GapWindow(_LiveModuleWindow):
         self,
         source: LiveDataSource,
         *,
-        opacity: float = 0.85,
+        opacity: float = DEFAULT_OPACITY,
     ) -> None:
         super().__init__(
             source,

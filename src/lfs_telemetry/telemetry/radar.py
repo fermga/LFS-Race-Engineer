@@ -6,6 +6,9 @@ import math
 from collections.abc import Iterable, Mapping
 from typing import Any, NamedTuple
 
+from ..signs import RADAR_RED_M, RADAR_SCALE_M
+from .finite import finite
+
 #: The body of a car, metres. LFS cars are 3.1 to 4.7 m long and 1.5 to 2.0 m
 #: wide, and InSim does not say which car is how big.
 CAR_LENGTH_M = 4.2
@@ -46,24 +49,14 @@ class _Car(NamedTuple):
     tag: Any
 
 
-def _finite(value: Any) -> float | None:
-    if value is None or isinstance(value, bool):
-        return None
-    try:
-        number = float(value)
-    except (TypeError, ValueError, OverflowError):
-        return None
-    return number if math.isfinite(number) else None
-
-
 def _cars(raw: Any, tags: Mapping[Any, Any]) -> Iterable[_Car]:
     for car in raw if isinstance(raw, list) else ():
         if not isinstance(car, Mapping) or car.get("view"):
             continue
-        x, y, distance = (_finite(car.get(key)) for key in ("x", "y", "d"))
+        x, y, distance = (finite(car.get(key)) for key in ("x", "y", "d"))
         if x is None or y is None or distance is None or distance <= 0:
             continue
-        heading, vx, vy, turn = (_finite(car.get(key)) or 0.0 for key in ("h", "vx", "vy", "w"))
+        heading, vx, vy, turn = (finite(car.get(key)) or 0.0 for key in ("h", "vx", "vy", "w"))
         plid = car.get("plid")
         yield _Car(x, y, heading, vx, vy, turn, plid, tags.get(plid))
 
@@ -81,13 +74,13 @@ def body_distance_m(x: float, y: float, heading_deg: float) -> float:
 
 
 def _rim(value: Any, tag: Any) -> RimGap | None:
-    gap = _finite(value)
+    gap = finite(value)
     return (float(round(gap)), tag) if gap is not None and gap > 0 else None
 
 
 def quantize_view(view: RadarView, step_m: float) -> RadarView:
     """Round the places of the cars once the zoom, the rim and the lamps are settled."""
-    step = _finite(step_m)
+    step = finite(step_m)
     if step is None or step <= 0:
         return view
 
@@ -105,7 +98,7 @@ class RadarModel:
     """The cars around one observed driver, and the zoom of the dial that shows them."""
 
     def __init__(self) -> None:
-        self._scale_m = 30.0
+        self._scale_m = RADAR_SCALE_M
         self._zoom = 0
         self._cars: tuple[_Car, ...] = ()
         # The raced cars, ahead and behind: which they are and how far.
@@ -121,8 +114,8 @@ class RadarModel:
         return max(min(MIN_RANGE_M, widest), widest * ZOOM_FACTORS[zoom])
 
     def _auto_range(self, nearest: float, scale_m: float) -> float:
-        scale = _finite(scale_m)
-        widest = max(5.0, scale) if scale is not None else 30.0
+        scale = finite(scale_m)
+        widest = max(5.0, scale) if scale is not None else RADAR_SCALE_M
         if widest != self._scale_m:
             self._scale_m = widest
             self._zoom = 0
@@ -153,7 +146,7 @@ class RadarModel:
         )
 
     def view(
-        self, scale_m: float = 30.0, red_m: float = 2.0, *, after_s: float = 0.0
+        self, scale_m: float = RADAR_SCALE_M, red_m: float = RADAR_RED_M, *, after_s: float = 0.0
     ) -> tuple[float, RadarView]:
         """Range and cars in our frame, *after_s* seconds past the snapshot.
 

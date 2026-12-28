@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
 from .. import theme
 from ..i18n import tr
 from ..studio_styles import tile_sheet
-from ._format import EMDASH
+from ._format import EMDASH, MINUS
 from ._info_button import InfoButton
 from ._session_help import session_help
 from ._type import installed_family, tabular_font
@@ -145,9 +145,9 @@ class KpiTile(QFrame):
         if change:
             delta = skin.soft
             if self._timed:
-                delta = skin.good if change.startswith(("−", "-")) else skin.bad
+                delta = skin.good if change.startswith(MINUS) else skin.bad
                 if skin.key == "classic":
-                    delta = theme.MAP_GAIN_COLOR if change.startswith("−") else "#ff8087"
+                    delta = theme.MAP_GAIN_COLOR if change.startswith(MINUS) else "#ff8087"
             weight = 700 if self._timed else 600
             sheet = f"color: {delta}; font-weight: {weight}; font-size: 9pt;"
             if self._change.styleSheet() != sheet:

@@ -39,7 +39,7 @@ from ..theme import (
     MAP_LEVEL_COLOR,
     MAP_LOSS_COLOR,
 )
-from ._format import EMDASH
+from ._format import EMDASH, signed
 from ._type import tabular_font
 
 #: A difference of time under this, in seconds, is neither a gain nor a loss.
@@ -115,13 +115,6 @@ class _DeltaDelegate(QStyledItemDelegate):
         )
 
 
-def _signed(value: float, decimals: int) -> str:
-    text = f"{abs(value):.{decimals}f}"
-    if float(text) == 0.0:
-        return f"±{text}"
-    return f"+{text}" if value > 0 else f"−{text}"
-
-
 def _with_difference(value: float, against: float | None, decimals: int = 0) -> str:
     """``"81 (+4)"``: a figure and, with a reference, its difference to it."""
     if not math.isfinite(value):
@@ -129,7 +122,7 @@ def _with_difference(value: float, against: float | None, decimals: int = 0) -> 
     text = f"{value:.{decimals}f}"
     if against is None or not math.isfinite(against):
         return text
-    return f"{text} ({_signed(value - against, decimals)})"
+    return f"{text} ({signed(value - against, decimals, zero='±')})"
 
 
 def _past_the_limit(figures: CornerFigures) -> str:
@@ -383,7 +376,7 @@ class CornerTable(QTableWidget):
             item = self._put(row, _DELTA, EMDASH)
             self._style_delta(item)
             return
-        item = self._put(row, _DELTA, _signed(lost, 2))
+        item = self._put(row, _DELTA, signed(lost, 2, zero="±"))
         item.setData(Qt.ItemDataRole.UserRole, lost)
         # The lap is the sum of the zones, not a zone to scale them against.
         if row < self.rowCount() - 1:

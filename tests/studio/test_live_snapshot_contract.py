@@ -130,7 +130,6 @@ READERS: dict[str, tuple[str, ...]] = {
     "tyres[].tan_slip": ("grip",),
     "tyres[].touching": ("grip", OBSERVER),
     "tyres[].slip_frac_peak": ("grip", OBSERVER),
-    "tyres[].slip_excess": ("grip",),
     "tyres[].lock": ("grip", OBSERVER),
     "tyres[].spin": ("grip", OBSERVER),
     "tyres[].slide": ("grip", OBSERVER),

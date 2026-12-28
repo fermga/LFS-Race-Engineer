@@ -74,7 +74,7 @@ from ...telemetry import LapTelemetry, StintTelemetry
 from ...telemetry.display import axis_range, display_for
 from ...telemetry.sectors import shared_split_distances_m, theoretical_best
 from .. import theme
-from ..chart_theme import style_plot
+from ..chart_theme import style_plot, swatch_html
 from ..charts.lap_legend import lap_display_names
 from ..i18n import tr
 from ..models import LapLoader
@@ -87,7 +87,7 @@ from ._info_button import InfoButton
 from ._session_help import session_help
 from ._tiles import TileRow
 from ._type import installed_family, tabular_font
-from .stint_tab import selection_status_html, swatch_html, with_failures
+from .stint_tab import selection_status_html, with_failures
 
 LOG = logging.getLogger(__name__)
 
@@ -132,10 +132,6 @@ def _sector_color(index: int) -> str:
         else theme.SECTOR_COLORS
     )
     return colors[index % len(colors)]
-
-
-def _fmt_s(v: float) -> str:
-    return format_finite(v, digits=3)
 
 
 @dataclass(frozen=True)
@@ -318,7 +314,7 @@ def sector_tiles(table: SectorTable) -> dict[str, tuple[str, str]]:
     )
     to_find = best_lap - theoretical
     tiles["to_find"] = (
-        f"{_fmt_s(max(to_find, 0.0))} s" if known else "",
+        f"{max(to_find, 0.0):.3f} s" if known else "",
         tr("best sum − theoretical") if known else "",
     )
     for index, (seconds, holder) in enumerate(zip(table.best, table.best_rows, strict=True)):
@@ -839,7 +835,7 @@ class SectorsTab(QWidget):
                     row,
                     k + 1,
                     _time_cell(
-                        _fmt_s(seconds),
+                        format_finite(seconds, digits=3),
                         _delta_text(seconds - float(table.best[k]), marks[k][row]),
                         marks[k][row],
                         seconds,

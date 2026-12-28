@@ -19,7 +19,7 @@ from ....signs import (
     TYRE_SHAPE,
 )
 from ....telemetry.constants import SPEED_MS_TO_KMH, WHEEL_ORDER_CANON
-from ....telemetry.tyre_state import TyreState, grip_in_hand, state_of
+from ....telemetry.tyre_state import events_of, grip_in_hand
 from ...i18n import tr
 from ...theme import (
     MAP_ARROW_COLORS,
@@ -37,12 +37,10 @@ from ...theme import (
 )
 from .._format import NO_VALUE
 from ..live_data_source import LiveDataSource
-from ._base import NOTE_PT, PAD, _LiveModuleWindow
+from ._base import CENTRE, DEFAULT_OPACITY, NOTE_PT, PAD, _LiveModuleWindow, faded
 from ._glide import MOST_S, Glide
 from ._stamp import stamp
 from ._symbols import paint_car, sign_path, svg_path
-
-_CENTRE = int(Qt.AlignmentFlag.AlignCenter)
 
 # ---------------------------------------------------------------------------
 # What the panel shows
@@ -91,21 +89,9 @@ _BAND_COLORS = {
 }
 
 
-def band_of(state: TyreState) -> int:
-    """Colour band of a wheel: airborne, good, near the limit, past it or far past it."""
-    if not state.on_ground:
-        return _BAND_AIRBORNE
-    if state.far_past_limit:
-        return _BAND_SLIDING
-    if state.past_limit:
-        return _BAND_PAST
-    if state.near_limit:
-        return _BAND_MARGINAL
-    return _BAND_GOOD
-
-
-# The map classifies the physical state with band_of. On the overlay the
-# colour of a tyre and its legend use just the level on screen, as Observer does.
+# The colour of a tyre and its key go by the level on screen alone, as on the
+# page of Observer. The map of Studio goes by what the tyre does
+# (:func:`~lfs_telemetry.telemetry.track_map.worst_tyre_band`).
 _RESERVE_BANDS = tuple(
     (*GRIP_LEVELS[level], band)
     for level, band in (
@@ -141,8 +127,6 @@ def grip_scale() -> list[tuple[str, int | None, QColor]]:
 _WheelView = tuple[str, int | None, int, tuple[bool, bool, bool]]
 _GripView = tuple[_WheelView, ...]
 
-_IN_THE_AIR = TyreState(False, 1.0, False, False, False)
-
 
 class TyreRiskWindow(_LiveModuleWindow):
     """Per-wheel grip panel: grip in hand, and what a tyre past its limit is doing."""
@@ -153,7 +137,7 @@ class TyreRiskWindow(_LiveModuleWindow):
         self,
         source: LiveDataSource,
         *,
-        opacity: float = 0.85,
+        opacity: float = DEFAULT_OPACITY,
     ) -> None:
         super().__init__(
             source,
@@ -194,10 +178,10 @@ class TyreRiskWindow(_LiveModuleWindow):
                 hold[light] = max(0, hold[light] - 1)
 
             row = by_corner.get(corner)
-            state = state_of(row, speed_ms) if isinstance(row, dict) else _IN_THE_AIR
-            for light, on in zip(LIGHTS, (state.lock, state.spin, state.slide), strict=True):
-                if on:
-                    hold[light] = LIGHT_HOLD_TICKS
+            if row is not None:
+                for light, on in zip(LIGHTS, events_of(row, speed_ms), strict=True):
+                    if on:
+                        hold[light] = LIGHT_HOLD_TICKS
 
             grip = grip_in_hand(row) if row is not None else None
             if grip is None:
@@ -243,7 +227,7 @@ class TyreRiskWindow(_LiveModuleWindow):
                 QRectF(
                     pad, self._px(26.0), self.width() - 2.0 * pad, self.height() - self._px(36.0)
                 ),
-                _CENTRE,
+                CENTRE,
                 tr("no wheel telemetry"),
                 self._font(NOTE_PT),
                 OVERLAY_CAPTION,
@@ -265,12 +249,6 @@ class TyreRiskWindow(_LiveModuleWindow):
             box = QRectF(spot.x() - width / 2.0, spot.y() - height / 2.0, width, height)
             signs = [sign for sign, lit in enumerate(lights) if lit]
             paint_tyre(p, box, pct, signs, edged=self._edged())
-
-
-def _faded(colour: QColor, alpha: float) -> QColor:
-    faded = QColor(colour)
-    faded.setAlphaF(alpha)
-    return faded
 
 
 def paint_tyre(
@@ -296,8 +274,8 @@ def paint_tyre(
         p.fillPath(shape, OVERLAY_INSET)
 
     def over(p: QPainter) -> None:
-        p.strokePath(svg_path(TYRE_GROOVES), QPen(_faded(OVERLAY_INK, 0.84), 2.0))
-        p.strokePath(svg_path(TYRE_CUTS), QPen(_faded(OVERLAY_INK, 0.75), 1.6))
+        p.strokePath(svg_path(TYRE_GROOVES), QPen(faded(OVERLAY_INK, 0.84), 2.0))
+        p.strokePath(svg_path(TYRE_CUTS), QPen(faded(OVERLAY_INK, 0.75), 1.6))
         p.strokePath(shape, outline)
 
     def alight(p: QPainter) -> None:
@@ -350,7 +328,7 @@ def _paint_light(p: QPainter, shape: QPainterPath, signs: Sequence[int]) -> None
             Qt.ClipOperation.IntersectClip,
         )
         for width, alpha in ((17.0, 0.10), (12.0, 0.16), (8.0, 0.26)):
-            p.strokePath(shape, QPen(_faded(_GLOWS[sign], alpha), width))
+            p.strokePath(shape, QPen(faded(_GLOWS[sign], alpha), width))
         p.restore()
     p.strokePath(shape, QPen(OVERLAY_INK, 5.0))
     for part, sign in zip(parts, signs, strict=True):
@@ -367,7 +345,6 @@ __all__ = [
     "LIGHT_COLORS",
     "LIGHT_HOLD_TICKS",
     "TyreRiskWindow",
-    "band_of",
     "grip_scale",
     "paint_tyre",
 ]

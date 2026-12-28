@@ -52,6 +52,7 @@ from ..theme import trace_color
 from ._analysis_values import LapReading, comparison, reading_sample
 from ._chart_export import add_chart_exports, add_table_exports
 from ._corner_metrics import corner_change, corner_labels, corner_values
+from ._format import signed
 from ._info_button import InfoButton
 from ._metric_help import metric_help
 from ._section_marker import SectionMarker
@@ -1020,7 +1021,7 @@ class QuestionPage(QWidget):
                 skin = theme.current_skin()
                 colour = skin.good if dt < 0 else skin.bad if dt > 0 else skin.ink
                 _show_cursor_value(
-                    self._delta_value, f'Δ <span style="color:{colour}">{dt:+.3f} s</span>'
+                    self._delta_value, f'Δ <span style="color:{colour}">{signed(dt, 3)} s</span>'
                 )
 
     def _on_cursor_left(self) -> None:

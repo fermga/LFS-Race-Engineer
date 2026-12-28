@@ -26,6 +26,7 @@ from itertools import pairwise
 from typing import Any, NamedTuple
 
 from .constants import WHEEL_ORDER_CANON
+from .finite import finite
 from .lap_averages import TREND_LAPS as SLOPE_LAPS
 from .lap_averages import TREND_LEAST
 from .lap_pace import LEAST_LAPS, PIT_MARK, Line, Point, figure_side
@@ -118,12 +119,10 @@ def _figures(values: object) -> dict[str, float] | None:
         return None
     out = {}
     for corner in WHEEL_ORDER_CANON:
-        value = values.get(corner)
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
+        value = finite(values.get(corner))
+        if value is None:
             return None
-        if not math.isfinite(value):
-            return None
-        out[corner] = float(value)
+        out[corner] = value
     return out
 
 

@@ -521,6 +521,13 @@ versioning; dates are UTC.
   beside them of another.
 - The question after you choose another language names it as the menu does,
   such as **Español**, whatever the language on screen.
+- A lap file renamed by hand, such as `stint_lap5.csv` or `stint_LAP117.CSV`,
+  counts as a lap everywhere. The list of captures took it as one, and the lap
+  folders and Observer did not.
+- Every difference in Studio is written alike, with a real minus sign and never
+  as −0.0. **Sectors**, **Stint**, the table of **Dampers**, the reading under
+  the cursor and the suggestions of **Director** used a hyphen, narrower than
+  the plus.
 
 ## [0.7.3] — 2026-12-24
 

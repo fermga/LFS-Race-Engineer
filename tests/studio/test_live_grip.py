@@ -62,7 +62,7 @@ def _rolling(corner: str, reserve_pct: float) -> dict:
 
 
 def _doing(corner: str, *events: str) -> dict:
-    row = dict(TYRE_ROWS["at_the_limit"], corner=corner, slip_excess=2.0)
+    row = dict(TYRE_ROWS["at_the_limit"], corner=corner)
     return dict(row, **dict.fromkeys(events, True))
 
 

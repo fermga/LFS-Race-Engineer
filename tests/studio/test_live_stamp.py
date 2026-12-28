@@ -144,7 +144,7 @@ def _written(win, text="188", *, size=26.0, colour=OVERLAY_TEXT, font=None) -> n
     canvas.fill(0)
     p = QPainter(canvas)
     font = font or QFont(win._font(size))
-    win._draw_text(p, QRectF(10.3, 8.6, 110, 50), _base._CENTRE, text, font, colour)
+    win._draw_text(p, QRectF(10.3, 8.6, 110, 50), _base.CENTRE, text, font, colour)
     p.end()
     return _pixels(canvas)
 

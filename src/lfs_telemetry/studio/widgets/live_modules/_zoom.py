@@ -15,7 +15,7 @@ from PySide6.QtWidgets import QToolTip
 from ...i18n import tr
 from ...theme import OVERLAY_BORDER, OVERLAY_CARD, OVERLAY_DRIVER, OVERLAY_INK, OVERLAY_TEXT
 from ..live_data_source import LiveDataSource
-from ._base import _LiveModuleWindow
+from ._base import DEFAULT_OPACITY, _LiveModuleWindow
 from ._stamp import stamp
 
 #: One wheel notch or button press, as on the Analysis map.
@@ -29,7 +29,12 @@ class _ZoomWindow(_LiveModuleWindow):
     CONTROLS: tuple[str, ...] = ("adjust", "out", "in", "fit")
 
     def __init__(
-        self, source: LiveDataSource, *, size: tuple[int, int], title: str, opacity: float = 0.85
+        self,
+        source: LiveDataSource,
+        *,
+        size: tuple[int, int],
+        title: str,
+        opacity: float = DEFAULT_OPACITY,
     ) -> None:
         # The zoom answers the mouse only while the user has switched it on.
         self._adjusting = False

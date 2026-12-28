@@ -14,6 +14,7 @@ from typing import Any, NamedTuple
 
 import numpy as np
 
+from .finite import finite
 from .radar import CAR_WIDTH_M
 from .track.loader import cached_theoretical_line
 
@@ -98,12 +99,6 @@ class LineFollower:
         )
 
 
-def _number(value: object) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, int | float):
-        return None
-    return float(value) if math.isfinite(value) else None
-
-
 class LineShare:
     """The part of this lap and of the last one driven with the line under the car."""
 
@@ -146,7 +141,7 @@ class LineShare:
         # OutSim is finer than InSim, which gives every other car.
         pose = snap.get("view_pose")
         place = pose if isinstance(pose, Mapping) else own
-        x, y = _number(place.get("x")), _number(place.get("y"))
+        x, y = finite(place.get("x")), finite(place.get("y"))
         if self._follower is None or own.get("in_pit") or x is None or y is None:
             self._lose_sight()
             return

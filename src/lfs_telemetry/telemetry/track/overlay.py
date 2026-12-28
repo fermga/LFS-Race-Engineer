@@ -42,7 +42,6 @@ from __future__ import annotations
 
 import json
 import logging
-import math
 import os
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -52,6 +51,7 @@ import numpy as np
 
 from ... import user_dirs
 from ...app_paths import candidate_track_image_dirs, config_dir
+from ..finite import finite
 
 _LOG = logging.getLogger(__name__)
 
@@ -209,14 +209,9 @@ def _calibration_from_entry(env: str, entry: object, source: Path) -> OverlayCal
         if name not in entry:
             continue
         value = entry[name]
-        usable = (
-            isinstance(value, (int, float))
-            and not isinstance(value, bool)
-            and math.isfinite(value)
-            and (value > 0 or name not in _POSITIVE_FIELDS)
-        )
-        if usable:
-            kwargs[name] = float(value)
+        number = finite(value)
+        if number is not None and (number > 0 or name not in _POSITIVE_FIELDS):
+            kwargs[name] = number
         else:
             _LOG.warning(
                 "overlay config %s: %s.%s = %r is not a usable number; default kept",

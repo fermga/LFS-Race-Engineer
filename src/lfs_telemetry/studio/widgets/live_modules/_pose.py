@@ -7,13 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-
-def number(value: object) -> float | None:
-    """A finite number of the snapshot, or ``None``."""
-    if isinstance(value, bool) or not isinstance(value, int | float):
-        return None
-    read = float(value)
-    return read if math.isfinite(read) else None
+from ....telemetry.finite import finite
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,7 +43,7 @@ class Pose:
 
 
 def _pose(values: Mapping[str, Any], keys: tuple[str, ...], *, fine: bool) -> Pose | None:
-    x, y, heading, *motion = (number(values.get(key)) for key in keys)
+    x, y, heading, *motion = (finite(values.get(key)) for key in keys)
     if x is None or y is None or heading is None:
         return None
     vx, vy, turn = (value or 0.0 for value in motion)
@@ -59,7 +53,7 @@ def _pose(values: Mapping[str, Any], keys: tuple[str, ...], *, fine: bool) -> Po
 def fine_pose(told: object) -> Pose | None:
     """The pose OutSim gives of the observed car (``view_pose``)."""
     keys = ("x", "y", "heading_rad", "vx_ms", "vy_ms", "yaw_rate")
-    if not isinstance(told, Mapping) or any(number(told.get(key)) is None for key in keys):
+    if not isinstance(told, Mapping) or any(finite(told.get(key)) is None for key in keys):
         return None
     return _pose(told, keys, fine=True)
 
@@ -69,4 +63,4 @@ def row_pose(row: Mapping[str, Any]) -> Pose | None:
     return _pose(row, ("x", "y", "heading_rad", "vx", "vy", "w"), fine=False)
 
 
-__all__ = ["Pose", "fine_pose", "number", "row_pose"]
+__all__ = ["Pose", "fine_pose", "row_pose"]

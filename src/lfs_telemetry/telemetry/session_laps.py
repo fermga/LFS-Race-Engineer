@@ -68,6 +68,7 @@ from .corner_report import (
     zones,
 )
 from .corners import Corner, corners_of
+from .finite import finite
 from .lap import LAP_TIME_OFFICIAL, LapTelemetry, _last_positive
 from .lap_averages import pit_lap_numbers, stint_lap_numbers
 from .session_naming import without_lap_index
@@ -240,13 +241,6 @@ def _listed(values: np.ndarray, digits: int) -> list[Any]:
     return [v if math.isfinite(v) else None for v in rounded.tolist()]
 
 
-def _finite(value: Any) -> float | None:
-    if value is None:
-        return None
-    number = float(value)
-    return number if math.isfinite(number) else None
-
-
 def _channel(lap: LapTelemetry, names: Iterable[str]) -> str | None:
     """The first of ``names`` that ``lap`` has with values."""
     table = lap.enriched
@@ -407,12 +401,12 @@ def digest_lap(
         flying=facts.is_flying,
         race_start=facts.is_race_start,
         pit_in=bool(summary.get("pit_in_lap", False)),
-        pit_at=_finite(summary.get("pit_stop_at")),
+        pit_at=finite(summary.get("pit_stop_at")),
         sectors_ms=official_sectors_ms(lap),
-        fuel_used_frac=_finite(summary.get("fuel_used_frac")),
-        fuel_end_frac=_finite(summary.get("fuel_end_frac")),
+        fuel_used_frac=finite(summary.get("fuel_used_frac")),
+        fuel_end_frac=finite(summary.get("fuel_end_frac")),
         refuel=bool(summary.get("refuel", False)),
-        top_kmh=_finite(summary.get("top_speed_kmh")),
+        top_kmh=finite(summary.get("top_speed_kmh")),
         length_m=float(length),
         speed_scale=_speed_scale(lap, trace),
         traces=traces,

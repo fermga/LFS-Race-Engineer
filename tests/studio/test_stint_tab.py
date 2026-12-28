@@ -127,7 +127,7 @@ def test_the_tiles_give_pace_and_theoretical_best(studio, three_laps):
     assert _tile(tab, "consistency") == ("±0.408 s", tr("standard deviation"))
     # Best sectors 19.0 + 19.5 + 20.0, one second under the best lap.
     assert _tile(tab, "theoretical") == ("58.500", tr("Gap by sectors {gap} s").format(gap="1.000"))
-    assert _tile(tab, "pace") == ("-0.250 s", tr("Change per lap"))
+    assert _tile(tab, "pace") == ("\u22120.250 s", tr("Change per lap"))
     # 60 m/s in the quickest sector of the three laps.
     value, note = _tile(tab, "top_speed")
     assert value.endswith(" km/h") and float(value.split()[0]) == pytest.approx(189.5, abs=0.1)
@@ -721,7 +721,7 @@ def test_reading_a_lap_compares_recorded_times_and_clears_with_the_guide(studio)
     tab._lap_picker.setCurrentIndex(3)
     text = tab._gaps.text()
     assert tr("vs best L{n}").format(n=3) in text and "+1.000" in text
-    assert tr("vs previous L{n}").format(n=4) in text and "-1.000" in text
+    assert tr("vs previous L{n}").format(n=4) in text and "\u22121.000" in text
     tab._lap_picker.setCurrentIndex(2)
     assert tr("vs L{n} (previous and best)").format(n=3) in tab._gaps.text()
     assert tab._gaps.text().count("+2.000") == 1

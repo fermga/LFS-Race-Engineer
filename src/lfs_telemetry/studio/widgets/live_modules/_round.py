@@ -30,7 +30,7 @@ from ...theme import (
     OVERLAY_METAL,
 )
 from ..live_data_source import LiveDataSource
-from ._base import _LiveModuleWindow
+from ._base import DEFAULT_OPACITY, _LiveModuleWindow
 
 # In pixels of the design, from the middle: the edge of the face and its ring.
 _EDGE = 98.0
@@ -73,7 +73,7 @@ class _RoundWindow(_LiveModuleWindow):
     #: its task bar.
     SIZE = (196, 196)
 
-    def __init__(self, source: LiveDataSource, *, opacity: float = 0.85) -> None:
+    def __init__(self, source: LiveDataSource, *, opacity: float = DEFAULT_OPACITY) -> None:
         super().__init__(source, size=self.SIZE, title=self.TITLE, opacity=opacity)
         # The parts that do not move, drawn once for the look they have: one
         # set for the screen and one for VR, where the card is another.

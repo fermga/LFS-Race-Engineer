@@ -32,9 +32,6 @@ and safe for all widget code paths.
 
 from __future__ import annotations
 
-import math
-from typing import SupportsFloat, TypeGuard
-
 from ...signs import (
     FUEL_LAPS_CRITICAL,
     FUEL_LAPS_LOW,
@@ -42,6 +39,7 @@ from ...signs import (
     FUEL_PCT_CRITICAL,
     FUEL_PCT_LOW,
 )
+from ...telemetry.finite import finite
 
 __all__ = [
     "DELTA_DECIMALS",
@@ -75,13 +73,13 @@ __all__ = [
     "format_position",
     "format_rpm",
     "format_signed_delta_s",
-    "format_signed_finite",
     "format_speed_delta_kmh",
     "format_speed_kmh",
     "format_steer",
     "format_trend",
     "fuel_laps_level",
     "fuel_pct_level",
+    "signed",
     "with_unit",
 ]
 
@@ -92,14 +90,21 @@ EMDASH = "—"
 #: available (no capture, no InSim, or data that stopped arriving).
 NO_VALUE = "--"
 
+#: The minus sign of a figure: U+2212, as wide as "+" in the fonts of the
+#: application (the hyphen is narrower, and the digits would jump).
+MINUS = "\u2212"
 
-def _is_finite(v: float | int | None) -> TypeGuard[float | int]:
-    if v is None:
-        return False
-    try:
-        return math.isfinite(float(v))
-    except (TypeError, ValueError):
-        return False
+
+def signed(value: float, digits: int, *, zero: str = "+") -> str:
+    """*value* with *digits* decimals and always a sign.
+
+    *zero* is the one of what reads as nothing at all, such as -0.004 with
+    two decimals.
+    """
+    text = f"{abs(value):.{digits}f}"
+    if float(text) == 0.0:
+        return zero + text
+    return (MINUS if value < 0.0 else "+") + text
 
 
 def format_finite(
@@ -109,31 +114,19 @@ def format_finite(
     fallback: str = EMDASH,
 ) -> str:
     """Plain non-signed float with N decimals; ``fallback`` if not finite."""
-    if not _is_finite(v):
-        return fallback
-    return f"{float(v):.{digits}f}{suffix}"
-
-
-def format_signed_finite(
-    v: float | None,
-    digits: int = 1,
-    suffix: str = "",
-    fallback: str = EMDASH,
-) -> str:
-    """LFS-style signed value (e.g. camber/toe): ``+1.5°`` / ``-2.3°``."""
-    if not _is_finite(v):
-        return fallback
-    return f"{float(v):+.{digits}f}{suffix}"
+    number = finite(v)
+    return fallback if number is None else f"{number:.{digits}f}{suffix}"
 
 
 def format_lap_time_s(s: float | None, fallback: str = EMDASH) -> str:
     """``M:SS.mmm`` from seconds, ``SS.mmm`` for sub-minute laps."""
-    if not _is_finite(s):
+    seconds = finite(s)
+    if seconds is None:
         return fallback
     # To the thousandth first, then the minutes: taken out before rounding,
     # 119.9996 s read 1:60.000 (a sum of sectors is not whole milliseconds).
-    m, ms = divmod(round(abs(float(s)) * 1000.0), 60_000)
-    sign = "-" if float(s) < 0 else ""
+    m, ms = divmod(round(abs(seconds) * 1000.0), 60_000)
+    sign = "-" if seconds < 0 else ""
     return f"{sign}{m:d}:{ms / 1000.0:06.3f}" if m else f"{sign}{ms / 1000.0:.3f}"
 
 
@@ -154,10 +147,9 @@ def format_clock_ms(ms: int | None) -> str:
 
 
 def format_signed_delta_s(s: float | None, fallback: str = EMDASH) -> str:
-    """Signed seconds delta, 3-decimal: ``+0.123`` / ``-1.456``."""
-    if not _is_finite(s):
-        return fallback
-    return f"{float(s):+.3f}"
+    """A difference of seconds with its sign: ``+0.123``, ``−1.456``."""
+    seconds = finite(s)
+    return fallback if seconds is None else signed(seconds, 3)
 
 
 # ---------------------------------------------------------------------------
@@ -169,20 +161,9 @@ LEVEL_LOW = "low"
 LEVEL_CRITICAL = "critical"
 
 
-def _as_float(v: object) -> float | None:
-    """*v* as a finite float; ``None`` for anything else (text, bool, NaN)."""
-    if isinstance(v, bool) or not isinstance(v, SupportsFloat):
-        return None
-    try:
-        f = float(v)
-    except (TypeError, ValueError, OverflowError):
-        return None
-    return f if math.isfinite(f) else None
-
-
 def _as_int(v: object) -> int | None:
     """*v* as an integer (truncated), or ``None`` when it is not a number."""
-    f = _as_float(v)
+    f = finite(v)
     return None if f is None else int(f)
 
 
@@ -233,21 +214,6 @@ def format_lap_number(lap: object, fallback: str = NO_VALUE) -> str:
     return str(n)
 
 
-#: The minus sign of a live value: U+2212, as wide as "+" in the fonts of
-#: the overlay (the hyphen is narrower, and the digits would jump).
-MINUS = "\u2212"
-
-
-def _signed(value: float, digits: int) -> str:
-    """*value* with *digits* decimals and always a sign; zero is ``+0``."""
-    text = f"{value:+.{digits}f}"
-    if not text.startswith("-"):
-        return text
-    if float(text) == 0.0:  # -0.004 rounds to no difference at all
-        return "+" + text[1:]
-    return MINUS + text[1:]
-
-
 def with_unit(text: str, unit: str) -> str:
     """*text* followed by its unit, for a line of text: ``183 km/h``, ``31%``.
 
@@ -260,7 +226,7 @@ def with_unit(text: str, unit: str) -> str:
 
 def format_speed_kmh(kmh: object, fallback: str = NO_VALUE) -> str:
     """Speed in whole km/h, without the unit: ``143``."""
-    v = _as_float(kmh)
+    v = finite(kmh)
     if v is None:
         return fallback
     return f"{round(v):d}"
@@ -272,10 +238,10 @@ def format_speed_delta_kmh(kmh: object, digits: int = 0, fallback: str = NO_VALU
     Whole km/h against the best lap; the pit limiter asks for one decimal,
     because LFS counts a kilometre per hour over the limit.
     """
-    v = _as_float(kmh)
+    v = finite(kmh)
     if v is None:
         return fallback
-    return _signed(v, digits)
+    return signed(v, digits)
 
 
 #: The live feed measures the difference in milliseconds. Rounding to
@@ -285,10 +251,10 @@ DELTA_DECIMALS = 3
 
 def format_delta_ms(ms: object, fallback: str = NO_VALUE) -> str:
     """Signed seconds against the best lap, retaining the millisecond part."""
-    v = _as_float(ms)
+    v = finite(ms)
     if v is None:
         return fallback
-    return _signed(v / 1000.0, DELTA_DECIMALS)
+    return signed(v / 1000.0, DELTA_DECIMALS)
 
 
 def delta_gain(ms: object) -> bool | None:
@@ -297,7 +263,7 @@ def delta_gain(ms: object) -> bool | None:
     ``None`` without a delta, and for one that is shown as ``+0.000``: the
     colour of a delta goes by the number that is read, in every view.
     """
-    v = _as_float(ms)
+    v = finite(ms)
     if v is None or round(v / 1000.0, DELTA_DECIMALS) == 0.0:
         return None
     return v < 0.0
@@ -305,7 +271,7 @@ def delta_gain(ms: object) -> bool | None:
 
 def format_gap_seconds(s: object, fallback: str = NO_VALUE) -> str:
     """Gap to another car in seconds, without the unit: ``0.4``, ``6.5``, ``62``."""
-    v = _as_float(s)
+    v = finite(s)
     if v is None:
         return fallback
     return f"{v:.1f}" if abs(v) < 9.95 else f"{round(v):d}"
@@ -313,7 +279,7 @@ def format_gap_seconds(s: object, fallback: str = NO_VALUE) -> str:
 
 def format_gap_meters(m: object, fallback: str = NO_VALUE) -> str:
     """Gap to another car as a distance, with its unit: ``11 m``, ``2.9 km``."""
-    v = _as_float(m)
+    v = finite(m)
     if v is None:
         return fallback
     if abs(v) >= 999.5:
@@ -329,13 +295,13 @@ def format_lap_tenths(ms: int) -> str:
 
 def format_trend(s: object, fallback: str = EMDASH) -> str:
     """Seconds that a lap takes over the one before, without the unit: ``+0.2``."""
-    v = _as_float(s)
-    return fallback if v is None else _signed(v, 1)
+    v = finite(s)
+    return fallback if v is None else signed(v, 1)
 
 
 def format_rpm(rpm: object, fallback: str = NO_VALUE) -> str:
     """Engine speed in whole hundreds of rpm: ``4100``."""
-    v = _as_float(rpm)
+    v = finite(rpm)
     if v is None:
         return fallback
     return f"{round(v / 100.0) * 100:d}"
@@ -343,7 +309,7 @@ def format_rpm(rpm: object, fallback: str = NO_VALUE) -> str:
 
 def format_g(g: object, fallback: str = NO_VALUE) -> str:
     """An acceleration in g, without the unit: ``0.9``."""
-    v = _as_float(g)
+    v = finite(g)
     if v is None:
         return fallback
     return f"{v:.1f}"
@@ -351,7 +317,7 @@ def format_g(g: object, fallback: str = NO_VALUE) -> str:
 
 def format_pedal(travel: object, fallback: str = NO_VALUE) -> str:
     """How far a pedal is down, from 0 to 1, in per cent without the sign: ``82``."""
-    v = _as_float(travel)
+    v = finite(travel)
     if v is None or not 0.0 <= v <= 1.0:
         return fallback
     return f"{round(v * 100.0):d}"
@@ -359,7 +325,7 @@ def format_pedal(travel: object, fallback: str = NO_VALUE) -> str:
 
 def format_steer(deg: object, fallback: str = NO_VALUE) -> str:
     """The angle of the front wheels to either side, without its degree sign: ``6.4``."""
-    v = _as_float(deg)
+    v = finite(deg)
     if v is None or abs(v) > 180.0:
         return fallback
     return f"{abs(v):.1f}"
@@ -371,7 +337,7 @@ def format_fuel_pct(pct: object, fallback: str = NO_VALUE) -> str:
     Whole per cent while there is plenty; below 10 % each tenth is a
     good part of a lap, and it is shown.
     """
-    v = _as_float(pct)
+    v = finite(pct)
     if v is None:
         return fallback
     return f"{round(v):d}" if v >= 9.95 else f"{v:.1f}"
@@ -379,14 +345,14 @@ def format_fuel_pct(pct: object, fallback: str = NO_VALUE) -> str:
 
 def format_fuel_laps(laps: object, fallback: str = NO_VALUE) -> str:
     """Laps of fuel left: ``38.3``."""
-    v = _as_float(laps)
+    v = finite(laps)
     if v is None:
         return fallback
     return f"{v:.1f}"
 
 
 def _level(value: object, low: float, critical: float) -> str | None:
-    v = _as_float(value)
+    v = finite(value)
     if v is None:
         return None
     if v < critical:
@@ -409,8 +375,8 @@ def fuel_laps_level(laps: object, margin: object = None) -> str | None:
     for alarm, however few laps it holds, and one that does not is, however
     many.
     """
-    over = _as_float(margin)
-    if over is None or _as_float(laps) is None:
+    over = finite(margin)
+    if over is None or finite(laps) is None:
         return _level(laps, FUEL_LAPS_LOW, FUEL_LAPS_CRITICAL)
     if over < 0.0:
         return LEVEL_CRITICAL
@@ -419,8 +385,8 @@ def fuel_laps_level(laps: object, margin: object = None) -> str | None:
 
 def format_fuel_margin(margin: object, fallback: str = "") -> str:
     """Laps of fuel over at the flag, with its sign: ``+0.9``, ``−0.4``."""
-    over = _as_float(margin)
+    over = finite(margin)
     if over is None:
         return fallback
     # A small deficit must never become a positive zero beside a red warning.
-    return _signed(over, 2 if 0 < abs(over) < 0.1 else 1)
+    return signed(over, 2 if 0 < abs(over) < 0.1 else 1)

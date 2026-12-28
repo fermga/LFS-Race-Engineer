@@ -9,7 +9,7 @@ from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPen, QRadialGradie
 
 from ....signs import FLASH_S
 from ...theme import OVERLAY_INK, OVERLAY_LINE, OVERLAY_METAL
-from ._base import _LiveModuleWindow
+from ._base import _LiveModuleWindow, faded
 from ._stamp import stamp
 
 #: Radius of the ring in the units the lamp is drawn in.
@@ -18,12 +18,6 @@ _RING = 28.0
 _GLOW_REACH = 1.5
 #: The radius of the lamps of a row, in pixels of the design.
 _ROW_LAMP = 6.2
-
-
-def _faded(colour: QColor, alpha: int) -> QColor:
-    faded = QColor(colour)
-    faded.setAlpha(alpha)
-    return faded
 
 
 def _around(reach: float) -> QRectF:
@@ -36,7 +30,8 @@ def paint_glow(p: QPainter, middle: QPointF, radius: float, colour: QColor) -> N
 
     def paint(p: QPainter) -> None:
         glow = QRadialGradient(QPointF(), reach)
-        glow.setStops([(at, _faded(colour, a)) for at, a in ((0.64, 170), (0.82, 56), (1, 0))])
+        stops = ((0.64, 170), (0.82, 56), (1, 0))
+        glow.setStops([(at, faded(colour, alpha / 255.0)) for at, alpha in stops])
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(glow)
         p.drawEllipse(QPointF(), reach, reach)
@@ -115,7 +110,8 @@ def _lamp(p: QPainter, middle: QPointF, radius: float, colour: QColor, lit: bool
     p.setBrush(lens)
     p.drawEllipse(centre, 23, 23)
     shine = QLinearGradient(0, -19, 0, -4)
-    shine.setStops([(0, _faded(OVERLAY_METAL, 190 if lit else 80)), (1, _faded(OVERLAY_METAL, 0))])
+    bright = faded(OVERLAY_METAL, (190 if lit else 80) / 255.0)
+    shine.setStops([(0, bright), (1, faded(OVERLAY_METAL, 0.0))])
     p.setPen(Qt.PenStyle.NoPen)
     p.setBrush(shine)
     p.drawEllipse(QPointF(0, -11.5), 13, 7.5)

@@ -20,6 +20,7 @@ from ..telemetry.protocol.packets import (
 from .camera_auto import ShotPlanner
 from .i18n import tr
 from .observer_spectator import SpectatorFeed
+from .widgets._format import signed
 
 _Row = dict[str, Any]
 _CONFIRM_S = 1.5
@@ -316,7 +317,7 @@ class CameraDirector:
         for kind, car, split, gain in _improving(state, self._rows):
             self._plan.timed_lap(kind, car, split, gain, state["session"]["sectors"])
             target = tr("vs pole") if kind == "pole" else tr("vs PB")
-            label = tr("S{n}").format(n=split) + f" · {target} {gain / 1000:.3f} s"
+            label = tr("S{n}").format(n=split) + f" · {target} {signed(gain / 1000, 3)} s"
             notice((kind, car["plid"], car.get("lap")), car, label, math.inf)
 
         for car in self._rows.values():

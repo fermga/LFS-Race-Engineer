@@ -196,6 +196,26 @@ def test_delta_preserves_milliseconds_and_always_has_a_sign(ms, text, gain):
 
 
 @pytest.mark.parametrize(
+    ("value", "digits", "text"),
+    [
+        (0.25, 3, "+0.250"),
+        (-1.456, 3, "\u22121.456"),
+        (12, 0, "+12"),
+        # What reads as nothing has the sign of nothing.
+        (0.0, 1, "+0.0"),
+        (-0.04, 1, "+0.0"),
+        (-0.0004, 3, "+0.000"),
+    ],
+)
+def test_a_difference_has_a_real_minus_and_no_negative_zero(value, digits, text):
+    assert fmt.signed(value, digits) == text
+    if text.strip("+0.") == "":
+        assert fmt.signed(value, digits, zero="\u00b1") == text.replace("+", "\u00b1")
+        assert fmt.signed(value, digits, zero="") == text[1:]
+    assert fmt.format_signed_delta_s(value) == fmt.signed(value, 3)
+
+
+@pytest.mark.parametrize(
     ("seconds", "text"),
     [(0.4, "0.4"), (6.46, "6.5"), (9.94, "9.9"), (9.96, "10"), (62.3, "62"), (None, fmt.NO_VALUE)],
 )
@@ -421,65 +441,32 @@ _SPEED_KMH = {
 }
 
 
-def _state(name: str) -> tyre_state.TyreState:
-    return tyre_state.state_of(TYRE_ROWS[name], _SPEED_KMH[name] / 3.6)
-
-
 @pytest.mark.parametrize(
-    ("state", "band", "lights"),
+    ("state", "lights"),
     [
-        ("coasting", _GOOD, ""),
-        ("straight", _GOOD, ""),
-        ("rear_cornering", _GOOD, ""),
+        ("coasting", ""),
+        ("straight", ""),
+        ("rear_cornering", ""),
         # Braking at 98 % of the grip and a corner exit at the peak: near
-        # the limit, where a fast lap is driven. Yellow, and no light.
-        ("threshold_braking", _MARGINAL, ""),
-        ("at_the_limit", _MARGINAL, ""),
-        ("locked", _SLIDING, "lock"),
+        # the limit, where a fast lap is driven, and no light.
+        ("threshold_braking", ""),
+        ("at_the_limit", ""),
+        ("locked", "lock"),
         # Full throttle with the front washing out: both at once.
-        ("understeer", _SLIDING, "spin slide"),
-        ("wheelspin", _SLIDING, "spin"),
-        ("airborne", _AIRBORNE, ""),
+        ("understeer", "spin slide"),
+        ("wheelspin", "spin"),
+        ("airborne", ""),
     ],
 )
-def test_state_and_band_of_real_tyre_rows(state, band, lights):
-    tyre = _state(state)
-    lit = " ".join(
-        name
-        for name, on in zip(tyre_risk.LIGHTS, (tyre.lock, tyre.spin, tyre.slide), strict=True)
-        if on
-    )
-    assert lit == lights
-    assert tyre_risk.band_of(tyre) == band
-
-
-@pytest.mark.parametrize(
-    ("what", "changes", "band", "lights"),
-    [
-        # Past the limit, not far past it: orange. A driver who eases off
-        # from the red sees this before the yellow.
-        ("a slide at 15 degrees", {"slip_ratio": 0.0, "tan_slip": 0.268}, _PAST, "slide"),
-        ("12 % of wheelspin", {"slip_ratio": 0.12, "tan_slip": 0.0}, _PAST, "spin"),
-        ("braking at 15 % of slip", {"slip_ratio": -0.15, "tan_slip": 0.0}, _PAST, "lock"),
-        # Far past it: red.
-        ("a slide at 25 degrees", {"slip_ratio": 0.0, "tan_slip": 0.466}, _SLIDING, "slide"),
-        ("25 % of wheelspin", {"slip_ratio": 0.25, "tan_slip": 0.0}, _SLIDING, "spin"),
-    ],
-)
-def test_past_the_limit_is_orange_and_far_past_it_red(what, changes, band, lights):
-    row = dict(TYRE_ROWS["at_the_limit"], **changes)  # the whole patch slides
-    tyre = tyre_state.state_of(row, 75.0 / 3.6)
-    lit = " ".join(
-        name
-        for name, on in zip(tyre_risk.LIGHTS, (tyre.lock, tyre.spin, tyre.slide), strict=True)
-        if on
-    )
-    assert (tyre_risk.band_of(tyre), lit) == (band, lights), what
+def test_the_lights_of_real_tyre_rows(state, lights):
+    events = tyre_state.events_of(TYRE_ROWS[state], _SPEED_KMH[state] / 3.6)
+    lit = [name for name, on in zip(tyre_risk.LIGHTS, events, strict=True) if on]
+    assert " ".join(lit) == lights
 
 
 def test_grip_in_hand_orders_the_real_rows():
-    reserve = {name: _state(name).reserve for name in TYRE_ROWS}
-    assert reserve["airborne"] == 1.0
+    reserve = {name: tyre_state.grip_in_hand(row) for name, row in TYRE_ROWS.items()}
+    assert reserve["airborne"] is None
     assert (
         reserve["coasting"]
         > reserve["straight"]
@@ -493,8 +480,8 @@ def test_grip_in_hand_orders_the_real_rows():
 def test_a_slow_wheel_that_stops_with_the_car_is_no_lock_up():
     """The last metre of every stop would light the lock-up light."""
     row = dict(TYRE_ROWS["locked"])
-    assert tyre_state.state_of(row, 111.0 / 3.6).lock
-    assert not tyre_state.state_of(row, 15.0 / 3.6).lock
+    assert tyre_state.events_of(row, 111.0 / 3.6) == (True, False, False)
+    assert tyre_state.events_of(row, 15.0 / 3.6) == (False, False, False)
 
 
 def _tyres(state: str, **changes) -> list[dict]:
@@ -546,16 +533,16 @@ def test_what_happened_between_two_snapshots_reaches_the_panel(source):
     """A lock-up of 30 ms falls between two snapshots: the capture reports it."""
     win = show(lm.TyreRiskWindow(source))
     try:
-        rolling_now = _tyres("coasting", lock=True, slip_frac_peak=1.0, slip_excess=12.9)
+        rolling_now = _tyres("coasting", lock=True, slip_frac_peak=1.0)
         source.feed(real_snapshot(tyres=rolling_now, view_speed_kmh=129.0))
         wheels = win._build_view()
         assert {w[3] for w in wheels} == {(True, False, False)}
         assert {w[2] for w in wheels} == {_SLIDING}
         assert all(w[1] <= 50 for w in wheels), "the number shows the worst of the interval"
 
-        # A milder event lights a different lamp. Zero stays red in either case.
-        mild = _tyres("coasting", spin=True, slip_frac_peak=1.0, slip_excess=1.8)
-        source.feed(real_snapshot(tyres=mild, view_speed_kmh=129.0))
+        # Another event lights a different lamp. Zero stays red in either case.
+        spinning = _tyres("coasting", spin=True, slip_frac_peak=1.0)
+        source.feed(real_snapshot(tyres=spinning, view_speed_kmh=129.0))
         wheels = win._build_view()
         assert {w[1:3] for w in wheels} == {(0, _SLIDING)}
         assert {w[3] for w in wheels} == {(True, True, False)}, "the first light is still on"

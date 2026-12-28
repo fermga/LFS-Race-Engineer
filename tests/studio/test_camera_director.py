@@ -128,14 +128,16 @@ def test_timed_laps_use_accumulated_sectors_of_real_bests_and_prioritise_pole():
     d.update(feed, snap, state, 0)
     option, pit = d.status()["suggestions"]
     assert pit["kind"] == "pit" and pit["plid"] == 4
-    assert option["kind"] == "improving" and option["plid"] == 2 and "-0.500" in option["label"]
+    assert (
+        option["kind"] == "improving" and option["plid"] == 2 and "\u22120.500 s" in option["label"]
+    )
     state["session"]["mode"] = "qualifying"
     d.update(feed, snap, state, 0.1)
     personal_pick, pole_pick, pit_pick = d.status()["suggestions"]
     assert pit_pick == pit
     assert (
         pole_pick["kind"] == "pole"
-        and "-0.400" in pole_pick["label"]
+        and "\u22120.400 s" in pole_pick["label"]
         and personal_pick["plid"] == 2
     )
     assert "auto_pick" not in d.status()

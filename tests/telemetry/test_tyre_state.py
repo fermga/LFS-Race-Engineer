@@ -12,7 +12,12 @@ import numpy as np
 import pytest
 
 from lfs_telemetry.telemetry import tyre_state
-from lfs_telemetry.telemetry.tyre_state import classify, grip_in_hand, state_of
+from lfs_telemetry.telemetry.tyre_state import (
+    classify,
+    events_of,
+    grip_in_hand,
+    slip_in_peaks,
+)
 
 KMH = 1.0 / 3.6
 
@@ -126,27 +131,21 @@ def _row(**changes):
     return row
 
 
-def test_state_of_a_snapshot_row():
-    rolling = state_of(_row(), 30.0)
-    assert rolling.on_ground and rolling.reserve == pytest.approx(0.8)
-    assert not rolling.past_limit and not rolling.near_limit
-
-    near = state_of(_row(slip_frac=0.75), 30.0)
-    assert near.near_limit and not near.past_limit
-
-    locked = state_of(_row(slip_frac=1.0, slip_ratio=-0.9), 30.0)
-    assert locked.lock and locked.past_limit and locked.reserve == 0.0
-
-    airborne = state_of(_row(touching=False, slip_frac=1.0, slip_ratio=-0.9), 30.0)
-    assert airborne == tyre_state.TyreState(False, 1.0, False, False, False)
+def test_the_events_of_a_snapshot_row():
+    nothing = (False, False, False)
+    assert events_of(_row(), 30.0) == nothing
+    assert events_of(_row(slip_frac=1.0, slip_ratio=-0.9), 30.0) == (True, False, False)
+    # At its peak the whole patch slides, and it is no event.
+    assert events_of(_row(slip_frac=1.0, slip_ratio=0.07, tan_slip=0.0), 30.0) == nothing
+    # In the air, whatever its slip.
+    assert events_of(_row(touching=False, slip_frac=1.0, slip_ratio=-0.9), 30.0) == nothing
 
 
 def test_a_row_reports_what_happened_since_the_snapshot_before():
     """The capture sees every sample; the snapshot shows one in ten."""
     row = _row(slip_frac=0.2, slip_frac_peak=1.0, spin=True)
-    state = state_of(row, 30.0)
-    assert state.spin and not state.lock and not state.slide
-    assert state.reserve == 0.0, "the worst of the interval, not the instant of the snapshot"
+    assert events_of(row, 30.0) == (False, True, False)
+    assert grip_in_hand(row) == 0.0, "the worst of the interval, not the instant of the snapshot"
 
 
 def test_the_grip_that_is_shown_is_that_of_a_loaded_tyre_with_a_reading():
@@ -164,13 +163,11 @@ def test_the_grip_that_is_shown_is_that_of_a_loaded_tyre_with_a_reading():
         {"slip_frac": 1.1},
     ):
         assert grip_in_hand(_row(**change)) is None, change
-    # The nominal reserve of a wheel in the air is for the physics alone.
-    assert state_of(_row(touching=False), 30.0).reserve == 1.0
 
 
-def test_a_row_with_values_that_cannot_be_read_is_a_tyre_with_grip():
-    state = state_of({"touching": True, "load_n": 3000.0, "slip_frac": None, "tan_slip": "x"}, 30.0)
-    assert state.on_ground and state.reserve == 1.0 and not state.past_limit
+def test_a_row_with_values_that_cannot_be_read_has_no_event():
+    row = {"touching": True, "load_n": 3000.0, "slip_frac": None, "tan_slip": "x"}
+    assert events_of(row, 30.0) == (False, False, False)
 
 
 @pytest.mark.parametrize(
@@ -185,26 +182,10 @@ def test_a_row_with_values_that_cannot_be_read_is_a_tyre_with_grip():
     ],
 )
 def test_how_far_past_the_limit(ratio, tan_slip, excess, far):
-    state = state_of(_row(slip_frac=1.0, slip_ratio=ratio, tan_slip=tan_slip), 30.0)
-    assert state.past_limit
-    assert state.excess == pytest.approx(excess, abs=0.01)
-    assert state.far_past_limit is far
-
-
-def test_no_excess_without_an_event():
-    """A tyre at its peak has slip, about one peak of it, and no excess."""
-    at_the_peak = state_of(_row(slip_frac=1.0, slip_ratio=0.07, tan_slip=0.0), 30.0)
-    assert not at_the_peak.past_limit and at_the_peak.excess == 0.0
-    assert not at_the_peak.far_past_limit
-    assert state_of(_row(), 30.0).excess == 0.0
-
-
-def test_the_excess_of_the_interval_counts_and_an_event_without_size_is_the_least():
-    seen = state_of(_row(slip_frac=0.2, slip_frac_peak=1.0, lock=True, slip_excess=12.9), 30.0)
-    assert seen.lock and seen.excess == pytest.approx(12.9) and seen.far_past_limit
-    # A snapshot of a capture that does not report the size of its events.
-    unsized = state_of(_row(slip_frac=0.2, slip_frac_peak=1.0, spin=True), 30.0)
-    assert unsized.spin and unsized.excess == tyre_state.PAST_PEAK and not unsized.far_past_limit
+    assert any(classify(1.0, ratio, tan_slip, 3000.0, True, 30.0))
+    peaks = float(slip_in_peaks(ratio, tan_slip))
+    assert peaks == pytest.approx(excess, abs=0.01)
+    assert (peaks >= tyre_state.FAR_PAST_PEAK) is far
 
 
 def test_slip_in_peaks_of_a_lap_at_once():
