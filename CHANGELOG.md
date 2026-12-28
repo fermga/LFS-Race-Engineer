@@ -505,6 +505,13 @@ versioning; dates are UTC.
   The battle they are in stays on the list and **Auto** keeps their shot, its
   view and its age. Each late position started all of it again, and a car that
   lagged often was never left. After two seconds without it, **Auto** moves on.
+- From source, the `video` extra now asks for aiortc 1.17.1 and `vr` for
+  openvr 2.12. With the older versions they allowed, the picture of
+  **Share LFS video** never arrived and the SteamVR mirror could not start in a
+  new environment. The Windows installer already had newer ones.
+- A version is now published only when every test passes on the same commit.
+  GitHub also runs the tests of the LFS video and of the SteamVR mirror, which
+  used to be skipped there.
 
 ## [0.7.3] — 2026-12-24
 

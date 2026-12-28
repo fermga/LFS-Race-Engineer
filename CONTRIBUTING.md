@@ -11,13 +11,15 @@ Use these steps to reproduce the checks that run on a pull request.
 git clone https://github.com/fermga/LFS-Race-Engineer.git
 cd LFS-Race-Engineer
 uv venv
-uv pip install -e ".[dev,scripts]"
+uv pip install -e ".[dev,scripts,video,vr]"
 .\.venv\Scripts\pre-commit install
 ```
 
 Use Python 3.11 or newer. The test suite runs on Windows and Linux with Qt
 in offscreen mode. Install Node.js to run the browser tests for Observer.
 The `scripts` extra includes the plotting tools used by the documentation tests.
+`video` and `vr` install the video of LFS and the SteamVR mirror on Windows and
+nothing on Linux. Without them the tests of those parts are skipped.
 
 ## Before you push
 
@@ -32,7 +34,9 @@ The `scripts` extra includes the plotting tools used by the documentation tests.
 These checks match the lint and test jobs in CI. The coverage floor
 is set in `[tool.coverage.report]` in `pyproject.toml`.
 Continuous integration covers Python 3.11, 3.12 and 3.13 on Linux, 3.13 on
-Windows and a separate run with minimum dependency versions.
+Windows and a separate run on Windows with Python 3.11 and the minimum
+dependency versions of `requirements/min-versions.txt`. When you raise a
+lower bound in `pyproject.toml`, change it in that file too.
 
 - **Tests use isolated profiles.** A guard compares the application's
   Windows registry keys and user folders before and after the suite
@@ -298,7 +302,10 @@ A pushed `vX.Y.Z` tag triggers `.github/workflows/release.yml`. The
 version must match `pyproject.toml` and have a section in `CHANGELOG.md`.
 The workflow builds on Windows, checks the package and exercises
 installation, an update from the latest published Windows installer and removal.
-A successful tag run publishes the installer, its SHA-256
-and the matching release notes. Manual *Run workflow* builds and uploads
-a workflow artifact only. Running the local build script keeps the
+At the same time it runs every job of `test.yml` on the tagged commit.
+When the build and all those jobs pass, it publishes the installer, its
+SHA-256 and the matching release notes. If one fails, nothing is published.
+Fix it and run the failed jobs again, or tag a new version.
+Manual *Run workflow* does the same without publishing and uploads the
+installer as a workflow artifact. Running the local build script keeps the
 output on your computer.
