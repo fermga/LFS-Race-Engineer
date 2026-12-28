@@ -100,10 +100,9 @@ DENY_LIST: dict[str, str] = {
 }
 
 #: The one place that may name the ``_internal`` folder of the packaged
-#: application: where the README describes the install folder.
+#: application: where the guide for contributors describes the install folder.
 INTERNAL_FOLDER_SECTION = {
-    README: "Building the Windows installer",
-    README_ES: "Compilar el instalador de Windows",
+    CONTRIBUTING: "Building the Windows installer",
 }
 
 
@@ -554,7 +553,7 @@ def test_the_numbers_the_readme_gives_are_the_ones_of_the_program():
 
 
 # ---------------------------------------------------------------------------
-# README: scripts and tools
+# CONTRIBUTING: scripts and tools
 # ---------------------------------------------------------------------------
 
 
@@ -575,12 +574,25 @@ def _scripts_with_options() -> list[str]:
     ]
 
 
-@pytest.mark.parametrize("path", READMES, ids=_doc_id)
-def test_the_scripts_table_of_the_readme_lists_the_files_that_exist(path: Path):
+def test_the_scripts_table_of_the_guide_for_contributors_lists_the_files_that_exist():
+    path = CONTRIBUTING
     rows = re.findall(r"^\| `([^`]+)` \|", generated_block(path, "scripts"), flags=re.MULTILINE)
     assert rows == _script_files(), "one row per file of scripts/ and tools/, in order"
     for name in re.findall(r"python ((?:scripts|tools)/[\w/]+\.py)", _text(path)):
         assert (REPO / name).is_file(), f"{path.name} runs {name}, which does not exist"
+
+
+def test_the_readme_is_short_and_leaves_the_rest_to_the_manual_and_the_guide():
+    """It had grown to 1100 lines: half of them said what a chapter of the manual says."""
+    for path in READMES:
+        lines = _text(path).splitlines()
+        assert len(lines) < 720, f"{_doc_id(path)} has {len(lines)} lines"
+        titles = [title for _level, title in headings(path)]
+        assert len(titles) == len(set(titles))
+        assert "CONTRIBUTING.md" in _text(path)
+    for title in ("Repository layout", "Scripts and tools", "Building the Windows installer"):
+        assert title in [name for _level, name in headings(CONTRIBUTING)]
+        assert title not in [name for _level, name in headings(README)]
 
 
 @pytest.mark.parametrize("name", _scripts_with_options())
