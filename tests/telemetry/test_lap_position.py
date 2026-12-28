@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import numpy as np
 import pandas as pd
 import pytest
@@ -16,6 +14,7 @@ from lfs_telemetry.telemetry.lap_position import (
     lap_axis,
     lap_axis_from_frame,
 )
+from tests.synth import real_lap_csv
 
 LENGTH = 3000.0
 
@@ -131,15 +130,11 @@ def test_the_frame_helper_prefers_the_ruler_and_falls_back_to_distance_travelled
     assert lap_axis_from_frame(pd.DataFrame({"time_ms": [1, 2]})).available is False
 
 
-REAL = Path(r"c:\lfs-race-engineer\captures\stint_20260705-105621")
-
-
-@pytest.mark.skipif(not REAL.is_dir(), reason="needs the real capture")
 def test_real_capture_first_race_lap_and_flying_lap_share_one_axis():
     from lfs_telemetry.telemetry.replay import read_csv_dataframe
 
-    first = read_csv_dataframe(next(REAL.glob("*_lap00.csv")))
-    flying = read_csv_dataframe(next(REAL.glob("*_lap01.csv")))
+    first = read_csv_dataframe(real_lap_csv("_lap00.csv"))
+    flying = read_csv_dataframe(real_lap_csv("_lap01.csv"))
     a0 = lap_axis_from_frame(first)
     a1 = lap_axis_from_frame(flying)
 

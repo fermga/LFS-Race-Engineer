@@ -95,6 +95,12 @@ is set in `[tool.coverage.report]` in `pyproject.toml`.
   the file the user chose, and say in the manuals that guests see it.
 - **A fix comes with a test that fails without it.** Build the bytes or
   frame in the test so it runs without LFS or a real capture.
+- **Real files are optional and stay out of the repository.** A few tests
+  also read a real capture, a RAF lap, the SMX meshes or the track files
+  of LFS, and are skipped without them. `tests/real_files.py` names the
+  environment variable of each and the folder under `assets` that git
+  ignores. Never commit those files, and never write a path of your own
+  machine in a test.
 - **The documents are tested too.** `tests/test_docs.py` runs the
   self-contained Python examples and checks the CLI options and defaults
   in the English and Spanish READMEs against the parser. Run

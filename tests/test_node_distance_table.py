@@ -30,7 +30,6 @@ from lfs_telemetry.telemetry.track.loader import (
     node_distance_m,
 )
 from lfs_telemetry.telemetry.track.pth import (
-    DEFAULT_SMX_DIR,
     TrackProfile,
     compute_profile,
     parse_pth,
@@ -39,6 +38,7 @@ from lfs_telemetry.telemetry.track.pth import (
 from lfs_telemetry.telemetry.track.racing_line import compute_geometric_line, compute_target_speed
 from lfs_telemetry.telemetry.track.segments import segment_track
 from lfs_telemetry.telemetry.traffic import _gap_on_track_m
+from tests.real_files import LFS_PTH_DIR
 from tests.track_builders import build_pth, circle_xyz, straight_xyz
 
 N = 100
@@ -302,7 +302,7 @@ def test_every_reader_opens_the_file_through_the_loader(ring, monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.skipif(not (DEFAULT_SMX_DIR / "BL1.pth").exists(), reason="BL1.pth unavailable")
+@pytest.mark.skipif(not (LFS_PTH_DIR / "BL1.pth").exists(), reason="BL1.pth unavailable")
 def test_bl1_gap_between_nodes_42_and_105(tmp_path: Path):
     """The pair of a real capture: 512.8 m apart in a straight line.
 
@@ -310,7 +310,7 @@ def test_bl1_gap_between_nodes_42_and_105(tmp_path: Path):
     42 and 105 of a file that starts at raw node 364; along the track
     they are 526.9 m apart.
     """
-    profile = compute_profile(parse_pth(DEFAULT_SMX_DIR / "BL1.pth"))
+    profile = compute_profile(parse_pth(LFS_PTH_DIR / "BL1.pth"))
     csv_path = tmp_path / "BL1_racing.csv"
     _write_table(profile, csv_path)
     table = load_node_distances("BL1", path=csv_path)

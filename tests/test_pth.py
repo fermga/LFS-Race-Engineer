@@ -8,7 +8,6 @@ import numpy as np
 import pytest
 
 from lfs_telemetry.telemetry.track.pth import (
-    DEFAULT_SMX_DIR,
     HEADER_BYTES,
     NODE_BYTES,
     PTH_MAGIC,
@@ -16,8 +15,9 @@ from lfs_telemetry.telemetry.track.pth import (
     list_path_files,
     parse_pth,
 )
+from tests.real_files import LFS_PTH_DIR
 
-SMX_DIR = DEFAULT_SMX_DIR
+SMX_DIR = LFS_PTH_DIR
 
 
 pytestmark = pytest.mark.skipif(

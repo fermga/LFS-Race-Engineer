@@ -7,26 +7,19 @@ block reads the official SMX pack when it has been unpacked on the machine
 
 from __future__ import annotations
 
-import os
-from pathlib import Path
-
 import numpy as np
 import pytest
 
 from lfs_telemetry.telemetry.track import geom3d, smx
 from lfs_telemetry.telemetry.track.loader import cached_track_geometry, load_track_geometry
+from tests.real_files import SMX_PACK_DIR
 from tests.track_scenes import GREEN, GREY, make_track, ring_mesh_bytes
 
 ASPHALT = geom3d.SURFACE_INDEX["asphalt"]
 GRASS = geom3d.SURFACE_INDEX["grass"]
 
 #: Where the official "S2 version SMX meshes" download may be unpacked.
-_SMX_PACK = Path(
-    os.environ.get(
-        "LFS_RE_SMX_PACK_DIR",
-        str(Path(__file__).resolve().parents[1] / "assets" / "smx"),
-    )
-)
+_SMX_PACK = SMX_PACK_DIR
 
 
 def _scene(tmp_path, **mesh_kwargs):

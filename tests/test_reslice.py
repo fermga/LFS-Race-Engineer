@@ -277,10 +277,9 @@ def test_the_command_says_when_it_cannot_write_the_laps(tmp_path, capsys):
 
 
 def test_the_real_stint_gives_back_its_two_laps_with_every_column(tmp_path):
-    from tests.synth import real_lap_csv
+    from tests.synth import real_session_csv
 
-    folder = real_lap_csv("_lap00.csv").parent
-    session = next(p for p in folder.glob("*.csv") if "_lap" not in p.name)
+    session = real_session_csv()
 
     written = reslice_csv(session, out_dir=tmp_path)
 

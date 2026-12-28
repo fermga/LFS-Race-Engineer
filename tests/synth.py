@@ -9,25 +9,20 @@ in its own frame (forward speed, braking, cornering) and use
 from __future__ import annotations
 
 import math
-import os
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 from lfs_telemetry.telemetry.frames import car_to_world
+from tests.real_files import REAL_CAPTURE_DIR
 
 # Heading of a car whose nose points along world +X (east).
 HEADING_EAST = -math.pi / 2
 
 # A real capture (XFG at Blackwood GP) used for extra checks when present.
 # It is not part of the repository: tests that use it must skip without it.
-_REAL_CAPTURE_DIR = Path(
-    os.environ.get(
-        "LFS_RE_REAL_CAPTURE_DIR",
-        r"c:\lfs-race-engineer\captures\stint_20260705-105621",
-    )
-)
+_REAL_CAPTURE_DIR = REAL_CAPTURE_DIR
 
 
 def world_motion(
@@ -64,3 +59,12 @@ def real_lap_csv(suffix: str = "_lap01.csv") -> Path:
         if matches:
             return matches[0]
     pytest.skip(f"real capture not available in {_REAL_CAPTURE_DIR}")
+
+
+def real_session_csv() -> Path:
+    """Path of the session file of the real capture; skips the test if absent."""
+    if _REAL_CAPTURE_DIR.is_dir():
+        for path in sorted(_REAL_CAPTURE_DIR.glob("*.csv")):
+            if "_lap" not in path.name:
+                return path
+    pytest.skip(f"session file of the real capture not available in {_REAL_CAPTURE_DIR}")

@@ -10,11 +10,11 @@ import pytest
 from lfs_telemetry.telemetry.track import geom3d, smx
 from lfs_telemetry.telemetry.track.pth import TrackProfile
 from lfs_telemetry.telemetry.track.smx import (
-    DEFAULT_SMX_DIR,
     SmxMesh,
     SmxObject,
     parse_smx,
 )
+from tests.real_files import SMX_PACK_DIR
 
 # ---------------------------------------------------------------------------
 # Helpers: synthetic meshes
@@ -447,7 +447,7 @@ def test_heightmap_gate_keeps_a_bridge_out():
 # Parametrised over the 7 shipped SMX files
 # ---------------------------------------------------------------------------
 
-_SMX_FILES = sorted(DEFAULT_SMX_DIR.glob("*.smx")) if DEFAULT_SMX_DIR.exists() else []
+_SMX_FILES = sorted(SMX_PACK_DIR.glob("*.smx")) if SMX_PACK_DIR.exists() else []
 # Precomputed ids: when ``_SMX_FILES`` is empty, pytest's parametrize
 # inserts a NotSet sentinel into the param list and would call the
 # lambda-form ``ids`` on it, breaking collection. A precomputed list

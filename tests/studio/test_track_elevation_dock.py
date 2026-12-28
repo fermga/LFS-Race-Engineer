@@ -46,6 +46,7 @@ from lfs_telemetry.telemetry import corners as corners_module  # noqa: E402
 from lfs_telemetry.telemetry.display import axis_range  # noqa: E402
 from lfs_telemetry.telemetry.track import geom3d  # noqa: E402
 from lfs_telemetry.telemetry.track.loader import load_track_geometry  # noqa: E402
+from tests.real_files import SMX_PACK_DIR  # noqa: E402
 from tests.studio._dock_fixtures import (  # noqa: E402
     GREEN,
     GREY,
@@ -616,12 +617,7 @@ def test_real_lap_on_the_official_blackwood_mesh(qapp, monkeypatch):
     from lfs_telemetry.telemetry.lap import LapTelemetry
     from lfs_telemetry.telemetry.replay import read_csv_dataframe
 
-    pack = Path(
-        os.environ.get(
-            "LFS_RE_SMX_PACK_DIR",
-            str(Path(__file__).resolve().parents[2] / "assets" / "smx"),
-        )
-    )
+    pack = SMX_PACK_DIR
     if not (pack / "Blackwood_3DH.smx").exists():
         pytest.skip(f"official SMX pack not unpacked in {pack}")
     csv = real_lap_csv("_lap00.csv")

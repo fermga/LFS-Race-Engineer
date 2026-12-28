@@ -16,12 +16,13 @@ from __future__ import annotations
 
 import copy
 import json
-from pathlib import Path
 from typing import Any
 
-#: The capture the fixtures come from. Only present on the machine where
-#: the plan was verified: tests that read it must skip when it is absent.
-REAL_SNAPSHOT_PATH = Path(r"c:\lfs-race-engineer\captures\stint_20260705-105621\live.json")
+from tests.real_files import REAL_CAPTURE_DIR
+
+#: The ``live.json`` of the capture the fixtures come from. The capture is not
+#: part of the repository: tests that read it must skip when it is absent.
+REAL_SNAPSHOT_PATH = REAL_CAPTURE_DIR / "live.json"
 
 # pos, plid, name, lap, last ms, best ms, km/h, gap to leader m, s, interval m, s
 _STANDINGS = (

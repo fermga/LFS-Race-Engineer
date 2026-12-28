@@ -7,7 +7,6 @@ from pathlib import Path
 import pytest
 
 from lfs_telemetry.telemetry.track.knw import (
-    DEFAULT_KNW_DIR,
     HEADER_SIZE,
     KNW_VERSION,
     RECORD_SIZE,
@@ -18,6 +17,7 @@ from lfs_telemetry.telemetry.track.knw import (
     parse_knw,
     parse_knw_bytes,
 )
+from tests.real_files import LFS_KNW_DIR
 
 # Synthetic file builder (shared with the other track tests).
 from tests.track_builders import build_knw as _build_knw
@@ -101,7 +101,7 @@ def test_parse_file_round_trip(tmp_path: Path):
 # Optional driver lines
 # ---------------------------------------------------------------------------
 
-_HAS_INSTALL = DEFAULT_KNW_DIR.exists()
+_HAS_INSTALL = LFS_KNW_DIR.exists()
 pytestmark_install = pytest.mark.skipif(
     not _HAS_INSTALL, reason="Optional KNW data folder unavailable"
 )
@@ -110,7 +110,7 @@ pytestmark_install = pytest.mark.skipif(
 @pytestmark_install
 def test_install_full_inventory_parses():
     """Every .knw in the canonical install parses without error."""
-    files = list_knw_files()
+    files = list_knw_files(LFS_KNW_DIR)
     assert len(files) > 1000, "expected the canonical 1718-file install"
     failures: list[tuple[Path, str]] = []
     for p in files:
@@ -125,7 +125,7 @@ def test_install_full_inventory_parses():
 def test_install_chain_continuity_holds_everywhere():
     """node_end[i] == node_start[i+1] across all install files."""
     bad: list[tuple[str, int]] = []
-    for p in list_knw_files():
+    for p in list_knw_files(LFS_KNW_DIR):
         info = parse_knw(p)
         for i, (a, b) in enumerate(zip(info.segments, info.segments[1:], strict=False)):
             if a.node_end != b.node_start:
@@ -137,7 +137,7 @@ def test_install_chain_continuity_holds_everywhere():
 @pytestmark_install
 def test_install_segment_count_matches_header():
     """packed segment_count from the header record matches len(segments)."""
-    for p in list_knw_files():
+    for p in list_knw_files(LFS_KNW_DIR):
         info = parse_knw(p)
         assert info.segment_count == len(info.segments), p.name
 
@@ -151,7 +151,7 @@ def test_install_per_car_constant_is_car_invariant():
     and ditto for BF1 — confirming our field-5 identification.
     """
     by_car: dict[str, set[float]] = {}
-    for p in list_knw_files():
+    for p in list_knw_files(LFS_KNW_DIR):
         info = parse_knw(p)
         by_car.setdefault(info.car, set()).add(round(info.car_constant, 3))
     # Every car should have ONE unique car_constant value across all layouts.
@@ -161,7 +161,7 @@ def test_install_per_car_constant_is_car_invariant():
 
 @pytestmark_install
 def test_install_load_all_for_layout_as1():
-    cars = load_all_for_layout("AS1")
+    cars = load_all_for_layout("AS1", LFS_KNW_DIR)
     if not cars:
         pytest.skip("AS1 layout not installed")
     assert "FBM" in cars or "XFG" in cars
@@ -172,7 +172,7 @@ def test_install_load_all_for_layout_as1():
 
 @pytestmark_install
 def test_install_load_for_bl1_fbm():
-    info = load_for("BL1", "FBM")
+    info = load_for("BL1", "FBM", LFS_KNW_DIR)
     if info is None:
         pytest.skip("BL1_FBM.knw not installed")
     assert info.layout == "BL1"

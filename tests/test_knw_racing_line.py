@@ -13,7 +13,6 @@ import numpy as np
 import pytest
 
 from lfs_telemetry.telemetry.track.knw import (
-    DEFAULT_KNW_DIR,
     list_knw_files,
     load_all_for_layout,
     load_for,
@@ -21,7 +20,6 @@ from lfs_telemetry.telemetry.track.knw import (
     parse_knw_bytes,
 )
 from lfs_telemetry.telemetry.track.pth import (
-    DEFAULT_SMX_DIR,
     TrackProfile,
     compute_profile,
     parse_pth,
@@ -31,6 +29,7 @@ from lfs_telemetry.telemetry.track.racing_line import (
     RacingLine,
     compute_knw_line,
 )
+from tests.real_files import LFS_KNW_DIR, LFS_PTH_DIR
 from tests.track_builders import build_knw, build_pth, circle_xyz, straight_xyz
 
 # ---------------------------------------------------------------------------
@@ -197,7 +196,7 @@ def test_knw_made_for_another_path_is_refused():
 # ---------------------------------------------------------------------------
 
 
-_HAS_INSTALL = DEFAULT_KNW_DIR.exists() and DEFAULT_SMX_DIR.exists()
+_HAS_INSTALL = LFS_KNW_DIR.exists() and LFS_PTH_DIR.exists()
 install = pytest.mark.skipif(not _HAS_INSTALL, reason="Optional KNW or PTH data folder unavailable")
 
 
@@ -213,10 +212,10 @@ def test_install_bl1_lines_stay_inside_the_drivable_corridor():
     The mirrored reading (positive = left) leaves it at about one node in
     ten, which is how the sign was told apart.
     """
-    cars = load_all_for_layout("BL1")
+    cars = load_all_for_layout("BL1", LFS_KNW_DIR)
     if not cars:
         pytest.skip("no BL1 .knw files")
-    prof = compute_profile(parse_pth(DEFAULT_SMX_DIR / "BL1.pth"))
+    prof = compute_profile(parse_pth(LFS_PTH_DIR / "BL1.pth"))
     shares, mirrored = [], []
     for knw in cars.values():
         line = compute_knw_line(prof, knw, smooth_nodes=0.0, edge_margin_m=None)
@@ -228,10 +227,10 @@ def test_install_bl1_lines_stay_inside_the_drivable_corridor():
 
 @install
 def test_install_bl1_fbm_apexes_are_inside_the_inner_limit():
-    knw = load_for("BL1", "FBM")
+    knw = load_for("BL1", "FBM", LFS_KNW_DIR)
     if knw is None:
         pytest.skip("BL1_FBM.knw missing")
-    prof = compute_profile(parse_pth(DEFAULT_SMX_DIR / "BL1.pth"))
+    prof = compute_profile(parse_pth(LFS_PTH_DIR / "BL1.pth"))
     line = compute_knw_line(prof, knw, smooth_nodes=0.0, edge_margin_m=None)
     right = line.offset_m
     # Segment end nodes on tight bends are the apexes.
@@ -252,9 +251,9 @@ def test_install_knw_node_counts_match_the_pth_main_path():
     bad: list[tuple[str, int, int]] = []
     sampled = 0
     main_nodes: dict[str, int] = {}
-    for p in list_knw_files():
+    for p in list_knw_files(LFS_KNW_DIR):
         info = parse_knw(p)
-        pth_path = DEFAULT_SMX_DIR / f"{info.layout}.pth"
+        pth_path = LFS_PTH_DIR / f"{info.layout}.pth"
         if not pth_path.exists():
             continue
         if info.layout not in main_nodes:

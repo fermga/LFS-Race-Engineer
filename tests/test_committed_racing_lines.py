@@ -23,7 +23,7 @@ from lfs_telemetry.telemetry.track.loader import (
     load_node_distances,
     load_track_geometry,
 )
-from lfs_telemetry.telemetry.track.pth import DEFAULT_SMX_DIR
+from tests.real_files import LFS_PTH_DIR
 
 RACING_DIR = Path(__file__).resolve().parents[1] / "src" / "lfs_telemetry" / "data" / "racing_lines"
 SUMMARY = RACING_DIR / "_racing_summary.csv"
@@ -141,12 +141,12 @@ def test_manifest_describes_the_committed_files():
         assert entry["line_source"] == ("" if pd.isna(source) else source), name
 
 
-@pytest.mark.skipif(not DEFAULT_SMX_DIR.exists(), reason="Optional PTH data folder unavailable")
+@pytest.mark.skipif(not LFS_PTH_DIR.exists(), reason="Optional PTH data folder unavailable")
 def test_tables_have_one_row_per_main_node_of_the_installed_paths():
     """Compare with the optional PTH files in the application data directory."""
     summary = _summary().set_index("variant")
     checked = 0
-    for pth_file in sorted(DEFAULT_SMX_DIR.glob("*.pth")):
+    for pth_file in sorted(LFS_PTH_DIR.glob("*.pth")):
         name = pth_file.stem.upper()
         if name not in summary.index:
             continue

@@ -10,8 +10,9 @@ from lfs_telemetry.telemetry.derived import enrich_dataframe
 from lfs_telemetry.telemetry.observables import CarSpec
 from lfs_telemetry.telemetry.track.loader import load_track_geometry
 from lfs_telemetry.telemetry.track.projection import PathProjector
-from lfs_telemetry.telemetry.track.pth import DEFAULT_SMX_DIR, compute_profile, parse_pth
+from lfs_telemetry.telemetry.track.pth import compute_profile, parse_pth
 from lfs_telemetry.telemetry.track.segments import segment_track
+from tests.real_files import LFS_PTH_DIR
 
 
 @pytest.fixture(scope="module")
@@ -23,9 +24,9 @@ def bl1():
 
 @pytest.fixture(scope="module")
 def smx():
-    if not DEFAULT_SMX_DIR.exists():
+    if not LFS_PTH_DIR.exists():
         pytest.skip("Optional PTH files unavailable")
-    return DEFAULT_SMX_DIR
+    return LFS_PTH_DIR
 
 
 def test_kdtree_recovers_node_indices(bl1):
