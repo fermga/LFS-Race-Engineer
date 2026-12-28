@@ -437,7 +437,22 @@ class CapturesDock(QWidget):
             }
             self._save_references()
         self.refresh()
+        if picked and not all(self._on_show(path) for path in picked):
+            # The filter was written for where they were: «Show only its
+            # folder» leaves the path of the folder in it. A hidden row
+            # cannot be selected, so the list shows where they are now, or
+            # everything when they went to more than one folder.
+            folders = {path.parent for path in picked}
+            if len(folders) == 1:
+                self.show_folder(folders.pop())
+            else:
+                self._search.clear()
         self.select_paths(picked)
+
+    def _on_show(self, path: Path) -> bool:
+        """Whether the filter leaves the row of ``path`` in the list."""
+        row = self._model.row_of(path)
+        return row >= 0 and self._proxy.mapFromSource(self._model.index(row, 0)).isValid()
 
     def focus_search(self) -> None:
         self._search.setFocus(Qt.FocusReason.ShortcutFocusReason)

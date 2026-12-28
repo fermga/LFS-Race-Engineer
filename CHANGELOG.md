@@ -420,6 +420,9 @@ versioning; dates are UTC.
   Observer follows a session as a spectator. Ten and more a second filled its
   five files within the hour, and the warnings and errors it is kept for were
   gone. `lfs-telemetry capture --debug-insim` still prints that trace.
+- Laps you move to another folder stay selected when the list shows only the
+  folder they were in. The selection was dropped and the charts emptied; the
+  list now shows the folder they went to.
 
 ## [0.7.3] — 2026-12-24
 
