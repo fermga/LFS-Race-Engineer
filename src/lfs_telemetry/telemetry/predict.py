@@ -36,7 +36,7 @@ Example::
     pred.observe_split(2, 58_200)             # IS_SPX split=2
     pred.observe_lap(86_500)                  # IS_LAP last_lap_ms=86.5s
     pred.spb_ms()                             # → 86_500
-    pred.predicted_lap_ms(elapsed_ms=30_000)  # → 86_500 until a split says otherwise
+    pred.predicted_lap_ms(elapsed_ms=30_000)  # → 88_000: 1.5 s over the best first segment
 """
 
 from __future__ import annotations

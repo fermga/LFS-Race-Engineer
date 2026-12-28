@@ -23,8 +23,8 @@
     Do not run the packaged app's self-test after building.
 
 .EXAMPLE
-    uv venv .venv-build
-    uv pip install --python .venv-build\Scripts\python.exe -r requirements\build-win.txt
+    uv venv .venv-build --python 3.13
+    uv pip install --python .venv-build\Scripts\python.exe --require-hashes -r requirements\build-win.txt
     uv pip install --python .venv-build\Scripts\python.exe --no-deps .
     .\scripts\build.ps1 -Installer
 #>

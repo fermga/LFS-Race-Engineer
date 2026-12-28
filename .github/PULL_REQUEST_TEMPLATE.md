@@ -6,5 +6,7 @@
 
 <!-- The test that fails without the change, and anything verified by hand. -->
 
-- [ ] `ruff check .`, `ruff format --check .`, `mypy src` and `pytest -q` pass
+- [ ] The five checks of [CONTRIBUTING.md](../CONTRIBUTING.md#before-you-push) pass:
+      `ruff check .`, `ruff format --check .`, `mypy src`, `vulture` and
+      `pytest -q --cov`
 - [ ] `CHANGELOG.md` updated if users will notice the change
