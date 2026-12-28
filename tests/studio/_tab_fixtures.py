@@ -78,7 +78,8 @@ def analysis_lap(
         "brake": 0.0,
         "input_steer": 0.02,
         "ctx_view_last_lap_ms": float(knots_t[-1]) * 1000.0,
-        "ctx_pit_stop_count": np.where(t >= t[-1] / 2, 1, 0) if pit_stop else 0,
+        # The box is before the finish line: the stop is late in its lap.
+        "ctx_pit_stop_count": np.where(t >= 0.9 * t[-1], 1, 0) if pit_stop else 0,
         **world_motion(n, heading=HEADING_EAST, v_long=speed, a_long=2.0, a_lat=-5.0),
     }
     if with_splits:
