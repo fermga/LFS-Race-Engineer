@@ -590,8 +590,8 @@ FR = ChannelCatalogue(
             ),
             "current_lap_dist_m": (
                 "Distance parcourue depuis la ligne de départ et d’arrivée (m) selon OutSim. Une "
-                "trajectoire large allonge le tour. Après un départ sur la grille, la valeur reste à "
-                "0 pendant tout le premier tour. Préférez indexed_distance_m pour aligner les virages "
+                "trajectoire large allonge le tour. Après un départ sur la grille, la valeur ne bouge "
+                "pas pendant tout le premier tour. Préférez indexed_distance_m pour aligner les virages "
                 "de plusieurs tours."
             ),
             "indexed_distance_m": (

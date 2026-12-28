@@ -592,3 +592,91 @@ def test_a_roster_change_during_the_other_view_keeps_the_view_to_go_back_to():
     s.state["battles"] = []
     s.seconds(40)
     assert s.snap["camera_view"] == 3
+
+
+def _lost(session, plid):
+    """LFS marks the positions of ``plid`` as late: its row stays, without a place."""
+    row = session.rows[plid - 1]
+    known = {key: row[key] for key in ("x", "y", "speed_kmh")}
+    row.update(x=None, y=None, speed_kmh=None)
+    return lambda: row.update(known)
+
+
+def _frames(session, first, last, step=0.5):
+    now = first
+    while now <= last:
+        session.frame(now)
+        now += step
+
+
+def test_a_moment_of_lag_does_not_start_the_shot_again():
+    """Every late position made the shot a new one: a quiet car that lagged was never left."""
+    session = _Session()
+    session.start()
+    session.seconds(6)
+    assert session.cuts == [(0, 1)], "the leader, on air for nine seconds"
+    back = _lost(session, 1)
+    _frames(session, 6.5, 7.5)
+    back()
+    _frames(session, 8, 8.5)
+    assert len(session.cuts) == 1, "one and a half of lag do not end it"
+    _frames(session, 9, 10)
+    assert [t for t, _ in session.cuts] == [0, 9], "nor make it any longer"
+
+
+def test_a_car_that_does_not_come_back_is_left_after_two_seconds():
+    session = _Session()
+    session.start()
+    session.seconds(3)
+    _lost(session, 1)
+    _frames(session, 3.5, 5)
+    assert session.cuts == [(0, 1)]
+    _frames(session, 5.5, 6)
+    assert [t for t, _ in session.cuts] == [0, 5.5]
+
+
+def test_the_battle_on_air_goes_on_in_the_same_view_when_one_of_its_cars_lags():
+    session = _Session()
+    session.state["battles"] = [_pair(3, 400)]
+    session.start()
+    until = int(BATTLE_VIEW_S) + 2
+    session.seconds(until)
+    view = session.snap["camera_view"]
+    said = _said(session)
+    assert view != session.home and session.views, "in the second view of the battle"
+    assert "P3" in said
+
+    back = _lost(session, 4)
+    _frames(session, until + 0.5, until + 1.5)
+    assert session.snap["camera_view"] == view and session.cuts == []
+    assert _said(session) == said
+    assert [s["plid"] for s in session.director.status()["suggestions"]] == [4]
+    back()
+    _frames(session, until + 2, until + 3)
+    assert session.snap["camera_view"] == view and session.cuts == []
+
+
+def test_the_view_to_go_back_to_is_not_lost_when_a_battle_ends_with_its_car_lagging():
+    """The way back was given up without being sent, and the other view became the usual one."""
+    session = _Session()
+    session.state["battles"] = [_pair(3, 400)]
+    session.start()
+    until = int(BATTLE_VIEW_S) + 5
+    session.seconds(until)
+    assert session.snap["camera_view"] != session.home
+
+    session.state["battles"] = []
+    back = _lost(session, 4)
+    _frames(session, until + 0.5, until + 1.5)
+    back()
+    _frames(session, until + 2, until + 14)
+    assert session.snap["camera_view"] == session.home
+
+
+def test_a_retired_car_is_not_one_that_lags():
+    session = _Session()
+    session.start()
+    session.seconds(6)
+    session.rows[3]["events"] = {"retired": True}
+    session.frame(7)
+    assert session.director._plan._lost == {}

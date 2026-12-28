@@ -343,6 +343,9 @@ lfs_product  # variable. RaceContext / PitStop state. Read by: tests (test_insim
 allowed_mods  # variable. RaceContext / PitStop state. No reference in the repository: kept as part of the record or API it belongs to
 last_vote_action  # variable. RaceContext / PitStop state. Read by: tests (test_race_context.py)
 
+# telemetry/track/table_cache.py
+_.cache_clear  # method. PerTable, like that of functools.lru_cache. Read by: tests (test_track_map.py, test_track_proximity.py, ...)
+
 # telemetry/track/segments.py
 s_start_m  # variable. TrackSegment field. Read by: scripts (racing_line_view.py)
 s_end_m  # variable. TrackSegment field. Read by: scripts (racing_line_view.py)

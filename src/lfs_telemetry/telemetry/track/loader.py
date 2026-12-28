@@ -377,27 +377,40 @@ def load_track_geometry(track: str, *, path: Path | str | None = None) -> TrackG
 
 
 # Module-level cache so that repeated calls (lap reloads, comparisons) don't
-# re-read and re-tree the same file. Keyed by absolute path.
-_CACHE: dict[Path, TrackGeometry | None] = {}
+# re-read and re-tree the same file. The stamp (date and size) makes an entry
+# stale as soon as the table changes: the lap cache signs what it keeps with
+# the same stamp, so a geometry older than its file would pass for the new one.
+_CACHE: dict[Path, tuple[tuple[int, int], TrackGeometry | None]] = {}
 
 
 def cached_track_geometry(track: str) -> TrackGeometry | None:
-    """Memoized variant of :func:`load_track_geometry` keyed by track code."""
+    """:func:`load_track_geometry` by track code, reusing the result while the file is the same.
+
+    The same object is returned until the table is replaced, so whoever
+    keeps something worked out from it can compare identities (see
+    :mod:`.table_cache`, which also spares the look at the file).
+    """
     if not track:
         return None
     csv = find_racing_line_csv(track)
     if csv is None:
         return None
-    key = csv.resolve()
-    if key not in _CACHE:
+    try:
+        st = csv.stat()
+    except OSError:
+        return None  # it was there a moment ago
+    stamp = (st.st_mtime_ns, st.st_size)
+    known = _CACHE.get(csv)
+    if known is None or known[0] != stamp:
         try:
-            _CACHE[key] = load_track_geometry(track, path=csv)
+            geometry = load_track_geometry(track, path=csv)
         except Exception:
             # Whatever is wrong with the table, a lap must still load: it
             # only goes without its track channels.
             _LOG.exception("racing line %s could not be used", csv.name)
-            _CACHE[key] = None
-    return _CACHE[key]
+            geometry = None
+        known = _CACHE[csv] = stamp, geometry
+    return known[1]
 
 
 # The line of each circuit, with the geometry it was made from: some take a

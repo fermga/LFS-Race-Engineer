@@ -146,24 +146,6 @@ def _hold_app_mutex() -> None:
         _app_mutex_handle = None
 
 
-def _show_error_dialog(exc_type: type[BaseException], exc: BaseException, log_path: Path) -> None:
-    """Tell the user something went wrong and where the details are."""
-    from PySide6.QtWidgets import QApplication, QMessageBox
-
-    if QApplication.instance() is None:
-        return
-    from lfs_telemetry.studio.i18n import tr
-
-    QMessageBox.critical(
-        None,
-        tr("Unexpected error"),
-        tr(
-            "Something went wrong: {error}\n\n"
-            "The application will keep running. Details were written to:\n{path}"
-        ).format(error=f"{exc_type.__name__}: {exc}", path=log_path),
-    )
-
-
 def _self_test(report_path: Path | None) -> int:
     """Build the main window off-screen and report what is running.
 
@@ -591,7 +573,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     from lfs_telemetry.build_info import get_build_info
     from lfs_telemetry.logging_setup import configure_logging, install_qt_message_handler
 
-    log_path = configure_logging("studio", on_uncaught=_show_error_dialog)
+    log_path = configure_logging("studio")
     log = logging.getLogger("lfs_telemetry.studio")
     log.info("starting LFS Race Engineer %s", get_build_info().describe())
 
@@ -610,6 +592,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     _hold_app_mutex()
     app = create_app(sys.argv)
     install_qt_message_handler()
+    # From here on an error that nobody catches is also told on screen.
+    from lfs_telemetry.studio.error_report import ErrorReporter
+
+    reporter = ErrorReporter()
+    configure_logging("studio", on_uncaught=reporter.report)
     last_used = lfs_paths.settings().value(lfs_paths.KEY_LAST_WORKSPACE, "", type=str)
     selected = _startup_workspace(args.path or _installer_workspace(), str(last_used) or None)
     if selected is None:

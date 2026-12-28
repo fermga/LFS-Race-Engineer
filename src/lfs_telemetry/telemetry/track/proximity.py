@@ -9,11 +9,11 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from functools import lru_cache
 
 import numpy as np
 
 from .loader import TrackGeometry, cached_track_geometry
+from .table_cache import per_table
 
 
 def _coordinate(value: object) -> float | None:
@@ -146,7 +146,7 @@ def cached_proximity(track: str) -> TrackProximity | None:
     return _for_track(code) if code.isascii() and code.isalnum() else None
 
 
-@lru_cache(maxsize=16)
+@per_table(16)
 def _for_track(code: str) -> TrackProximity | None:
     geometry = cached_track_geometry(code)
     if geometry is None:

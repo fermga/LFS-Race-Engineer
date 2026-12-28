@@ -20,6 +20,7 @@ from .protocol.packets import (
     PENALTY_SG,
     PENALTY_SG_VALID,
 )
+from .track.table_cache import per_table
 
 # Position and lap colours are shared by all drivers. The Observer applies
 # tracking colours separately, without changing the underlying race order.
@@ -178,7 +179,7 @@ def map_splits(track: object, nodes: object) -> tuple[SplitLine, ...]:
     return _split_lines(track.upper(), rows) if rows and isinstance(track, str) else ()
 
 
-@lru_cache(maxsize=32)
+@per_table(32)
 def _split_rows(track: str, nodes: tuple[int, ...]) -> tuple[int, ...]:
     from .track.loader import cached_track_geometry
 
@@ -189,7 +190,7 @@ def _split_rows(track: str, nodes: tuple[int, ...]) -> tuple[int, ...]:
     return () if geometry is None or finish is None else _ordered_indices(geometry, nodes, finish)
 
 
-@lru_cache(maxsize=32)
+@per_table(32)
 def _split_lines(track: str, rows: tuple[int, ...]) -> tuple[SplitLine, ...]:
     from .track.loader import cached_track_geometry
 

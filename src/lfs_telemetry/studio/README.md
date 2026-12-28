@@ -33,7 +33,7 @@ import Qt; the capture itself runs in another process.
    `--self-test [report.json]` builds the window off-screen, checks the
    bundled data and writes a report; the build script uses it.
 2. `logging_setup.configure_logging`: a rotating log file in the user
-   data folder and a dialog for unexpected errors.
+   data folder, which also gets the errors nobody catches.
 3. `user_dirs.migrate_legacy_files` and
    `lfs_paths.migrate_legacy_settings`: move what versions up to 0.5
    kept in the registry and in other folders.
@@ -45,6 +45,9 @@ import Qt; the capture itself runs in another process.
    and pyqtgraph defaults, the translator (`i18n.install_translator`) and
    the `app.GuiThreadCollector` (see [Threads](#6-threads)). Calling it
    again returns the same application and keeps the selected appearance.
+   With an application to show it, `error_report.ErrorReporter` tells the
+   user of those errors: from whatever thread they come, each one once and
+   in one dialog at a time.
 6. `main_window.MainWindow(workspace)`, shown; then
    `MainWindow.start_lfs_link` (only here does the window start looking
    for LFS: one built by a test or by `--self-test` opens no connection)

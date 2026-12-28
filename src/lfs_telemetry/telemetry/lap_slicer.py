@@ -12,16 +12,21 @@ A *boundary* is one of:
 1. **A finish crossing on the track ruler.** The sample at which
    ``indexed_distance_m`` wraps, found by
    :func:`lfs_telemetry.telemetry.lap_position.finish_crossings`: that
-   sample is the first of the next lap. ``current_lap_dist_m`` is never
-   used (LFS leaves it at 0 for the whole first lap of a race).
+   sample is the first of the next lap. The one before it is at most
+   :data:`LINE_STEP_MS` older: after a longer silence the car can be
+   anywhere (LFS says nothing in the garage, and puts it back in its box),
+   and the ruler that dropped says nothing about the line.
+   ``current_lap_dist_m`` is never used (LFS does not move it during the
+   whole first lap of a race).
 2. **An IS_LAP that no crossing accounts for.** LFS counts the laps and
    times them (InSim ``IS_LAP``). The packet of a lap arrives a moment
    before or after the sample of its crossing; within
    :data:`LAP_PACKET_BEFORE_MS` / :data:`LAP_PACKET_AFTER_MS` the two are
    one event, and the packet gives the lap its official time. An IS_LAP
-   with no crossing near it (a capture without the ruler, or a timing
-   line that is not where the ruler wraps) ends the lap by itself, at the
-   sample where it was seen.
+   with no crossing near it ends the lap by itself. In a capture without
+   the ruler that is at the sample where it was seen. With one (a timing
+   line that is not where the ruler wraps) it is when that wait ends, so
+   the lap also has the first :data:`LAP_PACKET_BEFORE_MS` of the next.
 3. **A new stint.** The session changed (``session_generation`` of the
    InSim context: a race restart or a reconnection), the viewed car
    changed or left, the track changed, or the lap count went back. The
@@ -85,6 +90,10 @@ LAP_PACKET_AFTER_MS = 10_000
 #: An IS_LAP seen up to this long before the sample of a finish crossing is
 #: the packet of that crossing (the samples can lag behind InSim).
 LAP_PACKET_BEFORE_MS = 2000
+#: The samples on both sides of a crossing are at most this far apart (LFS
+#: time). They are 10 ms apart in real captures, and lost datagrams can make
+#: it some tenths; the shortest visit to the garage takes seconds.
+LINE_STEP_MS = 1000
 #: A step of the ruler of more than this between two samples, other than
 #: the wrap at the line, is a hole in the lap: it cannot be complete.
 RULER_GAP_M = 100.0
@@ -350,6 +359,7 @@ class LapTracker:
     _plid: int | None = None
     _lap_count: int = 0
     _prev_ruler: float | None = None
+    _prev_ruler_ms: int = 0
     _max_ruler: float = 0.0
     _car: str | None = None
     _track: str | None = None
@@ -389,7 +399,7 @@ class LapTracker:
         lap_packet = self._lap_packet(obs)
         gap = False
         if obs.ruler_m is not None:
-            crossed, gap = self._ruler_step(obs.ruler_m)
+            crossed, gap = self._ruler_step(obs.ruler_m, obs.time_ms)
             if crossed:
                 self._finish_crossing(obs, row)
                 cut = True
@@ -481,17 +491,18 @@ class LapTracker:
         self._events.append(packet)
         return packet
 
-    def _ruler_step(self, ruler: float) -> tuple[bool, bool]:
+    def _ruler_step(self, ruler: float, time_ms: int) -> tuple[bool, bool]:
         """Take the next ruler value; return ``(crossed the line, gap)``."""
         prev = self._prev_ruler
-        self._prev_ruler = ruler
+        together = self._within(time_ms - self._prev_ruler_ms, LINE_STEP_MS)
+        self._prev_ruler, self._prev_ruler_ms = ruler, time_ms
         crossed = gap = False
         if prev is not None:
             step = ruler - prev
             # The wrap is a drop of more than half the track, and the track
             # is taken to be at least _MIN_TRACK_M long: a smaller drop
             # cannot be one, and the detector need not be asked.
-            if step < -0.5 * _MIN_TRACK_M:
+            if together and step < -0.5 * _MIN_TRACK_M:
                 length = max(self._max_ruler, _MIN_TRACK_M)
                 crossed = finish_crossings((prev, ruler), track_length_m=length).size > 0
             gap = not crossed and abs(step) > RULER_GAP_M
@@ -834,6 +845,7 @@ def reslice_csv(
 __all__ = [
     "LAP_PACKET_AFTER_MS",
     "LAP_PACKET_BEFORE_MS",
+    "LINE_STEP_MS",
     "MIN_FRAGMENT_MS",
     "RULER_COVERAGE",
     "RULER_GAP_M",

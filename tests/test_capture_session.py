@@ -831,21 +831,37 @@ def test_the_lap_clock_falls_back_to_the_wall_clock_without_outgauge(tmp_path):
 def test_without_the_ruler_the_delta_comes_from_the_node_table(tmp_path):
     """Basic OutSim has no position on the ruler: IS_MCI's node is all there is."""
     feed_ = LiveFeed(tmp_path / "live.json", StatusReporter(io.StringIO()))
-    ctx = new_context()
-    feed(ctx, is_mci(1))  # the car is at node 11
+    ctx = new_context()  # a path of 402 nodes whose finish line is node 364
+    assert (ctx.num_nodes, ctx.finish_node) == (402, 364)
 
-    def sample(time_ms):
-        return make_sample(time_ms, ctx=ctx, extended=False)
+    def at(node: int, time_ms: int) -> int | None:
+        """The delta with the car ``node`` nodes after the line."""
+        feed(ctx, is_mci(1))
+        ctx.last_mci.cars[0].node = (364 + node) % 402
+        one = make_sample(time_ms, ctx=ctx, extended=False)
+        snap = feed_.snapshot(one, ctx, armed=True, samples_count=1, now=time_ms / 1000)
+        return snap["delta_vs_best_ms"]
 
-    feed_.on_armed(sample(0), now=0.0)
-    feed_.snapshot(sample(4_000), ctx, armed=True, samples_count=1, now=4.0)
-    feed(ctx, is_lap(1, ltime=60_000))
-    feed_.on_lap_completed(sample(60_000), 60_000, now=60.0)
-    snap = feed_.snapshot(sample(64_500), ctx, armed=True, samples_count=2, now=64.5)
+    def line(time_ms: int, lap_ms: int) -> None:
+        feed(ctx, is_lap(1, ltime=lap_ms))
+        one = make_sample(time_ms, ctx=ctx, extended=False)
+        feed_.on_lap_completed(one, lap_ms, now=time_ms / 1000)
 
-    # The best lap passed node 11 after 4.0 s; this one is there after 4.5 s.
-    assert snap["delta_vs_best_ms"] == 500
-    assert snap["best_lap_ms"] == 60_000
+    # The capture begins in the middle of a lap: the time LFS gives it is of
+    # the whole of it, and what was seen is not.
+    feed_.on_armed(make_sample(0, ctx=ctx, extended=False), now=0.0)
+    for node in range(200, 402):
+        assert at(node, (node - 200) * 150) is None
+    line(30_300, 60_300)
+    # A whole one, 150 ms a node: over raw node 0, which is nowhere special.
+    for node in range(402):
+        assert at(node, 30_300 + node * 150) is None
+    line(90_600, 60_300)
+
+    assert at(26, 90_600 + 26 * 150 + 500) == 500
+    assert at(200, 90_600 + 200 * 150 - 300) == -300
+    ctx.finish_node = None  # with no line there is no telling where a lap begins
+    assert at(300, 90_600 + 300 * 150) is None
 
 
 def _deltas(session: CaptureSession, drive: Drive, clock: Clock) -> list[tuple[int, int | None]]:

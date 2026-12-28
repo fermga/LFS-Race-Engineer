@@ -42,6 +42,8 @@ _ROTATE = ("quiet", "first", "battle")
 BATTLE_VIEW_S = 6.0
 #: Seconds the opening shot of a race is held once the cars leave the grid.
 START_HOLD_S = 18.0
+#: Seconds a shot waits for its car when LFS stops saying where it is.
+LAG_HOLD_S = 2.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,6 +89,8 @@ class ShotPlanner:
         self._duel: tuple[int, int] | None = None
         self._previous = 0.0
         self._drivers: dict[int, tuple[Any, ...]] = {}
+        # Since when LFS has not said where each of the cars we know is.
+        self._lost: dict[int, float] = {}
 
     @property
     def shot(self) -> tuple[str, int, int | None] | None:
@@ -105,7 +109,9 @@ class ShotPlanner:
         turn = int((now - self._since) // BATTLE_VIEW_S)
         if turn % 2 == 0:
             return 0
-        going = any(s.kind == "battle" and s.target == shot.target for s in self._options)
+        going = shot.target in self._lost or any(
+            s.kind == "battle" and s.target == shot.target for s in self._options
+        )
         return (turn + 1) // 2 if going else 0
 
     def opening(self, now: float) -> bool:
@@ -116,7 +122,12 @@ class ShotPlanner:
         """Refresh private candidates before adding this frame's time-limited alerts."""
         self._options.clear()
         self._on_track.clear()
-        drivers = {p: (driver_identity(r), r.get("stops")) for p, r in rows.items()}
+        # A car that lags has a row without a place, so it is not in ``rows``.
+        # It is the same car, and usually back in a moment.
+        late = {r["plid"]: r for r in state["rows"] if r.get("x") is None and r.get("plid")}
+        self._lost = {p: self._lost.get(p, now) for p in late if p in self._drivers}
+        here = rows | {p: late[p] for p in self._lost}
+        drivers = {p: (driver_identity(r), r.get("stops")) for p, r in here.items()}
         changed = {p for p, key in self._drivers.items() if drivers.get(p) != key}
         self._drivers = drivers
         for p in changed:
@@ -197,6 +208,8 @@ class ShotPlanner:
         for battle in battles:
             front, rear = battle["front"], battle["rear"]
             if front not in rows or rear not in rows:
+                if (front, rear) in self._gaps and not changed.intersection((front, rear)):
+                    gaps[front, rear] = self._gaps[front, rear]
                 continue
             gap = battle["gap_ms"]
             # Position nodes are coarse and a negative interval can be
@@ -246,6 +259,8 @@ class ShotPlanner:
         if not self._duel:
             return
         front, rear = self._duel
+        if self._lost.keys() & {front, rear}:
+            return
         if front not in self._on_track or rear not in self._on_track:
             self._duel = None
             self._hold_until = -math.inf
@@ -350,6 +365,8 @@ class ShotPlanner:
             return age < 2
         if best.kind == "finish":
             return age < 3 or (now < self._hold_until and shot.target == best.front)
+        if shot.target in self._lost:
+            return now - self._lost[shot.target] < LAG_HOLD_S
         if now < self._hold_until and shot.target in self._on_track:
             return True
         if shot.target not in self._on_track and shot.kind not in (

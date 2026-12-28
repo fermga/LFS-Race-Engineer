@@ -601,7 +601,7 @@ IT = ChannelCatalogue(
             "current_lap_dist_m": (
                 "Distanza percorsa dalla linea del traguardo (m) secondo OutSim. Una "
                 "traiettoria larga allunga il giro. Dopo una partenza dalla griglia il valore "
-                "resta a 0 per tutto il primo giro. Usa indexed_distance_m per allineare le "
+                "resta fermo per tutto il primo giro. Usa indexed_distance_m per allineare le "
                 "curve di giri diversi."
             ),
             "indexed_distance_m": (

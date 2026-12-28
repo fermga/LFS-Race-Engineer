@@ -90,7 +90,8 @@ def test_a_folder_of_a_capture_is_one_session_and_its_laps(tmp_path: Path):
     whole = blackwood(-70.0, 2 * bl1 + 300.0, travelled="zero")
     lap0 = whole.iloc[: row_at(whole, bl1 + 7.0)]
     lap1 = whole.iloc[row_at(whole, bl1 + 7.0) : row_at(whole, 2 * bl1 + 7.0)]
-    lap1 = lap1.assign(current_lap_dist_m=1.0)  # only the first lap has it at 0
+    # Only on the first lap does LFS not move it.
+    lap1 = lap1.assign(current_lap_dist_m=lap1["indexed_distance_m"])
     lap1_time = float(as_lap(lap1).progress.time_at(bl1))
     lap2 = whole.iloc[row_at(whole, 2 * bl1 + 7.0) :]  # the capture stopped 300 m in
     write_capture(tmp_path / "stint_1.csv", whole)
@@ -210,6 +211,38 @@ def test_a_capture_with_a_meta_line_is_not_read_beyond_its_preamble(
     scan = scan_captures(tmp_path)
     assert len(scan.captures) == 3 and scan.pending == []
     assert body_reads == []
+
+
+@pytest.mark.parametrize(
+    ("official_ms", "rows_s", "start"),
+    [
+        (114_950, 112.43, True),  # the first lap of a race, from the green light
+        (83_515, 80.08, True),
+        (106_582, 106.58, False),
+        (75_610, 75.60, False),
+        (75_610, 75.75, False),  # the packet of the lap came late
+    ],
+)
+def test_the_first_lap_of_a_race_is_told_by_its_meta_line(
+    tmp_path: Path, body_reads: list[Path], official_ms, rows_s, start
+):
+    """The list never said "(start)" of a lap recorded by a version that writes that line."""
+    meta = {"kind": "lap", "lap_index": 1, "samples": 100, "complete": True}
+    path = write_capture(
+        tmp_path / "x_lap01.csv",
+        flying_lap(),
+        meta_line=format_meta_line(meta | {"lap_time_ms": official_ms, "duration_s": rows_s}),
+    )
+    info = inspect_capture(path)
+    assert info is not None and info.race_start is start
+    assert body_reads == []
+
+
+def test_a_piece_of_a_lap_is_never_the_first_lap_of_a_race(tmp_path: Path):
+    meta = {"kind": "lap", "complete": False, "lap_time_ms": 90_000, "duration_s": 40.0}
+    path = write_capture(tmp_path / "x.csv", flying_lap(), meta_line=format_meta_line(meta))
+    info = inspect_capture(path)
+    assert info is not None and not info.race_start
 
 
 def test_a_lap_without_lfs_time_in_its_meta_line_shows_the_time_it_covers(

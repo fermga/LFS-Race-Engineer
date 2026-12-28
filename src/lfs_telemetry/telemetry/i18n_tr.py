@@ -647,7 +647,7 @@ TR = ChannelCatalogue(
             "current_lap_dist_m": (
                 "OutSim’den gelen, aracın başlangıç/bitiş çizgisini geçtikten sonra kat ettiği "
                 "mesafe (m). İzlenen yarış çizgisine bağlıdır (geniş bir çizgi turu uzatır) ve "
-                "gridden başlanan bir yarışın ilk turu boyunca 0’da kalır. Virajları turlar "
+                "gridden başlanan bir yarışın ilk turu boyunca değişmez. Virajları turlar "
                 "arasında hizalamak için indexed_distance_m kanalını tercih edin."
             ),
             "indexed_distance_m": (

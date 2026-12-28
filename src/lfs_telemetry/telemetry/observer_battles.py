@@ -23,15 +23,17 @@ _ENTER_S, _LEAVE_S = 2.0, 1.5
 _LOST_S = 4.0
 
 
-def _running(row: _Row) -> bool:
+def _located(row: _Row) -> bool:
+    # Both coordinates are suppressed when MCI is delayed.
+    return row.get("x") is not None and row.get("y") is not None
+
+
+def _racing(row: _Row) -> bool:
     events = row.get("events") or {}
     return (
         (row.get("plid") or 0) > 0
         and (row.get("pos") or 0) > 0
         and (row.get("lap") or 0) > 0
-        # Both coordinates are suppressed when MCI is delayed.
-        and row.get("x") is not None
-        and row.get("y") is not None
         and not row.get("pit")
         and not row.get("finished")
         and not row.get("yellow")
@@ -137,6 +139,13 @@ class _Pair:
         elif now - self.close_at >= _ENTER_S:
             self.active = True
 
+    def wait(self, dt: float) -> None:
+        """Nothing is known of the gap: this time says neither close nor far."""
+        if self.close_at is not None:
+            self.close_at += dt
+        if self.far_at is not None:
+            self.far_at += dt
+
     def score(self) -> float:
         # A shrinking official interval favours a pair of similar proximity.
         return (self.smoothed or 0) + max(-200, min(200, self.change or 0))
@@ -176,7 +185,7 @@ class BattleWatch:
         pairs: dict[_Key, _Pair] = {}
         weight = 1 - math.exp(-max(0.0, dt))  # One-second smoothing for any snapshot rate.
         known = unique_race_places(rows)
-        running = [row if row.get("pos") in known and _running(row) else None for row in rows]
+        running = [row if row.get("pos") in known and _racing(row) else None for row in rows]
         for front, rear in pairwise(running):
             if (
                 not front
@@ -202,6 +211,13 @@ class BattleWatch:
                 pair = None
             # A known close pair can straddle the timing line briefly.
             if laps[0] != laps[1] and (not pair or laps[0] != laps[1] + 1):
+                continue
+            if not (_located(front) and _located(rear)):
+                # One of them lags, and is usually back in a moment. What was
+                # known of the pair waits for it, and is announced for less.
+                if pair and now - pair.measured_at <= _LOST_S:
+                    pair.wait(dt)
+                    pairs[key] = pair
                 continue
             ahead, behind = _clock(front), _clock(rear)
             if pair and pair.trace and (ahead is None or behind is None):
@@ -233,7 +249,11 @@ class BattleWatch:
 
     def camera_battles(self, current: int | None) -> list[_Row]:
         """Every active battle, best first. A negative change_ms means the rear car gained."""
-        active = [key for key, pair in self._pairs.items() if pair.active]
+        active = [
+            key
+            for key, pair in self._pairs.items()
+            if pair.active and self._at - pair.measured_at <= _LEAVE_S
+        ]
         # The current shot gets a 100 ms margin against tiny changes of order.
         active.sort(key=lambda k: self._pairs[k].score() - (100 if k[1] == current else 0))
         return [

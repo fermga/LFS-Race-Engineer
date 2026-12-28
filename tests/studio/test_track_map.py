@@ -1018,3 +1018,31 @@ def test_the_choice_of_the_line_comes_back_and_the_samples_do_not_read_it(panel)
         assert sample._guide
     finally:
         dispose(again, sample)
+
+
+def test_the_circuit_follows_its_table_when_it_is_replaced_while_the_overlay_is_open(monkeypatch):
+    """Each drawing was kept by the code of the track until the program closed."""
+    import os
+
+    from lfs_telemetry import user_dirs
+    from lfs_telemetry.studio.widgets.live_modules.theoretical_line import _course
+    from lfs_telemetry.telemetry.track import table_cache
+    from tests.track_scenes import make_track
+
+    monkeypatch.setattr(table_cache, "LOOK_AGAIN_S", 0.0)
+    folder = user_dirs.data_dir() / "racing_lines"
+    assert _circuit("XX1") is None and _course("XX1") is None
+
+    def table(radius: float, age_s: int) -> None:
+        path = make_track(folder, "XX1", radius=radius).table_path
+        os.utime(path, (1_700_000_000 + age_s,) * 2)
+
+    table(100.0, 0)
+    circuit, line, course = _circuit("XX1"), _theoretical_line("XX1"), _course("XX1")
+    assert circuit is not None and line is not None and course is not None
+    assert _circuit("XX1") is circuit and _course("XX1") is course
+
+    table(200.0, 10)
+    assert _circuit("XX1").bounds.width() == pytest.approx(2 * circuit.bounds.width(), rel=0.1)
+    assert _theoretical_line("XX1").boundingRect().width() > 1.5 * line.boundingRect().width()
+    assert _course("XX1") is not course

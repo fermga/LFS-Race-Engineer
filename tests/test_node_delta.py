@@ -208,31 +208,95 @@ def test_pb_only_replaced_when_faster() -> None:
         tracker.record(node=node, elapsed_ms=t)
     tracker.complete_lap(22_000)
     assert tracker.best_lap_ms == 20_000
-    assert tracker.best_node_to_ms[100] == 10_000
+    assert tracker.delta_ms(node=100, elapsed_ms=10_000) == 0
 
 
 def test_invalid_lap_just_resets_buffer() -> None:
     tracker = NodeDeltaTracker()
-    tracker.record(node=10, elapsed_ms=500)
+    for node, t in [(0, 0), (100, 10_000)]:
+        tracker.record(node=node, elapsed_ms=t)
     tracker.complete_lap(0)  # invalid
     assert tracker.best_lap_ms is None
-    assert tracker._cur_node_to_ms == {}
+    tracker.complete_lap(20_000)  # and nothing is left of it for the next one
+    assert tracker.best_lap_ms is None
 
 
-def test_record_keeps_minimum_elapsed_per_node() -> None:
+def test_the_first_time_at_each_node_is_the_one_that_counts() -> None:
     tracker = NodeDeltaTracker()
-    tracker.record(node=42, elapsed_ms=1_000)
-    tracker.record(node=42, elapsed_ms=1_200)  # later tick same node
-    tracker.complete_lap(2_000)
-    assert tracker.best_node_to_ms[42] == 1_000
+    # The car stands at node 42 and slides back before it goes on.
+    for node, t in [(0, 0), (42, 1_000), (42, 1_200), (39, 1_900), (41, 2_500), (100, 8_000)]:
+        tracker.record(node=node, elapsed_ms=t, speed_ms=t / 100)
+    tracker.complete_lap(9_000)
+    assert tracker.delta_ms(node=42, elapsed_ms=1_000) == 0
+    assert tracker.speed_delta_ms(node=42, speed_ms=10.0) == 0.0
+    assert tracker.delta_ms(node=71, elapsed_ms=4_500) == 0
 
 
-def test_delta_extrapolates_with_endpoints() -> None:
+def test_beyond_the_first_and_the_last_node_the_delta_keeps_theirs() -> None:
     tracker = NodeDeltaTracker()
-    for node, t in [(10, 1_000), (90, 9_000)]:
+    for node, t in [(4, 1_000), (90, 9_000)]:
         tracker.record(node=node, elapsed_ms=t)
     tracker.complete_lap(10_000)
-    # Node 5 < first known key 10 → use endpoint 1_000.
-    assert tracker.delta_ms(node=5, elapsed_ms=1_500) == 500
-    # Node 95 > last known key 90 → use endpoint 9_000.
+    assert tracker.delta_ms(node=2, elapsed_ms=1_500) == 500
     assert tracker.delta_ms(node=95, elapsed_ms=8_500) == -500
+
+
+def _nodes(tracker: NodeDeltaTracker, first: int, last: int, clock: int, step: int = 100) -> int:
+    """Pass every node from ``first`` to ``last``, one each ``step`` ms; the clock after them."""
+    for node in range(first, last + 1):
+        tracker.record(node=node, elapsed_ms=clock, speed_ms=50.0)
+        clock += step
+    return clock
+
+
+def test_a_lap_that_began_in_the_middle_is_not_a_reference() -> None:
+    """The capture starts at node 300 of 500, and LFS then gives the time of the whole lap.
+
+    The delta of the lap after it was the time driven before node 300.
+    """
+    tracker = NodeDeltaTracker()
+    _nodes(tracker, 300, 499, 0)
+    tracker.complete_lap(50_000)
+    assert tracker.best_lap_ms is None
+    assert tracker.delta_ms(node=100, elapsed_ms=10_000) is None
+
+    _nodes(tracker, 0, 499, 0)
+    tracker.complete_lap(50_000)
+    assert tracker.best_lap_ms == 50_000
+    assert tracker.delta_ms(node=100, elapsed_ms=10_300) == 300
+
+
+def test_the_run_from_the_grid_to_the_line_is_not_the_end_of_the_lap() -> None:
+    """The nodes before the line kept the times of the launch: the delta ended at a whole lap."""
+    tracker = NodeDeltaTracker()
+    clock = _nodes(tracker, 480, 499, 0, step=200)  # 4 s from the grid to the line
+    clock = _nodes(tracker, 0, 499, clock)
+    tracker.complete_lap(clock + 800)  # from the green light, before the car moved
+
+    assert tracker.delta_ms(node=490, elapsed_ms=49_000) == 0
+    # It counts from the line, as the delta by the ruler does.
+    assert tracker.delta_ms(node=10, elapsed_ms=1_000) == 0
+
+
+@pytest.mark.parametrize("late_ms", [0, 60, 250])
+def test_the_two_packets_of_a_crossing_can_come_in_any_order(late_ms) -> None:
+    """For a moment the delta was a whole lap: +75 s, or -75 s."""
+    tracker = NodeDeltaTracker()
+    _nodes(tracker, 0, 499, 0)
+    tracker.complete_lap(50_000)
+    assert tracker.delta_ms(node=20, elapsed_ms=2_100) == 100
+
+    # The position crosses the line first and the IS_LAP comes later.
+    _nodes(tracker, 0, 499, 100)
+    tracker.record(node=0, elapsed_ms=50_100)
+    assert abs(tracker.delta_ms(node=0, elapsed_ms=50_100)) <= 100
+    tracker.record(node=1, elapsed_ms=50_100 + late_ms)
+    assert abs(tracker.delta_ms(node=1, elapsed_ms=50_100 + late_ms)) <= 300
+
+    # Or the IS_LAP comes first, and the position is still that of the lap before.
+    before = tracker.delta_ms(node=1, elapsed_ms=50_100 + late_ms)
+    tracker.complete_lap(50_300)
+    tracker.record(node=499, elapsed_ms=late_ms)
+    assert tracker.delta_ms(node=499, elapsed_ms=late_ms) == before
+    tracker.record(node=20, elapsed_ms=2_050)
+    assert tracker.delta_ms(node=20, elapsed_ms=2_050) == 50

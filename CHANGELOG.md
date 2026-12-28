@@ -475,6 +475,36 @@ versioning; dates are UTC.
   What a chapter of the manual already explains is now a link to it, and the
   layout of the repository, the scripts, the tests that need LFS and the
   build of the installer are in `CONTRIBUTING.md`.
+- A custom skin that starts from light **Emerald** or light **Neon** has their
+  dark menu bar. It started with white text on a white one.
+- A racing table that you add or replace while Studio is open is used at once,
+  by the laps you open, the maps, the gaps and the timing lines. A lap opened
+  after the change took its track channels from the old table and kept them,
+  also after a restart, until **Clear Lap Cache**.
+- An error in one of the threads of Studio, such as the ones that listen to
+  LFS or load laps, can no longer hang or close it: the notice is always
+  given by the window. An error that repeats is told once and counted in the
+  log. Its notice came back as soon as you closed it, or opened on top of the
+  one before many times a second, and the log was filled with it.
+- The first lap after a race is started again counts as a standing start, so
+  it stays out of the averages, the trend and the theoretical best of
+  **Stint**, **Sectors** and Observer. Only the first race since LFS was
+  opened was told apart. In a real stint of an XFG, the mean read 103.3 s
+  with laps of 101.
+- The list of captures says **(start)** beside the first lap of a race again.
+  It never did for the laps recorded by the latest versions.
+- Going to the garage past half a lap is no longer taken for crossing the
+  finish line. From a box just after the line, the way out of the pits could
+  be saved as a complete lap, count in the averages and become the reference
+  of the live delta.
+- With basic OutSim (`OutSim Opts 0`), the live delta compares with whole laps
+  only and counts from the finish line. A capture started in the middle of a
+  lap, or on the grid, could make it tens of seconds wrong for the laps after
+  it, and it jumped by a whole lap for a moment at each crossing.
+- A driver who lags for a moment no longer upsets the camera of a spectator.
+  The battle they are in stays on the list and **Auto** keeps their shot, its
+  view and its age. Each late position started all of it again, and a car that
+  lagged often was never left. After two seconds without it, **Auto** moves on.
 
 ## [0.7.3] — 2026-12-24
 

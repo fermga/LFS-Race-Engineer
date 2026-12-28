@@ -665,18 +665,27 @@ class LiveFeed:
     def _node_delta(
         self, ctx: RaceContext | None, lap_ms: int | None
     ) -> tuple[int | None, float | None]:
-        """The same from the path node of IS_MCI, for a capture without the ruler."""
+        """The same from the path node of IS_MCI, for a capture without the ruler.
+
+        LFS numbers the nodes from anywhere on the track and says which one
+        is the finish line (IS_RST): without it there is no telling where a
+        lap begins.
+        """
         if lap_ms is None or ctx is None or ctx.last_mci is None or ctx.view_player_id is None:
+            return None, None
+        size, finish = ctx.num_nodes, ctx.finish_node
+        if not size or finish is None or not 0 <= finish < size:
             return None, None
         plid = ctx.view_player_id
         car = next((c for c in ctx.last_mci.cars if c.player_id == plid), None)
-        if car is None:
+        if car is None or not 0 <= car.node < size:
             return None, None
+        node = (car.node - finish) % size
         speed = float(car.speed_ms)
-        self.node_delta.record(node=car.node, elapsed_ms=lap_ms, speed_ms=speed)
+        self.node_delta.record(node=node, elapsed_ms=lap_ms, speed_ms=speed)
         return (
-            self.node_delta.delta_ms(node=car.node, elapsed_ms=lap_ms),
-            self.node_delta.speed_delta_ms(node=car.node, speed_ms=speed),
+            self.node_delta.delta_ms(node=node, elapsed_ms=lap_ms),
+            self.node_delta.speed_delta_ms(node=node, speed_ms=speed),
         )
 
     def _check_owner(

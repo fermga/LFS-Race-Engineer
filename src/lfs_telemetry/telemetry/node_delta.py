@@ -22,9 +22,8 @@ Pure logic (no I/O, no asyncio); easy to unit-test.
 
 from __future__ import annotations
 
+import math
 from array import array
-from bisect import bisect_left
-from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -143,194 +142,122 @@ class LapDeltaTracker:
         return None if best != best else float(speed_ms) - best
 
 
-@dataclass
+#: A lap by nodes that begins later than this share of the path, or ends
+#: before the same share of its end, is a piece of one.
+_EDGE = 0.05
+#: Going back by fewer nodes than this is never crossing the line.
+_LEAST_NODES = 20
+#: The positions and the IS_LAP come by different packets: this long after one
+#: of them says that the line was crossed, the other one has said it too.
+_SETTLE_MS = 1000
+
+
 class NodeDeltaTracker:
-    """Per-node best-lap clock + live delta interpolation.
+    """Delta to the best lap, from the path node the car is in.
 
     For a car whose position on the track ruler is not known; see the
     module docstring for what that costs.
 
-    Usage from the capture loop::
+    ``node`` counts from the finish line. LFS numbers the nodes of a path
+    from somewhere on the track (the finish of Blackwood GP is its node
+    364), so the caller takes the node of the finish away from the one of
+    IS_MCI. Usage from the capture loop::
 
-        tracker = NodeDeltaTracker()
-        # On each IS_MCI tick, once we know the view car's node and the
-        # elapsed time since the last IS_LAP:
-        tracker.record(node=view.node, elapsed_ms=cur_lap_ms)
-        delta = tracker.delta_ms(node=view.node, elapsed_ms=cur_lap_ms)
-        # On every IS_LAP for the view car:
-        tracker.complete_lap(last_lap_ms)
+        tracker.record(node=node, elapsed_ms=clock)          # every IS_MCI
+        delta = tracker.delta_ms(node=node, elapsed_ms=clock)
+        tracker.complete_lap(lap_ms)                         # every IS_LAP
+
+    where ``clock`` is the time since the IS_LAP before or, until there is
+    one, since the capture began to record. As with the ruler, the delta
+    counts from the crossing of the line: in the first lap of a race, LFS
+    counts from the green light instead.
     """
 
-    best_lap_ms: int | None = None
-    best_node_to_ms: dict[int, int] = field(default_factory=dict)
-    # Parallel per-node *speed* table (m/s) for the same lap that
-    # produced ``best_node_to_ms``. Lets us expose a "speed delta vs PB
-    # at the same track point" gauge, mirroring Detect&Monitor's
-    # km/h-delta bar that complements the time delta.
-    best_node_to_speed_ms: dict[int, float] = field(default_factory=dict)
-    # Last *completed valid* lap, kept as a transient reference so the
-    # delta bar has something to show on lap 2 even when lap 1 was the
-    # PB itself (typical case) AND when the first attempted lap was
-    # invalid (cut, /restart, lag) so no PB has been promoted yet.
-    # Detect&Monitor exposes the same fallback so the gauge never
-    # sits at "--.---" once the driver has done at least one lap.
-    last_lap_ms: int | None = None
-    _last_node_to_ms: dict[int, int] = field(default_factory=dict)
-    _last_node_to_speed_ms: dict[int, float] = field(default_factory=dict)
-    _last_keys_sorted: list[int] = field(default_factory=list)
-    _cur_node_to_ms: dict[int, int] = field(default_factory=dict)
-    _cur_node_to_speed_ms: dict[int, float] = field(default_factory=dict)
-    # Cached sorted keys of ``best_node_to_ms`` for O(log n) interpolation.
-    _best_keys_sorted: list[int] = field(default_factory=list)
-
-    # ------------------------------------------------------------------
-    # Mutators
-    # ------------------------------------------------------------------
+    def __init__(self) -> None:
+        #: Time of the reference lap, as LFS gave it.
+        self.best_lap_ms: int | None = None
+        # The reference: its nodes in driving order, and when and how fast.
+        self._best: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None
+        # What was driven since the clock started: (node, clock, speed).
+        self._driven: list[tuple[int, int, float]] = []
+        self._last_node = 0  # the highest one seen: how long the path is
+        # The clock at the last crossing, when the clock did not start there.
+        self._crossed_ms = 0
+        self._said: int | None = None
 
     def reset_lap(self) -> None:
-        """Drop the in-progress lap buffer (e.g. on /restart, pit-out)."""
-        self._cur_node_to_ms.clear()
-        self._cur_node_to_speed_ms.clear()
+        """Forget the lap in progress (a restart, a lap that LFS did not time)."""
+        self._driven.clear()
+        self._crossed_ms = 0
+        self._said = None
 
-    def record(
-        self,
-        *,
-        node: int,
-        elapsed_ms: int,
-        speed_ms: float | None = None,
-    ) -> None:
-        """Note that the view car is at ``node`` after ``elapsed_ms``.
+    def _late(self, node: int, elapsed_ms: int) -> bool:
+        """The clock of a lap has started and the position is still that of the one before."""
+        return elapsed_ms < _SETTLE_MS and node > max(self._last_node // 2, _LEAST_NODES)
 
-        Only the *first* (i.e. minimum) elapsed time per node within
-        the current lap is kept; subsequent ticks at the same node
-        (the car is moving slowly, or the publisher fires multiple
-        times before the node advances) are ignored. When ``speed_ms``
-        is supplied, the same first-sample-per-node policy is applied
-        to the parallel speed table so both gauges share a consistent
-        reference for the lap.
+    def record(self, *, node: int, elapsed_ms: int, speed_ms: float | None = None) -> None:
+        """Note that the car is at ``node`` after ``elapsed_ms``.
+
+        Only the first time at each node counts: a car that stands still or
+        slides back adds nothing until it goes on.
         """
         if node < 0 or elapsed_ms < 0:
             return
-        prev = self._cur_node_to_ms.get(node)
-        if prev is None or elapsed_ms < prev:
-            self._cur_node_to_ms[node] = int(elapsed_ms)
-            if speed_ms is not None:
-                self._cur_node_to_speed_ms[node] = float(speed_ms)
+        self._last_node = max(self._last_node, node)
+        if self._late(node, elapsed_ms):
+            return
+        if self._driven:
+            back = self._driven[-1][0] - node
+            if 0 <= back <= max(self._last_node // 2, _LEAST_NODES):
+                return
+            if back > 0:
+                self._crossed_ms = int(elapsed_ms)
+        speed = math.nan if speed_ms is None else float(speed_ms)
+        self._driven.append((node, int(elapsed_ms), speed))
 
     def complete_lap(self, lap_ms: int) -> None:
-        """Close the current lap; promote it to PB if faster.
+        """LFS timed a lap in ``lap_ms``; it is the reference if it is the best one.
 
-        ``lap_ms`` is the value LFS reports in IS_LAP. Non-positive
-        values are treated as "invalid lap" and only clear the buffer.
-        Valid laps are *always* stored as the "last lap" reference so
-        the delta gauge has a fallback before any PB is set.
+        What was recorded can begin with the run from the grid to the line
+        and end with the first metres of the next lap: the lap is the
+        longest stretch between two crossings. One that does not go from
+        end to end, such as that of a capture that began in the middle, is
+        not a reference: it knows nothing of the rest.
         """
-        if lap_ms > 0:
-            self.last_lap_ms = int(lap_ms)
-            self._last_node_to_ms = dict(self._cur_node_to_ms)
-            self._last_node_to_speed_ms = dict(self._cur_node_to_speed_ms)
-            self._last_keys_sorted = sorted(self._last_node_to_ms)
-            if self.best_lap_ms is None or lap_ms < self.best_lap_ms:
-                self.best_lap_ms = int(lap_ms)
-                self.best_node_to_ms = dict(self._cur_node_to_ms)
-                self.best_node_to_speed_ms = dict(self._cur_node_to_speed_ms)
-                self._best_keys_sorted = sorted(self.best_node_to_ms)
-        self._cur_node_to_ms.clear()
-        self._cur_node_to_speed_ms.clear()
-
-    # ------------------------------------------------------------------
-    # Queries
-    # ------------------------------------------------------------------
+        driven, self._driven = self._driven, []
+        self._crossed_ms = 0
+        if lap_ms <= 0 or (self.best_lap_ms is not None and lap_ms >= self.best_lap_ms):
+            return
+        lines = [i for i in range(1, len(driven)) if driven[i][0] < driven[i - 1][0]]
+        stretches = zip([0, *lines], [*lines, len(driven)], strict=True)
+        first, last = max(stretches, key=lambda ends: ends[1] - ends[0])
+        lap = driven[first:last]
+        slack = _EDGE * self._last_node
+        if len(lap) < 2 or lap[0][0] > slack or lap[-1][0] < self._last_node - slack:
+            return
+        nodes, times, speeds = (np.array(column, dtype=float) for column in zip(*lap, strict=True))
+        if first:
+            times -= times[0]  # the clock was running before the line
+        self.best_lap_ms = int(lap_ms)
+        self._best = nodes, times, speeds
 
     def delta_ms(self, *, node: int, elapsed_ms: int) -> int | None:
-        """Live delta (ms) vs PB at the same track node.
+        """Time lost (+) or gained (-) on the best lap at ``node``; ``None`` without one."""
+        if self._best is None or elapsed_ms < 0 or node < 0:
+            return None
+        if not self._late(node, elapsed_ms):
+            nodes, times, _speeds = self._best
+            clock = elapsed_ms - self._crossed_ms
+            self._said = round(clock - float(np.interp(node, nodes, times)))
+        return self._said
 
-        Positive = slower than PB, negative = faster. Returns ``None``
-        until at least one full valid lap has been recorded; falls back
-        to the *last completed valid lap* when no PB exists yet so the
-        gauge becomes useful from lap 2 onwards even after invalid
-        first laps (Detect&Monitor parity).
-        """
-        if elapsed_ms < 0 or node < 0:
+    def speed_delta_ms(self, *, node: int, speed_ms: float) -> float | None:
+        """Speed now minus the speed of the best lap at ``node`` (m/s)."""
+        if self._best is None or node < 0:
             return None
-        if self._best_keys_sorted:
-            keys = self._best_keys_sorted
-            table = self.best_node_to_ms
-        elif self._last_keys_sorted:
-            keys = self._last_keys_sorted
-            table = self._last_node_to_ms
-        else:
-            return None
-        i = bisect_left(keys, node)
-        if i < len(keys) and keys[i] == node:
-            best_at = table[node]
-        elif i == 0:
-            best_at = table[keys[0]]
-        elif i == len(keys):
-            best_at = table[keys[-1]]
-        else:
-            lo, hi = keys[i - 1], keys[i]
-            t_lo = table[lo]
-            t_hi = table[hi]
-            span = hi - lo
-            if span <= 0:
-                best_at = t_lo
-            else:
-                frac = (node - lo) / span
-                best_at = int(t_lo + frac * (t_hi - t_lo))
-        return int(elapsed_ms) - int(best_at)
-
-    def speed_delta_ms(
-        self,
-        *,
-        node: int,
-        speed_ms: float,
-    ) -> float | None:
-        """Live speed delta (m/s) vs PB through the same track node.
-
-        Positive = faster than PB at the same point, negative = slower.
-        Mirrors :meth:`delta_ms` but on the parallel per-node speed
-        table: lets the overlay show a Detect&Monitor-style "are you
-        carrying more or less speed than your best lap right here?"
-        bar. Falls back to the last completed valid lap when no PB
-        speed table exists yet.
-        """
-        if node < 0:
-            return None
-        if self._best_keys_sorted and self.best_node_to_speed_ms:
-            keys = self._best_keys_sorted
-            table = self.best_node_to_speed_ms
-        elif self._last_keys_sorted and self._last_node_to_speed_ms:
-            keys = self._last_keys_sorted
-            table = self._last_node_to_speed_ms
-        else:
-            return None
-        i = bisect_left(keys, node)
-        if i < len(keys) and keys[i] == node and node in table:
-            best_at = table[node]
-        elif i == 0:
-            first = keys[0]
-            if first not in table:
-                return None
-            best_at = table[first]
-        elif i == len(keys):
-            last = keys[-1]
-            if last not in table:
-                return None
-            best_at = table[last]
-        else:
-            lo, hi = keys[i - 1], keys[i]
-            if lo not in table or hi not in table:
-                return None
-            v_lo = table[lo]
-            v_hi = table[hi]
-            span = hi - lo
-            if span <= 0:
-                best_at = v_lo
-            else:
-                frac = (node - lo) / span
-                best_at = v_lo + frac * (v_hi - v_lo)
-        return float(speed_ms) - float(best_at)
+        nodes, _times, speeds = self._best
+        best = float(np.interp(node, nodes, speeds))
+        return None if math.isnan(best) else float(speed_ms) - best
 
 
 __all__ = ["LapDeltaTracker", "NodeDeltaTracker"]
