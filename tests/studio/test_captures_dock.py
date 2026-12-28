@@ -94,7 +94,7 @@ def test_the_table_says_what_each_file_is(qapp):
     model = CapturesTableModel()
     model.set_captures(
         [
-            _info("s.csv", kind="session", lap_time_s=None, distance_m=7281.6, laps=2),
+            _info("s.csv", kind="session", lap_time_s=None, distance_m=7281.6),
             _info("s_lap00.csv", lap_index=0, race_start=True, lap_time_s=114.95),
             _info("s_lap01.csv", lap_index=1, lap_time_s=106.582, lap_time_official=True),
             _info("s_lap02.csv", lap_index=2, complete=False, lap_time_s=None, distance_m=300.0),

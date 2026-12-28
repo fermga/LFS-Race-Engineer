@@ -77,6 +77,7 @@ from .protocol.packets import (
     DL_TC,
     WHEEL_ORDER,
 )
+from .replay import TEXT_FIELDS
 from .track.loader import cached_track_geometry
 from .tyre_state import classify
 
@@ -229,18 +230,7 @@ def _silence_fragmentation_warning() -> None:
 
 #: Columns that hold text, in a capture file and in the enriched table.
 #: Every other column is a number.
-TEXT_COLUMNS: frozenset[str] = frozenset(
-    {
-        "car",
-        "ctx_track",
-        "ctx_view_car",
-        "ctx_lfs_version",
-        "ctx_view_last_hlv_name",
-        "ctx_view_tyre_compounds",
-        "gear_label",
-        "segment_kind",
-    }
-)
+TEXT_COLUMNS: frozenset[str] = frozenset({*TEXT_FIELDS, "gear_label", "segment_kind"})
 
 
 def coerce_numeric_columns(df: pd.DataFrame) -> pd.DataFrame:

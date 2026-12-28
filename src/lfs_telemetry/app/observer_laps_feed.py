@@ -40,8 +40,8 @@ from typing import Any, Protocol
 
 from ..telemetry.car_laps import CarLap, CarLaps
 from ..telemetry.lap import LapTelemetry
-from ..telemetry.lap_files import lap_index_of
 from ..telemetry.session_laps import SessionLaps
+from ..telemetry.session_naming import lap_index_of
 from ..telemetry.track.proximity import cached_proximity
 
 __all__ = ["READ_TRIES", "LapsFeed", "LapsSink", "rival_id"]

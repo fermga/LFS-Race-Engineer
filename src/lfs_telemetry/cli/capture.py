@@ -373,9 +373,9 @@ def _listener(args: argparse.Namespace, options: CaptureOptions) -> LiveTelemetr
         insim_admin_password=args.insim_admin,
         insim_connect_retry_interval_s=2.0 if options.wait_on_track else 0.0,
         # IS_MCI feeds the traffic and radar of the live overlay and is
-        # cheap (one packet per 100 ms).
+        # cheap. It comes as often as a snapshot is written.
         insim_request_mci=True,
-        insim_mci_interval_ms=100,
+        insim_mci_interval_ms=round(PUBLISH_INTERVAL_S * 1000),
         forward_outsim=getattr(args, "forward_outsim", None) or (),
         forward_outgauge=getattr(args, "forward_outgauge", None) or (),
     )

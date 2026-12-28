@@ -51,7 +51,6 @@ No analysis-engine imports are touched — the consumer pulls only
 
 from __future__ import annotations
 
-import re
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from functools import cached_property
@@ -70,6 +69,7 @@ from .frames import world_to_car
 from .lap_position import RULER_COLUMN, TRAVELLED_COLUMN, LapAxis, lap_axis_from_frame
 from .observables import CarSpec, car_spec_for
 from .replay import read_csv_dataframe
+from .session_naming import lap_index_of
 from .track.loader import cached_track_geometry
 
 #: How far beyond its first or last sample the position/time relation of a
@@ -358,8 +358,7 @@ class LapTelemetry:
         preamble = read_preamble(path)
         cached = _lap_cache.load(key) if key is not None else None
         raw = cached.raw() if cached is not None else None
-        if raw is None or _guessed_text_columns(raw):
-            # Also reread entries made when pandas could turn a car id into a number.
+        if raw is None:
             raw = _read_capture(path)
             cached = None
         inst = cls(
@@ -818,37 +817,11 @@ def _peak_abs(values: np.ndarray) -> float:
     return float(finite.max()) if finite.size else float("nan")
 
 
-# Columns of a capture file that hold text (the ones of ``TEXT_COLUMNS``
-# that the schema has; the others are derived).
-_RAW_TEXT_COLUMNS: tuple[str, ...] = (
-    "car",
-    "ctx_track",
-    "ctx_view_car",
-    "ctx_lfs_version",
-    "ctx_view_last_hlv_name",
-    "ctx_view_tyre_compounds",
-)
-
-
-def _guessed_text_columns(df: pd.DataFrame) -> list[str]:
-    """Text columns that came out as numbers (``012345`` read as 12345)."""
-    return [
-        column
-        for column in _RAW_TEXT_COLUMNS
-        if column in df.columns
-        and pd.api.types.is_numeric_dtype(df[column])
-        and df[column].notna().any()
-    ]
-
-
 def _read_capture(path: Path) -> pd.DataFrame:
     """The table of a capture file, typed: text as text, the rest as numbers.
 
     * A file with no table at all (empty, or only its preamble) gives an
       empty table instead of an error.
-    * The car is text even when it looks like a number: a mod is named by
-      six hexadecimal digits, and pandas reads ``012345`` as 12345 and
-      ``12e345`` as infinity. Such columns are read again as text.
     * A cell of a numeric column that is not a number (the half-written
       last row of a capture that was killed) is a missing sample.
     """
@@ -856,12 +829,6 @@ def _read_capture(path: Path) -> pd.DataFrame:
         df = read_csv_dataframe(path)
     except pd.errors.EmptyDataError:
         return pd.DataFrame()
-    guessed = _guessed_text_columns(df)
-    if guessed:
-        text = pd.read_csv(path, comment="#", encoding="utf-8-sig", usecols=guessed, dtype=str)
-        if len(text) == len(df):
-            for column in guessed:
-                df[column] = text[column].to_numpy()
     return coerce_numeric_columns(df)
 
 
@@ -882,7 +849,6 @@ def _resolve_car(car: CarSpec | str | None, df: pd.DataFrame) -> CarSpec:
 # What a capture is: kind, completeness, lap time
 # ---------------------------------------------------------------------------
 
-_LAP_NAME = re.compile(r"_lap(\d+)$", re.IGNORECASE)
 _KINDS = (KIND_LAP, KIND_SESSION, KIND_IMPORT)
 
 # A lap that LFS timed differs from the same lap measured on the ruler by
@@ -900,14 +866,6 @@ _STANDING_SPEED_MS = 1.0
 _STANDING_WINDOW_S = 10.0
 # The travelled distance only says "first lap of a race" over a real stretch.
 _MIN_BODY_FOR_STILL_TRAVEL_M = 100.0
-
-
-def lap_index_from_name(path: str | Path | None) -> int | None:
-    """Lap number in a capture's file name (``..._lap07.csv`` gives 7)."""
-    if path is None:
-        return None
-    found = _LAP_NAME.search(Path(path).stem)
-    return int(found.group(1)) if found else None
 
 
 def _parse_utc(value: Any) -> float | None:
@@ -1142,7 +1100,7 @@ def _describe(lap: LapTelemetry) -> LapFacts:
                 period = float(np.median(sample_period_s(df).to_numpy(dtype=float)))
                 duration = float(timed[-1] - timed[0]) / 1000.0 + period
 
-    name_index = lap_index_from_name(lap.source_path)
+    name_index = lap_index_of(lap.source_path)
     declared_index = meta.get("lap_index")
     lap_index = (
         int(declared_index)

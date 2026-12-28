@@ -33,12 +33,10 @@ from lfs_telemetry.telemetry.frames import car_to_world
 from lfs_telemetry.telemetry.raf import (
     LAYOUT_OUTSIM,
     LAYOUT_PRINTED,
-    parse_raf,
+    import_raf,
     parse_raf_header,
     raf_table,
-    raf_to_lap_csvs,
     read_raf,
-    split_into_laps,
 )
 from lfs_telemetry.telemetry.replay import SCHEMA_COLUMNS
 from tests.raf_builders import (
@@ -167,7 +165,7 @@ def test_sizes_that_do_not_fit_are_a_value_error(tmp_path, overrides, message):
     with pytest.raises(ValueError, match=message):
         read_raf(path)
     with pytest.raises(ValueError, match=message):
-        raf_to_lap_csvs(path, out_dir=tmp_path / "out")
+        import_raf(path, tmp_path / "out")
 
 
 def test_larger_sizes_than_version_2_are_followed(tmp_path):
@@ -254,9 +252,10 @@ def test_block_fields_are_read_at_the_official_offsets(tmp_path):
     path = tmp_path / "one.raf"
     path.write_bytes(build_header(num_blocks=2, car="FBM", mass_kg=816.0) + block * 2)
 
-    header, table = parse_raf(path)
+    raf = read_raf(path)
+    table = raf_table(raf)
 
-    assert header.car == "FBM"
+    assert raf.header.car == "FBM"
     assert list(table.columns) == list(SCHEMA_COLUMNS)
     row = table.iloc[0]
     assert row["throttle"] == pytest.approx(0.75)
@@ -623,26 +622,24 @@ def test_the_ruler_wrapping_inside_the_file_does_not_cut_the_lap(tmp_path):
     path = lap.write(tmp_path / "lap.raf")
 
     raf = read_raf(path)
-    header, table = parse_raf(path)
-    laps = split_into_laps(header, table)
+    table = raf_table(raf)
 
     ruler = table["indexed_distance_m"].to_numpy()
     assert ruler[0] == pytest.approx(7.0, abs=1e-3)
     wraps = np.diff(ruler) < -0.5 * lap.ruler_m
     assert wraps.sum() == 1, "the ruler wraps once, 7 m before the end of the lap"
-    assert len(laps) == 1
-    assert len(laps[0]) == lap.num_blocks == 8000
+    assert len(table) == lap.num_blocks == 8000
     assert raf.complete
     assert raf.covered_m == pytest.approx(lap.ruler_m, abs=0.1)
 
 
-def test_raf_to_lap_csvs_writes_one_loadable_lap(tmp_path):
+def test_an_import_writes_one_loadable_lap(tmp_path):
     from lfs_telemetry.telemetry import LapTelemetry
 
     lap = synthetic_lap(lap_time_s=5.0, player="[TEAM] Ana B", car="LX4")
     path = lap.write(tmp_path / "ana.raf")
 
-    written = raf_to_lap_csvs(path)
+    written = import_raf(path).paths
 
     assert [p.name for p in written] == ["raf_TEAM__Ana_B_BL1_LX4_lap01.csv"]
     assert written[0].parent == tmp_path / "ana_raf_laps"
@@ -666,14 +663,14 @@ def test_a_file_that_stops_early_is_skipped_unless_asked(tmp_path):
     lap = synthetic_lap(lap_time_s=8.0, blocks_written=2000)  # a quarter of the lap
     path = lap.write(tmp_path / "early.raf")
 
-    assert raf_to_lap_csvs(path, out_dir=tmp_path / "a") == []
+    assert import_raf(path, tmp_path / "a").paths == ()
     assert not (tmp_path / "a").exists(), "nothing to write, no folder left behind"
 
-    kept = raf_to_lap_csvs(path, out_dir=tmp_path / "b", skip_outlap=False)
+    kept = import_raf(path, tmp_path / "b", skip_incomplete=False).paths
     assert len(kept) == 1
     assert len(pd.read_csv(kept[0], comment="#")) == 200
 
-    lenient = raf_to_lap_csvs(path, out_dir=tmp_path / "c", min_lap_distance_frac=0.2)
+    lenient = import_raf(path, tmp_path / "c", min_lap_distance_frac=0.2).paths
     assert len(lenient) == 1
 
 
@@ -681,13 +678,9 @@ def test_a_file_with_too_few_samples_is_skipped(tmp_path):
     lap = synthetic_lap(lap_time_s=8.0, blocks_written=500)  # 50 samples at 100 Hz
     path = lap.write(tmp_path / "tiny.raf")
 
-    assert raf_to_lap_csvs(path, out_dir=tmp_path / "a", skip_outlap=False) == []
-    assert (
-        len(
-            raf_to_lap_csvs(path, out_dir=tmp_path / "b", skip_outlap=False, min_samples_per_lap=10)
-        )
-        == 1
-    )
+    assert import_raf(path, tmp_path / "a", skip_incomplete=False).paths == ()
+    kept = import_raf(path, tmp_path / "b", skip_incomplete=False, min_samples=10)
+    assert len(kept.paths) == 1
 
 
 # ---------------------------------------------------------------------------

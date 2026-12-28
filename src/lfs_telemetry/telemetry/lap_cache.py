@@ -55,8 +55,9 @@ logger = logging.getLogger(__name__)
 
 # Bumped when the on-disk payload layout changes. The value is part of
 # the name of each entry, so entries of another layout are never opened:
-# they stay until the size limit prunes them as the oldest.
-_CACHE_FORMAT_VERSION = 4
+# they stay until the size limit prunes them as the oldest. Those before 5
+# may hold the id of a car as a number.
+_CACHE_FORMAT_VERSION = 5
 
 _CACHE_SUFFIX = ".pkl"
 _DEFAULT_MAX_MB = 512
@@ -74,6 +75,7 @@ _ENRICHMENT_MODULES = (
     "channels.py",
     "constants.py",
     "tyre_state.py",
+    "replay.py",
     "protocol/packets.py",
     "track/loader.py",
     "track/projection.py",

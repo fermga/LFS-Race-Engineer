@@ -67,15 +67,14 @@ from __future__ import annotations
 import csv
 import math
 import struct
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .constants import timed_ms
-from .csv_meta import KIND_LAP, SCHEMA_PREFIX, read_preamble
+from .csv_meta import SCHEMA_PREFIX, read_preamble
 from .lap_position import finish_crossings
-from .replay import write_csv_replay
 
 if TYPE_CHECKING:
     from .live import ContextSnapshot, TelemetrySample
@@ -600,24 +599,23 @@ class LapTracker:
 
 
 # ---------------------------------------------------------------------------
-# Slicing a list of samples
+# Cutting a session file
 # ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True, slots=True)
 class LapSlice:
-    """One lap of a buffer of samples.
+    """One lap cut from a session file by :func:`reslice_csv`.
 
     ``lap_index`` is the number of the lap in the capture (see the module
-    docstring; 0 is the run before the first finish crossing). ``samples``
-    are ``[start_idx, end_idx)`` of the buffer. ``lap_ms`` is the time LFS
+    docstring; 0 is the run before the first finish crossing). Its rows
+    are ``[start_idx, end_idx)`` of the session. ``lap_ms`` is the time LFS
     reported (IS_LAP) when it reported one. ``distance_m`` is the stretch
     of track ruler the lap covers and ``duration_s`` the time from its
     first sample to the boundary that ended it.
     """
 
     lap_index: int
-    samples: list[TelemetrySample]
     start_idx: int
     end_idx: int
     duration_s: float
@@ -626,87 +624,10 @@ class LapSlice:
     complete: bool = True
 
 
-def track_laps(samples: Iterable[TelemetrySample]) -> list[LapRecord]:
-    """Run the tracker over ``samples``; return every lap, all of them sealed."""
-    tracker = LapTracker()
-    for sample in samples:
-        tracker.feed(LapObservation.from_sample(sample))
-    tracker.finish()
-    return tracker.laps
-
-
-def slice_into_laps(
-    samples: Sequence[TelemetrySample],
-    *,
-    include_out_lap: bool = False,
-) -> list[LapSlice]:
-    """Slice ``samples`` into laps with the rule of this module.
-
-    Only the complete laps are returned, unless ``include_out_lap`` is set:
-    then also the pieces that are not complete laps (the run before the
-    first crossing, the lap cut by the end of the buffer...), when they
-    last at least :data:`MIN_FRAGMENT_MS`. The numbers of the laps are the
-    same either way.
-    """
-    slices: list[LapSlice] = []
-    for lap in track_laps(samples):
-        if not lap_gets_file(lap, include_incomplete=include_out_lap):
-            continue
-        assert lap.end_row is not None
-        slices.append(
-            LapSlice(
-                lap_index=lap.index,
-                samples=list(samples[lap.start_row : lap.end_row]),
-                start_idx=lap.start_row,
-                end_idx=lap.end_row,
-                duration_s=lap.duration_s,
-                distance_m=lap.ruler_span_m,
-                lap_ms=lap.lap_time_ms,
-                complete=lap.complete,
-            )
-        )
-    return slices
-
-
 def lap_file_path(out_dir: Path, stem: str, session_tag: str, lap_index: int, suffix: str) -> Path:
     """``<out_dir>/<stem>[_<session_tag>]_lapNN<suffix>``."""
     tag = f"_{session_tag}" if session_tag else ""
     return out_dir / f"{stem}{tag}_lap{lap_index:02d}{suffix}"
-
-
-def write_per_lap_files(
-    samples: Sequence[TelemetrySample],
-    *,
-    out_dir: Path,
-    stem: str,
-    suffix: str = ".csv",
-    session_tag: str = "",
-    include_out_lap: bool = False,
-    skip_lap_indices: Iterable[int] = (),
-) -> list[tuple[Path, LapSlice, int]]:
-    """Slice ``samples`` and write one CSV per lap.
-
-    Returns ``(path, LapSlice, rows_written)`` for every lap of
-    :func:`slice_into_laps`. A lap listed in ``skip_lap_indices`` is
-    reported with ``rows_written=0`` and its file is left as it is.
-    """
-    out_dir.mkdir(parents=True, exist_ok=True)
-    written: list[tuple[Path, LapSlice, int]] = []
-    skip = frozenset(int(i) for i in skip_lap_indices)
-    for lap in slice_into_laps(samples, include_out_lap=include_out_lap):
-        path = lap_file_path(out_dir, stem, session_tag, lap.lap_index, suffix)
-        if lap.lap_index in skip:
-            written.append((path, lap, 0))
-            continue
-        meta = {
-            "kind": KIND_LAP,
-            "lap_index": lap.lap_index,
-            "lap_time_ms": lap.lap_ms,
-            "complete": lap.complete,
-        }
-        rows = write_csv_replay(path, lap.samples, meta=meta)
-        written.append((path, lap, rows))
-    return written
 
 
 def _split_row(line: str) -> list[str]:
@@ -776,8 +697,7 @@ def reslice_csv(
 
     ``out_dir`` defaults to ``src_csv.parent``; ``stem`` defaults to
     ``src_csv.stem``. The original file is left untouched. Returns
-    ``(path, LapSlice, rows)`` per file written; the slices carry no
-    samples (``samples`` is empty), only the facts of each lap.
+    ``(path, LapSlice, rows)`` per file written.
     """
     from .lap_files import LapFileSet  # it imports this module
 
@@ -828,7 +748,6 @@ def reslice_csv(
             path,
             LapSlice(
                 lap_index=lap.index,
-                samples=[],
                 start_idx=lap.start_row,
                 end_idx=lap.end_row if lap.end_row is not None else lap.start_row + lap.rows,
                 duration_s=lap.duration_s,
@@ -858,7 +777,4 @@ __all__ = [
     "lap_file_path",
     "lap_gets_file",
     "reslice_csv",
-    "slice_into_laps",
-    "track_laps",
-    "write_per_lap_files",
 ]

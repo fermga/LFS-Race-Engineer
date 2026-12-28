@@ -34,6 +34,7 @@ from .channel_interpretations import (
     _interpretation_for_lang,
     channel_catalogue,
 )
+from .derived import TEXT_COLUMNS
 from .protocol.packets import WHEEL_ORDER
 
 
@@ -679,23 +680,6 @@ _BASE: tuple[tuple[str, str, str, str, str], ...] = (
     ),
 )
 
-# Columns that hold text (identifiers, labels). They have a ChannelInfo so
-# that every column of an enriched frame is described, but a chart cannot
-# draw them: ``ChannelInfo.plottable`` is False.
-_TEXT_COLUMNS: frozenset[str] = frozenset(
-    {
-        "car",
-        "gear_label",
-        "segment_kind",
-        "ctx_track",
-        "ctx_view_car",
-        "ctx_lfs_version",
-        "ctx_view_last_hlv_name",
-        "ctx_view_tyre_compounds",
-    }
-)
-
-
 # Per-wheel template: (suffix, label, units, group, description).
 _WHEEL_TEMPLATE: tuple[tuple[str, str, str, str, str], ...] = (
     ("susp_deflect_m", "Susp. travel", "m", "Suspension", "Compression from unloaded"),
@@ -785,7 +769,7 @@ def _build_registry() -> dict[str, ChannelInfo]:
             group,
             desc,
             _interpretation_for(col, group),
-            plottable=col not in _TEXT_COLUMNS,
+            plottable=col not in TEXT_COLUMNS,
         )
     for c in WHEEL_ORDER:
         for suffix, lbl, units, group, desc in _WHEEL_TEMPLATE:

@@ -52,8 +52,8 @@ from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QScrollArea, QVBox
 
 from ...telemetry import LapTelemetry, StintTelemetry
 from ...telemetry.display import axis_range, display_for
-from ...telemetry.lap_files import LAP_NAME_RE
 from ...telemetry.sectors import shared_split_distances_m
+from ...telemetry.session_naming import lap_index_of, without_lap_index
 from .. import theme
 from ..chart_theme import guide_color, style_plot, swatch_html
 from ..i18n import tr
@@ -261,13 +261,10 @@ def _consecutive(previous: LapTelemetry, current: LapTelemetry) -> bool:
     a, b = previous.source_path, current.source_path
     if a is None or b is None or a.parent != b.parent:
         return False
-    first, second = LAP_NAME_RE.search(a.name), LAP_NAME_RE.search(b.name)
-    return (
-        first is not None
-        and second is not None
-        and a.name[: first.start()] == b.name[: second.start()]
-        and int(first[1]) + 1 == int(second[1])
-    )
+    first, second = lap_index_of(a), lap_index_of(b)
+    if first is None or second != first + 1:
+        return False
+    return without_lap_index(a.stem) == without_lap_index(b.stem)
 
 
 def _theoretical_tile(stint: StintTelemetry) -> TileValue:

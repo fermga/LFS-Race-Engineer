@@ -42,7 +42,7 @@ from pathlib import Path
 from typing import Any
 
 from .constants import SPEED_MS_TO_KMH, timed_ms
-from .heading import motion_to_local, velocity
+from .heading import motion_to_local, project_to_local, velocity
 from .lap_averages import compute_lap_averages
 from .live_gaps import PassageBook
 from .protocol.insim import RaceContext
@@ -753,20 +753,6 @@ class RadarCar:
         }
 
 
-def project_to_local(view: CompCar, other: CompCar) -> tuple[float, float]:
-    """Re-exported from :mod:`lfs_telemetry.telemetry.heading`.
-
-    Kept here for backward compatibility with callers (and tests) that
-    import the symbol from ``live_publisher``. The canonical
-    implementation lives in ``heading.py``; both this module and
-    ``traffic.py`` import from there so a heading-convention change
-    only needs to happen in one place.
-    """
-    from .heading import project_to_local as _impl
-
-    return _impl(view, other)
-
-
 def build_radar_cars(view: CompCar, cars: Iterable[CompCar]) -> list[RadarCar]:
     """Project every car (including ``view``) into the view-local frame."""
     out: list[RadarCar] = []
@@ -1326,6 +1312,5 @@ __all__ = [
     "build_snapshot",
     "car_values",
     "lap_sectors",
-    "project_to_local",
     "write_snapshot_atomic",
 ]

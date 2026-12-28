@@ -381,9 +381,6 @@ _.lap_window  # method. public API. Read by: tests (test_lap_axis.py)
 _.track_map  # method. public API. Read by: tests (test_lap_trace.py, test_pth_synthetic.py, ...); docs (README.md, README.md)
 _.channel_vs_distance  # method. public API. Read by: tests (test_lap_axis.py, test_motec_helpers.py)
 
-# telemetry/lap_files.py
-lap_index_of  # function. public API. Read by: tests (test_capture_events.py)
-
 # telemetry/live.py
 _.unpaired_datagrams  # property. public API. Read by: tests (test_live_udp.py)
 
@@ -549,7 +546,6 @@ _._worksheet_widgets  # property. inspection hook. Read by: tests (_workbook_fix
 _.held  # property. inspection hook. Read by: tests (test_captures_dock.py, test_dsp.py, ...); docs (CHANGELOG.md)
 
 # Public inspection helpers exercised with fixture data.
-is_lfs_running  # Process status, tests/test_lfs_config.py
 load_car_info_bin_for  # Raw car data, tests/test_car_data.py
 
 # app/observer_*.py callbacks and media properties read by external libraries.

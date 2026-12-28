@@ -74,12 +74,7 @@ from .derived import enrich_dataframe
 
 # --- High-level lap facade (preferred entry point for analysis apps) -------
 from .lap import LapTelemetry
-from .lap_slicer import (
-    LapSlice,
-    reslice_csv,
-    slice_into_laps,
-    write_per_lap_files,
-)
+from .lap_slicer import LapSlice, reslice_csv
 
 # --- Race-context derivations ----------------------------------------------
 from .lap_summary import (
@@ -164,8 +159,6 @@ __all__ = [
     "read_csv_replay",
     "reslice_csv",
     "sector_times_s",
-    "slice_into_laps",
     "traffic_snapshot",
     "write_csv_replay",
-    "write_per_lap_files",
 ]

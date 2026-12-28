@@ -57,7 +57,8 @@ import numpy as np
 import pandas as pd
 
 from .car_laps import CarLap
-from .catalog import _LAP_SUFFIX, chronological
+from .catalog import chronological
+from .constants import SPEED_MS_TO_KMH
 from .corner_report import (
     CornerFigures,
     CornerLike,
@@ -69,6 +70,7 @@ from .corner_report import (
 from .corners import Corner, corners_of
 from .lap import LAP_TIME_OFFICIAL, LapTelemetry, _last_positive
 from .lap_averages import pit_lap_numbers, stint_lap_numbers
+from .session_naming import without_lap_index
 from .track.loader import cached_track_geometry
 from .track_map import PAINT_SPEED, LapTrace, TrackAxis, lap_trace, line_paint, worst_tyre_band
 
@@ -97,7 +99,6 @@ _SPLIT_COLUMNS = (
     "ctx_view_last_split2_ms",
     "ctx_view_last_split3_ms",
 )
-_KMH = 3.6
 _DEG = 180.0 / math.pi
 
 
@@ -224,7 +225,7 @@ class LapDigest:
         path = self.order[0] if self.order else None
         if not isinstance(path, Path):
             return None
-        return (str(path.parent).casefold(), _LAP_SUFFIX.sub("", path.stem).casefold())
+        return (str(path.parent).casefold(), without_lap_index(path.stem).casefold())
 
 
 def _percent(fraction: float | None) -> float | None:
@@ -302,7 +303,7 @@ def _traces(lap: LapTelemetry, grid: np.ndarray, trace: LapTrace) -> dict[str, l
     # follows the wheels: the choice of the corner figures.
     speed = _channel(lap, ("ground_speed_ms", "speed_ms"))
     if speed:
-        out["speed"] = _listed(lap.resample(speed, grid) * _KMH, 1)
+        out["speed"] = _listed(lap.resample(speed, grid) * SPEED_MS_TO_KMH, 1)
     # The pedals as the dashboard reports them, else as OutSim does.
     for throttle, brake in (("throttle", "brake"), ("input_throttle", "input_brake")):
         if _channel(lap, (throttle,)) and _channel(lap, (brake,)):

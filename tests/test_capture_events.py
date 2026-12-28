@@ -32,10 +32,10 @@ from lfs_telemetry.cli.capture import _cmd_capture
 from lfs_telemetry.telemetry.lap_files import (
     LapFileSet,
     StreamedCsv,
-    lap_index_of,
     remove_unfinished_laps,
 )
 from lfs_telemetry.telemetry.lap_slicer import lap_file_path
+from lfs_telemetry.telemetry.session_naming import lap_index_of, without_lap_index
 from tests._capture_sim import Drive, FakeLive, capture_args, new_context
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "lfs_telemetry"
@@ -495,14 +495,24 @@ def test_lap_numbers_have_two_digits_up_to_99_and_more_after(tmp_path):
         ("stint_20260705-105953_XFG_BL1_lap123.csv", 123),
         ("stint_20260705-105953_lap1234.csv.part", 1234),
         ("C:/ws/stint_1/stint_1_lap05.csv", 5),
+        ("a/b/raf_Tester_BL1_FBM_LAP117.CSV", 117),  # renamed by hand or by another tool
+        ("stint_lap5.csv", 5),
+        ("stint_lap05", 5),
         ("stint_20260705-105953.csv", None),  # the session file
-        ("stint_lap5.csv", None),  # never written like this
+        ("lap_times.csv", None),
         ("overlap07.csv", None),
         ("stint_lap07_notes.csv", None),
+        (None, None),
     ],
 )
 def test_the_lap_number_is_read_back_from_a_name(name, index):
     assert lap_index_of(name) == index
+
+
+def test_the_laps_of_a_capture_share_the_rest_of_their_name():
+    names = ["stint_XFG_BL1_lap01.csv", "stint_XFG_BL1_LAP117.csv", "stint_XFG_BL1.csv"]
+    assert {without_lap_index(name) for name in names} == {"stint_XFG_BL1.csv"}
+    assert without_lap_index("stint_lap07_notes") == "stint_lap07_notes"
 
 
 def test_unfinished_lap_files_of_a_killed_capture_are_removed_at_the_next_start(tmp_path):

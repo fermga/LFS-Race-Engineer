@@ -70,6 +70,7 @@ import pandas as pd
 
 from .constants import FIXED_POINT_SCALE, GRAVITY
 from .csv_meta import KIND_IMPORT, format_meta_line
+from .lap_folders import RAF_FOLDER
 from .lap_position import lap_axis
 from .protocol.packets import WHEEL_ORDER
 from .session_naming import safe_token
@@ -959,28 +960,6 @@ def raf_table(raf: RafData, *, step: int = 1) -> pd.DataFrame:
     return table.reindex(columns=SCHEMA_COLUMNS)
 
 
-def parse_raf(path: str | Path) -> tuple[RafHeader, pd.DataFrame]:
-    """Read a RAF file and return ``(header, table)``.
-
-    ``table`` has one row per data block in the project's CSV schema; it
-    is :func:`raf_table` of :func:`read_raf`.
-    """
-    raf = read_raf(path)
-    return raf.header, raf_table(raf)
-
-
-def split_into_laps(header: RafHeader, table: pd.DataFrame) -> list[pd.DataFrame]:
-    """Return the laps in ``table``: the one lap a RAF holds.
-
-    LFS opens the file when the car crosses the finish line and closes it
-    when it crosses it again, so there is nothing to cut. Earlier versions
-    cut the table where the track ruler wraps, which is not the finish
-    line (Blackwood's ruler starts 7 m before it) and dropped the last
-    metres of every lap.
-    """
-    return [table] if len(table) else []
-
-
 # ---------------------------------------------------------------------------
 # Import: RAF -> lap CSV
 # ---------------------------------------------------------------------------
@@ -1036,7 +1015,7 @@ class RafImportResult:
 def default_output_dir(raf_path: str | Path) -> Path:
     """Folder an import writes to unless told otherwise: next to the RAF."""
     raf_path = Path(raf_path)
-    return raf_path.parent / f"{raf_path.stem}_raf_laps"
+    return raf_path.parent / f"{raf_path.stem}{RAF_FOLDER}"
 
 
 def _lap_file_name(header: RafHeader) -> str:
@@ -1210,33 +1189,6 @@ def import_raf(
     return result((csv_path,), None)
 
 
-def raf_to_lap_csvs(
-    raf_path: str | Path,
-    out_dir: str | Path | None = None,
-    *,
-    skip_outlap: bool = True,
-    min_samples_per_lap: int = 100,
-    min_lap_distance_frac: float = 0.8,
-    sample_rate_hz: float | None = DEFAULT_SAMPLE_RATE_HZ,
-) -> list[Path]:
-    """Convert ``raf_path`` into a lap CSV and return the paths written.
-
-    :func:`import_raf` under its earlier name and argument names
-    (``skip_outlap`` is ``skip_incomplete``, ``min_samples_per_lap`` is
-    ``min_samples``), for callers that only want the files. The list has
-    one path, or none when the file holds no lap worth writing.
-    """
-    result = import_raf(
-        raf_path,
-        out_dir,
-        sample_rate_hz=sample_rate_hz,
-        skip_incomplete=skip_outlap,
-        min_samples=min_samples_per_lap,
-        min_lap_distance_frac=min_lap_distance_frac,
-    )
-    return list(result.paths)
-
-
 __all__ = [
     "DEFAULT_SAMPLE_RATE_HZ",
     "LAYOUT_OUTSIM",
@@ -1254,11 +1206,8 @@ __all__ = [
     "RafStaticWheel",
     "default_output_dir",
     "import_raf",
-    "parse_raf",
     "parse_raf_header",
     "raf_table",
-    "raf_to_lap_csvs",
     "read_raf",
     "sample_step",
-    "split_into_laps",
 ]

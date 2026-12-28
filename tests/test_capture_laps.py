@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 
 from lfs_telemetry.cli.capture import _cmd_capture
-from lfs_telemetry.telemetry.lap_slicer import write_per_lap_files
+from lfs_telemetry.telemetry.csv_meta import read_preamble
 from tests._capture_sim import Drive, FakeLive, capture_args, data_rows, new_context
 from tests._fake_insim import is_lap
 
@@ -112,8 +112,7 @@ async def test_a_race_from_the_grid_gives_each_lap_one_file(tmp_path, monkeypatc
     assert "flying lap 2 complete (20.000s)" in err
 
 
-async def test_live_files_and_a_slicing_of_the_recorded_samples_are_the_same(tmp_path, monkeypatch):
-    """Grid start, a restart, a visit to the pits: one rule, one set of files."""
+async def test_a_restart_and_a_visit_to_the_pits_cut_the_laps_they_interrupt(tmp_path, monkeypatch):
     ctx = new_context()
     drive = Drive(ctx=ctx, start_m=930.0)
     drive.run(70, lap_packet=False)  # grid to line
@@ -124,18 +123,12 @@ async def test_live_files_and_a_slicing_of_the_recorded_samples_are_the_same(tmp
     drive.teleport(850.0)  # Shift+P, then out of the pit box
     drive.run(150 + 1000 + 500)
     FakeLive.install(monkeypatch, drive.steps, ctx)
-    live_dir = tmp_path / "live"
 
-    args = capture_args(live_dir / "stint.csv", per_lap=True, include_out_lap=True)
+    args = capture_args(tmp_path / "stint.csv", per_lap=True, include_out_lap=True)
     assert await _cmd_capture(args) == 0
 
-    # The samples the capture received, each with the context it arrived with.
-    offline_dir = tmp_path / "offline"
-    written = write_per_lap_files(
-        drive.samples, out_dir=offline_dir, stem="stint", include_out_lap=True
-    )
-
-    assert [(lap.lap_index, lap.complete) for _, lap, _ in written] == [
+    metas = [read_preamble(path).meta for path in sorted(tmp_path.glob("*_lap*.csv"))]
+    assert [(meta["lap_index"], meta["complete"]) for meta in metas] == [
         (0, False),  # grid to line
         (1, True),
         (2, False),  # abandoned at the restart
@@ -145,8 +138,8 @@ async def test_live_files_and_a_slicing_of_the_recorded_samples_are_the_same(tmp
         (6, True),
         (7, False),  # cut by the end of the capture
     ]
-    assert _lap_rows(live_dir) == _lap_rows(offline_dir)
-    assert sum(_lap_files(live_dir).values()) == len(data_rows(live_dir / "stint.csv"))
+    rows = [row for lap in _lap_rows(tmp_path).values() for row in lap]
+    assert rows == data_rows(tmp_path / "stint.csv")
 
 
 async def test_a_lap_limit_stops_after_that_many_complete_laps(tmp_path, monkeypatch, capsys):

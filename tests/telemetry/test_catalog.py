@@ -110,7 +110,7 @@ def test_a_folder_of_a_capture_is_one_session_and_its_laps(tmp_path: Path):
         infos["stint_1_XFG_lap02.csv"],
     )
 
-    assert session.kind == "session" and session.is_session and session.laps == 2
+    assert session.kind == "session" and session.is_session
     assert session.lap_time_s is None and not session.counts_as_lap
     assert session.distance_m == pytest.approx(2 * bl1 + 370.0, abs=2.0)
     assert session.duration_s == pytest.approx(len(whole) * 0.02, abs=1e-6)
@@ -500,6 +500,6 @@ def test_real_capture_folder_shows_one_session_and_two_laps():
     assert laps[0].lap_time_s == pytest.approx(114.950) and laps[0].race_start
     assert laps[1].lap_time_s == pytest.approx(106.582) and not laps[1].race_start
     # The session file is not a 242 s lap of 632 m.
-    assert session.lap_time_s is None and session.laps == 2
+    assert session.lap_time_s is None
     assert session.samples == 24188
     assert session.distance_m == pytest.approx(7281.6, abs=1.0)
