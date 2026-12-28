@@ -524,7 +524,7 @@ def stint_figures(laps: Sequence[LapDigest]) -> dict[str, Any]:
     if counted:
         times = np.array([lap.time_s for lap in counted])
         out["mean_ms"] = round(float(times.mean()) * 1000.0)
-        out["best_ms"] = round(float(times.min()) * 1000.0)
+        out["best_ms"] = round(float(np.min(times)) * 1000.0)
         out["spread_ms"] = round(float(times.std(ddof=0)) * 1000.0)
         along = np.array([numbers[place - 1] for place in places], dtype=float)
         if along.size >= 2 and np.ptp(along) > 0.0:
