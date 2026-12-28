@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import sys
-
 import numpy as np
 import pytest
 
@@ -12,16 +10,10 @@ pytest.importorskip("pyqtgraph")
 
 from PySide6.QtGui import QImage, QPainter
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.theme import OVERLAY_BLUE_FLAG, OVERLAY_CAUTION
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
 from lfs_telemetry.studio.widgets.live_modules import FlagsWindow
 from tests.studio._live_fixtures import dispose, real_snapshot, show
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 def _halves(win) -> tuple[np.ndarray, np.ndarray]:

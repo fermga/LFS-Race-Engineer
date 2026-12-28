@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import pandas as pd
@@ -13,7 +12,6 @@ from PySide6.QtGui import QColor, QImage, QPixmap
 from PySide6.QtWidgets import QFileDialog, QMessageBox, QToolButton
 
 from lfs_telemetry.studio import export
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.models.lap_set import LapSet
 from lfs_telemetry.studio.signals import SignalBus
@@ -33,11 +31,6 @@ SPEC = PageSpec(
     tiles=(),
     sections=(SUMMARY.sections[1], TYRES.sections[-1], BALANCE.sections[-1]),
 )
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture

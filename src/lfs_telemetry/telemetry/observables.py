@@ -29,7 +29,6 @@ downstream analysis layers can consume corner observables uniformly.
 from __future__ import annotations
 
 import logging
-import math
 import os
 import struct
 import threading
@@ -43,6 +42,7 @@ import pandas as pd
 
 from .. import user_dirs
 from .constants import GRAVITY
+from .finite import finite
 from .frames import world_to_car
 from .live import TelemetrySample
 from .protocol.packets import WHEEL_ORDER, WHEEL_ORDER_CANON
@@ -458,10 +458,8 @@ def validate_spec_fields(
                 problems.append(f"{where}: driven={value!r} is not one of RWD, FWD, AWD")
             continue
         low, high = _FIELD_RANGES[name]
-        number = (
-            float(value) if isinstance(value, int | float) and not isinstance(value, bool) else None
-        )
-        if number is None or not math.isfinite(number) or not low <= number <= high:
+        number = finite(value)
+        if number is None or not low <= number <= high:
             problems.append(
                 f"{where}: {name}={value!r} is not a number between {low:g} and {high:g}"
             )

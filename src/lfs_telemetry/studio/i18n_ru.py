@@ -305,17 +305,8 @@ RU: dict[str, str] = {
     "&View": "&Вид",
     "Reset Layout": "Сбросить расположение",
     "&Language": "&Язык",
-    "English": "Английский",
-    "Spanish": "Испанский",
-    "French": "Французский",
-    "German": "Немецкий",
     "{author} (wuu in LFS, naiqun in CESAV) created LFS Race Engineer, inspired by his experience as a member of the CESAV community and the BRM team.": "{author} (wuu в LFS, naiqun в CESAV) создал LFS Race Engineer благодаря опыту, который он получил в сообществе CESAV и в составе команды BRM.",
     "JaumeAC (BRM) · Test driver and software tester": "JaumeAC (BRM) · Пилот-испытатель и тестировщик приложения",
-    "Italian": "итальянский",
-    "Portuguese": "португальский",
-    "Russian": "русский",
-    "Chinese": "китайский",
-    "Turkish": "турецкий",
     # Studio appearance
     "&Personalization": "&Персонализация",
     "Skin": "Тема",
@@ -1873,16 +1864,7 @@ RU: dict[str, str] = {
     (
         "Highest speed recorded across all displayed laps. The number after L identifies the lap."
     ): "Максимальная скорость на всех показанных кругах. Число после L обозначает круг.",
-    (
-        "The strongest sideways acceleration recorded in either direction, in multiples of gravity."
-    ): "Максимальное боковое ускорение в любую сторону в единицах g.",
-    (
-        "The strongest acceleration or braking recorded, in multiples of gravity. Both "
-        "directions count as positive."
-    ): (
-        "Максимальный разгон или замедление в единицах g. Для обоих направлений берётся "
-        "модуль ускорения."
-    ),
+    "Acceleration or braking, whichever is stronger, in g. The 99th percentile reduces the effect of isolated spikes.": "Разгон или замедление в единицах g, смотря что сильнее. Для уменьшения влияния случайных пиков берётся 99-й процентиль.",
     "Fastest valid time in sector {n}. The number after L identifies the lap.": "Лучшее зачётное время сектора {n}. Число после L обозначает круг.",
     "Each point shows the percentage of fuel left in the tank at the end of that lap.": "Каждая точка показывает остаток топлива в баке в процентах в конце круга.",
     (
@@ -2488,7 +2470,6 @@ RU: dict[str, str] = {
     "Terrain, surface and banking from {file}.": "Рельеф, покрытие и уклон из {file}.",
     "Terrain off: {file} could not be read ({error}).": "Рельеф отключён. Не удалось прочитать {file} ({error}).",
     "Terrain off: {file} has nothing along {track}.": "Рельеф отключён. В {file} нет данных вдоль {track}.",
-    "No mesh folder is available for {name}.": "Для {name} недоступна папка с сеткой рельефа.",
     (
         "Terrain off: no SMX mesh of {name} in {folder} (a separate download from lfs.net, "
         "see the manual)."

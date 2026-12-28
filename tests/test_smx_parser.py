@@ -1,4 +1,4 @@
-"""Tests for the SMX parser and elevation helpers."""
+"""Tests for the SMX parser."""
 
 from __future__ import annotations
 
@@ -9,17 +9,14 @@ import pytest
 
 from lfs_telemetry.telemetry.track.smx import (
     SmxMesh,
-    cross_section_at,
-    elevation_envelope,
     find_smx_for_track,
-    list_smx_files,
     parse_smx,
     parse_smx_bytes,
 )
 from tests.real_files import SMX_PACK_DIR
 from tests.track_builders import argb, build_smx, quad_strip
 
-SMX_FILES = list_smx_files(SMX_PACK_DIR)
+SMX_FILES = sorted(SMX_PACK_DIR.glob("*.smx")) if SMX_PACK_DIR.is_dir() else []
 
 
 def _expected_track_id(stem: str) -> str:
@@ -34,13 +31,6 @@ def _expected_track_id(stem: str) -> str:
         "south city": "SO",
         "westhill": "WE",
     }.get(prefix, "")
-
-
-@pytest.fixture(scope="module")
-def first_mesh() -> SmxMesh:
-    if not SMX_FILES:
-        pytest.skip("the SMX pack is not there")
-    return parse_smx(SMX_FILES[0])
 
 
 @pytest.mark.skipif(not SMX_FILES, reason="the SMX pack is not there")
@@ -82,8 +72,6 @@ def test_parse_smx_all_bundled(smx_path: Path) -> None:
     assert -300.0 < z_lo <= z_hi < 1000.0
     # Each object's slice is consistent.
     for obj in mesh.objects:
-        assert obj.num_points >= 0
-        assert obj.num_triangles >= 0
         assert 0 <= obj.vertex_start <= obj.vertex_end <= mesh.num_vertices
         assert 0 <= obj.tri_start <= obj.tri_end <= mesh.num_triangles
 
@@ -138,44 +126,3 @@ def test_find_smx_for_track() -> None:
     p = find_smx_for_track("BL1", smx_dir=SMX_PACK_DIR)
     if p is not None:
         assert "blackwood" in p.stem.lower()
-
-
-def test_elevation_envelope_on_synthetic_centreline(
-    first_mesh: SmxMesh,
-) -> None:
-    # Build a small XY grid that lies inside the mesh footprint by
-    # walking from the centroid in +X.
-    lo, hi = first_mesh.bounds_xyz()
-    cx = 0.5 * (lo[0] + hi[0])
-    cy = 0.5 * (lo[1] + hi[1])
-    n = 50
-    xs = np.linspace(cx - 50, cx + 50, n)
-    ys = np.full(n, cy)
-    centreline = np.column_stack((xs, ys))
-    s = np.linspace(0.0, 100.0, n)
-    s_out, z_lo, z_hi = elevation_envelope(first_mesh, centreline, s, half_width_m=30.0)
-    assert s_out is s
-    assert z_lo.shape == z_hi.shape == (n,)
-    # At least one bin must have been touched (the mesh covers the
-    # centroid).
-    touched = np.isfinite(z_lo)
-    assert touched.any()
-    # Min ≤ max everywhere a bin was touched.
-    assert (z_lo[touched] <= z_hi[touched]).all()
-
-
-def test_cross_section_returns_sorted_by_lateral_offset(
-    first_mesh: SmxMesh,
-) -> None:
-    centre = first_mesh.vertices.mean(axis=0)[:2]
-    cs = cross_section_at(
-        first_mesh,
-        centre,
-        np.array([1.0, 0.0]),
-        half_width_m=50.0,
-        slice_thickness_m=10.0,
-    )
-    if cs.size == 0:
-        pytest.skip("no vertices in the test slice for this mesh")
-    assert cs.shape[1] == 2
-    assert (np.diff(cs[:, 0]) >= 0).all()

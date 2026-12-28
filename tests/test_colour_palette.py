@@ -9,12 +9,9 @@ and the old gold as the yellow of a car ahead.
 
 from __future__ import annotations
 
-import importlib.util
 import itertools
 import json
 import re
-import sys
-from pathlib import Path
 
 import pytest
 
@@ -23,8 +20,8 @@ from lfs_telemetry.app.observer_page import PAGE
 from lfs_telemetry.appearance import SKINS
 from lfs_telemetry.telemetry.map_markers import MAP_ARROW_HEX, MAP_PODIUM_HEX
 from lfs_telemetry.telemetry.map_style import MAP_RGBA, MAP_STYLE
+from tests._shared import REPO, load_script
 
-REPO = Path(__file__).resolve().parents[1]
 RECIPE = REPO / "tools" / "palettes" / "map_arrows.json"
 # The colours the application shipped before the palette was measured.
 BEFORE = {
@@ -46,13 +43,7 @@ BEFORE = {
 
 @pytest.fixture(scope="module")
 def tool():
-    path = REPO / "tools" / "colour_palette.py"
-    spec = importlib.util.spec_from_file_location("colour_palette_under_test", path)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+    return load_script("tools/colour_palette.py")
 
 
 @pytest.fixture(scope="module")
@@ -318,6 +309,19 @@ def test_no_two_pilot_lamps_are_taken_for_each_other(tool):
     totals = tool.score(recipe, recipe.colours)
     assert round(totals["views"], 1) >= tool.NORMAL_FLOOR
     assert round(totals["views_weak"], 1) >= tool.WEAK_TARGET
+
+
+def test_the_three_pedals_are_told_apart(tool):
+    """Side by side in the overlay and in Observer, each one full up to where it is pressed."""
+    from lfs_telemetry.studio import theme
+
+    recipe = tool.parse(json.loads((RECIPE.parent / "pedals.json").read_text(encoding="utf-8")))
+    assert recipe.colours == {name: colour.name() for name, colour in theme.PEDAL_COLORS.items()}
+    assert recipe.surface == theme.OVERLAY_INSET.name()
+    assert set(recipe.views["pedals"]) == set(theme.PEDAL_COLORS)
+    totals = tool.score(recipe, recipe.colours)
+    assert totals["views"] >= tool.NORMAL_FLOOR and totals["views_weak"] >= tool.WEAK_TARGET
+    assert totals["contrast"] >= recipe.floor
 
 
 def test_the_mean_of_the_tyres_reads_apart_from_each_of_them(tool):

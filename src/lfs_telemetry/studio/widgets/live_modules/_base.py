@@ -136,6 +136,8 @@ KEY_LOCKED = "overlay/locked"
 #: below it the captions can no longer be read.
 MIN_SCALE = 0.6
 
+#: Opacity of the card of a module until the user sets another.
+DEFAULT_OPACITY = 0.85
 #: Opacity of what a module draws on its card while there is no live data.
 STALE_OPACITY = 0.3
 
@@ -196,9 +198,18 @@ _EDGE_OFFSETS = (
     (0.7, 0.7),
 )
 
-_LEFT_MIDDLE = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-_RIGHT_MIDDLE = int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-_CENTRE = int(Qt.AlignmentFlag.AlignCenter)
+#: Where a text goes in its room.
+LEFT = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+RIGHT = int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+CENTRE = int(Qt.AlignmentFlag.AlignCenter)
+WRAP = int(Qt.TextFlag.TextWordWrap)
+
+
+def faded(colour: QColor, alpha: float) -> QColor:
+    """*colour*, as opaque as *alpha* says from 0 to 1."""
+    out = QColor(colour)
+    out.setAlphaF(alpha)
+    return out
 
 
 def level_color(level: str | None) -> QColor:
@@ -226,7 +237,7 @@ class _LiveModuleWindow(QWidget):
         *,
         size: tuple[int, int],
         title: str,
-        opacity: float = 0.85,
+        opacity: float = DEFAULT_OPACITY,
     ) -> None:
         super().__init__()
         self._source = source
@@ -661,7 +672,7 @@ class _LiveModuleWindow(QWidget):
         p.drawRoundedRect(pill, height / 2.0, height / 2.0)
         p.setFont(font)
         p.setPen(QPen(OVERLAY_TEXT))
-        p.drawText(pill, _CENTRE, text)
+        p.drawText(pill, CENTRE, text)
 
     def _pixel_step(self, full_scale: float) -> float:
         """About half a pixel, in the unit in which *full_scale* spans the
@@ -828,7 +839,7 @@ class _LiveModuleWindow(QWidget):
         self._draw_text(
             p,
             line,
-            _CENTRE if absent else _RIGHT_MIDDLE,
+            CENTRE if absent else RIGHT,
             text,
             font,
             OVERLAY_ABSENT if absent else colour,
@@ -841,7 +852,7 @@ class _LiveModuleWindow(QWidget):
                 unit_w + overhang,
                 unit_metrics.height(),
             )
-            self._draw_text(p, unit_rect, _LEFT_MIDDLE, unit, unit_font, OVERLAY_CAPTION)
+            self._draw_text(p, unit_rect, LEFT, unit, unit_font, OVERLAY_CAPTION)
 
     def _caption_rect(self) -> QRectF:
         """The row of the caption, along the top of the card."""
@@ -857,13 +868,13 @@ class _LiveModuleWindow(QWidget):
         if note:
             font = self._font(NOTE_PT)
             note_w = text_width(font, note) + self._px(6.0)
-            self._draw_text(p, row, _RIGHT_MIDDLE, note, font, note_colour or OVERLAY_CAPTION)
+            self._draw_text(p, row, RIGHT, note, font, note_colour or OVERLAY_CAPTION)
         font = self._caption_font()
         room = row.adjusted(0.0, 0.0, -note_w, 0.0)
         shown = QFontMetricsF(font).elidedText(
             caption, Qt.TextElideMode.ElideRight, max(0.0, room.width())
         )
-        self._draw_text(p, room, _LEFT_MIDDLE, shown, font, OVERLAY_CAPTION)
+        self._draw_text(p, room, LEFT, shown, font, OVERLAY_CAPTION)
 
     def _paint_value_card(
         self,
@@ -957,7 +968,7 @@ class _LabeledValueWindow(_LiveModuleWindow):
         self,
         source: LiveDataSource,
         *,
-        opacity: float = 0.85,
+        opacity: float = DEFAULT_OPACITY,
     ) -> None:
         super().__init__(
             source,

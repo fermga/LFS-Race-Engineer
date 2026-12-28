@@ -11,7 +11,6 @@ import ast
 import io
 import json
 import sys
-import time
 from pathlib import Path
 
 import pytest
@@ -32,11 +31,12 @@ from lfs_telemetry.cli.capture import _cmd_capture
 from lfs_telemetry.telemetry.lap_files import (
     LapFileSet,
     StreamedCsv,
-    lap_index_of,
     remove_unfinished_laps,
 )
 from lfs_telemetry.telemetry.lap_slicer import lap_file_path
+from lfs_telemetry.telemetry.session_naming import lap_index_of, without_lap_index
 from tests._capture_sim import Drive, FakeLive, capture_args, new_context
+from tests._shared import wait_until
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "lfs_telemetry"
 
@@ -393,19 +393,11 @@ sys.exit(3)
 """
 
 
-def _until(condition, timeout_s: float, what: str) -> None:
-    deadline = time.monotonic() + timeout_s
-    while not condition():
-        if time.monotonic() > deadline:
-            raise AssertionError(f"timed out waiting for {what}")
-        time.sleep(0.02)
-
-
 def test_the_runner_reads_the_state_from_events_not_from_the_log(tmp_path):
     """1200 lines of text went through a log of 400: the state is all there."""
     runner = CaptureRunner(launcher=[sys.executable, "-c", TALKATIVE_CHILD])
     runner.start(workspace=tmp_path)
-    _until(lambda: runner.status()["exit_code"] is not None, 60, "the child to end")
+    wait_until(lambda: runner.status()["exit_code"] is not None, 60, "the child to end")
 
     st = runner.status()
     assert st["exit_code"] == 3 and not st["running"]
@@ -429,7 +421,7 @@ def test_runner_keeps_plain_stdout_among_the_capture_log_lines(tmp_path):
     """Keep the entire log to verify both streams regardless of reader scheduling."""
     runner = CaptureRunner(launcher=[sys.executable, "-c", TALKATIVE_CHILD], log_lines=1203)
     runner.start(workspace=tmp_path)
-    _until(lambda: runner.status()["exit_code"] is not None, 60, "the child to end")
+    wait_until(lambda: runner.status()["exit_code"] is not None, 60, "the child to end")
 
     log = runner.status()["log"]
     assert len(log) == 1203
@@ -445,10 +437,10 @@ def test_the_runner_asks_the_capture_for_its_events(tmp_path):
     runner = CaptureRunner(launcher=[sys.executable, "-c", echo])
 
     runner.start(workspace=tmp_path)
-    _until(lambda: runner.status()["exit_code"] is not None, 60, "the child to end")
+    wait_until(lambda: runner.status()["exit_code"] is not None, 60, "the child to end")
     recording = runner.status()["log"][0].split()
     runner.start(workspace=tmp_path, write_csv=False)
-    _until(lambda: runner.status()["exit_code"] is not None, 60, "the child to end")
+    wait_until(lambda: runner.status()["exit_code"] is not None, 60, "the child to end")
     overlay = runner.status()["log"][0].split()
 
     assert recording[0] == overlay[0] == "capture"
@@ -495,14 +487,24 @@ def test_lap_numbers_have_two_digits_up_to_99_and_more_after(tmp_path):
         ("stint_20260705-105953_XFG_BL1_lap123.csv", 123),
         ("stint_20260705-105953_lap1234.csv.part", 1234),
         ("C:/ws/stint_1/stint_1_lap05.csv", 5),
+        ("a/b/raf_Tester_BL1_FBM_LAP117.CSV", 117),  # renamed by hand or by another tool
+        ("stint_lap5.csv", 5),
+        ("stint_lap05", 5),
         ("stint_20260705-105953.csv", None),  # the session file
-        ("stint_lap5.csv", None),  # never written like this
+        ("lap_times.csv", None),
         ("overlap07.csv", None),
         ("stint_lap07_notes.csv", None),
+        (None, None),
     ],
 )
 def test_the_lap_number_is_read_back_from_a_name(name, index):
     assert lap_index_of(name) == index
+
+
+def test_the_laps_of_a_capture_share_the_rest_of_their_name():
+    names = ["stint_XFG_BL1_lap01.csv", "stint_XFG_BL1_LAP117.csv", "stint_XFG_BL1.csv"]
+    assert {without_lap_index(name) for name in names} == {"stint_XFG_BL1.csv"}
+    assert without_lap_index("stint_lap07_notes") == "stint_lap07_notes"
 
 
 def test_unfinished_lap_files_of_a_killed_capture_are_removed_at_the_next_start(tmp_path):

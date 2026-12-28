@@ -54,14 +54,7 @@ from __future__ import annotations
 from .. import __version__
 
 # --- Calibration -----------------------------------------------------------
-from .calibrate import (
-    calibrate_spec,
-    calibration_report,
-    estimate_mass_kg,
-    estimate_mu_lat,
-    estimate_mu_lat_curve,
-    estimate_mu_long,
-)
+from .calibrate import estimate_mu_lat, estimate_mu_lat_curve, estimate_mu_long
 from .car_calibration import CarCalibration, CarSpecStore, RestCalibrator
 from .catalog import CaptureInfo, captures_to_dataframe, discover_captures, inspect_capture
 
@@ -74,12 +67,7 @@ from .derived import enrich_dataframe
 
 # --- High-level lap facade (preferred entry point for analysis apps) -------
 from .lap import LapTelemetry
-from .lap_slicer import (
-    LapSlice,
-    reslice_csv,
-    slice_into_laps,
-    write_per_lap_files,
-)
+from .lap_slicer import LapSlice, reslice_csv
 
 # --- Race-context derivations ----------------------------------------------
 from .lap_summary import (
@@ -139,8 +127,6 @@ __all__ = [
     "__version__",
     "build_lap_records",
     # calibration
-    "calibrate_spec",
-    "calibration_report",
     "captures_to_dataframe",
     "car_spec_for",
     "channel_info",
@@ -150,7 +136,6 @@ __all__ = [
     "dump_lap_records",
     # derived
     "enrich_dataframe",
-    "estimate_mass_kg",
     "estimate_mu_lat",
     "estimate_mu_lat_curve",
     "estimate_mu_long",
@@ -164,8 +149,6 @@ __all__ = [
     "read_csv_replay",
     "reslice_csv",
     "sector_times_s",
-    "slice_into_laps",
     "traffic_snapshot",
     "write_csv_replay",
-    "write_per_lap_files",
 ]

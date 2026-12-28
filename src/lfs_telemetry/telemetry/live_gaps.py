@@ -18,15 +18,15 @@ from array import array
 from collections.abc import Collection, Sequence
 from statistics import fmean
 
+from .car_laps import MAX_SPEED_MS
 from .protocol.insim import RaceContext
 from .protocol.packets import CompCar
 
 #: A gap is the mean over this many nodes. An arrival falls between two
 #: positions, so one alone is only known to a few hundredths of a second.
 MEAN_NODES = 3
-#: The most a car covers between two positions: this speed (m/s) plus about
-#: a node at either end (m). One that is further away did not drive there.
-MAX_SPEED_MS = 120.0
+#: The most a car covers between two positions: MAX_SPEED_MS plus about a
+#: node at either end (m). One that is further away did not drive there.
 NODE_SLACK_M = 25.0
 #: A car without a valid position for longer than this (s) starts again.
 SILENCE_S = 5.0

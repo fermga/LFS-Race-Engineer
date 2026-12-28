@@ -1,16 +1,18 @@
-"""Telemetry-based calibration of per-car physical parameters.
+"""How much grip a car showed in a recorded session.
 
 LFS does not expose tyre coefficients directly, and mod-car ``.vob`` files
 are encrypted. The only reliable cross-car estimator we have is the
-telemetry itself. This module fits two key parameters from a recorded
-session:
+telemetry itself. This module estimates, from the table of
+:func:`.observables.observe_window`:
 
 * ``mu_lat``  — peak lateral grip coefficient (a_lat,max / g)
 * ``mu_long`` — peak combined longitudinal grip (max of |a_long|/g over
   high-throttle and high-brake samples)
+* the slope of the lateral one over v², the downforce of the car
 
-Optionally, when extended OutSim wheel data is present (``vert_load_*``
-columns), it also estimates ``mass_kg`` from the rest sum of vertical loads.
+for the ``mu_lat``, ``mu_long`` and ``mu_lat_aero_k`` of ``cars.json``. The
+mass and its distribution are measured at rest
+(:class:`.car_calibration.RestCalibrator`).
 
 The estimator uses a high percentile (default 98th) instead of the raw
 maximum to suppress single-frame outliers (curb hits, contacts).
@@ -18,14 +20,10 @@ maximum to suppress single-frame outliers (curb hits, contacts).
 
 from __future__ import annotations
 
-from dataclasses import replace
-from typing import Any
-
 import numpy as np
 import pandas as pd
 
 from .constants import GRAVITY
-from .observables import CORNERS, CarSpec, car_spec_for
 
 
 def _percentile(arr: np.ndarray, q: float) -> float:
@@ -139,85 +137,3 @@ def estimate_mu_lat_curve(
     if slope < 0:
         return (float(np.mean(mu_arr)), 0.0, len(v_centres))
     return (float(intercept), float(slope), len(v_centres))
-
-
-def estimate_mass_kg(df: pd.DataFrame) -> float:
-    """Estimate vehicle mass from extended OutSim wheel loads, if present.
-
-    Looks for either the legacy ``vert_load_{fl,fr,rl,rr}`` columns or the
-    canonical ``wheel_{FL,FR,RL,RR}_vertical_load_n`` schema produced by
-    :mod:`lfs_telemetry.telemetry.replay`. Returns NaN if neither is available.
-    """
-    legacy = [f"vert_load_{c.lower()}" for c in CORNERS]
-    canonical = [f"wheel_{c}_vertical_load_n" for c in CORNERS]
-    if all(c in df.columns for c in canonical):
-        cols = canonical
-    elif all(c in df.columns for c in legacy):
-        cols = legacy
-    else:
-        return float("nan")
-    if "lat_accel" in df and "long_accel" in df:
-        # Filter for near-static samples (no transfer).
-        mask = (np.abs(df["lat_accel"]) < 1.0) & (np.abs(df["long_accel"]) < 1.0)
-        sub = df.loc[mask, cols] if mask.any() else df[cols]
-    else:
-        sub = df[cols]
-    total_n = sub.sum(axis=1).median()
-    if not np.isfinite(total_n) or total_n <= 0:
-        return float("nan")
-    return float(total_n / GRAVITY)
-
-
-def calibrate_spec(
-    df: pd.DataFrame,
-    car_name: str | None = None,
-    *,
-    percentile: float = 98.0,
-    safety_factor: float = 0.95,
-) -> CarSpec:
-    """Return a :class:`CarSpec` whose μ (and mass, if measurable) come from
-    telemetry rather than the static table.
-
-    ``safety_factor`` (<=1) trims the percentile to leave a small headroom
-    for tyre wear / fuel load drift. Only fields with a finite estimate are
-    overridden — everything else stays from the official table.
-    """
-    base = car_spec_for(car_name)
-    overrides: dict[str, Any] = {}
-    mu0, k_aero, _n_bins = estimate_mu_lat_curve(df, percentile=percentile)
-    if np.isfinite(mu0):
-        overrides["mu_lat"] = mu0 * safety_factor
-        overrides["mu_lat_aero_k"] = k_aero * safety_factor
-    else:
-        mu_lat = estimate_mu_lat(df, percentile=percentile)
-        if np.isfinite(mu_lat):
-            overrides["mu_lat"] = mu_lat * safety_factor
-            overrides["mu_lat_aero_k"] = 0.0
-    mu_long = estimate_mu_long(df, percentile=percentile)
-    if np.isfinite(mu_long):
-        overrides["mu_long"] = mu_long * safety_factor
-    mass = estimate_mass_kg(df)
-    if np.isfinite(mass) and mass > 50.0:
-        overrides["mass_kg"] = mass
-    if not overrides:
-        return base
-    return replace(base, **overrides)
-
-
-def calibration_report(
-    df: pd.DataFrame, car_name: str | None = None
-) -> dict[str, float | int | str]:
-    """Return a dict of raw estimates (no safety factor) for diagnostics."""
-    mu0, k_aero, n_bins = estimate_mu_lat_curve(df, percentile=98.0)
-    return {
-        "car_name": car_name or "?",
-        "n_samples": len(df),
-        "mu_lat_p98": estimate_mu_lat(df, percentile=98.0),
-        "mu_lat_p99": estimate_mu_lat(df, percentile=99.0),
-        "mu_lat_curve_mu0": mu0,
-        "mu_lat_curve_k_aero": k_aero,
-        "mu_lat_curve_bins": n_bins,
-        "mu_long_p98": estimate_mu_long(df, percentile=98.0),
-        "mu_long_p99": estimate_mu_long(df, percentile=99.0),
-        "mass_kg_estimate": estimate_mass_kg(df),
-    }

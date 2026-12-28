@@ -56,6 +56,15 @@ SHOTS = {
 }
 
 
+def road_ahead(car: CompCar, ahead_s: float) -> tuple[float, float]:
+    """Where ``car`` will be ``ahead_s`` later at the speed and in the direction it goes now, in m."""
+    travel = car.speed_ms * ahead_s
+    return (
+        car.x_m - math.sin(car.direction_rad) * travel,
+        car.y_m + math.cos(car.direction_rad) * travel,
+    )
+
+
 def place(
     car: CompCar, shot: FollowShot, ahead_s: float = SHOT_LEAD_S, climb_ms: float = 0.0
 ) -> tuple[float, float, float, float, float]:
@@ -75,12 +84,11 @@ def place(
     left = -forward[1], forward[0]
     off_x = -shot.back_m * forward[0] + shot.left_m * left[0]
     off_y = -shot.back_m * forward[1] + shot.left_m * left[1]
-    travel = car.speed_ms * ahead_s
-    x = car.x_m - math.sin(car.direction_rad) * travel + off_x
-    y = car.y_m + math.cos(car.direction_rad) * travel + off_y
+    x, y = road_ahead(car, ahead_s)
     to_car = math.degrees(math.atan2(off_x, -off_y))
     rise = math.degrees(math.atan2(AIM_UP_M - shot.up_m, math.hypot(off_x, off_y)))
-    return x, y, car.z_m + climb_ms * ahead_s + shot.up_m, to_car + 180.0, -rise
+    z = car.z_m + climb_ms * ahead_s + shot.up_m
+    return x + off_x, y + off_y, z, to_car + 180.0, -rise
 
 
 def shot_packet(

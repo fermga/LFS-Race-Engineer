@@ -11,16 +11,23 @@ from dataclasses import dataclass, field
 from itertools import pairwise
 from typing import Any
 
-from .observer_feed import DriverKey, driver_identity, steady_tenth, unique_race_places
+from .observer_feed import (
+    LOST_S,
+    DriverKey,
+    driver_identity,
+    next_line,
+    steady_tenth,
+    timing_line,
+    unique_race_places,
+)
 
 _Row = dict[str, Any]
-_Point = tuple[int, int, int]  # lap, split (zero at the finish), elapsed milliseconds
+_Point = tuple[int, int, int]  # the line as timing_line gives it, and the elapsed milliseconds
 _Key = tuple[int, int, DriverKey, DriverKey, int, int]
 
 # Display filters, not thresholds for a likely pass.
 _ENTER_MS, _LEAVE_MS = 1000, 1300
 _ENTER_S, _LEAVE_S = 2.0, 1.5
-_LOST_S = 4.0
 
 
 def _located(row: _Row) -> bool:
@@ -57,17 +64,7 @@ def _clock(row: _Row) -> _Point | None:
     point = row.get("checkpoint")
     if not point or not row["lap"] - 1 <= point[0] <= row["lap"]:
         return None
-    return point[0], point[1], point[2]
-
-
-def _next(previous: list[int], lap: int, sector: int, count: int) -> bool:
-    """Never connect points across a missed split."""
-    old_lap, old_sector, _ = previous
-    if old_sector == 0:
-        return lap == old_lap + 1 and (sector == 1 or (not count and sector == 0))
-    if sector == 0:
-        return lap == old_lap and (not count or old_sector == count - 1)
-    return lap == old_lap and sector == old_sector + 1
+    return *timing_line(point), point[2]
 
 
 @dataclass(slots=True)
@@ -104,7 +101,7 @@ class _Pair:
             last = self.trace[-1]
             if last == [lap, sector, gap]:
                 return
-            if not _next(last, lap, sector, count):
+            if not next_line((last[0], last[1]), (lap, sector), count):
                 self.trace = []
         self.trace = [*self.trace[-1:], [lap, sector, gap]]
 
@@ -173,7 +170,7 @@ class BattleWatch:
         dt = now - self._at
         self._at = now
         race = state.get("live") and session.get("mode") == "race"
-        if not race or identity != self._session or dt < 0 or dt > _LOST_S or rewound:
+        if not race or identity != self._session or dt < 0 or dt > LOST_S or rewound:
             self._pairs.clear()
             self._replay_ms = None
         self._session = identity
@@ -215,7 +212,7 @@ class BattleWatch:
             if not (_located(front) and _located(rear)):
                 # One of them lags, and is usually back in a moment. What was
                 # known of the pair waits for it, and is announced for less.
-                if pair and now - pair.measured_at <= _LOST_S:
+                if pair and now - pair.measured_at <= LOST_S:
                     pair.wait(dt)
                     pairs[key] = pair
                 continue
@@ -233,7 +230,7 @@ class BattleWatch:
                 crossing = (
                     laps[0] != laps[1]
                     or (ahead and ahead[1] == 0 and behind and behind[1] != 0)
-                    or (behind and behind[:2] == (laps[1], 0))
+                    or (behind and behind[:2] == (laps[1] + 1, 0))
                 )
                 if not (crossing and pair.trace):
                     continue

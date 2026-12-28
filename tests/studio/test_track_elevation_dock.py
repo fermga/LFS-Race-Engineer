@@ -12,9 +12,7 @@ each lap's curve is checked on the profile.
 from __future__ import annotations
 
 import math
-import os
 import re
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -23,12 +21,10 @@ import pytest
 PySide6 = pytest.importorskip("PySide6")
 pg = pytest.importorskip("pyqtgraph")
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QPointF  # noqa: E402
 
 from lfs_telemetry import lfs_paths  # noqa: E402
-from lfs_telemetry.studio.app import create_app  # noqa: E402
 from lfs_telemetry.studio.i18n import tr  # noqa: E402
 from lfs_telemetry.studio.signals import SignalBus  # noqa: E402
 from lfs_telemetry.studio.theme import BLIND_CREST_COLOR  # noqa: E402
@@ -64,11 +60,6 @@ from tests.track_builders import stadium_xyz  # noqa: E402
 
 RADIUS = 150.0
 LAP = 2.0 * math.pi * RADIUS
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 def _hill(angle: np.ndarray) -> np.ndarray:

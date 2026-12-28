@@ -422,4 +422,11 @@ DELTA_SCALE_MS = 2000
 SPEED_DELTA_SCALE_KMH = 20.0
 REV_LIMIT_RPM = 8000
 SPEED_SCALE_KMH = 300
+G_SCALE = 2.0
 PIT_LIMIT_KMH = 80.0
+PIT_LIMIT_RANGE_KMH = 20.0, 200.0
+#: The radar, in metres: how far its edge is and where its three rings are.
+RADAR_SCALE_M = 30.0
+RADAR_RED_M = 2.0
+RADAR_YELLOW_M = 5.0
+RADAR_WHITE_M = 12.0

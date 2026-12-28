@@ -3,25 +3,18 @@
 from __future__ import annotations
 
 import math
-import sys
 
 import pytest
 
 pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.theme import OVERLAY_CAUTION, OVERLAY_GOOD, OVERLAY_PAST
 from lfs_telemetry.studio.widgets._format import NO_VALUE
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
 from lfs_telemetry.studio.widgets.live_modules.diagnostics import GMeterWindow
 from lfs_telemetry.telemetry.constants import GRAVITY
 from tests.studio._live_fixtures import dispose
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture(params=[118, 196, 392])

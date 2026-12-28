@@ -14,7 +14,7 @@ split where the tab does.
 from __future__ import annotations
 
 import re
-import sys
+from dataclasses import replace
 
 import numpy as np
 import pandas as pd
@@ -27,7 +27,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QImage, QTextDocumentFragment
 from PySide6.QtWidgets import QScrollArea, QToolBar, QToolButton
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.theme import (
@@ -51,11 +50,6 @@ from lfs_telemetry.telemetry.damper_histogram import (
 from tests.studio._workbook_fixtures import FakeLoader, deliver_laps, dispose, make_lap
 
 WHEELS = ("FL", "FR", "RL", "RR")
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture
@@ -414,6 +408,24 @@ def test_two_laps_of_different_length_are_compared_as_shares(studio, lap_a):
     assert _cells(text).count("+0.0") == 4, "identical laps: no difference"
     assert tr("No difference at this precision") in _comparison(tab)
     assert all(wheel not in _comparison(tab) for wheel in WHEELS)
+
+
+def test_a_difference_in_the_table_has_a_real_minus_and_no_negative_zero(lap_a):
+    one = _core(lap_a, "FL")
+    other = replace(
+        one,
+        rebound_avg_mps=one.rebound_avg_mps - 0.005,
+        rebound_high_pct=one.rebound_high_pct + 2.0,
+        bump_avg_mps=one.bump_avg_mps - 0.00002,  # 0.02 mm/s: nothing in the table
+        bump_high_pct=one.bump_high_pct - 0.02,
+    )
+    cells = _cells(histogram_table_html(one, other))
+    assert [cell for cell in cells if cell.startswith(("+", "-", "\u2212"))] == [
+        "\u22125.0",
+        "+2.0",
+        "+0.0",
+        "+0.0",
+    ]
 
 
 def test_the_legend_says_which_lap_is_filled_and_which_is_the_outline(studio, lap_a):

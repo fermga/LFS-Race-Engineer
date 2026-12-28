@@ -70,6 +70,7 @@ from ..telemetry.constants import (
     OUTSIM_DEFAULT_PORT,
 )
 from ..telemetry.lap_files import recover_unfinished_laps
+from ..telemetry.lap_folders import LIVE_FILE, STOP_FILE
 from ..telemetry.session_naming import safe_token, timestamp_tag
 
 
@@ -326,14 +327,14 @@ class CaptureRunner:
         # console (PyInstaller windowed exe), GenerateConsoleCtrlEvent
         # fails with WinError 6, so we fall back to a file the child
         # polls.
-        stop_file = work_dir / ".stop"
+        stop_file = work_dir / STOP_FILE
         with contextlib.suppress(OSError):
             stop_file.unlink()
         argv += ["--stop-file", str(stop_file)]
 
         # Live snapshot file (consumed by the Studio Live tab to drive
         # the in-game-style overlay). The CLI refreshes it at ~10 Hz.
-        live_file = work_dir / "live.json"
+        live_file = work_dir / LIVE_FILE
         with contextlib.suppress(OSError):
             live_file.unlink()
         argv += ["--live-file", str(live_file)]

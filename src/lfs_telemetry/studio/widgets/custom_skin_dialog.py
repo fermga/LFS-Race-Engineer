@@ -32,7 +32,7 @@ from ...appearance import (
     custom_skin,
     custom_values,
     dump_custom,
-    luminance,
+    is_light,
     parse_custom,
 )
 from .. import theme
@@ -168,7 +168,7 @@ class CustomSkinDialog(QDialog):
     def _start_again(self) -> None:
         """Take the colours and typefaces of the chosen design, in the current lightness."""
         base = str(self._base.currentData())
-        light = luminance(self._colours["panel"]) > 0.179
+        light = is_light(self._colours["panel"])
         self._show(base, *custom_values(SKINS[base, light]))
 
     def _show(self, base: str, colours: Mapping[str, str], fonts: Sequence[str]) -> None:
@@ -226,7 +226,7 @@ class CustomSkinDialog(QDialog):
     def _changed(self) -> None:
         for name, button in self._buttons.items():
             colour = self._colours[name]
-            ink = "#101418" if luminance(colour) > 0.179 else "#ffffff"
+            ink = "#101418" if is_light(colour) else "#ffffff"
             button.setText(colour.upper())
             button.setStyleSheet(
                 f"background: {colour}; color: {ink}; border: 1px solid {ink};"

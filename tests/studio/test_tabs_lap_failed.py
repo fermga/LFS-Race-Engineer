@@ -8,7 +8,6 @@ going to arrive.
 from __future__ import annotations
 
 import html
-import sys
 import time
 from pathlib import Path
 
@@ -19,7 +18,6 @@ pytest.importorskip("pyqtgraph")
 
 import pyqtgraph as pg
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.models import LapLoader
 from lfs_telemetry.studio.signals import SignalBus
@@ -37,11 +35,6 @@ from tests.studio._workbook_fixtures import FakeLoader, dispose
 
 A = Path("a.csv")
 B = Path("b.csv")
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture

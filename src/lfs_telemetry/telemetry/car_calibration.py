@@ -66,6 +66,7 @@ from typing import Any
 
 from .. import user_dirs
 from .constants import GRAVITY
+from .file_identity import file_stamp
 from .live import TelemetrySample
 from .observables import CarSpec, car_key, resolve_car_spec, validate_spec_fields
 
@@ -357,11 +358,7 @@ def read_cars_file(path: Path | None = None) -> CarsFile:
     with it is logged once each time it changes.
     """
     path = default_store_path() if path is None else Path(path)
-    try:
-        stat = path.stat()
-        ident: tuple[int, int] | None = (stat.st_mtime_ns, stat.st_size)
-    except OSError:
-        ident = None
+    ident = file_stamp(path)
     key = str(path)
     with _FILES_LOCK:
         cached = _FILES_CACHE.get(key)

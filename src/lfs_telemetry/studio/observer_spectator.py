@@ -16,6 +16,7 @@ from ..telemetry.live_gaps import PassageBook
 from ..telemetry.live_publisher import FinishLineSeam, SectorBook, build_snapshot
 from ..telemetry.protocol.insim import InSimClient, InSimError, SpectatorCamera, SpectatorReplay
 from ..telemetry.protocol.packets import (
+    CAMERA_KEEP,
     ISS_PAUSED,
     OWN_SHOTS,
     REPLAY_SPEEDS,
@@ -166,14 +167,14 @@ class SpectatorFeed:
             self._displayed_replay = self._replay
             return self._mailbox.pop()
 
-    def request_camera(self, token: int, plid: int, view: int = 255) -> bool:
+    def request_camera(self, token: int, plid: int, view: int = CAMERA_KEEP) -> bool:
         """Queue one change. Only a later state packet confirms the new camera.
 
-        ``view`` is a view of LFS, 255 to keep the one on air, or one of the
+        ``view`` is a view of LFS, ``CAMERA_KEEP`` for the one on air, or one of the
         shots of ours: those that follow the car and the cameras beside the track.
         """
         try:
-            build_scc_packet(plid, 255 if view in OWN_SHOTS else view)
+            build_scc_packet(plid, CAMERA_KEEP if view in OWN_SHOTS else view)
         except (TypeError, ValueError):
             return False
         with self._camera_lock:

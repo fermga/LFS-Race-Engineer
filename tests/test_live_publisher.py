@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 from lfs_telemetry.telemetry import live_publisher
-from lfs_telemetry.telemetry.heading import motion_to_local, velocity
+from lfs_telemetry.telemetry.heading import motion_to_local, project_to_local, velocity
 from lfs_telemetry.telemetry.live_publisher import (
     SECTOR_OWN_BEST,
     SECTOR_PLAIN,
@@ -23,7 +23,6 @@ from lfs_telemetry.telemetry.live_publisher import (
     build_snapshot,
     car_values,
     lap_sectors,
-    project_to_local,
     write_snapshot_atomic,
 )
 from lfs_telemetry.telemetry.protocol import insim
@@ -2014,7 +2013,6 @@ def test_module_exposes_expected_public_api() -> None:
         "RadarCar",
         "SectorBook",
         "lap_sectors",
-        "project_to_local",
         "build_radar_cars",
         "build_snapshot",
         "write_snapshot_atomic",

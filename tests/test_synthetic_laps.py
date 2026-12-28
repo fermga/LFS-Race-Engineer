@@ -14,7 +14,6 @@ the conventions out; they do not reuse the generator's arithmetic.
 
 from __future__ import annotations
 
-import importlib.util
 import sys
 from functools import cache
 from pathlib import Path
@@ -31,10 +30,9 @@ from lfs_telemetry.telemetry.track.loader import build_racing_table, load_track_
 from lfs_telemetry.telemetry.track.pth import compute_profile, parse_pth_bytes
 from lfs_telemetry.telemetry.track.racing_line import compute_geometric_line, compute_target_speed
 from lfs_telemetry.telemetry.track.segments import segment_track
+from tests._shared import REPO, load_script
 from tests.track_builders import build_pth, circle_xyz, stadium_xyz
 
-REPO = Path(__file__).resolve().parents[1]
-TOOL = REPO / "tools" / "synth_stint_v2.py"
 BUNDLED = (
     REPO / "assets" / "synthetic_BL1_FBM_lap01.csv",
     REPO / "assets" / "synthetic_BL1_FBM_lap02.csv",
@@ -54,15 +52,7 @@ MAX_SIDESLIP_RAD = np.radians(6.0)
 
 @pytest.fixture(scope="module")
 def tool():
-    spec = importlib.util.spec_from_file_location("synth_stint_v2_under_test", TOOL)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module  # dataclasses look their module up by name
-    try:
-        spec.loader.exec_module(module)
-        yield module
-    finally:
-        sys.modules.pop(spec.name, None)
+    return load_script("tools/synth_stint_v2.py")
 
 
 @cache

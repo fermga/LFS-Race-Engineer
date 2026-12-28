@@ -13,7 +13,6 @@ and the damper-work chart reads the derived channel.
 
 from __future__ import annotations
 
-import sys
 from dataclasses import replace
 
 import numpy as np
@@ -26,7 +25,6 @@ import pyqtgraph as pg
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.theme import (
@@ -48,11 +46,6 @@ from lfs_telemetry.studio.widgets.stint_tab import (
 from lfs_telemetry.telemetry import StintTelemetry
 from tests.studio._tab_fixtures import WHEELS, analysis_lap, bars_of, lines_of
 from tests.studio._workbook_fixtures import FakeLoader, deliver_laps, dispose
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture
@@ -127,7 +120,7 @@ def test_the_tiles_give_pace_and_theoretical_best(studio, three_laps):
     assert _tile(tab, "consistency") == ("±0.408 s", tr("standard deviation"))
     # Best sectors 19.0 + 19.5 + 20.0, one second under the best lap.
     assert _tile(tab, "theoretical") == ("58.500", tr("Gap by sectors {gap} s").format(gap="1.000"))
-    assert _tile(tab, "pace") == ("-0.250 s", tr("Change per lap"))
+    assert _tile(tab, "pace") == ("\u22120.250 s", tr("Change per lap"))
     # 60 m/s in the quickest sector of the three laps.
     value, note = _tile(tab, "top_speed")
     assert value.endswith(" km/h") and float(value.split()[0]) == pytest.approx(189.5, abs=0.1)
@@ -154,6 +147,20 @@ def test_the_fuel_tiles_give_the_use_in_percent_once(studio, three_laps):
     )
     assert current_skin().ink in tab._tiles.tile("fuel_left")._value.styleSheet(), (
         "plenty: no level"
+    )
+
+
+def test_the_fuel_left_and_the_tank_beside_it_are_of_the_same_lap(studio, three_laps):
+    """With a stop at the end, the laps were of one lap and the level of another."""
+    tab, bus, loader = studio
+
+    deliver_laps(
+        bus, loader, [*three_laps, analysis_lap("stop.csv", fuel_start=0.40, pit_stop=True)]
+    )
+
+    assert _tile(tab, "fuel_left") == (
+        tr("{laps:.1f} laps").format(laps=17.0),
+        tr("{pct:.1f} % in the tank").format(pct=42.5),
     )
 
 
@@ -707,7 +714,7 @@ def test_reading_a_lap_compares_recorded_times_and_clears_with_the_guide(studio)
     tab._lap_picker.setCurrentIndex(3)
     text = tab._gaps.text()
     assert tr("vs best L{n}").format(n=3) in text and "+1.000" in text
-    assert tr("vs previous L{n}").format(n=4) in text and "-1.000" in text
+    assert tr("vs previous L{n}").format(n=4) in text and "\u22121.000" in text
     tab._lap_picker.setCurrentIndex(2)
     assert tr("vs L{n} (previous and best)").format(n=3) in tab._gaps.text()
     assert tab._gaps.text().count("+2.000") == 1

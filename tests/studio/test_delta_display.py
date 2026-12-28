@@ -10,8 +10,6 @@ Pinned here:
 
 from __future__ import annotations
 
-import sys
-
 import pytest
 
 pytest.importorskip("PySide6")
@@ -21,7 +19,6 @@ from PySide6.QtCore import QRectF
 
 from lfs_telemetry.signs import DELTA_LAMP_LEAST, DELTA_LAMPS
 from lfs_telemetry.studio import theme
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.widgets._format import MINUS, NO_VALUE
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
 from lfs_telemetry.studio.widgets.live_modules import (
@@ -37,11 +34,6 @@ from tests.studio._live_fixtures import ManualClock, dispose, next_picture, show
 GREEN, RED = theme.SHIFT_LIGHTS[:2]
 TIME = (DeltaLightsWindow, DeltaDialWindow)
 SPEED = (SpeedDeltaLightsWindow, SpeedDeltaDialWindow)
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture()

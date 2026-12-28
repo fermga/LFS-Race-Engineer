@@ -30,19 +30,6 @@ from ...telemetry import ChannelInfo, channels_by_group
 from ...telemetry.display import display_for
 from ..i18n import channel_group, channel_text, current_language, tr
 
-# Display order of the groups in the channel tree.
-_GROUP_ORDER: tuple[str, ...] = (
-    "Driver",
-    "Engine",
-    "Vehicle",
-    "Chassis",
-    "Suspension",
-    "Tyre",
-    "Derived",
-    "Aids",
-    "Other",
-)
-
 
 class ChannelTreeModel(QStandardItemModel):
     """Two-level tree (group → channel). Channels are checkable."""
@@ -120,10 +107,7 @@ class ChannelTreeModel(QStandardItemModel):
 
     def _populate(self, groups: dict[str, list[ChannelInfo]]) -> None:
         lang = current_language()
-        ordered = [g for g in _GROUP_ORDER if g in groups] + [
-            g for g in sorted(groups) if g not in _GROUP_ORDER
-        ]
-        for group in ordered:
+        for group in groups:
             group_item = QStandardItem(channel_group(group))
             group_item.setEditable(False)
             group_item.setSelectable(False)

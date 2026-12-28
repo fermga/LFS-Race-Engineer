@@ -8,8 +8,6 @@ of the loaded lap, and the tab wrote that back into the card.
 
 from __future__ import annotations
 
-import sys
-
 import pytest
 
 pytest.importorskip("PySide6")
@@ -17,7 +15,6 @@ pytest.importorskip("pyqtgraph")
 
 from PySide6.QtCore import Qt
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import _ES, tr
 from lfs_telemetry.studio.models import ChannelTreeModel
 from lfs_telemetry.studio.signals import SignalBus
@@ -37,22 +34,10 @@ from tests.studio._workbook_fixtures import (
     channels_snapshot,
     deliver_laps,
     dispose,
-    forbid_modal_dialogs,
     make_lap,
 )
 
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
-
-
-@pytest.fixture(autouse=True)
-def _no_unanswered_dialogs(monkeypatch):
-    """An unexpected modal dialog fails the test instead of hanging the run."""
-    opened = forbid_modal_dialogs(monkeypatch)
-    yield
-    assert opened == []
+pytestmark = pytest.mark.usefixtures("no_unanswered_dialogs")
 
 
 @pytest.fixture

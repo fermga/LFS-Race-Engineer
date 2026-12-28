@@ -12,8 +12,6 @@ a partial lap is left out and named.
 
 from __future__ import annotations
 
-import sys
-
 import numpy as np
 import pytest
 
@@ -25,7 +23,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtTest import QTest
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.theme import SECTOR_COLORS, trace_color
@@ -40,11 +37,6 @@ from lfs_telemetry.studio.widgets.sectors_tab import (
 from lfs_telemetry.telemetry.sectors import shared_split_distances_m
 from tests.studio._tab_fixtures import analysis_lap, bars_of
 from tests.studio._workbook_fixtures import FakeLoader, deliver_laps, dispose
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture
@@ -231,7 +223,7 @@ def test_the_last_row_is_the_theoretical_best(studio, three_laps):
     assert _cell(tab, 3, 2) == ("19.500", "", total)
     assert _cell(tab, 3, 3) == ("20.000", "", total)
     # ... and what it is under the best lap.
-    assert _cell(tab, 3, 4) == ("58.500", "-1.000", total)
+    assert _cell(tab, 3, 4) == ("58.500", "\u22121.000", total)
 
 
 def test_a_click_on_a_column_title_sorts_by_it_and_the_theoretical_best_stays_last(
@@ -529,7 +521,7 @@ def test_a_lap_from_the_grid_sets_no_best_sector(studio, three_laps):
     # even be under the best of a column.
     off = sectors_tab._OFF
     assert _cell(tab, 0, 1) == ("25.000", "+6.000", off)
-    assert _cell(tab, 0, 2) == ("18.000", "-1.500", off)
+    assert _cell(tab, 0, 2) == ("18.000", "\u22121.500", off)
     assert _cell(tab, 0, 4) == ("1:03.250", "+3.750", off)
     assert tab._summary.text().endswith(
         tr("Not counted for the best sectors (not flying laps): {laps}").format(laps="L1")

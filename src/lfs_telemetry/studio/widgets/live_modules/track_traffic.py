@@ -33,13 +33,18 @@ from ...theme import (
 from .._driver_name import NameRuns, draw_name, name_runs
 from .._format import format_position
 from ..live_data_source import LiveDataSource
-from ._base import NOTE_PT, PAD, _LiveModuleWindow, fit_width
+from ._base import (
+    CENTRE,
+    DEFAULT_OPACITY,
+    LEFT,
+    NOTE_PT,
+    PAD,
+    RIGHT,
+    WRAP,
+    _LiveModuleWindow,
+    fit_width,
+)
 from ._symbols import paint_car
-
-_LEFT = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-_RIGHT = int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-_CENTRE = int(Qt.AlignmentFlag.AlignCenter)
-_WRAP = int(Qt.TextFlag.TextWordWrap)
 
 # In pixels of the design: over the first row and under the last one, where
 # the road is, and where the names begin.
@@ -110,7 +115,7 @@ class TrackTrafficWindow(_LiveModuleWindow):
 
     MODULE_ID = "track_traffic"
 
-    def __init__(self, source: LiveDataSource, *, opacity: float = 0.85) -> None:
+    def __init__(self, source: LiveDataSource, *, opacity: float = DEFAULT_OPACITY) -> None:
         super().__init__(source, size=(250, 180), title="LFS Live - track traffic", opacity=opacity)
 
     def _build_view(self) -> TrafficView:
@@ -140,7 +145,7 @@ class TrackTrafficWindow(_LiveModuleWindow):
             if not self.is_stale:
                 room = QRectF(px(PAD), 0.0, right - px(PAD), self.height())
                 self._draw_text(
-                    p, room, _CENTRE | _WRAP, view.message, self._font(NOTE_PT), OVERLAY_CAPTION
+                    p, room, CENTRE | WRAP, view.message, self._font(NOTE_PT), OVERLAY_CAPTION
                 )
             return
         self._paint_road(p)
@@ -149,11 +154,11 @@ class TrackTrafficWindow(_LiveModuleWindow):
         if not (view.ahead or view.behind):
             room = QRectF(left, margin, right - left, PER_SIDE * step)
             self._draw_text(
-                p, room, _LEFT | _WRAP, view.message, self._font(NOTE_PT), OVERLAY_CAPTION
+                p, room, LEFT | WRAP, view.message, self._font(NOTE_PT), OVERLAY_CAPTION
             )
         elif view.message:
             foot = QRectF(left, self.height() - px(14.0), right - left, px(12.0))
-            self._draw_text(p, foot, _RIGHT, view.message, self._caption_font(), OVERLAY_CAPTION)
+            self._draw_text(p, foot, RIGHT, view.message, self._caption_font(), OVERLAY_CAPTION)
         # Keep the observed car stationary. The closest car in each direction
         # is always one row away, even if a more distant car leaves the track.
         rows = [(-i, row) for i, row in enumerate(view.ahead, 1)]
@@ -180,14 +185,14 @@ class TrackTrafficWindow(_LiveModuleWindow):
             distance = str(abs(row.metres))
             box = QRectF(px(3.0), top, px(37.0), height)
             font = fit_width(self._font(13.0), distance, box.width())
-            self._draw_text(p, box, _RIGHT, distance, font, colour)
+            self._draw_text(p, box, RIGHT, distance, font, colour)
             unit = QRectF(box.right() + px(3.0), top, px(14.0), height)
-            self._draw_text(p, unit, _LEFT, "m", self._caption_font(), OVERLAY_CAPTION)
+            self._draw_text(p, unit, LEFT, "m", self._caption_font(), OVERLAY_CAPTION)
         left, right = px(_NAMES_LEFT), self.width() - px(PAD)
         if row.place:
             place = QRectF(right - px(34.0), top, px(34.0), height)
             muted = OVERLAY_DRIVER if own else OVERLAY_CAPTION
-            self._draw_text(p, place, _RIGHT, row.place, self._font(NOTE_PT), muted)
+            self._draw_text(p, place, RIGHT, row.place, self._font(NOTE_PT), muted)
             right = place.left() - px(3.0)
         name = QRectF(left, top, right - left, height)
         # A long name is narrowed a little before it is cut.
@@ -199,4 +204,4 @@ class TrackTrafficWindow(_LiveModuleWindow):
         if row.name_runs:
             draw_name(p, name, text, row.name_runs, font, colour, edged=self._edged())
         else:
-            self._draw_text(p, name, _LEFT, text, font, colour)
+            self._draw_text(p, name, LEFT, text, font, colour)

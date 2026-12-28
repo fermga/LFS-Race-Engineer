@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import BinaryIO
 
 from .. import user_dirs
+from ..lfs_program import is_lfs_exe
 
 
 class Result(IntEnum):
@@ -85,7 +86,7 @@ def _running(image: str = "LFS.exe") -> bool:
 def _validate_exe(exe: Path) -> None:
     if (
         not exe.is_absolute()
-        or exe.name.lower() != "lfs.exe"
+        or not is_lfs_exe(exe)
         or str(exe).startswith("\\\\")
         or not exe.is_file()
         or exe.resolve(strict=True) != exe

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import sys
-
 import numpy as np
 import pytest
 
@@ -13,7 +11,6 @@ pytest.importorskip("pyqtgraph")
 from PySide6.QtGui import QTextDocumentFragment
 
 from lfs_telemetry.app.capture_runner import CaptureRunner
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.charts.lap_arrays import LapArrayCache
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.models.lap_set import LapSet
@@ -26,11 +23,6 @@ from lfs_telemetry.studio.widgets.question_pages import ENGINE, TYRES
 from lfs_telemetry.telemetry.lap_kpis import Kpi
 from tests.studio._tab_fixtures import analysis_lap
 from tests.studio._workbook_fixtures import FakeLoader, deliver_laps, dispose, make_lap
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 def test_comparison_uses_displayed_precision_and_percentage_points():

@@ -417,6 +417,11 @@ def luminance(colour: str) -> float:
     )
 
 
+def is_light(colour: str) -> bool:
+    """Does black text read better than white on ``colour``?"""
+    return luminance(colour) > _LIGHT_FROM
+
+
 def contrast(first: str, second: str) -> float:
     """WCAG contrast ratio of two ``#rrggbb`` colours, from 1 to 21."""
     a, b = luminance(first) + 0.05, luminance(second) + 0.05
@@ -488,7 +493,7 @@ def custom_skin(base: str, colours: Mapping[str, str], fonts: Sequence[str]) -> 
     hue. Left untouched, the result has exactly the colours of that skin.
     """
     c = {name: colours[name] for name in CUSTOM_COLOURS}
-    light = luminance(c["panel"]) > _LIGHT_FROM
+    light = is_light(c["panel"])
     ref = SKINS.get((base, light), SKINS[DEFAULT_SKIN, light])
     panel, ink = (ref.panel, c["panel"]), (ref.ink, c["ink"])
     tone = {

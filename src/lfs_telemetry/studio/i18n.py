@@ -638,17 +638,8 @@ _ES: dict[str, str] = {
     "&View": "&Ver",
     "Reset Layout": "Restablecer disposición",
     "&Language": "&Idioma",
-    "English": "English",
-    "Spanish": "Castellano",
-    "French": "francés",
-    "German": "alemán",
     "{author} (wuu in LFS, naiqun in CESAV) created LFS Race Engineer, inspired by his experience as a member of the CESAV community and the BRM team.": "{author} (wuu en LFS, naiqun en CESAV) creó LFS Race Engineer inspirado por su experiencia como miembro de la comunidad CESAV y del equipo BRM.",
     "JaumeAC (BRM) · Test driver and software tester": "JaumeAC (BRM) · Piloto de pruebas y tester de la aplicación",
-    "Italian": "italiano",
-    "Portuguese": "portugués",
-    "Russian": "ruso",
-    "Chinese": "chino",
-    "Turkish": "turco",
     # Studio appearance
     "&Personalization": "&Personalización",
     "Skin": "Skin",
@@ -1930,8 +1921,7 @@ _ES: dict[str, str] = {
     "Average percentage of a full tank used per valid lap. Laps with a refuelling stop are excluded.": "Es el porcentaje medio del depósito que gastas por vuelta válida. Las vueltas con repostaje quedan fuera de la media.",
     "Estimates how many more laps you could drive at your average consumption, using the last fuel reading from a valid lap.": "Estima cuántas vueltas más puedes dar al consumo medio de la tanda. Parte de la última lectura de combustible de las vueltas válidas.",
     "Highest speed recorded across all displayed laps. The number after L identifies the lap.": "Es la velocidad máxima de todas las vueltas mostradas. La L indica en qué vuelta la alcanzaste.",
-    "The strongest sideways acceleration recorded in either direction, in multiples of gravity.": "Es la mayor aceleración lateral registrada hacia la izquierda o la derecha, expresada en múltiplos de la gravedad.",
-    "The strongest acceleration or braking recorded, in multiples of gravity. Both directions count as positive.": "Es el pico más alto al acelerar o frenar, en múltiplos de la gravedad. Se muestra sin signo.",
+    "Acceleration or braking, whichever is stronger, in g. The 99th percentile reduces the effect of isolated spikes.": "Aceleración o frenada en g, la que sea mayor. Se usa el percentil 99 para reducir el efecto de los picos aislados.",
     "Fastest valid time in sector {n}. The number after L identifies the lap.": "Es el mejor tiempo válido del sector {n}. La L indica en qué vuelta lo marcaste.",
     "Each point shows the percentage of fuel left in the tank at the end of that lap.": "Cada punto muestra qué porcentaje del depósito quedaba al terminar esa vuelta.",
     "Each bar shows the percentage of a full tank used on that lap. Laps with a refuelling stop have no bar.": "Cada barra indica qué porcentaje del depósito gastaste en esa vuelta. Si repostaste, la barra queda en blanco.",
@@ -2535,9 +2525,6 @@ _ES: dict[str, str] = {
     "Terrain, surface and banking from {file}.": "Terreno, superficie y peralte tomados de {file}.",
     "Terrain off: {file} could not be read ({error}).": "Terreno desactivado: no se pudo leer {file} ({error}).",
     "Terrain off: {file} has nothing along {track}.": "Terreno desactivado: {file} no contiene nada a lo largo de {track}.",
-    ("No mesh folder is available for {name}."): (
-        "No hay ninguna carpeta de mallas disponible para {name}."
-    ),
     (
         "Terrain off: no SMX mesh of {name} in {folder} (a separate download from lfs.net, "
         "see the manual)."

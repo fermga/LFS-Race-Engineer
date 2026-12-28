@@ -57,7 +57,8 @@ import numpy as np
 import pandas as pd
 
 from .car_laps import CarLap
-from .catalog import _LAP_SUFFIX, chronological
+from .catalog import chronological
+from .constants import SPEED_MS_TO_KMH
 from .corner_report import (
     CornerFigures,
     CornerLike,
@@ -67,8 +68,11 @@ from .corner_report import (
     zones,
 )
 from .corners import Corner, corners_of
+from .finite import finite
 from .lap import LAP_TIME_OFFICIAL, LapTelemetry, _last_positive
 from .lap_averages import pit_lap_numbers, stint_lap_numbers
+from .sectors import SPLIT_COLUMNS
+from .session_naming import without_lap_index
 from .track.loader import cached_track_geometry
 from .track_map import PAINT_SPEED, LapTrace, TrackAxis, lap_trace, line_paint, worst_tyre_band
 
@@ -92,12 +96,6 @@ SAME_LENGTH_M = 0.5
 #: ... and the most points a lap gets: a longer lap is cut in longer steps.
 MAX_POINTS = 2000
 
-_SPLIT_COLUMNS = (
-    "ctx_view_last_split1_ms",
-    "ctx_view_last_split2_ms",
-    "ctx_view_last_split3_ms",
-)
-_KMH = 3.6
 _DEG = 180.0 / math.pi
 
 
@@ -125,7 +123,7 @@ def official_sectors_ms(lap: LapTelemetry) -> tuple[int, ...] | None:
     if facts.lap_time_source != LAP_TIME_OFFICIAL or facts.lap_time_s is None:
         return None
     edges = [0]
-    for column in _SPLIT_COLUMNS:
+    for column in SPLIT_COLUMNS:
         split = _last_positive(lap.raw, column)
         if split is None:
             break
@@ -224,7 +222,7 @@ class LapDigest:
         path = self.order[0] if self.order else None
         if not isinstance(path, Path):
             return None
-        return (str(path.parent).casefold(), _LAP_SUFFIX.sub("", path.stem).casefold())
+        return (str(path.parent).casefold(), without_lap_index(path.stem).casefold())
 
 
 def _percent(fraction: float | None) -> float | None:
@@ -237,13 +235,6 @@ def _listed(values: np.ndarray, digits: int) -> list[Any]:
     if digits <= 0:
         return [int(v) if math.isfinite(v) else None for v in rounded.tolist()]
     return [v if math.isfinite(v) else None for v in rounded.tolist()]
-
-
-def _finite(value: Any) -> float | None:
-    if value is None:
-        return None
-    number = float(value)
-    return number if math.isfinite(number) else None
 
 
 def _channel(lap: LapTelemetry, names: Iterable[str]) -> str | None:
@@ -302,7 +293,7 @@ def _traces(lap: LapTelemetry, grid: np.ndarray, trace: LapTrace) -> dict[str, l
     # follows the wheels: the choice of the corner figures.
     speed = _channel(lap, ("ground_speed_ms", "speed_ms"))
     if speed:
-        out["speed"] = _listed(lap.resample(speed, grid) * _KMH, 1)
+        out["speed"] = _listed(lap.resample(speed, grid) * SPEED_MS_TO_KMH, 1)
     # The pedals as the dashboard reports them, else as OutSim does.
     for throttle, brake in (("throttle", "brake"), ("input_throttle", "input_brake")):
         if _channel(lap, (throttle,)) and _channel(lap, (brake,)):
@@ -406,12 +397,12 @@ def digest_lap(
         flying=facts.is_flying,
         race_start=facts.is_race_start,
         pit_in=bool(summary.get("pit_in_lap", False)),
-        pit_at=_finite(summary.get("pit_stop_at")),
+        pit_at=finite(summary.get("pit_stop_at")),
         sectors_ms=official_sectors_ms(lap),
-        fuel_used_frac=_finite(summary.get("fuel_used_frac")),
-        fuel_end_frac=_finite(summary.get("fuel_end_frac")),
+        fuel_used_frac=finite(summary.get("fuel_used_frac")),
+        fuel_end_frac=finite(summary.get("fuel_end_frac")),
         refuel=bool(summary.get("refuel", False)),
-        top_kmh=_finite(summary.get("top_speed_kmh")),
+        top_kmh=finite(summary.get("top_speed_kmh")),
         length_m=float(length),
         speed_scale=_speed_scale(lap, trace),
         traces=traces,

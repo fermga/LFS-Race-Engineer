@@ -232,18 +232,11 @@ _NOT_TEXT_FUNCTIONS = {
 #: ``(file, name of the constant)``.
 _NOT_TEXT_CONSTANTS = {
     ("widgets/live_modules/_example.py", "_TRAFFIC_DRIVERS"): "driver names in the traffic preview",
-    ("models/channels_model.py", "_GROUP_ORDER"): (
-        "keys of the channel groups; shown through the channel registry's own Spanish table"
-    ),
-    ("widgets/help_dialog.py", "_GROUP_ORDER"): (
-        "keys of the channel groups; shown through the channel registry's own Spanish table"
-    ),
     ("widgets/track_elevation_dock.py", "_ENVIRONMENT_NAMES"): (
         "names LFS gives its track environments: proper names"
     ),
     ("vr/openvr_overlay.py", "APP_NAME"): "name registered with SteamVR: a product name",
     ("lfs_link.py", "CLIENT_NAME"): "name of the InSim connection, as LFS shows it: an identifier",
-    ("lfs_link.py", "LFS_WINDOW_TITLE"): "title of the LFS window, to find it by: a proper name",
     ("workbooks.py", "_RESERVED_STEMS"): "file names Windows reserves",
 }
 
@@ -824,7 +817,6 @@ _SAME_IN_SPANISH = {
     " (ref)",
     "Crew Chief",  # the names of two programs
     "Delta",
-    "English",
     "Monitor",
     "Manual",  # connection method
     "Norm.",
@@ -990,13 +982,6 @@ def test_every_channel_has_a_spanish_label():
 # ---------------------------------------------------------------------------
 # With a running application
 # ---------------------------------------------------------------------------
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    from lfs_telemetry.studio.app import create_app
-
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture
@@ -1230,9 +1215,13 @@ def test_language_menu_uses_native_names_and_saves_the_selected_language(
 ):
     from PySide6.QtWidgets import QMessageBox
 
-    monkeypatch.setattr(
-        QMessageBox, "question", staticmethod(lambda *_a, **_k: QMessageBox.StandardButton.No)
-    )
+    asked: list[str] = []
+
+    def answer_no(_parent, _title, text, *_args, **_kwargs):
+        asked.append(text)
+        return QMessageBox.StandardButton.No
+
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(answer_no))
     labels = {code: action.text() for code, action in window._lang_actions.items()}
     assert labels == {
         "en": "English",
@@ -1249,6 +1238,9 @@ def test_language_menu_uses_native_names_and_saves_the_selected_language(
         action.trigger()
         assert i18n.preferred_language() == code
         assert [key for key, item in window._lang_actions.items() if item.isChecked()] == [code]
+        if code != i18n.current_language():
+            assert labels[code] in asked.pop(), "the question names it as the menu does"
+    assert not asked
 
 
 def test_language_menu_offers_to_restart(language, window, monkeypatch):

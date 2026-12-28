@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .csv_meta import KIND_IMPORT
-from .session_naming import safe_token, timestamp_tag
+from .session_naming import safe_token, timestamp_tag, without_lap_index
 
 if TYPE_CHECKING:
     from .catalog import CaptureInfo
@@ -37,12 +37,14 @@ if TYPE_CHECKING:
 _STAMP = re.compile(r"(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)")
 # The folder of a stint: "2026-12-26 10-15-30", and " (2)" if two began together.
 _STINT_FOLDER = re.compile(r"\d{4}-\d\d-\d\d \d\d-\d\d-\d\d(?: \(\d+\))?")
-_RAF_FOLDER = "_raf_laps"
+# How the folder of the laps of a RAF ends, and the files a capture works with.
+RAF_FOLDER = "_raf_laps"
+STOP_FILE = ".stop"
+LIVE_FILE = "live.json"
 # The folder an earlier version made for a capture, a RAF or the overlay alone.
-_CAPTURE_FOLDER = re.compile(rf".*_\d{{8}}-\d{{6}}(?:_\d+)?|.*{_RAF_FOLDER}|_overlay")
+_CAPTURE_FOLDER = re.compile(rf".*_\d{{8}}-\d{{6}}(?:_\d+)?|.*{RAF_FOLDER}|_overlay")
 # What it kept there for itself, besides the laps.
-_WORK_FILE = re.compile(r"\.stop|live\.json(?:\..*\.tmp)?")
-_LAP_ENDING = re.compile(r"_lap\d{2,}$")
+_WORK_FILE = re.compile(rf"{re.escape(STOP_FILE)}|{re.escape(LIVE_FILE)}(?:\..*\.tmp)?")
 # What Windows does not take in the name of a folder.
 _NOT_IN_A_NAME = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 _RESERVED = re.compile(r"(?:con|prn|aux|nul|com\d|lpt\d)(?:\..*)?", re.IGNORECASE)
@@ -182,11 +184,11 @@ def _stints(captures: Iterable[CaptureInfo]) -> dict[Path, str]:
     """The stint of each capture: when it began, or what it was imported from."""
     series: dict[tuple[Path, str], list[CaptureInfo]] = {}
     for info in captures:
-        series.setdefault((info.path.parent, _LAP_ENDING.sub("", info.path.stem)), []).append(info)
+        series.setdefault((info.path.parent, without_lap_index(info.path.stem)), []).append(info)
     out: dict[Path, str] = {}
     for (folder, name), members in series.items():
         if members[0].kind == KIND_IMPORT:
-            stint = folder.name.removesuffix(_RAF_FOLDER)
+            stint = folder.name.removesuffix(RAF_FOLDER)
             stint = name if stint == folder.name else stint
         else:
             began = datetime.fromtimestamp(min(map(_began, members)))

@@ -20,7 +20,6 @@ from lfs_telemetry.telemetry.raf import (
     RafImportCancelled,
     import_raf,
     raf_table,
-    raf_to_lap_csvs,
     read_raf,
     sample_step,
 )
@@ -104,16 +103,6 @@ def test_a_stepped_table_is_the_matching_rows_of_the_full_one(tmp_path):
     tenth = raf_table(raf, step=10)
 
     pd.testing.assert_frame_equal(tenth, full.iloc[::10].reset_index(drop=True))
-
-
-def test_raf_to_lap_csvs_takes_the_sample_rate(tmp_path):
-    raf = synthetic_lap(lap_time_s=4.0).write(tmp_path / "lap.raf")
-
-    default = raf_to_lap_csvs(raf, out_dir=tmp_path / "a")
-    full = raf_to_lap_csvs(raf, out_dir=tmp_path / "b", sample_rate_hz=None)
-
-    assert len(_read(default[0])) == 400
-    assert len(_read(full[0])) == 4_000
 
 
 def test_full_rate_flag_of_the_command(tmp_path, capsys):

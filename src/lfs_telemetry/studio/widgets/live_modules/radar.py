@@ -8,7 +8,15 @@ from typing import Any
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 
-from ....signs import CAR_RADIUS, DIAL_GLASS, RADAR_REACH
+from ....signs import (
+    CAR_RADIUS,
+    DIAL_GLASS,
+    RADAR_REACH,
+    RADAR_RED_M,
+    RADAR_SCALE_M,
+    RADAR_WHITE_M,
+    RADAR_YELLOW_M,
+)
 from ....telemetry.map_markers import map_roles
 from ....telemetry.radar import (
     MIN_RANGE_M,
@@ -31,7 +39,7 @@ from ...theme import (
 )
 from .._format import format_gap_meters
 from ..live_data_source import LiveDataSource
-from ._base import text_width
+from ._base import DEFAULT_OPACITY, LEFT, text_width
 from ._round import _SidesWindow
 from ._symbols import paint_car
 
@@ -43,8 +51,6 @@ __all__ = [
     "ZOOM_OUT_AT",
     "RadarWindow",
 ]
-
-_LEFT = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 
 
 class RadarWindow(_SidesWindow):
@@ -70,11 +76,11 @@ class RadarWindow(_SidesWindow):
         self,
         source: LiveDataSource,
         *,
-        radar_scale_m: float = 30.0,
-        red_m: float = 2.0,
-        yellow_m: float = 5.0,
-        white_m: float = 12.0,
-        opacity: float = 0.85,
+        radar_scale_m: float = RADAR_SCALE_M,
+        red_m: float = RADAR_RED_M,
+        yellow_m: float = RADAR_YELLOW_M,
+        white_m: float = RADAR_WHITE_M,
+        opacity: float = DEFAULT_OPACITY,
     ) -> None:
         super().__init__(source, opacity=opacity)
         self._radar_scale_m = float(radar_scale_m)
@@ -147,7 +153,7 @@ class RadarWindow(_SidesWindow):
             QRectF(
                 middle.x() - self._px(76), middle.y() - self._px(15), self._px(40), self._px(13)
             ),
-            _LEFT,
+            LEFT,
             format_gap_meters(self._reach_m),
             self._caption_font(),
             OVERLAY_DRIVER,
@@ -192,7 +198,7 @@ class RadarWindow(_SidesWindow):
             )
         )
         room = QRectF(x + arrow + space, y - self._px(7.0), width, self._px(14.0))
-        self._draw_text(p, room, _LEFT, text, font, OVERLAY_TEXT)
+        self._draw_text(p, room, LEFT, text, font, OVERLAY_TEXT)
 
     def _paint_content(self, p: QPainter, view: _RadarView) -> None:
         cars, beyond_ahead, beyond_behind, lamps = view

@@ -196,20 +196,6 @@ def test_a_mod_car_whose_id_looks_like_a_number_keeps_its_name(tmp_path: Path, c
     assert again.summary["car"] == car and again.enriched["car"].iloc[-1] == car
 
 
-def test_a_cache_entry_written_with_the_car_as_a_number_is_not_used(tmp_path: Path):
-    path = write_capture(tmp_path / "mod_lap01.csv", drive(start_m=0.0, end_m=60.0, car="012345"))
-    # What an earlier version left in the cache: the car read as 12345,
-    # which is what pandas makes of it when nobody says it is text.
-    mistyped = pd.read_csv(path, comment="#", encoding="utf-8-sig")
-    assert mistyped["car"].iloc[0] == 12345
-    lap_cache.save(path, mistyped, mistyped.assign(marker=1.0), "whatever")
-
-    lap = LapTelemetry.from_csv(path)
-    assert lap.summary["car"] == "012345"
-    assert "marker" not in lap.enriched.columns  # the stale enriched table went with it
-    assert lap.enriched["car"].iloc[0] == "012345"
-
-
 # ---------------------------------------------------------------------------
 # The track table
 # ---------------------------------------------------------------------------

@@ -812,8 +812,9 @@ diferença face à anterior requer duas voltas consecutivas da mesma sessão.
   uma.
 
 A velocidade máxima e os picos de aceleração indicam a volta em que foram
-registados. O pico longitudinal considera tanto a aceleração como a travagem em
-valor absoluto.
+registados. O pico longitudinal considera tanto a aceleração como a travagem
+em valor absoluto. Tal como na análise de uma volta, os dois picos usam o
+percentil 99 para reduzir a influência de valores isolados.
 
 ### 8.2. Gráficos por volta
 

@@ -18,9 +18,9 @@ from PySide6.QtWidgets import (
 from ... import __author__
 from ...app_paths import data_dir
 from ...build_info import get_build_info
+from ...lfs_program import LFS_WINDOW_TITLE
 from .. import theme
 from ..i18n import tr
-from ..lfs_link import LFS_WINDOW_TITLE
 from ._type import FONT_FAMILY, display_family
 
 _LFS_HOME = "https://www.lfs.net/"

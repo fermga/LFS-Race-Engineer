@@ -9,22 +9,23 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from lfs_telemetry.telemetry import LapTelemetry
+from lfs_telemetry.telemetry import CarSpec, LapTelemetry, StintTelemetry
 from lfs_telemetry.telemetry import lap_kpis as kpis
-from lfs_telemetry.telemetry.calibrate import CarSpec
+from tests.lap_builders import LENGTH, as_lap, drive, row_at
 
 G = 9.80665
 N = 1000  # samples: 100 s at 10 Hz, so one sample is 0.1 s and 0.1 % of the lap
 
 
-def _lap(**channels) -> LapTelemetry:
+def _lap(raw_too: dict[str, object] | None = None, /, **channels) -> LapTelemetry:
+    """A lap with ``channels`` in its enriched table; ``raw_too`` is in the capture as well."""
     raw = pd.DataFrame(
         {
             "time_ms": np.arange(N) * 100.0,
             "current_lap_dist_m": np.linspace(0.0, 3000.0, N),
             "speed_ms": np.full(N, 30.0),
         }
-    )
+    ).assign(**raw_too or {})
     lap = LapTelemetry(raw=raw, car=CarSpec(), source_path=Path("a.csv"))
     lap._enriched_cache = raw.assign(**channels)
     return lap
@@ -49,7 +50,7 @@ def test_a_figure_is_written_with_its_unit_or_a_dash():
 def test_top_speed_is_the_speed_over_the_ground_in_km_h():
     ground = np.full(N, 40.0)
     ground[500] = 50.0
-    lap = _lap(ground_speed_ms=ground)
+    lap = _lap({"vel_x": 0.0, "vel_y": ground})
     assert kpis.top_speed(lap).text() == "180 km/h"
     # A capture without OutSim has the speedometer only.
     assert kpis.top_speed(_lap()).text() == "108 km/h"
@@ -101,12 +102,32 @@ def test_a_peak_is_what_the_lap_reaches_for_a_while_not_one_sample():
     longitudinal = np.zeros(N)
     longitudinal[300:350] = -1.0 * G
     longitudinal[600:650] = 0.4 * G
-    lap = _lap(accel_lat_mps2=lateral, accel_long_mps2=longitudinal)
+    # Nose to the north: the world axes are those of the car.
+    world = {"accel_x": lateral, "accel_y": longitudinal, "heading": 0.0}
+    lap = _lap(world, accel_lat_mps2=lateral, accel_long_mps2=longitudinal)
 
     assert kpis.peak_lateral_g(lap).value == pytest.approx(1.2, abs=0.01)
     assert kpis.peak_braking_g(lap).value == pytest.approx(1.0, abs=0.01)
     assert kpis.peak_traction_g(lap).value == pytest.approx(0.4, abs=0.01)
     assert kpis.cornering_share(lap).value == pytest.approx(10.0, abs=0.2)
+
+
+def test_the_stint_gives_a_lap_the_peaks_and_the_top_speed_of_its_analysis():
+    """The Stint tab took the largest sample of the file: a kerb, or the run to the line."""
+    frame = drive(start_m=-60.0, end_m=LENGTH + 5.0, speed=lambda at: 30.0 if at > 0 else 55.0)
+    position = np.arange(len(frame))
+    line = row_at(frame, 0.0)
+    lateral = np.where(position % 20 < 10, 1.3 * G, 0.0)  # at 1.3 g half of the lap
+    lateral[line + 700] = 6.0 * G  # a kerb
+    longitudinal = np.where(position % 20 >= 15, -1.1 * G, 0.3 * G)
+    longitudinal[: line - 5] = 2.0 * G  # before the lap
+    lap = as_lap(frame.assign(accel_x=lateral, accel_y=longitudinal, heading=0.0))
+    row = StintTelemetry.from_laps([lap]).per_lap.iloc[0]
+
+    assert row["peak_lat_g"] == kpis.peak_lateral_g(lap).value == pytest.approx(1.3)
+    assert row["peak_long_g"] == kpis.peak_braking_g(lap).value == pytest.approx(1.1)
+    assert kpis.peak_traction_g(lap).value == pytest.approx(0.3)
+    assert row["top_speed_kmh"] == kpis.top_speed(lap).value == pytest.approx(108.0)
 
 
 def test_seconds_with_a_wheel_locked_by_axle():
@@ -229,3 +250,7 @@ def test_a_lap_time_a_hair_under_a_whole_minute_carries_into_the_minutes():
     assert kpis.lap_time_text(59.9994) == "59.999"
     assert kpis.lap_time_text(83.4567) == "1:23.457"
     assert kpis.lap_time_text(0.0) == "0.000"
+    # With the decimals of the marks of an axis, too.
+    assert kpis.lap_time_text(59.96, 1) == "1:00.0" and kpis.lap_time_text(108.5, 1) == "1:48.5"
+    assert kpis.lap_time_text(59.6, 0) == "1:00" and kpis.lap_time_text(65, 0) == "1:05"
+    assert kpis.lap_time_text(58.25, 2) == "58.25" and kpis.lap_time_text(7, 0) == "7"

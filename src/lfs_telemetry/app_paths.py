@@ -32,7 +32,7 @@ from importlib import resources
 from pathlib import Path
 
 from . import user_dirs
-from .languages import AVAILABLE_LANGS, LANG_ENGLISH, LANG_SPANISH
+from .languages import AVAILABLE_LANGS, LANG_ENGLISH
 
 __all__ = [
     "candidate_racing_lines_dirs",
@@ -82,13 +82,12 @@ def candidate_track_image_dirs() -> list[Path]:
     return [user_dirs.data_dir() / "tracks", tracks_dir()]
 
 
-def manual_doc_path(lang_code: str, *, spanish_code: str = LANG_SPANISH) -> Path | None:
+def manual_doc_path(lang_code: str) -> Path | None:
     """The user manual in the interface language, else in English.
 
-    Preserve the historic Spanish alias. Only known language codes can form a path.
+    Only known language codes can form a path.
     """
-    requested = LANG_SPANISH if lang_code == spanish_code else lang_code
-    for code in (requested, LANG_ENGLISH):
+    for code in (lang_code, LANG_ENGLISH):
         if code not in AVAILABLE_LANGS:
             continue
         path = docs_dir() / f"MANUAL.{code}.md"

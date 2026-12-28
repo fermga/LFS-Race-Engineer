@@ -25,7 +25,6 @@ has them.
 from __future__ import annotations
 
 import json
-import sys
 
 import pytest
 
@@ -34,7 +33,6 @@ pytest.importorskip("pyqtgraph")
 
 from lfs_telemetry.app.capture_runner import CaptureRunner
 from lfs_telemetry.app.observer_car import exported_fuel, local_driver
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets import live_modules as lm
 from lfs_telemetry.studio.widgets.camera_panel import CameraPanel
@@ -130,7 +128,6 @@ READERS: dict[str, tuple[str, ...]] = {
     "tyres[].tan_slip": ("grip",),
     "tyres[].touching": ("grip", OBSERVER),
     "tyres[].slip_frac_peak": ("grip", OBSERVER),
-    "tyres[].slip_excess": ("grip",),
     "tyres[].lock": ("grip", OBSERVER),
     "tyres[].spin": ("grip", OBSERVER),
     "tyres[].slide": ("grip", OBSERVER),
@@ -462,11 +459,6 @@ RETIRED: frozenset[str] = frozenset(
 )
 
 CONSUMERS = [mid for mid, _label, _factory in _MODULES] + [DASHBOARD, OBSERVER]
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 def _expected_reads(consumer: str) -> set[str]:

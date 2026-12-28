@@ -61,6 +61,8 @@ def make_lap(
             "speed_ms": 30.0 + 10.0 * np.sin(time_ms / 4000.0),
         }
     )
+    for column in raw.columns.intersection(list(extra or {})):
+        raw[column] = (extra or {})[column]  # the enriched table only adds columns to it
     data: dict[str, object] = {column: raw[column].to_numpy() for column in raw.columns}
     for column in CHANNELS if columns is None else columns:
         if column not in data:
@@ -129,8 +131,8 @@ def dispose(widget) -> None:
 
     A test run has no event loop, so ``deleteLater`` alone never runs and
     every widget a test built stays alive until the process ends. They
-    are not harmless: ``create_app`` restyles all existing widgets each
-    time a test module calls it.
+    are not harmless: each change of theme or of language goes over all
+    the widgets that exist.
     """
     widget.close()
     widget.deleteLater()

@@ -20,7 +20,10 @@ import numpy as np
 
 from .pth import TrackProfile
 
-__all__ = ["TrackSegment", "segment_labels", "segment_track"]
+__all__ = ["STRAIGHT_RADIUS_M", "TrackSegment", "segment_labels", "segment_track"]
+
+#: A stretch whose radius is above this is straight.
+STRAIGHT_RADIUS_M = 250.0
 
 
 @dataclass(slots=True)
@@ -116,7 +119,7 @@ def _merge_short_runs(
 def segment_track(
     profile: TrackProfile,
     *,
-    straight_radius_m: float = 250.0,
+    straight_radius_m: float = STRAIGHT_RADIUS_M,
     min_segment_m: float = 25.0,
 ) -> list[TrackSegment]:
     """Split a track profile into physical segments by curvature regime.

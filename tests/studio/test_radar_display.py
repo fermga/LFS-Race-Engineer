@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-import sys
 
 import numpy as np
 import pytest
@@ -14,7 +13,6 @@ pytest.importorskip("pyqtgraph")
 from PySide6.QtGui import QColor, QImage
 
 from lfs_telemetry.signs import CAR_RADIUS, DIAL_GLASS, DIAL_LAMPS, RADAR_REACH
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.theme import (
     MAP_ARROW_COLORS,
     PROXIMITY_RED,
@@ -32,11 +30,6 @@ from tests.studio._live_fixtures import (
     real_snapshot,
     show,
 )
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture()

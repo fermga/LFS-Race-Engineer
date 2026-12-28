@@ -23,7 +23,7 @@ from lfs_telemetry.telemetry.lap_files import (
     StreamedCsv,
     reserved_meta_line,
 )
-from lfs_telemetry.telemetry.lap_slicer import reslice_csv, write_per_lap_files
+from lfs_telemetry.telemetry.lap_slicer import reslice_csv
 from lfs_telemetry.telemetry.replay import read_csv_dataframe, write_csv_replay
 from tests._capture_sim import (
     Drive,
@@ -435,45 +435,6 @@ def test_write_csv_replay_describes_what_it_wrote(tmp_path):
         "car": "XFG",
         "track": "BL1",
         "duration_s": 1.9,
-    }
-
-
-def test_per_lap_files_written_from_samples_carry_the_lap_facts(tmp_path):
-    drive = Drive(ctx=new_context())
-    drive.run(100 + 1000 + 100)
-
-    write_per_lap_files(drive.recorded(), out_dir=tmp_path, stem="cap", include_out_lap=True)
-
-    assert {name: _facts(meta) for name, meta in _lap_metas(tmp_path).items()} == {
-        "lap00": {
-            "kind": "lap",
-            "lap_index": 0,
-            "lap_time_ms": 2_000,  # LFS timed the lap that ended there
-            "complete": False,
-            "samples": 20,
-            "car": "XFG",
-            "track": "BL1",
-            "duration_s": 1.9,
-        },
-        "lap01": {
-            "kind": "lap",
-            "lap_index": 1,
-            "lap_time_ms": 20_000,
-            "complete": True,
-            "samples": 200,
-            "car": "XFG",
-            "track": "BL1",
-            "duration_s": 19.9,
-        },
-        "lap02": {
-            "kind": "lap",
-            "lap_index": 2,
-            "complete": False,
-            "samples": 20,
-            "car": "XFG",
-            "track": "BL1",
-            "duration_s": 1.9,
-        },
     }
 
 

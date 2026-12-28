@@ -38,12 +38,10 @@ from ...theme import (
 )
 from .._format import NO_VALUE, format_rpm, format_speed_kmh
 from ..live_data_source import LiveDataSource
-from ._base import CAPTION_PT, NOTE_PT
+from ._base import CAPTION_PT, CENTRE, DEFAULT_OPACITY, NOTE_PT
 from ._glide import Glide
 from ._round import _RoundWindow
 from .inputs import MIN_REV_LIMIT_RPM
-
-_CENTRE = int(Qt.AlignmentFlag.AlignCenter)
 
 _ZONES = {"good": OVERLAY_GOOD, "caution": OVERLAY_CAUTION, "bad": OVERLAY_BAD}
 
@@ -62,7 +60,7 @@ class _DialWindow(_RoundWindow):
     LEGEND = ""
     NUMBER_PT = NOTE_PT
 
-    def __init__(self, source: LiveDataSource, *, opacity: float = 0.85) -> None:
+    def __init__(self, source: LiveDataSource, *, opacity: float = DEFAULT_OPACITY) -> None:
         super().__init__(source, opacity=opacity)
         self._needle = Glide(self.DAMPING_S)
 
@@ -183,7 +181,7 @@ class _DialWindow(_RoundWindow):
             inset = abs(math.sin(turn)) * half.x() + abs(math.cos(turn)) * half.y()
             spot = self._point(share, GAUGE.numbers_out - inset / self._unit())
             room = QRectF(spot.x() - half.x(), spot.y() - half.y(), 2 * half.x(), 2 * half.y())
-            self._draw_text(p, room, _CENTRE, text, font, OVERLAY_TEXT)
+            self._draw_text(p, room, CENTRE, text, font, OVERLAY_TEXT)
 
     def _paint_needle(self, p: QPainter, share: float) -> None:
         middle = self._middle()
@@ -203,7 +201,7 @@ class _DialWindow(_RoundWindow):
             px, middle = self._px, self._middle()
             legend = QRectF(middle.x() - px(40), middle.y() - px(37), px(80), px(18))
             font = self._font(CAPTION_PT)
-            self._draw_text(p, legend, _CENTRE, self.LEGEND, font, OVERLAY_CAPTION)
+            self._draw_text(p, legend, CENTRE, self.LEGEND, font, OVERLAY_CAPTION)
 
     def _paint_front(self, p: QPainter) -> None:
         """What is over it: the hub, and the numbers, so that no reading hides one."""
@@ -249,7 +247,11 @@ class RpmDialWindow(_DialWindow):
     NUMBER_PT = 14.0
 
     def __init__(
-        self, source: LiveDataSource, *, opacity: float = 0.85, rev_limit: float = REV_LIMIT_RPM
+        self,
+        source: LiveDataSource,
+        *,
+        opacity: float = DEFAULT_OPACITY,
+        rev_limit: float = REV_LIMIT_RPM,
     ) -> None:
         super().__init__(source, opacity=opacity)
         self._rev_limit = max(MIN_REV_LIMIT_RPM, float(rev_limit))
@@ -285,7 +287,7 @@ class SpeedDialWindow(_DialWindow):
         self,
         source: LiveDataSource,
         *,
-        opacity: float = 0.85,
+        opacity: float = DEFAULT_OPACITY,
         full_scale_kmh: float = SPEED_SCALE_KMH,
     ) -> None:
         super().__init__(source, opacity=opacity)

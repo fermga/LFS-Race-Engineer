@@ -33,6 +33,7 @@ call, for scripts and tests.
 
 from __future__ import annotations
 
+import csv
 import json
 import logging
 import os
@@ -46,8 +47,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypeVar
 
 from .. import user_dirs
-from .csv_meta import KIND_IMPORT, KIND_LAP, KIND_SESSION, Preamble, read_preamble
+from .csv_meta import KIND_LAP, KIND_SESSION, KINDS, Preamble, read_preamble
+from .file_identity import file_key
+from .finite import positive
 from .lap_position import RULER_COLUMN, TRAVELLED_COLUMN
+from .session_naming import lap_index_of, without_lap_index
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -57,7 +61,6 @@ logger = logging.getLogger(__name__)
 _T = TypeVar("_T")
 
 #: Columns of a capture that say what it is; the only ones step 3 parses.
-_TEXT_COLUMNS: tuple[str, ...] = ("car", "ctx_track")
 _SCAN_COLUMNS: frozenset[str] = frozenset(
     (
         "time_ms",
@@ -69,12 +72,10 @@ _SCAN_COLUMNS: frozenset[str] = frozenset(
         "vel_z",
         "ctx_view_lap_count",
         "ctx_view_last_lap_ms",
-        *_TEXT_COLUMNS,
+        "car",
+        "ctx_track",
     )
 )
-
-_KINDS = (KIND_LAP, KIND_SESSION, KIND_IMPORT)
-_LAP_SUFFIX = re.compile(r"_lap\d+$", re.IGNORECASE)
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,8 +109,6 @@ class CaptureInfo:
     lap_time_official: bool = False
     #: Time the rows cover.
     duration_s: float | None = None
-    #: Whole laps in the file (1 for a lap).
-    laps: int = 1
     #: Session clock of the first row; orders the laps of one session.
     start_time_ms: float | None = None
     #: When the capture was written (POSIX); the file's mtime if unknown.
@@ -164,10 +163,6 @@ _SEEN_GRANULARITY_S = 86_400.0
 _INFO_FIELDS = tuple(f.name for f in fields(CaptureInfo))
 
 
-def _key(path: Path) -> str:
-    return os.path.normcase(os.path.abspath(path))
-
-
 class _CaptureIndex:
     """What the catalog knows about files, in memory and in one JSON file."""
 
@@ -192,7 +187,7 @@ class _CaptureIndex:
 
     def lookup(self, path: Path, st: os.stat_result) -> tuple[bool, CaptureInfo | None]:
         """``(known, info)``; ``info`` is ``None`` for a file known not to be a capture."""
-        key = _key(path)
+        key = file_key(path)
         with self._lock:
             entry = self._entries.get(key)
             if (
@@ -228,16 +223,16 @@ class _CaptureIndex:
             stored.pop("pending", None)
             entry["info"] = stored
         with self._lock:
-            self._entries[_key(path)] = entry
+            self._entries[file_key(path)] = entry
             self._dirty = True
 
     def move(self, moved: Mapping[Path, Path]) -> None:
         """Give what is known of each file to the path it has now."""
         with self._lock:
             for source, target in moved.items():
-                entry = self._entries.pop(_key(source), None)
+                entry = self._entries.pop(file_key(source), None)
                 if entry is not None:
-                    self._entries[_key(target)] = entry
+                    self._entries[file_key(target)] = entry
                     self._dirty = True
 
     def save(self) -> None:
@@ -321,14 +316,6 @@ def _stat(path: Path) -> os.stat_result | None:
     return st if stat_module.S_ISREG(st.st_mode) else None
 
 
-def _number(value: Any) -> float | None:
-    """A JSON number as a positive finite float, else ``None``."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
-    number = float(value)
-    return number if number == number and 0.0 < number < float("inf") else None
-
-
 def _text(value: Any) -> str | None:
     return value.strip() or None if isinstance(value, str) else None
 
@@ -344,20 +331,20 @@ def _from_preamble(path: Path, st: os.stat_result, preamble: Preamble) -> Captur
     meta = preamble.meta
     if not preamble.is_ours or not meta:
         return None
-    from .lap import _parse_utc, lap_index_from_name  # local import: lap.py is the heavy one
+    from .lap import _parse_utc  # local import: lap.py is the heavy one
 
     declared_kind = meta.get("kind")
-    kind: str = declared_kind if declared_kind in _KINDS else KIND_LAP
+    kind: str = declared_kind if declared_kind in KINDS else KIND_LAP
     session = kind == KIND_SESSION
     declared_index = meta.get("lap_index")
     lap_index = (
         int(declared_index)
         if isinstance(declared_index, int) and not isinstance(declared_index, bool)
-        else lap_index_from_name(path)
+        else lap_index_of(path)
     )
     complete = False if session else meta.get("complete") is not False
-    duration = _number(meta.get("duration_s"))
-    lap_time_ms = None if session else _number(meta.get("lap_time_ms"))
+    duration = positive(meta.get("duration_s"))
+    lap_time_ms = None if session else positive(meta.get("lap_time_ms"))
     lap_time = None
     if lap_time_ms is not None:
         lap_time = lap_time_ms / 1000.0
@@ -405,22 +392,16 @@ def _track_length(track: str | None) -> float | None:
 
 
 def _read_scan_columns(path: Path) -> pd.DataFrame | None:
-    """The scan columns of the capture at ``path``, text columns as text.
+    """The scan columns of the capture at ``path``.
 
     ``None`` when the file is not a capture (no ``time_ms`` column, not a
-    table, another encoding). The ``#`` lines of the preamble are skipped.
+    table, another encoding).
     """
-    import pandas as pd  # local import: listing captures should start fast
+    from .replay import read_csv_dataframe  # local import: listing should start fast
 
     try:
-        frame = pd.read_csv(
-            path,
-            comment="#",
-            encoding="utf-8-sig",
-            usecols=lambda name: name in _SCAN_COLUMNS,
-            dtype=dict.fromkeys(_TEXT_COLUMNS, str),
-        )
-    except (OSError, ValueError, UnicodeDecodeError) as exc:
+        frame = read_csv_dataframe(path, only=_SCAN_COLUMNS)
+    except (OSError, ValueError, csv.Error) as exc:
         # A CSV that is not ours (another tool's export, another encoding,
         # an empty file) is skipped, never allowed to break the scan.
         logger.info("skipping %s: not a readable capture (%s)", path, exc)
@@ -456,7 +437,6 @@ def _from_content(path: Path, st: os.stat_result, preamble: Preamble) -> Capture
         race_start=facts.is_race_start,
         lap_time_official=facts.lap_time_source == LAP_TIME_OFFICIAL,
         duration_s=facts.duration_s,
-        laps=facts.laps,
         start_time_ms=facts.start_time_ms,
         created=lap.written_at or st.st_mtime,
     )
@@ -464,8 +444,6 @@ def _from_content(path: Path, st: os.stat_result, preamble: Preamble) -> Capture
 
 def _placeholder(path: Path, st: os.stat_result, preamble: Preamble) -> CaptureInfo:
     """A row for a capture that has not been read yet."""
-    from .lap import lap_index_from_name
-
     return CaptureInfo(
         path=path,
         schema_version=preamble.schema_version,
@@ -476,7 +454,7 @@ def _placeholder(path: Path, st: os.stat_result, preamble: Preamble) -> CaptureI
         distance_m=None,
         file_size_bytes=st.st_size,
         mtime=st.st_mtime,
-        lap_index=lap_index_from_name(path),
+        lap_index=lap_index_of(path),
         created=st.st_mtime,
         pending=True,
     )
@@ -671,7 +649,7 @@ def chronological(
         if path is None:
             group = ("", "")
         else:
-            group = (os.path.normcase(str(path.parent)), _LAP_SUFFIX.sub("", path.stem).lower())
+            group = (os.path.normcase(str(path.parent)), without_lap_index(path.stem).lower())
         groups.setdefault(group, []).append(position)
 
     def group_order(item: tuple[tuple[str, str], list[int]]) -> tuple[Any, ...]:

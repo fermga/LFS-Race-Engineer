@@ -330,17 +330,8 @@ FR: dict[str, str] = {
     "&View": "&Affichage",
     "Reset Layout": "Réinitialiser la disposition",
     "&Language": "&Langue",
-    "English": "Anglais",
-    "Spanish": "Espagnol",
-    "French": "Français",
-    "German": "Allemand",
     "{author} (wuu in LFS, naiqun in CESAV) created LFS Race Engineer, inspired by his experience as a member of the CESAV community and the BRM team.": "{author} (wuu sur LFS, naiqun sur CESAV) a créé LFS Race Engineer en s’inspirant de son expérience au sein de la communauté CESAV et de l’équipe BRM.",
     "JaumeAC (BRM) · Test driver and software tester": "JaumeAC (BRM) · Pilote d’essai et testeur de l’application",
-    "Italian": "italien",
-    "Portuguese": "portugais",
-    "Russian": "russe",
-    "Chinese": "chinois",
-    "Turkish": "turc",
     # Studio appearance
     "&Personalization": "&Personnalisation",
     "Skin": "Thème",
@@ -2171,16 +2162,7 @@ FR: dict[str, str] = {
         "Vitesse maximale enregistrée sur l’ensemble des tours affichés. Le numéro après L "
         "identifie le tour."
     ),
-    (
-        "The strongest sideways acceleration recorded in either direction, in multiples of gravity."
-    ): ("Accélération latérale maximale enregistrée à gauche ou à droite, exprimée en g."),
-    (
-        "The strongest acceleration or braking recorded, in multiples of gravity. Both "
-        "directions count as positive."
-    ): (
-        "Pic d’accélération ou de décélération au freinage, exprimé en g. La valeur est positive "
-        "dans les deux cas."
-    ),
+    "Acceleration or braking, whichever is stronger, in g. The 99th percentile reduces the effect of isolated spikes.": "Accélération ou freinage, selon le plus intense, en g. Le 99e centile atténue les pics isolés.",
     (
         "Fastest valid time in sector {n}. The number after L identifies the lap."
     ): "Meilleur temps valide du secteur {n}. Le numéro après L identifie le tour.",
@@ -2897,7 +2879,6 @@ FR: dict[str, str] = {
     "Terrain off: {file} has nothing along {track}.": (
         "Terrain désactivé : {file} ne contient rien le long de {track}."
     ),
-    "No mesh folder is available for {name}.": "Aucun dossier de maillages disponible pour {name}.",
     (
         "Terrain off: no SMX mesh of {name} in {folder} (a separate download from lfs.net, "
         "see the manual)."

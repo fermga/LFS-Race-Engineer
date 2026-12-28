@@ -56,14 +56,12 @@ from ...theme import (
     OVERLAY_TEXT,
 )
 from .._format import NO_VALUE
-from ..live_data_source import LiveDataSource, snapshot_observed_row
-from ._base import CAPTION_PT
+from ..live_data_source import LiveDataSource, snapshot_observed_row, snapshot_track
+from ._base import CAPTION_PT, CENTRE, DEFAULT_OPACITY, WRAP
 from ._pose import Pose, fine_pose, row_pose
 from ._round import _SidesWindow
 from ._symbols import paint_car
 from ._zoom import ZOOM_STEP, _ZoomWindow
-
-_CENTRE = int(Qt.AlignmentFlag.AlignCenter)
 
 #: Metres of road between the car and the top of the glass, and its limits.
 AHEAD_M = ROAD_DIAL.ahead_m
@@ -326,7 +324,7 @@ class TheoreticalLineWindow(_SidesWindow, _ZoomWindow):
     FOOT = ROAD_DIAL.foot
     CONTROLS = ("adjust", "out", "in")
 
-    def __init__(self, source: LiveDataSource, *, opacity: float = 0.85) -> None:
+    def __init__(self, source: LiveDataSource, *, opacity: float = DEFAULT_OPACITY) -> None:
         self._ahead_m = AHEAD_M
         # The car on the road and on the line, and what there is round it: for
         # which circuit, zoom and sectors, where the car was, and the shapes.
@@ -342,13 +340,8 @@ class TheoreticalLineWindow(_SidesWindow, _ZoomWindow):
 
     # ----- Zoom ----------------------------------------------------------
 
-    def _code(self) -> str:
-        track = self._snap.get("track") if self._snap else None
-        code = track.strip().upper() if isinstance(track, str) else ""
-        return code if code.isascii() and code.isalnum() else ""
-
     def _has_zoom(self) -> bool:
-        code = self._code()
+        code = snapshot_track(self._snap)
         return bool(code) and _course(code) is not None
 
     def zoom(self, steps: float) -> None:
@@ -384,7 +377,7 @@ class TheoreticalLineWindow(_SidesWindow, _ZoomWindow):
         snap = self._snap
         if not snap or snap.get("capture_ended") or snap.get("insim_connected") is False:
             return _View(message=tr("Waiting for InSim"))
-        code = self._code()
+        code = snapshot_track(snap)
         if not code:
             return _View(message=tr("Waiting for InSim"))
         if _course(code) is None:
@@ -525,7 +518,7 @@ class TheoreticalLineWindow(_SidesWindow, _ZoomWindow):
             self._draw_still(p, self._paint_rim)
             if not self.is_stale:
                 room = QRectF(middle.x() - px(62), middle.y() - px(40), px(124), px(80))
-                flags = _CENTRE | int(Qt.TextFlag.TextWordWrap)
+                flags = CENTRE | WRAP
                 self._draw_text(p, room, flags, view.message, self._caption_font(), OVERLAY_CAPTION)
             return
         scene = self._scene(course, view.track, view.pose, view.splits)
@@ -545,7 +538,7 @@ class TheoreticalLineWindow(_SidesWindow, _ZoomWindow):
         if self._adjusting:
             top = QRectF(middle.x() - px(40), middle.y() - px(76), px(80), px(14))
             text = f"{round(self._ahead_m)} m"
-            self._draw_text(p, top, _CENTRE, text, self._font(CAPTION_PT), OVERLAY_DRIVER)
+            self._draw_text(p, top, CENTRE, text, self._font(CAPTION_PT), OVERLAY_DRIVER)
         self._paint_controls(p)
 
     def _paint_figures(self, p: QPainter, view: _View, *, under: bool) -> None:
@@ -555,11 +548,11 @@ class TheoreticalLineWindow(_SidesWindow, _ZoomWindow):
         colour = OVERLAY_ABSENT if not known else OVERLAY_GUIDE if under else OVERLAY_TEXT
         this = QRectF(middle.x() - px(40), middle.y() + px(52), px(80), px(24))
         text = f"{view.lap}%" if known else NO_VALUE
-        self._draw_text(p, this, _CENTRE, text, self._font(18.0, clock=known), colour)
+        self._draw_text(p, this, CENTRE, text, self._font(18.0, clock=known), colour)
         if view.last is not None:
             last = QRectF(middle.x() - px(40), middle.y() + px(74), px(80), px(14))
             text = f"{view.last}%"
-            self._draw_text(p, last, _CENTRE, text, self._font(CAPTION_PT), OVERLAY_CAPTION)
+            self._draw_text(p, last, CENTRE, text, self._font(CAPTION_PT), OVERLAY_CAPTION)
 
 
 def _paint_on_glass(p: QPainter, ground: _Ground) -> None:

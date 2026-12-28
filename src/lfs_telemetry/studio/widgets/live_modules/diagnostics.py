@@ -16,9 +16,10 @@ from PySide6.QtGui import (
 )
 
 from ....lfs_paths import settings_float
-from ....signs import PIT_LIMIT_KMH, PIT_SPEED_TOLERANCE_KMH
+from ....signs import G_SCALE, PIT_LIMIT_KMH, PIT_LIMIT_RANGE_KMH, PIT_SPEED_TOLERANCE_KMH
 from ....telemetry.car_alerts import pit_limiter_on
 from ....telemetry.constants import GRAVITY
+from ....telemetry.finite import finite
 from ...i18n import tr
 from ...theme import (
     LAMP_ORANGE,
@@ -37,8 +38,11 @@ from .._format import NO_VALUE, format_g, format_speed_delta_kmh, format_speed_k
 from ..live_data_source import LiveDataSource, snapshot_observed_row
 from ._base import (
     CAPTION_PT,
+    CENTRE,
+    DEFAULT_OPACITY,
     NOTE_PT,
     PAD,
+    RIGHT,
     _LiveModuleWindow,
     fit_width,
 )
@@ -46,9 +50,6 @@ from ._glide import Glide
 from ._lamp import _FlashingWindow, paint_glow, paint_lamp
 from ._round import _GlassWindow
 
-_CENTRE = int(Qt.AlignmentFlag.AlignCenter)
-_LEFT = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-_RIGHT = int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
 _RIGHT_BOTTOM = int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom)
 
 # ---------------------------------------------------------------------------
@@ -66,12 +67,6 @@ G_HARD = 1.0
 _LEVEL_MILD = 0
 _LEVEL_FIRM = 1
 _LEVEL_HARD = 2
-
-
-def _faded(colour: QColor, alpha: int) -> QColor:
-    out = QColor(colour)
-    out.setAlpha(alpha)
-    return out
 
 
 def clip_to_circle(x: float, y: float, radius: float) -> tuple[float, float]:
@@ -101,7 +96,7 @@ class FlagsWindow(_LiveModuleWindow):
         self,
         source: LiveDataSource,
         *,
-        opacity: float = 0.85,
+        opacity: float = DEFAULT_OPACITY,
     ) -> None:
         super().__init__(
             source,
@@ -130,6 +125,11 @@ class FlagsWindow(_LiveModuleWindow):
             paint_lamp(p, at, self._px(28.0), colour, lit)
 
 
+def _pit_limit(kmh: float) -> float:
+    lowest, highest = PIT_LIMIT_RANGE_KMH
+    return max(lowest, min(highest, float(kmh)))
+
+
 class PitLimiterWindow(_FlashingWindow):
     """A pilot lamp for the limiter, with the limit and the speed against it.
 
@@ -140,13 +140,12 @@ class PitLimiterWindow(_FlashingWindow):
     """
 
     MODULE_ID = "pit_limiter"
-    DEFAULT_LIMIT_KMH = PIT_LIMIT_KMH
 
     def __init__(
         self,
         source: LiveDataSource,
         *,
-        opacity: float = 0.85,
+        opacity: float = DEFAULT_OPACITY,
     ) -> None:
         super().__init__(
             source,
@@ -154,18 +153,12 @@ class PitLimiterWindow(_FlashingWindow):
             title="LFS Live - pit limiter",
             opacity=opacity,
         )
-        raw = self._settings().value(
-            "overlay/pit_limiter/limit_kmh",
-            self.DEFAULT_LIMIT_KMH,
-        )
-        self._limit_kmh = max(20.0, min(200.0, settings_float(raw, self.DEFAULT_LIMIT_KMH)))
+        stored = self._settings().value(self._settings_key("limit_kmh"))
+        self._limit_kmh = _pit_limit(settings_float(stored, PIT_LIMIT_KMH))
 
     def set_limit_kmh(self, value: float) -> None:
-        self._limit_kmh = max(20.0, min(200.0, float(value)))
-        self._settings().setValue(
-            "overlay/pit_limiter/limit_kmh",
-            self._limit_kmh,
-        )
+        self._limit_kmh = _pit_limit(value)
+        self._settings().setValue(self._settings_key("limit_kmh"), self._limit_kmh)
         self._invalidate()
 
     def _limiter_on(self) -> bool:
@@ -179,10 +172,8 @@ class PitLimiterWindow(_FlashingWindow):
 
     def _over_limit(self) -> float | None:
         """How far the car is over the limit, in km/h; ``None`` without a speed."""
-        speed = self._snap.get("view_speed_kmh")
-        if not isinstance(speed, int | float) or isinstance(speed, bool):
-            return None
-        return float(speed) - self._limit_kmh
+        speed = finite(self._snap.get("view_speed_kmh"))
+        return None if speed is None else speed - self._limit_kmh
 
     def _flashing(self) -> bool:
         over = self._over_limit()
@@ -230,7 +221,7 @@ class PitLimiterWindow(_FlashingWindow):
         self._draw_text(
             p,
             name,
-            _CENTRE,
+            CENTRE,
             label,
             fit_width(self._font(NOTE_PT + 1), label, width),
             OVERLAY_TEXT if active else OVERLAY_CAPTION,
@@ -242,7 +233,7 @@ class PitLimiterWindow(_FlashingWindow):
             self._draw_text(
                 p,
                 QRectF(limit.left(), limit.top(), centre - limit.left(), limit.height()),
-                _RIGHT,
+                RIGHT,
                 label,
                 self._font(NOTE_PT),
                 OVERLAY_CAPTION,
@@ -273,7 +264,7 @@ class PitLimiterWindow(_FlashingWindow):
             base_pt=22.0,
             unit_pt=NOTE_PT - 1.0,
         )
-        self._draw_text(p, row(17, 20), _CENTRE, speed_txt, self._font(NOTE_PT), OVERLAY_CAPTION)
+        self._draw_text(p, row(17, 20), CENTRE, speed_txt, self._font(NOTE_PT), OVERLAY_CAPTION)
 
 
 class GMeterWindow(_GlassWindow):
@@ -294,8 +285,8 @@ class GMeterWindow(_GlassWindow):
         self,
         source: LiveDataSource,
         *,
-        opacity: float = 0.85,
-        full_scale_g: float = 2.0,
+        opacity: float = DEFAULT_OPACITY,
+        full_scale_g: float = G_SCALE,
     ) -> None:
         super().__init__(source, opacity=opacity)
         self._full_scale_g = max(0.5, float(full_scale_g))

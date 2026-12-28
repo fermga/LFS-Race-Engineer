@@ -45,7 +45,10 @@ def _battles(watch, state, now):
 
 
 def _trace(watch, rear):
-    """The last official intervals of a pair, behind the change that it reports."""
+    """The last official intervals of a pair, behind the change that it reports.
+
+    A finish is split 0 of the lap that starts there.
+    """
     return [point for key, pair in watch._pairs.items() if key[1] == rear for point in pair.trace]
 
 
@@ -114,18 +117,18 @@ def test_trace_uses_the_same_checkpoint_not_the_current_distance_estimate():
     _point(state, 3, 0, 623)
     watch = BattleWatch()
     watch.update(state, 0)
-    assert _trace(watch, 12) == [[3, 0, 623]]
+    assert _trace(watch, 12) == [[4, 0, 623]]
     front["checkpoint"] = [4, 1, 295_000]
     rear["int_s"] = 0.8
     assert _battles(watch, state, 2)[0]["change_ms"] is None
-    assert _trace(watch, 12) == [[3, 0, 623]]
+    assert _trace(watch, 12) == [[4, 0, 623]]
     rear["checkpoint"] = [4, 1, 295_571]
     assert _battles(watch, state, 2.5) == [
         {"front": 11, "rear": 12, "gap_ms": 800, "gap_s": 0.8, "change_ms": -52}
     ]
     # Repeated samples add nothing.
     assert _battles(watch, state, 2.6)[0]["change_ms"] == -52
-    assert _trace(watch, 12) == [[3, 0, 623], [4, 1, 571]]
+    assert _trace(watch, 12) == [[4, 0, 623], [4, 1, 571]]
     _point(state, 4, 2, 602)
     assert _battles(watch, state, 3)[0]["change_ms"] == 31
 
@@ -149,7 +152,7 @@ def test_official_intervals_survive_staggered_lap_and_position_packets_without_g
     assert (battle["gap_s"], battle["change_ms"]) == (0.5, -225)
     rear.update(lap=5, int_ms=540)
     assert _battles(watch, state, 2.8)[0]["gap_ms"] == 540
-    assert _trace(watch, 12) == [[4, 2, 765], [4, 0, 540]]
+    assert _trace(watch, 12) == [[4, 2, 765], [5, 0, 540]]
 
 
 def test_points_are_bounded_and_missing_or_reversed_readings_break_the_comparison():
@@ -161,7 +164,7 @@ def test_points_are_bounded_and_missing_or_reversed_readings_break_the_compariso
             _point(state, lap, sector, 690)
             watch.update(state, now)
             now += 1
-    assert _trace(watch, 12) == [[4, 2, 690], [4, 0, 690]]
+    assert _trace(watch, 12) == [[4, 2, 690], [5, 0, 690]]
     assert "trace" not in state["rows"][1]  # no browser needs them
     _point(state, 5, 2, 650)  # S1 was missed
     assert _battles(watch, state, now)[0]["change_ms"] is None
@@ -169,6 +172,18 @@ def test_points_are_bounded_and_missing_or_reversed_readings_break_the_compariso
     _point(state, 5, 0, -100)  # Order at the line was different
     assert _battles(watch, state, now + 1)[0]["change_ms"] is None
     assert _trace(watch, 12) == []
+
+
+@pytest.mark.parametrize(("sectors", "change"), [(2, -115), (3, None), (0, None)])
+def test_a_split_and_the_finish_are_compared_only_when_no_line_was_missed(sectors, change):
+    """With the number of splits unknown (0), one may have been missed between them."""
+    state = _race(0.5)
+    state["session"]["sectors"] = sectors
+    watch = BattleWatch()
+    _point(state, 4, 1, 615)
+    watch.update(state, 0)
+    _point(state, 4, 0, 500)
+    assert _battles(watch, state, 2)[0]["change_ms"] == change
 
 
 def test_a_large_gap_matches_the_front_cars_earlier_crossing():

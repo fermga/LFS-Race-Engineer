@@ -18,8 +18,6 @@ from lfs_telemetry.telemetry.lap_slicer import (
     LapTracker,
     lap_gets_file,
     reslice_csv,
-    slice_into_laps,
-    track_laps,
 )
 from tests._capture_sim import Drive, new_context
 
@@ -566,27 +564,28 @@ def test_an_empty_stream():
 # ---------------------------------------------------------------------------
 
 
-def test_slicing_samples_gives_the_laps_and_their_official_times():
+def _laps_of(drive: Drive) -> list[LapRecord]:
+    tracker = LapTracker()
+    for sample in drive.recorded():
+        tracker.feed(LapObservation.from_sample(sample))
+    tracker.finish()
+    return tracker.laps
+
+
+def test_samples_give_the_laps_and_their_official_times():
     drive = Drive(ctx=new_context())
     drive.run(100 + 2000 + 300)
-    samples = drive.recorded()
 
-    laps = slice_into_laps(samples)
-    with_fragments = slice_into_laps(samples, include_out_lap=True)
+    laps = _laps_of(drive)
 
-    assert [(lap.lap_index, lap.start_idx, lap.end_idx) for lap in laps] == [
-        (1, 20, 220),
-        (2, 220, 420),
+    assert _shape(laps) == [
+        (0, 0, 20, False),
+        (1, 20, 220, True),
+        (2, 220, 420, True),
+        (3, 420, 480, False),
     ]
-    assert [lap.lap_ms for lap in laps] == [20_000, 20_000]
-    assert laps[0].samples == samples[20:220]
-    assert laps[0].duration_s == 20.0 and laps[0].distance_m == 995.0
-    assert [(lap.lap_index, lap.complete) for lap in with_fragments] == [
-        (0, False),
-        (1, True),
-        (2, True),
-        (3, False),
-    ]
+    assert [lap.lap_time_ms for lap in laps[1:3]] == [20_000, 20_000]
+    assert laps[1].duration_s == 20.0 and laps[1].ruler_span_m == 995.0
 
 
 def test_the_travelled_distance_is_not_used():
@@ -594,14 +593,14 @@ def test_the_travelled_distance_is_not_used():
     drive = Drive(ctx=None, travelled_zero=True)
     drive.run(100 + 2000 + 100)
 
-    assert [lap.lap_index for lap in slice_into_laps(drive.recorded())] == [1, 2]
+    assert [lap.index for lap in _laps_of(drive) if lap.complete] == [1, 2]
 
 
 def test_samples_without_the_extended_packet_have_no_ruler():
     drive = Drive(ctx=new_context(), extended=False)
     drive.run(100 + 1000 + 100)
 
-    laps = track_laps(drive.recorded())
+    laps = _laps_of(drive)
 
     assert [lap.ends for lap in laps] == ["lap_packet", "lap_packet", "end"]
     assert [lap.rows for lap in laps] == [22, 200, 18]

@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 
 from ...app.replay_launch import Result, has_pending, hidden_studio
 from ...lfs_paths import settings, settings_bool
+from ...lfs_program import is_lfs_exe
 from .. import theme
 from ..i18n import tr
 from ..lfs_link import is_local_host
@@ -146,7 +147,7 @@ class SpectatorLauncher(QWidget):
         if not path:
             return False
         exe = Path(path)
-        if exe.name.lower() != "lfs.exe" or not exe.is_absolute() or str(exe).startswith("\\\\"):
+        if not is_lfs_exe(exe) or not exe.is_absolute() or str(exe).startswith("\\\\"):
             self._message(tr("Choose the local LFS.exe file."), error=True)
             return False
         if has_pending() and self._exe and exe != Path(self._exe):

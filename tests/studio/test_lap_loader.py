@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import gc
-import sys
 import threading
 from pathlib import Path
 
@@ -11,7 +9,6 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.models import LapLoader
 from lfs_telemetry.studio.models.lap_loader import LapBatch
@@ -19,21 +16,7 @@ from lfs_telemetry.studio.workspace_state import WorkspaceState
 from lfs_telemetry.telemetry import lap as lap_module
 from lfs_telemetry.telemetry import lap_cache
 from lfs_telemetry.telemetry.lap import LapTelemetry
-from tests.lap_builders import (
-    GarbageWitness,
-    automatic_collector,
-    drive,
-    eager_collector,
-    flying_lap,
-    schema_frame,
-    settle_worker_gc,
-    write_capture,
-)
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
+from tests.lap_builders import drive, flying_lap, schema_frame, write_capture
 
 
 class Listener:
@@ -294,48 +277,15 @@ def test_nothing_is_announced_after_shutdown(qapp, tmp_path: Path):
     assert listener.loaded == [] and listener.failed == [] and listener.batches == []
 
 
-def test_garbage_is_never_collected_on_a_worker_thread(qapp, tmp_path: Path):
-    # The collector runs on whichever thread trips its threshold, and a
-    # worker that loads a lap is the one that does. What a collection frees
-    # includes the widgets of windows closed earlier: destroyed on a worker,
-    # Qt and Python wait for each other for ever (the worker for the GIL
-    # inside ~QObject, the GUI thread for the lock ~QObject holds).
-    paths = [write_capture(tmp_path / f"s_lap{i:02d}.csv", flying_lap()) for i in range(4)]
-    settle_worker_gc()
-    loader = LapLoader(WorkspaceState(tmp_path), max_workers=2)
-    listener = Listener(loader)
-    try:
-        with eager_collector():
-            loader.request_many(paths)
-            assert not gc.isenabled(), "no automatic collection while laps are loading"
-            freed_on = GarbageWitness.scatter()
-            assert loader.wait_idle()
-            assert gc.isenabled(), "the collector is back once the batch is announced"
-            assert len(listener.loaded) == 4 and len(listener.batches) == 1
-            # Collected, and by the GUI thread: when the pause ended.
-            assert freed_on and set(freed_on) == {threading.main_thread()}
-
-            # Closing the loader in the middle of a load ends the pause too.
-            lap_cache.clear()
-            loader.workspace.clear_cache()
-            loader.request_many(paths)
-            assert not gc.isenabled()
-            loader.shutdown()
-            assert gc.isenabled()
-    finally:
-        loader.shutdown()
-
-
-def test_a_loader_deleted_while_loading_does_not_leave_the_collector_off(qapp, tmp_path: Path):
+def test_a_loader_can_be_deleted_while_it_loads(qapp, tmp_path: Path, capfd):
     from PySide6.QtCore import QCoreApplication, QEvent
 
     paths = [write_capture(tmp_path / f"s_lap{i:02d}.csv", flying_lap()) for i in range(2)]
-    settle_worker_gc()
-    with automatic_collector():
-        loader = LapLoader(WorkspaceState(tmp_path))
-        loader.request_many(paths)
-        assert not gc.isenabled()
-        # Deleted without shutdown(), as a window closed by a test is.
-        loader.deleteLater()
-        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
-        assert gc.isenabled()
+    loader = LapLoader(WorkspaceState(tmp_path))
+    loader.request_many(paths)
+    # Without shutdown(), as a window closed by a test is. Its pool waits for
+    # the workers, which find nobody left to tell.
+    loader.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
+
+    assert capfd.readouterr().err == ""

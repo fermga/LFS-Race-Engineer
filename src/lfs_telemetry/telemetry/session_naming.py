@@ -11,11 +11,22 @@ Two places name the files of a capture:
 Both turn free-form text into something safe to use as a path component
 with :func:`safe_token`, so the CLI, the Studio runner and the tests agree
 on the rules.
+
+The name of a lap file ends in ``_lapNN``: two digits up to lap 99, as
+many as it takes from lap 100 on (``_lap07``, ``_lap123``).
+:func:`lap_index_of` reads the number back and :func:`without_lap_index`
+gives what the laps of one capture share; nothing else should parse the
+name by hand.
 """
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
+from pathlib import Path
+
+# At the end of the name, before the extension or extensions it has.
+_LAP_INDEX = re.compile(r"_lap(\d+)(?=(?:\.[a-z0-9]+)*$)", re.IGNORECASE)
 
 
 def safe_token(value: str | None, *, extra_allowed: str = "") -> str:
@@ -31,6 +42,22 @@ def safe_token(value: str | None, *, extra_allowed: str = "") -> str:
     allowed = set(extra_allowed)
     cleaned = "".join(c if (c.isalnum() or c in allowed) else "_" for c in str(value))
     return cleaned.strip("_") or "unknown"
+
+
+def lap_index_of(name: str | Path | None) -> int | None:
+    """The lap number in the name of a lap file, or ``None`` if it has none.
+
+    ``stint_20260705-105953_XFG_BL1_lap01.csv`` gives 1,
+    ``stint_lap123.csv`` 123, and so does the temporary name of either
+    (``....csv.part``). A session file (``stint.csv``) gives ``None``.
+    """
+    match = _LAP_INDEX.search(Path(name).name) if name is not None else None
+    return int(match[1]) if match else None
+
+
+def without_lap_index(name: str) -> str:
+    """``name`` without its ``_lapNN``: the same for every lap of a capture."""
+    return _LAP_INDEX.sub("", name)
 
 
 def timestamp_tag(now: datetime | None = None) -> str:

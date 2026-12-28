@@ -14,15 +14,12 @@ Pinned here:
 
 from __future__ import annotations
 
-import sys
-
 import pytest
 
 pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
 from lfs_telemetry.studio import theme
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.widgets._format import NO_VALUE
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
@@ -39,11 +36,6 @@ from tests.studio._live_fixtures import (
 
 GREEN, RED, BLUE = theme.SHIFT_LIGHTS
 FULL = [GREEN] * 5 + [RED] * 5 + [BLUE] * 5
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture()

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from unittest.mock import Mock
 
 import numpy as np
@@ -11,7 +10,6 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.theme import (
     OVERLAY_BAD,
     OVERLAY_DRIVER,
@@ -29,11 +27,6 @@ from lfs_telemetry.telemetry.protocol.packets import (
     DLF_ENGINE_SEVERE,
 )
 from tests.studio._live_fixtures import dispose
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.mark.parametrize("scale", [0.6, 1, 2])

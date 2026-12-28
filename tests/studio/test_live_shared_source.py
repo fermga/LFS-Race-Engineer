@@ -8,7 +8,6 @@ reader per capture runner, and it only runs while a view is on screen.
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import pytest
@@ -19,7 +18,6 @@ pytest.importorskip("pyqtgraph")
 from PySide6.QtCore import QObject
 
 from lfs_telemetry.app.capture_runner import CaptureRunner
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.main_window import MainWindow
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets import _format as fmt
@@ -33,11 +31,6 @@ from lfs_telemetry.studio.widgets.live_tab import LiveTab
 from lfs_telemetry.studio.widgets.race_dashboard_dock import RaceDashboardDock
 from lfs_telemetry.telemetry.live_publisher import write_snapshot_atomic
 from tests.studio._live_fixtures import ManualClock, dispose, real_snapshot, show
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture()

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import secrets
-import sys
 from copy import deepcopy
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -19,7 +18,6 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QLineEdit
 
 from lfs_telemetry.app import observer_pit_access, observer_remote
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import AVAILABLE_LANGS, tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets import observer_tab, remote_invitation
@@ -42,11 +40,6 @@ from tests.studio.test_observer_tab import _driver, _engineer, _Runner
 from tests.test_observer_camera_access import _request
 
 _ORIGIN = "https://fake-observer.trycloudflare.com"
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture

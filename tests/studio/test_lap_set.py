@@ -3,13 +3,11 @@
 from __future__ import annotations
 
 import os
-import sys
 
 import pytest
 
 pytest.importorskip("PySide6")
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.models.lap_loader import LapLoader
 from lfs_telemetry.studio.models.lap_set import LapSet
 from lfs_telemetry.studio.signals import SignalBus
@@ -17,11 +15,6 @@ from lfs_telemetry.studio.workspace_state import WorkspaceState
 from lfs_telemetry.telemetry.lap import LapTelemetry
 from tests.lap_builders import drive, write_capture
 from tests.studio._workbook_fixtures import FakeLoader, deliver_laps, make_lap
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture

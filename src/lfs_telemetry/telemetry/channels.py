@@ -34,6 +34,7 @@ from .channel_interpretations import (
     _interpretation_for_lang,
     channel_catalogue,
 )
+from .derived import TEXT_COLUMNS
 from .protocol.packets import WHEEL_ORDER
 
 
@@ -679,23 +680,6 @@ _BASE: tuple[tuple[str, str, str, str, str], ...] = (
     ),
 )
 
-# Columns that hold text (identifiers, labels). They have a ChannelInfo so
-# that every column of an enriched frame is described, but a chart cannot
-# draw them: ``ChannelInfo.plottable`` is False.
-_TEXT_COLUMNS: frozenset[str] = frozenset(
-    {
-        "car",
-        "gear_label",
-        "segment_kind",
-        "ctx_track",
-        "ctx_view_car",
-        "ctx_lfs_version",
-        "ctx_view_last_hlv_name",
-        "ctx_view_tyre_compounds",
-    }
-)
-
-
 # Per-wheel template: (suffix, label, units, group, description).
 _WHEEL_TEMPLATE: tuple[tuple[str, str, str, str, str], ...] = (
     ("susp_deflect_m", "Susp. travel", "m", "Suspension", "Compression from unloaded"),
@@ -785,7 +769,7 @@ def _build_registry() -> dict[str, ChannelInfo]:
             group,
             desc,
             _interpretation_for(col, group),
-            plottable=col not in _TEXT_COLUMNS,
+            plottable=col not in TEXT_COLUMNS,
         )
     for c in WHEEL_ORDER:
         for suffix, lbl, units, group, desc in _WHEEL_TEMPLATE:
@@ -841,8 +825,29 @@ def group_help(group: str, language: str | None = None) -> str:
     return _interpretation_for_lang("", group, language=(language or "en").lower())
 
 
+#: The order in which a browser of channels lists the groups. One that is not
+#: here, such as that of the columns of a file which the registry does not
+#: know, goes after them, by name.
+GROUP_ORDER: tuple[str, ...] = (
+    "Driver",
+    "Vehicle",
+    "Engine",
+    "Chassis",
+    "Suspension",
+    "Tyre",
+    "Derived",
+    "Track",
+    "Aids",
+    "Lap",
+    "Context",
+)
+
+
 def channels_by_group(columns: list[str] | None = None) -> dict[str, list[ChannelInfo]]:
     """Group known channels by ``group`` for tree-style channel browsers.
+
+    The groups come in the order of :data:`GROUP_ORDER`, and the channels
+    of each one by their label.
 
     If ``columns`` is given, restrict the listing to those (handy after
     inspecting a real DataFrame's ``df.columns``); every one of them is
@@ -859,7 +864,8 @@ def channels_by_group(columns: list[str] | None = None) -> dict[str, list[Channe
         groups.setdefault(info.group, []).append(info)
     for items in groups.values():
         items.sort(key=lambda i: i.label)
-    return groups
+    known = [group for group in GROUP_ORDER if group in groups]
+    return {group: groups[group] for group in known + sorted(groups.keys() - set(known))}
 
 
 __all__ = [

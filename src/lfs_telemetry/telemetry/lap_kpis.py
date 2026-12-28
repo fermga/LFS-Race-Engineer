@@ -26,18 +26,16 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from .constants import WHEEL_ORDER_CANON
+from .constants import GRAVITY, WHEEL_ORDER_CANON
+from .derived import sample_period_s
 from .lap import LapTelemetry, fuel_of_the_lap
 from .tyre_state import SATURATED_SLIP_FRACTION
 
-_G = 9.80665
 #: Lateral acceleration from which the car is "in a corner", in g.
 CORNERING_MIN_G = 0.5
 #: Pedal travel from which a pedal counts as pressed / floored.
 PEDAL_ON = 0.02
 PEDAL_FULL = 0.98
-#: A peak is the level reached for the top 1 % of the lap, not one sample.
-PEAK_PERCENTILE = 99.0
 
 FRONT = ("FL", "FR")
 REAR = ("RL", "RR")
@@ -84,30 +82,14 @@ def _column(frame: pd.DataFrame, name: str) -> np.ndarray | None:
 
 
 def _seconds(frame: pd.DataFrame) -> np.ndarray:
-    """How long each sample stands for, in seconds.
-
-    The step to the sample before it. A step ten times the usual one or
-    longer is a hole in the recording, not driving: it counts as one
-    usual step.
-    """
-    clock = _column(frame, "time_ms")
-    if clock is None or clock.size < 2:
-        return np.ones(len(frame))
-    step = np.diff(clock) / 1000.0
-    typical = float(np.nanmedian(step)) if np.isfinite(step).any() else 0.01
-    step = np.where(np.isfinite(step) & (step > 0.0) & (step < 10.0 * typical), step, typical)
-    return np.concatenate(([typical], step))
+    """How long each sample stands for; a hole in the recording is not driving."""
+    return sample_period_s(frame, cap_holes=True).to_numpy(dtype=float)
 
 
 def _share(frame: pd.DataFrame, mask: np.ndarray) -> float:
     seconds = _seconds(frame)
     total = float(seconds.sum())
     return float(seconds[mask].sum()) / total if total > 0.0 else math.nan
-
-
-def _peak(values: np.ndarray) -> float:
-    finite = values[np.isfinite(values)]
-    return float(np.percentile(finite, PEAK_PERCENTILE)) if finite.size else math.nan
 
 
 # ---------------------------------------------------------------------------
@@ -123,16 +105,19 @@ def lap_time(lap: LapTelemetry) -> Kpi:
     return Kpi(float(seconds), "s", 3, lap_time_text(seconds))
 
 
-def lap_time_text(seconds: float) -> str:
-    """``m:ss.mmm``, or ``ss.mmm`` under a minute.
+def lap_time_text(seconds: float, decimals: int = 3) -> str:
+    """``m:ss.mmm``, or ``ss.mmm`` under a minute; the marks of an axis take fewer *decimals*.
 
-    Rounded to the thousandth before the minutes are taken out: a time a hair
-    under a whole minute, as a sum of sectors can be, read ``1:60.000``.
+    Rounded before the minutes are taken out: a time a hair under a whole
+    minute, as a sum of sectors can be, read ``1:60.000``.
     """
-    minutes, thousandths = divmod(round(abs(float(seconds)) * 1000.0), 60_000)
+    unit = 10**decimals
+    minutes, parts = divmod(round(abs(float(seconds)) * unit), 60 * unit)
     sign = "-" if seconds < 0 else ""
-    rest = thousandths / 1000.0
-    return f"{sign}{minutes}:{rest:06.3f}" if minutes else f"{sign}{rest:.3f}"
+    rest = f"{parts / unit:.{decimals}f}"
+    if not minutes:
+        return sign + rest
+    return f"{sign}{minutes}:{rest:0>{decimals + 3 if decimals else 2}}"
 
 
 # ---------------------------------------------------------------------------
@@ -142,13 +127,7 @@ def lap_time_text(seconds: float) -> str:
 
 def top_speed(lap: LapTelemetry) -> Kpi:
     """Highest speed over the ground (the speedometer when OutSim lacks it)."""
-    frame = _body(lap)
-    speed = _column(frame, "ground_speed_ms")
-    if speed is None or not np.isfinite(speed).any():
-        speed = _column(frame, "speed_ms")
-    if speed is None or not np.isfinite(speed).any():
-        return _NONE
-    return Kpi(float(np.nanmax(speed)) * 3.6, "km/h", 0)
+    return Kpi(lap.summary.get("top_speed_kmh"), "km/h", 0)
 
 
 def full_throttle_share(lap: LapTelemetry) -> Kpi:
@@ -224,24 +203,15 @@ def fuel_used(lap: LapTelemetry) -> Kpi:
 
 
 def peak_lateral_g(lap: LapTelemetry) -> Kpi:
-    lateral = _column(_body(lap), "accel_lat_mps2")
-    if lateral is None:
-        return _NONE
-    return Kpi(_peak(np.abs(lateral)) / _G, "g", 2)
+    return Kpi(lap.summary.get("peak_lat_g"), "g", 2)
 
 
 def peak_braking_g(lap: LapTelemetry) -> Kpi:
-    longitudinal = _column(_body(lap), "accel_long_mps2")
-    if longitudinal is None:
-        return _NONE
-    return Kpi(max(_peak(-longitudinal), 0.0) / _G, "g", 2)
+    return Kpi(lap.summary.get("peak_braking_g"), "g", 2)
 
 
 def peak_traction_g(lap: LapTelemetry) -> Kpi:
-    longitudinal = _column(_body(lap), "accel_long_mps2")
-    if longitudinal is None:
-        return _NONE
-    return Kpi(max(_peak(longitudinal), 0.0) / _G, "g", 2)
+    return Kpi(lap.summary.get("peak_traction_g"), "g", 2)
 
 
 # ---------------------------------------------------------------------------
@@ -315,7 +285,7 @@ def _cornering(frame: pd.DataFrame) -> np.ndarray | None:
     lateral = _column(frame, "accel_lat_mps2")
     if lateral is None:
         return None
-    return np.abs(np.nan_to_num(lateral)) >= CORNERING_MIN_G * _G
+    return np.abs(np.nan_to_num(lateral)) >= CORNERING_MIN_G * GRAVITY
 
 
 def cornering_balance(lap: LapTelemetry) -> Kpi:
@@ -404,7 +374,6 @@ def roll_per_g(lap: LapTelemetry) -> Kpi:
 __all__ = [
     "CORNERING_MIN_G",
     "FRONT",
-    "PEAK_PERCENTILE",
     "PEDAL_FULL",
     "PEDAL_ON",
     "REAR",

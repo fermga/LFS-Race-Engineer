@@ -7,24 +7,16 @@ same widget serves any tab that has such numbers.
 
 from __future__ import annotations
 
-import sys
-
 import pytest
 
 pytest.importorskip("PySide6")
 
 from PySide6.QtWidgets import QApplication
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.theme import current_skin
 from lfs_telemetry.studio.widgets._format import EMDASH
 from lfs_telemetry.studio.widgets._tiles import KpiTile, TileRow
 from tests.studio._workbook_fixtures import dispose
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture

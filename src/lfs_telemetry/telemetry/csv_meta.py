@@ -64,6 +64,7 @@ from pathlib import Path
 from typing import Any
 
 __all__ = [
+    "KINDS",
     "KIND_IMPORT",
     "KIND_LAP",
     "KIND_SESSION",
@@ -81,6 +82,8 @@ META_PREFIX = "# meta "
 KIND_LAP = "lap"
 KIND_SESSION = "session"
 KIND_IMPORT = "import"
+#: What the ``kind`` of a file can say. Any other word is read as none.
+KINDS = (KIND_LAP, KIND_SESSION, KIND_IMPORT)
 
 #: How much of the file :func:`read_preamble` looks at.
 _PREAMBLE_BYTES = 8192

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import re
-import sys
 import time
 from pathlib import Path
 
@@ -33,26 +32,14 @@ from PySide6.QtWidgets import (
 from lfs_telemetry import lfs_paths, user_dirs
 from lfs_telemetry.studio import theme
 from lfs_telemetry.studio.__main__ import resolve_workspace
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.main_window import KEY_SELECTED_LAPS, MainWindow
 from lfs_telemetry.studio.models import ChannelTreeModel
 from lfs_telemetry.studio.widgets.captures_dock import CapturesDock
 from tests.studio._tab_fixtures import write_lap_csv
-from tests.studio._workbook_fixtures import dispose, forbid_modal_dialogs
+from tests.studio._workbook_fixtures import dispose
 
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
-
-
-@pytest.fixture(autouse=True)
-def _no_unanswered_dialogs(monkeypatch):
-    """An unexpected modal dialog fails the test instead of hanging the run."""
-    opened = forbid_modal_dialogs(monkeypatch)
-    yield
-    assert opened == []
+pytestmark = pytest.mark.usefixtures("no_unanswered_dialogs")
 
 
 @pytest.fixture

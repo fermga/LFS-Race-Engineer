@@ -77,8 +77,9 @@ from .protocol.packets import (
     DL_TC,
     WHEEL_ORDER,
 )
+from .replay import TEXT_FIELDS
 from .track.loader import cached_track_geometry
-from .tyre_state import classify
+from .tyre_state import MIN_LOAD_N, classify
 
 # Name of this module as a pattern for ``warnings.filterwarnings``.
 _THIS_MODULE = re.escape(__name__)
@@ -89,10 +90,9 @@ _THIS_MODULE = re.escape(__name__)
 FFB_REFERENCE_PERCENTILE: float = 99.5
 
 # friction_use_<c> is undefined while a wheel carries less than this share
-# of its static load (and never below the absolute floor in newtons): the
+# of its static load (and never below :data:`.tyre_state.MIN_LOAD_N`): the
 # ratio force/load explodes as the load goes to zero.
 FRICTION_MIN_LOAD_FRACTION: float = 0.10
-_FRICTION_MIN_LOAD_N: float = 50.0
 
 # understeer_index compares the yaw rate with the one the steering asks
 # for; with almost no speed or almost no steering there is nothing to
@@ -229,18 +229,7 @@ def _silence_fragmentation_warning() -> None:
 
 #: Columns that hold text, in a capture file and in the enriched table.
 #: Every other column is a number.
-TEXT_COLUMNS: frozenset[str] = frozenset(
-    {
-        "car",
-        "ctx_track",
-        "ctx_view_car",
-        "ctx_lfs_version",
-        "ctx_view_last_hlv_name",
-        "ctx_view_tyre_compounds",
-        "gear_label",
-        "segment_kind",
-    }
-)
+TEXT_COLUMNS: frozenset[str] = frozenset({*TEXT_FIELDS, "gear_label", "segment_kind"})
 
 
 def coerce_numeric_columns(df: pd.DataFrame) -> pd.DataFrame:
@@ -297,7 +286,12 @@ def _safe_div(num: pd.Series, den: pd.Series) -> pd.Series:
 DEFAULT_SAMPLE_PERIOD_S: float = 0.01
 
 
-def sample_period_s(df: pd.DataFrame) -> pd.Series:
+#: A step this many times the typical one, or longer, is a hole in the
+#: recording and not a slow sample.
+HOLE_STEPS: float = 10.0
+
+
+def sample_period_s(df: pd.DataFrame, *, cap_holes: bool = False) -> pd.Series:
     """Time step of every sample, in seconds: the project's one estimator.
 
     ``time_ms[i] - time_ms[i - 1]`` for each row. A row that has no usable
@@ -306,6 +300,10 @@ def sample_period_s(df: pd.DataFrame) -> pd.Series:
     the result is always positive and can be divided by or summed.
     Derivatives (damper and steering speeds) and per-lap integrals (tyre
     work) both use it.
+
+    ``cap_holes`` is for adding up how long something lasted: a hole in
+    the recording (:data:`HOLE_STEPS`) then counts as one typical step,
+    since nobody knows what the car did in it.
     """
     if "time_ms" not in df.columns:
         return pd.Series(np.full(len(df), DEFAULT_SAMPLE_PERIOD_S), index=df.index)
@@ -313,7 +311,10 @@ def sample_period_s(df: pd.DataFrame) -> pd.Series:
     dt = stamps.diff() / 1000.0
     usable = dt[dt > 0]
     typical = float(usable.median()) if not usable.empty else DEFAULT_SAMPLE_PERIOD_S
-    return dt.where(dt > 0, typical)
+    kept = dt > 0
+    if cap_holes:
+        kept &= dt < HOLE_STEPS * typical
+    return dt.where(kept, typical)
 
 
 def _rate(values: pd.Series, dt: pd.Series) -> pd.Series:
@@ -659,7 +660,7 @@ def _add_friction_circle(df: pd.DataFrame, spec: CarSpec) -> None:
         if not _has(df, fz_col, f_long_col, f_lat_col):
             continue
         fz = df[fz_col].astype(float)
-        min_load = max(FRICTION_MIN_LOAD_FRACTION * static_loads[c], _FRICTION_MIN_LOAD_N)
+        min_load = max(FRICTION_MIN_LOAD_FRACTION * static_loads[c], MIN_LOAD_N)
         loaded = fz >= min_load
         touching_col = f"wheel_{c}_touching"
         if touching_col in df.columns:
@@ -1166,8 +1167,8 @@ def _add_chassis_gradients(df: pd.DataFrame, spec: CarSpec) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _resolve_track_code(df: pd.DataFrame) -> str | None:
-    """Return the most common non-empty value of ``ctx_track``."""
+def track_code(df: pd.DataFrame) -> str | None:
+    """The track of a table: the most common non-empty value of ``ctx_track``."""
     if "ctx_track" not in df.columns or df.empty:
         return None
     s = df["ctx_track"].dropna().astype(str).str.strip()
@@ -1208,7 +1209,7 @@ def _add_track_geometry(df: pd.DataFrame) -> None:
     """
     if not _has(df, "pos_x", "pos_y"):
         return
-    track = _resolve_track_code(df)
+    track = track_code(df)
     if not track:
         return
     geom = cached_track_geometry(track)

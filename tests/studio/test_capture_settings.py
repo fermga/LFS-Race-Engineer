@@ -7,7 +7,6 @@ back, and a value that cannot be used is the default.
 
 from __future__ import annotations
 
-import sys
 from functools import partial
 from pathlib import Path
 
@@ -29,7 +28,6 @@ from PySide6.QtWidgets import (
 
 from lfs_telemetry.languages import AVAILABLE_LANGS
 from lfs_telemetry.lfs_paths import settings as app_settings
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.widgets import capture_settings_dialog as module
 from lfs_telemetry.studio.widgets.capture_settings_dialog import (
@@ -70,11 +68,6 @@ _OTHER = CaptureSettings(
     forward_outsim="4445, 192.168.1.30:30000",
     forward_outgauge="4444",
 )
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture

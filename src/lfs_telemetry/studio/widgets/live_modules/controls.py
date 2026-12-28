@@ -35,14 +35,10 @@ from ...theme import (
 )
 from .._format import NO_VALUE, format_pedal, format_steer
 from ..live_data_source import LiveDataSource
-from ._base import CAPTION_PT, _LiveModuleWindow
+from ._base import CAPTION_PT, CENTRE, DEFAULT_OPACITY, LEFT, RIGHT, _LiveModuleWindow
 from ._glide import Glide
 from ._stamp import stamp
 from ._symbols import svg_path
-
-_CENTRE = int(Qt.AlignmentFlag.AlignCenter)
-_LEFT = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-_RIGHT = int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
 
 #: What is left of a drawing without a reading.
 _ABSENT_OPACITY = 0.38
@@ -66,7 +62,7 @@ class ControlsWindow(_LiveModuleWindow):
         self,
         source: LiveDataSource,
         *,
-        opacity: float = 0.85,
+        opacity: float = DEFAULT_OPACITY,
     ) -> None:
         super().__init__(
             source,
@@ -123,7 +119,7 @@ class ControlsWindow(_LiveModuleWindow):
             room = QRectF(px(x - 24.0), px(4.0), px(48.0), px(16.0))
             absent = text == NO_VALUE
             colour = OVERLAY_ABSENT if absent else OVERLAY_TEXT
-            self._draw_text(p, room, _CENTRE, text if absent else text + unit, font, colour)
+            self._draw_text(p, room, CENTRE, text if absent else text + unit, font, colour)
             return room
 
         for (name, x), text, level in zip(_PEDAL_X.items(), pedals, levels, strict=True):
@@ -141,7 +137,7 @@ class ControlsWindow(_LiveModuleWindow):
         if side:
             # Beside the figure, which stays where it is.
             beside = room.adjusted(px(-3.0), 0.0, px(3.0), 0.0)
-            arrow, flags = ("\u2190", _LEFT) if side > 0 else ("\u2192", _RIGHT)
+            arrow, flags = ("\u2190", LEFT) if side > 0 else ("\u2192", RIGHT)
             self._draw_text(p, beside, flags, arrow, font, OVERLAY_TEXT)
         absent = steer == NO_VALUE
         p.save()

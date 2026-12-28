@@ -6,8 +6,6 @@ and figures beside it are as they were, and never blink.
 
 from __future__ import annotations
 
-import sys
-
 import numpy as np
 import pytest
 
@@ -16,7 +14,6 @@ pytest.importorskip("pyqtgraph")
 
 from PySide6.QtGui import QImage
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.theme import LAMP_ORANGE
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
 from lfs_telemetry.studio.widgets.live_modules import PitLimiterWindow
@@ -27,11 +24,6 @@ from tests.studio._live_fixtures import (
     real_snapshot,
     show,
 )
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture()

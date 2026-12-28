@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-import sys
 
 import numpy as np
 import pytest
@@ -11,18 +10,12 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.charts import XYScatterPanel
 from lfs_telemetry.studio.charts.xy_panel import MAX_POINTS_PER_LAP
 from tests.studio._workbook_fixtures import (
     dispose,
     make_lap,
 )
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture

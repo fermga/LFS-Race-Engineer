@@ -41,8 +41,9 @@ Everything here is pure logic (no I/O, no Qt).
 
 from __future__ import annotations
 
-import math
 from collections.abc import Iterable, Mapping, Sequence
+
+from .finite import positive
 
 CLEAN_THRESHOLD = 1.03
 #: Whole laps of each car that are kept to show how its pace goes.
@@ -52,17 +53,6 @@ PACE_LAPS = 10
 #: that would be most of what it says.
 TREND_LAPS = 5
 TREND_LEAST = 4
-
-
-def _usable(value: object) -> float | None:
-    """``value`` as a lap time, or ``None`` if it is not a positive number."""
-    if value is None:
-        return None
-    try:
-        number = float(value)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
-        return None
-    return number if math.isfinite(number) and number > 0.0 else None
 
 
 def stint_lap_numbers(
@@ -134,7 +124,7 @@ def clean_lap_numbers(
     times = {
         n: t
         for n, value in enumerate(lap_times, start=1)
-        if n not in out and (t := _usable(value)) is not None
+        if n not in out and (t := positive(value)) is not None
     }
     if not times:
         return []
@@ -144,7 +134,7 @@ def clean_lap_numbers(
 
 def mean_lap_time(lap_times: Sequence[float | None], numbers: Iterable[int]) -> float | None:
     """Mean time of the laps ``numbers`` (1-based) that have a usable time."""
-    picked = [t for n in numbers if 1 <= n <= len(lap_times) and (t := _usable(lap_times[n - 1]))]
+    picked = [t for n in numbers if 1 <= n <= len(lap_times) and (t := positive(lap_times[n - 1]))]
     return sum(picked) / len(picked) if picked else None
 
 
@@ -183,7 +173,7 @@ def compute_lap_averages(
     the laps in which the car was in the pit lane. Lap 1 is taken as an
     out-lap: it starts in the pits or on the grid.
     """
-    times: list[float | None] = [_usable(t) for t in lap_times_ms]
+    times: list[float | None] = [positive(t) for t in lap_times_ms]
     everything = range(1, len(times) + 1)
     stint = stint_lap_numbers(len(times), out_laps=(1,), pit_laps=pit_laps)
     averages = {

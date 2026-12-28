@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import pytest
@@ -13,16 +12,10 @@ pytest.importorskip("pyqtgraph")
 from PySide6.QtCore import QUrl
 from PySide6.QtWidgets import QTextBrowser
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.main_window import MainWindow
 from lfs_telemetry.studio.widgets.manual_dialog import ManualDialog
 from tests.studio._workbook_fixtures import dispose
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 def test_help_menu_offers_the_user_manual(qapp, tmp_path: Path):

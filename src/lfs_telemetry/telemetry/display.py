@@ -53,11 +53,12 @@ from typing import Any
 
 import numpy as np
 
+from .constants import GRAVITY, SPEED_MS_TO_KMH
+
 LINE = "line"
 STEP = "step"
 FLAG = "flag"
 
-_G = 9.80665
 _DEG = 180.0 / math.pi
 _RPM = 60.0 / (2.0 * math.pi)
 
@@ -109,8 +110,8 @@ _LAP_FENCE = 3.0
 _FENCE_MIN_VALUES = 5
 
 _PERCENT = Display("%", 100.0, fixed=(0.0, 100.0))
-_KMH = Display("km/h", 3.6, from_zero=True, min_span=50.0)
-_G_SIGNED = Display("g", 1.0 / _G, symmetric=True, min_span=2.0)
+_KMH = Display("km/h", SPEED_MS_TO_KMH, from_zero=True, min_span=50.0)
+_G_SIGNED = Display("g", 1.0 / GRAVITY, symmetric=True, min_span=2.0)
 _DEG_SIGNED = Display("°", _DEG, symmetric=True, min_span=4.0)
 _DEG_PER_S = Display("°/s", _DEG, symmetric=True, min_span=20.0)
 
@@ -148,7 +149,7 @@ _BY_FAMILY: dict[str, Display] = {
     "accel_x": _G_SIGNED,
     "accel_y": _G_SIGNED,
     "accel_x_road_mps2": _G_SIGNED,
-    "accel_z": Display("g", 1.0 / _G, min_span=1.0),
+    "accel_z": Display("g", 1.0 / GRAVITY, min_span=1.0),
     "g_total_g": Display("g", from_zero=True, min_span=1.5),
     "beta_deg": Display("°", symmetric=True, min_span=4.0),
     "roll": Display("°", _DEG, symmetric=True, min_span=2.0),

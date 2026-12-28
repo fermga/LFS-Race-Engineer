@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import sys
 
 import pytest
 
@@ -18,7 +17,6 @@ from lfs_telemetry import user_dirs
 from lfs_telemetry.appearance import CUSTOM_SKIN, SKINS, custom_values
 from lfs_telemetry.lfs_paths import settings
 from lfs_telemetry.studio import theme
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.main_window import MainWindow
 from lfs_telemetry.studio.widgets import personalization as ui
@@ -26,10 +24,10 @@ from tests.studio._workbook_fixtures import deliver_laps, dispose, forbid_modal_
 
 
 @pytest.fixture(scope="module")
-def qapp():
-    app = create_app([sys.argv[0]])
+def qapp(qapp):
+    """The application of every file, with the skin that the menu changes."""
     theme.install_studio_skin()
-    return app
+    return qapp
 
 
 @pytest.fixture

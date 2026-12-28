@@ -74,8 +74,6 @@ _.hitButton  # Qt calls the checkbox and radio overrides for full-row clicks.
 _.compute_knw_line  # scripts/racing_line_view.py can still load external tables.
 
 # studio/theme.py: external Qt widgets import the classic palette directly.
-SECONDARY_TEXT_COLOR  # Axis labels and explanatory text.
-TILE_COLOR  # Panel backgrounds.
 
 # ---------------------------------------------------------------------------
 # InSim / OutSim / OutGauge: the protocol as LFS documents it. The tables are
@@ -263,8 +261,6 @@ front_antiroll_n_per_m  # variable. RAF file field. Read by: tests (test_raf_rea
 source_blocks  # variable. RAF file field. Read by: tests (test_raf_import.py)
 
 # telemetry/track/geom3d.py
-polygon_xy  # variable. geometry record field. Read by: tests (test_smx_geom3d.py)
-normal_xy  # variable. geometry record field. Read by: tests (test_smx_geom3d.py)
 height_datum_m  # variable. geometry record field. Read by: tests (test_terrain_profile.py)
 
 # telemetry/track/knw.py
@@ -286,13 +282,6 @@ NF_WALLED  # variable. PTH format flag (complete table). Read by: tests (test_pt
 raw_header  # variable. PthPath / TrackProfile field. Read by: tests (test_pth.py)
 start_pos  # variable. PthPath / TrackProfile field. Read by: tests (test_pth_synthetic.py, track_builders.py)
 start_heading_rad  # variable. PthPath / TrackProfile field. Read by: tests (test_pth_synthetic.py)
-surface_fractions  # variable. PthPath / TrackProfile field. Read by: tests (test_smx_geom3d.py)
-surface_classes  # variable. PthPath / TrackProfile field. Read by: tests (test_smx_geom3d.py)
-apex_visibility_m  # variable. PthPath / TrackProfile field. Read by: tests (test_smx_geom3d.py)
-barrier_left_m  # variable. PthPath / TrackProfile field.
-barrier_right_m  # variable. PthPath / TrackProfile field.
-effective_width_m  # variable. PthPath / TrackProfile field.
-los_apex_m  # variable. PthPath / TrackProfile field. No reference in the repository: kept as part of the record or API it belongs to
 
 # telemetry/track/smx.py
 smx_version  # variable. SMX / KNW / PIN field. Read by: tests (test_smx_geom3d.py, test_smx_parser.py, ...)
@@ -300,6 +289,11 @@ game_version  # variable. SMX / KNW / PIN field. Read by: tests (test_smx_geom3d
 game_revision  # variable. SMX / KNW / PIN field. Read by: tests (test_smx_geom3d.py, test_track_fast_paths.py, ...)
 ground_rgb  # variable. SMX / KNW / PIN field. Read by: tests (test_smx_geom3d.py, test_smx_parser.py, ...)
 _.num_vertices  # property. SMX / KNW / PIN field. Read by: tests (test_smx_geom3d.py, test_smx_parser.py, ...)
+cp_object_indices  # variable. SMX / KNW / PIN field. Read by: tests (test_track_builders.py)
+vertex_start  # variable. SMX / KNW / PIN field. Read by: tests (test_smx_parser.py, test_track_builders.py)
+vertex_end  # variable. SMX / KNW / PIN field. Read by: tests (test_smx_parser.py, test_track_builders.py)
+tri_start  # variable. SMX / KNW / PIN field. Read by: tests (test_smx_parser.py)
+tri_end  # variable. SMX / KNW / PIN field. Read by: tests (test_smx_parser.py)
 
 # ---------------------------------------------------------------------------
 # Fields of the records the capture and the analysis hand out
@@ -381,9 +375,6 @@ _.lap_window  # method. public API. Read by: tests (test_lap_axis.py)
 _.track_map  # method. public API. Read by: tests (test_lap_trace.py, test_pth_synthetic.py, ...); docs (README.md, README.md)
 _.channel_vs_distance  # method. public API. Read by: tests (test_lap_axis.py, test_motec_helpers.py)
 
-# telemetry/lap_files.py
-lap_index_of  # function. public API. Read by: tests (test_capture_events.py)
-
 # telemetry/live.py
 _.unpaired_datagrams  # property. public API. Read by: tests (test_live_udp.py)
 
@@ -409,11 +400,6 @@ _.mark_lap_invalid  # method. public API. Read by: tests (test_detect_monitor_fe
 _.mark_invalid_from_records  # method. public API. Read by: tests (test_detect_monitor_features.py); docs (README.md)
 _.race_start_lap_indices  # method. public API. Read by: tests (test_detect_monitor_features.py); docs (README.md)
 _.average_lap_time  # method. public API. Read by: tests (test_detect_monitor_features.py, test_stint.py); docs (README.md)
-_.fuel_usage  # method. public API. Read by: tests (test_detect_monitor_features.py, test_stint.py)
-
-# telemetry/track/geom3d.py
-_.save_npz  # method. heightmap cache on disk. Read by: tests (test_smx_geom3d.py)
-_.load_npz  # method. heightmap cache on disk. Read by: tests (test_smx_geom3d.py)
 
 # telemetry/track/overlay.py
 _.world_to_pixel  # method. public API. Read by: tests (test_track_overlay_placement.py)
@@ -484,7 +470,6 @@ _.is_loading  # method. inspection hook. Read by: tests (test_lap_loader.py)
 _.wait_idle  # method. inspection hook. Read by: tests (test_lap_loader.py)
 
 # studio/vr/vr_mirror.py
-_.is_available  # property. inspection hook. Read by: tests (test_vr_mirror.py)
 
 # studio/widgets/_plot_items.py
 _.world_rect  # method. inspection hook. Read by: tests (test_track_docks_rebuilds.py, test_track_map_layers.py)
@@ -545,11 +530,7 @@ _.is_active  # method. inspection hook. Read by: tests (test_channels_dock.py, t
 _.xy_panel  # method. inspection hook. Read by: tests (test_workbook_tab.py, test_xy_panel.py)
 _._worksheet_widgets  # property. inspection hook. Read by: tests (_workbook_fixtures.py, test_bar_panel.py, ...)
 
-# studio/worker_gc.py
-_.held  # property. inspection hook. Read by: tests (test_captures_dock.py, test_dsp.py, ...); docs (CHANGELOG.md)
-
 # Public inspection helpers exercised with fixture data.
-is_lfs_running  # Process status, tests/test_lfs_config.py
 load_car_info_bin_for  # Raw car data, tests/test_car_data.py
 
 # app/observer_*.py callbacks and media properties read by external libraries.

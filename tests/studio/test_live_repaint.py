@@ -10,15 +10,12 @@ repaints and zero VR uploads.
 
 from __future__ import annotations
 
-import sys
-
 import pytest
 
 pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
 from lfs_telemetry.app.capture_runner import CaptureRunner
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.vr import vr_mirror as vm
 from lfs_telemetry.studio.widgets import live_modules as lm
@@ -27,11 +24,6 @@ from lfs_telemetry.studio.widgets.live_tab import _MODULES
 from lfs_telemetry.studio.widgets.race_dashboard_dock import RaceDashboardDock
 from tests.studio import _fake_openvr
 from tests.studio._live_fixtures import ManualClock, dispose, next_picture, real_snapshot, show
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture()

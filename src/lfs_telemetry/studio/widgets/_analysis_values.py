@@ -14,7 +14,7 @@ from ..chart_theme import swatch_html
 from ..charts.lap_arrays import LapArrayCache
 from ..charts.names import short_label, wheels_of
 from ..i18n import tr
-from ._format import EMDASH, format_gear
+from ._format import EMDASH, MINUS, format_gear, signed
 
 
 def comparison(figure: Kpi, reference: Kpi) -> str:
@@ -29,8 +29,7 @@ def comparison(figure: Kpi, reference: Kpi) -> str:
     if not delta:
         return ""
     unit = tr("pp") if figure.unit == "%" else figure.unit
-    number = f"{delta:+.{precision}f}".replace("-", "−")
-    return f"{number} {unit}".rstrip()
+    return f"{signed(delta, precision)} {unit}".rstrip()
 
 
 def _reading(column: str, raw: float, *, detail: bool = False) -> Kpi:
@@ -51,7 +50,7 @@ def _reading(column: str, raw: float, *, detail: bool = False) -> Kpi:
 
 def reading_sample(columns: Sequence[str], comparing: bool) -> str:
     """Measure the translated channel names, reference and units before hovering."""
-    number = "−888.88"
+    number = f"{MINUS}888.88"
     other = tr("ref {value}").format(value=number)
     if len(columns) == 1:
         display = display_for(columns[0])

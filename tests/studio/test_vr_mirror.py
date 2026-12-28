@@ -4,27 +4,19 @@
 
 from __future__ import annotations
 
-import os
 import sys
 from dataclasses import replace
 
 import pytest
 
 PySide6 = pytest.importorskip("PySide6")
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.vr import vr_mirror as vm
 from lfs_telemetry.studio.vr.openvr_overlay import OverlayPose
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
 from lfs_telemetry.studio.widgets.live_modules import FlagsWindow, GearWindow, SpeedWindow
 from tests.studio import _fake_openvr
 from tests.studio._live_fixtures import ManualClock, dispose, real_snapshot, show
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture()
@@ -46,7 +38,6 @@ def test_mirror_enable_returns_false_without_openvr(no_openvr):
     try:
         assert mirror.enable() is False
         assert mirror.is_enabled is False
-        assert mirror.is_available is False
     finally:
         mirror.shutdown()
 

@@ -31,7 +31,7 @@ from ...theme import (
 )
 from .._format import NO_VALUE, delta_gain, format_delta_ms, format_speed_delta_kmh
 from ..live_data_source import LiveDataSource
-from ._base import CAPTION_PT, VALUE_PT, _LiveModuleWindow
+from ._base import CAPTION_PT, DEFAULT_OPACITY, VALUE_PT, _LiveModuleWindow
 from ._glide import MOST_S, Glide
 from ._lamp import paint_row
 from ._symbols import paint_sign
@@ -162,7 +162,7 @@ class _RowWindow(_Difference):
     says the same, in sign and in colour.
     """
 
-    def __init__(self, source: LiveDataSource, *, opacity: float = 0.85) -> None:
+    def __init__(self, source: LiveDataSource, *, opacity: float = DEFAULT_OPACITY) -> None:
         super().__init__(source, size=_ROW_SIZE, title=self.TITLE, opacity=opacity)
         self._lit = Glide(MOST_S)
 

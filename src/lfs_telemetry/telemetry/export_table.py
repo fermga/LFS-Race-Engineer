@@ -158,10 +158,7 @@ def delta_to_reference(
     ``None`` when the two cannot be compared (no shared stretch, no
     positions); NaN outside the stretch both laps cover.
     """
-    try:
-        comparison = LapComparison.from_laps(reference, lap)
-    except Exception:
-        return None
+    comparison = LapComparison.from_laps(reference, lap)
     grid = np.asarray(comparison.distance_grid_m, dtype=float)
     delta = np.asarray(comparison.delta_time_s, dtype=float)
     if grid.size < 2 or delta.size != grid.size:

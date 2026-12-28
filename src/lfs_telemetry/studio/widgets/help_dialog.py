@@ -48,20 +48,6 @@ from ...telemetry.damper_histogram import DEFAULT_LOW_SPEED_MPS
 from .. import theme
 from ..i18n import current_language, tr
 
-_GROUP_ORDER: tuple[str, ...] = (
-    "Driver",
-    "Vehicle",
-    "Engine",
-    "Chassis",
-    "Suspension",
-    "Tyre",
-    "Derived",
-    "Track",
-    "Aids",
-    "Lap",
-    "Context",
-)
-
 # Channels explained at the top of the guide, before the tables: the ones
 # a first reading of a lap needs. A per-wheel channel stands for its four
 # wheels. The text shown for each is the registry's.
@@ -821,9 +807,6 @@ def build_help_html(language: str | None = None) -> str:
     # histogram use: the text takes it from the same constant.
     low_speed = f"{DEFAULT_LOW_SPEED_MPS * 1000.0:g}"
     groups = channels_by_group()
-    ordered = [g for g in _GROUP_ORDER if g in groups] + [
-        g for g in sorted(groups) if g not in _GROUP_ORDER
-    ]
     configure = tr("Configure LFS…", language=lang)
     launcher = " → ".join(
         (
@@ -862,7 +845,7 @@ def build_help_html(language: str | None = None) -> str:
         ),
         "<h2>{h}</h2>".format(h=tr("Channels by group", language=lang)),
     ]
-    parts.extend(_group_html(group, groups[group], lang) for group in ordered)
+    parts.extend(_group_html(group, infos, lang) for group, infos in groups.items())
     return "\n".join(parts)
 
 

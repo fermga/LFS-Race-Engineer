@@ -8,13 +8,14 @@ endpoint, microphone, volume control or fallback to a mixed source.
 from __future__ import annotations
 
 import ctypes as c
-import ntpath
 import struct
 import sys
 import threading
 from ctypes import byref
 from functools import cache
 from uuid import UUID
+
+from ..lfs_program import is_lfs_exe
 
 _P = c.c_void_p
 _U = c.c_uint32
@@ -152,9 +153,8 @@ def _open_game(pid: int) -> _P:
     try:
         size = _U(32768)
         path = c.create_unicode_buffer(size.value)
-        if (
-            not kernel.QueryFullProcessImageNameW(handle, 0, path, byref(size))
-            or ntpath.basename(path.value).lower() != "lfs.exe"
+        if not kernel.QueryFullProcessImageNameW(handle, 0, path, byref(size)) or not is_lfs_exe(
+            path.value
         ):
             raise OSError("Source is not Live for Speed")
         return handle

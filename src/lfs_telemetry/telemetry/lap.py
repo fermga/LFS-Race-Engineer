@@ -51,7 +51,6 @@ No analysis-engine imports are touched — the consumer pulls only
 
 from __future__ import annotations
 
-import re
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from functools import cached_property
@@ -63,15 +62,26 @@ import pandas as pd
 
 from . import lap_cache as _lap_cache
 from .channels import ChannelInfo, channel_info, channels_by_group
-from .constants import SPEED_MS_TO_KMH
-from .csv_meta import KIND_IMPORT, KIND_LAP, KIND_SESSION, read_preamble
-from .derived import coerce_numeric_columns, enrich_dataframe, ground_speed_ms, sample_period_s
+from .constants import GRAVITY, SPEED_MS_TO_KMH
+from .csv_meta import KIND_LAP, KIND_SESSION, KINDS, read_preamble
+from .derived import (
+    coerce_numeric_columns,
+    enrich_dataframe,
+    ground_speed_ms,
+    sample_period_s,
+    track_code,
+)
+from .finite import positive
 from .frames import world_to_car
 from .lap_position import RULER_COLUMN, TRAVELLED_COLUMN, LapAxis, lap_axis_from_frame
 from .observables import CarSpec, car_spec_for
 from .replay import read_csv_dataframe
+from .session_naming import lap_index_of
 from .track.loader import cached_track_geometry
 
+#: A peak is the level the car reaches for the top 1 % of the lap, not one
+#: sample: a kerb or a contact does not set it.
+PEAK_PERCENTILE: float = 99.0
 #: How far beyond its first or last sample the position/time relation of a
 #: lap is carried on. A per-lap file is cut when LFS reports the lap, which
 #: is a few metres after the line, so the line itself is usually just
@@ -358,8 +368,7 @@ class LapTelemetry:
         preamble = read_preamble(path)
         cached = _lap_cache.load(key) if key is not None else None
         raw = cached.raw() if cached is not None else None
-        if raw is None or _guessed_text_columns(raw):
-            # Also reread entries made when pandas could turn a car id into a number.
+        if raw is None:
             raw = _read_capture(path)
             cached = None
         inst = cls(
@@ -460,14 +469,7 @@ class LapTelemetry:
         declared = self.meta.get("track")
         if isinstance(declared, str) and declared.strip():
             return declared.strip().upper()
-        df = self.raw
-        if "ctx_track" not in df.columns or not len(df):
-            return None
-        values = df["ctx_track"].dropna().astype(str).str.strip()
-        values = values[values != ""]
-        if values.empty:
-            return None
-        return str(values.mode().iloc[0]).upper()
+        return track_code(self.raw)
 
     @cached_property
     def track_length_m(self) -> float | None:
@@ -698,6 +700,12 @@ class LapTelemetry:
         number of the lap in its session (the one in the file name or in
         the preamble). Keys without a value are left out, except ``car``.
 
+        The peaks are of the lap itself, not of what the file has before the
+        line or after it: ``top_speed_kmh`` over the ground (by the
+        speedometer when the lap has no OutSim velocity), and ``peak_lat_g``,
+        ``peak_braking_g``, ``peak_traction_g`` and the larger of these two,
+        ``peak_long_g``, each the level of :data:`PEAK_PERCENTILE`.
+
         ``basic_outsim`` says the capture was made with the basic OutSim
         packet (see :attr:`is_basic_outsim`).
 
@@ -719,9 +727,11 @@ class LapTelemetry:
         out["schema_version"] = self.schema_version
         out["basic_outsim"] = bool(self.is_basic_outsim)
         out.update(fuel_of_the_lap(df))
-        speed = _speed_over_ground(df)
-        if speed is not None and np.isfinite(speed).any():
-            out["top_speed_kmh"] = float(np.nanmax(speed) * SPEED_MS_TO_KMH)
+        body = self.axis.body
+        for speeds in (ground_speed_ms(df), _speedometer(df)):
+            if speeds is not None and np.isfinite(speeds[body]).any():
+                out["top_speed_kmh"] = float(np.nanmax(speeds[body]) * SPEED_MS_TO_KMH)
+                break
         if "accel_x" in df and "accel_y" in df and "heading" in df and len(df):
             # OutSim acceleration is a world-frame vector: rotate it by the
             # heading before splitting it into longitudinal and lateral.
@@ -730,8 +740,10 @@ class LapTelemetry:
                 pd.to_numeric(df["accel_y"], errors="coerce"),
                 pd.to_numeric(df["heading"], errors="coerce"),
             )
-            out["peak_long_g"] = _peak_abs(a_long) / self.car.g
-            out["peak_lat_g"] = _peak_abs(a_lat) / self.car.g
+            out["peak_lat_g"] = _peak(np.abs(a_lat[body])) / GRAVITY
+            out["peak_braking_g"] = max(_peak(-a_long[body]), 0.0) / GRAVITY
+            out["peak_traction_g"] = max(_peak(a_long[body]), 0.0) / GRAVITY
+            out["peak_long_g"] = max(out["peak_braking_g"], out["peak_traction_g"])
         if "ctx_pit_stop_count" in df and len(df):
             pc = pd.to_numeric(df["ctx_pit_stop_count"], errors="coerce")
             pc = pc.dropna()
@@ -745,7 +757,7 @@ class LapTelemetry:
                     # the pits from the lap out of them (lap_averages).
                     counts = pd.to_numeric(df["ctx_pit_stop_count"], errors="coerce")
                     stopped = np.flatnonzero(counts.to_numpy(dtype=float) > p_start)
-                    where = _share_driven(df, int(stopped[0]), speed)
+                    where = _share_driven(df, int(stopped[0]))
                     if where is not None:
                         out["pit_stop_at"] = where
         return out
@@ -812,33 +824,10 @@ class LapTelemetry:
         )
 
 
-def _peak_abs(values: np.ndarray) -> float:
-    """Largest magnitude among the finite samples (NaN when there are none)."""
-    finite = np.abs(values[np.isfinite(values)])
-    return float(finite.max()) if finite.size else float("nan")
-
-
-# Columns of a capture file that hold text (the ones of ``TEXT_COLUMNS``
-# that the schema has; the others are derived).
-_RAW_TEXT_COLUMNS: tuple[str, ...] = (
-    "car",
-    "ctx_track",
-    "ctx_view_car",
-    "ctx_lfs_version",
-    "ctx_view_last_hlv_name",
-    "ctx_view_tyre_compounds",
-)
-
-
-def _guessed_text_columns(df: pd.DataFrame) -> list[str]:
-    """Text columns that came out as numbers (``012345`` read as 12345)."""
-    return [
-        column
-        for column in _RAW_TEXT_COLUMNS
-        if column in df.columns
-        and pd.api.types.is_numeric_dtype(df[column])
-        and df[column].notna().any()
-    ]
+def _peak(values: np.ndarray) -> float:
+    """The level ``values`` reach for :data:`PEAK_PERCENTILE` (NaN without any)."""
+    finite = values[np.isfinite(values)]
+    return float(np.percentile(finite, PEAK_PERCENTILE)) if finite.size else float("nan")
 
 
 def _read_capture(path: Path) -> pd.DataFrame:
@@ -846,9 +835,6 @@ def _read_capture(path: Path) -> pd.DataFrame:
 
     * A file with no table at all (empty, or only its preamble) gives an
       empty table instead of an error.
-    * The car is text even when it looks like a number: a mod is named by
-      six hexadecimal digits, and pandas reads ``012345`` as 12345 and
-      ``12e345`` as infinity. Such columns are read again as text.
     * A cell of a numeric column that is not a number (the half-written
       last row of a capture that was killed) is a missing sample.
     """
@@ -856,12 +842,6 @@ def _read_capture(path: Path) -> pd.DataFrame:
         df = read_csv_dataframe(path)
     except pd.errors.EmptyDataError:
         return pd.DataFrame()
-    guessed = _guessed_text_columns(df)
-    if guessed:
-        text = pd.read_csv(path, comment="#", encoding="utf-8-sig", usecols=guessed, dtype=str)
-        if len(text) == len(df):
-            for column in guessed:
-                df[column] = text[column].to_numpy()
     return coerce_numeric_columns(df)
 
 
@@ -882,9 +862,6 @@ def _resolve_car(car: CarSpec | str | None, df: pd.DataFrame) -> CarSpec:
 # What a capture is: kind, completeness, lap time
 # ---------------------------------------------------------------------------
 
-_LAP_NAME = re.compile(r"_lap(\d+)$", re.IGNORECASE)
-_KINDS = (KIND_LAP, KIND_SESSION, KIND_IMPORT)
-
 # A lap that LFS timed differs from the same lap measured on the ruler by
 # hundredths of a second (the ruler does not start exactly on the timing
 # line). Further apart than this, the time in the file is another lap's.
@@ -900,14 +877,6 @@ _STANDING_SPEED_MS = 1.0
 _STANDING_WINDOW_S = 10.0
 # The travelled distance only says "first lap of a race" over a real stretch.
 _MIN_BODY_FOR_STILL_TRAVEL_M = 100.0
-
-
-def lap_index_from_name(path: str | Path | None) -> int | None:
-    """Lap number in a capture's file name (``..._lap07.csv`` gives 7)."""
-    if path is None:
-        return None
-    found = _LAP_NAME.search(Path(path).stem)
-    return int(found.group(1)) if found else None
 
 
 def _parse_utc(value: Any) -> float | None:
@@ -932,14 +901,6 @@ def _first_text(df: pd.DataFrame, column: str) -> str | None:
     return str(values.iloc[0]) if not values.empty else None
 
 
-def _positive(value: Any) -> float | None:
-    """``value`` as a positive finite float, else ``None`` (booleans are not numbers)."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
-    number = float(value)
-    return number if np.isfinite(number) and number > 0.0 else None
-
-
 def _last_positive(df: pd.DataFrame, column: str) -> float | None:
     """Last finite, positive value of a numeric column."""
     if column not in df.columns:
@@ -949,18 +910,20 @@ def _last_positive(df: pd.DataFrame, column: str) -> float | None:
     return float(values[-1]) if values.size else None
 
 
+def _speedometer(df: pd.DataFrame) -> np.ndarray | None:
+    """What the dashboard shows, one value per row; ``None`` without that column."""
+    if "speed_ms" not in df.columns:
+        return None
+    return pd.to_numeric(df["speed_ms"], errors="coerce").to_numpy(dtype=float)
+
+
 def _speed_over_ground(df: pd.DataFrame) -> np.ndarray | None:
     """How fast the car moves, one value per row.
 
     The OutSim ground speed; rows (or files) without it fall back to the
     speedometer, which follows the wheels. ``None`` when there is neither.
     """
-    ground = ground_speed_ms(df)
-    speedo = (
-        pd.to_numeric(df["speed_ms"], errors="coerce").to_numpy(dtype=float)
-        if "speed_ms" in df.columns
-        else None
-    )
+    ground, speedo = ground_speed_ms(df), _speedometer(df)
     if ground is None:
         return speedo
     if speedo is None:
@@ -968,12 +931,13 @@ def _speed_over_ground(df: pd.DataFrame) -> np.ndarray | None:
     return np.where(np.isfinite(ground), ground, speedo)
 
 
-def _share_driven(df: pd.DataFrame, row: int, speed: np.ndarray | None) -> float | None:
+def _share_driven(df: pd.DataFrame, row: int) -> float | None:
     """How much of the way of the file has been driven at ``row``, from 0 to 1.
 
     By the distance covered (speed over time), which does not depend on the
     track ruler: what the ruler says inside the pit lane is not relied on.
     """
+    speed = _speed_over_ground(df)
     if speed is None or "time_ms" not in df.columns or len(df) < 2:
         return None
     time_s = pd.to_numeric(df["time_ms"], errors="coerce").to_numpy(dtype=float) / 1000.0
@@ -1089,7 +1053,7 @@ def _lap_time(
     lap: LapTelemetry, *, complete: bool, race_start: bool, duration_s: float | None
 ) -> tuple[float | None, str | None]:
     """Lap time of a lap file and where it comes from (see :class:`LapFacts`)."""
-    declared = _positive(lap.meta.get("lap_time_ms"))
+    declared = positive(lap.meta.get("lap_time_ms"))
     if declared is not None:
         return declared / 1000.0, LAP_TIME_OFFICIAL
     if not complete:
@@ -1131,7 +1095,7 @@ def _describe(lap: LapTelemetry) -> LapFacts:
     samples = len(df)
 
     start_ms: float | None = None
-    duration: float | None = _positive(meta.get("duration_s"))
+    duration: float | None = positive(meta.get("duration_s"))
     if "time_ms" in df.columns and samples:
         stamps = pd.to_numeric(df["time_ms"], errors="coerce").to_numpy(dtype=float)
         timed = stamps[np.isfinite(stamps)]
@@ -1142,7 +1106,7 @@ def _describe(lap: LapTelemetry) -> LapFacts:
                 period = float(np.median(sample_period_s(df).to_numpy(dtype=float)))
                 duration = float(timed[-1] - timed[0]) / 1000.0 + period
 
-    name_index = lap_index_from_name(lap.source_path)
+    name_index = lap_index_of(lap.source_path)
     declared_index = meta.get("lap_index")
     lap_index = (
         int(declared_index)
@@ -1150,7 +1114,7 @@ def _describe(lap: LapTelemetry) -> LapFacts:
         else name_index
     )
     declared_kind = meta.get("kind")
-    kind = declared_kind if declared_kind in _KINDS else _kind_from_content(lap, name_index)
+    kind = declared_kind if declared_kind in KINDS else _kind_from_content(lap, name_index)
     car = meta.get("car") if isinstance(meta.get("car"), str) else None
     car = (car or "").strip() or _first_text(df, "car")
 

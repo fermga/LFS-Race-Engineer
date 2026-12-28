@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import pytest
@@ -13,7 +12,6 @@ pytest.importorskip("pyqtgraph")
 from lfs_telemetry import lfs_paths, user_dirs
 from lfs_telemetry.studio import __main__ as launcher
 from lfs_telemetry.studio.__main__ import resolve_workspace
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.main_window import MainWindow
 from lfs_telemetry.telemetry.replay import SCHEMA_HEADER
 from tests.studio._workbook_fixtures import dispose
@@ -24,11 +22,6 @@ _CAPTURE = (
     "0,XFG,BL1,0.0,10.0\n"
     "10,XFG,BL1,0.1,10.0\n"
 )
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 def test_folder_argument_is_the_workspace(tmp_path: Path):

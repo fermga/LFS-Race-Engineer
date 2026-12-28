@@ -7,8 +7,6 @@ that what must be painted where is known. No LFS, no capture.
 from __future__ import annotations
 
 import math
-import os
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -17,12 +15,10 @@ import pytest
 PySide6 = pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QPointF, QRectF, Qt  # noqa: E402
 from PySide6.QtGui import QColor  # noqa: E402
 
-from lfs_telemetry.studio.app import create_app  # noqa: E402
 from lfs_telemetry.studio.i18n import tr  # noqa: E402
 from lfs_telemetry.studio.signals import SignalBus  # noqa: E402
 from lfs_telemetry.studio.theme import (  # noqa: E402
@@ -35,6 +31,7 @@ from lfs_telemetry.studio.theme import (  # noqa: E402
 )
 from lfs_telemetry.studio.widgets.live_modules import tyre_risk  # noqa: E402
 from lfs_telemetry.studio.widgets.track_map_dock import TrackMapDock  # noqa: E402
+from lfs_telemetry.telemetry import tyre_state  # noqa: E402
 from lfs_telemetry.telemetry.lap import LapTelemetry  # noqa: E402
 from lfs_telemetry.telemetry.track_map import (  # noqa: E402
     PAINT_DELTA,
@@ -49,7 +46,6 @@ from lfs_telemetry.telemetry.track_map import (  # noqa: E402
     TYRE_PAST,
     worst_tyre_band,
 )
-from lfs_telemetry.telemetry.tyre_state import state_of  # noqa: E402
 from tests.studio._dock_fixtures import (  # noqa: E402
     StubLoader,
     deliver,
@@ -61,11 +57,6 @@ from tests.studio._workbook_fixtures import dispose  # noqa: E402
 RADIUS = 100.0
 LAP = 2.0 * math.pi * RADIUS
 WHEELS = ("FL", "FR", "RL", "RR")
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture
@@ -342,8 +333,20 @@ def test_tyres_are_painted_in_the_four_bands_of_the_grip_panel(scene):
     assert bands == panel
 
 
-def test_the_bands_of_the_map_are_the_ones_the_grip_panel_shows_for_a_wheel():
-    """One wheel, a thousand states: the map and the live panel agree on every one."""
+def _band(row: dict, speed_ms: float) -> float:
+    """The band of one wheel by what it does, as the live capture tells it."""
+    grip = tyre_state.grip_in_hand(row)
+    if grip is None:
+        return math.nan
+    if any(tyre_state.events_of(row, speed_ms)):
+        peaks = tyre_state.slip_in_peaks(row["slip_ratio"], row["tan_slip"])
+        return TYRE_FAR if peaks >= tyre_state.FAR_PAST_PEAK else TYRE_PAST
+    near = grip <= 1.0 - tyre_state.NEAR_LIMIT_SLIP_FRACTION
+    return TYRE_NEAR if near else TYRE_GOOD
+
+
+def test_the_bands_of_the_map_follow_what_each_wheel_does():
+    """One wheel, a thousand states: the map says of each what the live capture would."""
     rng = np.random.default_rng(11)
     n = 1000
     import pandas as pd
@@ -363,13 +366,6 @@ def test_the_bands_of_the_map_are_the_ones_the_grip_panel_shows_for_a_wheel():
 
     band = worst_tyre_band(LapTelemetry(raw=frame, car=CarSpec()).enriched)
     assert band is not None
-    by_panel = {
-        tyre_risk._BAND_AIRBORNE: math.nan,
-        tyre_risk._BAND_GOOD: TYRE_GOOD,
-        tyre_risk._BAND_MARGINAL: TYRE_NEAR,
-        tyre_risk._BAND_PAST: TYRE_PAST,
-        tyre_risk._BAND_SLIDING: TYRE_FAR,
-    }
     seen = set()
     for i in range(n):
         row = {
@@ -379,7 +375,7 @@ def test_the_bands_of_the_map_are_the_ones_the_grip_panel_shows_for_a_wheel():
             "load_n": rows["vertical_load_n"][i],
             "touching": bool(rows["touching"][i]),
         }
-        expected = by_panel[tyre_risk.band_of(state_of(row, float(speed[i])))]
+        expected = _band(row, float(speed[i]))
         seen.add(expected)
         assert band[i] == expected or (math.isnan(band[i]) and math.isnan(expected)), (i, row)
     assert {TYRE_GOOD, TYRE_NEAR, TYRE_PAST, TYRE_FAR} <= seen

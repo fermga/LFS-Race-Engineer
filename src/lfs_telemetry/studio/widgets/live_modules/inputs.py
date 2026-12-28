@@ -26,12 +26,7 @@ from ...theme import (
 )
 from .._format import NO_VALUE, format_gear, format_rpm
 from ..live_data_source import LiveDataSource
-from ._base import (
-    NOTE_PT,
-    VALUE_PT,
-    _LiveModuleWindow,
-    fit_width,
-)
+from ._base import DEFAULT_OPACITY, NOTE_PT, VALUE_PT, _LiveModuleWindow, fit_width
 from ._lamp import _FlashingWindow, paint_row
 
 #: The lowest rev limit that can be set.
@@ -47,7 +42,7 @@ class GearWindow(_LiveModuleWindow):
         self,
         source: LiveDataSource,
         *,
-        opacity: float = 0.85,
+        opacity: float = DEFAULT_OPACITY,
     ) -> None:
         super().__init__(
             source,
@@ -101,7 +96,7 @@ class RpmWindow(_FlashingWindow):
         self,
         source: LiveDataSource,
         *,
-        opacity: float = 0.85,
+        opacity: float = DEFAULT_OPACITY,
         rev_limit: float = REV_LIMIT_RPM,
     ) -> None:
         super().__init__(

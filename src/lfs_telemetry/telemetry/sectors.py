@@ -46,7 +46,8 @@ from .lap import LAP_TIME_OFFICIAL, LapTelemetry, _last_positive
 # Two positions closer than this are the same point of the track.
 _SAME_POINT_M: float = 1.0
 
-_SPLIT_COLUMNS: tuple[str, ...] = (
+#: Where a capture keeps the splits of the last lap, as LFS timed them.
+SPLIT_COLUMNS: tuple[str, ...] = (
     "ctx_view_last_split1_ms",
     "ctx_view_last_split2_ms",
     "ctx_view_last_split3_ms",
@@ -184,7 +185,7 @@ def insim_split_distances_m(lap: LapTelemetry) -> list[float]:
     length = lap.axis.track_length_m
     end_time = float(progress.time_at(length)) if length else float("nan")
     out: set[float] = set()
-    for column in _SPLIT_COLUMNS:
+    for column in SPLIT_COLUMNS:
         split_ms = _last_positive(lap.raw, column)
         if split_ms is None:
             continue
@@ -387,6 +388,7 @@ def theoretical_best(
 
 
 __all__ = [
+    "SPLIT_COLUMNS",
     "Sector",
     "TheoreticalBest",
     "insim_split_distances_m",

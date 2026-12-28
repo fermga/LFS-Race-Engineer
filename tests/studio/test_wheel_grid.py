@@ -2,23 +2,15 @@
 
 from __future__ import annotations
 
-import sys
-
 import numpy as np
 import pytest
 
 pytest.importorskip("PySide6")
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.charts.wheel_grid import WheelGridChart
 from tests.studio._workbook_fixtures import dispose, make_lap
 
 WHEELS = ("FL", "FR", "RL", "RR")
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 def _lap(name: str = "a.csv", seed: int = 0):

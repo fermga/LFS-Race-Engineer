@@ -20,26 +20,12 @@ from lfs_telemetry.app.capture_runner import (
     cli_launch_prefix,
 )
 from lfs_telemetry.telemetry.live import UdpPortInUseError, open_udp_listener
+from tests._shared import free_port, free_ports, wait_until
 
 # A stand-in for the capture that obeys nothing but the operating system.
 DEAF_CHILD = "import time\nprint('up', flush=True)\nwhile True:\n    time.sleep(0.05)\n"
 # The same, deaf to a polite termination too (POSIX: SIGTERM can be ignored).
 STUBBORN_CHILD = "import signal\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\n" + DEAF_CHILD
-
-
-def _free_port(kind: int) -> int:
-    """A port of ``kind`` (UDP or TCP) nobody listens on right now."""
-    with socket.socket(socket.AF_INET, kind) as sock:
-        sock.bind(("127.0.0.1", 0))
-        return int(sock.getsockname()[1])
-
-
-def _until(condition, timeout_s: float, what: str) -> None:
-    deadline = time.monotonic() + timeout_s
-    while not condition():
-        if time.monotonic() > deadline:
-            raise AssertionError(f"timed out waiting for {what}")
-        time.sleep(0.02)
 
 
 def _log(runner: CaptureRunner) -> str:
@@ -68,7 +54,7 @@ def _snapshot(live_file: Path) -> dict:
 def _start_child(tmp_path: Path, code: str, **waits: float) -> CaptureRunner:
     runner = CaptureRunner(launcher=[sys.executable, "-c", code], **waits)
     runner.start(workspace=tmp_path)
-    _until(lambda: "up" in runner.status()["log"], 60, "the child to start")
+    wait_until(lambda: "up" in runner.status()["log"], 60, "the child to start")
     return runner
 
 
@@ -131,7 +117,7 @@ sys.exit(3)
     runner = CaptureRunner(launcher=[sys.executable, "-c", code])
     runner.start(workspace=tmp_path)
     assert runner.wait(10.0)
-    _until(lambda: runner.status()["exit_code"] is not None, 5, "the exit code")
+    wait_until(lambda: runner.status()["exit_code"] is not None, 5, "the exit code")
     final = runner.status()
     (lap,) = (p for p in tmp_path.rglob("*") if p.is_file())
     assert lap.name == "stint_20261225-101500_XFG_BL1_lap02.csv"
@@ -170,11 +156,11 @@ def test_stop_ends_a_capture_that_is_still_waiting_for_lfs(tmp_path):
     LFS is not running: the capture retries the InSim connection for ever.
     Asked to stop, it must end within 3 s and give the UDP ports back.
     """
-    outsim, outgauge = _free_port(socket.SOCK_DGRAM), _free_port(socket.SOCK_DGRAM)
+    outsim, outgauge = free_ports(2)
     runner = CaptureRunner()
     runner.start(
         workspace=tmp_path,
-        insim_port=_free_port(socket.SOCK_STREAM),  # nothing listens there
+        insim_port=free_port(socket.SOCK_STREAM),  # nothing listens there
         outsim_port=outsim,
         outgauge_port=outgauge,
     )
@@ -182,12 +168,12 @@ def test_stop_ends_a_capture_that_is_still_waiting_for_lfs(tmp_path):
     try:
         # The capture publishes its snapshot from its first moment: the
         # file tells that the process is up and waiting.
-        _until(lambda: live_file.exists() or not runner.running, 90, "the capture to start")
+        wait_until(lambda: live_file.exists() or not runner.running, 90, "the capture to start")
         assert runner.running, _log(runner)
         with pytest.raises(UdpPortInUseError):
             open_udp_listener("127.0.0.1", outsim, "OutSim")
         # What the capture said on its event channel: it waits for LFS.
-        _until(lambda: runner.status()["insim"] == INSIM_WAITING, 10, "the insim_waiting event")
+        wait_until(lambda: runner.status()["insim"] == INSIM_WAITING, 10, "the insim_waiting event")
         assert runner.status()["armed"] is False
 
         asked_at = time.monotonic()
@@ -200,7 +186,7 @@ def test_stop_ends_a_capture_that_is_still_waiting_for_lfs(tmp_path):
 
     assert ended, f"still running {took_s:.1f} s after Stop:\n{_log(runner)}"
     assert took_s < 3.0
-    _until(lambda: runner.status()["exit_code"] is not None, 5, "the exit code")
+    wait_until(lambda: runner.status()["exit_code"] is not None, 5, "the exit code")
     assert runner.status()["exit_code"] == 0, _log(runner)
     assert "stop-file detected" in _log(runner)
     assert "terminating" not in _log(runner), "it stopped by itself"
@@ -219,14 +205,14 @@ def test_a_capture_started_from_studio_passes_the_telemetry_on(tmp_path):
     process, real datagrams. LFS is not running, so the capture is still
     waiting for InSim, and it passes the packets on all the same.
     """
-    outsim, outgauge = _free_port(socket.SOCK_DGRAM), _free_port(socket.SOCK_DGRAM)
+    outsim, outgauge = free_ports(2)
     crew_chief = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     crew_chief.bind(("127.0.0.1", 0))
     crew_chief.settimeout(0.5)
     runner = CaptureRunner()
     runner.start(
         workspace=tmp_path,
-        insim_port=_free_port(socket.SOCK_STREAM),  # nothing listens there
+        insim_port=free_port(socket.SOCK_STREAM),  # nothing listens there
         outsim_port=outsim,
         outgauge_port=outgauge,
         forward_outsim=[str(crew_chief.getsockname()[1])],
@@ -235,7 +221,7 @@ def test_a_capture_started_from_studio_passes_the_telemetry_on(tmp_path):
     packet = b"LFST" + bytes(range(200)) + bytes(76)  # 280 bytes, like OutSim Opts 1ff
     got = b""
     try:
-        _until(lambda: live_file.exists() or not runner.running, 90, "the capture to start")
+        wait_until(lambda: live_file.exists() or not runner.running, 90, "the capture to start")
         assert runner.running, _log(runner)
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as lfs:
             for _ in range(40):  # the ports are bound a moment after the file appears
@@ -263,7 +249,7 @@ def test_a_capture_that_ignores_the_stop_file_is_terminated(tmp_path):
 
     assert runner.wait(10.0), _log(runner)
     assert not runner.running
-    _until(lambda: runner.status()["exit_code"] is not None, 5, "the exit code")
+    wait_until(lambda: runner.status()["exit_code"] is not None, 5, "the exit code")
     assert runner.status()["exit_code"] != 0
     assert "did not stop within 0.3 s: terminating it" in _log(runner)
     assert runner.stop() == "Not running"
@@ -302,7 +288,7 @@ def test_a_new_capture_can_start_once_the_old_one_was_stopped(tmp_path):
 
     try:
         assert runner.start(workspace=tmp_path).startswith("Started: ")
-        _until(lambda: "up" in runner.status()["log"], 60, "the second child")
+        wait_until(lambda: "up" in runner.status()["log"], 60, "the second child")
         assert "terminating" not in _log(runner), "the log is that of the new capture"
     finally:
         runner.stop()
@@ -351,8 +337,8 @@ async def test_a_real_capture_tells_studio_what_happens_to_it(tmp_path):
         TINY["TINY_NPL"]: lambda req_i: [is_npl(1, req_i=req_i)],
         TINY["TINY_RST"]: lambda req_i: [is_rst(req_i=req_i)],
     }
-    outsim, outgauge = _free_port(socket.SOCK_DGRAM), _free_port(socket.SOCK_DGRAM)
-    insim_port = _free_port(socket.SOCK_STREAM)
+    outsim, outgauge = free_ports(2)
+    insim_port = free_port(socket.SOCK_STREAM)
     runner = CaptureRunner()
     runner.start(
         workspace=tmp_path, insim_port=insim_port, outsim_port=outsim, outgauge_port=outgauge
@@ -401,7 +387,7 @@ async def test_a_real_capture_tells_studio_what_happens_to_it(tmp_path):
         if runner.running:
             runner._proc.kill()
 
-    _until(lambda: runner.status()["exit_code"] is not None, 5, "the exit code")
+    wait_until(lambda: runner.status()["exit_code"] is not None, 5, "the exit code")
     final = runner.status()
     assert final["exit_code"] == 0 and final["finished"] and final["error"] == "", _log(runner)
     # 400 pairs were sent. UDP gives no promise, and a busy machine dropped

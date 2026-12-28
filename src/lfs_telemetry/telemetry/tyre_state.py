@@ -32,23 +32,25 @@ was on for 27 % of a lap in which no wheel ever slid. An event is a tyre
 whose whole patch slides *and* whose slip is half as much again as the
 slip of the peak.
 
-How far past the limit matters too. The slip of an event, counted in
-peaks, is its *excess*: 1.5 where an event begins, 3 with the wheel
+How far past the limit matters too, for the map of Studio. The slip of an
+event, counted in peaks, is 1.5 where the event begins, 3 with the wheel
 turning 21 % off the road speed or sliding at 23 degrees, 14 with the
 wheel locked. A driver with on-off controls (a gamepad: full throttle 80 %
 of the time, the steering at its stop in every corner) spent a quarter of
 a session past 3 and almost none between 1.5 and 3: with one colour for
-both, the panel went from green to red with nothing in between and gave
+both, the picture went from green to red with nothing in between and gave
 nothing to learn from. So past the limit is told from far past it.
 """
 
 from __future__ import annotations
 
-import math
 from collections.abc import Mapping
-from typing import Any, NamedTuple
+from typing import Any
 
 import numpy as np
+
+from .constants import SPEED_MS_TO_KMH
+from .finite import finite
 
 #: Tyre load below which a wheel counts as in the air, N.
 MIN_LOAD_N = 50.0
@@ -70,7 +72,7 @@ FAR_PAST_PEAK = 3.0
 
 #: A wheel that stops with the car is not a lock-up, and a slip angle
 #: means nothing at walking pace.
-LOCK_MIN_SPEED_MS = 25.0 / 3.6
+LOCK_MIN_SPEED_MS = 25.0 / SPEED_MS_TO_KMH
 SLIDE_MIN_SPEED_MS = 3.0
 
 
@@ -114,7 +116,7 @@ def slip_in_peaks(slip_ratio: Any, tan_slip: Any) -> Any:
 
     The slip ratio and the slip angle together, each over the one at which
     the tyre gives its peak force. For a tyre past its limit (an event of
-    :func:`classify`) this is its excess.
+    :func:`classify`) it says how far past it is.
     """
     with np.errstate(invalid="ignore"):
         return np.hypot(
@@ -123,89 +125,46 @@ def slip_in_peaks(slip_ratio: Any, tan_slip: Any) -> Any:
         )
 
 
-class TyreState(NamedTuple):
-    """One wheel at one instant."""
-
-    #: The wheel is on the ground and carries load.
-    on_ground: bool
-    #: Share of the contact patch that still grips, 0 to 1 (1 in the air).
-    reserve: float
-    lock: bool
-    spin: bool
-    slide: bool
-    #: Slip in peaks while past the limit (1.5 and more); 0 otherwise.
-    excess: float = 0.0
-
-    @property
-    def past_limit(self) -> bool:
-        return self.lock or self.spin or self.slide
-
-    @property
-    def far_past_limit(self) -> bool:
-        return self.past_limit and self.excess >= FAR_PAST_PEAK
-
-    @property
-    def near_limit(self) -> bool:
-        return self.on_ground and self.reserve <= 1.0 - NEAR_LIMIT_SLIP_FRACTION
-
-
 def _number(row: Mapping[str, Any], key: str) -> float:
-    value = row.get(key)
-    try:
-        number = float(value) if value is not None else 0.0
-    except (TypeError, ValueError):
-        return 0.0
-    return number if math.isfinite(number) else 0.0
+    return finite(row.get(key)) or 0.0
 
 
 def _loaded(row: Mapping[str, Any]) -> bool:
     return bool(row.get("touching", False)) and _number(row, "load_n") >= MIN_LOAD_N
 
 
-def _reserve(row: Mapping[str, Any]) -> float:
-    worst = max(_number(row, "slip_frac"), _number(row, "slip_frac_peak"))
-    return max(0.0, min(1.0, 1.0 - worst))
-
-
 def grip_in_hand(row: Mapping[str, Any]) -> float | None:
-    """Share of the contact patch of a tyre row that still grips, to show it: 0 to 1.
+    """Share of the contact patch that still grips, 0 to 1, of a tyre row of the live snapshot.
 
-    ``None`` without a reading, and in the air: :func:`state_of` gives such a
-    wheel a nominal reserve of 1, which would read as all the grip there is.
+    The least of the time since the snapshot before, when the row has
+    ``slip_frac_peak``, the highest slip fraction of that time. ``None``
+    without a reading, and in the air.
     """
-    fraction = row.get("slip_frac")
-    if isinstance(fraction, bool) or not isinstance(fraction, (int, float)):
+    fraction = finite(row.get("slip_frac"))
+    if fraction is None or not 0.0 <= fraction <= 1.0 or not _loaded(row):
         return None
-    return _reserve(row) if 0.0 <= fraction <= 1.0 and _loaded(row) else None
+    return max(0.0, 1.0 - max(fraction, _number(row, "slip_frac_peak")))
 
 
-def state_of(row: Mapping[str, Any], speed_ms: float) -> TyreState:
-    """State of the wheel of a tyre row of the live snapshot.
+def events_of(row: Mapping[str, Any], speed_ms: float) -> tuple[bool, bool, bool]:
+    """``(lock, spin, slide)`` of the wheel of a tyre row of the live snapshot.
 
     The row has ``slip_frac``, ``slip_ratio``, ``tan_slip``, ``load_n`` and
-    ``touching``. With ``slip_frac_peak`` (the highest slip fraction since
-    the snapshot before) the reserve is the lowest of that time, and the
-    events the row already carries (``lock``, ``spin``, ``slide``: any
-    sample since the snapshot before, with ``slip_excess``, the highest
-    excess among them) are added to those of this instant.
+    ``touching``. The events it already carries (``lock``, ``spin``,
+    ``slide``: any sample since the snapshot before) are added to those of
+    this instant.
     """
     if not _loaded(row):
-        return TyreState(False, 1.0, False, False, False)
-    ratio, tan_slip = _number(row, "slip_ratio"), _number(row, "tan_slip")
-    lock, spin, slide = classify(
-        _number(row, "slip_frac"), ratio, tan_slip, _number(row, "load_n"), True, speed_ms
+        return False, False, False
+    fraction, ratio, tan_slip, load = (
+        _number(row, key) for key in ("slip_frac", "slip_ratio", "tan_slip", "load_n")
     )
-    excess = _number(row, "slip_excess")
-    if lock or spin or slide:
-        excess = max(excess, float(slip_in_peaks(ratio, tan_slip)))
+    now = classify(fraction, ratio, tan_slip, load, True, speed_ms)
     lock, spin, slide = (
-        bool(lock) or bool(row.get("lock", False)),
-        bool(spin) or bool(row.get("spin", False)),
-        bool(slide) or bool(row.get("slide", False)),
+        bool(on) or bool(row.get(event, False))
+        for on, event in zip(now, ("lock", "spin", "slide"), strict=True)
     )
-    if (lock or spin or slide) and excess < PAST_PEAK:
-        excess = PAST_PEAK  # an event reported without its size: the least it can be
-    return TyreState(True, _reserve(row), lock, spin, slide, excess)
+    return lock, spin, slide
 
 
 __all__ = [
@@ -218,9 +177,8 @@ __all__ = [
     "PEAK_TAN_SLIP",
     "SATURATED_SLIP_FRACTION",
     "SLIDE_MIN_SPEED_MS",
-    "TyreState",
     "classify",
+    "events_of",
     "grip_in_hand",
     "slip_in_peaks",
-    "state_of",
 ]

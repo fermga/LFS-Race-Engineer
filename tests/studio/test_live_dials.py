@@ -13,8 +13,6 @@ instruments of the cars. Pinned here:
 
 from __future__ import annotations
 
-import sys
-
 import pytest
 
 pytest.importorskip("PySide6")
@@ -26,7 +24,6 @@ from PySide6.QtGui import QFontMetricsF, QImage
 from lfs_telemetry.appearance import RACE_CLOCK
 from lfs_telemetry.signs import GaugeScale
 from lfs_telemetry.studio import theme
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.widgets._format import NO_VALUE
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
 from lfs_telemetry.studio.widgets.live_modules import (
@@ -43,6 +40,7 @@ from tests.studio._live_fixtures import (
     dispose,
     go_stale,
     next_picture,
+    on_screen,
     real_snapshot,
     show,
 )
@@ -50,11 +48,6 @@ from tests.studio._live_fixtures import (
 #: Pixels under the needle, fifty from the hub, when it points to the start of
 #: the scale, to its middle and to its end.
 LOWER_LEFT, TOP, LOWER_RIGHT = (62, 133), (98, 48), (133, 133)
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture()
@@ -77,13 +70,6 @@ def make(source):
 
     yield build
     dispose(*made)
-
-
-def _on_screen(win) -> QImage:
-    img = QImage(win.width(), win.height(), QImage.Format.Format_ARGB32_Premultiplied)
-    img.fill(0)
-    win.render(img)
-    return img
 
 
 def _speed(kmh: float) -> dict:
@@ -286,7 +272,7 @@ def test_a_new_scale_takes_the_needle_straight_to_its_place(source, gliding):
     win, _wait = gliding
     source.feed(_speed(90.0))
     win.set_full_scale_kmh(180)
-    assert _is_needle(_on_screen(win), TOP)
+    assert _is_needle(on_screen(win), TOP)
 
 
 def test_a_picture_of_a_hidden_dial_shows_its_reading(source, make):
@@ -315,7 +301,7 @@ def test_the_face_is_drawn_once_for_the_screen_and_once_for_vr(source, make, mon
     for kmh in (0.0, 90.0, 180.0):
         source.feed(_speed(kmh))
         win.render_to_image()
-        _on_screen(win)
+        on_screen(win)
     assert drawn == ["vr", "screen"]
     for change in (
         lambda: win.set_full_scale_kmh(200),
@@ -324,8 +310,8 @@ def test_the_face_is_drawn_once_for_the_screen_and_once_for_vr(source, make, mon
     ):
         drawn.clear()
         change()
-        _on_screen(win)
-        _on_screen(win)
+        on_screen(win)
+        on_screen(win)
         assert drawn == ["screen"]
 
 

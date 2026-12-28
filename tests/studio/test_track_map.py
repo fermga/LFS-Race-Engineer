@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import itertools
 import math
-import sys
 from copy import deepcopy
 
 import numpy as np
@@ -27,7 +26,6 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QApplication
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.theme import MAP_ARROW_COLORS, OVERLAY_GUIDE
 from lfs_telemetry.studio.widgets._plot_items import TrackOutlineItem
@@ -55,11 +53,6 @@ from lfs_telemetry.telemetry.map_style import (
 from lfs_telemetry.telemetry.observer_feed import observer_state
 from lfs_telemetry.telemetry.track.loader import cached_track_geometry
 from tests.studio._live_fixtures import dispose
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture()

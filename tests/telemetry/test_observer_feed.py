@@ -15,7 +15,6 @@ from lfs_telemetry.telemetry.observer_feed import (
     GapWatch,
     PlaceWatch,
     TyreWatch,
-    fastest_lap,
     observer_state,
     track_outline,
     venue_outline,
@@ -1014,10 +1013,11 @@ def test_the_chequered_flag_falls_when_a_car_finishes_the_race():
 
 def test_fastest_lap_ignores_cars_without_a_time():
     rows = [car(1, 1, "A"), car(2, 2, "B", best_lap_ms=0), car(3, 3, "C", best_lap_ms=88_000)]
-    assert fastest_lap(rows) == ("C", 88_000)
-    assert fastest_lap([car(1, 1, "A")]) is None
-    assert fastest_lap([]) is None
-    assert observer_state(snap([car(1, 1, "A")]))["rows"][0]["fastest"] is False
+    state = observer_state(snap(rows))
+    assert state["fastest"] == {"name": "C", "ms": 88_000}
+    assert [row["fastest"] for row in state["rows"]] == [False, False, True]
+    alone = observer_state(snap([car(1, 1, "A")]))
+    assert (alone["fastest"], alone["rows"][0]["fastest"]) == (None, False)
 
 
 # ---------------------------------------------------------------------------

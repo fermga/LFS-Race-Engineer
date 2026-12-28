@@ -39,6 +39,8 @@ from typing import Any, NamedTuple, Protocol
 
 import numpy as np
 
+from .finite import finite
+
 __all__ = ["CarLap", "CarLaps", "Route"]
 
 #: A car without a new position for longer than this (s of the race) did
@@ -95,12 +97,6 @@ class CarLap(NamedTuple):
     y: np.ndarray
 
 
-def _number(value: object) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, int | float):
-        return None
-    return float(value) if math.isfinite(value) else None
-
-
 def _whole(value: object) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
@@ -111,7 +107,7 @@ def _where(row: Mapping[str, Any], route: Route) -> tuple[float, float, float, f
     ``None`` when the snapshot does not say: a car that lags has no place
     in it, and one that LFS has off the road no node to look for it near.
     """
-    x, y, kmh = (_number(row.get(key)) for key in ("x", "y", "speed_kmh"))
+    x, y, kmh = (finite(row.get(key)) for key in ("x", "y", "speed_kmh"))
     if x is None or y is None or kmh is None:
         return None
     place = route.position(row.get("node"), x, y)
@@ -219,7 +215,7 @@ class CarLaps:
         configuration, a track the application has no table of) no lap is
         kept.
         """
-        now = _number(snapshot.get("ts"))
+        now = finite(snapshot.get("ts"))
         session = snapshot.get("session_generation"), snapshot.get("track")
         # A snapshot without a clock is of no capture: nothing is as far from the last one.
         apart = math.nan if now is None else now - self._now
@@ -232,10 +228,10 @@ class CarLaps:
         if now is None:
             return
         self._now = now
-        rate = _number(snapshot.get("game_pace"))
+        rate = finite(snapshot.get("game_pace"))
         # With every trail gone, what the clock reads from here on is all the same.
         self._clock += apart * (1.0 if rate is None else rate)
-        age = _number(snapshot.get("cars_age_s"))
+        age = finite(snapshot.get("cars_age_s"))
         rows = snapshot.get("standings")
         if route is None or age is None or not isinstance(rows, list) or not route.lap_m > 0.0:
             self._trails.clear()

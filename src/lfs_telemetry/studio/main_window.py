@@ -639,17 +639,6 @@ class MainWindow(QMainWindow):
             act.setChecked(c == code)
         if code == current_language():
             return  # back to the language on screen: nothing to restart
-        names = {
-            "en": tr("English"),
-            "es": tr("Spanish"),
-            "fr": tr("French"),
-            "de": tr("German"),
-            "it": tr("Italian"),
-            "pt": tr("Portuguese"),
-            "ru": tr("Russian"),
-            "zh": tr("Chinese"),
-            "tr": tr("Turkish"),
-        }
         answer = QMessageBox.question(
             self,
             tr("Language"),
@@ -657,7 +646,7 @@ class MainWindow(QMainWindow):
                 "Language: {language}. The change takes effect the next time the "
                 "application starts; until then the interface stays as it is."
                 "\n\nRestart now?",
-            ).format(language=names.get(code, code)),
+            ).format(language=LANGUAGE_NAMES[code]),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )

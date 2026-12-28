@@ -14,27 +14,17 @@ that fails to construct or paint is caught early.
 
 from __future__ import annotations
 
-import os
-import sys
-
 import pytest
 
 PySide6 = pytest.importorskip("PySide6")
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtGui import QImage  # noqa: E402
 
-from lfs_telemetry.studio.app import create_app  # noqa: E402
 from lfs_telemetry.studio.widgets import live_modules as lm  # noqa: E402
 from lfs_telemetry.studio.widgets.live_data_source import (  # noqa: E402
     LiveDataSource,
 )
 from tests.studio._live_fixtures import real_snapshot  # noqa: E402
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture()

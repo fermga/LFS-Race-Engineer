@@ -63,7 +63,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pyqtgraph as pg
-from PySide6.QtCore import QPoint, QSettings, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QSettings, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QImage
 from PySide6.QtWidgets import (
     QApplication,
@@ -93,10 +93,11 @@ from PySide6.QtWidgets import (
 )
 
 from ...lfs_paths import settings as app_settings
-from ...lfs_paths import settings_int
+from ...lfs_paths import settings_bool, settings_int
 from ...telemetry import LapTelemetry, channel_info
 from ...telemetry.channels import CHANNELS
 from ...telemetry.display import axis_range, display_for
+from ...telemetry.file_identity import file_key
 from .. import export, theme
 from ..chart_theme import style_plot
 from ..charts import LapLegend, MultiChannelChart, XYScatterPanel, lap_display_names
@@ -126,6 +127,7 @@ from ..workbooks import (
 )
 from ._channel_readout import ChannelReadout
 from ._chart_export import choose_export_file, style_export_button, write_export
+from ._delta_strip import DeltaStrip
 from ._info_button import InfoButton
 from .capture_bar import ElidedLabel
 from .channels_dock import ChannelsDock, channel_search_key
@@ -194,25 +196,12 @@ def _user_key(path: str | Path) -> str:
     return f"{_USER_PREFIX}{Path(path).name}"
 
 
-def _as_bool(value: object, default: bool) -> bool:
-    """A QSettings value as a bool (an INI file gives back text)."""
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        text = value.strip().lower()
-        if text in ("1", "true", "yes", "on"):
-            return True
-        if text in ("0", "false", "no", "off"):
-            return False
-    return default
-
-
 def _same_file(a: Path, b: Path) -> bool:
     """True if ``a`` and ``b`` name the same file (case rules of the OS)."""
     try:
         return os.path.samefile(a, b)
     except OSError:
-        return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+        return file_key(a) == file_key(b)
 
 
 # ---------------------------------------------------------------------------
@@ -1375,7 +1364,7 @@ class WorkbookTab(QWidget):
         self._selection = selection or LapSet(loader, signals, self)
         self._axis_kind: str = self._restore_axis_kind()
         # Graphs of a worksheet zoom and pan together (a view preference).
-        self._link_x: bool = _as_bool(self._settings().value(_SETTINGS_LINK_X, True), True)
+        self._link_x: bool = settings_bool(self._settings().value(_SETTINGS_LINK_X), True)
         self._purge_legacy_size_keys()
         # Overlay / Normalize of the single-chart dock this tab replaced.
         # Nothing reads them any more (they are per card now).
@@ -1608,17 +1597,11 @@ class WorkbookTab(QWidget):
         # The time gained or lost against the reference lap is the same
         # whatever worksheet is on screen: one strip above them all, in
         # step with their zoom and their cursor.
-        self._delta_strip = QWidget(self)
-        strip_row = QHBoxLayout(self._delta_strip)
-        self._delta_strip_row = strip_row
+        self._delta_strip = DeltaStrip(self, height=_DELTA_STRIP_HEIGHT, axis_kind=self._axis_kind)
+        # About what a card leaves it, until there is one to measure.
         scroll_bar = QApplication.style().pixelMetric(QStyle.PixelMetric.PM_ScrollBarExtent)
-        strip_row.setContentsMargins(_CARD_INSET, 0, _CARD_INSET + scroll_bar, 0)
-        self._delta_chart = MultiChannelChart(self._delta_strip, analysis=True)
-        self._delta_chart.set_x_title_visible(False)
-        self._delta_chart.set_axis_kind(self._axis_kind)
-        strip_row.addWidget(self._delta_chart)
-        self._delta_strip.setFixedHeight(_DELTA_STRIP_HEIGHT)
-        self._delta_strip.hide()
+        self._delta_strip.set_insets(_CARD_INSET, _CARD_INSET + scroll_bar)
+        self._delta_chart = self._delta_strip.chart
         self._delta_chart.cursor_moved.connect(self._signals.cursor_moved)
         self._delta_chart.cursor_left.connect(self._on_chart_cursor_left)
         self._delta_chart.x_range_changed.connect(self._on_delta_zoomed)
@@ -2201,22 +2184,10 @@ class WorkbookTab(QWidget):
         self._fit_delta_strip()
 
     def _fit_delta_strip(self) -> None:
-        """Make the strip's plot as wide as the plots of the cards under it.
-
-        The cards sit inside a frame, a margin and a scroll bar whose
-        widths depend on the style: measured, not assumed, so that one
-        crosshair is one straight line from the strip down the page.
-        """
+        """Give the strip the width of the plots of the cards under it."""
         charts = [c for c in self._page_charts(self._current_page()) if c.isVisible()]
-        if not charts or not self._delta_strip.isVisible():
-            return
-        reference = charts[0]
-        left = reference.mapTo(self, QPoint(0, 0)).x() - self._delta_strip.x()
-        right = self._delta_strip.width() - left - reference.width()
-        margins = (max(left, 0), 0, max(right, 0), 0)
-        current = self._delta_strip_row.contentsMargins()
-        if (current.left(), current.right()) != (margins[0], margins[2]):
-            self._delta_strip_row.setContentsMargins(*margins)
+        if charts and self._delta_strip.isVisible():
+            self._delta_strip.line_up_with(charts[0])
 
     def _fit_export_labels(self) -> None:
         """Shorten both buttons together and return the space to the lap legend."""

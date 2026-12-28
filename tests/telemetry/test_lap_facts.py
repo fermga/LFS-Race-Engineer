@@ -16,7 +16,6 @@ from lfs_telemetry.telemetry.lap import (
     LAP_TIME_MEASURED,
     LAP_TIME_OFFICIAL,
     LapTelemetry,
-    lap_index_from_name,
 )
 from tests.lap_builders import LENGTH, as_lap, drive, flying_lap, row_at, write_capture
 from tests.synth import real_lap_csv, real_session_csv
@@ -272,14 +271,6 @@ def test_an_empty_table_is_nothing_to_average():
     assert facts.samples == 0 and not facts.complete and not facts.is_flying
     assert facts.lap_time_s is None and facts.duration_s is None
     assert empty.summary["samples"] == 0 and empty.summary["car"] is None
-
-
-def test_lap_number_in_the_file_name():
-    assert lap_index_from_name("stint_20260705-105621_20260705-105953_XFG_BL1_lap00.csv") == 0
-    assert lap_index_from_name(Path("a/b/raf_Tester_BL1_FBM_LAP117.CSV")) == 117
-    assert lap_index_from_name("stint_20260705-105621.csv") is None
-    assert lap_index_from_name("lap_times.csv") is None
-    assert lap_index_from_name(None) is None
 
 
 def test_real_capture_is_one_session_and_two_laps():

@@ -70,7 +70,7 @@ from ...telemetry.damper_histogram import (
 )
 from ...telemetry.display import axis_range, display_for
 from .. import theme
-from ..chart_theme import style_plot
+from ..chart_theme import style_plot, swatch_html
 from ..charts.lap_legend import lap_display_names
 from ..i18n import tr
 from ..models import LapLoader
@@ -79,10 +79,10 @@ from ..theme import (
     WHEEL_GRID_LAYOUT as _GRID_LAYOUT,
 )
 from ._chart_export import add_table_exports
+from ._format import MINUS, signed
 from ._info_button import InfoButton
 from ._session_help import session_help
 from ._type import FONT_FAMILY
-from .stint_tab import swatch_html
 
 LOG = logging.getLogger(__name__)
 
@@ -206,7 +206,7 @@ def _high_speed_comparison(
             continue
         names = " ".join(swatch_html(theme.wheel_color(wheel), wheel) for wheel in wheels)
         # A greater high-speed share is neither a gain nor a loss.
-        amount = f"{change:+.1f}".replace("-", "−")
+        amount = signed(change, 1)
         labels.append(
             f"{names} {html.escape(side)} "
             f"<span style='font-family:\"{theme.current_skin().digits}\"; font-weight:600'>"
@@ -253,10 +253,10 @@ def histogram_table_html(hist: DamperHistogram, compare: DamperHistogram | None 
                 [
                     _td(f"{a_avg:.1f}"),
                     _td(f"{b_avg:.1f}"),
-                    _td(f"{b_avg - a_avg:+.1f}", difference=True),
+                    _td(signed(b_avg - a_avg, 1), difference=True),
                     _td(f"{a_high:.1f}"),
                     _td(f"{b_high:.1f}"),
-                    _td(f"{b_high - a_high:+.1f}", difference=True),
+                    _td(signed(b_high - a_high, 1), difference=True),
                 ],
             )
             for label, (a_avg, _a_low, a_high), (b_avg, _b_low, b_high) in zip(
@@ -279,7 +279,7 @@ def histogram_table_html(hist: DamperHistogram, compare: DamperHistogram | None 
 
 def _number(value: float) -> str:
     """A whole number of the speed axis, with a real minus sign."""
-    return f"{value:.0f}".replace("-", "−")
+    return f"{value:.0f}".replace("-", MINUS)
 
 
 class _WheelHistogramPlot(QWidget):

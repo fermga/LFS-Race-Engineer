@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import sys
-
 import pytest
 
 pytest.importorskip("PySide6")
@@ -11,17 +9,11 @@ pytest.importorskip("pyqtgraph")
 
 from PySide6.QtGui import QColor
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.theme import map_trace_color
 from lfs_telemetry.studio.widgets.track_map_dock import TrackMapDock
 from tests.studio._dock_fixtures import StubLoader, deliver, make_lap, make_track
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture

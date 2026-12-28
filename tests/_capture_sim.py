@@ -427,6 +427,14 @@ def data_rows(path: Path) -> list[str]:
     return body[1:]
 
 
+def lap_files(folder: Path) -> dict[str, int]:
+    """Rows of every per-lap file in ``folder``, by the ``lapNN`` in its name."""
+    return {
+        path.stem.rsplit("_", 1)[-1]: len(data_rows(path))
+        for path in sorted(folder.glob("*_lap*.csv"))
+    }
+
+
 def column(path: Path, name: str) -> list[str]:
     """One column of a telemetry CSV, as written."""
     import csv

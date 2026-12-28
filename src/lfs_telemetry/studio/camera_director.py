@@ -5,7 +5,9 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from ..telemetry.finite import signed
 from ..telemetry.protocol.packets import (
+    CAMERA_KEEP,
     CAMERA_VIEWS,
     SHOT_FRONT,
     SHOT_LOW,
@@ -22,7 +24,6 @@ from .observer_spectator import SpectatorFeed
 
 _Row = dict[str, Any]
 _CONFIRM_S = 1.5
-_KEEP_VIEW = 255
 # The second view of a battle stays this long on its car, whatever becomes of the battle.
 _VIEW_MIN_S = 4.0
 # Give LFS time to move on by itself when the car on camera leaves the track.
@@ -316,7 +317,7 @@ class CameraDirector:
         for kind, car, split, gain in _improving(state, self._rows):
             self._plan.timed_lap(kind, car, split, gain, state["session"]["sectors"])
             target = tr("vs pole") if kind == "pole" else tr("vs PB")
-            label = tr("S{n}").format(n=split) + f" · {target} {gain / 1000:.3f} s"
+            label = tr("S{n}").format(n=split) + f" · {target} {signed(gain / 1000, 3)} s"
             notice((kind, car["plid"], car.get("lap")), car, label, math.inf)
 
         for car in self._rows.values():
@@ -352,9 +353,9 @@ class CameraDirector:
         # operator permissions can reset the token but must not change the view.
         if self._initial_view:
             self._initial_view = False
-            if view == _KEEP_VIEW:
+            if view == CAMERA_KEEP:
                 view = VIEW_CAM
-        if plid == self._seen[0] and view in (_KEEP_VIEW, self._seen[1]):
+        if plid == self._seen[0] and view in (CAMERA_KEEP, self._seen[1]):
             return True
         if not feed.request_camera(self._token, plid, view):
             self._auto = False
@@ -380,7 +381,7 @@ class CameraDirector:
         )
         if target is not None:
             self._cut(feed, target, view, now)
-        elif view != _KEEP_VIEW and self._seen[0] in self._rows:
+        elif view != CAMERA_KEEP and self._seen[0] in self._rows:
             self._cut(feed, self._seen[0], view, now)
 
     def _auto_view(self, plid: int | None, now: float, *, staying: bool) -> int:
@@ -412,9 +413,9 @@ class CameraDirector:
                     self._other_at = now
                 return wanted
         if staying and self._home is not None and now - self._other_at < _VIEW_MIN_S:
-            return _KEEP_VIEW
+            return CAMERA_KEEP
         home, self._home = self._home, None
-        return _KEEP_VIEW if home is None else home
+        return CAMERA_KEEP if home is None else home
 
     def command(self, feed: SpectatorFeed, cmd: _Row, now: float) -> bool:
         if (
@@ -453,7 +454,7 @@ class CameraDirector:
             type(plid) is not int
             or plid not in self._rows
             or type(view) is not int
-            or (view not in CAMERA_VIEWS and view != _KEEP_VIEW)
+            or (view not in CAMERA_VIEWS and view != CAMERA_KEEP)
             or (view == SHOT_TRACK and not self._track_cameras[0])
             or set(cmd) - {"token", "plid", "view", "suggestion"}
         ):
@@ -527,7 +528,7 @@ class CameraDirector:
         if self._pending:
             plid, view, sent = self._pending
             if seen[0] == plid and (
-                view == seen[1] or (view == _KEEP_VIEW and seen[1] == self._seen[1])
+                view == seen[1] or (view == CAMERA_KEEP and seen[1] == self._seen[1])
             ):
                 self._pending = None
             elif manual or now - sent > _CONFIRM_S:

@@ -29,13 +29,6 @@ from lfs_telemetry.studio.widgets.crew_chief_tab import CrewChiefTab
 _WINDOW = 1234
 
 
-@pytest.fixture(scope="module")
-def qapp():
-    from lfs_telemetry.studio.app import create_app
-
-    return QApplication.instance() or create_app([])
-
-
 @pytest.fixture
 def saved(tmp_path, monkeypatch) -> Path:
     """The profile, as Crew Chief left it: gaps on, everything else as it comes."""

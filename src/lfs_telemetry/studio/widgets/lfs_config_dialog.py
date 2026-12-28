@@ -21,12 +21,12 @@ from PySide6.QtWidgets import (
 )
 
 from ...lfs_config import differing_settings, manual_instructions
+from ...lfs_program import LFS_WINDOW_TITLE
 from ...telemetry.constants import INSIM_DEFAULT_PORT, OUTGAUGE_DEFAULT_PORT, OUTSIM_DEFAULT_PORT
 from .. import theme
 from ..i18n import tr
 from ..lfs_link import (
     INSIM_CLOSED,
-    LFS_WINDOW_TITLE,
     NOT_RUNNING,
     OFF,
     SEARCHING,

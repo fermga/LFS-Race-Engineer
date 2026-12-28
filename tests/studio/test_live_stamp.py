@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from collections import OrderedDict
 
 import numpy as np
@@ -14,7 +13,6 @@ pytest.importorskip("pyqtgraph")
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QImage, QPainter
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.theme import OVERLAY_GOOD, OVERLAY_TEXT
 from lfs_telemetry.studio.widgets import live_modules as lm
 from lfs_telemetry.studio.widgets.live_modules import (
@@ -30,10 +28,7 @@ from lfs_telemetry.studio.widgets.live_modules._example import ExampleSource
 from lfs_telemetry.studio.widgets.live_tab import _MODULES
 from tests.studio._live_fixtures import dispose
 
-
-@pytest.fixture(scope="module", autouse=True)
-def qapp():
-    return create_app([sys.argv[0]])
+pytestmark = pytest.mark.usefixtures("qapp")
 
 
 @pytest.fixture(autouse=True)
@@ -144,7 +139,7 @@ def _written(win, text="188", *, size=26.0, colour=OVERLAY_TEXT, font=None) -> n
     canvas.fill(0)
     p = QPainter(canvas)
     font = font or QFont(win._font(size))
-    win._draw_text(p, QRectF(10.3, 8.6, 110, 50), _base._CENTRE, text, font, colour)
+    win._draw_text(p, QRectF(10.3, 8.6, 110, 50), _base.CENTRE, text, font, colour)
     p.end()
     return _pixels(canvas)
 

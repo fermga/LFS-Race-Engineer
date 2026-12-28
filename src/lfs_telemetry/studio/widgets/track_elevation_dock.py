@@ -85,6 +85,7 @@ from ...lfs_paths import smx_dir
 from ...telemetry import LapTelemetry
 from ...telemetry.corners import corners_of
 from ...telemetry.display import axis_range, display_for
+from ...telemetry.file_identity import file_stamp
 from ...telemetry.sectors import insim_split_distances_m, shared_split_distances_m
 from ...telemetry.track import geom3d
 from ...telemetry.track.loader import cached_track_geometry
@@ -105,7 +106,7 @@ from ..theme import (
     MAP_SECTOR_COLOR,
 )
 from ._background import BackgroundJobs
-from ._plot_items import CursorDot, round_length
+from ._plot_items import CursorDot, round_length, same_objects
 
 _LOG = logging.getLogger(__name__)
 
@@ -214,22 +215,6 @@ class TrackSideView:
         return np.vstack(parts) if parts else np.empty((0, 2))
 
 
-def _same(a: tuple, b: tuple) -> bool:
-    """Do two tuples hold the very same objects?"""
-    return len(a) == len(b) and all(x is y for x, y in zip(a, b, strict=True))
-
-
-def _file_stamp(path: Path | None) -> tuple[int, int] | None:
-    """Date and size of ``path``: changes when the file does. ``None`` if absent."""
-    if path is None:
-        return None
-    try:
-        st = path.stat()
-    except OSError:
-        return None
-    return st.st_mtime_ns, st.st_size
-
-
 @dataclass(frozen=True)
 class PreparedMesh:
     """A mesh ready for sampling: parsed, classified, its road triangles indexed."""
@@ -255,7 +240,7 @@ def load_mesh(path: Path) -> PreparedMesh:
     May raise ``OSError`` / ``ValueError`` (a missing or malformed file).
     """
     global _last_mesh, mesh_reads
-    key = (path, _file_stamp(path))
+    key = (path, file_stamp(path))
     with _mesh_lock:
         if _last_mesh is not None and _last_mesh[0] == key:
             return _last_mesh[1]
@@ -780,7 +765,7 @@ class TrackElevationDock(QWidget):
             self._side_view = None
             return
         lookup = find_mesh_for_track(track)
-        key = (track, lookup.path, _file_stamp(lookup.path), lookup.searched)
+        key = (track, lookup.path, file_stamp(lookup.path), lookup.searched)
         self._wanted_view = key
         if key in self._side_views:
             self._side_views.move_to_end(key)
@@ -795,6 +780,8 @@ class TrackElevationDock(QWidget):
         if self._jobs.closed:
             return  # the window is closing: nothing is read any more
         self._reading_terrain = track
+        if self._jobs.is_running(key):
+            return  # one answer is enough, however many laps come meanwhile
         self.stats["terrain_jobs"] += self._jobs.submit(
             key,
             lambda: build_track_side_view(track, lookup),
@@ -992,7 +979,7 @@ class TrackElevationDock(QWidget):
         laps = tuple(self._loaded[p] for p in self._selection_order if p in self._loaded)
         about = (lap if drawn else None, *laps)
         before = self._drawn_marks
-        if before is not None and _same(before[0], about) and before[1] == self._lap_range:
+        if before is not None and same_objects(before[0], about) and before[1] == self._lap_range:
             return
         self._drawn_marks = (about, self._lap_range)
         self.stats["marks"] += 1
@@ -1156,8 +1143,6 @@ class TrackElevationDock(QWidget):
             return tr("Terrain off: {file} has nothing along {track}.").format(
                 file=view.mesh_path.name, track=view.track
             )
-        if not view.searched:
-            return tr("No mesh folder is available for {name}.").format(name=name)
         return tr(
             "Terrain off: no SMX mesh of {name} in {folder} (a separate download from "
             "lfs.net, see the manual)."

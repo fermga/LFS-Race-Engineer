@@ -66,7 +66,7 @@ import numpy as np
 from .lap import LapTelemetry
 from .track.loader import cached_track_geometry
 from .track.pth import TrackProfile
-from .track.segments import segment_labels, segment_track
+from .track.segments import STRAIGHT_RADIUS_M, segment_labels, segment_track
 
 __all__ = [
     "MIN_TURN_DEG",
@@ -80,9 +80,6 @@ __all__ = [
     "track_corners",
 ]
 
-#: A stretch whose radius is above this is straight: the limit
-#: ``segment_track`` cuts the segments with (``straight_radius_m``).
-STRAIGHT_RADIUS_M = 250.0
 #: Two bends to the same side are one corner unless the road between them
 #: opens beyond this radius.
 OPEN_RADIUS_M = 400.0
@@ -374,5 +371,5 @@ def _segment_kinds(s: np.ndarray, curvature: np.ndarray) -> np.ndarray:
         limit_right_m=nothing,
         closed=False,
     )
-    segments = segment_track(path, straight_radius_m=STRAIGHT_RADIUS_M)
+    segments = segment_track(path)
     return segment_labels(segments, n)[1]

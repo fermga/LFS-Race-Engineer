@@ -7,7 +7,6 @@ and "restart" by building a second tab on the same folder and settings.
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import pytest
@@ -18,7 +17,6 @@ pytest.importorskip("pyqtgraph")
 from PySide6.QtWidgets import QInputDialog, QMessageBox
 
 from lfs_telemetry import lfs_paths
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets import workbook_tab as wt_mod
@@ -34,26 +32,15 @@ from tests.studio._workbook_fixtures import (
     FakeLoader,
     all_cards,
     dispose,
-    forbid_modal_dialogs,
 )
+
+pytestmark = pytest.mark.usefixtures("no_unanswered_dialogs")
+
 
 Yes = QMessageBox.StandardButton.Yes
 No = QMessageBox.StandardButton.No
 Save = QMessageBox.StandardButton.Save
 Cancel = QMessageBox.StandardButton.Cancel
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
-
-
-@pytest.fixture(autouse=True)
-def _no_unanswered_dialogs(monkeypatch):
-    """An unexpected modal dialog fails the test instead of hanging the run."""
-    opened = forbid_modal_dialogs(monkeypatch)
-    yield
-    assert opened == []
 
 
 @pytest.fixture

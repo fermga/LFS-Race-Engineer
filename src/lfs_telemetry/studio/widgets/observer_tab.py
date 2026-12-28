@@ -44,6 +44,7 @@ from ...app.observer_server import DEFAULT_PORT, ObserverServer, lan_addresses
 from ...appearance import CUSTOM_SKIN
 from ...lfs_paths import settings as app_settings
 from ...lfs_paths import settings_bool
+from ...signs import RADAR_RED_M, RADAR_SCALE_M, RADAR_WHITE_M, RADAR_YELLOW_M
 from ...telemetry.observer_battles import BattleWatch
 from ...telemetry.observer_events import EventWatch
 from ...telemetry.observer_feed import (
@@ -70,7 +71,13 @@ from ..theme import (
     STATUS_ERROR_COLOR,
 )
 from ._driver_name import rich_name
-from ._format import format_clock_ms, format_lap_number, format_position, format_signed_delta_s
+from ._format import (
+    format_clock_ms,
+    format_lap_number,
+    format_position,
+    format_signed_delta_s,
+    signed,
+)
 from ._observer_controls import ModeCard, ObserverCheckBox
 from ._tiles import TileRow
 from ._type import FONT_FAMILY
@@ -597,9 +604,9 @@ def _race_gap(row: dict[str, Any]) -> str:
                 unit = "круга"
         gap = f"+{down} {unit}"
     elif row["gap_s"] is not None:
-        gap = f"{row['gap_s']:+.1f} s"
+        gap = f"{signed(row['gap_s'], 1)} s"
     elif row["gap_ms"] is not None:
-        gap = f"{row['gap_ms'] / 1000:+.1f} s"
+        gap = f"{signed(row['gap_ms'] / 1000, 1)} s"
     else:
         return ""
     return tr("To leader {gap}").format(gap=gap)
@@ -664,7 +671,7 @@ class ObserverTab(QWidget):
         self._relay_driver: tuple[object, ...] | None = None
         self._pit_stops: int | None = None
         self._tank: tuple[str, float] | None = None
-        self._radar_config = (30.0, 2.0, 5.0, 12.0)
+        self._radar_config = RADAR_SCALE_M, RADAR_RED_M, RADAR_YELLOW_M, RADAR_WHITE_M
         self._radar: tuple[tuple[object, ...], RadarModel] | None = None
         self._dash = dash_config()
         self._direct_last = 0.0

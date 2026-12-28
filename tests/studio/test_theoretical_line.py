@@ -16,7 +16,6 @@ import dataclasses
 import itertools
 import json
 import math
-import sys
 
 import numpy as np
 import pytest
@@ -29,7 +28,6 @@ from PySide6.QtGui import QColor, QMouseEvent, QWheelEvent
 
 from lfs_telemetry.lfs_paths import settings
 from lfs_telemetry.signs import DIAL_GLASS, DIAL_LAMPS, ROAD_DIAL, SIDE_LAMP_DEG
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.theme import (
     MAP_ARROW_COLORS,
@@ -69,11 +67,6 @@ from tests.test_observer_server import _DRIVER_DOM, _run_page_script
 PLACES = (40, 130, 300)
 #: The time of each snapshot. The same one again is the snapshot on show.
 _STAMPS = itertools.count(1)
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture()

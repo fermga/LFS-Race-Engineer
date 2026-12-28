@@ -20,7 +20,7 @@ from http import HTTPStatus
 from typing import Any
 
 from .observer_native import ENDINGS, NativeSender
-from .observer_signal import _TTL, _description, public_ipv4
+from .observer_signal import VIEWER_TTL_S, _description, public_ipv4
 
 
 class RemoteVideo:
@@ -117,8 +117,6 @@ class RemoteVideo:
             if action == "join" and set(cmd) == {"action", "sdp"}:
                 if self._sender:
                     return HTTPStatus.CONFLICT, {}
-                if len(cmd["sdp"]) > 65536:
-                    return HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {}
                 offer = _description(cmd["sdp"], peer_ip, offer=True, direct=True)
                 if not offer:
                     # Above all, a browser that found no public address of its own,
@@ -134,7 +132,7 @@ class RemoteVideo:
                     return HTTPStatus.SERVICE_UNAVAILABLE, {}
                 self._sender = sender
                 self._token, self._peer = token, peer_ip
-                self._expires = now + _TTL
+                self._expires = now + VIEWER_TTL_S
                 return HTTPStatus.OK, {"token": token}
             if action not in ("poll", "stop") or set(cmd) != {"action", "token"}:
                 return HTTPStatus.BAD_REQUEST, {}
@@ -143,7 +141,7 @@ class RemoteVideo:
             if action == "stop":
                 self._release()
                 return HTTPStatus.OK, {}
-            self._expires = now + _TTL
+            self._expires = now + VIEWER_TTL_S
             answer, failed = self._sender.status()
             if failed:
                 self._release(ended=True)

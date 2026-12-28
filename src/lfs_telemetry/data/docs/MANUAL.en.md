@@ -770,9 +770,10 @@ the previous lap requires consecutive laps in the same session.
   lap by average consumption. It turns amber below two laps and red
   below one.
 
-Top speed and peak accelerations identify the lap that set each peak.
-The longitudinal peak includes acceleration and braking in absolute
-terms.
+Top speed and peak accelerations identify the lap that set each peak. The
+longitudinal peak includes acceleration and braking in absolute terms. As in
+the analysis of a lap, the two peaks use the 99th percentile to reduce the
+effect of spikes.
 
 ### 8.2. Lap-by-lap charts
 

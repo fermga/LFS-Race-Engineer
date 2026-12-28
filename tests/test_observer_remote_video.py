@@ -125,7 +125,6 @@ def test_bad_peer_endpoint_or_direction_never_opens_game_capture(session):
         {},
     ):
         assert grant.exchange(dict(_JOIN, sdp=bad), _VIEWER)[0] == 400
-    assert grant.exchange(dict(_JOIN, sdp="a" * 65537), _VIEWER)[0] == 413
     assert grant.exchange(dict(_JOIN, code="123456"), _VIEWER)[0] == 400
     assert grant.exchange({"action": "start"}, _VIEWER)[0] == 400
     assert not senders
@@ -338,7 +337,7 @@ async def _watch(rtc, caplog, audio, ready, first_closed, index):
     grant = remote.RemoteVideo(audio=audio)
     viewer = rtc.RTCPeerConnection(
         rtc.RTCConfiguration(
-            iceServers=[rtc.RTCIceServer(urls=native._STUN)],
+            iceServers=[rtc.RTCIceServer(urls=native.STUN_SERVER)],
             bundlePolicy=rtc.RTCBundlePolicy.MAX_BUNDLE,
         )
     )
@@ -486,7 +485,6 @@ def test_a_browser_without_an_address_to_check_is_told_that_it_is_its_own_side(s
         assert grant.exchange(_JOIN, address) == (403, {"reason": "guest"})
     for offer in (_OFFER.replace(_CANDIDATE, ""), _OFFER.replace(_VIEWER, _HOST)):
         assert grant.exchange(dict(_JOIN, sdp=offer), _VIEWER) == (400, {"reason": "guest"})
-    assert grant.exchange(dict(_JOIN, sdp="a" * 65537), _VIEWER) == (413, {})
     assert not senders
     grant.close()
     assert grant.exchange(_JOIN, "2606:4700:4700::1111") == (403, {}), "a closed grant says nothing"
@@ -552,7 +550,7 @@ async def _stun_servers(answers: list) -> tuple[list, list]:
 async def _asked(monkeypatch, first, second) -> tuple[bool | None, list]:
     transports, asked = await _stun_servers([first, second])
     ports = [transport.get_extra_info("sockname")[1] for transport in transports]
-    monkeypatch.setattr(native, "_STUN", f"stun:{_LOCAL}:{ports[0]}")
+    monkeypatch.setattr(native, "STUN_SERVER", f"stun:{_LOCAL}:{ports[0]}")
     monkeypatch.setattr(native, "_STUN_OTHER_PORT", ports[1])
     monkeypatch.setattr(native, "_PORT_PROBE_S", 0.3)
     # An answer that is not for us is passed over: it is no error of the loop.
@@ -648,7 +646,7 @@ async def _asks(rtc, grant):
     """A real viewer that has asked for the video of *grant*: (the viewer, its poll, the sender)."""
     viewer = rtc.RTCPeerConnection(
         rtc.RTCConfiguration(
-            iceServers=[rtc.RTCIceServer(urls=native._STUN)],
+            iceServers=[rtc.RTCIceServer(urls=native.STUN_SERVER)],
             bundlePolicy=rtc.RTCBundlePolicy.MAX_BUNDLE,
         )
     )

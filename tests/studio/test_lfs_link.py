@@ -28,7 +28,6 @@ pytest.importorskip("PySide6")
 from PySide6.QtCore import QCoreApplication, QEvent
 
 from lfs_telemetry.studio import lfs_link
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.lfs_link import (
     CAMERA_INSIDE,
     CAMERA_OUTSIDE,
@@ -62,6 +61,7 @@ from tests._fake_insim import (
     is_ver,
     until,
 )
+from tests._shared import free_port
 from tests._wire import ISP, TINY, insim_packet, read_cstruct
 
 # InSim.txt: "struct IS_ISI // InSim Init - packet to initialise the InSim system".
@@ -86,11 +86,6 @@ ISF_LOCAL = 4
 
 # Long enough for a dozen retries of a link that should stay quiet.
 QUIET_S = 0.4
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 def _monitor_threads() -> list[threading.Thread]:
@@ -141,13 +136,6 @@ def an_lfs(
             TINY["TINY_NPL"]: lambda req_i: [is_npl(1, req_i=req_i, cname=car)],
         },
     )
-
-
-def closed_port() -> int:
-    """A local port nobody listens on."""
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return int(probe.getsockname()[1])
 
 
 async def seen(link: LfsLink, wanted: Callable[[LinkState], bool]) -> LinkState:
@@ -331,13 +319,25 @@ async def test_lfs_going_away_is_noticed_and_coming_back_is_too(link_to):
         assert lfs.connections[1].isi is not None, "the whole handshake again"
 
 
+async def test_a_stream_that_is_no_longer_insim_is_dropped_and_tried_again(link_to):
+    """No packet has size 0: what comes after it would be read out of step."""
+    async with an_lfs() as lfs:
+        link = link_to(lfs.port)
+        link.start()
+        await seen(link, _on_xfg)
+        first = await lfs.connection(0)
+        await first.send(bytes(4))
+        await lfs.connection(1)  # by itself
+        await seen(link, _on_xfg)
+
+
 @pytest.mark.parametrize(
     ("window", "status"),
     [(True, INSIM_CLOSED), (False, NOT_RUNNING), (None, UNREACHABLE)],
     ids=["LFS is running", "LFS is not running", "nobody can tell"],
 )
 async def test_a_port_that_does_not_answer(link_to, window, status):
-    port = closed_port()
+    port = free_port(socket.SOCK_STREAM)
     link = link_to(port, probe=lambda: window)
     link.start()
 
@@ -352,7 +352,7 @@ async def test_the_window_is_looked_for_once_per_attempt_and_off_the_gui_thread(
         calls.append(threading.get_ident())
         return False
 
-    link = link_to(closed_port(), probe=probe, retry_s=30.0)
+    link = link_to(free_port(socket.SOCK_STREAM), probe=probe, retry_s=30.0)
     link.start()
     await seen(link, lambda s: s.status == NOT_RUNNING)
     await quiet(link)
@@ -363,7 +363,7 @@ async def test_the_window_is_looked_for_once_per_attempt_and_off_the_gui_thread(
 
 async def test_the_default_way_to_look_for_lfs_is_the_module_function(link_to, monkeypatch):
     monkeypatch.setattr(lfs_link, "lfs_window_present", lambda: True)
-    link = link_to(closed_port(), probe=None)
+    link = link_to(free_port(socket.SOCK_STREAM), probe=None)
     link.start()
     await seen(link, lambda s: s.status == INSIM_CLOSED)
 
@@ -526,7 +526,7 @@ async def test_no_attempt_is_left_running_after_stop(link_to):
 
 def test_stop_does_not_wait_for_a_connection_attempt(link_to):
     """Windows takes two seconds to refuse a local connection; closing the window does not."""
-    link = link_to(closed_port(), connect_timeout_s=30.0, retry_s=30.0)
+    link = link_to(free_port(socket.SOCK_STREAM), connect_timeout_s=30.0, retry_s=30.0)
     link.start()
     time.sleep(0.05)  # the attempt is under way
 
@@ -559,7 +559,7 @@ async def test_a_monitor_that_breaks_does_not_leave_the_light_on(link_to, monkey
 
 
 def test_start_and_stop_can_be_repeated(link_to):
-    link = link_to(closed_port(), retry_s=30.0)
+    link = link_to(free_port(socket.SOCK_STREAM), retry_s=30.0)
     link.stop()  # never started
     assert link.state.status == OFF
 
@@ -576,7 +576,9 @@ def test_start_and_stop_can_be_repeated(link_to):
 
 
 def test_a_link_destroyed_without_stop_ends_its_thread(qapp):
-    link = LfsLink(port=closed_port(), retry_s=30.0, connect_timeout_s=30.0, window_probe=bool)
+    link = LfsLink(
+        port=free_port(socket.SOCK_STREAM), retry_s=30.0, connect_timeout_s=30.0, window_probe=bool
+    )
     link.start()
     threads = _monitor_threads()
     assert len(threads) == 1

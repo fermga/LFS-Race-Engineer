@@ -40,7 +40,7 @@ def test_the_data_is_inside_the_package():
     ],
 )
 def test_the_manual_is_found_in_the_interface_language(language, expected):
-    path = app_paths.manual_doc_path(language, spanish_code="es")
+    path = app_paths.manual_doc_path(language)
     assert path is not None and path.name == expected and path.is_file()
 
 
@@ -49,7 +49,7 @@ def test_nothing_depends_on_the_current_directory(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert loader.find_racing_line_csv("bl1") == app_paths.racing_lines_dir() / "BL1_racing.csv"
     assert overlay.find_overlay_image("bl") == app_paths.tracks_dir() / "BL.webp"
-    assert app_paths.manual_doc_path("en", spanish_code="es") is not None
+    assert app_paths.manual_doc_path("en") is not None
 
 
 def test_a_file_in_the_users_data_folder_wins_over_the_bundled_one():
@@ -101,7 +101,7 @@ def test_the_data_is_found_from_a_clean_interpreter_in_another_folder(tmp_path):
         "from lfs_telemetry.telemetry.track import loader;"
         "p = loader.find_racing_line_csv('BL1');"
         "assert p is not None and p.is_file(), p;"
-        "assert app_paths.manual_doc_path('es', spanish_code='es').is_file();"
+        "assert app_paths.manual_doc_path('es').is_file();"
         "print('ok')"
     )
     done = subprocess.run(

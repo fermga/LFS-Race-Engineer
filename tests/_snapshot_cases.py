@@ -131,7 +131,6 @@ SAMPLE_FIELDS: dict[str, Any] = {
             "touching": True,
             # Since the snapshot before: the patch slid whole, the wheel locked.
             "slip_frac_peak": 0.98765,
-            "slip_excess": 13.76543,
             "lock": True,
         },
         {"corner": None, "temp_c": None},

@@ -110,6 +110,7 @@ from PySide6.QtWidgets import (
 from ...lfs_paths import settings, settings_bool, settings_float, smx_dir
 from ...telemetry import LapTelemetry
 from ...telemetry.corners import Corner, corners_of
+from ...telemetry.file_identity import file_stamp
 from ...telemetry.map_markers import map_finish_index, map_split_indices
 from ...telemetry.map_pits import map_pit_paths
 from ...telemetry.map_style import (
@@ -119,7 +120,7 @@ from ...telemetry.map_style import (
     MAP_STYLE,
 )
 from ...telemetry.sectors import insim_split_distances_m, shared_split_distances_m
-from ...telemetry.track.loader import cached_track_geometry, find_racing_line_csv
+from ...telemetry.track.loader import cached_track_geometry
 from ...telemetry.track.overlay import (
     DEFAULT_CALIBRATION,
     OverlayCalibration,
@@ -177,8 +178,8 @@ from ._plot_items import (
     MapScaleBar,
     TrackOutlineItem,
     TrackPictureItem,
+    same_objects,
 )
-from .racing_line_loader import RacingLine, load_theoretical_line
 
 _LOG = logging.getLogger(__name__)
 
@@ -231,19 +232,11 @@ _BAR_MIN_PX = 20.0
 _CORNER_MARGIN_PX = 8.0
 
 
-def _file_stamp(path: Path) -> tuple[int, int]:
-    """Date and size of ``path``: changes when the file does (raises if absent)."""
-    st = path.stat()
-    return st.st_mtime_ns, st.st_size
-
-
 def _first_existing(candidates: list[Path]) -> tuple[Path, tuple[int, int]] | None:
     """The first of ``candidates`` that exists, with its stamp."""
     for candidate in candidates:
-        try:
-            return candidate, _file_stamp(candidate)
-        except OSError:
-            continue
+        if (stamp := file_stamp(candidate)) is not None:
+            return candidate, stamp
     return None
 
 
@@ -267,17 +260,6 @@ def _line_pen(
     pen.setCapStyle(Qt.PenCapStyle.RoundCap)
     pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
     return pen
-
-
-def _same(a: tuple | None, b: tuple) -> bool:
-    """Do two tuples hold the very same objects (the same text, for a name)?
-
-    Laps and traces are compared by identity: comparing two laps by value
-    would compare their tables.
-    """
-    if a is None or len(a) != len(b):
-        return False
-    return all(x is y or (isinstance(x, str) and x == y) for x, y in zip(a, b, strict=True))
 
 
 def _number(value: float, *, signed: bool = False) -> str:
@@ -430,10 +412,7 @@ class TrackMapDock(QWidget):
         )
         self._rline_curve.setOpacity(0.95)
         self._rline_curve.setZValue(5)  # white dashes above any lap colour
-        # Parsed tables, by file and date.
-        self._rline_cache: dict[tuple, RacingLine | None] = {}
-        self._rline_paths: dict[str, Path] = {}
-        self._reference_key: object = None
+        self._reference_key: tuple | None = None
         self._has_reference = False
 
         self._rline_curve.hide()
@@ -1488,7 +1467,7 @@ class TrackMapDock(QWidget):
         else:
             reference = self._reference_lap() if self._mode == PAINT_DELTA else None
             key = (self._mode, trace, reference)
-        if _same(self._paint_key, key):
+        if same_objects(self._paint_key, key):
             return
         self._paint_key = key
         paint: LinePaint | None = None
@@ -1733,7 +1712,7 @@ class TrackMapDock(QWidget):
         axis = self._mark_axis() if lap is not None else None
         laps = tuple(lap for _index, _path, lap in self._shown_laps())
         key = (axis, lap, *laps)
-        if _same(self._marks_key, key):
+        if same_objects(self._marks_key, key):
             return
         self._marks_key = key
         self.stats["marks"] += 1
@@ -2147,53 +2126,28 @@ class TrackMapDock(QWidget):
         """The reference line when it is on the map, else ``None``."""
         return self._rline_curve if self._rline_curve.isVisible() else None
 
-    def _racing_line_file(self, track: str) -> Path | None:
-        """The bundled table of ``track`` (the folder search is done once per track)."""
-        path = self._rline_paths.get(track)
-        if path is None or not path.exists():
-            path = find_racing_line_csv(track)
-            if path is None:
-                self._rline_paths.pop(track, None)
-                return None
-            self._rline_paths[track] = path
-        return path
-
-    def _load_racing_line(self, track: str) -> RacingLine | None:
-        """Return the reference :class:`RacingLine` for ``track`` or None.
-
-        Only the geometry of the track is used. Computed once per file.
-        """
-        csv = self._racing_line_file(track)
-        if csv is None:
-            return None
-        try:
-            key = (csv, _file_stamp(csv))
-        except OSError:
-            return None
-        if key not in self._rline_cache:
-            rl = load_theoretical_line(csv)
-            self._rline_cache[key] = None if rl.is_empty else rl
-        return self._rline_cache[key]
-
     def _sync_reference_line(self, track: str | None) -> None:
-        """Load the reference line of ``track``; nothing to do while it is the same."""
-        csv = self._racing_line_file(track) if track else None
-        key = (track, csv)
-        if key == self._reference_key:
+        """Work out the theoretical line of ``track``; nothing to do while its table is the same.
+
+        From the edges of the road alone, like on the other maps: some tables
+        also store the line of one particular car, which is never drawn.
+        """
+        geometry = cached_track_geometry(track) if track else None
+        key = (track, geometry)
+        if same_objects(self._reference_key, key):
             return
         self._reference_key = key
-        data = self._load_racing_line(track) if track else None
-        self._has_reference = data is not None and not data.is_empty
+        line = None if geometry is None else geometry.theoretical_line()
+        self._has_reference = line is not None
         self._reference_problem = ""
-        if data is None or data.is_empty:
+        if line is None:
             if track:
                 self._reference_problem = tr("Theoretical line unavailable for {track}.").format(
                     track=track
                 )
             return
         self.stats["reference_line"] += 1
-        points = np.asarray(data.points, dtype=float)
-        self._rline_curve.setData(points[:, 0], points[:, 1])
+        self._rline_curve.setData(line[:, 0], line[:, 1])
 
     # ------------------------------------------------------------------
     # ------------------------------------------------------------------
@@ -2258,12 +2212,8 @@ class TrackMapDock(QWidget):
             )
             return
         failure = self._picture_failures.get(path)
-        if failure is not None:
-            try:
-                if failure[0] == _file_stamp(path):
-                    self._overlay_problem = failure[1]
-            except OSError:
-                pass
+        if failure is not None and failure[0] == file_stamp(path):
+            self._overlay_problem = failure[1]
         if not self._layer_on[LAYER_PICTURE]:
             self._picture_item.hide()
             return
@@ -2280,9 +2230,8 @@ class TrackMapDock(QWidget):
 
     def _request_picture(self, path: Path) -> None:
         """Have ``path`` decoded off the GUI thread, unless it already failed."""
-        try:
-            stamp = _file_stamp(path)
-        except OSError:
+        stamp = file_stamp(path)
+        if stamp is None:
             return
         failure = self._picture_failures.get(path)
         if failure is not None and failure[0] == stamp:

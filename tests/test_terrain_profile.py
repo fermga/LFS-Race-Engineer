@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from scipy.spatial import cKDTree
 
 from lfs_telemetry.telemetry.track import geom3d, smx
 from lfs_telemetry.telemetry.track.loader import cached_track_geometry, load_track_geometry
@@ -36,20 +37,23 @@ def _scene(tmp_path, **mesh_kwargs):
 # ---------------------------------------------------------------------------
 
 
+def _banking(centre, mesh):
+    """The cross slope of the road along the path, in radians."""
+    return geom3d.terrain_profile(centre, np.arange(len(centre)), mesh).banking_rad
+
+
 def test_road_banking_reads_the_cross_slope_of_the_road(tmp_path):
     _track, mesh, _geometry, centre = _scene(tmp_path, cross_slope=0.05)
-    banking = geom3d.road_banking_profile(centre, mesh)
+    banking = _banking(centre, mesh)
     assert np.isfinite(banking).all()
     np.testing.assert_allclose(banking, np.arctan(0.05), atol=1e-4)
     # A road that falls to the right has negative banking.
     _track, mesh, _geometry, centre = _scene(tmp_path / "b", cross_slope=-0.02)
-    np.testing.assert_allclose(
-        geom3d.road_banking_profile(centre, mesh), np.arctan(-0.02), atol=1e-4
-    )
+    np.testing.assert_allclose(_banking(centre, mesh), np.arctan(-0.02), atol=1e-4)
 
 
 def test_a_grey_wall_does_not_tilt_the_banking(tmp_path):
-    """Walls are grey like asphalt: the vertex fit takes them for road."""
+    """Walls are grey like asphalt: a line fitted to the grey vertices takes them for road."""
     lap = 2.0 * np.pi * 150.0
 
     def wall(s: float) -> bool:
@@ -57,20 +61,17 @@ def test_a_grey_wall_does_not_tilt_the_banking(tmp_path):
 
     _track, mesh, geometry, centre = _scene(tmp_path, cross_slope=0.03, wall_at=wall)
     walled = (geometry.s_m > 0.27 * lap) & (geometry.s_m < 0.48 * lap)
-    true_deg = np.rad2deg(np.arctan(0.03))
-    vertex_fit = np.rad2deg(geom3d.compute_banking_profile(centre, mesh))
-    assert np.nanmedian(np.abs(vertex_fit[walled])) > 4.0 * true_deg
-    from_triangles = np.rad2deg(geom3d.road_banking_profile(centre, mesh))
-    np.testing.assert_allclose(from_triangles, true_deg, atol=0.01)
+    clear = (geometry.s_m < 0.23 * lap) | (geometry.s_m > 0.52 * lap)
+    terrain = geom3d.terrain_profile(centre, geometry.s_m, mesh)
+    assert terrain.z_hi_m[walled].min() > terrain.z_hi_m[clear].max() + 1.0  # the wall is there
+    np.testing.assert_allclose(terrain.banking_rad, np.arctan(0.03), atol=1e-4)
 
 
 def test_road_banking_keeps_a_steep_real_bank(tmp_path):
     """The Kyoto oval is banked 17 degrees: that is road, not an outlier."""
     slope = float(np.tan(np.radians(18.0)))
     _track, mesh, _geometry, centre = _scene(tmp_path, cross_slope=slope)
-    np.testing.assert_allclose(
-        np.rad2deg(geom3d.road_banking_profile(centre, mesh)), 18.0, atol=0.01
-    )
+    np.testing.assert_allclose(np.rad2deg(_banking(centre, mesh)), 18.0, atol=0.01)
 
 
 def test_road_banking_takes_the_level_the_path_is_on(tmp_path):
@@ -94,11 +95,8 @@ def test_road_banking_takes_the_level_the_path_is_on(tmp_path):
     )
     under = np.abs(geometry.s_m - 100.0) < 30.0
     assert under.sum() >= 5
-    np.testing.assert_allclose(
-        geom3d.road_banking_profile(centre, bridged)[under], np.arctan(0.04), atol=1e-4
-    )
-    # The vertex fit has no idea which level is which.
-    assert np.isfinite(geom3d.road_banking_profile(centre, mesh)).all()
+    np.testing.assert_allclose(_banking(centre, bridged)[under], np.arctan(0.04), atol=1e-4)
+    assert np.isfinite(_banking(centre, mesh)).all()
 
 
 def test_road_surface_answers_what_is_under_a_point(tmp_path):
@@ -130,12 +128,12 @@ def test_road_surface_answers_what_is_under_a_point(tmp_path):
 
 def test_road_banking_without_road_or_heights_is_nan(tmp_path):
     _track, mesh, _geometry, centre = _scene(tmp_path, road_colour=lambda _s: GREEN)
-    assert np.isnan(geom3d.road_banking_profile(centre, mesh)).all()
+    assert np.isnan(_banking(centre, mesh)).all()
     _track, mesh, _geometry, centre = _scene(tmp_path / "b")
     flat = centre.copy()
     flat[:, 2] = np.nan
-    assert np.isnan(geom3d.road_banking_profile(flat, mesh)).all()
-    assert geom3d.road_banking_profile(centre[:0], mesh).shape == (0,)
+    assert np.isnan(_banking(flat, mesh)).all()
+    assert _banking(centre[:0], mesh).shape == (0,)
 
 
 # ---------------------------------------------------------------------------
@@ -172,22 +170,31 @@ def test_terrain_profile_of_a_ring(tmp_path):
     assert np.isnan(terrain.banking_rad[second]).all()
 
 
-def _reference(mesh, geometry, centre):
-    """The same three things from the single-purpose functions."""
-    _, z_lo, z_hi = smx.elevation_envelope(mesh, centre[:, :2], geometry.s_m, half_width_m=25.0)
-    fractions = geom3d.surface_distribution_along(centre[:, :2], mesh, half_width_m=15.0)
-    surface = np.where(fractions.sum(axis=1) > 0, fractions.argmax(axis=1), -1)
-    return z_lo, z_hi, surface, smx.estimate_height_datum(mesh, centre)
+def _reference(mesh, centre):
+    """The band, the surface and the height of the mesh, one station at a time."""
+    distance, nearest = cKDTree(centre[:, :2]).query(mesh.vertices[:, :2])
+    classes, heights = geom3d.classify_surface(mesh), mesh.vertices[:, 2]
+    z_lo, z_hi = np.full((2, len(centre)), np.nan)
+    surface = np.full(len(centre), -1)
+    for i in range(len(centre)):
+        band = heights[(nearest == i) & (distance <= 25.0)]
+        if band.size:
+            z_lo[i], z_hi[i] = band.min(), band.max()
+        near = classes[(nearest == i) & (distance <= 15.0)]
+        if near.size:
+            surface[i] = np.bincount(near).argmax()
+    beside = distance <= 3.0
+    return z_lo, z_hi, surface, np.median(heights[beside] - centre[nearest[beside], 2])
 
 
-def test_terrain_profile_agrees_with_the_single_purpose_functions(tmp_path):
-    """It searches the mesh once instead of four times; the answers are the same."""
+def test_terrain_profile_agrees_with_a_look_at_each_station(tmp_path):
+    """It goes through the mesh once for all the stations; the answers are the same."""
     lap = 2.0 * np.pi * 150.0
     _track, mesh, geometry, centre = _scene(
         tmp_path, road_colour=lambda s: GREY if s < 0.6 * lap else GREEN, cross_slope=0.08
     )
     terrain = geom3d.terrain_profile(centre, geometry.s_m, mesh)
-    z_lo, z_hi, surface, datum = _reference(mesh, geometry, centre)
+    z_lo, z_hi, surface, datum = _reference(mesh, centre)
     np.testing.assert_array_equal(terrain.z_lo_m, z_lo)
     np.testing.assert_array_equal(terrain.z_hi_m, z_hi)
     np.testing.assert_array_equal(terrain.surface, surface)
@@ -274,24 +281,19 @@ def _official(track: str):
     return mesh, geometry, np.column_stack((geometry.xy, geometry.z_m))
 
 
-@pytest.mark.filterwarnings("ignore:Polyfit may be poorly conditioned")
 @pytest.mark.parametrize("track", ["BL1", "AS5", "FE4", "SO4", "WE1"])
 def test_official_mesh_banking_is_sane_from_the_triangles(track):
     """Five road circuits: a few degrees of cross slope, nowhere a wall's worth."""
     mesh, _geometry, centre = _official(track)
-    classes = geom3d.classify_surface(mesh)
-    vertex_fit = np.abs(np.rad2deg(geom3d.compute_banking_profile(centre, mesh, classes)))
-    banking = np.abs(np.rad2deg(geom3d.road_banking_profile(centre, mesh, classes)))
-    assert np.nanmax(vertex_fit) > 40.0, "the vertex fit is thrown by walls on every official mesh"
+    banking = np.abs(np.rad2deg(_banking(centre, mesh)))
     assert np.nanmax(banking) < 8.0
     assert np.isfinite(banking).mean() > 0.95
-    assert np.isfinite(banking).sum() > np.isfinite(vertex_fit).sum()
 
 
 @pytest.mark.parametrize("track", ["KY1", "KY3"])
 def test_official_kyoto_oval_keeps_its_banking(track):
     mesh, _geometry, centre = _official(track)
-    banking = np.abs(np.rad2deg(geom3d.road_banking_profile(centre, mesh)))
+    banking = np.abs(np.rad2deg(_banking(centre, mesh)))
     assert np.isfinite(banking).mean() > 0.95
     assert 16.0 < np.nanmax(banking) < 18.5  # the banked turns of the oval
     if track == "KY1":
@@ -304,7 +306,7 @@ def test_official_blackwood_terrain_profile():
     assert terrain.has_terrain
     assert np.isfinite(terrain.z_lo_m).all() and np.isfinite(terrain.z_hi_m).all()
     assert terrain.height_datum_m == pytest.approx(-0.5, abs=0.05)
-    z_lo, z_hi, surface, datum = _reference(mesh, geometry, centre)
+    z_lo, z_hi, surface, datum = _reference(mesh, centre)
     np.testing.assert_array_equal(terrain.z_lo_m, z_lo)
     np.testing.assert_array_equal(terrain.z_hi_m, z_hi)
     np.testing.assert_array_equal(terrain.surface, surface)
@@ -318,18 +320,3 @@ def test_official_blackwood_terrain_profile():
         geometry.s_m, geometry.z_m, closed=geometry.closed, lap_length_m=geometry.lap_length_m
     )
     assert (sight < 60.0).sum() <= 5  # Blackwood has no more than a couple of blind crests
-
-
-def test_official_meshes_defeat_the_vertex_barrier_scan():
-    """Why the dock stopped drawing "narrow wall" markers (see geom3d).
-
-    The road of Blackwood GP is 12 m wide; the scan finds a median of 1 m,
-    and less than 4 m on one side or the other at every station, which is
-    what the dock used to mark.
-    """
-    mesh, geometry, _centre = _official("BL1")
-    classes = geom3d.classify_surface(mesh)
-    tangents = geom3d._centreline_tangents(geometry.xy)
-    left, right = geom3d.compute_barrier_offsets(geometry.xy, tangents, mesh, classes)
-    assert np.median(left + right) < 2.0
-    assert np.mean(np.minimum(left, right) < 4.0) > 0.95

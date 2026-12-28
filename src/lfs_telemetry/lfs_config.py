@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-import subprocess
-import sys
 from collections.abc import Mapping
+
+from .telemetry.constants import OUTGAUGE_DEFAULT_PORT, OUTSIM_DEFAULT_PORT
+from .telemetry.protocol.packets_outsim import OSO_ALL
 
 # Required LFS cfg.txt key/value pairs (LFS keys are case-sensitive,
 # space-separated). Values are the strings as they must appear on disk.
@@ -15,36 +16,17 @@ from collections.abc import Mapping
 # show a red "unknown setting" warning at the top of the screen.
 REQUIRED_SETTINGS: dict[str, str] = {
     "OutSim Mode": "2",  # 0=off 1=driving 2=driving+replay
-    "OutSim Opts": "1ff",  # OutSimPack2 extended payload (all blocks)
+    "OutSim Opts": f"{OSO_ALL:x}",  # OutSimPack2 extended payload (all blocks)
     "OutSim Delay": "1",  # ~10 ms (LFS ticks at 100 Hz)
     "OutSim IP": "127.0.0.1",
-    "OutSim Port": "30000",
+    "OutSim Port": str(OUTSIM_DEFAULT_PORT),
     "OutSim ID": "0",
     "OutGauge Mode": "1",
     "OutGauge Delay": "1",
     "OutGauge IP": "127.0.0.1",
-    "OutGauge Port": "30001",
+    "OutGauge Port": str(OUTGAUGE_DEFAULT_PORT),
     "OutGauge ID": "0",
 }
-
-
-def is_lfs_running() -> bool:
-    """True if an ``LFS.exe`` process is running (Windows only)."""
-    if not sys.platform.startswith("win"):
-        return False
-    try:
-        # Bytes, not text: tasklist answers in the console code page, and its
-        # localised "no tasks" message does not decode in the ANSI one.
-        out = subprocess.run(
-            ["tasklist", "/FI", "IMAGENAME eq LFS.exe", "/NH", "/FO", "CSV"],
-            capture_output=True,
-            timeout=5,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            check=False,
-        ).stdout
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return b"lfs.exe" in (out or b"").lower()
 
 
 def required_settings(overrides: Mapping[str, str] | None = None) -> dict[str, str]:

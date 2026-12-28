@@ -14,8 +14,6 @@ the tests check the flags, not the behaviour of the operating system.
 
 from __future__ import annotations
 
-import sys
-
 import pytest
 
 pytest.importorskip("PySide6")
@@ -28,7 +26,6 @@ from PySide6.QtWidgets import QFormLayout, QLabel, QSlider
 
 from lfs_telemetry.app.capture_runner import CaptureRunner
 from lfs_telemetry.lfs_paths import settings
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import catalogue, tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.vr.placement import default_placement, load_placement, pose_for
@@ -43,11 +40,6 @@ from tests.studio._live_fixtures import dispose, real_snapshot, show
 
 _NO_FOCUS = Qt.WindowType.WindowDoesNotAcceptFocus
 _CLICK_THROUGH = Qt.WindowType.WindowTransparentForInput
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture()

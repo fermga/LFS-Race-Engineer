@@ -809,9 +809,12 @@ def interface_texts(language: str) -> set[str]:
     pytest.importorskip("PySide6")
     from lfs_telemetry.app.observer_pits import pit_strings
 
-    return {_tidy(shown(text, language)) for text in _interface_literals()} | {
-        _tidy(text) for text in pit_strings(language).values()
-    }
+    return (
+        {_tidy(shown(text, language)) for text in _interface_literals()}
+        | {_tidy(text) for text in pit_strings(language).values()}
+        # The groups of channels, which the Channels panel and the guide list.
+        | {_tidy(name) for name in _group_names(language).values()}
+    )
 
 
 @pytest.fixture
@@ -1101,7 +1104,7 @@ def test_turkish_headings_keep_clear_of_the_dotted_capital_i():
 
 def test_the_manuals_are_the_ones_the_application_opens():
     for language, manual in MANUALS.items():
-        opened = app_paths.manual_doc_path(language, spanish_code="es")
+        opened = app_paths.manual_doc_path(language)
         assert opened is not None and opened.name == manual.name
         assert opened.read_bytes() == manual.read_bytes()
 

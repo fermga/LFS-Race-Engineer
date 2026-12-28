@@ -248,17 +248,8 @@ ZH: dict[str, str] = {
     "&View": "视图(&V)",
     "Reset Layout": "重置布局",
     "&Language": "语言(&L)",
-    "English": "英语",
-    "Spanish": "西班牙语",
-    "French": "法语",
-    "German": "德语",
     "{author} (wuu in LFS, naiqun in CESAV) created LFS Race Engineer, inspired by his experience as a member of the CESAV community and the BRM team.": "{author} 在 LFS 中使用 wuu，在 CESAV 中使用 naiqun。他在 CESAV 社区和 BRM 车队的经历启发他开发了 LFS Race Engineer。",
     "JaumeAC (BRM) · Test driver and software tester": "JaumeAC（BRM）· 试车手兼软件测试员",
-    "Italian": "意大利语",
-    "Portuguese": "葡萄牙语",
-    "Russian": "俄语",
-    "Chinese": "简体中文",
-    "Turkish": "土耳其语",
     # Studio appearance
     "&Personalization": "个性化(&P)",
     "Skin": "主题",
@@ -1493,13 +1484,7 @@ ZH: dict[str, str] = {
     (
         "Highest speed recorded across all displayed laps. The number after L identifies the lap."
     ): "所有显示圈次中的最高车速。L 后的数字表示圈次。",
-    (
-        "The strongest sideways acceleration recorded in either direction, in multiples of gravity."
-    ): "左右两个方向中记录到的最大横向加速度，以重力加速度的倍数表示。",
-    (
-        "The strongest acceleration or braking recorded, in multiples of gravity. Both "
-        "directions count as positive."
-    ): "记录到的最大加速或制动强度，以重力加速度的倍数表示。两个方向均取正值。",
+    "Acceleration or braking, whichever is stronger, in g. The 99th percentile reduces the effect of isolated spikes.": "加速或制动中较强的一个，单位为 g。使用第 99 百分位数减小孤立尖峰的影响。",
     "Fastest valid time in sector {n}. The number after L identifies the lap.": "第 {n} 计时段的最快有效用时。L 后的数字表示圈次。",
     (
         "Each point shows the percentage of fuel left in the tank at the end of that lap."
@@ -2022,7 +2007,6 @@ ZH: dict[str, str] = {
     "Terrain, surface and banking from {file}.": "地形、路面和横坡角来自 {file}。",
     "Terrain off: {file} could not be read ({error}).": "地形已停用，无法读取 {file}（{error}）。",
     "Terrain off: {file} has nothing along {track}.": "地形已停用，{file} 中没有沿 {track} 的数据。",
-    "No mesh folder is available for {name}.": "没有可用于 {name} 的网格文件夹。",
     (
         "Terrain off: no SMX mesh of {name} in {folder} (a separate download from "
         "lfs.net, see the manual)."

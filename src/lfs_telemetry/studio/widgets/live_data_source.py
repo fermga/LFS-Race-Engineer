@@ -53,6 +53,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 
 from ...telemetry.car_now import CarNow
 from ...telemetry.clocks import ClockMap
+from ...telemetry.finite import finite
 from ...telemetry.line_share import LineShare
 from ._beat import Beat
 
@@ -81,13 +82,6 @@ SNAPSHOT_AHEAD_S = 0.25
 # answer the same question in two ways.
 
 
-def _number(value: object) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, int | float):
-        return None
-    number = float(value)
-    return number if math.isfinite(number) else None
-
-
 def snapshot_car_count(snap: Mapping[str, Any]) -> int:
     """Cars in the session (``traffic.num_cars``); 0 while it is not known.
 
@@ -100,6 +94,13 @@ def snapshot_car_count(snap: Mapping[str, Any]) -> int:
         if isinstance(n, int) and not isinstance(n, bool) and n > 0:
             return n
     return 0
+
+
+def snapshot_track(snap: Mapping[str, Any]) -> str:
+    """Code of the track in capitals; empty while there is none, or it is not one."""
+    track = snap.get("track")
+    code = track.strip().upper() if isinstance(track, str) else ""
+    return code if code.isascii() and code.isalnum() else ""
 
 
 def snapshot_observed_row(snap: Mapping[str, Any]) -> Mapping[str, Any] | None:
@@ -135,12 +136,8 @@ def snapshot_observed_lap(snap: Mapping[str, Any]) -> int | None:
     mid-race), which is why no view reads it.
     """
     row = snapshot_observed_row(snap)
-    if row is None:
-        return None
-    lap = row.get("lap")
-    if isinstance(lap, bool) or not isinstance(lap, int | float):
-        return None
-    return int(lap)
+    lap = finite(row.get("lap")) if row is not None else None
+    return None if lap is None else int(lap)
 
 
 class LiveDataSource(QObject):
@@ -422,10 +419,10 @@ class LiveDataSource(QObject):
         """A snapshot has just arrived: it is live."""
         self._last_snap = snap
         self._fresh_at = now = self._clock()
-        made = _number(snap.get("ts"))
+        made = finite(snap.get("ts"))
         self._snap_at = now if made is None else self._capture_clock.ours(made, now)
-        self._cars_late_s = max(0.0, _number(snap.get("cars_age_s")) or 0.0)
-        pace = _number(snap.get("game_pace"))
+        self._cars_late_s = max(0.0, finite(snap.get("cars_age_s")) or 0.0)
+        pace = finite(snap.get("game_pace"))
         pace = 1.0 if pace is None else max(0.0, pace)
         if pace != self._pace:
             # LFS's clock goes as fast as the game: from here on it is another one.
@@ -599,4 +596,5 @@ __all__ = [
     "snapshot_fuel_margin",
     "snapshot_observed_lap",
     "snapshot_observed_row",
+    "snapshot_track",
 ]

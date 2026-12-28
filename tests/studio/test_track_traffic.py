@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import sys
 
 import numpy as np
 import pytest
@@ -13,7 +12,6 @@ pytest.importorskip("pyqtgraph")
 
 from PySide6.QtGui import QFontMetricsF, QImage
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.theme import MAP_ARROW_COLORS, OVERLAY_DRIVER, OVERLAY_ROAD
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
@@ -29,11 +27,6 @@ from lfs_telemetry.telemetry.protocol.insim import RaceContext
 from lfs_telemetry.telemetry.protocol.packets import CCI_LAG, CCI_OOB, CompCar, InSimMCI
 from lfs_telemetry.telemetry.track.loader import cached_track_geometry
 from tests.studio._live_fixtures import dispose
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 def _snapshot(*others, track="BL1"):

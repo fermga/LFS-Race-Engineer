@@ -26,11 +26,11 @@ dock and tab is handed the bus, and is built and tested without a window.
 from __future__ import annotations
 
 import logging
-import os
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
 
+from ..telemetry.file_identity import file_key
 from ..telemetry.track_map import AXIS_DISTANCE, AXIS_TIME
 
 _LOG = logging.getLogger(__name__)
@@ -109,8 +109,8 @@ class SignalBus(QObject):
         reference = self._reference
         if reference is None or not self._selection:
             return list(self._selection)
-        same = os.path.normcase(str(reference))
-        rest = [p for p in self._selection if os.path.normcase(str(p)) != same]
+        same = file_key(reference)
+        rest = [p for p in self._selection if file_key(p) != same]
         return [reference, *rest]
 
     def _on_selection(self, paths: list) -> None:

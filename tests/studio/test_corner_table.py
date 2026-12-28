@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import sys
-
 import numpy as np
 import pytest
 
@@ -13,7 +11,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 
 from lfs_telemetry.studio import theme
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.theme import MAP_GAIN_COLOR, MAP_LOSS_COLOR
 from lfs_telemetry.studio.widgets import corner_table as table_mod
@@ -27,11 +24,6 @@ CORNERS = [
     Corner(2, "left", 1600.0, 1650.0, 1700.0, 60.0),
 ]
 DELTA = 8  # the column of the time lost or gained
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture

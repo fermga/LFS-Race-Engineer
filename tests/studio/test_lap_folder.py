@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -15,16 +14,10 @@ from PySide6.QtWidgets import QFileDialog
 
 from lfs_telemetry import lfs_paths
 from lfs_telemetry.studio.__main__ import resolve_workspace
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.main_window import MainWindow
 from tests.lap_builders import drive, write_capture
 from tests.studio._workbook_fixtures import dispose
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 def _lap(path: Path) -> Path:

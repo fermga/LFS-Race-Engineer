@@ -39,12 +39,11 @@ from .. import __version__
 from ..telemetry import LapTelemetry, channel_info
 from ..telemetry.display import FLAG, display_for
 from ..telemetry.export_table import delta_to_reference, resample_by_distance, shown_column
+from ..user_dirs import APP_NAME
 from . import theme
-from .charts.lap_legend import lap_display_names
+from .charts.lap_legend import STYLE_SAMPLES, lap_display_names
 from .i18n import channel_text, tr
 from .widgets._format import format_lap_time_s
-
-APP_NAME = "LFS Race Engineer"
 
 _STORED_RANGE = re.compile(r"\s*\(0\s*(?:\.\.|–|-)\s*1\)")
 # How the units of the capture file are written out for a reader.
@@ -363,9 +362,6 @@ def write_csv(path: str | Path, table: pd.DataFrame, lines: Sequence[str]) -> in
 # Pictures
 # ---------------------------------------------------------------------------
 
-# Text samples of the pen styles of the laps (see ``charts.lap_legend``).
-_STYLE_SAMPLES: tuple[str, ...] = ("——", "– – –", "· · ·", "– · –")
-
 _MARGIN = 12
 _GAP = 6
 
@@ -460,7 +456,7 @@ def compose_image(
         # The colour and the line style of the lap, then what it is.
         painter.setFont(text_font)
         painter.setPen(QColor(theme.trace_color(index)))
-        sample = "● " + _STYLE_SAMPLES[index % len(_STYLE_SAMPLES)]
+        sample = "● " + STYLE_SAMPLES[index % len(STYLE_SAMPLES)]
         sample_w = QFontMetrics(text_font).horizontalAdvance(sample + "  ")
         painter.drawText(QRect(_MARGIN, y, sample_w, text_h), align, sample)
         write(lap.text(), text_font, skin.ink, text_h, x=_MARGIN + sample_w)
@@ -498,7 +494,6 @@ def save_png(image: QImage, path: str | Path) -> bool:
 
 
 __all__ = [
-    "APP_NAME",
     "Column",
     "LapLine",
     "Part",

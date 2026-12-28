@@ -40,17 +40,13 @@ from lfs_telemetry.cli._common import (
 )
 from lfs_telemetry.telemetry.protocol.insim import InSimHandshakeError
 from tests._capture_sim import Drive, FakeLive, data_rows, make_sample, new_context
-
-
-def _free_udp_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        return int(sock.getsockname()[1])
+from tests._shared import free_port, free_ports
 
 
 def _ports() -> list[str]:
     """Options that keep a real listener off the ports of a running LFS."""
-    return ["--outsim-port", str(_free_udp_port()), "--outgauge-port", str(_free_udp_port())]
+    outsim, outgauge = free_ports(2)
+    return ["--outsim-port", str(outsim), "--outgauge-port", str(outgauge)]
 
 
 # ---------------------------------------------------------------------------
@@ -74,7 +70,7 @@ def test_a_udp_port_that_is_taken_is_a_failure(tmp_path, capsys):
                 "--outsim-port",
                 str(taken),
                 "--outgauge-port",
-                str(_free_udp_port()),
+                str(free_port()),
             ]
         )
 
@@ -377,7 +373,7 @@ def test_calibrate_reports_a_port_that_is_taken(tmp_path, capsys):
         holder.bind(("127.0.0.1", 0))
         taken = str(holder.getsockname()[1])
 
-        free = str(_free_udp_port())
+        free = str(free_port())
         store = str(tmp_path / "c.json")
         code = main(
             ["calibrate", "--store", store, "--outsim-port", taken, "--outgauge-port", free]
@@ -423,9 +419,9 @@ def test_calibrate_refuses_flags_it_cannot_measure_with_before_asking_to_park(tm
 
 
 def test_calibrate_says_when_it_would_forward_to_its_own_port(tmp_path, capsys):
-    port = str(_free_udp_port())
+    port, other = map(str, free_ports(2))
     argv = ["calibrate", "--store", str(tmp_path / "c.json"), "--forward-outsim", port]
-    argv += ["--outsim-port", port, "--outgauge-port", str(_free_udp_port())]
+    argv += ["--outsim-port", port, "--outgauge-port", other]
 
     assert main(argv) == EXIT_FAILED
 

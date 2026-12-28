@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from itertools import pairwise
 
 import pytest
 
-from lfs_telemetry.telemetry.observer_feed import observer_state
+from lfs_telemetry.telemetry.observer_feed import next_line, observer_state, timing_line
 from lfs_telemetry.telemetry.observer_timing import TimingWatch
 
 
@@ -352,6 +353,17 @@ def test_distance_estimates_or_intervals_without_matched_clocks_are_never_compar
         )
         row = _read(watch, snap, i * 0.1)["rows"][1]
         assert _changes(row) == (None, None)
+
+
+def test_a_finish_starts_the_next_lap_and_the_lines_follow_each_other():
+    lines = [timing_line([lap, split, 1]) for lap in (4, 5) for split in (1, 2, 0)]
+    assert lines == [(4, 1), (4, 2), (5, 0), (5, 1), (5, 2), (6, 0)]
+    assert all(next_line(a, b, 3) for a, b in pairwise(lines))
+    assert not any(next_line(a, b, 3) for a, b in zip(lines, lines[2:], strict=False))
+    assert not any(next_line(b, a, 3) or next_line(a, a, 3) for a, b in pairwise(lines))
+    # No split lines: from finish to finish. Not known how many: the same.
+    assert next_line((5, 0), (6, 0), 1) and next_line((5, 0), (6, 0), 0)
+    assert not next_line((5, 1), (6, 0), 0)
 
 
 def test_finish_change_waits_for_both_official_clocks_even_if_mci_crosses_first():

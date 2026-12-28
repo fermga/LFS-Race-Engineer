@@ -101,7 +101,7 @@ print(round(float(longitudinal), 3), round(float(lateral), 3))  # 5.0 0.0
 | `corner_report` | what a lap did in each corner (speed in, lowest and out, where the brake went on and the throttle was floored, seconds locked, spinning or sliding, balance, time through it) and the lap cut into zones, corners and the stretches between them, whose times add up to the lap: where the time went |
 | `track/` | LFS track files and the track tables (see [section 11](#11-tracks)) |
 | `plot_axes` | which channel goes on which axis in the viewer scripts |
-| `dsp`, `heading`, `constants`, `session_naming` | small helpers |
+| `dsp`, `heading`, `constants`, `session_naming`, `file_identity`, `finite` | small helpers |
 
 `lfs_telemetry.telemetry` re-exports the names most code needs
 (`LapTelemetry`, `StintTelemetry`, `LapComparison`, `read_csv_dataframe`
@@ -433,7 +433,9 @@ print(
 A table in `racing_lines` in the user data folder takes precedence over
 the bundled one of the same name. Developers can generate tables from
 copies of track files with `scripts/racing_line_view.py`. The adjacent
-`_manifest.json` records the parameters used. Pass `--lfs-version 0.8D`
+`_manifest.json` records the parameters used, and `_racing_summary.csv`
+has one row per variant: it is for whoever generates the tables, the
+application does not read it. Pass `--lfs-version 0.8D`
 to record the source version if known. Otherwise the version stays
 unknown. The target speed is an upper bound based on tyre grip alone.
 

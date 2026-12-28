@@ -106,7 +106,6 @@ def tyre_row(
         # What the capture adds for the time since the snapshot before: here
         # nothing happened in it but what this instant shows.
         "slip_frac_peak": slip_frac,
-        "slip_excess": 0.0,
         "lock": False,
         "spin": False,
         "slide": False,
@@ -342,6 +341,16 @@ def show(widget: Any) -> Any:
     """
     widget.show()
     return widget
+
+
+def on_screen(window: Any) -> Any:
+    """The window as it is painted on the screen."""
+    from PySide6.QtGui import QImage
+
+    img = QImage(window.width(), window.height(), QImage.Format.Format_ARGB32_Premultiplied)
+    img.fill(0)
+    window.render(img)
+    return img
 
 
 def dispose(*widgets: Any) -> None:

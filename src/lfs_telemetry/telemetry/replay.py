@@ -38,7 +38,7 @@ from __future__ import annotations
 
 import csv
 import struct
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Collection, Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -492,8 +492,11 @@ def _scan_file(path: Path) -> tuple[int, list[str], bool]:
     return preamble, columns, cut_short
 
 
-def read_csv_dataframe(path: str | Path):
+def read_csv_dataframe(path: str | Path, *, only: Collection[str] | None = None):
     """Load a captured CSV directly as a :class:`pandas.DataFrame`.
+
+    ``only`` names the columns to read, of those the file has; the whole table
+    without it.
 
     Much faster than iterating :func:`read_csv_replay` when the consumer
     only needs a tabular view (plotting, MoTeC-style analyzers, ML).
@@ -516,6 +519,8 @@ def read_csv_dataframe(path: str | Path):
         "skiprows": preamble,
         "dtype": {name: str for name in TEXT_FIELDS if name in columns},
     }
+    if only is not None:
+        options["usecols"] = [name for name in columns if name in only]
     if cut_short:
         import io
 

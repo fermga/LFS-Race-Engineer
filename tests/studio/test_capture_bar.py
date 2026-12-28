@@ -15,7 +15,6 @@ link to LFS in its four colours, and the stored settings.
 
 from __future__ import annotations
 
-import sys
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -29,7 +28,6 @@ from PySide6.QtWidgets import QDialog, QLabel
 
 from lfs_telemetry.app import crew_chief
 from lfs_telemetry.app.capture_runner import CaptureProgress
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.lfs_link import (
     CAMERA_INSIDE,
@@ -61,12 +59,6 @@ from lfs_telemetry.studio.widgets.capture_settings_dialog import (
     CaptureSettingsDialog,
 )
 from tests.studio._workbook_fixtures import dispose
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
-
 
 #: Where the laps of the capture of the tests go, in the workspace.
 STINT = str(Path("BL1", "XFG", "2026-12-26 10-15-30"))

@@ -304,17 +304,8 @@ IT: dict[str, str] = {
     "&View": "&Visualizza",
     "Reset Layout": "Ripristina disposizione",
     "&Language": "&Lingua",
-    "English": "Inglese",
-    "Spanish": "Spagnolo",
-    "French": "Francese",
-    "German": "Tedesco",
     "{author} (wuu in LFS, naiqun in CESAV) created LFS Race Engineer, inspired by his experience as a member of the CESAV community and the BRM team.": "{author} (wuu su LFS, naiqun su CESAV) ha creato LFS Race Engineer ispirandosi alla sua esperienza come membro della comunità CESAV e del team BRM.",
     "JaumeAC (BRM) · Test driver and software tester": "JaumeAC (BRM) · Pilota collaudatore e tester dell’applicazione",
-    "Italian": "italiano",
-    "Portuguese": "portoghese",
-    "Russian": "russo",
-    "Chinese": "cinese",
-    "Turkish": "turco",
     # Studio appearance
     "&Personalization": "&Personalizzazione",
     "Skin": "Tema",
@@ -1863,16 +1854,7 @@ IT: dict[str, str] = {
         "carburante di un giro valido."
     ),
     "Highest speed recorded across all displayed laps. The number after L identifies the lap.": "Velocità più alta registrata nei giri visualizzati. Il numero dopo L identifica il giro.",
-    (
-        "The strongest sideways acceleration recorded in either direction, in multiples of gravity."
-    ): "Massima accelerazione laterale registrata a destra o a sinistra, espressa in g.",
-    (
-        "The strongest acceleration or braking recorded, in multiples of gravity. Both directions "
-        "count as positive."
-    ): (
-        "Massima accelerazione o decelerazione in frenata registrata, espressa in g. Il valore è "
-        "positivo in entrambi i casi."
-    ),
+    "Acceleration or braking, whichever is stronger, in g. The 99th percentile reduces the effect of isolated spikes.": "Accelerazione o frenata in g, la più intensa delle due. Il 99º percentile riduce l’effetto dei picchi isolati.",
     "Fastest valid time in sector {n}. The number after L identifies the lap.": "Miglior tempo valido nel settore {n}. Il numero dopo L identifica il giro.",
     "Each point shows the percentage of fuel left in the tank at the end of that lap.": (
         "Ogni punto indica la percentuale di carburante rimasta nel serbatoio alla fine di quel "
@@ -2493,7 +2475,6 @@ IT: dict[str, str] = {
     "Terrain, surface and banking from {file}.": "Terreno, superficie e inclinazione trasversale da {file}.",
     "Terrain off: {file} could not be read ({error}).": "Terreno disattivato: impossibile leggere {file} ({error}).",
     "Terrain off: {file} has nothing along {track}.": "Terreno disattivato: {file} non contiene dati lungo {track}.",
-    "No mesh folder is available for {name}.": "Cartella dei modelli non disponibile per {name}.",
     (
         "Terrain off: no SMX mesh of {name} in {folder} (a separate download from lfs.net, see "
         "the manual)."

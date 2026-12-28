@@ -9,13 +9,13 @@ import pandas as pd
 import pytest
 
 from lfs_telemetry.telemetry import LapTelemetry
-from lfs_telemetry.telemetry.calibrate import CarSpec
 from lfs_telemetry.telemetry.export_table import (
     decimals_for,
     delta_to_reference,
     resample_by_distance,
     shown_column,
 )
+from lfs_telemetry.telemetry.observables import CarSpec
 
 
 def _lap(name: str = "a.csv", *, duration_s: float = 60.0, **extra) -> LapTelemetry:

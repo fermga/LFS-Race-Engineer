@@ -16,7 +16,6 @@ the numeric columns, so 9.8 s comes before 10.2 s.
 
 from __future__ import annotations
 
-import os
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -26,6 +25,7 @@ from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPersistentModelInd
 
 from ...telemetry import CaptureInfo
 from ...telemetry.csv_meta import KIND_IMPORT, KIND_SESSION
+from ...telemetry.file_identity import file_key
 from ..i18n import tr
 
 _LEFT = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
@@ -64,11 +64,6 @@ def _headers() -> tuple[str, ...]:
         tr("Size (KB)"),
         tr("Folder"),
     )
-
-
-def _path_key(path: str | Path) -> str:
-    """Identity of a file in the model (the same file whatever the spelling)."""
-    return os.path.normcase(os.path.abspath(path))
 
 
 def kind_text(cap: CaptureInfo) -> str:
@@ -141,7 +136,7 @@ class CapturesTableModel(QAbstractTableModel):
         survives; rows of files that are gone are removed and new files
         are appended.
         """
-        wanted = {_path_key(cap.path): cap for cap in captures}
+        wanted = {file_key(cap.path): cap for cap in captures}
         # 1. Remove what is gone, from the bottom up, in runs.
         removed = sorted(row for key, row in self._row_of.items() if key not in wanted)
         while removed:
@@ -172,7 +167,7 @@ class CapturesTableModel(QAbstractTableModel):
 
     def upsert(self, capture: CaptureInfo) -> None:
         """Add ``capture``, or update the row of its file."""
-        key = _path_key(capture.path)
+        key = file_key(capture.path)
         at = self._row_of.get(key)
         if at is None:
             self._append_rows([(key, capture)])
@@ -181,7 +176,7 @@ class CapturesTableModel(QAbstractTableModel):
 
     def remove(self, path: str | Path) -> None:
         """Drop the row of ``path``, if it has one."""
-        at = self._row_of.get(_path_key(path))
+        at = self._row_of.get(file_key(path))
         if at is None:
             return
         self._remove_rows(at, at)
@@ -207,14 +202,14 @@ class CapturesTableModel(QAbstractTableModel):
 
     def row_of(self, path: str | Path) -> int:
         """Row of the file ``path``, ``-1`` if it is not listed."""
-        return self._row_of.get(_path_key(path), -1)
+        return self._row_of.get(file_key(path), -1)
 
     @property
     def _row_of(self) -> dict[str, int]:
         # Rebuild once after a batch of removals, or sooner if a slot
         # queries the new row numbers from inside rowsRemoved.
         if self._row_index is None:
-            self._row_index = {_path_key(cap.path): row for row, cap in enumerate(self._rows)}
+            self._row_index = {file_key(cap.path): row for row, cap in enumerate(self._rows)}
         return self._row_index
 
     def _replace(self, row: int, capture: CaptureInfo) -> None:
@@ -282,18 +277,18 @@ class CapturesTableModel(QAbstractTableModel):
 
     def set_reference_paths(self, paths: Sequence[str | Path]) -> None:
         """Mark these files as the laps fixed as reference (a star by their name)."""
-        new = frozenset(_path_key(p) for p in paths)
+        new = frozenset(file_key(p) for p in paths)
         if new == self._references:
             return
         changed = new ^ self._references
         self._references = new
         for row, cap in enumerate(self._rows):
-            if _path_key(cap.path) in changed:
+            if file_key(cap.path) in changed:
                 cell = self.index(row, 0)
                 self.dataChanged.emit(cell, cell)
 
     def is_reference(self, path: str | Path) -> bool:
-        return _path_key(path) in self._references
+        return file_key(path) in self._references
 
     # ------------------------------------------------------------------
     # Helpers

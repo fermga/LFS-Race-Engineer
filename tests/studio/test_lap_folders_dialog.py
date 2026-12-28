@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import pytest
@@ -14,7 +13,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFileDialog, QInputDialog, QMenu, QMessageBox
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.main_window import MainWindow
 from lfs_telemetry.studio.signals import SignalBus
@@ -28,11 +26,6 @@ from tests.lap_builders import drive, flying_lap, write_capture
 from tests.studio._workbook_fixtures import dispose
 
 STINT = Path("BL1") / "XFG" / "2026-12-26 10-15-30"
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 def _lap(folder: Path, index: int, *, stamp="20261226-101530", car="XFG", track="BL1") -> Path:

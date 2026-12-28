@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
-from typing import Any
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
@@ -45,7 +44,18 @@ from PySide6.QtWidgets import (
 from ...app.capture_runner import CaptureRunner
 from ...lfs_paths import settings as app_settings
 from ...lfs_paths import settings_bool, settings_float
-from ...signs import DELTA_SCALE_MS, PIT_LIMIT_KMH, REV_LIMIT_RPM, SPEED_SCALE_KMH
+from ...signs import (
+    DELTA_SCALE_MS,
+    G_SCALE,
+    PIT_LIMIT_KMH,
+    PIT_LIMIT_RANGE_KMH,
+    RADAR_RED_M,
+    RADAR_SCALE_M,
+    RADAR_WHITE_M,
+    RADAR_YELLOW_M,
+    REV_LIMIT_RPM,
+    SPEED_SCALE_KMH,
+)
 from .. import theme
 from ..i18n import tr, tr_noop
 from ..signals import SignalBus
@@ -83,7 +93,7 @@ from .live_modules import (
     TrackTrafficWindow,
     TyreRiskWindow,
 )
-from .live_modules._base import KEY_LOCKED, _LiveModuleWindow
+from .live_modules._base import DEFAULT_OPACITY, KEY_LOCKED, _LiveModuleWindow
 from .live_modules._example import ExampleSource
 from .live_modules._layout import clear_map_slot
 from .vr_placement import VrPlacementPanel
@@ -91,9 +101,9 @@ from .vr_placement import VrPlacementPanel
 _ModuleFactory = Callable[[LiveDataSource, float], _LiveModuleWindow]
 
 
-def _factory(cls: type[_LiveModuleWindow], **kw: Any) -> _ModuleFactory:
+def _factory(cls: Callable[..., _LiveModuleWindow]) -> _ModuleFactory:
     def make(src: LiveDataSource, op: float) -> _LiveModuleWindow:
-        return cls(src, opacity=op, **kw)
+        return cls(src, opacity=op)
 
     return make
 
@@ -279,6 +289,7 @@ _KEY_DELTA_SCALE = "overlay/delta/full_scale_ms"
 _KEY_REV_LIMIT = "overlay/rpm/redline"  # saved under the name it had until 0.7.3
 _KEY_SPEED_SCALE = "overlay/speed_dial/full_scale_kmh"
 _KEY_G_SCALE = "overlay/gmeter/full_scale_g"
+_KEY_PIT_LIMIT = "overlay/pit_limiter/limit_kmh"
 _KEY_PREVIOUS_SELECTION = "overlay/previous_selection"
 
 
@@ -343,25 +354,25 @@ class LiveTab(QWidget):
         self._radar_scale.setRange(5.0, 200.0)
         self._radar_scale.setSingleStep(5.0)
         self._radar_scale.setSuffix(" m")
-        self._radar_scale.setValue(_stored_number(_KEY_RADAR_SCALE, 30.0))
+        self._radar_scale.setValue(_stored_number(_KEY_RADAR_SCALE, RADAR_SCALE_M))
 
         self._red_m = QDoubleSpinBox(self)
         self._red_m.setRange(0.5, 50.0)
         self._red_m.setSingleStep(0.5)
         self._red_m.setSuffix(" m")
-        self._red_m.setValue(_stored_number(_KEY_RADAR_RED, 2.0))
+        self._red_m.setValue(_stored_number(_KEY_RADAR_RED, RADAR_RED_M))
 
         self._yellow_m = QDoubleSpinBox(self)
         self._yellow_m.setRange(1.0, 80.0)
         self._yellow_m.setSingleStep(0.5)
         self._yellow_m.setSuffix(" m")
-        self._yellow_m.setValue(_stored_number(_KEY_RADAR_YELLOW, 5.0))
+        self._yellow_m.setValue(_stored_number(_KEY_RADAR_YELLOW, RADAR_YELLOW_M))
 
         self._white_m = QDoubleSpinBox(self)
         self._white_m.setRange(2.0, 200.0)
         self._white_m.setSingleStep(1.0)
         self._white_m.setSuffix(" m")
-        self._white_m.setValue(_stored_number(_KEY_RADAR_WHITE, 12.0))
+        self._white_m.setValue(_stored_number(_KEY_RADAR_WHITE, RADAR_WHITE_M))
 
         radar_form = QFormLayout()
         radar_form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
@@ -419,7 +430,7 @@ class LiveTab(QWidget):
         self._g_full_scale.setRange(0.5, 4.0)
         self._g_full_scale.setSingleStep(0.25)
         self._g_full_scale.setSuffix(" g")
-        self._g_full_scale.setValue(_stored_number(_KEY_G_SCALE, 2.0))
+        self._g_full_scale.setValue(_stored_number(_KEY_G_SCALE, G_SCALE))
         gmeter_form = QFormLayout()
         gmeter_form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
         gmeter_form.addRow(tr("Full scale:"), self._g_full_scale)
@@ -428,13 +439,11 @@ class LiveTab(QWidget):
 
         # ----- Pit limiter --------------------------------------------
         self._pit_limit_kmh = QDoubleSpinBox(self)
-        self._pit_limit_kmh.setRange(20.0, 200.0)
+        self._pit_limit_kmh.setRange(*PIT_LIMIT_RANGE_KMH)
         self._pit_limit_kmh.setSingleStep(1.0)
         self._pit_limit_kmh.setDecimals(1)
         self._pit_limit_kmh.setSuffix(" km/h")
-        pit_raw = settings.value("overlay/pit_limiter/limit_kmh", PIT_LIMIT_KMH)
-        pit_default = max(20.0, min(200.0, settings_float(pit_raw, PIT_LIMIT_KMH)))
-        self._pit_limit_kmh.setValue(pit_default)
+        self._pit_limit_kmh.setValue(_stored_number(_KEY_PIT_LIMIT, PIT_LIMIT_KMH))
         self._pit_limit_kmh.setToolTip(
             tr(
                 "Pit-lane speed limit used by the pit-limiter overlay "
@@ -736,7 +745,11 @@ class LiveTab(QWidget):
                 grid.addWidget(button, row, 1)
                 row += 1
                 self._common[mid] = self._layer_controls(
-                    mid, round(settings_float(settings.value(f"overlay/{mid}/opacity"), 0.85) * 100)
+                    mid,
+                    round(
+                        settings_float(settings.value(f"overlay/{mid}/opacity"), DEFAULT_OPACITY)
+                        * 100
+                    ),
                 )
         grid.setRowStretch(row, 1)
         self._list_scroll = self._scroller(rows)
@@ -1257,7 +1270,7 @@ class LiveTab(QWidget):
             # Module not instantiated yet — persist directly so the
             # widget picks the user's value up on creation.
             app_settings().setValue(
-                "overlay/pit_limiter/limit_kmh",
+                _KEY_PIT_LIMIT,
                 float(self._pit_limit_kmh.value()),
             )
 

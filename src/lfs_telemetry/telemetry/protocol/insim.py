@@ -50,6 +50,7 @@ from ..constants import INSIM_DEFAULT_PORT, SPEED_MS_TO_KMH, timed_ms
 from ..lap_averages import PACE_LAPS
 from .follow_shot import shot_packet
 from .packets import (
+    CAMERA_KEEP,
     CCI_BLUE,
     CCI_LAG,
     CCI_OOB,
@@ -240,7 +241,7 @@ _REPAIRED_HOLD_S = 6.0
 # healthy LFS answers our state request every 5 s and sends a keep-alive
 # every 30 s; a much shorter limit could take a long track load, during
 # which LFS answers nothing, for a dead link and throw the session away.
-_SILENCE_TIMEOUT_S = 70.0
+SILENCE_TIMEOUT_S = 70.0
 # A connection that lasted at least this long was a working one: when it
 # drops, reconnection starts again from the initial delay. One that dropped
 # sooner (LFS answering IS_ISI and hanging up at once, over and over) keeps
@@ -1693,7 +1694,7 @@ _PACKET_PARSERS: dict[int, Callable[[bytes], object]] = {
 }
 
 
-async def _read_packet(reader: asyncio.StreamReader) -> bytes:
+async def read_packet(reader: asyncio.StreamReader) -> bytes:
     """Read one whole InSim packet.
 
     Raises ``asyncio.IncompleteReadError`` when LFS closes the connection
@@ -1710,7 +1711,7 @@ async def _pit_replies(reader: asyncio.StreamReader, lines: tuple[str, ...]) -> 
     try:
         async with asyncio.timeout(_PIT_REPLY_S):
             while remaining:
-                packet = await _read_packet(reader)
+                packet = await read_packet(reader)
                 if keys == ["cancel"] and packet[1] == ISP_STA and packet[2] == _PIT_FENCE:
                     break
                 # IS_MSO, ReqI 0, UCID/PLID 0, MSO_SYSTEM, no player prefix.
@@ -2299,7 +2300,7 @@ class InSimClient:
                 return
         elif req_i == _VERIFY_MENU and self._skin_status == "checking_menu":
             if (
-                error == 4
+                error == _RIP_NOT_REPLAY
                 and flags & ISS_FRONT_END
                 and not flags & (ISS_GAME | ISS_MULTI)
                 and now - self._skin_sent_at < 3
@@ -2526,7 +2527,7 @@ class InSimClient:
             arrived = (
                 ctx._reported_view_id == plid
                 and bool(flags & ISS_SHIFTU) == free
-                and (free or cam == 255 or ctx.in_game_cam == cam)
+                and (free or cam in (CAMERA_KEEP, ctx.in_game_cam))
             )
             if arrived or not current or now - since > _SHOT_ENTRY_S:
                 self._camera_move = None
@@ -2668,8 +2669,8 @@ class InSimClient:
         """Write one camera change on the client loop. Never replay it after reconnecting.
 
         A view of LFS is one IS_SCC. A shot that follows the car starts here and
-        is held by every IS_MCI that comes after; 255 keeps the one on air on the
-        new car, and a view of LFS ends it.
+        is held by every IS_MCI that comes after; ``CAMERA_KEEP`` keeps the one on
+        air on the new car, and a view of LFS ends it.
         """
         camera = self.spectator_camera()
         if (
@@ -2682,7 +2683,8 @@ class InSimClient:
         ):
             return False
         held = self._shot
-        shot = view if view in OWN_SHOTS else held[0] if held and view == 255 else None
+        kept = held[0] if held and view == CAMERA_KEEP else None
+        shot = view if view in OWN_SHOTS else kept
         if shot == SHOT_TRACK and not self._cameras_beside():
             return False
         now = time.monotonic()
@@ -2698,7 +2700,7 @@ class InSimClient:
             # The car of LFS too: its name, its place in the list and what IS_STA says.
             self._writer.write(build_scc_packet(plid))
         if not held:
-            self._camera_move = (camera.target, camera.view), plid, True, 255, now
+            self._camera_move = (camera.target, camera.view), plid, True, CAMERA_KEEP, now
             self._writer.write(_HIDE_FREE_BUTTONS)
         self._shot, self._shot_cut = (shot, plid, now), True
         placed = self.context._mci_cars_by_plid.get(plid)
@@ -2799,7 +2801,7 @@ class InSimClient:
             self._shot = None
             self._write_quietly(_SHOW_FREE_BUTTONS)
 
-    def _end_shot(self, plid: int = 255, view: int = 255) -> None:
+    def _end_shot(self, plid: int = CAMERA_KEEP, view: int = CAMERA_KEEP) -> None:
         """Leave the free view for a car view, the one it was in unless told another."""
         if self._shot is None:
             return
@@ -2930,7 +2932,7 @@ class InSimClient:
         multiplayer = None
         probe = _REQ_I + 1
         while True:
-            packet = await _read_packet(reader)
+            packet = await read_packet(reader)
             _, kind, req, data = packet[:4]
             self._dispatch(packet)
             if (
@@ -3270,7 +3272,7 @@ class InSimClient:
         except TimeoutError as exc:
             if str(exc):  # the network stack gave up (ETIMEDOUT), not our watchdog
                 return f"{type(exc).__name__}: {exc}"
-            return f"nothing received for {_SILENCE_TIMEOUT_S:g} s"
+            return f"nothing received for {SILENCE_TIMEOUT_S:g} s"
         except InSimProtocolError as exc:
             return str(exc)
         except OSError as exc:
@@ -3454,8 +3456,8 @@ class InSimClient:
 
     async def _read_loop(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         while True:
-            async with asyncio.timeout(_SILENCE_TIMEOUT_S):
-                packet = await _read_packet(reader)
+            async with asyncio.timeout(SILENCE_TIMEOUT_S):
+                packet = await read_packet(reader)
             if packet[1] == ISP_TINY and packet[3] == TINY_NONE:
                 # "LFS will send a blank IS_TINY packet like this every 30
                 # seconds ... You should reply with a blank IS_TINY packet".

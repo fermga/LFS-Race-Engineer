@@ -2,15 +2,10 @@
 
 from __future__ import annotations
 
-import os
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
 from typing import Any
 
 import pytest
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QApplication
 
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.theme import (
@@ -21,6 +16,7 @@ from lfs_telemetry.studio.theme import (
     OVERLAY_TEXT,
 )
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
+from lfs_telemetry.studio.widgets.live_modules import grip_trend as grip_layer
 from lfs_telemetry.studio.widgets.live_modules._example import ExampleSource
 from lfs_telemetry.studio.widgets.live_modules.grip_trend import GripTrendWindow
 from lfs_telemetry.studio.widgets.live_modules.pace import PaceWindow
@@ -32,11 +28,6 @@ from ._live_fixtures import ManualClock, dispose, go_stale, next_picture, show
 WHEELS = ("FL", "FR", "RL", "RR")
 #: What each tyre kept in hand over four laps of a run: less and less.
 _GRIP = ((60, 64, 70, 72), (58, 62, 69, 71), (57, 60, 68, 70), (55, 59, 66, 69))
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 def _snapshot(grip: tuple[tuple[float, ...], ...] = _GRIP, first: int = 3) -> dict[str, Any]:
@@ -186,7 +177,7 @@ def test_the_mean_is_drawn_over_the_tyres_where_their_lines_cross(layer):
         view = win._build_view()
         (mean,) = view.tyres[0].lines
         assert all(tyre.lines[0][1] == mean[1] for tyre in view.tyres)
-        _room, plot, _column = win._rooms()
+        plot = win._plot(win._px(grip_layer._NAME + grip_layer._FIGURE))
         across, down = mean[1]
         image = win.render_to_image()
         ratio = image.width() / win.width()

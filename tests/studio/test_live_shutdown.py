@@ -21,7 +21,6 @@ pytest.importorskip("pyqtgraph")
 from PySide6.QtWidgets import QWidget
 
 from lfs_telemetry.app.capture_runner import CaptureRunner
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.main_window import MainWindow
 from lfs_telemetry.studio.signals import SignalBus
@@ -33,11 +32,6 @@ from lfs_telemetry.studio.widgets.live_tab import LiveTab
 from lfs_telemetry.studio.widgets.race_dashboard_dock import RaceDashboardDock
 from tests.studio import _fake_openvr
 from tests.studio._live_fixtures import ManualClock, dispose, real_snapshot, show
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture()

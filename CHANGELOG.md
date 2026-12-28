@@ -512,6 +512,25 @@ versioning; dates are UTC.
 - A version is now published only when every test passes on the same commit.
   GitHub also runs the tests of the LFS video and of the SteamVR mirror, which
   used to be skipped there.
+- **Stint** gives a lap the same peak g and top speed as its analysis. It took
+  the largest single reading of the file, so a kerb, a contact or the run to
+  the line could set them. Both now use the lap itself and, for the g, the
+  99th percentile: expect slightly lower figures in **Stint**.
+- **Fuel left** in **Stint** shows the tank level that its laps are worked out
+  from. With a pit stop at the end, the laps were of one lap and the percentage
+  beside them of another.
+- The question after you choose another language names it as the menu does,
+  such as **Español**, whatever the language on screen.
+- A lap file renamed by hand, such as `stint_lap5.csv` or `stint_LAP117.CSV`,
+  counts as a lap everywhere. The list of captures took it as one, and the lap
+  folders and Observer did not.
+- The **Channels** panel lists its groups in the order of the channel guide
+  (**F1**): **Vehicle** before **Engine**, and **Track**, **Lap** and **Context**
+  in their places, where they came last. Each of the two had an order of its own.
+- Every difference in Studio is written alike, with a real minus sign and never
+  as −0.0. **Sectors**, **Stint**, the table of **Dampers**, the reading under
+  the cursor and the suggestions of **Director** used a hyphen, narrower than
+  the plus.
 
 ## [0.7.3] — 2026-12-24
 

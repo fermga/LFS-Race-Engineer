@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import pytest
@@ -11,7 +10,6 @@ pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
 from lfs_telemetry import lfs_paths
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.models.captures_model import REFERENCE_MARK
 from lfs_telemetry.studio.models.lap_set import LapSet
@@ -22,12 +20,6 @@ from lfs_telemetry.studio.workspace_state import WorkspaceState
 from tests.lap_builders import flying_lap, write_capture
 from tests.studio._workbook_fixtures import FakeLoader, dispose
 from tests.studio.test_captures_dock import _meta_capture
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
-
 
 # ---------------------------------------------------------------------------
 # The bus: the selection, with the reference lap in front

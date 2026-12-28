@@ -27,11 +27,11 @@ from typing import Protocol
 
 import numpy as np
 
-from .constants import WHEEL_ORDER_CANON
+from .constants import GRAVITY, SPEED_MS_TO_KMH, WHEEL_ORDER_CANON
+from .derived import sample_period_s
 from .lap import LapTelemetry
 from .lap_kpis import FRONT, PEDAL_FULL, PEDAL_ON, REAR
 
-_G = 9.80665
 #: How far before a corner the search for its braking point starts, and
 #: how far after it the search for full throttle goes on, in metres.
 APPROACH_M = 250.0
@@ -111,17 +111,6 @@ def _speed(lap: LapTelemetry) -> np.ndarray | None:
     return _values(lap, "speed_ms")
 
 
-def _seconds(lap: LapTelemetry) -> np.ndarray:
-    """How long each row of the lap stands for."""
-    clock = np.asarray(lap.time_s, dtype=float)
-    if clock.size < 2:
-        return np.ones(clock.size)
-    step = np.diff(clock)
-    typical = float(np.nanmedian(step)) if np.isfinite(step).any() else 0.01
-    step = np.where(np.isfinite(step) & (step > 0.0) & (step < 10.0 * typical), step, typical)
-    return np.concatenate(([typical], step))
-
-
 def _flag_seconds(
     lap: LapTelemetry, pattern: str, wheels: Sequence[str], rows: np.ndarray, seconds: np.ndarray
 ) -> float:
@@ -159,7 +148,7 @@ def corner_figures(
     entry, leaving = progress.sample(speed, np.array([corner.start_m, corner.end_m]))
     slowest = int(np.flatnonzero(inside)[np.argmin(speed[inside])])
     slowest_m = float(position[slowest])
-    seconds = _seconds(lap)
+    seconds = sample_period_s(lap.enriched, cap_holes=True).to_numpy(dtype=float)
 
     brake = _values(lap, "brake")
     brake_from: float | None = None
@@ -186,7 +175,7 @@ def corner_figures(
     lateral = _values(lap, "accel_lat_mps2")
     peak_lateral = math.nan
     if lateral is not None and np.isfinite(lateral[rows]).any():
-        peak_lateral = float(np.nanmax(np.abs(lateral[rows]))) / _G
+        peak_lateral = float(np.nanmax(np.abs(lateral[rows]))) / GRAVITY
 
     balance = _values(lap, "slip_angle_balance_rad")
     balance_deg: float | None = None
@@ -194,9 +183,9 @@ def corner_figures(
         balance_deg = math.degrees(float(np.nanmedian(balance[rows])))
 
     return CornerFigures(
-        entry_kmh=float(entry) * 3.6,
-        min_kmh=float(speed[slowest]) * 3.6,
-        exit_kmh=float(leaving) * 3.6,
+        entry_kmh=float(entry) * SPEED_MS_TO_KMH,
+        min_kmh=float(speed[slowest]) * SPEED_MS_TO_KMH,
+        exit_kmh=float(leaving) * SPEED_MS_TO_KMH,
         min_speed_at_m=slowest_m,
         time_s=float(times[1] - times[0]),
         peak_lateral_g=peak_lateral,
