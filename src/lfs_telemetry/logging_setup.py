@@ -8,7 +8,8 @@ rotating log file in the user data folder and routes there:
 * everything logged through :mod:`logging`;
 * uncaught exceptions of the main thread (``sys.excepthook``, which is
   also where PySide6 delivers exceptions raised in slots);
-* uncaught exceptions of other threads (``threading.excepthook``);
+* uncaught exceptions of other threads (``threading.excepthook``, and
+  ``sys.excepthook`` for the threads that Qt starts);
 * interpreter crashes (``faulthandler``);
 * Qt's own warnings and errors (installed by the Studio launcher with
   :func:`install_qt_message_handler`).
@@ -34,11 +35,21 @@ logger = logging.getLogger(__name__)
 LOG_FORMAT = "%(asctime)s %(levelname)-7s %(name)s: %(message)s"
 _MAX_BYTES = 1_000_000
 _BACKUPS = 4
+_ERRORS_COUNTED = 200
 
 _configured_path: Path | None = None
 _fault_file = None  # kept open for faulthandler
 
 ExceptionCallback = Callable[[type[BaseException], BaseException, Path], None]
+
+
+def raised_at(tb: TracebackType | None) -> tuple[str, int]:
+    """The file and line where the exception of ``tb`` was raised."""
+    if tb is None:
+        return "", 0
+    while tb.tb_next is not None:
+        tb = tb.tb_next
+    return tb.tb_frame.f_code.co_filename, tb.tb_lineno
 
 
 def log_file_path(name: str = "studio") -> Path:
@@ -56,8 +67,13 @@ def configure_logging(
 
     Safe to call more than once: later calls replace the handlers
     installed by earlier ones. *on_uncaught* is called after an uncaught
-    exception has been logged (the Studio uses it to show a dialog); it
-    must not raise.
+    exception has been logged (the Studio uses it to show a dialog), on
+    the thread where it happened; it must not raise.
+
+    An exception that repeats, as one in a timer does many times a second,
+    is written whole the first time and counted from then on (a line at 10,
+    100, 1000...): the log is kept short, and a flood of one error would
+    push out everything that led to it.
     """
     global _configured_path, _fault_file
 
@@ -75,6 +91,8 @@ def configure_logging(
     root.addHandler(file_handler)
     root.setLevel(min(root.level or level, level) if root.level else level)
 
+    seen: dict[tuple[str, str, int], int] = {}
+
     def _report(
         exc_type: type[BaseException],
         exc: BaseException,
@@ -83,9 +101,16 @@ def configure_logging(
     ) -> None:
         if issubclass(exc_type, KeyboardInterrupt):
             return
-        logging.getLogger("lfs_telemetry.uncaught").critical(
-            "uncaught exception in %s", where, exc_info=(exc_type, exc, tb)
-        )
+        uncaught = logging.getLogger("lfs_telemetry.uncaught")
+        said = f"{exc_type.__name__}: {exc}"
+        key = said, *raised_at(tb)
+        times = seen[key] = seen.get(key, 0) + 1
+        if times == 1:
+            if len(seen) > _ERRORS_COUNTED:  # their text changes each time
+                seen.clear()
+            uncaught.critical("uncaught exception in %s", where, exc_info=(exc_type, exc, tb))
+        elif str(times).strip("0") == "1":
+            uncaught.critical("the same exception in %s, %d times now: %s", where, times, said)
         if on_uncaught is not None:
             try:
                 on_uncaught(exc_type, exc, path)
@@ -95,7 +120,10 @@ def configure_logging(
     def _sys_hook(
         exc_type: type[BaseException], exc: BaseException, tb: TracebackType | None
     ) -> None:
-        _report(exc_type, exc, tb, "the main thread")
+        # A job of the thread pool of Qt that raises comes here as well.
+        thread = threading.current_thread()
+        main = thread is threading.main_thread()
+        _report(exc_type, exc, tb, "the main thread" if main else f"thread {thread.name}")
 
     def _thread_hook(args: threading.ExceptHookArgs) -> None:
         if args.exc_value is None:

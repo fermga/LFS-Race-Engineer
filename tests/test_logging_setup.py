@@ -119,3 +119,57 @@ def test_exception_in_a_qt_slot_is_logged_and_the_app_survives(restore_hooks):
 
     assert after == [True], "the event loop kept running after the failing slot"
     assert "ZeroDivisionError: slot failed" in path.read_text(encoding="utf-8")
+
+
+def test_an_exception_that_repeats_is_written_once_and_then_counted(restore_hooks):
+    """A slot that fails 30 times a second filled the five files of the log in two minutes."""
+    path = logging_setup.configure_logging("studio")
+
+    def fail(what: str) -> None:
+        try:
+            raise ValueError(what)
+        except ValueError:
+            sys.excepthook(*sys.exc_info())
+
+    for _ in range(120):
+        fail("the same")
+    fail("another")
+    _flush()
+
+    text = path.read_text(encoding="utf-8")
+    assert text.count("Traceback") == 2
+    assert text.count("the same exception in the main thread") == 2
+    assert "10 times now: ValueError: the same" in text
+    assert "100 times now: ValueError: the same" in text
+
+
+def test_the_count_of_errors_does_not_grow_without_end(restore_hooks, monkeypatch):
+    monkeypatch.setattr(logging_setup, "_ERRORS_COUNTED", 5)
+    path = logging_setup.configure_logging("studio")
+    for n in range(20):
+        try:
+            raise ValueError(f"reading {n}")
+        except ValueError:
+            sys.excepthook(*sys.exc_info())
+    _flush()
+
+    assert path.read_text(encoding="utf-8").count("Traceback") == 20
+
+
+def test_an_exception_of_another_thread_that_comes_by_sys_excepthook_names_it(restore_hooks):
+    """The threads of the pool of Qt report there, and were taken for the main one."""
+    path = logging_setup.configure_logging("studio")
+
+    def work() -> None:
+        try:
+            raise RuntimeError("pool job")
+        except RuntimeError:
+            sys.excepthook(*sys.exc_info())
+
+    t = threading.Thread(target=work, name="pool-3")
+    t.start()
+    t.join()
+    _flush()
+
+    text = path.read_text(encoding="utf-8")
+    assert "uncaught exception in thread pool-3" in text and "main thread" not in text

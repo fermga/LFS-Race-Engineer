@@ -481,6 +481,11 @@ versioning; dates are UTC.
   by the laps you open, the maps, the gaps and the timing lines. A lap opened
   after the change took its track channels from the old table and kept them,
   also after a restart, until **Clear Lap Cache**.
+- An error in one of the threads of Studio, such as the ones that listen to
+  LFS or load laps, can no longer hang or close it: the notice is always
+  given by the window. An error that repeats is told once and counted in the
+  log. Its notice came back as soon as you closed it, or opened on top of the
+  one before many times a second, and the log was filled with it.
 
 ## [0.7.3] — 2026-12-24
 
