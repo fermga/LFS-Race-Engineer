@@ -756,6 +756,8 @@ IT: dict[str, str] = {
     "Front": "Frontale",
     "Side": "Laterale",
     "Low": "Radente",
+    "Captions": "Grafiche",
+    "Show the standings, the driver on camera and its battle over the picture": "Mostra sull’immagine la classifica, il pilota in onda e la sua lotta",
     "Aerial": "Aerea",
     "Choose a driver": "Scegli un pilota",
     "Driver ahead": "Pilota davanti",

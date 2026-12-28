@@ -2085,8 +2085,16 @@ Yüzen kamera panelini de açtıysanız, kontrolü verdikten sonra Studio’da
 ettiğinizde panel önceki görünürlük durumuna döner.
 
 Görüntü, tam ekranda kaybolan düz bir monitörün içinde yer alır. Çerçeve,
-oyunun en boy oranını korur. Gözlemci, LFS görüntüsünün üzerine hiçbir şey
-çizmez.
+oyunun en boy oranını korur. **Monitör** içinde **Grafikler** düğmesine
+basmadığınız sürece Gözlemci, LFS görüntüsünün üzerine hiçbir şey çizmez;
+grafikler bir spor yayınınınkilerdir. Sıralama sol üsttedir: yarışta lidere
+olan farkla, antrenman ve sıralamada en iyi turla; on satırdır ve daha
+geride olan kameradaki araç iki komşusunun arasında gösterilir. Kameradaki
+pilot sol altta sırası ve en iyi turuyla yer alır; başka bir araca bir
+saniyeden yakın olduğunda mücadele ve fark da gösterilir, bunlar sağ altta
+iki isimle birlikte de görünür. Grafikler tarayıcınıza aittir ve tarayıcı
+seçimi hatırlar; gecikmeli izlemede de görüntünün zamanlamasını izler ve
+okunamayacak kadar küçük bir görüntüde ya da mühendis videosunda çizilmez.
 
 *Seyirci modunda canlı seans.* Tarayıcının pencere seçicisini LFS’nin
 çalıştığı bilgisayarda desteklenen bir tarayıcıyla kullanırsanız, bellekte

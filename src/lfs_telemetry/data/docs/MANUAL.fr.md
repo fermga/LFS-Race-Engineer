@@ -2156,7 +2156,17 @@ précédente du panneau.
 
 L’image apparaît dans un moniteur plat, qui disparaît en plein écran. Le
 cadre préserve les proportions du jeu. L’Observateur ne dessine rien sur
-l’image de LFS.
+l’image de LFS, sauf si vous appuyez sur **Habillage** dans **Moniteur** :
+c’est celui d’une retransmission sportive. Le classement est en haut à
+gauche, avec l’écart au leader en course et le meilleur tour en essais et en
+qualification ; il compte dix lignes, et une voiture à l’écran plus loin
+dans le classement est montrée entre ses deux voisines. Le pilote à l’écran
+est en bas à gauche avec sa position et son meilleur tour et, lorsqu’il est
+à moins d’une seconde d’une autre voiture, la lutte et l’écart, repris en
+bas à droite avec les deux noms. L’habillage appartient à votre navigateur,
+qui retient le choix ; il suit les temps de l’image, même en différé, et
+n’est dessiné ni sur une image trop petite pour le lire ni sur la vidéo de
+l’ingénieur.
 
 *Session en direct en mode Spectateur.* Sur le PC de LFS, utilisez le
 sélecteur de fenêtre d’un navigateur compatible pour revoir jusqu’à trois

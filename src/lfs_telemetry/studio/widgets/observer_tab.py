@@ -241,6 +241,11 @@ def page_strings() -> dict[str, str]:
         "bc_delay": tr("Delayed"),
         "bc_delay_hint": tr("Playing earlier footage. Return to live to control the LFS camera."),
         "bc_live": tr("Live"),
+        "bc_captions": tr("Captions"),
+        "bc_captions_hint": tr(
+            "Show the standings, the driver on camera and its battle over the picture"
+        ),
+        "bc_battle": tr("Battle for P{pos}"),
         "bc_return": tr("Return to live"),
         "bc_jump": tr("Replay the lead-up to this event for {driver}"),
         "bc_unsupported": tr(

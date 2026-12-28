@@ -2063,9 +2063,18 @@ Se hai aperto anche il pannello mobile della telecamera, puoi spuntare
 **Nascondi comandi mobili** in Studio dopo aver concesso il controllo. Revocare
 l’accesso ripristina la visibilità precedente del pannello.
 
-L’immagine appare dentro un monitor piatto, che scompare a schermo intero. La
-cornice conserva le proporzioni del gioco. L’Osservatore non disegna nulla
-sopra l’immagine di LFS.
+L’immagine appare dentro un monitor piatto, che scompare a schermo intero.
+La cornice conserva le proporzioni del gioco. L’Osservatore non disegna
+nulla sopra l’immagine di LFS, a meno che tu non prema **Grafiche** in
+**Monitor**: sono quelle di una trasmissione sportiva. La classifica sta in
+alto a sinistra, con il distacco dal leader in gara e il giro migliore in
+prova e in qualifica; ha dieci righe, e un’auto in onda più indietro è
+mostrata fra le sue due vicine. Il pilota in onda sta in basso a sinistra
+con la posizione e il giro migliore e, quando è a meno di un secondo da
+un’altra auto, la lotta e il distacco, che compaiono anche in basso a destra
+con i due nomi. Le grafiche sono del tuo browser, che ricorda la scelta;
+seguono i tempi dell’immagine, anche in differita, e non vengono disegnate
+su un’immagine troppo piccola per leggerle né sul video dell’ingegnere.
 
 *Sessione in diretta da spettatore.* Con il selettore di finestre di un browser
 compatibile sul PC di LFS puoi rivedere fino a tre minuti di video conservati

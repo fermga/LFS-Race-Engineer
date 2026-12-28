@@ -2109,7 +2109,17 @@ el control. Al retirar el permiso, el panel recupera su visibilidad anterior.
 
 La imagen aparece dentro de un monitor plano, que desaparece a pantalla
 completa. El marco respeta las proporciones del juego. El Observador no
-dibuja nada encima de la imagen de LFS.
+dibuja nada encima de la imagen de LFS salvo que pulses **Rótulos** en
+**Monitor**: son los de una retransmisión deportiva. La clasificación va
+arriba a la izquierda, con la diferencia con el líder en carrera y la mejor
+vuelta en práctica y clasificación; tiene diez líneas, y un coche en cámara
+que va más atrás se enseña entre sus dos vecinos. El piloto en cámara va
+abajo a la izquierda con su puesto y su mejor vuelta y, cuando está a menos
+de un segundo de otro coche, la lucha y la diferencia, que salen también
+abajo a la derecha con los dos nombres. Los rótulos son de tu navegador, que
+recuerda la elección; siguen los tiempos de la imagen, también en diferido,
+y no se dibujan en una imagen demasiado pequeña para leerlos ni en el vídeo
+del ingeniero.
 
 *Sesión en directo en modo Espectador.* Con el selector de ventanas y un
 navegador compatible en el PC de LFS, puedes revisar hasta tres minutos de

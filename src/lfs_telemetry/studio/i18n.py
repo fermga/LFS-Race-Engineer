@@ -1055,6 +1055,8 @@ _ES: dict[str, str] = {
     "Front": "Frontal",
     "Side": "Lateral",
     "Low": "Rasante",
+    "Captions": "Rótulos",
+    "Show the standings, the driver on camera and its battle over the picture": "Muestra sobre la imagen la clasificación, el piloto en cámara y su lucha",
     "Aerial": "Aérea",
     "Choose a driver": "Elegir piloto",
     "Driver ahead": "Piloto de delante",

@@ -636,6 +636,8 @@ ZH: dict[str, str] = {
     "Front": "车头",
     "Side": "侧面",
     "Low": "贴地",
+    "Captions": "图文",
+    "Show the standings, the driver on camera and its battle over the picture": "在画面上显示排名、镜头中的车手及其缠斗",
     "Aerial": "俯视",
     "Choose a driver": "选择车手",
     "Driver ahead": "前一名车手",
