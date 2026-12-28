@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 from ...app import telemetry_config as config
 from ...app.replay_launch import Result
 from ...lfs_paths import settings as app_settings
+from ...lfs_program import is_lfs_exe
 from .. import theme
 from ..i18n import tr
 from ._background import BackgroundJobs
@@ -64,7 +65,7 @@ class AutomaticSetup(QWidget):
         saved = app_settings().value(_LAST_SETUP, "")
         if isinstance(saved, str):
             ports, _, name = saved.partition("|")
-            if name and Path(name).name.lower() == "lfs.exe":
+            if is_lfs_exe(name):
                 self._exe = Path(name)
                 self._ready_ports = ports
         self._preview: config.Preview | None = None

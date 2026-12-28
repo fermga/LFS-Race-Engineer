@@ -19,9 +19,10 @@ from fractions import Fraction
 from ipaddress import IPv4Address
 from typing import Any
 
+from .observer_signal import DISCONNECT_GRACE_S, STUN_SERVER
+
 _LOG = logging.getLogger(__name__)
 _VIDEO_TIMEOUT_S = 10.0
-_DISCONNECT_GRACE_S = 4.0
 _BITRATE_RISE_S = 1.0
 _HD_RECOVERY_BPS = 3_500_000
 _COST_WINDOW = 30  # One second at full rate.
@@ -29,8 +30,7 @@ _RECOVERY_WINDOWS = 20
 _RATE = 48000
 _SAMPLES = _RATE // 50  # One 20 ms packet.
 _PACKET = _SAMPLES * 4  # Signed 16-bit stereo.
-_STUN = "stun:stun.cloudflare.com:3478"
-#: The same server answers at this port too. Asked from one socket, the two answers
+#: The STUN server answers at this port too. Asked from one socket, the two answers
 #: say whether the router keeps one public port for every destination.
 _STUN_OTHER_PORT = 53
 _PORT_PROBE_S = 2.0
@@ -87,7 +87,7 @@ async def _port_changes(local: str) -> bool | None:
     """
     from aioice import stun
 
-    host, _, port = _STUN.removeprefix("stun:").rpartition(":")
+    host, _, port = STUN_SERVER.removeprefix("stun:").rpartition(":")
     asked: dict[bytes, int] = {}
     seen: dict[int, tuple[str, int]] = {}
     both = asyncio.Event()
@@ -435,7 +435,7 @@ async def _watch_video(peer: Any, video: Any, connected: threading.Event) -> str
             # Match the browser's grace period without extending it on
             # repeated notifications. Some aiortc versions skip this state.
             if disconnect is None:
-                disconnect = loop.call_later(_DISCONNECT_GRACE_S, ended.set)
+                disconnect = loop.call_later(DISCONNECT_GRACE_S, ended.set)
             return
         if disconnect is not None:
             disconnect.cancel()
@@ -567,7 +567,7 @@ class NativeSender:
             self._why = "route"
             local = _remote_route(address)
             self._why = ""
-            servers = [RTCIceServer(urls=_STUN)]
+            servers = [RTCIceServer(urls=STUN_SERVER)]
         else:
             if not IPv4Address(address).is_private:
                 return

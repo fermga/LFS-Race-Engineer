@@ -1,12 +1,14 @@
 """One optional, receive-only viewer for LAN or remote sharing."""
 
-PEER_JS = r"""
+from .observer_signal import DISCONNECT_GRACE_S, RELOAD_TTL_S, STUN_SERVER, VIEWER_TTL_S
+
+_PEER_JS = r"""
 function createBroadcastPeer(onChange, getInsets) {
   const remote = globalThis.LFS_REMOTE;
   const reloadKey = remote ? "observer.watch" : "observer.lan";
-  // Both signalling servers expire a silent viewer after 12 s. Count from
+  // Both signalling servers expire a silent viewer after a while. Count from
   // the start of the last successful request, never from a delayed reply.
-  const heartbeatMs = 2500, budgetMs = 11500;
+  const heartbeatMs = 2500, budgetMs = __VIEWER_TTL_MS__ - 500;
   const clock = () => performance.now?.() ?? Date.now();
   // Why the viewer failed, in a word of the few the page has a text for: "guest" is this
   // browser or its network, "route", "window" and "nat" are the host's, "path" is the way
@@ -80,7 +82,7 @@ function createBroadcastPeer(onChange, getInsets) {
     if (event?.persisted || job?.role !== "viewer" || !job.connected ||
         (!remote && !job.resumable)) return stop();
     try {
-      sessionStorage.setItem(reloadKey,JSON.stringify({until:Date.now()+15000,
+      sessionStorage.setItem(reloadKey,JSON.stringify({until:Date.now()+__RELOAD_TTL_MS__,
         token:remote ? "" : job.token}));
     } catch { return stop(); }
     finish(job,false,0,remote ? "stop" : "detach");
@@ -113,7 +115,7 @@ function createBroadcastPeer(onChange, getInsets) {
     }
   }
   function connection(job) {
-    const iceServers = remote ? [{urls:"stun:stun.cloudflare.com:3478"}] : [];
+    const iceServers = remote ? [{urls:"__STUN_SERVER__"}] : [];
     const pc = job.pc = new RTCPeerConnection({iceServers,bundlePolicy:"max-bundle"});
     // Without ever arriving, the two networks did not meet. After that, it was lost.
     const fail = () => finish(job,true,0,"stop",job.connected ? "lost" : "path");
@@ -123,7 +125,7 @@ function createBroadcastPeer(onChange, getInsets) {
       const state = pc.connectionState, ice = pc.iceConnectionState;
       if ([state,ice].some(s => s === "failed" || s === "closed")) return fail();
       if (state === "disconnected" || ice === "disconnected") {
-        job.disconnect ??= setTimeout(fail,4000);
+        job.disconnect ??= setTimeout(fail,__DISCONNECT_GRACE_MS__);
         return;
       }
       clearTimeout(job.disconnect);
@@ -297,3 +299,10 @@ function createBroadcastPeer(onChange, getInsets) {
   return {state, stop, resume, publish:stream => open("host",stream), join:code => open("viewer",null,code)};
 }
 """
+
+PEER_JS = (
+    _PEER_JS.replace("__VIEWER_TTL_MS__", str(round(VIEWER_TTL_S * 1000)))
+    .replace("__RELOAD_TTL_MS__", str(round(RELOAD_TTL_S * 1000)))
+    .replace("__DISCONNECT_GRACE_MS__", str(round(DISCONNECT_GRACE_S * 1000)))
+    .replace("__STUN_SERVER__", STUN_SERVER)
+)

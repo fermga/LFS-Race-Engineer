@@ -17,8 +17,16 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from .observer_native import NativeSender
 
-_TTL = 12.0
-_RELOAD_TTL = 15.0
+# Both ends of the video go by these: :mod:`.observer_peer` writes them into the page.
+#: A viewer that has said nothing for so long is gone, seconds.
+VIEWER_TTL_S = 12.0
+#: How long a page that is loaded again can take its picture back.
+RELOAD_TTL_S = 15.0
+#: How long a connection that drops may take to come back by itself.
+DISCONNECT_GRACE_S = 4.0
+#: Tells each end the public address that the other one sees.
+STUN_SERVER = "stun:stun.cloudflare.com:3478"
+
 _DETACH_GRACE = 2.0
 _CANDIDATE = re.compile(
     r"a=candidate:([a-z0-9+/]{1,32}) 1 udp (\d{1,10}) (\S+) (\d{1,5}) typ host(?: .*)?",
@@ -254,7 +262,7 @@ class VideoSignal:
     def _detach(self, pair: _Pair, now: float, *, confirmed: bool) -> None:
         assert pair.native and pair.route and pair.answered
         self.close()
-        expires = now + _RELOAD_TTL if confirmed else min(pair.viewer_expires, now + _DETACH_GRACE)
+        expires = now + RELOAD_TTL_S if confirmed else min(pair.viewer_expires, now + _DETACH_GRACE)
         self._reload = _Reload(
             pair.viewer, pair.route, pair.local_ip, pair.audio, expires, confirmed
         )
@@ -272,7 +280,7 @@ class VideoSignal:
             return HTTPStatus.OK, {}
         if action == "detach" and set(cmd) == {"action", "token"} and not saved.detached:
             saved.detached = True
-            saved.expires = now + _RELOAD_TTL
+            saved.expires = now + RELOAD_TTL_S
             return HTTPStatus.OK, {}
         if action != "resume":
             return HTTPStatus.FORBIDDEN, {}
@@ -304,7 +312,7 @@ class VideoSignal:
         pair.code = ""
         pair.viewer = secrets.token_urlsafe(32)
         pair.route = peer, local
-        pair.viewer_expires = now + _TTL
+        pair.viewer_expires = now + VIEWER_TTL_S
         if not pair.native:
             pair.offer = offer
             return HTTPStatus.OK, {"token": pair.viewer}
@@ -335,7 +343,7 @@ class VideoSignal:
                 return HTTPStatus.CONFLICT, {}
             key = secrets.token_urlsafe(32)
             code = f"{secrets.randbelow(1_000_000):06}"
-            self._pair = _Pair(key, code, now + _TTL, invite_until=now + 300)
+            self._pair = _Pair(key, code, now + VIEWER_TTL_S, invite_until=now + 300)
             return HTTPStatus.OK, {"token": key, "code": code}
         if not pair:
             return HTTPStatus.FORBIDDEN, {}
@@ -396,10 +404,10 @@ class VideoSignal:
         if action != "poll":
             return HTTPStatus.BAD_REQUEST, {}
         if publisher:
-            pair.expires = now + _TTL
+            pair.expires = now + VIEWER_TTL_S
             sdp, pair.offer = pair.offer, None
         else:
-            pair.viewer_expires = now + _TTL
+            pair.viewer_expires = now + VIEWER_TTL_S
             if pair.native and not pair.answered:
                 answer, failed = pair.native.status()
                 if failed:

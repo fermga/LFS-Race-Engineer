@@ -595,7 +595,7 @@ async def _watched(monkeypatch, steps: list[str]) -> str:
     ``track put away`` by the sender whose viewer closed, or a ``capture ends``."""
     emitter = pytest.importorskip("pyee").EventEmitter
     monkeypatch.setattr(native, "_VIDEO_TIMEOUT_S", 0.25)
-    monkeypatch.setattr(native, "_DISCONNECT_GRACE_S", 0.05)
+    monkeypatch.setattr(native, "DISCONNECT_GRACE_S", 0.05)
     loop = asyncio.get_running_loop()
     peer, video = emitter(), emitter()
     peer.connectionState = "new"

@@ -243,7 +243,6 @@ _NOT_TEXT_CONSTANTS = {
     ),
     ("vr/openvr_overlay.py", "APP_NAME"): "name registered with SteamVR: a product name",
     ("lfs_link.py", "CLIENT_NAME"): "name of the InSim connection, as LFS shows it: an identifier",
-    ("lfs_link.py", "LFS_WINDOW_TITLE"): "title of the LFS window, to find it by: a proper name",
     ("workbooks.py", "_RESERVED_STEMS"): "file names Windows reserves",
 }
 

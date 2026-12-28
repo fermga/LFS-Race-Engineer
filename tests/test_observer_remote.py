@@ -16,6 +16,7 @@ import pytest
 
 from lfs_telemetry.app import observer_pit_access, observer_remote_video, observer_server
 from lfs_telemetry.app import observer_remote as remote
+from lfs_telemetry.app.observer_tunnel import TUNNEL_URL
 from tests.test_observer_camera_access import (
     _AUTO,
     _CHOICE,
@@ -281,12 +282,24 @@ def test_tunnel_headers_origin_prefix_and_pair_document_are_checked(invite):
         assert room.call("pair", _REQUEST, headers=headers)[0] == 403
     assert room.call("pair", _REQUEST, headers={"Origin": None})[0] == 403
     assert room.call("pair", _REQUEST, headers={"origin": _ORIGIN})[0] == 403
-    assert room.call("pair", _REQUEST, headers={"Content-Type": "text/plain"})[0] == 400
-    assert room.call("pair", b"[]")[0] == 403
-    for raw in (b"!", b'{"action":"request","action":"check"}'):
+    # The same answers as on the network at home: see test_observer_camera_access.py.
+    assert room.call("pair", _REQUEST, headers={"Content-Type": "text/plain"})[0] == 415
+    assert room.call("pair", b" " * 65537)[0] == 413
+    for raw in (b"!", b"[]", b"", b'{"action":"request","action":"check"}'):
         assert room.call("pair", raw)[0] == 400
     cookie = room.approve()
     assert room.call("state.json", cookie=cookie, headers={"Origin": "null"})[0] == 403
+
+
+@pytest.mark.parametrize("name, taken", [("a", True), ("a1-b", True), ("a-", False)])
+def test_the_invitation_takes_the_addresses_that_the_tunnel_takes(invite, name, taken):
+    """Each had a rule of its own: an address that one of them took could fail in the other."""
+    room = invite()
+    room.share._origin = ""  # as before the tunnel had one
+    url = f"https://{name}.trycloudflare.com"
+    room.tunnel.status.return_value = (url, "")
+    assert bool(TUNNEL_URL.fullmatch(url)) == taken
+    assert room.share.status() == ((url + room.path, "", False) if taken else ("", "start", False))
 
 
 def test_a_refused_guest_reads_the_answer_when_the_body_arrives_late(invite):
@@ -451,9 +464,9 @@ def test_remote_camera_only_accepts_current_manual_choices_and_live_suggestions(
         {**_CHOICE, "plid": 0},
         {**_WATCH, "suggestion": False},
         b'{"token":7,"token":7,"view":2,"plid":3}',
-        b" " * 513,
     ):
         assert room.call("camera", command, cookie=cookie)[0] == 400
+    assert room.call("camera", b" " * 513, cookie=cookie)[0] == 413
     for command in (
         {**_CHOICE, "token": 6},
         {**_CHOICE, "plid": 99},
@@ -489,7 +502,7 @@ def test_regrant_while_reading_a_remote_camera_body_rejects_the_original_request
     cookie = room.approve()
     room.share.set_camera(True)
     room.share.set_camera_state(_frame())
-    unique = remote._unique_keys
+    unique = observer_server._unique_keys
 
     def replace_grant(pairs):
         room.share.set_camera(False)
@@ -497,7 +510,7 @@ def test_regrant_while_reading_a_remote_camera_body_rejects_the_original_request
         room.share.set_camera_state(_frame())
         return unique(pairs)
 
-    monkeypatch.setattr(remote, "_unique_keys", replace_grant)
+    monkeypatch.setattr(observer_server, "_unique_keys", replace_grant)
     assert room.call("camera", _CHOICE, cookie=cookie)[0] == 403
     assert room.share.take_camera_command(_frame()["director"]) is None
 
@@ -754,13 +767,13 @@ def test_a_video_request_cannot_cross_a_swap_even_if_the_driver_has_returned(
 
     with monkeypatch.context() as patch:
         if when == "body":
-            unique = remote._unique_keys
+            unique = observer_server._unique_keys
 
             def read(pairs):
                 interrupt()
                 return unique(pairs)
 
-            patch.setattr(remote, "_unique_keys", read)
+            patch.setattr(observer_server, "_unique_keys", read)
         else:
             offer = room.share._devices[1].video
             exchange = offer.exchange

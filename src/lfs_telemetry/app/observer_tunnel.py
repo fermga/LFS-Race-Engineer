@@ -26,7 +26,8 @@ _DNS_TIMEOUT = 15 * 60.0
 _DNS_RETRY = 5.0
 _WAITING_DNS = "waiting_dns"
 _ERRORS = {"missing", "config", "version", "timeout", "closed", "start"}
-_URL = re.compile(r"https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com")
+#: The address that Cloudflare gives a tunnel without an account.
+TUNNEL_URL = re.compile(r"https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com")
 _VERSION = re.compile(
     rb"cloudflared version \d{4}\.(?:0?[1-9]|1[0-2])\.\d{1,4}(?: \(built [^\r\n]*\))?"
 )
@@ -85,7 +86,7 @@ def _invitation(stream: IO[bytes]) -> str:
             continue
         row = value.strip().removesuffix("|").strip()
         if announced:
-            if not _URL.fullmatch(row):
+            if not TUNNEL_URL.fullmatch(row):
                 return "config"
             url = row
         elif row.lower().startswith("your quick tunnel has been created!"):
@@ -179,7 +180,7 @@ def _serve(exe: Path, port: int, work: Path, notify: Callable[[str], None]) -> s
         try:
             assert process.stdout is not None
             url = _invitation(process.stdout)
-            if not _URL.fullmatch(url):
+            if not TUNNEL_URL.fullmatch(url):
                 return url
             notify(_WAITING_DNS)
             if not _wait_for_dns(url, process):
@@ -389,7 +390,7 @@ class EngineerTunnel:
                         return
                     self._set_phase_locked(_WAITING_DNS)
                 result = worker.stdout.readline(256).decode("ascii").strip()
-                if not _URL.fullmatch(result):
+                if not TUNNEL_URL.fullmatch(result):
                     self._finish(result if result in _ERRORS else "start")
                     return
                 with self._lock:

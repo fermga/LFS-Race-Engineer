@@ -51,6 +51,7 @@ from dataclasses import dataclass
 
 from PySide6.QtCore import QObject, Signal, Slot
 
+from ..lfs_program import LFS_WINDOW_TITLE
 from ..telemetry.constants import INSIM_DEFAULT_PORT
 from ..telemetry.protocol.insim import (
     SILENCE_TIMEOUT_S,
@@ -143,9 +144,6 @@ class LinkState:
 # ---------------------------------------------------------------------------
 # Is LFS running?
 # ---------------------------------------------------------------------------
-
-#: Title of the main window of LFS (seen with 0.8D).
-LFS_WINDOW_TITLE = "Live for Speed"
 
 _LOCAL_HOSTS = frozenset({"", "localhost", "127.0.0.1", "::1"})
 
@@ -605,7 +603,6 @@ __all__ = [
     "CONNECT_TIMEOUT_S",
     "INCOMPATIBLE",
     "INSIM_CLOSED",
-    "LFS_WINDOW_TITLE",
     "NOT_RUNNING",
     "OFF",
     "REJECTED",

@@ -8,7 +8,6 @@ automatic direction or raw InSim commands.
 
 from __future__ import annotations
 
-import json
 import math
 import re
 import secrets
@@ -40,10 +39,9 @@ from .observer_server import (
     _encode,
     _ObserverHandler,
     _Server,
-    _unique_keys,
     typeface,
 )
-from .observer_tunnel import EngineerTunnel
+from .observer_tunnel import TUNNEL_URL, EngineerTunnel
 
 _COOKIE = "__Host-Observer"
 _INVITE_SECONDS = 600
@@ -64,7 +62,6 @@ _MANUAL_CAMERA_FIELDS = (
     "pending",
     "suggestions",
 )
-_ORIGIN = re.compile(r"https://[a-z0-9][a-z0-9-]+\.trycloudflare\.com")
 
 
 def _remote_page(*, engineer: bool, video: bool, audio: bool, nonce: str) -> bytes:
@@ -500,7 +497,7 @@ class RemoteShare:
         url, error = self._tunnel.status()
         if error or not url:
             return "", error, False
-        if not _ORIGIN.fullmatch(url):
+        if not TUNNEL_URL.fullmatch(url):
             return "", "start", False
         with self._lock:
             if self._origin and url != self._origin:
@@ -560,10 +557,6 @@ class RemoteShare:
                 # The URL is private even for failed requests.
                 pass
 
-            def _header(self, name: str) -> str:
-                values = self.headers.get_all(name, [])
-                return values[0] if len(values) == 1 else ""
-
             def _reply(
                 self,
                 status: int = 403,
@@ -612,11 +605,11 @@ class RemoteShare:
                 if (
                     not share._active()
                     or not origin
-                    or self._header("Host") != origin.removeprefix("https://")
-                    or self._header("X-Forwarded-Proto") != "https"
+                    or self._single("Host") != origin.removeprefix("https://")
+                    or self._single("X-Forwarded-Proto") != "https"
                     or (
                         ("Origin" in self.headers or self.command == "POST")
-                        and self._header("Origin") != origin
+                        and self._single("Origin") != origin
                     )
                     or not self.path.startswith(share._prefix)
                 ):
@@ -627,14 +620,14 @@ class RemoteShare:
                 if (
                     path == "/camera.json"
                     and "Origin" not in self.headers
-                    and self._header("Referer") != origin + "/"
+                    and self._single("Referer") != origin + "/"
                 ):
                     return None
                 try:
-                    peer = ip_address(self._header("CF-Connecting-IP"))
+                    peer = ip_address(self._single("CF-Connecting-IP"))
                     if not peer.is_global or peer.is_multicast:
                         return None
-                    jar = SimpleCookie(self._header("Cookie"))
+                    jar = SimpleCookie(self._single("Cookie"))
                     token = jar[_COOKIE].value if _COOKIE in jar else ""
                 except (ValueError, CookieError):
                     return None
@@ -762,7 +755,7 @@ class RemoteShare:
                 expires = time.monotonic() + _CAMERA_TTL_S
                 if path == "/pits":
                     limit = PIT_BODY_LIMIT
-                    auth = self._header("Authorization")
+                    auth = self._single("Authorization")
                     if (
                         not device
                         or not share._engineer
@@ -779,23 +772,11 @@ class RemoteShare:
                     if not camera:
                         self._reply()
                         return
-                length = self._header("Content-Length")
-                if (
-                    "Transfer-Encoding" in self.headers
-                    or "Content-Encoding" in self.headers
-                    or self._header("Content-Type") != "application/json"
-                    or not re.fullmatch(r"[0-9]{1,5}", length)
-                    or not 1 <= int(length) <= limit
-                ):
-                    self._reply(400)
+                refusal, cmd = self._read_json(limit)
+                if refusal != 200:
+                    self._reply(refusal)
                     return
-                try:
-                    raw = self.rfile.read(int(length))
-                    cmd = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_keys)
-                except (ValueError, RecursionError):
-                    self._reply(400)
-                    return
-                if len(raw) != int(length) or not isinstance(cmd, dict) or not share._active():
+                if not share._active():
                     self._reply()
                     return
                 if path == "/pair":
@@ -803,7 +784,7 @@ class RemoteShare:
                         self._reply()
                         return
                     status, response, cookie = share._pair(
-                        cmd["action"], token, peer, self._header("X-LFS-Check")
+                        cmd["action"], token, peer, self._single("X-LFS-Check")
                     )
                     self._reply(status, _encode(response), cookie=cookie)
                     return

@@ -8,7 +8,7 @@ from unittest.mock import Mock
 import pytest
 
 from lfs_telemetry.app import observer_pit_access as pits
-from lfs_telemetry.app import observer_remote, observer_server
+from lfs_telemetry.app import observer_server
 from tests import test_observer_camera_access as local
 from tests import test_observer_remote as remote
 
@@ -254,8 +254,7 @@ def test_reauthorizing_while_reading_a_request_never_revalidates_its_old_key(
         key = _remote_key(room, guest)
     else:
         key = room.source.pits.allow(pits.LOCAL_OPERATOR)
-    listener = observer_remote if online else observer_server
-    parse = listener._unique_keys
+    parse = observer_server._unique_keys
 
     def replace_grant(pairs):
         if online:
@@ -266,7 +265,7 @@ def test_reauthorizing_while_reading_a_request_never_revalidates_its_old_key(
             assert room.source.pits.allow(pits.LOCAL_OPERATOR) != key
         return parse(pairs)
 
-    monkeypatch.setattr(listener, "_unique_keys", replace_grant)
+    monkeypatch.setattr(observer_server, "_unique_keys", replace_grant)
     if online:
         assert room.call("pits", _PLAN, cookie=guest, headers=_auth(key))[0] == 403
         assert _remote_key(room, guest) != key

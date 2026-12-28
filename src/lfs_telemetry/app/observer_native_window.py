@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import ctypes
 import logging
-import ntpath
 import sys
 import threading
 import time
@@ -17,10 +16,10 @@ from typing import Any
 
 import numpy as np
 
+from ..lfs_program import LFS_WINDOW_TITLE, is_lfs_exe
 from .observer_window import window_frames
 
 _LOG = logging.getLogger(__name__)
-_TITLE = "Live for Speed"
 _QUERY_LIMITED_INFORMATION = 0x1000
 _FPS = 30
 
@@ -33,12 +32,12 @@ def _game() -> tuple[int, int]:
     find = user.FindWindowExW
     find.argtypes = [wintypes.HWND, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR]
     find.restype = wintypes.HWND
-    hwnd = find(None, None, None, _TITLE)
+    hwnd = find(None, None, None, LFS_WINDOW_TITLE)
     pid = wintypes.DWORD()
     owner = user.GetWindowThreadProcessId
     owner.argtypes = [wintypes.HWND, wintypes.LPDWORD]
     owner.restype = wintypes.DWORD
-    if not hwnd or find(None, hwnd, None, _TITLE) or not owner(hwnd, ctypes.byref(pid)):
+    if not hwnd or find(None, hwnd, None, LFS_WINDOW_TITLE) or not owner(hwnd, ctypes.byref(pid)):
         raise RuntimeError("Expected one Live for Speed window")
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     query = kernel.QueryFullProcessImageNameW
@@ -56,10 +55,7 @@ def _game() -> tuple[int, int]:
     try:
         path = ctypes.create_unicode_buffer(32768)
         size = wintypes.DWORD(len(path))
-        if (
-            not query(process, 0, path, ctypes.byref(size))
-            or ntpath.basename(path.value).lower() != "lfs.exe"
-        ):
+        if not query(process, 0, path, ctypes.byref(size)) or not is_lfs_exe(path.value):
             raise RuntimeError("The selected window does not belong to LFS")
     finally:
         close(process)

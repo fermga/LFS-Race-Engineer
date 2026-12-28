@@ -11,9 +11,10 @@ import ctypes
 import sys
 from ctypes import wintypes
 
+from ..lfs_program import LFS_WINDOW_TITLE
+
 _PER_MONITOR_AWARE_V2 = -4
 _EXTENDED_FRAME_BOUNDS = 9
-_TITLE = "Live for Speed"
 
 
 def _frames(client: wintypes.RECT, *bounds: wintypes.RECT | None) -> list[dict[str, int]]:
@@ -74,10 +75,10 @@ def _windows_frames() -> list[dict[str, int]]:
     if not previous:
         return []
     try:
-        hwnd = find(None, None, None, _TITLE)
+        hwnd = find(None, None, None, LFS_WINDOW_TITLE)
         if (
             not hwnd
-            or find(None, hwnd, None, _TITLE)
+            or find(None, hwnd, None, LFS_WINDOW_TITLE)
             or not user.IsWindowVisible(hwnd)
             or user.IsIconic(hwnd)
         ):

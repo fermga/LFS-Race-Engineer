@@ -2004,11 +2004,10 @@ function fuelLaps(n, digits = 1) {
 function fuelMetric(label, value) {
   return `<div><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`;
 }
-function fuelFinish(margin, burn) {
+function fuelFinish(margin) {
   if (!Number.isFinite(margin)) return "";
   const cls = margin < 0 ? "bad" : margin < 0.5 ? "low" : "good";
-  const pct = burn > 0 ? " · " + percentage(decimal(signed(margin * burn, 2)),"\u00a0") : "";
-  return `<div class="fuel-margin ${cls}">${signIcon("chequered")}${esc(fuelNote(margin) + pct)}</div>`;
+  return `<div class="fuel-margin ${cls}">${signIcon("chequered")}${esc(fuelNote(margin))}</div>`;
 }
 
 __SCREENS_JS__
@@ -2994,7 +2993,7 @@ function cameraAccess(secret) {
         referrerPolicy:remote ? "origin" : "same-origin"
       });
       if (ticket !== generation) return null;
-      if ([401,403,404].includes(response.status)) { revoke(); return null; }
+      if (response.status === 403) { revoke(); return null; }
       if (response.status === 409) { changedUntil = Date.now()+2500; return null; }
       if (!response.ok) throw Error("camera");
       const data = await response.json();

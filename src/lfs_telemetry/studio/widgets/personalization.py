@@ -43,9 +43,9 @@ from PySide6.QtWidgets import (
 from ... import app_paths, user_dirs
 from ...appearance import CUSTOM_SKIN, DEFAULT_SKIN, SKINS, custom_skin, custom_values
 from ...lfs_paths import settings
+from ...lfs_program import LFS_WINDOW_TITLE
 from .. import startup_sound, theme
 from ..i18n import tr
-from ..lfs_link import LFS_WINDOW_TITLE
 from .custom_skin_dialog import CustomSkinDialog
 
 _IMAGE_KEY = "studio/header_image"

@@ -254,6 +254,32 @@ class _ObserverHandler(BaseHTTPRequestHandler):
                     return
                 left -= received
 
+    def _single(self, name: str) -> str:
+        """A header, or an empty text when it is missing or comes more than once."""
+        values = self.headers.get_all(name, [])
+        return values[0] if len(values) == 1 else ""
+
+    def _read_json(self, limit: int) -> tuple[HTTPStatus, dict[str, Any]]:
+        """The object that a POST brings, or the status to refuse it with."""
+        if "Transfer-Encoding" in self.headers or "Content-Encoding" in self.headers:
+            return HTTPStatus.BAD_REQUEST, {}
+        kind = self._single("Content-Type").lower()
+        if kind not in ("application/json", "application/json;charset=utf-8", _JSON):
+            return HTTPStatus.UNSUPPORTED_MEDIA_TYPE, {}
+        length = self._single("Content-Length")
+        if not (length.isascii() and length.isdecimal()):
+            return HTTPStatus.BAD_REQUEST, {}
+        if len(length) > len(str(limit)) or int(length) > limit:
+            return HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {}
+        body = self.rfile.read(int(length))
+        try:
+            value = json.loads(body.decode("utf-8"), object_pairs_hook=_unique_keys)
+        except (ValueError, RecursionError):
+            return HTTPStatus.BAD_REQUEST, {}
+        if len(body) != int(length) or not isinstance(value, dict):
+            return HTTPStatus.BAD_REQUEST, {}
+        return HTTPStatus.OK, value
+
     def _document_headers(self, status: int, body: bytes, kind: str) -> bytes:
         self.send_response(status)
         self.send_header("Content-Type", kind)
@@ -933,10 +959,6 @@ class ObserverServer:
                     with owner._lock:
                         owner._served += 1
 
-            def _single(self, name: str) -> str:
-                values = self.headers.get_all(name, [])
-                return values[0] if len(values) == 1 else ""
-
             def _same_origin(self, *, loopback: bool = False) -> bool:
                 if owner._server is not self.server:
                     return False
@@ -1026,31 +1048,6 @@ class ObserverServer:
             def do_HEAD(self) -> None:
                 self._answer()
 
-            def _read_json(self, limit: int) -> dict[str, Any] | None:
-                if "Transfer-Encoding" in self.headers or "Content-Encoding" in self.headers:
-                    self._reply(HTTPStatus.BAD_REQUEST)
-                    return None
-                kind = self._single("Content-Type").lower()
-                if kind not in ("application/json", "application/json;charset=utf-8", _JSON):
-                    self._reply(HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
-                    return None
-                length = self._single("Content-Length")
-                if not (length.isascii() and length.isdecimal()):
-                    self._reply(HTTPStatus.BAD_REQUEST)
-                    return None
-                if len(length) > len(str(limit)) or int(length) > limit:
-                    self._reply(HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
-                    return None
-                body = self.rfile.read(int(length))
-                try:
-                    value = json.loads(body.decode("utf-8"), object_pairs_hook=_unique_keys)
-                    if len(body) == int(length) and isinstance(value, dict):
-                        return value
-                except (ValueError, RecursionError):
-                    pass
-                self._reply(HTTPStatus.BAD_REQUEST)
-                return None
-
             def _signal(self) -> None:
                 with owner._lock:
                     video = None if owner._driver_away else owner._video
@@ -1062,8 +1059,9 @@ class ObserverServer:
                 ):
                     self._reply(HTTPStatus.FORBIDDEN)
                     return
-                cmd = self._read_json(_SIGNAL_LIMIT)
-                if cmd is None:
+                status, cmd = self._read_json(_SIGNAL_LIMIT)
+                if status != HTTPStatus.OK:
+                    self._reply(status)
                     return
                 peer, local = self.client_address[0], self.connection.getsockname()[0]
                 with owner._lock:
@@ -1084,12 +1082,14 @@ class ObserverServer:
                     if not self._same_origin() or not owner.pits.matches(LOCAL_OPERATOR, auth):
                         self._reply(HTTPStatus.FORBIDDEN)
                         return
-                    fields = self._read_json(PIT_BODY_LIMIT)
-                    if fields is not None:
-                        status, result = owner.pits.submit(
-                            LOCAL_OPERATOR, auth, fields, lambda: owner._server is self.server
-                        )
-                        self._reply(status, _encode(result))
+                    status, fields = self._read_json(PIT_BODY_LIMIT)
+                    if status != HTTPStatus.OK:
+                        self._reply(status)
+                        return
+                    status, result = owner.pits.submit(
+                        LOCAL_OPERATOR, auth, fields, lambda: owner._server is self.server
+                    )
+                    self._reply(status, _encode(result))
                     return
                 if self.path == "/video":
                     self._signal()
@@ -1109,8 +1109,9 @@ class ObserverServer:
                 if not camera or not permitted:
                     self._reply(HTTPStatus.FORBIDDEN)
                     return
-                data = self._read_json(_COMMAND_LIMIT)
-                if data is None:
+                status, data = self._read_json(_COMMAND_LIMIT)
+                if status != HTTPStatus.OK:
+                    self._reply(status)
                     return
                 cmd = _event_command(data, owner._events) if "event_ms" in data else _command(data)
                 if cmd is None:
