@@ -434,15 +434,18 @@ intensité en g et utilise le 99ᵉ centile pour atténuer les pics. **Freinages
 compte chaque franchissement du seuil de 2 % à l’enfoncement de la pédale, ainsi
 que tout freinage déjà en cours sur la ligne de départ.
 
-Dans **Répartition et blocage**, repérez la première roue qui bloque et vérifiez
-l’enfoncement de la pédale à cet instant. **Part de freinage avant** indique la
-fraction de la force de freinage fournie par les pneus avant. Le calcul utilise la
-médiane des échantillons où l’enfoncement de la pédale dépasse 30 %.
-**Puissance de freinage** donne une estimation en kW. Lorsque la pédale de frein
-est enfoncée à plus de 5 %, Studio multiplie la force longitudinale nette de
-freinage des quatre pneus par la vitesse au sol ou, à défaut, par la vitesse
-au compteur. Ce calcul ne mesure pas la température des freins. À vitesse
-d’entrée comparable, comparez l’amplitude et la durée des pics de puissance.
+Dans **Répartition et blocage**, repérez la première roue qui bloque et
+vérifiez l’enfoncement de la pédale à cet instant. **Part de freinage
+avant** indique la fraction de la force de freinage fournie par les pneus
+avant. Le calcul utilise la médiane des échantillons où l’enfoncement de la
+pédale dépasse 30 %.
+
+**Puissance de freinage** donne une estimation en kW. Lorsque la pédale de
+frein est enfoncée à plus de 5 %, Studio multiplie la force longitudinale
+nette de freinage des quatre pneus par la vitesse au sol ou, à défaut, par
+la vitesse au compteur. Ce calcul ne mesure pas la température des freins. À
+vitesse d’entrée comparable, comparez l’amplitude et la durée des pics de
+puissance.
 
 Dans **Moteur**, ouvrez **Changements de rapport** pour suivre la vitesse, le
 régime et le rapport. Le curseur identifie le point mort (0) par N et la marche

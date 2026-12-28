@@ -425,14 +425,16 @@ carro. Nos restantes casos, mostra zero. Compare travagens com velocidades de
 entrada semelhantes. Esta estimativa não permite determinar a temperatura dos
 travões.
 
-Em **Motor**, abra **Passagens de caixa** para acompanhar a velocidade, o regime
-do motor e a mudança engrenada. No cursor, N indica o ponto morto (0) e R a
-marcha-atrás (−1). A passagem pelo ponto morto entre duas mudanças conta como
-uma só passagem de caixa. **Sem usar os pedais** mede a percentagem de tempo com
-o acelerador e o travão a 2 % ou menos, independentemente da velocidade. O canal
-`coasting` usa uma regra diferente. Só fica ativo se ambos os pedais estiverem
-abaixo de 5 % e a velocidade for superior a 3 m/s. **Combustível usado** indica
-a diferença entre os níveis inicial e final em percentagem do depósito.
+Em **Motor**, abra **Passagens de caixa** para acompanhar a velocidade, o
+regime do motor e a mudança engrenada. No cursor, N indica o ponto morto (0)
+e R a marcha-atrás (−1). A passagem pelo ponto morto entre duas mudanças
+conta como uma só passagem de caixa. **Combustível usado** indica a
+diferença entre os níveis inicial e final em percentagem do depósito.
+
+**Sem usar os pedais** mede a percentagem de tempo com o acelerador e o
+travão a 2 % ou menos, independentemente da velocidade. O canal `coasting`
+usa uma regra diferente. Só fica ativo se ambos os pedais estiverem abaixo
+de 5 % e a velocidade for superior a 3 m/s.
 
 Em **Saída de curva**, compare o ponto em que começa a acelerar, o momento em
 que acelera a fundo e a eventual patinagem de uma roda. Se acelerar mais cedo e
@@ -447,19 +449,17 @@ e da direção. Se as duas curvas do gráfico tiverem o mesmo sinal, a mais
 afastada de zero indica uma rotação mais rápida. Verifique se, a velocidades
 semelhantes, o carro roda mais quando vira mais o volante.
 
-**Equilíbrio em curva** estima qual dos eixos desliza mais. Para cada amostra, o
-Studio calcula o valor absoluto da tangente do ângulo de deriva de cada roda e
-tira a média por eixo. Depois subtrai a média traseira à dianteira. Para ângulos
-pequenos, o resultado aproxima-se da diferença de deriva entre eixos. O valor da
-volta é a mediana das amostras com pelo menos 0,5 g de aceleração lateral em
-qualquer dos sentidos. O Studio indica subviragem a partir de +0,5°,
-sobreviragem para valores iguais ou inferiores a −0,5° e equilíbrio neutro entre
-estes limites.
-
-Ao escolher uma curva, **Equilíbrio de deriva** usa as amostras dessa faixa.
-Compare os valores com os segundos de deslizamento de cada eixo. Uma mediana
-próxima de zero pode ocultar uma mudança de comportamento entre a entrada e a
-saída.
+**Equilíbrio em curva** estima qual dos eixos desliza mais. Para cada
+amostra, o Studio calcula o valor absoluto da tangente do ângulo de deriva
+de cada roda e tira a média por eixo. Depois subtrai a média traseira à
+dianteira. Para ângulos pequenos, o resultado aproxima-se da diferença de
+deriva entre eixos. O valor da volta é a mediana das amostras com pelo menos
+0,5 g de aceleração lateral em qualquer dos sentidos. O Studio indica
+subviragem a partir de +0,5°, sobreviragem para valores iguais ou inferiores
+a −0,5° e equilíbrio neutro entre estes limites. Ao escolher uma curva,
+**Equilíbrio de deriva** usa as amostras dessa faixa. Compare os valores com
+os segundos de deslizamento de cada eixo. Uma mediana próxima de zero pode
+ocultar uma mudança de comportamento entre a entrada e a saída.
 
 Em **G-G · volta completa**, cada ponto combina a aceleração lateral no eixo
 horizontal com a longitudinal no eixo vertical. Os círculos assinalam 0,5 g, 1 g
@@ -963,14 +963,13 @@ incluem também um ficheiro da sessão com toda a série.
   recebem a indicação **(parcial)** ou **(início)**, conforme o caso.
 
 O Studio grava à medida que conduz e usa o tempo de volta do LFS quando
-disponível. Se a barra de captura indicar um erro de escrita, pare a captura,
-verifique o espaço livre e as permissões da pasta e inicie uma nova gravação. Um
-ficheiro `.csv.part` pode conter apenas parte da volta. Exclua-o das
-comparações.
-
-Após uma interrupção, verifique a última volta antes de a comparar. Se reiniciar
-o LFS durante a captura, o Studio tenta restabelecer a ligação. Volte a ativar o
-InSim no LFS e confirme que o contador de amostras volta a aumentar.
+disponível. Se a barra de captura indicar um erro de escrita, pare a
+captura, verifique o espaço livre e as permissões da pasta e inicie uma nova
+gravação. Um ficheiro `.csv.part` pode conter apenas parte da volta.
+Exclua-o das comparações. Após uma interrupção, verifique a última volta
+antes de a comparar. Se reiniciar o LFS durante a captura, o Studio tenta
+restabelecer a ligação. Volte a ativar o InSim no LFS e confirme que o
+contador de amostras volta a aumentar.
 
 [Voltar ao índice](#índice)
 
@@ -2146,6 +2145,13 @@ terminou. **Última volta** compara o tempo com o melhor do piloto e
 duas vistas, **Piloto** e **Voltas**. Ao mudar de vista, mantém os pilotos
 selecionados e o carro que segue no mapa.
 
+| Vista | O que pode fazer |
+| --- | --- |
+| **Sessão** | Acompanhe numa só página a classificação, os pilotos que marcar, o vídeo, o mapa e o painel **Ações**. É igual nos dois modos. |
+| **Piloto** | Só no modo **Engenheiro de pista**. Consulte [a sua telemetria](#123-painel-do-piloto-observado) em pormenor, com os carros que o rodeiam e os pilotos que acompanha. No computador, o mapa e o painel **Ações** aparecem ao lado. |
+| **Voltas** | Só no modo **Engenheiro de pista**. Reveja [as voltas da sessão](#126-voltas-da-sessão) à medida que cada uma termina e compare duas delas no mapa, nos gráficos e curva a curva. |
+| **Mapa** | Só no telemóvel e noutros ecrãs estreitos, que mostram uma coisa de cada vez. Reúne o circuito e o painel [Ações](#consultar-as-ações). |
+
 Para ver todo o Observador em ecrã inteiro, clique no ícone com quatro cantos no
 cabeçalho. Volte a clicar para sair. O ícone só aparece se o navegador permitir
 este modo. O botão do leitor amplia apenas o vídeo.
@@ -2156,13 +2162,6 @@ ao circuito a maior parte da página e **Voltar** repõe a vista anterior. Se
 houver pouco espaço para a **Classificação**, clique no ícone das colunas para
 ver todos os tempos. Desloque a tabela na horizontal mantendo os nomes fixos.
 Volte a clicar no ícone para regressar à vista compacta.
-
-| Vista | O que pode fazer |
-| --- | --- |
-| **Sessão** | Acompanhe numa só página a classificação, os pilotos que marcar, o vídeo, o mapa e o painel **Ações**. É igual nos dois modos. |
-| **Piloto** | Só no modo **Engenheiro de pista**. Consulte [a sua telemetria](#123-painel-do-piloto-observado) em pormenor, com os carros que o rodeiam e os pilotos que acompanha. No computador, o mapa e o painel **Ações** aparecem ao lado. |
-| **Voltas** | Só no modo **Engenheiro de pista**. Reveja [as voltas da sessão](#126-voltas-da-sessão) à medida que cada uma termina e compare duas delas no mapa, nos gráficos e curva a curva. |
-| **Mapa** | Só no telemóvel e noutros ecrãs estreitos, que mostram uma coisa de cada vez. Reúne o circuito e o painel [Ações](#consultar-as-ações). |
 
 No telemóvel, cada vista centra-se numa tarefa. Abra **Mapa** para consultar o
 circuito e as **Ações** e volte a **Sessão** para ver a classificação.

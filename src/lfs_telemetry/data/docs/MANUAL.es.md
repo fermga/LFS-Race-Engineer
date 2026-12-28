@@ -465,15 +465,14 @@ más rotación a velocidad parecida.
 **Balance en curva** estima qué eje desliza más. En cada muestra, Studio
 promedia por eje el valor absoluto de la tangente del ángulo de deriva de
 cada rueda. A la media delantera le resta la trasera. Para ángulos pequeños,
-el resultado se aproxima a la diferencia de deriva entre ejes. El dato de
-la vuelta es la mediana de las muestras con al menos 0,5 g de aceleración
+el resultado se aproxima a la diferencia de deriva entre ejes. El dato de la
+vuelta es la mediana de las muestras con al menos 0,5 g de aceleración
 lateral en cualquier sentido. Studio indica subviraje a partir de +0,5°,
-sobreviraje si el valor es igual o inferior a −0,5° y equilibrio neutro entre ambos.
-
-Al elegir una curva, **Balance de deriva** usa las muestras de esa franja.
-Compara sus valores con los
-segundos de deslizamiento de cada eje. Una mediana cercana a cero puede
-ocultar un cambio de comportamiento entre entrada y salida.
+sobreviraje si el valor es igual o inferior a −0,5° y equilibrio neutro
+entre ambos. Al elegir una curva, **Balance de deriva** usa las muestras de
+esa franja. Compara sus valores con los segundos de deslizamiento de cada
+eje. Una mediana cercana a cero puede ocultar un cambio de comportamiento
+entre entrada y salida.
 
 En **G-G · vuelta completa**, cada punto combina aceleración lateral
 en horizontal y longitudinal en vertical. Los círculos marcan 0,5 g,
@@ -2203,6 +2202,13 @@ y **Mejor vuelta** compara con la más rápida de la sesión.
 dos vistas, **Piloto** y **Vueltas**. Al cambiar de vista conservas la
 selección y el coche que sigues en el mapa.
 
+| Vista | Qué puedes hacer |
+| --- | --- |
+| **Sesión** | Sigue en una sola página la clasificación, los pilotos que marques, el vídeo, el mapa y el panel **Acciones**. Es igual en los dos modos. |
+| **Piloto** | Solo en modo **Ingeniero de carrera**. Consulta [tu telemetría](#123-panel-del-piloto-observado) en detalle, con los coches que te rodean y los pilotos que sigues. En el ordenador tendrás al lado el mapa y el panel **Acciones**. |
+| **Vueltas** | Solo en modo **Ingeniero de carrera**. Repasa [las vueltas de la sesión](#126-vueltas-de-la-sesión) según acaba cada una y compara dos de ellas en el mapa, en las gráficas y curva a curva. |
+| **Mapa** | Solo en el móvil y en otras pantallas estrechas, que muestran cada cosa por separado. Reúne el circuito y el panel [Acciones](#consultar-las-acciones). |
+
 El botón de las cuatro esquinas de la cabecera amplía todo el
 Observador. Vuelve a pulsarlo para salir. Aparece si el navegador
 admite pantalla completa para la página. El botón del reproductor
@@ -2214,13 +2220,6 @@ cabecera del mapa da al circuito la mayor parte de la página y **Volver**
 recupera la vista anterior. Si **Posiciones** ocupa poco ancho, pulsa el
 icono de columnas para ver todos los tiempos. Desplázate en horizontal con
 los nombres fijos y vuelve a pulsarlo para recuperar la vista compacta.
-
-| Vista | Qué puedes hacer |
-| --- | --- |
-| **Sesión** | Sigue en una sola página la clasificación, los pilotos que marques, el vídeo, el mapa y el panel **Acciones**. Es igual en los dos modos. |
-| **Piloto** | Solo en modo **Ingeniero de carrera**. Consulta [tu telemetría](#123-panel-del-piloto-observado) en detalle, con los coches que te rodean y los pilotos que sigues. En el ordenador tendrás al lado el mapa y el panel **Acciones**. |
-| **Vueltas** | Solo en modo **Ingeniero de carrera**. Repasa [las vueltas de la sesión](#126-vueltas-de-la-sesión) según acaba cada una y compara dos de ellas en el mapa, en las gráficas y curva a curva. |
-| **Mapa** | Solo en el móvil y en otras pantallas estrechas, que muestran cada cosa por separado. Reúne el circuito y el panel [Acciones](#consultar-las-acciones). |
 
 En el móvil, cada vista se centra en una tarea. Abre **Mapa** para
 consultar el circuito y las **Acciones** y vuelve a **Sesión** para ver

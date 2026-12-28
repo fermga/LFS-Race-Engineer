@@ -437,14 +437,16 @@ degli pneumatici che si oppone al moto per la velocità dell’auto. Altrimenti 
 grafico indica zero. Confronta frenate con velocità d’ingresso simili. Da questa
 stima non si può dedurre la temperatura dei freni.
 
-In **Motore** apri **Cambi marcia** per seguire velocità, regime e marcia. Il
-cursore indica la folle (0) con N e la retromarcia (−1) con R. Il passaggio per
-la folle fra due marce conta come una sola cambiata. **Pedali rilasciati**
-indica la percentuale di tempo con acceleratore e freno entrambi al 2 % o meno,
-a qualsiasi velocità. Il canale `coasting` usa una regola diversa. Si attiva
-solo quando entrambi i pedali sono sotto il 5 % e la velocità supera 3 m/s.
-**Carburante consumato** misura il calo del livello dall’inizio alla fine del
-giro in percentuale del serbatoio.
+In **Motore** apri **Cambi marcia** per seguire velocità, regime e marcia.
+Il cursore indica la folle (0) con N e la retromarcia (−1) con R. Il
+passaggio per la folle fra due marce conta come una sola cambiata.
+**Carburante consumato** misura il calo del livello dall’inizio alla fine
+del giro in percentuale del serbatoio.
+
+**Pedali rilasciati** indica la percentuale di tempo con acceleratore e
+freno entrambi al 2 % o meno, a qualsiasi velocità. Il canale `coasting` usa
+una regola diversa. Si attiva solo quando entrambi i pedali sono sotto il
+5 % e la velocità supera 3 m/s.
 
 In **Uscita di curva** confronta la prima riapertura del gas, il punto in cui
 raggiungi il pieno gas e l’eventuale pattinamento di una ruota. Se anticipi la

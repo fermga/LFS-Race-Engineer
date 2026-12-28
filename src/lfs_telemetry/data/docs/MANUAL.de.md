@@ -459,18 +459,17 @@ und Lenkwinkel. Bei gleichem Vorzeichen zeigt die weiter von null entfernte
 Linie eine schnellere Drehung. Prüfe, ob mehr Lenkeinschlag bei ähnlichem
 Tempo zu mehr Drehung führt.
 
-Für die **Kurvenbalance** schätzt Studio den Schräglauf an jeder Achse.
-Es mittelt dazu die Beträge von tan(α) beider Räder. Bei kleinen
+Für die **Kurvenbalance** schätzt Studio den Schräglauf an jeder Achse. Es
+mittelt dazu die Beträge von tan(α) beider Räder. Bei kleinen
 Schräglaufwinkeln α entspricht das näherungsweise deren mittlerem Betrag im
 Bogenmaß. Für jeden Messpunkt zieht Studio den Wert der Hinterachse von dem
-der Vorderachse ab. Angezeigt wird der Median dieser Differenzen in Grad
-ab 0,5 g Querbeschleunigung nach links oder rechts.
-
-Ab +0,5° zeigt Studio Untersteuern an, bei −0,5° oder weniger Übersteuern
-und dazwischen neutrales Verhalten. Bei gewählter Kurve verwendet
-**Schräglaufbalance** die Messwerte innerhalb der Markierung. Vergleiche
-den Wert mit der Rutschdauer jeder Achse. Ein Median nahe null kann einen
-Balancewechsel zwischen Ein- und Ausgang verdecken.
+der Vorderachse ab. Angezeigt wird der Median dieser Differenzen in Grad ab
+0,5 g Querbeschleunigung nach links oder rechts. Ab +0,5° zeigt Studio
+Untersteuern an, bei −0,5° oder weniger Übersteuern und dazwischen neutrales
+Verhalten. Bei gewählter Kurve verwendet **Schräglaufbalance** die Messwerte
+innerhalb der Markierung. Vergleiche den Wert mit der Rutschdauer jeder
+Achse. Ein Median nahe null kann einen Balancewechsel zwischen Ein- und
+Ausgang verdecken.
 
 In **G-G · ganze Runde** kombiniert jeder Punkt die Querbeschleunigung auf
 der horizontalen Achse mit der Längsbeschleunigung auf der vertikalen Achse.
