@@ -352,6 +352,49 @@ def test_it_only_answers_reads(server, method):
     assert ask(server, "/state.json", method)[0] == 501
 
 
+def status_for_host(server: ObserverServer, path: str, host: str | None, method: str) -> int:
+    """The status of a read that names ``host`` (``None``: no ``Host`` header at all)."""
+    port = server.port()
+    assert port is not None
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    try:
+        connection.putrequest(method, path, skip_host=True)
+        if host is not None:
+            connection.putheader("Host", host)
+        connection.endheaders()
+        answer = connection.getresponse()
+        answer.read()
+        return answer.status
+    finally:
+        connection.close()
+
+
+@pytest.mark.parametrize("path", ["/", "/state.json", "/track.json", "/Oxanium.ttf", "/nothing"])
+@pytest.mark.parametrize("method", ["GET", "HEAD"])
+def test_a_read_that_arrives_on_this_computer_must_name_it(server, path, method):
+    """A page of another site whose name resolves to 127.0.0.1 read it all through the browser."""
+    port = server.port()
+    found = 404 if path == "/nothing" else 200
+
+    for host in (f"127.0.0.1:{port}", f"localhost:{port}", f"LocalHost:{port}"):
+        assert status_for_host(server, path, host, method) == found
+    for host in (f"other.invalid:{port}", f"192.0.2.3:{port}", "127.0.0.1:1", "localhost", None):
+        assert status_for_host(server, path, host, method) == 403
+
+
+def test_a_read_from_the_local_network_is_answered_by_whatever_name_it_used():
+    """A phone may have reached this PC by its name, or through a forwarded port."""
+    named = observer_server._names_this_computer
+
+    assert named("192.168.1.20", 8765, "192.168.1.20:8765")
+    assert named("192.168.1.20", 8765, "race-pc:8765")
+    assert named("192.168.1.20", 8765, "203.0.113.7:9000")
+    assert named("192.168.1.20", 8765, "")
+    assert named("127.0.0.1", 80, "localhost") and named("127.0.0.1", 80, "127.0.0.1")
+    assert not named("127.0.0.1", 8765, "race-pc:8765")
+    assert not named("127.0.0.1", 8765, "127.0.0.1.other.invalid:8765")
+
+
 def answer_to_a_late_body(port: int, head: str, body: bytes) -> bytes:
     """All a client reads when its body arrives after the server has answered the head.
 

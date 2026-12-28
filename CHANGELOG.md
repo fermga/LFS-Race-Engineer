@@ -449,6 +449,10 @@ versioning; dates are UTC.
   with 0.
 - `LFS_RACE_ENGINEER_CACHE_MB` set to `inf`, `nan` or another value that is
   no size is taken as the default of 512 MB. Opening a lap failed with it.
+- The Observer page and its timing are given on this PC only to a browser
+  that asked for `127.0.0.1` or `localhost`. A page of another site could
+  point its own name at this PC and read them through your browser, even with
+  the local network off. Devices of the local network are answered as before.
 
 ## [0.7.3] — 2026-12-24
 
