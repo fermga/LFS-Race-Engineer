@@ -1046,3 +1046,16 @@ def test_the_page_points_at_the_capture_bar(make_tab):
     assert tab._status.text() == tr("Set up layers at any time. Press Capture above for live data.")
     texts = [label.text() for label in tab.findChildren(QLabel)]
     assert not any("Capture tab" in text or "pesta\u00f1a Captura" in text for text in texts)
+
+
+def test_a_stopped_capture_is_not_said_to_keep_its_last_data(make_tab):
+    """The layers drop their data a second and a half after the capture stops, and say NO DATA.
+
+    The line under them said that they kept the last data.
+    """
+    tab = make_tab()
+    tab._runner.status = lambda: {"running": False, "live_file": "live.json"}
+    tab._poll_runner()
+    said = tab._status.text()
+    assert said == tr("Capture stopped: the layers show NO DATA until the next capture.")
+    assert tr("NO DATA") in said

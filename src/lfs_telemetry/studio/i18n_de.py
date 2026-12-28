@@ -2388,9 +2388,7 @@ DE: dict[str, str] = {
     "Scene app: ": "Szenen-App: ",
     "No VR scene focused — start LFS in VR mode to see overlays in your headset.": "Keine VR-Szene im Fokus. Starte LFS im VR-Modus, um Overlays im Headset zu sehen.",
     "Capture running: the layers show live data.": "Aufnahme läuft: Die Ebenen zeigen Live-Daten.",
-    "Capture stopped: the layers keep the last data.": (
-        "Aufnahme beendet: Die Ebenen behalten die letzten Daten."
-    ),
+    "Capture stopped: the layers show NO DATA until the next capture.": "Aufnahme beendet: Die Ebenen zeigen KEINE DATEN bis zur nächsten Aufnahme.",
     "Set up layers at any time. Press Capture above for live data.": "Ebenen jederzeit einrichten. Für Live-Daten oben „Aufnehmen“ drücken.",
     "NO DATA": "KEINE DATEN",
     "SPEED": "TEMPO",

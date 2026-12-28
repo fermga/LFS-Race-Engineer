@@ -27,7 +27,7 @@ import numpy as np
 import pandas as pd
 
 from .constants import WHEEL_ORDER_CANON
-from .lap import LapTelemetry
+from .lap import LapTelemetry, fuel_of_the_lap
 from .tyre_state import SATURATED_SLIP_FRACTION
 
 _G = 9.80665
@@ -120,9 +120,19 @@ def lap_time(lap: LapTelemetry) -> Kpi:
     seconds = lap.facts.lap_time_s
     if seconds is None or not math.isfinite(seconds):
         return _NONE
-    minutes, rest = divmod(float(seconds), 60.0)
-    shown = f"{int(minutes)}:{rest:06.3f}" if minutes else f"{rest:.3f}"
-    return Kpi(float(seconds), "s", 3, shown)
+    return Kpi(float(seconds), "s", 3, lap_time_text(seconds))
+
+
+def lap_time_text(seconds: float) -> str:
+    """``m:ss.mmm``, or ``ss.mmm`` under a minute.
+
+    Rounded to the thousandth before the minutes are taken out: a time a hair
+    under a whole minute, as a sum of sectors can be, read ``1:60.000``.
+    """
+    minutes, thousandths = divmod(round(abs(float(seconds)) * 1000.0), 60_000)
+    sign = "-" if seconds < 0 else ""
+    rest = thousandths / 1000.0
+    return f"{sign}{minutes}:{rest:06.3f}" if minutes else f"{sign}{rest:.3f}"
 
 
 # ---------------------------------------------------------------------------
@@ -194,14 +204,18 @@ def gear_changes(lap: LapTelemetry) -> Kpi:
 
 
 def fuel_used(lap: LapTelemetry) -> Kpi:
-    """Fuel burnt over the lap, in per cent of the tank."""
-    fuel = _column(_body(lap), "fuel")
-    if fuel is None:
+    """Fuel burnt over the lap, in per cent of the tank.
+
+    A lap with a refuel has no figure, as in the Stint tab: the level at
+    its end is higher than at its start, and the difference is not fuel
+    burnt.
+    """
+    body = _body(lap)
+    fuel = _column(body, "fuel")
+    if fuel is None or np.count_nonzero(np.isfinite(fuel)) < 2:
         return _NONE
-    finite = fuel[np.isfinite(fuel)]
-    if finite.size < 2:
-        return _NONE
-    return Kpi(100.0 * float(finite[0] - finite[-1]), "%", 2)
+    used = fuel_of_the_lap(body).get("fuel_used_frac")
+    return _NONE if used is None else Kpi(100.0 * float(used), "%", 2)
 
 
 # ---------------------------------------------------------------------------

@@ -458,9 +458,15 @@ class CameraDirector:
             directing = self._auto and not stale and identity == self._session
             if self._resume and now < self._resume[0] and identity == self._resume[1]:
                 directing = True
+            home = self._home
             self.stop(feed)
             self._token = token
             self._auto = directing
+            if directing:
+                # The view that Auto left for another is still the one to go
+                # back to. Without it, a shot of its own on air would pass
+                # for one chosen by hand and be kept on every car.
+                self._home = home
         playhead = session.get("replay_ms")
         rewound = (
             playhead is not None and self._replay_ms is not None and playhead < self._replay_ms

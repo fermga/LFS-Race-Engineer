@@ -514,3 +514,53 @@ def test_the_button_of_the_list_opens_the_folders(dock):
     dock.folders_requested.connect(lambda: wanted.append(1))
     dock._folders.click()
     assert wanted == [1]
+
+
+def test_laps_moved_out_of_the_folder_on_show_are_still_the_selected_ones(dock, workspace):
+    """«Show only its folder» leaves the path of the folder in the filter.
+
+    The laps moved to another folder were then hidden rows, which a
+    selection skips: it was dropped whole and the charts were unloaded.
+    """
+    first, _second, third = (
+        workspace / STINT / p.name for p in sorted((workspace / STINT).iterdir())
+    )
+    dock.show_folder(workspace / STINT)
+    dock.select_paths([third, first])
+    heard: list[list[Path]] = []
+    dock._signals.laps_selected.connect(lambda paths: heard.append(list(paths)))
+    dialog = LapFoldersDialog(dock, dock._signals)
+    try:
+        best = workspace / "Best laps"
+        best.mkdir()
+        dock.refresh()
+        _choose(dialog, best)
+        dialog._move.click()
+
+        now = [best / third.name, best / first.name]
+        assert dock.selected_paths() == now
+        assert heard[-1] == now and [] not in heard
+        assert dock._search.text() == dock._model.folder_text(best), "the list shows where they are"
+        dialog._undo_button.click()
+        assert dock.selected_paths() == [third, first]
+    finally:
+        dispose(dialog)
+
+
+def test_a_filter_that_still_shows_the_moved_laps_is_left_as_it_was(dock, workspace):
+    first, _second, _third = (
+        workspace / STINT / p.name for p in sorted((workspace / STINT).iterdir())
+    )
+    dock._search.setText("XFG")
+    dock.select_paths([first])
+    dialog = LapFoldersDialog(dock, dock._signals)
+    try:
+        best = workspace / "Best laps"
+        best.mkdir()
+        dock.refresh()
+        _choose(dialog, best)
+        dialog._move.click()
+        assert dock.selected_paths() == [best / first.name]
+        assert dock._search.text() == "XFG"
+    finally:
+        dispose(dialog)

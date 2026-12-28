@@ -12,11 +12,18 @@ import pytest
 from lfs_telemetry.studio import observer_spectator
 from lfs_telemetry.studio.observer_spectator import SpectatorFeed
 from lfs_telemetry.telemetry.protocol import insim as insim_module
-from lfs_telemetry.telemetry.protocol.follow_shot import SHOT_LEAD_S, SHOT_TIME_MS, SHOTS, place
+from lfs_telemetry.telemetry.protocol.follow_shot import (
+    SHOT_LEAD_S,
+    SHOT_TIME_MS,
+    SHOTS,
+    place,
+    shot_packet,
+)
 from lfs_telemetry.telemetry.protocol.insim import InSimClient
 from lfs_telemetry.telemetry.protocol.packets import (
     FOLLOW_SHOTS,
     ISS_GAME,
+    ISS_PAUSED,
     ISS_SHIFTU,
     ISS_SHIFTU_NO_OPT,
     SHOT_FRONT,
@@ -412,3 +419,109 @@ async def test_stopping_the_feed_takes_lfs_out_of_the_free_view(monkeypatch):
         await asyncio.sleep(0.15)
         assert not conn.closed.is_set()
         await asyncio.wait_for(conn.closed.wait(), 5.0)
+
+
+def test_a_report_of_the_car_does_not_bring_back_the_free_view_that_esc_left():
+    """LFS says it has left the free view, and the car reports before its state is looked at again.
+
+    The place sent for that report would put the free view back. Seen in LFS:
+    it ignores ESC while a shot keeps its camera moving, and obeys it between
+    two moves, as in a pause.
+    """
+    client = _on_air(SHOT_SIDE)
+    view, plid, since = client._shot
+    client._shot = view, plid, since - 1.5
+    client._dispatch(_state(7, 2))
+    client._dispatch(is_mci(3, 7))
+    sent = _sent(client)
+    assert ISP["ISP_CPP"] not in [packet[1] for packet in sent]
+    assert _SHOW in sent
+    assert _seen(client) == (7, 2)
+    client._dispatch(is_mci(3, 7))
+    assert _sent(client) == []
+
+
+def test_a_game_that_stands_still_holds_the_eye_where_the_car_is():
+    """A replay in pause still reports its cars, with the speed they had: nothing moves, nothing leads."""
+    client = _on_air(SHOT_LOW)
+    client._dispatch(_state(7, 2, flags=_FREE | ISS_PAUSED))
+    client._dispatch(is_mci(3, 7))
+    (held,) = _sent(client)
+    assert _read(held)["eye"] == pytest.approx((7 + 1.8, -6, 0.45), abs=3e-3)
+    # A slow replay is not a pause. Measured in LFS: it slows the move of its camera with the
+    # game, and with a shorter lead the eye fell ten and sixteen metres behind the car.
+    slow = bytearray(
+        is_sta(view_plid=7, in_game_cam=2, flags=_FREE, track=b"BL1", replay_speed=0.25)
+    )
+    slow[12] = 2
+    client._dispatch(bytes(slow))
+    client._dispatch(is_mci(3, 7))
+    (held,) = _sent(client)
+    assert _read(held)["eye"] == pytest.approx((7 + 1.8, 10 * SHOT_LEAD_S - 6, 0.45), abs=3e-3)
+
+
+def test_the_eye_does_not_lead_a_car_of_a_game_that_stands_still():
+    led = place(_car(speed=40.0), SHOTS[SHOT_SIDE])
+    here = place(_car(speed=40.0), SHOTS[SHOT_SIDE], 0.0)
+    assert led[1] - here[1] == pytest.approx(40.0 * SHOT_LEAD_S)
+    still = _read(shot_packet(_car(speed=40.0), SHOT_SIDE, cut=True, still=True))
+    assert still["eye"][1] == pytest.approx(here[1], abs=3e-3)
+    moving = _read(shot_packet(_car(speed=40.0), SHOT_SIDE, cut=True))
+    assert moving["eye"][1] == pytest.approx(led[1], abs=3e-3)
+
+
+class _Leaving:
+    """A client of LFS as the feed uses it when it ends, with a shot on air or without one."""
+
+    def __init__(self, shot: bool, answers_after: int | None) -> None:
+        self.shot, self.answers_after, self.asked, self.calls = shot, answers_after, 0, []
+
+    def release_replay_speed(self) -> None:
+        self.calls.append("speed")
+
+    def release_shot(self) -> bool:
+        self.calls.append("shot")
+        return self.shot
+
+    def back_in_a_car_view(self) -> bool:
+        self.asked += 1
+        return self.answers_after is not None and self.asked >= self.answers_after
+
+    def update_spectator_hud(self, active: bool, _now: float) -> None:
+        self.calls.append(("panels", active, self.asked))
+
+
+async def test_the_panels_are_given_back_once_lfs_has_left_the_free_view_of_a_shot(monkeypatch):
+    """Seen in LFS: stopped with a shot on air, the game kept the tyres panel that Studio had put up.
+
+    From inside the free view the panels are left alone, and they were given
+    back first and the shot let go after: nobody asked again.
+    """
+    monkeypatch.setattr(observer_spectator, "_SHOT_EXIT_S", 5.0)
+    feed = SpectatorFeed("127.0.0.1", 29999)
+    client = _Leaving(shot=True, answers_after=3)
+    await feed._give_back(client)
+    assert client.calls == ["speed", "shot", ("panels", False, 3)], "after LFS said so, not before"
+    # Without a shot there is nothing to wait for.
+    client = _Leaving(shot=False, answers_after=None)
+    await feed._give_back(client)
+    assert client.calls == ["speed", "shot", ("panels", False, 0)]
+
+
+async def test_a_game_that_does_not_answer_does_not_keep_the_feed_from_ending(monkeypatch):
+    monkeypatch.setattr(observer_spectator, "_SHOT_EXIT_S", 0.05)
+    feed = SpectatorFeed("127.0.0.1", 29999)
+    client = _Leaving(shot=True, answers_after=None)
+    await feed._give_back(client)
+    assert client.calls[:2] == ["speed", "shot"] and client.calls[2][:2] == ("panels", False)
+    assert client.asked > 1
+
+
+def test_lfs_is_back_in_a_car_view_when_it_says_so_and_a_shot_let_go_is_told_of():
+    client = _on_air(SHOT_LOW)
+    assert not client.back_in_a_car_view()
+    assert client.release_shot() is True
+    assert not client.back_in_a_car_view(), "told to leave, and still to say that it has"
+    client._dispatch(_state(7, 2))
+    assert client.back_in_a_car_view()
+    assert client.release_shot() is False, "no shot to let go"

@@ -1402,9 +1402,7 @@ TR: dict[str, str] = {
     "Capture running: the layers show live data.": (
         "Kayıt sürüyor: katmanlar canlı verileri gösterir."
     ),
-    "Capture stopped: the layers keep the last data.": (
-        "Kayıt durduruldu: katmanlar son verileri korur."
-    ),
+    "Capture stopped: the layers show NO DATA until the next capture.": "Kayıt durduruldu: katmanlar bir sonraki kayda kadar VERİ YOK gösterir.",
     "Set up layers at any time. Press Capture above for live data.": "Katmanları istediğiniz zaman ayarlayın. Canlı veriler için yukarıdaki KAYIT düğmesine basın.",
     "NO DATA": "VERİ YOK",
     "SPEED": "HIZ",

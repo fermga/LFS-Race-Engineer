@@ -1817,3 +1817,35 @@ const alone = lapsCornerTable(LIST,null,lap).match(/<tr data-corner="0"[^>]*>.*?
 assert.deepEqual([text(alone[4]),text(alone[5])],["110","25"]);
 """
     )
+
+
+def test_a_list_that_starts_again_does_not_show_the_laps_kept_from_the_one_before(sample):
+    """A session that starts again counts its laps from 1 once more.
+
+    The page kept whole laps by their number and showed the one it had: under
+    the list of the race, the traces and the corners of a lap of qualifying.
+    """
+    _run_page_script(
+        _DRIVER_DOM
+        + _documents(sample)
+        + _TEXTS
+        + _SERVED
+        + """
+served = {"laps.json":LIST, "laps/1.json":A, "laps/2.json":B};
+(async () => {
+  await syncLaps(engineer(7));
+  assert.equal(lapsDocs.size,2);
+  lapsPick.compared = 2; lapsPick.follow = false;
+  // Another session: its first two laps go by the numbers 1 and 2, and they are other laps.
+  const first = {...A, time_ms:A.time_ms+1234}, second = {...B, time_ms:B.time_ms+2345};
+  const lines = LIST.laps.slice(0,2).map((line,i) => ({...line, time_ms:[first,second][i].time_ms}));
+  served = {"laps.json":{...LIST, laps:lines}, "laps/1.json":first, "laps/2.json":second};
+  asked.length = 0;
+  await syncLaps(engineer(8));
+  assert.ok(asked.includes("laps/1.json") && asked.includes("laps/2.json"),String(asked));
+  assert.equal(lapsDocs.get(1).time_ms,first.time_ms);
+  assert.equal(lapsDocs.get(2).time_ms,second.time_ms);
+  assert.deepEqual([lapsPick.reference,lapsPick.compared,lapsPick.follow],[null,null,true]);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+"""
+    )

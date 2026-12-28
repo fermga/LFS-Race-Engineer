@@ -1368,10 +1368,10 @@ piloto ou pilotos diferentes. Para partilhar o controlo da câmara do LFS, use a
   segue dentro do enquadramento. **Lateral** vai ao seu lado. **Rasante**
   segue-o rente ao chão. Usam a vista livre do LFS, que o Studio volta a
   colocar a cada posição do carro, dez vezes por segundo: nada é desenhado
-  sobre a imagem. Uma vista do LFS termina o plano, e também ESC dentro do
-  jogo. O modo **Auto** mantém o plano ao passar para outro piloto. O LFS
-  fica com o campo de visão do último plano para a sua própria vista livre
-  (SHIFT+U).
+  sobre a imagem. Uma vista do LFS termina o plano. ESC dentro do jogo não:
+  o LFS ignora essa tecla enquanto a sua câmara é movida. O modo **Auto**
+  mantém o plano ao passar para outro piloto. O LFS fica com o campo de
+  visão do último plano para a sua própria vista livre (SHIFT+U).
 - O quarto da fila, **Pista**, não viaja: são câmaras colocadas junto ao
   asfalto, a cerca de seis metros de altura. Cada uma roda com o carro e
   fecha a objetiva à medida que ele se afasta, e a seguinte assume ao longo

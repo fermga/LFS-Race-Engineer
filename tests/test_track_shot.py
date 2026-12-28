@@ -10,7 +10,13 @@ import pytest
 
 from lfs_telemetry.studio import observer_spectator
 from lfs_telemetry.studio.observer_spectator import SpectatorFeed
-from lfs_telemetry.telemetry.protocol.packets import ISS_GAME, ISS_SHIFTU, SHOT_FRONT, SHOT_TRACK
+from lfs_telemetry.telemetry.protocol.packets import (
+    CCI_OOB,
+    ISS_GAME,
+    ISS_SHIFTU,
+    SHOT_FRONT,
+    SHOT_TRACK,
+)
 from lfs_telemetry.telemetry.protocol.track_shot import (
     CAMERA_EVERY_M,
     CAMERA_LEAD_S,
@@ -497,3 +503,43 @@ async def test_the_feed_hands_its_client_the_cameras_done_without_before(monkeyp
             }
         finally:
             feed.stop()
+
+
+def test_a_car_off_the_road_is_looked_for_in_a_straight_line_whatever_its_node_says():
+    """LFS flags a car that is outside the path, and its node is then not to be trusted."""
+    lost = _at(690, node=12)
+    assert _eye(_three().packet(lost, 0.0, cut=False)) == pytest.approx(100.0), "its node: 120 m"
+    lost.info = CCI_OOB
+    assert _eye(_three().packet(lost, 0.0, cut=False)) == pytest.approx(700.0), "where it is"
+
+
+def test_a_game_that_stands_still_is_looked_at_where_the_car_is():
+    """A replay in pause reports the speed the car had, and the car goes nowhere."""
+    camera = TrackCamera(20.0, 0.0, 3.5, 0.0)
+    cameras = TrackCameras("X", (camera,), lap_m=900.0, node_s_m={0: 0.0})
+    paused = _read(cameras.packet(_car(speed=40.0), 0.0, cut=True, still=True))
+    assert paused["heading"] == pytest.approx(270.0, abs=0.01), "towards -X, at the car"
+    moving = _read(cameras.packet(_car(speed=40.0), 0.0, cut=True))
+    assert moving["heading"] == pytest.approx(aim(camera, _car(speed=40.0))[0], abs=0.01)
+    assert moving["heading"] != pytest.approx(paused["heading"], abs=0.5)
+    # Nor is the camera chosen for where a car that stands still would be.
+    cameras = _three()
+    cameras.packet(_at(120), 0.0, cut=False)
+    assert _eye(cameras.packet(_at(230, speed=40.0), 10.0, cut=False, still=True)) == pytest.approx(
+        100.0
+    )
+
+
+def test_the_cameras_of_a_track_are_worked_out_off_the_lock_that_the_window_waits_for():
+    """Their places come from the road of the track, which is read from disk the first time."""
+    feed, client = SpectatorFeed("127.0.0.1", 29999), _client()
+    worked_out, held = client.track_cameras, []
+
+    def watched():
+        held.append(feed._camera_lock.locked())
+        return worked_out()
+
+    client.track_cameras = watched
+    feed._publish(client, {})
+    assert held[0] is False
+    assert feed.take()["camera_beside"] == {"track": "BL1", "working": 12, "off": []}

@@ -43,6 +43,7 @@ class _Session:
         self.cuts = []
         self.views = []
         self.home = 3
+        self.token = 8
         self.now = 0
 
     def frame(self, t):
@@ -59,7 +60,7 @@ class _Session:
         if self.feed.request_camera.called:
             self.feed.request_camera.assert_called_once()
             token, target, view = self.feed.request_camera.call_args.args
-            assert token == 8
+            assert token == self.token
             if target == self.snap["camera_target"]:
                 # The same car from another view: a battle seen in turns, or the start of a race.
                 assert view in (2, 3, 16, 18, self.home) and view != self.snap["camera_view"]
@@ -572,3 +573,22 @@ def test_a_cut_at_the_start_goes_to_the_other_car_in_the_view_that_was_on():
     s.rows[2]["events"] = {"incident": "contact", "impact": "strong"}
     s.seconds(8)
     assert s.cuts[-1][1] == 3 and s.snap["camera_view"] == 3
+
+
+def test_a_roster_change_during_the_other_view_keeps_the_view_to_go_back_to():
+    """A driver who leaves renews the token of the camera, and Auto goes on with the session.
+
+    It forgot the view it had left for the low shot, took that shot for one
+    chosen by hand and kept it on every car from then on.
+    """
+    s = _Session()
+    s.state["battles"] = [_pair(2, 400)]
+    s.start()
+    s.seconds(7)
+    assert s.views == [(6, 18)]
+    s.snap["camera_token"] = s.token = 9
+    s.seconds(8)
+    assert s.director.status()["auto"]
+    s.state["battles"] = []
+    s.seconds(40)
+    assert s.snap["camera_view"] == 3

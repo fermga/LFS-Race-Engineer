@@ -203,3 +203,50 @@ image.removeAttribute = name => { delete image[name]; };
 })().catch(error => { console.error(error); process.exitCode = 1; });
 """
     )
+
+
+def test_an_image_that_did_not_come_is_asked_for_again_with_the_same_appearance():
+    """The retry was left to the next picture of the timing, and that one never asked.
+
+    The appearance had not changed, so the page went no further: one failed
+    request left the header without its image until the skin changed.
+    """
+    _run_page_script(
+        _DRIVER_DOM
+        + r"""
+const asked = [], timers = [];
+const good = {ok:true, headers:{get:name => name === "Content-Type" ? "image/png" : null}, blob:async () => ({})};
+let reply = Error("offline");
+globalThis.fetch = async path => {
+  asked.push(path);
+  if (reply instanceof Error) throw reply;
+  return reply;
+};
+URL.createObjectURL = () => "blob:1";
+URL.revokeObjectURL = () => {};
+globalThis.setTimeout = (run,ms) => timers.push([run,ms]);
+const image = $("header-image");
+image.removeAttribute = name => { delete image[name]; };
+document.documentElement = {dataset:{}, style:{setProperty() {}, removeProperty() {}}};
+const turn = () => new Promise(resolve => setImmediate(resolve));
+const look = {skin:"engineer", light:false, image:"0123456789ab"};
+(async () => {
+  syncAppearance(look);
+  await turn();
+  assert.deepEqual([asked.length,image.src],[1,undefined]);
+  // Every picture of the timing brings the same appearance: nothing is asked for at once.
+  syncAppearance({...look});
+  await turn();
+  assert.equal(asked.length,1);
+  // After a while it is asked for again, and this time it comes.
+  timers.at(-1)[0]();
+  reply = good;
+  syncAppearance({...look});
+  await turn();
+  assert.deepEqual([asked.length,image.src],[2,"blob:1"]);
+  syncAppearance({...look});
+  await turn();
+  assert.equal(asked.length,2);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+"""
+    )

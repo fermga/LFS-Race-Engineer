@@ -1323,7 +1323,10 @@ class LiveTab(QWidget):
         if st.get("running"):
             self._status.setText(tr("Capture running: the layers show live data."))
         elif st.get("live_file"):
-            self._status.setText(tr("Capture stopped: the layers keep the last data."))
+            # They drop it once the file stops changing (STALE_AFTER_S).
+            self._status.setText(
+                tr("Capture stopped: the layers show NO DATA until the next capture.")
+            )
         else:
             self._status.setText(
                 tr("Set up layers at any time. Press Capture above for live data.")

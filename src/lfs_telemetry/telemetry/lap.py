@@ -714,7 +714,7 @@ class LapTelemetry:
         out.setdefault("car", None)
         out["schema_version"] = self.schema_version
         out["basic_outsim"] = bool(self.is_basic_outsim)
-        out.update(_fuel_of_the_lap(df))
+        out.update(fuel_of_the_lap(df))
         speed = _speed_over_ground(df)
         if speed is not None and np.isfinite(speed).any():
             out["top_speed_kmh"] = float(np.nanmax(speed) * SPEED_MS_TO_KMH)
@@ -961,8 +961,12 @@ def _speed_over_ground(df: pd.DataFrame) -> np.ndarray | None:
 _REFUEL_STEP_FRAC = 0.001
 
 
-def _fuel_of_the_lap(df: pd.DataFrame) -> dict[str, Any]:
-    """Fuel at both ends of the table and what was used, in fractions of the tank."""
+def fuel_of_the_lap(df: pd.DataFrame) -> dict[str, Any]:
+    """Fuel at both ends of the table and what was used, in fractions of the tank.
+
+    A table with a refuel in it has no ``fuel_used_frac``: its two ends do
+    not say what was burnt.
+    """
     if "fuel" not in df.columns or not len(df):
         return {}
     level = pd.to_numeric(df["fuel"], errors="coerce").to_numpy(dtype=float)

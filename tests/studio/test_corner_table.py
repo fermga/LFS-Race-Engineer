@@ -234,3 +234,14 @@ def test_keyboard_activates_only_corner_rows(table, key):
         table.setCurrentCell(row, 4)
         QTest.keyClick(table, key)
     assert chosen == [(1600.0, 1650.0, 1700.0)]
+
+
+def test_a_time_a_hair_under_a_whole_minute_is_not_written_with_sixty_seconds():
+    """A sum of sector times is not a whole number of milliseconds: 119.9996 s read 1:60.000."""
+    from lfs_telemetry.studio.widgets._format import format_lap_time_s
+
+    assert format_lap_time_s(119.9996) == "2:00.000"
+    assert format_lap_time_s(59.9996) == "1:00.000"
+    assert format_lap_time_s(83.4567) == "1:23.457"
+    assert format_lap_time_s(42.5) == "42.500"
+    assert format_lap_time_s(None) == EMDASH and format_lap_time_s(float("nan")) == EMDASH

@@ -2334,9 +2334,7 @@ IT: dict[str, str] = {
     "Capture running: the layers show live data.": (
         "Registrazione in corso: i livelli mostrano i dati in tempo reale."
     ),
-    "Capture stopped: the layers keep the last data.": (
-        "Registrazione ferma: i livelli conservano gli ultimi dati."
-    ),
+    "Capture stopped: the layers show NO DATA until the next capture.": "Registrazione ferma: i livelli mostrano NESSUN DATO fino alla prossima registrazione.",
     "Set up layers at any time. Press Capture above for live data.": "Configura i livelli in qualsiasi momento. Premi Registra in alto per i dati in diretta.",
     "NO DATA": "NESSUN DATO",
     "SPEED": "VELOCITÀ",

@@ -1388,9 +1388,10 @@ Studio.
   dentro del cuadro. **Lateral** va a su lado. **Rasante** lo sigue pegado
   al suelo. Usan la vista libre de LFS, que Studio recoloca con cada
   posición del coche, diez veces por segundo: no se dibuja nada sobre la
-  imagen. Una vista de LFS termina el plano, y también ESC dentro del juego.
-  **Auto** conserva el plano al pasar a otro piloto. LFS se queda con el
-  campo de visión del último plano para su propia vista libre (SHIFT+U).
+  imagen. Una vista de LFS termina el plano. ESC dentro del juego no: LFS
+  ignora esa tecla mientras se le mueve la cámara. **Auto** conserva el
+  plano al pasar a otro piloto. LFS se queda con el campo de visión del
+  último plano para su propia vista libre (SHIFT+U).
 - El cuarto de la fila, **Pista**, no viaja: son cámaras plantadas junto al
   asfalto, a unos seis metros de altura. Cada una gira con el coche y cierra
   el objetivo según se aleja, y la siguiente toma el relevo a lo largo de la

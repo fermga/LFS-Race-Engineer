@@ -207,7 +207,8 @@ versioning; dates are UTC.
   ahead, with whoever follows in the picture; **Side** rides beside it; **Low**
   follows it close to the ground. They are the free view of LFS, placed again
   with every position of the car, in Studio, in the floating panel and on the
-  control page. A view of LFS, or ESC in the game, ends the shot.
+  control page. A view of LFS ends the shot. ESC in the game does not: LFS
+  ignores that key while its camera is being moved.
 - **Director** has cameras beside the track as well: **Trackside**, the fourth
   of the row of **Shots**. They stand beside the road, some six metres up, turn
   with the car and close their lens as it goes away, and the next one takes
@@ -410,6 +411,30 @@ versioning; dates are UTC.
   headers, as can happen over Wi-Fi or an Internet invitation. On Windows
   the connection was reset before the answer was read, and the page could
   take the refusal for a lost connection.
+- The third-party notices of the installer include colorama. pyqtgraph
+  brings it into the executable, and it was filed as a tool that only builds
+  the installer, so its licence was left out.
+- **Fuel used**, on the Engine page of Analysis, shows a dash for a lap with a
+  refuel, as the Stint tab leaves that lap without a bar. It showed the fuel
+  that went in as a negative figure.
+- The log of Studio no longer gets a line for every InSim packet while
+  Observer follows a session as a spectator. Ten and more a second filled its
+  five files within the hour, and the warnings and errors it is kept for were
+  gone. `lfs-telemetry capture --debug-insim` still prints that trace.
+- Laps you move to another folder stay selected when the list shows only the
+  folder they were in. The selection was dropped and the charts emptied; the
+  list now shows the folder they went to.
+- With the capture stopped, the line under the layers of **Overlay** says that
+  they show **NO DATA** until the next capture. It said that they kept the
+  last data.
+- The circuit beside the menus stays when you tick other laps from Stint,
+  Sectors or any tab other than Summary. It went away until Summary was
+  opened again. Crew Chief does not show it.
+- A lap time, a mean or a sum of sectors a hair under a whole minute is
+  written `2:00.000`. It could read `1:60.000`.
+- **Allow next pit stop instructions (F12)** is offered when the InSim host is
+  written `Localhost` or `::1` too, as the launcher and the connection light
+  already took them for this PC.
 
 ## [0.7.3] — 2026-12-24
 

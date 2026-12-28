@@ -45,7 +45,7 @@ JUST_AFTER_S = 0.02
 
 def _enable_insim_log() -> None:
     logging.basicConfig(level=logging.INFO, format="[insim-log] %(message)s")
-    logging.getLogger("lfs_telemetry.telemetry.protocol.insim").setLevel(logging.INFO)
+    logging.getLogger("lfs_telemetry.telemetry.protocol.insim").setLevel(logging.DEBUG)
 
 
 @dataclass(frozen=True, slots=True)
