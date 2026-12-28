@@ -1956,13 +1956,7 @@ DE: dict[str, str] = {
         "angezeigten Reibwertausnutzung. Die Linie bei 1,0 markiert die geschätzte "
         "Haftgrenze."
     ),
-    (
-        "Estimates each tyre’s grip reserve from the available friction, slip and temperature "
-        "data. A score closer to 100 suggests more reserve."
-    ): (
-        "Schätzt die Gripreserve jedes Reifens aus den verfügbaren Reibungs-, Schlupf- und "
-        "Temperaturdaten. Je näher der Wert an 100 liegt, desto größer die geschätzte Reserve."
-    ),
+    "The grip each tyre kept in hand on average over the lap: the share of its contact patch that did not slide, as LFS reports it. A tyre that was worked harder reads lower.": "Der Grip, den jeder Reifen im Mittel der Runde übrig hatte: der Anteil seiner Aufstandsfläche, der nicht rutschte, wie LFS ihn meldet. Ein stärker beanspruchter Reifen zeigt einen niedrigeren Wert.",
     (
         "Shows how fast each damper moves during a lap. The root mean square (RMS) gives more "
         "weight to fast movements."

@@ -860,11 +860,11 @@ freinage en valeur absolue.
 6. **Utilisation de l’adhérence p95 (saturation du cercle)** indique le niveau
    dépassé par environ 5 % des mesures de chaque roue. La ligne à 1,0 marque la
    limite estimée.
-7. **Indice d’adhérence (par roue)** estime la réserve d’adhérence sur une échelle
-   de 0 à 100 à partir des signaux disponibles de friction, de glissement et de
-   température. Plus la valeur est haute, plus la réserve estimée est grande. La
-   ligne à 70 sert de repère. Cet indice résume un tour et son calcul diffère de
-   celui du pourcentage en direct sur l’overlay.
+7. **Indice d’adhérence (par roue)** est l’adhérence qu’il restait à chaque
+   pneu en moyenne sur le tour, de 0 à 100. LFS indique la part de la
+   surface de contact qui glisse ; le reste est l’adhérence disponible, le
+   pourcentage que l’overlay affiche en direct. Un pneu plus sollicité, ou
+   plus longtemps près de sa limite, affiche une valeur plus basse.
 8. **Travail des amortisseurs — vitesse RMS de la tige** indique la moyenne
    quadratique de la vitesse de la tige. Les mouvements rapides ont davantage de
    poids.

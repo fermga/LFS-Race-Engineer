@@ -849,11 +849,12 @@ und Bremsen dem Betrag nach.
 6. **Reibwertausnutzung P95 (Reibkreis)** zeigt den Wert, den etwa 5 %
    der Messwerte des jeweiligen Rads übersteigen. Die Linie bei 1,0
    markiert die geschätzte Grenze.
-7. **Gripindex (pro Rad)** schätzt die Gripreserve von 0 bis 100 anhand
-   der verfügbaren Reibungs-, Schlupf- und Temperatursignale. Höhere Werte
-   bedeuten mehr geschätzte Reserve. Die Linie bei 70 dient zur Orientierung.
-   Der Index fasst eine Runde zusammen und wird anders berechnet als der
-   Live-Prozentwert im Overlay.
+7. **Gripindex (pro Rad)** ist der Grip, den jeder Reifen im Mittel der
+   Runde übrig hatte, von 0 bis 100. LFS meldet den Anteil der
+   Aufstandsfläche, der rutscht; der Rest ist der verbleibende Grip, der
+   Prozentwert, den das Overlay live zeigt. Ein stärker beanspruchter
+   Reifen, oder einer, der länger nahe am Limit arbeitet, zeigt einen
+   niedrigeren Wert.
 8. **Dämpfergeschwindigkeit – Effektivwert (RMS)** zeigt das quadratische
    Mittel der Kolbenstangengeschwindigkeit. Schnelle Bewegungen fallen
    stärker ins Gewicht.

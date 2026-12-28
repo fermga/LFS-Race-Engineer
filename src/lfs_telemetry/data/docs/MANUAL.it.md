@@ -835,11 +835,11 @@ in valore assoluto.
 6. **Uso dell’attrito p95 (saturazione del cerchio)** mostra il livello superato
    da circa il 5 % dei campioni di ogni ruota. La linea a 1,0 indica il limite
    stimato.
-7. **Indice di aderenza (per ruota)** stima il margine di aderenza su una scala
-   da 0 a 100 in base ai segnali disponibili di attrito, slittamento e
-   temperatura. Valori più alti indicano un margine stimato maggiore. La linea a
-   70 è indicativa. L’indice riassume un giro e usa un calcolo diverso dalla
-   percentuale in diretta sull’overlay.
+7. **Indice di aderenza (per ruota)** è l’aderenza rimasta a ogni gomma in
+   media nel giro, da 0 a 100. LFS riporta la parte dell’impronta a terra
+   che slitta; il resto è l’aderenza rimasta, la percentuale che l’overlay
+   mostra in diretta. Una gomma più sollecitata, o più a lungo vicina al
+   limite, segna un valore più basso.
 8. **Attività ammortizzatori — velocità RMS dello stelo** indica la media
    quadratica della velocità dello stelo. I movimenti rapidi hanno più peso.
 

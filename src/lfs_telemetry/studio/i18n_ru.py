@@ -1910,13 +1910,7 @@ RU: dict[str, str] = {
         "На каждом колесе около 5 % замеров за круг превышают этот уровень использования "
         "сцепления. Линия 1,0 обозначает расчётный предел."
     ),
-    (
-        "Estimates each tyre’s grip reserve from the available friction, slip and "
-        "temperature data. A score closer to 100 suggests more reserve."
-    ): (
-        "Оценка запаса сцепления каждой шины по доступным данным о трении, скольжении и "
-        "температуре. Чем ближе к 100, тем больше предполагаемый запас."
-    ),
+    "The grip each tyre kept in hand on average over the lap: the share of its contact patch that did not slide, as LFS reports it. A tyre that was worked harder reads lower.": "Запас сцепления каждой шины в среднем за круг: доля пятна контакта, которая не скользила, по данным LFS. Чем сильнее нагружена шина, тем ниже значение.",
     (
         "Shows how fast each damper moves during a lap. The root mean square (RMS) gives "
         "more weight to fast movements."

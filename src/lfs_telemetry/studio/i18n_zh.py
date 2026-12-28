@@ -1519,10 +1519,7 @@ ZH: dict[str, str] = {
         "About 5% of each wheel’s readings exceed this level of grip use on a lap. The "
         "line at 1.0 marks the estimated limit."
     ): "每圈约有 5% 的车轮采样值高于此抓地力利用率。1.0 处的线表示估算极限。",
-    (
-        "Estimates each tyre’s grip reserve from the available friction, slip and "
-        "temperature data. A score closer to 100 suggests more reserve."
-    ): "根据已有的摩擦、滑移和温度数据估算各轮抓地力余量。得分越接近 100，余量可能越大。",
+    "The grip each tyre kept in hand on average over the lap: the share of its contact patch that did not slide, as LFS reports it. A tyre that was worked harder reads lower.": "每条轮胎在整圈中平均剩余的抓地力：接地面中没有滑动的部分所占的比例，取自 LFS 报告的数据。轮胎负荷越大，数值越低。",
     (
         "Shows how fast each damper moves during a lap. The root mean square (RMS) gives "
         "more weight to fast movements."
