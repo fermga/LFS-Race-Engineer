@@ -162,6 +162,7 @@ tests/
 scripts/
 tools/
 assets/
+docs/
 installer/
 requirements/
 ```
@@ -178,6 +179,7 @@ requirements/
 | `signs.py` | Outlines of the signs, the arrow of a car, the tyres, the pedals and the steering wheel that the overlay and Observer both draw, with the lamp steps, the measures of the dials and the scales they share. |
 | `tests`, `assets` | Automated tests, two synthetic laps and the icon. |
 | `scripts`, `tools` | Build and diagnostics, reporting and sample generation. |
+| `docs` | The website, as GitHub Pages serves it. `tools/build_site.py` writes its pages. |
 | `installer`, `requirements` | Inno Setup script, locked build dependencies and minimum supported versions. |
 
 ## Scripts and tools
@@ -196,6 +198,8 @@ repository root.
   copies of track files. `convert_track_images.py` creates WebP images.
 - For colours that share a map or a chart, `colour_palette.py` measures
   how alike they look and tunes them apart.
+- For [the website](#the-website), `build_site.py` writes the pages and
+  `site_stats.py` says how many downloads each version has.
 - Use `build.ps1` to package the app. Run `test_installer.ps1` only on
   a disposable Windows machine because it installs and removes real
   applications.
@@ -214,13 +218,36 @@ repository root.
 | `scripts/third_party_notices.py` | the licences of the libraries in the build environment | `THIRD_PARTY_NOTICES.txt`, at the path given |
 | `scripts/track_view.py` | copies of `.pth` track files | per track, an overview PNG and a per-node CSV in `tracks/` |
 | `scripts/wheel_view.py` | one lap CSV | three per-wheel figures (tyres, friction use, balance) in windows, or as PNG with `--output` |
+| `tools/build_site.py` | the template and the texts of `tools/site`, and the captures of `docs/assets/img` | the pages of the website in `docs/`, one per language, or with `--check` whether they are up to date |
 | `tools/colour_palette.py` | a palette file of `tools/palettes`, such as `map_arrows.json`, `grip_layer.json` or `lamps.json` | the pairs of colours that look most alike, also to colour-blind readers, and with `--tune` the tones that keep them furthest apart |
 | `tools/full_lap_plots.py` | one lap CSV | nine PNG plots in the folder given |
 | `tools/full_lap_report.py` | one lap CSV | a Markdown report and a JSON file with the range of every channel |
 | `tools/race_fonts.py` | nothing: the letters are drawn in the script, which needs fonttools and skia-pathops | the two typefaces of the overlay and the LFS skin, in the folder given |
+| `tools/site_stats.py` | the releases on GitHub and, with `gh` signed in, the visits to the repository | the downloads of the installer by version, and who visits |
 | `tools/synth_stint_v2.py` | a track table and a car code | synthetic laps as capture files (the two in `assets/` were made with it) |
 | `tools/vulture_allowlist.py` | nothing: vulture reads it next to the sources | the names vulture would report as unused although something it cannot see uses them, each with its reason |
 <!-- END scripts -->
+
+## The website
+
+<https://fermga.github.io/LFS-Race-Engineer/> has one page in each language of
+the application. GitHub Pages serves the `docs` folder of `main` as it is.
+
+- The words are in `tools/site/texts`, one file per language with the same
+  keys. Write the words of the interface as `[[Observer]]`, with the name the
+  application shows in that language. The page itself is
+  `tools/site/template.html`.
+- After a change run `python tools/build_site.py`. A test fails while the
+  pages in `docs` are not the ones the sources give.
+- The captures are WebP pictures 1600 pixels wide, in
+  `docs/assets/img/<language>`. They show AI drivers, never the names of real
+  ones.
+- The download buttons ask GitHub for the latest release, so a new version
+  needs no change here.
+- `COUNTER_SCRIPT` and `COUNTER_ID` in `tools/build_site.py` are those of the
+  tracking code of [Umami](https://umami.is/), which counts visits and clicks
+  on a download without cookies. While they are empty nothing is counted.
+  Downloads are counted by GitHub: `python tools/site_stats.py` lists them.
 
 ## Tests that need LFS
 

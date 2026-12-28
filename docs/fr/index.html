@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LFS Race Engineer — télémétrie, overlay en direct et mur des stands pour Live for Speed</title>
+<meta name="description" content="Application gratuite et open source pour Live for Speed. Enregistrez votre télémétrie, voyez où vous perdez du temps virage par virage, pilotez avec un overlay en direct et laissez votre ingénieur de course vous suivre depuis un navigateur.">
+<link rel="canonical" href="https://fermga.github.io/LFS-Race-Engineer/fr/">
+<link rel="alternate" hreflang="en" href="https://fermga.github.io/LFS-Race-Engineer/">
+<link rel="alternate" hreflang="es" href="https://fermga.github.io/LFS-Race-Engineer/es/">
+<link rel="alternate" hreflang="fr" href="https://fermga.github.io/LFS-Race-Engineer/fr/">
+<link rel="alternate" hreflang="de" href="https://fermga.github.io/LFS-Race-Engineer/de/">
+<link rel="alternate" hreflang="it" href="https://fermga.github.io/LFS-Race-Engineer/it/">
+<link rel="alternate" hreflang="pt" href="https://fermga.github.io/LFS-Race-Engineer/pt/">
+<link rel="alternate" hreflang="ru" href="https://fermga.github.io/LFS-Race-Engineer/ru/">
+<link rel="alternate" hreflang="zh-Hans" href="https://fermga.github.io/LFS-Race-Engineer/zh/">
+<link rel="alternate" hreflang="tr" href="https://fermga.github.io/LFS-Race-Engineer/tr/">
+<link rel="alternate" hreflang="x-default" href="https://fermga.github.io/LFS-Race-Engineer/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="LFS Race Engineer — télémétrie, overlay en direct et mur des stands pour Live for Speed">
+<meta property="og:description" content="Application gratuite et open source pour Live for Speed. Enregistrez votre télémétrie, voyez où vous perdez du temps virage par virage, pilotez avec un overlay en direct et laissez votre ingénieur de course vous suivre depuis un navigateur.">
+<meta property="og:url" content="https://fermga.github.io/LFS-Race-Engineer/fr/">
+<meta property="og:image" content="https://fermga.github.io/LFS-Race-Engineer/assets/img/social.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#09121d">
+<link rel="icon" href="../assets/img/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Aller au contenu</a>
+<p class="suggest" hidden></p>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="../"><img src="../assets/img/logo.png" alt="" width="36" height="36">LFS Race Engineer</a>
+    <nav aria-label="Rubriques">
+      <a href="#drivers">Pilotes</a>
+      <a href="#engineers">Ingénieurs</a>
+      <a href="#start">Pour commencer</a>
+      <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/src/lfs_telemetry/data/docs/MANUAL.fr.md">Manuel</a>
+      <a href="https://github.com/fermga/LFS-Race-Engineer">GitHub</a>
+    </nav>
+    <details class="lang">
+      <summary aria-label="Langue">Français</summary>
+      <ul>
+        <li><a href="../" lang="en" hreflang="en">English</a></li>
+        <li><a href="../es/" lang="es" hreflang="es">Español</a></li>
+        <li><a href="../fr/" lang="fr" hreflang="fr" aria-current="page">Français</a></li>
+        <li><a href="../de/" lang="de" hreflang="de">Deutsch</a></li>
+        <li><a href="../it/" lang="it" hreflang="it">Italiano</a></li>
+        <li><a href="../pt/" lang="pt" hreflang="pt">Português</a></li>
+        <li><a href="../ru/" lang="ru" hreflang="ru">Русский</a></li>
+        <li><a href="../zh/" lang="zh-Hans" hreflang="zh-Hans">简体中文</a></li>
+        <li><a href="../tr/" lang="tr" hreflang="tr">Türkçe</a></li>
+      </ul>
+    </details>
+  </header>
+</div>
+
+<main id="main">
+<div class="wrap">
+  <section class="hero">
+    <div>
+      <div class="eyebrow"><span>Pour Live for Speed</span><span>Gratuit</span><span>Open source</span></div>
+      <h1>Votre <em>ingénieur de course</em> pour Live for Speed</h1>
+      <p class="lead">Enregistrez votre télémétrie, trouvez le virage où vous perdez du temps et suivez la course en direct, depuis la voiture ou depuis le mur des stands.</p>
+      <div class="cta">
+        <a class="button" href="https://github.com/fermga/LFS-Race-Engineer/releases/latest" data-release="installer"><span>Télécharger pour Windows</span><small data-release="facts" data-version="Version {version}">Dernière version · 64 bits</small></a>
+        <a class="ghost" href="https://github.com/fermga/LFS-Race-Engineer">Voir sur GitHub</a>
+      </div>
+      <p class="fine">9 langues · Licence MIT · Sans compte ni inscription · LFS 0.8B ou plus récent</p>
+    </div>
+    <div class="stage">
+      <figure class="shot"><img src="../assets/img/fr/overlay.webp" alt="L’habitacle d’une voiture dans Live for Speed avec l’overlay de LFS Race Engineer par-dessus : autonomie en tours, delta avec le meilleur tour, écarts devant et derrière, carte du circuit, adhérence de chaque pneu et radar." width="1600" height="931" loading="eager" decoding="async"></figure>
+      <div class="inset"><img src="../assets/img/fr/monitor.webp" alt="La page de l’Observateur dans un navigateur : l’image de la course avec un habillage de retransmission, la carte du circuit et le classement." width="1600" height="833" loading="eager" decoding="async"></div>
+    </div>
+  </section>
+
+  <div class="title">
+    <h2>D’où vivez-vous la course ?</h2>
+    <p>Une seule application pour celui qui pilote et pour celui qui l’accompagne. Choisissez votre place.</p>
+  </div>
+  <section class="doors" aria-label="D’où vivez-vous la course ?">
+    <a class="card door d" href="#drivers">
+      <div class="pic"><img src="../assets/img/fr/summary.webp" alt="" width="1600" height="929" loading="lazy" decoding="async"></div>
+      <div class="in">
+        <span class="tag drive">Si vous pilotez</span>
+        <h3>Sachez où vous perdez du temps, et pourquoi</h3>
+        <ul class="ticks">
+          <li>Comparez deux tours virage par virage : freinage, vitesse minimale, sortie.</li>
+          <li>26 calques par-dessus le jeu pendant que vous pilotez : delta, carte, radar, carburant.</li>
+          <li>Chaque tour s’enregistre tout seul, avec les temps officiels de LFS.</li>
+        </ul>
+        <div class="more">Tout ce qu’elle fait pour le pilote ↓</div>
+      </div>
+    </a>
+    <a class="card door" href="#engineers">
+      <div class="pic"><img src="../assets/img/fr/monitor.webp" alt="" width="1600" height="833" loading="lazy" decoding="async"></div>
+      <div class="in">
+        <span class="tag wall">Si vous êtes au mur</span>
+        <h3>Suivez votre pilote depuis un navigateur</h3>
+        <ul class="ticks">
+          <li>Chronos, carte et duels en direct, sans rien installer.</li>
+          <li>La télémétrie de votre pilote tour après tour, et son prochain arrêt.</li>
+          <li>L’image du jeu avec un habillage de retransmission et des caméras à elle.</li>
+        </ul>
+        <div class="more">Tout ce qu’elle fait pour l’ingénieur ↓</div>
+      </div>
+    </a>
+  </section>
+</div>
+
+<section class="side drive-side" id="drivers">
+<div class="wrap">
+  <header>
+    <div class="kicker">Pour les pilotes</div>
+    <h2>Plus vite, tour après tour</h2>
+    <p class="lead">Studio, l’application de bureau, enregistre ce que fait la voiture, vous le montre pendant que vous pilotez et vous l’explique une fois à l’arrêt.</p>
+  </header>
+  <div class="row">
+    <figure><div class="shot"><a href="../assets/img/fr/layers.webp"><img src="../assets/img/fr/layers.webp" alt="L’habitacle en bout de ligne droite avec d’autres calques : classement de la course, cadran de delta, tendances du rythme et de l’adhérence, cercle de course, compte-tours, pédales et volant, et compteur de vitesse." width="1600" height="931" loading="lazy" decoding="async"></a></div><figcaption>Une XR GTR à Blackwood, dans une course de douze voitures pilotées par l’IA, avec les calques tels que l’application les dessine à partir des données de cet instant précis.</figcaption></figure>
+    <div class="words">
+      <h3>En piste : les données utiles, sans quitter la route des yeux</h3>
+      <p><b class="ui">Overlay</b> vous donne 26 calques indépendants. Placez chacun où vous voulez sur le jeu, à la taille et à l’opacité de votre choix, ou reproduisez-les dans SteamVR.</p>
+      <ul class="ticks"><li>Delta avec votre meilleur tour, en temps et en vitesse.</li><li>Une carte avec tout le trafic et un radar des voitures autour de vous.</li><li>Autonomie en tours, adhérence de chaque pneu, écarts devant et derrière, drapeaux.</li></ul>
+    </div>
+  </div>
+  <div class="row flip">
+    <figure><div class="shot"><a href="../assets/img/fr/summary.webp"><img src="../assets/img/fr/summary.webp" alt="La page Résumé de Studio : temps au tour et chiffres clés, delta avec le tour de référence, tableau des sept virages de Blackwood avec freinage, vitesse minimale et sortie, courbe de vitesse et carte du circuit colorée selon le temps gagné ou perdu." width="1600" height="929" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Résumé</b> : deux tours d’un même relais, à un tiers de seconde d’écart. Presque tout s’est joué dans le premier virage.</figcaption></figure>
+    <div class="words">
+      <h3>De retour au stand : où part le temps</h3>
+      <p><b class="ui">Analyse</b> répond à neuf questions sur vos tours. La première est celle qui compte : où vous perdez du temps par rapport à votre tour de référence, virage par virage, et pourquoi.</p>
+      <ul class="ticks"><li>Point de freinage, vitesse minimale et sortie de chaque virage, à côté de ceux de la référence.</li><li>La trajectoire sur la carte, colorée selon le temps gagné ou perdu, la vitesse, les pédales ou l’état des pneus.</li><li>Secteurs et meilleur tour théorique, rythme du relais, pneus, freins, amortisseurs et équilibre.</li></ul>
+    </div>
+  </div>
+  <div class="row">
+    <figure><div class="shot"><a href="../assets/img/fr/stint.webp"><img src="../assets/img/fr/stint.webp" alt="La page Relais de Studio : meilleur tour et tour moyen, régularité, meilleur tour théorique, consommation par tour et autonomie restante, avec les graphiques des temps et du carburant tour après tour." width="1600" height="929" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Relais</b> : quatre tours d’une course, celui du départ arrêté étant exclu des moyennes.</figcaption></figure>
+    <div class="words">
+      <h3>Elle enregistre pour vous</h3>
+      <p>Appuyez sur <b class="ui">CAPTURE</b> et roulez. Chaque tour devient un fichier à part, avec les temps donnés par LFS, et ce qui est enregistré reste sur le disque si la session s’interrompt.</p>
+      <ul class="ticks"><li>Rythme, consommation par tour et nombre de tours restants dans le réservoir.</li><li>Des fichiers CSV ouverts, lisibles aussi depuis Python ou la ligne de commande.</li><li>Vous pouvez aussi importer des tours exportés d’un replay de LFS.</li></ul>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="side" id="engineers">
+<div class="wrap">
+  <header>
+    <div class="kicker">Pour les ingénieurs de course</div>
+    <h2>Le mur des stands, dans un onglet du navigateur</h2>
+    <p class="lead"><b class="ui">Observateur</b> sert une page depuis le PC qui fait tourner LFS. Ouvrez-la sur un second écran, une tablette ou un téléphone : il n’y a rien à installer.</p>
+  </header>
+  <div class="row flip">
+    <figure><div class="shot"><a href="../assets/img/fr/spectator.webp"><img src="../assets/img/fr/spectator.webp" alt="La page de l’Observateur en mode spectateur : classement de douze voitures avec écarts, intervalles, dernier tour par secteurs et meilleur tour, à côté de la carte du circuit avec la position de chaque voiture." width="1600" height="800" loading="lazy" decoding="async"></a></div><figcaption>Le classement et la carte d’une course de douze voitures, tels que les voit n’importe quel navigateur.</figcaption></figure>
+    <div class="words">
+      <h3>Suivez n’importe quelle session en direct</h3>
+      <p>En mode <b class="ui">Spectateur</b>, la page affiche les chronos d’essais, d’une qualification ou d’une course, en direct ou depuis un replay multijoueur, avec toutes les voitures sur la carte.</p>
+      <ul class="ticks"><li>Écarts, intervalles et secteurs, aux couleurs d’un écran de chronométrage.</li><li>Sur votre réseau, ou par Internet avec un lien privé que l’hôte autorise.</li><li>Tous les navigateurs commencent en lecture seule.</li></ul>
+    </div>
+  </div>
+  <div class="row">
+    <figure><div class="shot"><a href="../assets/img/fr/laps.webp"><img src="../assets/img/fr/laps.webp" alt="La page Tours de l’ingénieur de course : tableau des tours avec secteurs et carburant, rythme et vitesse de pointe tour après tour, carte du circuit colorée selon le temps gagné ou perdu, tableau virage par virage et courbes de vitesse, d’accélérateur, de frein, de direction et de rapport engagé." width="1600" height="1000" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Tours</b> : le dernier face au meilleur du relais, deux dixièmes plus lent, et où.</figcaption></figure>
+    <div class="words">
+      <h3>La voiture de votre pilote, sur votre écran</h3>
+      <p>En mode <b class="ui">Ingénieur de course</b>, la page ajoute ce que seul le PC du pilote connaît : carburant, pneus, pédales et tous les tours de la session, comparés virage par virage pendant que la voiture est encore en piste.</p>
+      <ul class="ticks"><li>Rythme, secteurs et consommation de chaque tour dès qu’il se termine.</li><li>Où le dernier tour a gagné ou perdu face à la référence, sur la carte et sur les courbes.</li><li>Le prochain arrêt préparé depuis la page, avec l’autorisation du pilote.</li></ul>
+    </div>
+  </div>
+  <div class="row flip">
+    <figure><div class="shot"><a href="../assets/img/fr/monitor.webp"><img src="../assets/img/fr/monitor.webp" alt="Le moniteur de retransmission de l’Observateur : un groupe de GTR à Blackwood vu d’une caméra en bord de piste, avec une tour de classement, un bandeau pour le pilote à l’écran et un autre pour le duel pour la septième place." width="1600" height="833" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Moniteur</b> avec l’<b class="ui">Habillage</b> activé : la tour, le pilote à l’écran et le duel dans lequel il est engagé.</figcaption></figure>
+    <div class="words">
+      <h3>Mettez la course à l’antenne</h3>
+      <p>Partagez l’image du jeu et la page devient un moniteur de retransmission. <b class="ui">Réalisation</b> choisit la voiture et la caméra que tout le monde voit, et <b class="ui">Habillage</b> ajoute les graphismes sur l’image.</p>
+      <ul class="ticks"><li>Une réalisation automatique qui va chercher les duels.</li><li>Des caméras à elle : des plans qui suivent une voiture et des caméras en bord de piste.</li><li>Tour de classement, bandeau du pilote et bandeau du duel.</li></ul>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="side" id="start">
+<div class="wrap">
+  <header>
+    <div class="kicker">Pour commencer</div>
+    <h2>En piste en trois étapes</h2>
+  </header>
+  <div class="steps">
+    <div class="card step"><h3>Installez</h3><p>Téléchargez l’installateur pour Windows 64 bits et lancez-le. Pour mettre à jour, installez la nouvelle version par-dessus : vos tours et vos réglages sont conservés.</p></div>
+    <div class="card step"><h3>Connectez LFS</h3><p>Ouvrez <b class="ui">Configurer LFS…</b> et Studio prépare le jeu pour vous. Vous pouvez aussi copier les réglages à la main.</p></div>
+    <div class="card step"><h3>Pilotez</h3><p>Choisissez vos calques dans <b class="ui">Overlay</b>, appuyez sur <b class="ui">CAPTURE</b> et prenez la piste. Vos tours vous attendent dans <b class="ui">Analyse</b>.</p></div>
+  </div>
+  <h3>Ce qu’il vous faut</h3>
+  <ul class="needs">
+    <li>Windows 10 (version 1809) ou plus récent, 64 bits</li>
+    <li>Live for Speed 0.8B ou plus récent, pour les données en direct</li>
+    <li>SteamVR, uniquement pour la réalité virtuelle</li>
+    <li>N’importe quel navigateur récent, sur n’importe quel appareil, pour la page de l’Observateur</li>
+  </ul>
+
+  <section class="card get" id="download">
+    <h2>Télécharger LFS Race Engineer</h2>
+    <p>Gratuit, open source et sans publicité. L’installateur est publié sur GitHub avec sa somme de contrôle SHA-256.</p>
+    <div class="cta">
+      <a class="button" href="https://github.com/fermga/LFS-Race-Engineer/releases/latest" data-release="installer"><span>Télécharger pour Windows</span><small data-release="facts" data-version="Version {version}">Dernière version · 64 bits</small></a>
+    </div>
+    <div class="links">
+      <a href="https://github.com/fermga/LFS-Race-Engineer/releases/latest" data-release="checksum">Somme SHA-256</a>
+      <a href="https://github.com/fermga/LFS-Race-Engineer/releases">Toutes les versions et leurs nouveautés</a>
+      <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/src/lfs_telemetry/data/docs/MANUAL.fr.md">Manuel d’utilisation</a>
+    </div>
+    <p class="fine" style="margin-top:18px">L’installateur n’est pas signé : Windows peut vous demander de confirmer. Comparez la somme de contrôle si vous voulez être sûr de ce que vous lancez.</p>
+    <p class="tongues">En neuf langues: English · Español · Français · Deutsch · Italiano · Português · Русский · 简体中文 · Türkçe</p>
+  </section>
+
+  <section class="support" id="support">
+    <div>
+      <h2>Soutenir le projet</h2>
+      <p>LFS Race Engineer est gratuit. S’il vous aide en course et que vous voulez donner quelque chose en retour, voici les adresses de son auteur.</p>
+    </div>
+    <dl class="coins">
+      <div class="coin"><dt>Bitcoin (BTC)</dt><dd><span>bc1qf2qahz6xcq9eaa77n96uzdjcxtdv7qvyy0ws5n</span><button type="button" data-copy="bc1qf2qahz6xcq9eaa77n96uzdjcxtdv7qvyy0ws5n" data-done="Copiée">Copier</button></dd></div>
+      <div class="coin"><dt>Ethereum (ETH)</dt><dd><span>0x9219a9B07CE6DbAa459E5fCD7f2235C9E0919E2A</span><button type="button" data-copy="0x9219a9B07CE6DbAa459E5fCD7f2235C9E0919E2A" data-done="Copiée">Copier</button></dd></div>
+    </dl>
+  </section>
+</div>
+</section>
+</main>
+
+<footer>
+<div class="wrap">
+  <div class="links">
+    <a href="https://github.com/fermga/LFS-Race-Engineer">Code source</a>
+    <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/src/lfs_telemetry/data/docs/MANUAL.fr.md">Manuel d’utilisation</a>
+    <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/CHANGELOG.md">Journal des modifications</a>
+    <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/CREDITS.md">Crédits</a>
+    <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/LICENSE">Licence MIT</a>
+  </div>
+  <p>LFS Race Engineer est un projet indépendant, sans lien avec Live for Speed. Live for Speed, son logo et les images du jeu appartiennent à leurs auteurs, Scawen Roberts, Eric Bailey et Victor van Vlaardingen.</p>
+  <p>Cette page n’utilise pas de cookies et ne conserve rien sur votre appareil. Elle demande seulement à GitHub quelle est la dernière version.</p>
+</div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

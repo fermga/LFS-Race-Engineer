@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LFS Race Engineer — Live for Speed için telemetri, canlı overlay ve pit duvarı</title>
+<meta name="description" content="Live for Speed için ücretsiz, açık kaynaklı bir uygulama. Telemetrinizi kaydedin, nerede zaman kaybettiğinizi viraj viraj görün, canlı overlay ile sürün ve yarış mühendisiniz sizi bir tarayıcıdan takip etsin.">
+<link rel="canonical" href="https://fermga.github.io/LFS-Race-Engineer/tr/">
+<link rel="alternate" hreflang="en" href="https://fermga.github.io/LFS-Race-Engineer/">
+<link rel="alternate" hreflang="es" href="https://fermga.github.io/LFS-Race-Engineer/es/">
+<link rel="alternate" hreflang="fr" href="https://fermga.github.io/LFS-Race-Engineer/fr/">
+<link rel="alternate" hreflang="de" href="https://fermga.github.io/LFS-Race-Engineer/de/">
+<link rel="alternate" hreflang="it" href="https://fermga.github.io/LFS-Race-Engineer/it/">
+<link rel="alternate" hreflang="pt" href="https://fermga.github.io/LFS-Race-Engineer/pt/">
+<link rel="alternate" hreflang="ru" href="https://fermga.github.io/LFS-Race-Engineer/ru/">
+<link rel="alternate" hreflang="zh-Hans" href="https://fermga.github.io/LFS-Race-Engineer/zh/">
+<link rel="alternate" hreflang="tr" href="https://fermga.github.io/LFS-Race-Engineer/tr/">
+<link rel="alternate" hreflang="x-default" href="https://fermga.github.io/LFS-Race-Engineer/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="LFS Race Engineer — Live for Speed için telemetri, canlı overlay ve pit duvarı">
+<meta property="og:description" content="Live for Speed için ücretsiz, açık kaynaklı bir uygulama. Telemetrinizi kaydedin, nerede zaman kaybettiğinizi viraj viraj görün, canlı overlay ile sürün ve yarış mühendisiniz sizi bir tarayıcıdan takip etsin.">
+<meta property="og:url" content="https://fermga.github.io/LFS-Race-Engineer/tr/">
+<meta property="og:image" content="https://fermga.github.io/LFS-Race-Engineer/assets/img/social.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#09121d">
+<link rel="icon" href="../assets/img/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">İçeriğe geç</a>
+<p class="suggest" hidden></p>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="../"><img src="../assets/img/logo.png" alt="" width="36" height="36">LFS Race Engineer</a>
+    <nav aria-label="Bölümler">
+      <a href="#drivers">Pilotlar</a>
+      <a href="#engineers">Mühendisler</a>
+      <a href="#start">Başlarken</a>
+      <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/src/lfs_telemetry/data/docs/MANUAL.tr.md">Kılavuz</a>
+      <a href="https://github.com/fermga/LFS-Race-Engineer">GitHub</a>
+    </nav>
+    <details class="lang">
+      <summary aria-label="Dil">Türkçe</summary>
+      <ul>
+        <li><a href="../" lang="en" hreflang="en">English</a></li>
+        <li><a href="../es/" lang="es" hreflang="es">Español</a></li>
+        <li><a href="../fr/" lang="fr" hreflang="fr">Français</a></li>
+        <li><a href="../de/" lang="de" hreflang="de">Deutsch</a></li>
+        <li><a href="../it/" lang="it" hreflang="it">Italiano</a></li>
+        <li><a href="../pt/" lang="pt" hreflang="pt">Português</a></li>
+        <li><a href="../ru/" lang="ru" hreflang="ru">Русский</a></li>
+        <li><a href="../zh/" lang="zh-Hans" hreflang="zh-Hans">简体中文</a></li>
+        <li><a href="../tr/" lang="tr" hreflang="tr" aria-current="page">Türkçe</a></li>
+      </ul>
+    </details>
+  </header>
+</div>
+
+<main id="main">
+<div class="wrap">
+  <section class="hero">
+    <div>
+      <div class="eyebrow"><span>Live for Speed için</span><span>Ücretsiz</span><span>Açık kaynak</span></div>
+      <h1>Live for Speed için <em>yarış mühendisiniz</em></h1>
+      <p class="lead">Telemetrinizi kaydedin, zaman kaybettiğiniz virajı bulun ve yarışı araçtan ya da pit duvarından canlı takip edin.</p>
+      <div class="cta">
+        <a class="button" href="https://github.com/fermga/LFS-Race-Engineer/releases/latest" data-release="installer"><span>Windows için indir</span><small data-release="facts" data-version="Sürüm {version}">En son sürüm · 64 bit</small></a>
+        <a class="ghost" href="https://github.com/fermga/LFS-Race-Engineer">GitHub’da görüntüle</a>
+      </div>
+      <p class="fine">9 dil · MIT lisansı · Hesap ve kayıt gerekmez · LFS 0.8B veya daha yenisi</p>
+    </div>
+    <div class="stage">
+      <figure class="shot"><img src="../assets/img/tr/overlay.webp" alt="Live for Speed’de bir aracın kokpiti ve üzerinde LFS Race Engineer overlay’i: tur cinsinden yakıt, en iyi tura göre delta, öndeki ve arkadaki araçlarla fark, pist haritası, her lastiğin tutuşu ve radar." width="1600" height="931" loading="eager" decoding="async"></figure>
+      <div class="inset"><img src="../assets/img/tr/monitor.webp" alt="Tarayıcıda Gözlemci sayfası: yayın grafikleriyle yarış görüntüsü, pist haritası ve sıralama." width="1600" height="833" loading="eager" decoding="async"></div>
+    </div>
+  </section>
+
+  <div class="title">
+    <h2>Yarışı nereden yaşıyorsunuz?</h2>
+    <p>Hem süren hem de ona eşlik eden için tek bir uygulama. Yerinizi seçin.</p>
+  </div>
+  <section class="doors" aria-label="Yarışı nereden yaşıyorsunuz?">
+    <a class="card door d" href="#drivers">
+      <div class="pic"><img src="../assets/img/tr/summary.webp" alt="" width="1600" height="929" loading="lazy" decoding="async"></div>
+      <div class="in">
+        <span class="tag drive">Sürüyorsanız</span>
+        <h3>Nerede ve neden zaman kaybettiğinizi bilin</h3>
+        <ul class="ticks">
+          <li>İki turu viraj viraj karşılaştırın: frenleme, en düşük hız, çıkış.</li>
+          <li>Sürerken oyunun üzerinde 26 katman: delta, harita, radar, yakıt.</li>
+          <li>Her tur, LFS’nin resmî süreleriyle kendiliğinden kaydedilir.</li>
+        </ul>
+        <div class="more">Pilot için yaptığı her şey ↓</div>
+      </div>
+    </a>
+    <a class="card door" href="#engineers">
+      <div class="pic"><img src="../assets/img/tr/monitor.webp" alt="" width="1600" height="833" loading="lazy" decoding="async"></div>
+      <div class="in">
+        <span class="tag wall">Pit duvarındaysanız</span>
+        <h3>Pilotunuzu bir tarayıcıdan takip edin</h3>
+        <ul class="ticks">
+          <li>Canlı süreler, harita ve mücadeleler; hiçbir şey kurmadan.</li>
+          <li>Pilotunuzun telemetrisi tur tur, bir sonraki pit stopu da burada.</li>
+          <li>Yayın grafikleri ve kendi kameralarıyla oyunun görüntüsü.</li>
+        </ul>
+        <div class="more">Mühendis için yaptığı her şey ↓</div>
+      </div>
+    </a>
+  </section>
+</div>
+
+<section class="side drive-side" id="drivers">
+<div class="wrap">
+  <header>
+    <div class="kicker">Pilotlar için</div>
+    <h2>Her turda daha hızlı</h2>
+    <p class="lead">Masaüstü uygulaması Studio, aracın yaptıklarını kaydeder, sürerken size gösterir ve durduğunuzda açıklar.</p>
+  </header>
+  <div class="row">
+    <figure><div class="shot"><a href="../assets/img/tr/layers.webp"><img src="../assets/img/tr/layers.webp" alt="Düzlüğün sonunda kokpit, bu kez başka katmanlarla: yarış sıralaması, delta göstergesi, tempo ve tutuş eğilimleri, yarış çemberi, devir göstergesi, pedallar ve direksiyon, hız göstergesi." width="1600" height="931" loading="lazy" decoding="async"></a></div><figcaption>Blackwood’da, on iki yapay zekâ aracının yarıştığı bir yarışta XR GTR. Katmanlar, uygulamanın tam o ana ait verilerle çizdiği hâliyle.</figcaption></figure>
+    <div class="words">
+      <h3>Pistte: gözünüzü yoldan ayırmadan ihtiyacınız olan veriler</h3>
+      <p><b class="ui">Overlay</b> size birbirinden bağımsız 26 katman sunar. Her birini oyunun üzerinde istediğiniz yere, istediğiniz boyut ve opaklıkta yerleştirin ya da SteamVR’a yansıtın.</p>
+      <ul class="ticks"><li>En iyi turunuza göre süre ve hız deltası.</li><li>Bütün trafiği gösteren bir harita ve çevrenizdeki araçlar için radar.</li><li>Tur cinsinden yakıt, her lastiğin tutuşu, öndeki ve arkadaki araçlarla fark, bayraklar.</li></ul>
+    </div>
+  </div>
+  <div class="row flip">
+    <figure><div class="shot"><a href="../assets/img/tr/summary.webp"><img src="../assets/img/tr/summary.webp" alt="Studio’nun Özet sayfası: tur süresi ve temel değerler, referans tura göre delta, Blackwood’un yedi virajı için frenleme, en düşük hız ve çıkış tablosu, hız grafiği ve kazanılan veya kaybedilen süreye göre boyanmış pist haritası." width="1600" height="929" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Özet</b>: aynı stintten, aralarında üçte bir saniye olan iki tur. Farkın neredeyse tamamı ilk virajda oluşmuş.</figcaption></figure>
+    <div class="words">
+      <h3>Pite dönünce: zaman nereye gidiyor</h3>
+      <p><b class="ui">Analiz</b>, turlarınızla ilgili dokuz soruyu yanıtlar. İlki en önemlisidir: referans turunuza göre hangi virajda, neden zaman kaybediyorsunuz.</p>
+      <ul class="ticks"><li>Her virajın frenleme noktası, en düşük hızı ve çıkışı, referansınkilerin yanında.</li><li>Haritadaki çizgi; kazanılan veya kaybedilen süreye, hıza, pedallara ya da lastik durumuna göre boyanır.</li><li>Sektörler ve teorik en iyi tur, stint temposu, lastikler, frenler, amortisörler ve denge.</li></ul>
+    </div>
+  </div>
+  <div class="row">
+    <figure><div class="shot"><a href="../assets/img/tr/stint.webp"><img src="../assets/img/tr/stint.webp" alt="Studio’nun Stint sayfası: en iyi ve ortalama tur, istikrar, teorik en iyi tur, tur başına yakıt ve kalan tur sayısı; tur sürelerinin ve yakıtın tur tur grafikleriyle." width="1600" height="929" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Stint</b>: bir yarışın dört turu; duran kalkış turu ortalamalara katılmaz.</figcaption></figure>
+    <div class="words">
+      <h3>Sizin yerinize kaydeder</h3>
+      <p><b class="ui">KAYIT</b> düğmesine basın ve sürün. Her tur, LFS’nin verdiği sürelerle ayrı bir dosya olur; seans yarıda kesilirse kaydedilenler diskte kalır.</p>
+      <ul class="ticks"><li>Tempo, tur başına yakıt ve depoda kaç turluk yakıt kaldığı.</li><li>Python’dan veya komut satırından da okuyabileceğiniz açık CSV dosyaları.</li><li>Bir LFS tekrarından dışa aktarılan turları da içe aktarabilirsiniz.</li></ul>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="side" id="engineers">
+<div class="wrap">
+  <header>
+    <div class="kicker">Yarış mühendisleri için</div>
+    <h2>Pit duvarı, bir tarayıcı sekmesinde</h2>
+    <p class="lead"><b class="ui">Gözlemci</b>, LFS’nin çalıştığı bilgisayardan bir sayfa sunar. İkinci ekranda, tablette veya telefonda açın: kurulacak bir şey yok.</p>
+  </header>
+  <div class="row flip">
+    <figure><div class="shot"><a href="../assets/img/tr/spectator.webp"><img src="../assets/img/tr/spectator.webp" alt="Seyirci modunda Gözlemci sayfası: on iki aracın sıralaması; farklar, aralıklar, sektörleriyle son tur ve en iyi tur; yanında her aracın konumunu gösteren pist haritası." width="1600" height="800" loading="lazy" decoding="async"></a></div><figcaption>On iki araçlık bir yarışın sıralaması ve haritası, herhangi bir tarayıcının gördüğü hâliyle.</figcaption></figure>
+    <div class="words">
+      <h3>Her seansı canlı takip edin</h3>
+      <p><b class="ui">Seyirci</b> modunda sayfa; antrenmanın, sıralama turlarının veya yarışın sürelerini canlı ya da çok oyunculu bir tekrardan, haritadaki bütün araçlarla birlikte gösterir.</p>
+      <ul class="ticks"><li>Farklar, aralıklar ve sektörler, bir zamanlama ekranının renkleriyle.</li><li>Kendi ağınızda ya da ev sahibinin onayladığı özel bir bağlantıyla internet üzerinden.</li><li>Her tarayıcı yalnızca görüntüleme izniyle başlar.</li></ul>
+    </div>
+  </div>
+  <div class="row">
+    <figure><div class="shot"><a href="../assets/img/tr/laps.webp"><img src="../assets/img/tr/laps.webp" alt="Yarış mühendisinin Turlar sayfası: sektörleri ve yakıtıyla tur tablosu, tur tur tempo ve azami hız, kazanılan veya kaybedilen süreye göre boyanmış pist haritası, viraj viraj tablo ve hız, gaz, fren, direksiyon ve vites grafikleri." width="1600" height="1000" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Turlar</b>: son tur, stintin en iyisine karşı; onda iki saniye daha yavaş ve nerede olduğu.</figcaption></figure>
+    <div class="words">
+      <h3>Pilotunuzun aracı sizin ekranınızda</h3>
+      <p><b class="ui">Yarış mühendisi</b> modunda sayfa, yalnızca pilotun bilgisayarının bildiklerini de ekler: yakıt, lastikler, pedallar ve araç hâlâ pistteyken viraj viraj karşılaştırılan bütün turlar.</p>
+      <ul class="ticks"><li>Her turun temposu, sektörleri ve yakıtı, tur biter bitmez.</li><li>Son turun referansa göre nerede kazandığı veya kaybettiği, haritada ve grafiklerde.</li><li>Pilotun izniyle bir sonraki pit stopu sayfadan hazırlayın.</li></ul>
+    </div>
+  </div>
+  <div class="row flip">
+    <figure><div class="shot"><a href="../assets/img/tr/monitor.webp"><img src="../assets/img/tr/monitor.webp" alt="Gözlemci’nin yayın monitörü: pist kenarı kamerasından Blackwood’da bir grup GTR aracı; sıralama kulesi, ekrandaki pilotun grafiği ve yedincilik mücadelesinin grafiğiyle." width="1600" height="833" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Grafikler</b> açıkken <b class="ui">Monitör</b>: kule, ekrandaki pilot ve içinde olduğu mücadele.</figcaption></figure>
+    <div class="words">
+      <h3>Yarışı yayına verin</h3>
+      <p>Oyunun görüntüsünü paylaşın; sayfa bir yayın monitörüne dönüşsün. <b class="ui">Reji</b> herkesin gördüğü aracı ve kamerayı seçer, <b class="ui">Grafikler</b> bilgileri görüntünün üzerine yerleştirir.</p>
+      <ul class="ticks"><li>Mücadeleleri arayıp bulan otomatik reji.</li><li>Kendi kameraları: aracı takip eden çekimler ve pist kenarı kameraları.</li><li>Sıralama kulesi, pilot grafiği ve mücadele grafiği.</li></ul>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="side" id="start">
+<div class="wrap">
+  <header>
+    <div class="kicker">Başlarken</div>
+    <h2>Üç adımda pistte</h2>
+  </header>
+  <div class="steps">
+    <div class="card step"><h3>Kurun</h3><p>64 bit Windows için yükleyiciyi indirip çalıştırın. Güncellemek için yeni sürümü eskisinin üzerine kurun: turlarınız ve ayarlarınız korunur.</p></div>
+    <div class="card step"><h3>LFS’yi bağlayın</h3><p><b class="ui">LFS’yi yapılandır…</b> seçeneğini açın; Studio oyunu sizin için hazırlasın. Ayarları elle de kopyalayabilirsiniz.</p></div>
+    <div class="card step"><h3>Sürün</h3><p><b class="ui">Overlay</b> bölümünde katmanlarınızı seçin, <b class="ui">KAYIT</b> düğmesine basın ve piste çıkın. Turlarınız sizi <b class="ui">Analiz</b> bölümünde bekliyor olacak.</p></div>
+  </div>
+  <h3>Gerekenler</h3>
+  <ul class="needs">
+    <li>Windows 10 (sürüm 1809) veya daha yenisi, 64 bit</li>
+    <li>Canlı veriler için Live for Speed 0.8B veya daha yenisi</li>
+    <li>SteamVR, yalnızca sanal gerçeklik için</li>
+    <li>Gözlemci sayfası için herhangi bir cihazda güncel bir tarayıcı</li>
+  </ul>
+
+  <section class="card get" id="download">
+    <h2>LFS Race Engineer’ı indirin</h2>
+    <p>Ücretsiz, açık kaynaklı ve reklamsız. Yükleyici, SHA-256 sağlama toplamıyla birlikte GitHub’da yayımlanır.</p>
+    <div class="cta">
+      <a class="button" href="https://github.com/fermga/LFS-Race-Engineer/releases/latest" data-release="installer"><span>Windows için indir</span><small data-release="facts" data-version="Sürüm {version}">En son sürüm · 64 bit</small></a>
+    </div>
+    <div class="links">
+      <a href="https://github.com/fermga/LFS-Race-Engineer/releases/latest" data-release="checksum">SHA-256 sağlama toplamı</a>
+      <a href="https://github.com/fermga/LFS-Race-Engineer/releases">Bütün sürümler ve yenilikleri</a>
+      <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/src/lfs_telemetry/data/docs/MANUAL.tr.md">Kullanım kılavuzu</a>
+    </div>
+    <p class="fine" style="margin-top:18px">Yükleyici imzalı değildir; bu yüzden Windows onay isteyebilir. Ne çalıştırdığınızdan emin olmak isterseniz sağlama toplamını karşılaştırın.</p>
+    <p class="tongues">Dokuz dilde: English · Español · Français · Deutsch · Italiano · Português · Русский · 简体中文 · Türkçe</p>
+  </section>
+
+  <section class="support" id="support">
+    <div>
+      <h2>Projeyi destekleyin</h2>
+      <p>LFS Race Engineer ücretsizdir. Yarışlarınızda işinize yarıyorsa ve karşılığında bir şey vermek isterseniz, geliştiricisinin adresleri bunlardır.</p>
+    </div>
+    <dl class="coins">
+      <div class="coin"><dt>Bitcoin (BTC)</dt><dd><span>bc1qf2qahz6xcq9eaa77n96uzdjcxtdv7qvyy0ws5n</span><button type="button" data-copy="bc1qf2qahz6xcq9eaa77n96uzdjcxtdv7qvyy0ws5n" data-done="Kopyalandı">Kopyala</button></dd></div>
+      <div class="coin"><dt>Ethereum (ETH)</dt><dd><span>0x9219a9B07CE6DbAa459E5fCD7f2235C9E0919E2A</span><button type="button" data-copy="0x9219a9B07CE6DbAa459E5fCD7f2235C9E0919E2A" data-done="Kopyalandı">Kopyala</button></dd></div>
+    </dl>
+  </section>
+</div>
+</section>
+</main>
+
+<footer>
+<div class="wrap">
+  <div class="links">
+    <a href="https://github.com/fermga/LFS-Race-Engineer">Kaynak kodu</a>
+    <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/src/lfs_telemetry/data/docs/MANUAL.tr.md">Kullanım kılavuzu</a>
+    <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/CHANGELOG.md">Değişiklik günlüğü</a>
+    <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/CREDITS.md">Emeği geçenler</a>
+    <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/LICENSE">MIT lisansı</a>
+  </div>
+  <p>LFS Race Engineer bağımsız bir projedir ve Live for Speed ile bağlantısı yoktur. Live for Speed, logosu ve oyunun görüntüleri geliştiricileri Scawen Roberts, Eric Bailey ve Victor van Vlaardingen’e aittir.</p>
+  <p>Bu sayfa çerez kullanmaz ve cihazınızda hiçbir şey saklamaz. Yalnızca GitHub’a en son sürümü sorar.</p>
+</div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

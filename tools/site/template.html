@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="{{lang_tag}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{t:title}}</title>
+<meta name="description" content="{{t:description}}">
+<link rel="canonical" href="{{url}}">
+{{alternates}}
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{t:title}}">
+<meta property="og:description" content="{{t:description}}">
+<meta property="og:url" content="{{url}}">
+<meta property="og:image" content="{{site}}assets/img/social.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#09121d">
+<link rel="icon" href="{{root}}assets/img/favicon.png" type="image/png">
+<link rel="stylesheet" href="{{root}}assets/site.css">{{counter}}
+</head>
+<body>
+<a class="skip" href="#main">{{t:skip}}</a>
+<p class="suggest" hidden></p>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="{{home}}"><img src="{{root}}assets/img/logo.png" alt="" width="36" height="36">LFS Race Engineer</a>
+    <nav aria-label="{{t:nav_label}}">
+      <a href="#drivers">{{t:nav_drivers}}</a>
+      <a href="#engineers">{{t:nav_engineers}}</a>
+      <a href="#start">{{t:nav_start}}</a>
+      <a href="{{manual}}">{{t:nav_manual}}</a>
+      <a href="{{repo}}">GitHub</a>
+    </nav>
+    <details class="lang">
+      <summary aria-label="{{t:nav_language}}">{{lang_name}}</summary>
+      <ul>
+{{languages}}
+      </ul>
+    </details>
+  </header>
+</div>
+
+<main id="main">
+<div class="wrap">
+  <section class="hero">
+    <div>
+      <div class="eyebrow"><span>{{t:hero_eyebrow_1}}</span><span>{{t:hero_eyebrow_2}}</span><span>{{t:hero_eyebrow_3}}</span></div>
+      <h1>{{t:hero_title}}</h1>
+      <p class="lead">{{t:hero_lead}}</p>
+      <div class="cta">
+        <a class="button" href="{{repo}}/releases/latest" data-release="installer"><span>{{t:download}}</span><small data-release="facts" data-version="{{t:release_version}}">{{t:release_latest}}</small></a>
+        <a class="ghost" href="{{repo}}">{{t:view_github}}</a>
+      </div>
+      <p class="fine">{{t:hero_fine}}</p>
+    </div>
+    <div class="stage">
+      <figure class="shot">{{img:overlay|hero_alt|eager}}</figure>
+      <div class="inset">{{img:monitor|inset_alt|eager}}</div>
+    </div>
+  </section>
+
+  <div class="title">
+    <h2>{{t:doors_title}}</h2>
+    <p>{{t:doors_lead}}</p>
+  </div>
+  <section class="doors" aria-label="{{t:doors_title}}">
+    <a class="card door d" href="#drivers">
+      <div class="pic">{{img:summary||lazy}}</div>
+      <div class="in">
+        <span class="tag drive">{{t:door_driver_tag}}</span>
+        <h3>{{t:door_driver_title}}</h3>
+        <ul class="ticks">
+          <li>{{t:door_driver_1}}</li>
+          <li>{{t:door_driver_2}}</li>
+          <li>{{t:door_driver_3}}</li>
+        </ul>
+        <div class="more">{{t:door_driver_more}} ↓</div>
+      </div>
+    </a>
+    <a class="card door" href="#engineers">
+      <div class="pic">{{img:monitor||lazy}}</div>
+      <div class="in">
+        <span class="tag wall">{{t:door_wall_tag}}</span>
+        <h3>{{t:door_wall_title}}</h3>
+        <ul class="ticks">
+          <li>{{t:door_wall_1}}</li>
+          <li>{{t:door_wall_2}}</li>
+          <li>{{t:door_wall_3}}</li>
+        </ul>
+        <div class="more">{{t:door_wall_more}} ↓</div>
+      </div>
+    </a>
+  </section>
+</div>
+
+<section class="side drive-side" id="drivers">
+<div class="wrap">
+  <header>
+    <div class="kicker">{{t:drivers_kicker}}</div>
+    <h2>{{t:drivers_title}}</h2>
+    <p class="lead">{{t:drivers_lead}}</p>
+  </header>
+  <div class="row">
+    <figure><div class="shot">{{img:layers|d1_alt|lazy|zoom}}</div><figcaption>{{t:d1_caption}}</figcaption></figure>
+    <div class="words">
+      <h3>{{t:d1_title}}</h3>
+      <p>{{t:d1_text}}</p>
+      <ul class="ticks"><li>{{t:d1_a}}</li><li>{{t:d1_b}}</li><li>{{t:d1_c}}</li></ul>
+    </div>
+  </div>
+  <div class="row flip">
+    <figure><div class="shot">{{img:summary|d2_alt|lazy|zoom}}</div><figcaption>{{t:d2_caption}}</figcaption></figure>
+    <div class="words">
+      <h3>{{t:d2_title}}</h3>
+      <p>{{t:d2_text}}</p>
+      <ul class="ticks"><li>{{t:d2_a}}</li><li>{{t:d2_b}}</li><li>{{t:d2_c}}</li></ul>
+    </div>
+  </div>
+  <div class="row">
+    <figure><div class="shot">{{img:stint|d3_alt|lazy|zoom}}</div><figcaption>{{t:d3_caption}}</figcaption></figure>
+    <div class="words">
+      <h3>{{t:d3_title}}</h3>
+      <p>{{t:d3_text}}</p>
+      <ul class="ticks"><li>{{t:d3_a}}</li><li>{{t:d3_b}}</li><li>{{t:d3_c}}</li></ul>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="side" id="engineers">
+<div class="wrap">
+  <header>
+    <div class="kicker">{{t:eng_kicker}}</div>
+    <h2>{{t:eng_title}}</h2>
+    <p class="lead">{{t:eng_lead}}</p>
+  </header>
+  <div class="row flip">
+    <figure><div class="shot">{{img:spectator|e1_alt|lazy|zoom}}</div><figcaption>{{t:e1_caption}}</figcaption></figure>
+    <div class="words">
+      <h3>{{t:e1_title}}</h3>
+      <p>{{t:e1_text}}</p>
+      <ul class="ticks"><li>{{t:e1_a}}</li><li>{{t:e1_b}}</li><li>{{t:e1_c}}</li></ul>
+    </div>
+  </div>
+  <div class="row">
+    <figure><div class="shot">{{img:laps|e2_alt|lazy|zoom}}</div><figcaption>{{t:e2_caption}}</figcaption></figure>
+    <div class="words">
+      <h3>{{t:e2_title}}</h3>
+      <p>{{t:e2_text}}</p>
+      <ul class="ticks"><li>{{t:e2_a}}</li><li>{{t:e2_b}}</li><li>{{t:e2_c}}</li></ul>
+    </div>
+  </div>
+  <div class="row flip">
+    <figure><div class="shot">{{img:monitor|e3_alt|lazy|zoom}}</div><figcaption>{{t:e3_caption}}</figcaption></figure>
+    <div class="words">
+      <h3>{{t:e3_title}}</h3>
+      <p>{{t:e3_text}}</p>
+      <ul class="ticks"><li>{{t:e3_a}}</li><li>{{t:e3_b}}</li><li>{{t:e3_c}}</li></ul>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="side" id="start">
+<div class="wrap">
+  <header>
+    <div class="kicker">{{t:start_kicker}}</div>
+    <h2>{{t:start_title}}</h2>
+  </header>
+  <div class="steps">
+    <div class="card step"><h3>{{t:s1_title}}</h3><p>{{t:s1_text}}</p></div>
+    <div class="card step"><h3>{{t:s2_title}}</h3><p>{{t:s2_text}}</p></div>
+    <div class="card step"><h3>{{t:s3_title}}</h3><p>{{t:s3_text}}</p></div>
+  </div>
+  <h3>{{t:req_title}}</h3>
+  <ul class="needs">
+    <li>{{t:req_1}}</li>
+    <li>{{t:req_2}}</li>
+    <li>{{t:req_3}}</li>
+    <li>{{t:req_4}}</li>
+  </ul>
+
+  <section class="card get" id="download">
+    <h2>{{t:get_title}}</h2>
+    <p>{{t:get_text}}</p>
+    <div class="cta">
+      <a class="button" href="{{repo}}/releases/latest" data-release="installer"><span>{{t:download}}</span><small data-release="facts" data-version="{{t:release_version}}">{{t:release_latest}}</small></a>
+    </div>
+    <div class="links">
+      <a href="{{repo}}/releases/latest" data-release="checksum">{{t:get_checksum}}</a>
+      <a href="{{repo}}/releases">{{t:get_all}}</a>
+      <a href="{{manual}}">{{t:footer_manual}}</a>
+    </div>
+    <p class="fine" style="margin-top:18px">{{t:get_unsigned}}</p>
+    <p class="tongues">{{t:get_languages}}: English · Español · Français · Deutsch · Italiano · Português · Русский · 简体中文 · Türkçe</p>
+  </section>
+
+  <section class="support" id="support">
+    <div>
+      <h2>{{t:support_title}}</h2>
+      <p>{{t:support_text}}</p>
+    </div>
+    <dl class="coins">
+{{coins}}
+    </dl>
+  </section>
+</div>
+</section>
+</main>
+
+<footer>
+<div class="wrap">
+  <div class="links">
+    <a href="{{repo}}">{{t:footer_source}}</a>
+    <a href="{{manual}}">{{t:footer_manual}}</a>
+    <a href="{{repo}}/blob/main/CHANGELOG.md">{{t:footer_changelog}}</a>
+    <a href="{{repo}}/blob/main/CREDITS.md">{{t:footer_credits}}</a>
+    <a href="{{repo}}/blob/main/LICENSE">{{t:footer_licence}}</a>
+  </div>
+  <p>{{t:footer_disclaimer}}</p>
+  <p>{{privacy}}</p>
+</div>
+</footer>
+<script src="{{root}}assets/site.js" defer></script>
+</body>
+</html>

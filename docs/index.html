@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LFS Race Engineer — telemetry, live overlay and pit wall for Live for Speed</title>
+<meta name="description" content="A free, open-source application for Live for Speed. Record your telemetry, see where you lose time corner by corner, drive with a live overlay and let your race engineer follow you from a browser.">
+<link rel="canonical" href="https://fermga.github.io/LFS-Race-Engineer/">
+<link rel="alternate" hreflang="en" href="https://fermga.github.io/LFS-Race-Engineer/">
+<link rel="alternate" hreflang="es" href="https://fermga.github.io/LFS-Race-Engineer/es/">
+<link rel="alternate" hreflang="fr" href="https://fermga.github.io/LFS-Race-Engineer/fr/">
+<link rel="alternate" hreflang="de" href="https://fermga.github.io/LFS-Race-Engineer/de/">
+<link rel="alternate" hreflang="it" href="https://fermga.github.io/LFS-Race-Engineer/it/">
+<link rel="alternate" hreflang="pt" href="https://fermga.github.io/LFS-Race-Engineer/pt/">
+<link rel="alternate" hreflang="ru" href="https://fermga.github.io/LFS-Race-Engineer/ru/">
+<link rel="alternate" hreflang="zh-Hans" href="https://fermga.github.io/LFS-Race-Engineer/zh/">
+<link rel="alternate" hreflang="tr" href="https://fermga.github.io/LFS-Race-Engineer/tr/">
+<link rel="alternate" hreflang="x-default" href="https://fermga.github.io/LFS-Race-Engineer/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="LFS Race Engineer — telemetry, live overlay and pit wall for Live for Speed">
+<meta property="og:description" content="A free, open-source application for Live for Speed. Record your telemetry, see where you lose time corner by corner, drive with a live overlay and let your race engineer follow you from a browser.">
+<meta property="og:url" content="https://fermga.github.io/LFS-Race-Engineer/">
+<meta property="og:image" content="https://fermga.github.io/LFS-Race-Engineer/assets/img/social.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#09121d">
+<link rel="icon" href="assets/img/favicon.png" type="image/png">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<p class="suggest" hidden></p>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="./"><img src="assets/img/logo.png" alt="" width="36" height="36">LFS Race Engineer</a>
+    <nav aria-label="Sections">
+      <a href="#drivers">Drivers</a>
+      <a href="#engineers">Engineers</a>
+      <a href="#start">Get started</a>
+      <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/src/lfs_telemetry/data/docs/MANUAL.en.md">Manual</a>
+      <a href="https://github.com/fermga/LFS-Race-Engineer">GitHub</a>
+    </nav>
+    <details class="lang">
+      <summary aria-label="Language">English</summary>
+      <ul>
+        <li><a href="./" lang="en" hreflang="en" aria-current="page">English</a></li>
+        <li><a href="es/" lang="es" hreflang="es" data-suggest="Ver esta página en español">Español</a></li>
+        <li><a href="fr/" lang="fr" hreflang="fr" data-suggest="Lire cette page en français">Français</a></li>
+        <li><a href="de/" lang="de" hreflang="de" data-suggest="Diese Seite auf Deutsch lesen">Deutsch</a></li>
+        <li><a href="it/" lang="it" hreflang="it" data-suggest="Leggi questa pagina in italiano">Italiano</a></li>
+        <li><a href="pt/" lang="pt" hreflang="pt" data-suggest="Ler esta página em português">Português</a></li>
+        <li><a href="ru/" lang="ru" hreflang="ru" data-suggest="Читать эту страницу на русском">Русский</a></li>
+        <li><a href="zh/" lang="zh-Hans" hreflang="zh-Hans" data-suggest="用简体中文阅读本页">简体中文</a></li>
+        <li><a href="tr/" lang="tr" hreflang="tr" data-suggest="Bu sayfayı Türkçe okuyun">Türkçe</a></li>
+      </ul>
+    </details>
+  </header>
+</div>
+
+<main id="main">
+<div class="wrap">
+  <section class="hero">
+    <div>
+      <div class="eyebrow"><span>For Live for Speed</span><span>Free</span><span>Open source</span></div>
+      <h1>Your <em>race engineer</em> for Live for Speed</h1>
+      <p class="lead">Record your telemetry, find the corner where you lose time and follow the race live, from the car or from the pit wall.</p>
+      <div class="cta">
+        <a class="button" href="https://github.com/fermga/LFS-Race-Engineer/releases/latest" data-release="installer"><span>Download for Windows</span><small data-release="facts" data-version="Version {version}">Latest version · 64-bit</small></a>
+        <a class="ghost" href="https://github.com/fermga/LFS-Race-Engineer">View on GitHub</a>
+      </div>
+      <p class="fine">9 languages · MIT licence · No account, no sign-up · LFS 0.8B or newer</p>
+    </div>
+    <div class="stage">
+      <figure class="shot"><img src="assets/img/en/overlay.webp" alt="The cockpit of a car in Live for Speed with the overlay of LFS Race Engineer on top: laps of fuel, delta to the best lap, gaps ahead and behind, track map, grip at each tyre and radar." width="1600" height="931" loading="eager" decoding="async"></figure>
+      <div class="inset"><img src="assets/img/en/monitor.webp" alt="The Observer page in a browser: the picture of the race with broadcast captions, the track map and the classification." width="1600" height="833" loading="eager" decoding="async"></div>
+    </div>
+  </section>
+
+  <div class="title">
+    <h2>Where do you live the race from?</h2>
+    <p>One application for whoever drives and for whoever stands beside them. Pick your seat.</p>
+  </div>
+  <section class="doors" aria-label="Where do you live the race from?">
+    <a class="card door d" href="#drivers">
+      <div class="pic"><img src="assets/img/en/summary.webp" alt="" width="1600" height="929" loading="lazy" decoding="async"></div>
+      <div class="in">
+        <span class="tag drive">If you drive</span>
+        <h3>Know where you lose time, and why</h3>
+        <ul class="ticks">
+          <li>Compare two laps corner by corner: braking, minimum speed, exit.</li>
+          <li>26 layers over the game while you drive: delta, map, radar, fuel.</li>
+          <li>Every lap is saved on its own, with the official times of LFS.</li>
+        </ul>
+        <div class="more">Everything it does for the driver ↓</div>
+      </div>
+    </a>
+    <a class="card door" href="#engineers">
+      <div class="pic"><img src="assets/img/en/monitor.webp" alt="" width="1600" height="833" loading="lazy" decoding="async"></div>
+      <div class="in">
+        <span class="tag wall">If you are on the pit wall</span>
+        <h3>Follow your driver from a browser</h3>
+        <ul class="ticks">
+          <li>Live timing, map and battles, with nothing to install.</li>
+          <li>Your driver's telemetry lap by lap, and the next pit stop.</li>
+          <li>The picture of the game with broadcast captions and cameras of its own.</li>
+        </ul>
+        <div class="more">Everything it does for the engineer ↓</div>
+      </div>
+    </a>
+  </section>
+</div>
+
+<section class="side drive-side" id="drivers">
+<div class="wrap">
+  <header>
+    <div class="kicker">For drivers</div>
+    <h2>Faster, lap after lap</h2>
+    <p class="lead">Studio, the desktop application, records what the car does, shows it while you drive and explains it when you stop.</p>
+  </header>
+  <div class="row">
+    <figure><div class="shot"><a href="assets/img/en/layers.webp"><img src="assets/img/en/layers.webp" alt="The cockpit at the end of the straight with other layers: race standings, delta dial, pace and grip trends, race circle, rev counter, pedals and steering, and speedometer." width="1600" height="931" loading="lazy" decoding="async"></a></div><figcaption>An XR GTR at Blackwood, in a race of twelve AI cars, with the layers as the application draws them from the data of that very instant.</figcaption></figure>
+    <div class="words">
+      <h3>On track: the data you need, without looking away</h3>
+      <p><b class="ui">Overlay</b> gives you 26 independent layers. Put each one where you want it over the game, at the size and opacity you like, or mirror them in SteamVR.</p>
+      <ul class="ticks"><li>Delta to your best lap, in time and in speed.</li><li>A map with all the traffic and a radar for the cars around you.</li><li>Laps of fuel left, grip at each tyre, gaps ahead and behind, flags.</li></ul>
+    </div>
+  </div>
+  <div class="row flip">
+    <figure><div class="shot"><a href="assets/img/en/summary.webp"><img src="assets/img/en/summary.webp" alt="The Summary page of Studio: lap time and key figures, the delta to the reference lap, a table of the seven corners of Blackwood with braking, minimum speed and exit, the speed trace and the track map painted by time gained or lost." width="1600" height="929" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Summary</b>: two laps of a stint, a third of a second apart. Nearly all of it went in the first corner.</figcaption></figure>
+    <div class="words">
+      <h3>Back in the pits: where the time goes</h3>
+      <p><b class="ui">Analysis</b> answers nine questions about your laps. The first is the one that matters: where you lose time against your reference lap, corner by corner, and why.</p>
+      <ul class="ticks"><li>Braking point, minimum speed and exit of every corner, beside those of the reference.</li><li>The line on the map painted by time gained or lost, speed, pedals or tyre state.</li><li>Sectors and theoretical best, stint pace, tyres, brakes, dampers and balance.</li></ul>
+    </div>
+  </div>
+  <div class="row">
+    <figure><div class="shot"><a href="assets/img/en/stint.webp"><img src="assets/img/en/stint.webp" alt="The Stint page of Studio: best and mean lap, consistency, theoretical best, fuel per lap and laps of fuel left, with the charts of lap times and fuel lap by lap." width="1600" height="929" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Stint</b>: four laps of a race, with the standing start left out of the averages.</figcaption></figure>
+    <div class="words">
+      <h3>It records for you</h3>
+      <p>Press <b class="ui">CAPTURE</b> and drive. Each lap becomes a file of its own with the times LFS gives, and what was recorded stays on disk if anything cuts the session short.</p>
+      <ul class="ticks"><li>Pace, fuel per lap and how many laps are left in the tank.</li><li>Open CSV files, which you can also read from Python or the command line.</li><li>Laps exported from an LFS replay can be imported too.</li></ul>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="side" id="engineers">
+<div class="wrap">
+  <header>
+    <div class="kicker">For race engineers</div>
+    <h2>The pit wall, in a browser tab</h2>
+    <p class="lead"><b class="ui">Observer</b> serves a page from the PC that runs LFS. Open it on a second screen, a tablet or a phone: there is nothing to install.</p>
+  </header>
+  <div class="row flip">
+    <figure><div class="shot"><a href="assets/img/en/spectator.webp"><img src="assets/img/en/spectator.webp" alt="The Observer page in spectator mode: classification of twelve cars with gaps, intervals, last lap by sectors and best lap, beside the track map with the position of every car." width="1600" height="800" loading="lazy" decoding="async"></a></div><figcaption>The classification and the map of a race of twelve cars, as any browser sees them.</figcaption></figure>
+    <div class="words">
+      <h3>Follow any session, live</h3>
+      <p>In <b class="ui">Spectator</b> mode the page shows the timing of a practice, a qualifying or a race, live or from a multiplayer replay, with every car on the map.</p>
+      <ul class="ticks"><li>Gaps, intervals and sectors, coloured as on a timing screen.</li><li>On your own network, or over the Internet with a private link that the host authorises.</li><li>Every browser starts read-only.</li></ul>
+    </div>
+  </div>
+  <div class="row">
+    <figure><div class="shot"><a href="assets/img/en/laps.webp"><img src="assets/img/en/laps.webp" alt="The Laps page of the race engineer: table of laps with sectors and fuel, pace and top speed lap by lap, track map painted by time gained or lost, corner-by-corner table and traces of speed, throttle, brake, steering and gear." width="1600" height="1000" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Laps</b>: the last lap against the best of the stint, two tenths slower, and where.</figcaption></figure>
+    <div class="words">
+      <h3>Your driver's car, on your screen</h3>
+      <p>In <b class="ui">Race engineer</b> mode the page adds what only the driver's PC knows: fuel, tyres, pedals and every lap of the session, compared corner by corner while the car is still on track.</p>
+      <ul class="ticks"><li>Pace, sectors and fuel of each lap as soon as it ends.</li><li>Where the last lap gained or lost against the reference, on the map and in the traces.</li><li>The next pit stop prepared from the page, with the driver's permission.</li></ul>
+    </div>
+  </div>
+  <div class="row flip">
+    <figure><div class="shot"><a href="assets/img/en/monitor.webp"><img src="assets/img/en/monitor.webp" alt="The broadcast monitor of Observer: a group of GTR cars at Blackwood seen from a trackside camera, with a standings tower, a caption for the driver on screen and another for the battle for seventh place." width="1600" height="833" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Monitor</b> with <b class="ui">Captions</b> on: the tower, the driver on screen and the battle that driver is in.</figcaption></figure>
+    <div class="words">
+      <h3>Put the race on air</h3>
+      <p>Share the picture of the game and the page becomes a broadcast monitor. <b class="ui">Director</b> chooses the car and the camera that everyone sees, and <b class="ui">Captions</b> puts the graphics over the picture.</p>
+      <ul class="ticks"><li>Automatic direction that goes looking for the battles.</li><li>Cameras of its own: shots that follow a car and trackside cameras.</li><li>Standings tower, driver caption and battle caption.</li></ul>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="side" id="start">
+<div class="wrap">
+  <header>
+    <div class="kicker">Get started</div>
+    <h2>On track in three steps</h2>
+  </header>
+  <div class="steps">
+    <div class="card step"><h3>Install it</h3><p>Download the installer for 64-bit Windows and run it. To update, run the newer installer over the old one: your laps and settings stay.</p></div>
+    <div class="card step"><h3>Connect LFS</h3><p>Open <b class="ui">Configure LFS…</b> and Studio sets the game up for you. You can also copy the settings by hand.</p></div>
+    <div class="card step"><h3>Drive</h3><p>Choose your layers in <b class="ui">Overlay</b>, press <b class="ui">CAPTURE</b> and go out. Your laps will be waiting in <b class="ui">Analysis</b>.</p></div>
+  </div>
+  <h3>What you need</h3>
+  <ul class="needs">
+    <li>Windows 10 (version 1809) or newer, 64-bit</li>
+    <li>Live for Speed 0.8B or newer, for live data</li>
+    <li>SteamVR, only for the VR mirror</li>
+    <li>Any modern browser, on any device, for the Observer page</li>
+  </ul>
+
+  <section class="card get" id="download">
+    <h2>Download LFS Race Engineer</h2>
+    <p>Free, open source and with no advertising. The installer is published on GitHub together with its SHA-256 checksum.</p>
+    <div class="cta">
+      <a class="button" href="https://github.com/fermga/LFS-Race-Engineer/releases/latest" data-release="installer"><span>Download for Windows</span><small data-release="facts" data-version="Version {version}">Latest version · 64-bit</small></a>
+    </div>
+    <div class="links">
+      <a href="https://github.com/fermga/LFS-Race-Engineer/releases/latest" data-release="checksum">SHA-256 checksum</a>
+      <a href="https://github.com/fermga/LFS-Race-Engineer/releases">All versions and what changed</a>
+      <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/src/lfs_telemetry/data/docs/MANUAL.en.md">User manual</a>
+    </div>
+    <p class="fine" style="margin-top:18px">The installer is not signed, so Windows may ask you to confirm. Compare its checksum if you want to be sure of what you run.</p>
+    <p class="tongues">In nine languages: English · Español · Français · Deutsch · Italiano · Português · Русский · 简体中文 · Türkçe</p>
+  </section>
+
+  <section class="support" id="support">
+    <div>
+      <h2>Support the project</h2>
+      <p>LFS Race Engineer is free. If it helps your racing and you want to give something back, these are the addresses of its author.</p>
+    </div>
+    <dl class="coins">
+      <div class="coin"><dt>Bitcoin (BTC)</dt><dd><span>bc1qf2qahz6xcq9eaa77n96uzdjcxtdv7qvyy0ws5n</span><button type="button" data-copy="bc1qf2qahz6xcq9eaa77n96uzdjcxtdv7qvyy0ws5n" data-done="Copied">Copy</button></dd></div>
+      <div class="coin"><dt>Ethereum (ETH)</dt><dd><span>0x9219a9B07CE6DbAa459E5fCD7f2235C9E0919E2A</span><button type="button" data-copy="0x9219a9B07CE6DbAa459E5fCD7f2235C9E0919E2A" data-done="Copied">Copy</button></dd></div>
+    </dl>
+  </section>
+</div>
+</section>
+</main>
+
+<footer>
+<div class="wrap">
+  <div class="links">
+    <a href="https://github.com/fermga/LFS-Race-Engineer">Source code</a>
+    <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/src/lfs_telemetry/data/docs/MANUAL.en.md">User manual</a>
+    <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/CHANGELOG.md">Changelog</a>
+    <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/CREDITS.md">Credits</a>
+    <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/LICENSE">MIT licence</a>
+  </div>
+  <p>LFS Race Engineer is an independent project and is not affiliated with Live for Speed. Live for Speed, its logo and the pictures of the game belong to its authors, Scawen Roberts, Eric Bailey and Victor van Vlaardingen.</p>
+  <p>This page sets no cookies and keeps nothing on your device. It only asks GitHub for the latest version.</p>
+</div>
+</footer>
+<script src="assets/site.js" defer></script>
+</body>
+</html>
