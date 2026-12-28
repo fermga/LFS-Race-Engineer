@@ -611,7 +611,9 @@ def _run_page_script(checks: str, setup: str = "") -> None:
         pytest.skip("Node.js is optional for testing the embedded page")
     script = PAGE.split("<script>", 1)[1].split("start();", 1)[0]
     source = (setup + script + _BETWEEN + checks).encode()
-    subprocess.run([node, "-"], input=source, timeout=10, check=True)
+    # A minute, not ten seconds: the page is some seven thousand lines, and a busy
+    # Windows runner of GitHub once took longer than that to get through them.
+    subprocess.run([node, "-"], input=source, timeout=60, check=True)
 
 
 def test_map_palette_matches_overlay_even_with_flags_pits_and_fastest_lap():
