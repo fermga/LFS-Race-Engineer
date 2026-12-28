@@ -71,6 +71,7 @@ from .corners import Corner, corners_of
 from .finite import finite
 from .lap import LAP_TIME_OFFICIAL, LapTelemetry, _last_positive
 from .lap_averages import pit_lap_numbers, stint_lap_numbers
+from .sectors import SPLIT_COLUMNS
 from .session_naming import without_lap_index
 from .track.loader import cached_track_geometry
 from .track_map import PAINT_SPEED, LapTrace, TrackAxis, lap_trace, line_paint, worst_tyre_band
@@ -95,11 +96,6 @@ SAME_LENGTH_M = 0.5
 #: ... and the most points a lap gets: a longer lap is cut in longer steps.
 MAX_POINTS = 2000
 
-_SPLIT_COLUMNS = (
-    "ctx_view_last_split1_ms",
-    "ctx_view_last_split2_ms",
-    "ctx_view_last_split3_ms",
-)
 _DEG = 180.0 / math.pi
 
 
@@ -127,7 +123,7 @@ def official_sectors_ms(lap: LapTelemetry) -> tuple[int, ...] | None:
     if facts.lap_time_source != LAP_TIME_OFFICIAL or facts.lap_time_s is None:
         return None
     edges = [0]
-    for column in _SPLIT_COLUMNS:
+    for column in SPLIT_COLUMNS:
         split = _last_positive(lap.raw, column)
         if split is None:
             break

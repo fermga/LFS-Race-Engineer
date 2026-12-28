@@ -63,7 +63,7 @@ import pandas as pd
 from . import lap_cache as _lap_cache
 from .channels import ChannelInfo, channel_info, channels_by_group
 from .constants import GRAVITY, SPEED_MS_TO_KMH
-from .csv_meta import KIND_IMPORT, KIND_LAP, KIND_SESSION, read_preamble
+from .csv_meta import KIND_LAP, KIND_SESSION, KINDS, read_preamble
 from .derived import (
     coerce_numeric_columns,
     enrich_dataframe,
@@ -862,8 +862,6 @@ def _resolve_car(car: CarSpec | str | None, df: pd.DataFrame) -> CarSpec:
 # What a capture is: kind, completeness, lap time
 # ---------------------------------------------------------------------------
 
-_KINDS = (KIND_LAP, KIND_SESSION, KIND_IMPORT)
-
 # A lap that LFS timed differs from the same lap measured on the ruler by
 # hundredths of a second (the ruler does not start exactly on the timing
 # line). Further apart than this, the time in the file is another lap's.
@@ -1116,7 +1114,7 @@ def _describe(lap: LapTelemetry) -> LapFacts:
         else name_index
     )
     declared_kind = meta.get("kind")
-    kind = declared_kind if declared_kind in _KINDS else _kind_from_content(lap, name_index)
+    kind = declared_kind if declared_kind in KINDS else _kind_from_content(lap, name_index)
     car = meta.get("car") if isinstance(meta.get("car"), str) else None
     car = (car or "").strip() or _first_text(df, "car")
 

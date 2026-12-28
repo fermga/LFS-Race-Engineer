@@ -47,7 +47,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypeVar
 
 from .. import user_dirs
-from .csv_meta import KIND_IMPORT, KIND_LAP, KIND_SESSION, Preamble, read_preamble
+from .csv_meta import KIND_LAP, KIND_SESSION, KINDS, Preamble, read_preamble
 from .file_identity import file_key
 from .finite import positive
 from .lap_position import RULER_COLUMN, TRAVELLED_COLUMN
@@ -76,8 +76,6 @@ _SCAN_COLUMNS: frozenset[str] = frozenset(
         "ctx_track",
     )
 )
-
-_KINDS = (KIND_LAP, KIND_SESSION, KIND_IMPORT)
 
 
 @dataclass(frozen=True, slots=True)
@@ -336,7 +334,7 @@ def _from_preamble(path: Path, st: os.stat_result, preamble: Preamble) -> Captur
     from .lap import _parse_utc  # local import: lap.py is the heavy one
 
     declared_kind = meta.get("kind")
-    kind: str = declared_kind if declared_kind in _KINDS else KIND_LAP
+    kind: str = declared_kind if declared_kind in KINDS else KIND_LAP
     session = kind == KIND_SESSION
     declared_index = meta.get("lap_index")
     lap_index = (
