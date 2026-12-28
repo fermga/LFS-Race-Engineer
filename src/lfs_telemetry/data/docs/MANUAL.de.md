@@ -1465,7 +1465,8 @@ verschiedene Fahrer. Um die Steuerung der LFS-Kamera zu teilen, verwende den
   Aussicht auf die Pole, vor allem im letzten Sektor. Schwere Kollisionen
   haben Vorrang. Klicke bei leichten Kontakten auf **Ansehen**. In ruhigen
   Phasen kann die Kamera zwischen Fahrern auf der Strecke wechseln. Ein
-  manueller Wechsel von Fahrer oder Ansicht schaltet **Auto** aus.
+  manueller Wechsel von Fahrer oder Ansicht schaltet **Auto** aus. Wird das
+  Rennen neu gestartet, bleibt **Auto** an.
 - Auto sagt unter den Hinweisen, warum es das Auto im Bild zeigt: ein
   Zweikampf, eine Runde mit Verbesserung, ein Kontakt, der Führende. Solange
   ein Zweikampf andauert, zeigt Auto ihn abwechselnd je sechs Sekunden aus

@@ -1365,7 +1365,8 @@ or different drivers. To share control of the LFS camera, use the
   personal best. In qualifying it favours potential pole laps, especially in
   the final sector. Strong impacts take priority. For light contacts, click
   **Watch**. In quieter spells Auto may switch between drivers on track.
-  Changing the driver or view manually turns off **Auto**.
+  Changing the driver or view manually turns off **Auto**. A race that is
+  started again leaves **Auto** on.
 - Auto says under the alerts why it shows the car on air: a battle, a lap
   that improves, a contact, the leader. While a battle goes on, Auto shows
   it in turns of six seconds from the view you chose and from another one:
