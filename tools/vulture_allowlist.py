@@ -63,8 +63,14 @@ _.mousePressEvent  # method. Qt override or handler (or an argument of one)
 _.mouseMoveEvent  # method. Qt override or handler (or an argument of one)
 _.mouseReleaseEvent  # method. Qt override or handler (or an argument of one)
 _.paintEvent  # method. Qt override or handler (or an argument of one)
+
+# studio/widgets/captures_dock.py
 _.paintSection  # QHeaderView override for lap selection boxes.
+
+# studio/widgets/_observer_controls.py
 _.hitButton  # Qt calls the checkbox and radio overrides for full-row clicks.
+
+# telemetry/track/racing_line.py
 _.compute_knw_line  # scripts/racing_line_view.py can still load external tables.
 
 # studio/theme.py: external Qt widgets import the classic palette directly.
@@ -474,10 +480,6 @@ _.request_many  # method. inspection hook. Read by: tests (test_lap_loader.py)
 _.is_loading  # method. inspection hook. Read by: tests (test_lap_loader.py)
 _.wait_idle  # method. inspection hook. Read by: tests (test_lap_loader.py)
 
-# studio/vr/lfs_vr_mode.py
-_.locates  # attribute. inspection hook. Read by: tests (test_live_repaint.py)
-_.parses  # attribute. inspection hook. Read by: tests (test_knw.py, test_live_repaint.py, ...)
-
 # studio/vr/vr_mirror.py
 _.is_available  # property. inspection hook. Read by: tests (test_vr_mirror.py)
 
@@ -525,7 +527,6 @@ _.layer_action  # method. inspection hook. Read by: tests (test_track_docks_rebu
 _.layer_problem  # method. inspection hook. Read by: tests (test_track_map_dock.py, test_track_map_layers.py)
 _._paint  # attribute. inspection hook. Read by: tests (test_track_map_paint.py)
 _._rline_item  # property. inspection hook. Read by: tests (test_track_docks_rebuilds.py, test_track_map_layers.py)
-_._knw_item  # property. inspection hook. Read by: tests (test_track_docks_rebuilds.py, test_track_map_knw_overlay.py, ...)
 _._overlay_item  # property. inspection hook. Read by: tests (test_track_docks_rebuilds.py, test_track_map_layers.py)
 _.picture_cache_bytes  # method. inspection hook. Read by: tests (test_track_docks_rebuilds.py)
 
