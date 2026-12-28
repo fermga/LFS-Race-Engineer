@@ -3,7 +3,8 @@
 ``state.json`` is Studio's: whether an assistant may read, the folder of the
 laps and what is open. The server reads it before every answer, so leave taken
 away counts at once, and laps can be read with Studio closed. ``seen.json`` is
-the server's: who asked last and when, for Studio to show it. ``show.json`` is
+the server's: which assistant came last (``client``, ``version``, ``met``) and
+what was asked last (``tool``, ``at``), for Studio to show it. ``show.json`` is
 what the user asked the assistant to open in Studio, and ``shown.json`` what
 Studio did about it. ``session.json`` and ``sessions.json`` are what Studio has
 written down of the session of LFS under way and of those before it

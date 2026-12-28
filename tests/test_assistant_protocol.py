@@ -269,7 +269,7 @@ def test_a_long_call_neither_blocks_the_rest_nor_answers_once_cancelled():
     assert "late" not in json.dumps(talk.answers)
 
 
-def test_every_tool_asked_for_is_announced_and_a_failure_there_changes_nothing():
+def test_who_comes_and_every_tool_are_announced_and_a_failure_there_changes_nothing():
     heard = []
 
     def on_call(name):
@@ -280,7 +280,7 @@ def test_every_tool_asked_for_is_announced_and_a_failure_there_changes_nothing()
     talk.open()
     assert talk.ask("tools/call", {"name": "echo"})["result"]["content"][0]["text"] == "{}"
     talk.ask("tools/call", {"name": "echo", "arguments": {"lap": 1}})  # Never runs.
-    assert heard == ["echo"]
+    assert heard == ["", "echo"]
 
 
 def test_text_is_always_whole_characters():

@@ -45,6 +45,7 @@ from ..lfs_paths import settings as app_settings
 from ..telemetry.lap_folders import raf_folder
 from ..user_dirs import APP_NAME as APP
 from . import i18n, theme
+from .assistant import AssistantBridge
 from .i18n import (
     LANGUAGE_NAMES,
     current_language,
@@ -217,6 +218,17 @@ class MainWindow(QMainWindow):
         self._charts.attach_channels(self._channels)
         self.setCentralWidget(self._center)
 
+        # What the user's own assistant is told of the window. It says
+        # nothing until ``start_lfs_link``, nor without one connected.
+        self._assistant = AssistantBridge(
+            self._workspace,
+            self._signals,
+            self._captures,
+            self._center,
+            self._capture.runner,
+            self,
+        )
+
         # The race dashboard (``widgets/race_dashboard_dock.py``) is not
         # in the window for now, by decision of the owner: the overlay
         # shows the same data over the game. The widget and its tests stay.
@@ -318,13 +330,14 @@ class MainWindow(QMainWindow):
         super().keyPressEvent(event)
 
     def start_lfs_link(self) -> None:
-        """Start looking for LFS (the light of the capture bar).
+        """Start looking for LFS (the light of the capture bar) and telling the assistant.
 
         Not part of building the window: the launcher calls it once the
         window is on screen. A window built by a test, or by the
         self-test of the build, opens no connection to anything.
         """
         self._lfs_link.start()
+        self._assistant.start()
         settings = self._capture.settings
         self._center.observer.set_insim_target(settings.insim_host, settings.insim_port)
 
@@ -369,6 +382,7 @@ class MainWindow(QMainWindow):
             if self._capture.runner.running:
                 self._capture.runner.stop()
         self._capture.shutdown()
+        self._assistant.stop()
         # The connection to LFS of the capture bar's light, and its thread.
         self._lfs_link.stop()
         # The captures dock reads old captures on a worker thread.

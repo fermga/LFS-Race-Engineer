@@ -176,7 +176,7 @@ class Server:
 
     ``send`` receives each answer as one line of bytes. It is never called
     from two threads at once. ``on_call`` hears the name of every tool
-    asked for, just before it runs.
+    asked for, just before it runs, and ``""`` when the client says who it is.
     """
 
     def __init__(
@@ -325,7 +325,15 @@ class Server:
     def _meet(self, info: Any) -> None:
         if isinstance(info, dict):
             name = info.get("title") or info.get("name") or ""
-            self.client = (str(name)[:80], str(info.get("version") or "")[:40])
+            client = str(name)[:80], str(info.get("version") or "")[:40]
+            if client != self.client:
+                self.client = client
+                self._announce("")
+
+    def _announce(self, name: str) -> None:
+        if self._on_call is not None:
+            with contextlib.suppress(OSError):
+                self._on_call(name)
 
     # ----- Tools ----------------------------------------------------
 
@@ -364,9 +372,7 @@ class Server:
 
     def _run(self, call: _Call) -> None:
         failed = False
-        if self._on_call is not None:
-            with contextlib.suppress(OSError):
-                self._on_call(call.tool.name)
+        self._announce(call.tool.name)
         try:
             text = call.tool.run(call.arguments)
         except ToolError as error:

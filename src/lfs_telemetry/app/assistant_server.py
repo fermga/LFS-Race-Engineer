@@ -102,11 +102,14 @@ def make_server(sink: IO[bytes]) -> Server:
         sink.flush()
 
     def seen(tool: str) -> None:
+        if link.read(link.STATE).get("allowed") is not True:
+            return
         name, version = server.client
-        link.write(
-            link.SEEN,
-            {"client": name, "version": version, "tool": tool, "at": time.time()},
-        )
+        now = time.time()
+        note = {**link.read(link.SEEN), "client": name, "version": version, "met": now}
+        if tool:
+            note |= {"tool": tool, "at": now}
+        link.write(link.SEEN, note)
 
     server = Server(
         tools(Reader()),

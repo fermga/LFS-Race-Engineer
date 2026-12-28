@@ -102,6 +102,9 @@ def test_an_assistant_starts_it_asks_and_leaves(assistant, tmp_path):
         "version": get_build_info().version,
     }
     assert "LFS Race Engineer" in opened["instructions"]
+    # Studio knows that it is there before it asks for anything.
+    seen = link.read(link.SEEN)
+    assert (seen["client"], seen["version"]) == ("Test client", "1.2") and "tool" not in seen
     listed = [tool["name"] for tool in client.ask("tools/list")["tools"]]
     assert listed == [tool.name for tool in tools(Reader())]
     result = client.ask("tools/call", name="lap_report", arguments={})
@@ -111,6 +114,9 @@ def test_an_assistant_starts_it_asks_and_leaves(assistant, tmp_path):
     seen = link.read(link.SEEN)
     assert (seen["client"], seen["version"], seen["tool"]) == ("Test client", "1.2", "lap_report")
     assert abs(time.time() - seen["at"]) < 120
+    # The next conversation says who it is and does not hide the last question.
+    assistant().open()
+    assert link.read(link.SEEN)["tool"] == "lap_report"
     # It ends with the client, and there was nothing to complain about.
     assert client.leave() == (0, b"")
 
@@ -149,8 +155,9 @@ def test_it_answers_before_loading_anything_heavy(assistant):
     client = assistant("-c", code)
     client.open()
     client.ask("tools/list")
-    # Refused, without looking for laps: nobody gave leave.
+    # Refused, without looking for laps: nobody gave leave. Nothing is written either.
     assert client.ask("tools/call", name="list_laps", arguments={})["isError"] is True
+    assert not link.folder().exists()
     code, complained = client.leave()
     assert (code, complained.strip()) == (0, b"")
 
