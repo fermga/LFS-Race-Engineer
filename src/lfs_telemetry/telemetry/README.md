@@ -433,7 +433,9 @@ print(
 A table in `racing_lines` in the user data folder takes precedence over
 the bundled one of the same name. Developers can generate tables from
 copies of track files with `scripts/racing_line_view.py`. The adjacent
-`_manifest.json` records the parameters used. Pass `--lfs-version 0.8D`
+`_manifest.json` records the parameters used, and `_racing_summary.csv`
+has one row per variant: it is for whoever generates the tables, the
+application does not read it. Pass `--lfs-version 0.8D`
 to record the source version if known. Otherwise the version stays
 unknown. The target speed is an upper bound based on tyre grip alone.
 

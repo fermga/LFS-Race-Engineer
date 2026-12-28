@@ -311,6 +311,19 @@ def test_no_two_pilot_lamps_are_taken_for_each_other(tool):
     assert round(totals["views_weak"], 1) >= tool.WEAK_TARGET
 
 
+def test_the_three_pedals_are_told_apart(tool):
+    """Side by side in the overlay and in Observer, each one full up to where it is pressed."""
+    from lfs_telemetry.studio import theme
+
+    recipe = tool.parse(json.loads((RECIPE.parent / "pedals.json").read_text(encoding="utf-8")))
+    assert recipe.colours == {name: colour.name() for name, colour in theme.PEDAL_COLORS.items()}
+    assert recipe.surface == theme.OVERLAY_INSET.name()
+    assert set(recipe.views["pedals"]) == set(theme.PEDAL_COLORS)
+    totals = tool.score(recipe, recipe.colours)
+    assert totals["views"] >= tool.NORMAL_FLOOR and totals["views_weak"] >= tool.WEAK_TARGET
+    assert totals["contrast"] >= recipe.floor
+
+
 def test_the_mean_of_the_tyres_reads_apart_from_each_of_them(tool):
     """The picture of the grip: the mean is the line to look at, over the four tyres."""
     from lfs_telemetry.telemetry.constants import WHEEL_DARK_COLORS
