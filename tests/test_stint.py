@@ -302,37 +302,63 @@ def _lap_with_tyres(*, end_temp_c: float, slip_ratio: float = 0.05) -> LapTeleme
     return LapTelemetry.from_dataframe(df, car="FBM")
 
 
-def test_grip_index_takes_the_tyre_temperature_into_account() -> None:
-    cool = StintTelemetry.from_laps([_lap_with_tyres(end_temp_c=95.0)]).per_lap.iloc[0]
-    hot = StintTelemetry.from_laps([_lap_with_tyres(end_temp_c=130.0)]).per_lap.iloc[0]
-
-    for c in WHEEL_ORDER:
-        assert cool[f"tyre_temp_end_c_{c}"] == pytest.approx(95.0)
-        assert hot[f"tyre_temp_end_c_{c}"] == pytest.approx(130.0)
-        # Nothing else differs between the two laps: the overheated tyre
-        # must read less grip. (The index used to read the temperature
-        # before it was computed, so both laps came out the same.)
-        assert hot[f"grip_idx_{c}"] < cool[f"grip_idx_{c}"]
-        # 130 degC is the full-risk end of the temperature term, which
-        # weighs 0.10 of the five terms; the other four are at no risk.
-        assert cool[f"grip_idx_{c}"] == pytest.approx(100.0)
-        assert hot[f"grip_idx_{c}"] == pytest.approx(90.0)
-
-
-def test_grip_index_weighs_the_terms_it_has() -> None:
-    # Slip ratio at its full-risk value (0.22), tyres cool: only that term
-    # is at risk, with its weight of 0.24 out of 1.
-    sliding = StintTelemetry.from_laps([_lap_with_tyres(end_temp_c=90.0, slip_ratio=0.22)])
-    assert sliding.per_lap.iloc[0]["grip_idx_FL"] == pytest.approx(76.0)
-
-    # Without tyre temperatures the other four terms share the weight.
+def _lap_at_the_limit(share: float, *, wheel: str = "FL") -> LapTelemetry:
+    """A lap in which the tyre of ``wheel`` gives all it has for ``share`` of the time."""
     df = _synthetic_lap_df(n=600)
     for c in WHEEL_ORDER:
-        df[f"wheel_{c}_slip_ratio"] = 0.22
-        df[f"wheel_{c}_air_temp_c"] = np.nan
+        df[f"wheel_{c}_slip_fraction"] = 0.20
+    df.loc[: round(600 * share) - 1, f"wheel_{wheel}_slip_fraction"] = 1.0
+    return LapTelemetry.from_dataframe(df, car="FBM")
+
+
+def test_the_grip_index_is_the_grip_a_tyre_had_in_hand_over_the_lap() -> None:
+    """It was made of 95th percentiles, and on a real lap three of its five terms were full.
+
+    The slip fraction of any lap driven at pace is 1 for more than a
+    twentieth of it, so its percentile was always 1. The friction use was
+    past its scale too and, on the front tyres of an XFG, so was the slip
+    angle: they read 34.0 lap after lap. A tyre at its limit for a tenth of
+    a lap and one there for four tenths of it must not read the same.
+    """
+    brief = StintTelemetry.from_laps([_lap_at_the_limit(0.10)]).per_lap.iloc[0]
+    long = StintTelemetry.from_laps([_lap_at_the_limit(0.40)]).per_lap.iloc[0]
+
+    # The slip fraction is the share of the patch that slides: the rest is in hand.
+    assert brief["grip_idx_FL"] == pytest.approx(100.0 * (0.10 * 0.0 + 0.90 * 0.80))
+    assert long["grip_idx_FL"] == pytest.approx(100.0 * (0.40 * 0.0 + 0.60 * 0.80))
+    # The other wheels did the same in both laps.
+    for c in ("FR", "RL", "RR"):
+        assert brief[f"grip_idx_{c}"] == long[f"grip_idx_{c}"] == pytest.approx(80.0)
+
+
+def test_the_grip_index_counts_a_wheel_only_while_it_carries_load() -> None:
+    df = _synthetic_lap_df(n=600)
+    df["wheel_FL_slip_fraction"] = 0.5
+    # In the air for half the lap, where LFS reports no slip at all.
+    df.loc[:299, ["wheel_FL_slip_fraction", "wheel_FL_touching"]] = 0
+    df["wheel_FR_slip_fraction"] = 0.5
+    df.loc[:299, ["wheel_FR_slip_fraction", "wheel_FR_vertical_load_n"]] = [0.0, 10.0]
+    df["wheel_RL_slip_fraction"] = np.nan
+    df["wheel_RR_touching"] = 0
     row = StintTelemetry.from_laps([LapTelemetry.from_dataframe(df, car="FBM")]).per_lap.iloc[0]
-    assert "tyre_temp_end_c_FL" not in row.index
-    assert row["grip_idx_FL"] == pytest.approx((1 - 0.24 / 0.90) * 100.0)
+
+    assert row["grip_idx_FL"] == row["grip_idx_FR"] == pytest.approx(50.0)
+    assert "grip_idx_RL" not in row.index or np.isnan(row["grip_idx_RL"])
+    assert "grip_idx_RR" not in row.index or np.isnan(row["grip_idx_RR"])
+
+
+def test_the_grip_index_is_the_mean_of_the_figure_of_the_overlay() -> None:
+    """One meaning for the grip in hand, live and in the Stint tab."""
+    from lfs_telemetry.telemetry.tyre_state import grip_in_hand
+
+    lap = _lap_at_the_limit(0.25)
+    row = StintTelemetry.from_laps([lap]).per_lap.iloc[0]
+    live = [
+        grip_in_hand({"slip_frac": fraction, "load_n": 1500.0, "touching": True})
+        for fraction in lap.raw["wheel_FL_slip_fraction"]
+    ]
+
+    assert row["grip_idx_FL"] == pytest.approx(100.0 * sum(live) / len(live))
 
 
 def test_lap_index_is_the_laps_own_number(tmp_path: Path) -> None:

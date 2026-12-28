@@ -790,11 +790,11 @@ terms.
 6. **Friction use p95 (circle saturation)** shows the level exceeded
    by about 5% of each wheel's readings. The line at 1.0 marks the
    estimated limit.
-7. **Grip index (per wheel)** estimates grip reserve on a 0 to 100
-   scale from available friction, slip and temperature signals. Higher
-   means more estimated reserve. The line at 70 is a guide. The index
-   summarises a lap and uses a different calculation from the live
-   percentage on the overlay.
+7. **Grip index (per wheel)** is the grip each tyre kept in hand on average
+   over the lap, from 0 to 100. LFS reports the share of the contact patch
+   that slides, and the rest is the grip in hand, the percentage the overlay
+   shows live. A tyre that works harder, or nearer its limit for longer,
+   reads lower.
 8. **Damper work — RMS shaft speed** shows the root mean square of
    shaft speed. Fast movements carry more weight.
 

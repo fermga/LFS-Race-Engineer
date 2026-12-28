@@ -56,6 +56,7 @@ from .lap_averages import (
 from .observables import CarSpec
 from .protocol.packets import DL_ABS, DL_TC, WHEEL_ORDER
 from .sectors import TheoreticalBest, theoretical_best
+from .tyre_state import MIN_LOAD_N
 
 # A lap of unknown track length that covers less than this share of the
 # longest lap of its stint is a lap cut short.
@@ -671,7 +672,7 @@ def _lap_metrics(idx: int, lap: LapTelemetry) -> dict[str, Any]:
         row.update(_friction_metrics(enr, wheel))
         row.update(_tyre_temperature_metrics(raw, wheel))
         row.update(_slip_metrics(raw, wheel))
-        grip = _grip_index(row, wheel)
+        grip = _grip_index(raw, wheel)
         if grip is not None:
             row[f"grip_idx_{wheel}"] = grip
         peak_load = _finite(raw, f"wheel_{wheel}_vertical_load_n")
@@ -774,39 +775,41 @@ def _slip_metrics(raw: pd.DataFrame, wheel: str) -> dict[str, Any]:
     return out
 
 
-# Grip index: each sign of tyre stress becomes a risk between 0 (well
-# inside the tyre's comfort zone) and 1 (at or beyond its limit), with the
-# two values that bound that range, and a weight. Tyre-dynamics terms weigh
-# more than the temperature.
-_GRIP_RISK_TERMS: tuple[tuple[str, float, float, float], ...] = (
-    # (row key, value of no risk, value of full risk, weight)
-    ("friction_use_p95", 0.78, 1.03, 0.30),
-    ("slip_ratio_p95", 0.08, 0.22, 0.24),
-    ("slip_fraction_p95", 0.10, 0.35, 0.20),
-    ("tan_slip_p95", 0.07, 0.19, 0.16),
-    ("tyre_temp_end_c", 102.0, 130.0, 0.10),
-)
+def _grip_index(raw: pd.DataFrame, wheel: str) -> float | None:
+    """Grip the tyre of ``wheel`` had in hand over the lap, 0..100.
 
+    LFS reports the share of the contact patch of each tyre that slides
+    (``SlipFraction``). What is left is the grip in hand, the figure the
+    overlay shows live (:func:`.tyre_state.grip_in_hand`), and this is its
+    mean over the time the wheel is on the ground and carries load: 100 for
+    a tyre that was never asked for grip, 0 for one that slid all the way.
+    ``None`` without a reading.
 
-def _grip_index(row: dict[str, Any], wheel: str) -> float | None:
-    """Grip index of one wheel, 0..100 (100 = plenty of grip in hand).
-
-    Weighted mean of the risks of :data:`_GRIP_RISK_TERMS` that the lap
-    has for this wheel, read from ``row`` (so the friction, slip and
-    temperature columns must be there already). ``None`` when it has none.
+    It used to be a weighted sum of 95th percentiles between fixed bounds.
+    On real laps of four cars (XFG, UF1, FZR and FBM) those of the slip
+    fraction and of the friction use were past their bounds on every wheel
+    of every lap, and that of the slip ratio short of them on most: the
+    front tyres of an XFG driven by the AI read 34.0 lap after lap.
     """
-    total = 0.0
-    weight_sum = 0.0
-    for key, safe, limit, weight in _GRIP_RISK_TERMS:
-        value = row.get(f"{key}_{wheel}")
-        if value is None or not np.isfinite(value):
-            continue
-        risk = min(1.0, max(0.0, (float(value) - safe) / (limit - safe)))
-        total += weight * risk
-        weight_sum += weight
-    if weight_sum <= 0.0:
+    name = f"wheel_{wheel}_slip_fraction"
+    if name not in raw.columns or not len(raw):
         return None
-    return max(0.0, min(100.0, (1.0 - total / weight_sum) * 100.0))
+    fraction = pd.to_numeric(raw[name], errors="coerce").to_numpy(dtype=float)
+    with np.errstate(invalid="ignore"):
+        counted = (fraction >= 0.0) & (fraction <= 1.0)
+        touching = f"wheel_{wheel}_touching"
+        if touching in raw.columns:
+            counted &= pd.to_numeric(raw[touching], errors="coerce").to_numpy(dtype=float) > 0.0
+        load = f"wheel_{wheel}_vertical_load_n"
+        if load in raw.columns:
+            counted &= pd.to_numeric(raw[load], errors="coerce").to_numpy(dtype=float) >= MIN_LOAD_N
+    if not counted.any():
+        return None
+    in_hand = 1.0 - fraction[counted]
+    time_s = np.nan_to_num(sample_period_s(raw).to_numpy(dtype=float)[counted])
+    whole = float(time_s.sum())
+    mean = float((in_hand * time_s).sum() / whole) if whole > 0.0 else float(in_hand.mean())
+    return 100.0 * mean
 
 
 def _aid_metrics(raw: pd.DataFrame, enr: pd.DataFrame) -> dict[str, Any]:

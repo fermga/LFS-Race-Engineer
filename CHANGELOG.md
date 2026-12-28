@@ -465,6 +465,12 @@ versioning; dates are UTC.
   finds the laps of a stop when Studio joined a race that was under way.
 - With laps ticked that do not follow on, such as 3, 7 and 8, a stop in lap 3
   no longer takes lap 7 out of the **Stint** tab as the lap out of the pits.
+- **Grip index (per wheel)**, in the **Stint** tab, is the grip each tyre
+  kept in hand on average over the lap, by what LFS reports: the figure the
+  overlay shows live. It was built from 95th percentiles, two of them past
+  the end of their scale on any lap driven at pace, so it told one lap from
+  another by almost nothing: the front tyres of an XFG read 34 lap after
+  lap. Its guide line at 70, which had no measurement behind it, is gone.
 
 ## [0.7.3] — 2026-12-24
 

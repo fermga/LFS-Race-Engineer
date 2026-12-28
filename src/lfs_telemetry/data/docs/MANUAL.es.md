@@ -841,11 +841,11 @@ frenada en valor absoluto.
 6. **Uso de fricción p95 (saturación del círculo)** muestra el nivel
    que supera aproximadamente el 5 % de las muestras de cada rueda.
    La línea en 1,0 marca el límite estimado.
-7. **Índice de agarre (por rueda)** estima el margen de agarre de 0 a
-   100 a partir de las señales disponibles de fricción, deslizamiento
-   y temperatura. Cuanto mayor sea la cifra, más margen estima. La línea
-   en 70 es una guía. El índice resume la vuelta y se calcula de forma
-   distinta al porcentaje instantáneo del overlay.
+7. **Índice de agarre (por rueda)** es el agarre que le quedó a cada
+   neumático de media durante la vuelta, de 0 a 100. LFS da la parte de la
+   zona de contacto que desliza; el resto es el agarre que queda, el
+   porcentaje que el overlay enseña en directo. Un neumático más exigido, o
+   más tiempo cerca de su límite, marca menos.
 8. **Trabajo de amortiguadores — velocidad RMS del vástago** muestra la
    raíz de la media de los cuadrados de la velocidad. Los movimientos
    rápidos pesan más en la cifra.

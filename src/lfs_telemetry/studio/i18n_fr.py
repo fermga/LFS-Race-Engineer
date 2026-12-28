@@ -2213,14 +2213,7 @@ FR: dict[str, str] = {
         "Environ 5 % des relevés de chaque roue dépassent ce niveau d’utilisation de "
         "l’adhérence sur un tour. La ligne à 1,0 marque la limite estimée."
     ),
-    (
-        "Estimates each tyre’s grip reserve from the available friction, slip and temperature "
-        "data. A score closer to 100 suggests more reserve."
-    ): (
-        "Estime la réserve d’adhérence de chaque pneu à partir des données disponibles de "
-        "friction, de glissement et de température. Un indice proche de 100 suggère une plus "
-        "grande réserve."
-    ),
+    "The grip each tyre kept in hand on average over the lap: the share of its contact patch that did not slide, as LFS reports it. A tyre that was worked harder reads lower.": "L’adhérence qu’il restait à chaque pneu en moyenne sur le tour : la part de sa surface de contact qui ne glissait pas, telle que LFS l’indique. Un pneu plus sollicité affiche une valeur plus basse.",
     (
         "Shows how fast each damper moves during a lap. The root mean square (RMS) gives more "
         "weight to fast movements."

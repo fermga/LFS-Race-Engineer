@@ -108,8 +108,8 @@ def session_help(title: str) -> str:
         )
     if title == tr("Grip index (per wheel)"):
         return tr(
-            "Estimates each tyre’s grip reserve from the available friction, slip and temperature "
-            "data. A score closer to 100 suggests more reserve."
+            "The grip each tyre kept in hand on average over the lap: the share of its contact "
+            "patch that did not slide, as LFS reports it. A tyre that was worked harder reads lower."
         )
     if title == tr("Damper work — RMS shaft speed"):
         return tr(

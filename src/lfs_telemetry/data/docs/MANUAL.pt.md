@@ -829,11 +829,11 @@ valor absoluto.
    pico pode corresponder à passagem por um corretor.
 6. **Uso de atrito p95 (saturação)** mostra o nível ultrapassado por cerca de
    5 % das amostras de cada roda. A linha em 1,0 assinala o limite estimado.
-7. **Índice de aderência por roda** estima a margem de aderência de 0 a 100 com
-   base nos sinais disponíveis de atrito, deslizamento e temperatura. Quanto
-   maior for o valor, maior é a margem estimada. A linha em 70 serve de
-   referência. O índice resume a volta. A percentagem instantânea do overlay é
-   calculada de outra forma.
+7. **Índice de aderência por roda** é a aderência que restou a cada pneu, em
+   média, ao longo da volta, de 0 a 100. O LFS indica a parte da zona de
+   contacto que desliza; o resto é a aderência que resta, a percentagem que
+   o overlay mostra em direto. Um pneu mais exigido, ou mais tempo perto do
+   limite, marca um valor mais baixo.
 8. **Amortecedores — velocidade RMS da haste** mostra a raiz quadrada da média
    dos quadrados da velocidade. Os movimentos rápidos têm maior peso no
    resultado.

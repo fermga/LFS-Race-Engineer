@@ -915,8 +915,8 @@ class StintTab(QWidget):
             self._c_friction: self._render_per_wheel(
                 self._c_friction, df, x, "friction_use_p95_{c}", guide=1.0
             ),
-            # 100 = plenty of grip in hand, 0 = none; 70 is a healthy level.
-            self._c_grip: self._render_per_wheel(self._c_grip, df, x, "grip_idx_{c}", guide=70.0),
+            # 100 = never asked for grip, 0 = the whole patch slid all the way.
+            self._c_grip: self._render_per_wheel(self._c_grip, df, x, "grip_idx_{c}"),
             # High values flag harsh kerb usage / a rough surface.
             self._c_damper: self._render_per_wheel(
                 self._c_damper, df, x, "damper_speed_rms_mps_{c}"

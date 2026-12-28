@@ -1903,13 +1903,7 @@ IT: dict[str, str] = {
         "Circa il 5 % dei campioni di ogni ruota in un giro supera questo livello di utilizzo "
         "dell’aderenza. La linea a 1,0 indica il limite stimato."
     ),
-    (
-        "Estimates each tyre’s grip reserve from the available friction, slip and temperature "
-        "data. A score closer to 100 suggests more reserve."
-    ): (
-        "Stima il margine di aderenza di ogni pneumatico dai dati disponibili su attrito, "
-        "slittamento e temperatura. Più il valore è vicino a 100, maggiore è il margine stimato."
-    ),
+    "The grip each tyre kept in hand on average over the lap: the share of its contact patch that did not slide, as LFS reports it. A tyre that was worked harder reads lower.": "L’aderenza rimasta a ogni gomma in media nel giro: la parte della sua impronta a terra che non slittava, come la riporta LFS. Una gomma più sollecitata segna un valore più basso.",
     (
         "Shows how fast each damper moves during a lap. The root mean square (RMS) gives more "
         "weight to fast movements."

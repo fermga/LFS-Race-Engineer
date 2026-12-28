@@ -842,11 +842,11 @@ kapsar.
 6. **Sürtünme kullanımı p95 (çember doygunluğu)** grafiği, her tekerleğin
    okumalarının yaklaşık %5’inin aştığı düzeyi gösterir. 1,0 değerindeki çizgi
    tahmini sınırı işaretler.
-7. **Tutuş endeksi (tekerlek başına)** grafiği; mevcut sürtünme, kayma ve
-   sıcaklık sinyallerinden tutuş rezervini 0 ile 100 arasındaki bir ölçekte
-   tahmin eder. Daha yüksek değer, tahmini rezervin daha fazla olduğunu
-   gösterir. 70 değerindeki çizgi bir kılavuzdur. Endeks bir turu özetler ve
-   overlay’deki canlı yüzdeden farklı bir hesaplama kullanır.
+7. **Tutuş endeksi (tekerlek başına)** grafiği, her lastikte tur boyunca
+   ortalama olarak kalan tutuşu 0 ile 100 arasında gösterir. LFS, temas
+   yüzeyinin kayan bölümünü bildirir; geri kalanı eldeki tutuştur, yani
+   overlay’in canlı gösterdiği yüzde. Daha çok zorlanan veya sınıra daha
+   uzun süre yakın çalışan lastik daha düşük değer gösterir.
 8. **Amortisör çalışması — RMS mil hızı** grafiği, mil hızının karesel
    ortalamasını gösterir. Hızlı hareketler daha fazla ağırlık taşır.
 
