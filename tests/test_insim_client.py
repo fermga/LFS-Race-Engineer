@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import socket
 
 import pytest
@@ -368,3 +369,21 @@ async def test_events_are_only_buffered_for_a_listener(monkeypatch):
         kept = [(await asyncio.wait_for(anext(events), 5.0)).player_id for _ in range(4)]
         assert kept == [16, 17, 18, 19]
         await events.aclose()
+
+
+def test_a_packet_handled_is_not_a_line_in_a_log_that_starts_at_info(caplog):
+    """Studio logs from INFO up, and the spectator connection of Observer runs inside it.
+
+    One line for every packet, ten and more a second, turned its five files
+    over within the hour: the warnings the log is kept for were gone.
+    """
+    client = InSimClient()
+    client.context.connected = True
+    with caplog.at_level(logging.INFO, logger=insim.__name__):
+        client._dispatch(is_sta(view_plid=3, in_game_cam=2, flags=1, track=b"BL1"))
+        client._dispatch(is_mci(3))
+    assert [r.getMessage() for r in caplog.records if "InSim RX" in r.getMessage()] == []
+    # Whoever asks for the trace still gets it (``capture --debug-insim``).
+    with caplog.at_level(logging.DEBUG, logger=insim.__name__):
+        client._dispatch(is_mci(3))
+    assert len([r for r in caplog.records if "InSim RX" in r.getMessage()]) == 1

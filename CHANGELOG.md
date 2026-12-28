@@ -416,6 +416,10 @@ versioning; dates are UTC.
 - **Fuel used**, on the Engine page of Analysis, shows a dash for a lap with a
   refuel, as the Stint tab leaves that lap without a bar. It showed the fuel
   that went in as a negative figure.
+- The log of Studio no longer gets a line for every InSim packet while
+  Observer follows a session as a spectator. Ten and more a second filled its
+  five files within the hour, and the warnings and errors it is kept for were
+  gone. `lfs-telemetry capture --debug-insim` still prints that trace.
 
 ## [0.7.3] — 2026-12-24
 

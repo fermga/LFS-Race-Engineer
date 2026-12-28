@@ -3405,8 +3405,11 @@ class InSimClient:
                     count,
                 )
             return
-        if _LOG.isEnabledFor(logging.INFO):
-            _LOG.info(
+        # A trace for whoever asks for it (``capture --debug-insim``), never a
+        # line of the log of Studio, which starts at INFO: ten and more a
+        # second filled its files within the hour.
+        if _LOG.isEnabledFor(logging.DEBUG):
+            _LOG.debug(
                 "InSim RX type=%d size=%d: view_plid=%s race_in_progress=%s lap_count=%s",
                 ptype,
                 len(packet),
