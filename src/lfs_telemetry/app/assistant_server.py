@@ -23,7 +23,6 @@ from .assistant_tools import CONVENTIONS, Reader, tools
 
 _LOG = logging.getLogger(__name__)
 
-NAME = "lfs-race-engineer"
 #: The installer sets this event before it copies files (installer/lfs-race-engineer.iss).
 STOP_EVENT = "Local\\LFSRaceEngineer_StopAssistant"
 
@@ -112,7 +111,7 @@ def make_server(sink: IO[bytes]) -> Server:
     server = Server(
         tools(Reader()),
         send,
-        name=NAME,
+        name=link.NAME,
         title="LFS Race Engineer",
         version=get_build_info().version,
         instructions=CONVENTIONS,
@@ -135,4 +134,4 @@ def main() -> int:
     return 0
 
 
-__all__ = ["NAME", "STOP_EVENT", "main", "make_server"]
+__all__ = ["STOP_EVENT", "main", "make_server"]

@@ -1,11 +1,13 @@
-"""What Studio and the server of the assistant share: four small files in the user's profile.
+"""What Studio and the server of the assistant share: a few small files in the user's profile.
 
 ``state.json`` is Studio's: whether an assistant may read, the folder of the
 laps and what is open. The server reads it before every answer, so leave taken
 away counts at once, and laps can be read with Studio closed. ``seen.json`` is
 the server's: who asked last and when, for Studio to show it. ``show.json`` is
 what the user asked the assistant to open in Studio, and ``shown.json`` what
-Studio did about it.
+Studio did about it. ``session.json`` and ``sessions.json`` are what Studio has
+written down of the session of LFS under way and of those before it
+(:mod:`.assistant_book`).
 
 A file is written whole beside its place and then moved there, so that nobody
 reads half of one. Several servers can run at once, one for each conversation:
@@ -28,10 +30,15 @@ from .. import user_dirs
 
 _LOG = logging.getLogger(__name__)
 
+#: How the server is called in the settings of the assistants.
+NAME = "lfs-race-engineer"
+
 STATE = "state.json"
 SEEN = "seen.json"
 SHOW = "show.json"
 SHOWN = "shown.json"
+NOW = "session.json"
+BOOK = "sessions.json"
 
 #: Studio writes its state at least this often (s) while it is open ...
 HEARTBEAT_S = 5.0
@@ -40,8 +47,17 @@ _SILENCE_S = 3 * HEARTBEAT_S
 #: How long the server waits (s) for Studio to open what it was asked to.
 SHOW_WAIT_S = 4.0
 
+#: The files that could not be written the last time. One line in the log is enough.
+_failing: set[str] = set()
+
 
 def folder() -> Path:
+    """Where the files are. Studio makes it, before the assistant knows of the program.
+
+    An app that Windows installs as a package can keep a private copy of a
+    folder it makes in the profile, where nobody else would find it. In one
+    that is already there, all of them see the same files.
+    """
     return user_dirs.data_dir() / "assistant"
 
 
@@ -54,27 +70,38 @@ def read(name: str) -> dict[str, Any]:
     return content if isinstance(content, dict) else {}
 
 
-def write(name: str, content: Mapping[str, Any]) -> bool:
-    """Put *content* in the file *name*. ``False`` when it could not be written."""
-    target = folder() / name
-    draft = target.with_name(f"{name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp")
+def put(target: Path, content: bytes) -> None:
+    """Write *content* whole beside *target* and move it there. Raises ``OSError``."""
+    draft = target.with_name(f"{target.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp")
     try:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        draft.write_text(json.dumps(content, ensure_ascii=False), encoding="utf-8")
+        draft.write_bytes(content)
         for attempt in range(5):
             try:
                 os.replace(draft, target)
-                return True
+                return
             except PermissionError:
                 # Windows: whoever is reading the old one holds it for an instant.
                 if attempt == 4:
                     raise
                 time.sleep(0.02)
     except OSError:
-        _LOG.warning("could not write %s", name, exc_info=True)
         with contextlib.suppress(OSError):
             draft.unlink()
-    return False
+        raise
+
+
+def write(name: str, content: Mapping[str, Any]) -> bool:
+    """Put *content* in the file *name*. ``False`` when it could not be written."""
+    try:
+        folder().mkdir(parents=True, exist_ok=True)
+        put(folder() / name, json.dumps(content, ensure_ascii=False).encode("utf-8"))
+    except OSError:
+        if name not in _failing:
+            _failing.add(name)
+            _LOG.warning("could not write %s", name, exc_info=True)
+        return False
+    _failing.discard(name)
+    return True
 
 
 def forget(name: str) -> None:
@@ -108,7 +135,10 @@ def ask_to_show(request: Mapping[str, Any]) -> str:
 
 
 __all__ = [
+    "BOOK",
     "HEARTBEAT_S",
+    "NAME",
+    "NOW",
     "SEEN",
     "SHOW",
     "SHOWN",
@@ -117,6 +147,7 @@ __all__ = [
     "ask_to_show",
     "folder",
     "forget",
+    "put",
     "read",
     "studio",
     "write",
