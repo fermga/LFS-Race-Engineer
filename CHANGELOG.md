@@ -206,9 +206,11 @@ versioning; dates are UTC.
   a battle, a lap that improves, a contact, the leader. It used to keep its
   choice to itself.
 - While a battle goes on, **Auto** shows it in turns of six seconds from the
-  view you chose and from another one: the trackside cameras and the cockpit
-  of the car behind, which has its rival in front. When the battle is over it
-  returns to your view. Every other shot keeps your view, as before.
+  view you chose and from another one: first the **Low** shot of the car
+  behind, with its rival ahead in the picture, then its cockpit. The start of a
+  race is seen with the **Front** shot of the leader, with the field behind it.
+  When the battle or the start is over it returns to your view. Every other
+  shot keeps your view, as before, and so does a shot that you chose yourself.
 - **Shift lights** says when your **Rev limit** is too high for the car. LFS
   does not tell the limit of a car, but it lights the car's own shift lamp. If
   it does while not one lamp of the row is lit, the row shows **Lower the rev

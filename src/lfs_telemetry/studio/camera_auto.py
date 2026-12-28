@@ -38,8 +38,10 @@ _MIN_SHOT_S = {
     "improving_final": 3,
 }
 _ROTATE = ("quiet", "first", "battle")
-#: Seconds a battle is seen from each of its two views, one after the other.
+#: Seconds a battle is seen from each of its views, one after the other.
 BATTLE_VIEW_S = 6.0
+#: Seconds the opening shot of a race is held once the cars leave the grid.
+START_HOLD_S = 18.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,12 +94,23 @@ class ShotPlanner:
         shot = self._shot
         return (shot.kind, shot.target, shot.front) if shot else None
 
-    def other_view(self, now: float) -> bool:
-        """Is it the turn of the second view of a battle that goes on? Each has ``BATTLE_VIEW_S``."""
+    def view_turn(self, now: float) -> int:
+        """Which turn of another view a battle that goes on is in: 1, 2, 3… and 0 in between.
+
+        The view that was on and another one take turns of ``BATTLE_VIEW_S``.
+        """
         shot = self._shot
-        if shot is None or shot.kind != "battle" or (now - self._since) // BATTLE_VIEW_S % 2 == 0:
-            return False
-        return any(s.kind == "battle" and s.target == shot.target for s in self._options)
+        if shot is None or shot.kind != "battle":
+            return 0
+        turn = int((now - self._since) // BATTLE_VIEW_S)
+        if turn % 2 == 0:
+            return 0
+        going = any(s.kind == "battle" and s.target == shot.target for s in self._options)
+        return (turn + 1) // 2 if going else 0
+
+    def opening(self, now: float) -> bool:
+        """Is this the start of a race that was seen from the grid, with its shot still held?"""
+        return self._start is not None and now - self._start < START_HOLD_S
 
     def prepare(self, state: _Row, rows: dict[int, _Row], leader: int | None, now: float) -> None:
         """Refresh private candidates before adding this frame's time-limited alerts."""
@@ -346,7 +359,7 @@ class ShotPlanner:
             "track",
         ):
             return age < 2
-        if self._start is not None and now - self._start < 18 and shot.kind != "strong":
+        if self.opening(now) and shot.kind != "strong":
             return True
         if shot.kind in ("pole_final", "improving_final") and any(
             s.target == shot.target and s.kind == shot.kind for s in self._options

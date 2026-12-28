@@ -1414,9 +1414,12 @@ les calques de pilotage sont verrouillés.
 - Auto indique sous les alertes pourquoi il montre la voiture à l’écran :
   une lutte, un tour en amélioration, un contact, le leader. Tant qu’une
   lutte dure, Auto la montre par tranches de six secondes depuis la vue que
-  vous avez choisie et depuis une autre : les caméras de piste et le cockpit
-  de la voiture qui suit, qui a sa rivale devant elle. Quand la lutte est
-  terminée, il revient à votre vue.
+  vous avez choisie et depuis une autre : d’abord le plan **Ras du sol** de
+  la voiture qui suit, avec sa rivale devant elle à l’image, puis son
+  cockpit. Le départ d’une course se voit avec le plan **Avant** du leader,
+  le peloton derrière lui. Quand la lutte ou le départ est terminé, Auto
+  revient à votre vue. Si la vue choisie est l’un des plans, Auto la
+  conserve.
 
 Dans un replay multijoueur, l’Observateur affiche *Replay* ou *Pause*. La pause
 conserve les positions des voitures sur la carte et arrête **Auto**. Revenir en

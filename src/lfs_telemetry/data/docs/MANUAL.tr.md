@@ -1386,8 +1386,10 @@ kilitliyken de tıklanabilir kalır.
 - **Otomatik** modu, ekrandaki aracı neden gösterdiğini uyarıların altında
   söyler: bir mücadele, iyileşen bir tur, bir temas, lider. Bir mücadele
   sürdükçe onu altışar saniyelik sıralarla seçtiğiniz görünümden ve bir
-  başkasından gösterir: pist kameraları ve rakibi önünde olan arkadaki
-  aracın kokpiti. Mücadele bitince görünümünüze döner.
+  başkasından gösterir: önce arkadaki aracın **Alçak** çekimi (rakibi karede
+  önünde), sonra kokpiti. Bir yarışın startı, liderin **Önden** çekimiyle,
+  grup arkasında görülür. Mücadele veya start bitince görünümünüze döner.
+  Seçtiğiniz görünüm çekimlerden biriyse **Otomatik** modu onu korur.
 
 Çok oyunculu bir tekrarda Gözlemci *Tekrar* veya *Duraklatıldı* ifadesini
 gösterir. Duraklatmak, araç konumlarını haritada tutar ve **Otomatik** modunu

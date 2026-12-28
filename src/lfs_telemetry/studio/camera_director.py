@@ -7,6 +7,8 @@ from typing import Any
 
 from ..telemetry.protocol.packets import (
     CAMERA_VIEWS,
+    SHOT_FRONT,
+    SHOT_LOW,
     SPECTATOR_HUD_MODES,
     SPECTATOR_VIEWS,
     VIEW_CAM,
@@ -340,26 +342,42 @@ class CameraDirector:
         if vacant and (self._vacant_at is None or now - self._vacant_at < _VACANT_S):
             return
         target = self._plan.select(self._seen[0], now, immediate=immediate or vacant)
-        view = self._battle_view(now, staying=target is None)
+        view = self._auto_view(
+            self._seen[0] if target is None else target, now, staying=target is None
+        )
         if target is not None:
             self._cut(feed, target, view, now)
         elif view != _KEEP_VIEW and self._seen[0] in self._rows:
             self._cut(feed, self._seen[0], view, now)
 
-    def _battle_view(self, now: float, *, staying: bool) -> int:
-        """The view that the shot on air asks for. Only a battle asks for one.
+    def _auto_view(self, plid: int | None, now: float, *, staying: bool) -> int:
+        """The view that the shot on ``plid`` asks for, among the views of LFS and our shots.
 
-        A battle is seen in turns from the view that was on and from the other of
-        the two that show it whole: the cameras of the track, and the cockpit of
-        the car behind, which has its rival in front. Any other shot goes back to
-        the view that was on: at once on another car, and on the same one when the
-        second view has had a moment, so that it is never a glimpse.
+        The start of a race is seen from ahead of the leader, with the whole field
+        behind it. A battle is seen in turns from the view that was on and from
+        another that shows it whole: close behind the car that chases, low, with
+        its rival ahead; and its cockpit, or the cameras of the track when the
+        cockpit was the view that was on. Any other shot goes back to the view that
+        was on: at once on another car, and on the same one when the other view
+        has had a moment, so that it is never a glimpse.
+
+        A shot of ours chosen by hand is nobody's to change: Auto keeps it.
         """
-        if self._plan.other_view(now) and self._seen[1] in SPECTATOR_VIEWS:
-            if self._home is None:
-                self._home = self._seen[1]
-                self._other_at = now
-            return VIEW_CAM if self._home == VIEW_DRIVER else VIEW_DRIVER
+        wanted = None
+        if self._home is not None or self._seen[1] in SPECTATOR_VIEWS:
+            home = self._seen[1] if self._home is None else self._home
+            turn = self._plan.view_turn(now)
+            if turn % 2:
+                wanted = SHOT_LOW
+            elif turn:
+                wanted = VIEW_CAM if home == VIEW_DRIVER else VIEW_DRIVER
+            elif plid is not None and plid == self._leader and self._plan.opening(now):
+                wanted = SHOT_FRONT
+            if wanted is not None:
+                if self._home is None:
+                    self._home = home
+                    self._other_at = now
+                return wanted
         if staying and self._home is not None and now - self._other_at < _VIEW_MIN_S:
             return _KEEP_VIEW
         home, self._home = self._home, None
