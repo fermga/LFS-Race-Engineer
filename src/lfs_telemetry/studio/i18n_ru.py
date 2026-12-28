@@ -2330,9 +2330,7 @@ RU: dict[str, str] = {
     "Scene app: ": "Приложение сцены: ",
     "No VR scene focused — start LFS in VR mode to see overlays in your headset.": "Нет активной сцены VR. Чтобы увидеть оверлеи в шлеме, запустите LFS в режиме VR.",
     "Capture running: the layers show live data.": "Идёт запись: слои показывают текущие данные.",
-    "Capture stopped: the layers keep the last data.": (
-        "Запись остановлена: слои сохраняют последние данные."
-    ),
+    "Capture stopped: the layers show NO DATA until the next capture.": "Запись остановлена: слои показывают НЕТ ДАННЫХ до следующей записи.",
     "Set up layers at any time. Press Capture above for live data.": "Слои можно настроить в любой момент. Для получения данных нажмите «Запись» вверху.",
     "NO DATA": "НЕТ ДАННЫХ",
     "SPEED": "СКОРОСТЬ",

@@ -1458,9 +1458,7 @@ PT: dict[str, str] = {
     "Capture running: the layers show live data.": (
         "Captura em curso: as camadas mostram os dados em direto."
     ),
-    "Capture stopped: the layers keep the last data.": (
-        "Captura parada: as camadas mantêm os últimos dados."
-    ),
+    "Capture stopped: the layers show NO DATA until the next capture.": "Captura parada: as camadas mostram SEM DADOS até à próxima captura.",
     "Set up layers at any time. Press Capture above for live data.": "Configure as camadas quando quiser. Prima Captura acima para receber dados em direto.",
     "NO DATA": "SEM DADOS",
     "SPEED": "VELOCIDADE",

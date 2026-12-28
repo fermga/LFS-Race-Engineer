@@ -2698,9 +2698,7 @@ FR: dict[str, str] = {
     "Capture running: the layers show live data.": (
         "Capture en cours : les calques affichent les données en direct."
     ),
-    "Capture stopped: the layers keep the last data.": (
-        "Capture arrêtée : les calques conservent les dernières données."
-    ),
+    "Capture stopped: the layers show NO DATA until the next capture.": "Capture arrêtée : les calques affichent AUCUNE DONNÉE jusqu’à la prochaine capture.",
     "Set up layers at any time. Press Capture above for live data.": (
         "Réglez les calques à tout moment. Appuyez sur Capture ci-dessus pour les données en "
         "direct."

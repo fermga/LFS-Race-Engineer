@@ -423,6 +423,9 @@ versioning; dates are UTC.
 - Laps you move to another folder stay selected when the list shows only the
   folder they were in. The selection was dropped and the charts emptied; the
   list now shows the folder they went to.
+- With the capture stopped, the line under the layers of **Overlay** says that
+  they show **NO DATA** until the next capture. It said that they kept the
+  last data.
 
 ## [0.7.3] — 2026-12-24
 

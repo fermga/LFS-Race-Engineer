@@ -2357,9 +2357,7 @@ _ES: dict[str, str] = {
     "Capture running: the layers show live data.": (
         "Captura en marcha: las capas muestran los datos en directo."
     ),
-    "Capture stopped: the layers keep the last data.": (
-        "Captura detenida: las capas conservan los últimos datos."
-    ),
+    "Capture stopped: the layers show NO DATA until the next capture.": "Captura detenida: las capas muestran SIN DATOS hasta la próxima captura.",
     "Set up layers at any time. Press Capture above for live data.": "Configura las capas cuando quieras. Pulsa Capturar para ver datos en directo.",
     # --- Overlay modules (short texts: they are drawn in small windows) ----
     "NO DATA": "SIN DATOS",

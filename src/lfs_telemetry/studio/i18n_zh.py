@@ -1880,7 +1880,7 @@ ZH: dict[str, str] = {
     "Scene app: ": "场景应用： ",
     "No VR scene focused — start LFS in VR mode to see overlays in your headset.": "当前未聚焦 VR 场景。请以 VR 模式启动 LFS 以在头显中查看叠加层。",
     "Capture running: the layers show live data.": "正在采集：图层显示实时数据。",
-    "Capture stopped: the layers keep the last data.": "采集已停止：图层保留最后的数据。",
+    "Capture stopped: the layers show NO DATA until the next capture.": "采集已停止：下次采集前，图层显示“无数据”。",
     "Set up layers at any time. Press Capture above for live data.": "可随时设置图层。点击上方的“采集”获取实时数据。",
     # --- Overlay modules (short texts: they are drawn in small windows) ----
     "NO DATA": "无数据",
