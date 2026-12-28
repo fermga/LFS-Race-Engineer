@@ -120,9 +120,19 @@ def lap_time(lap: LapTelemetry) -> Kpi:
     seconds = lap.facts.lap_time_s
     if seconds is None or not math.isfinite(seconds):
         return _NONE
-    minutes, rest = divmod(float(seconds), 60.0)
-    shown = f"{int(minutes)}:{rest:06.3f}" if minutes else f"{rest:.3f}"
-    return Kpi(float(seconds), "s", 3, shown)
+    return Kpi(float(seconds), "s", 3, lap_time_text(seconds))
+
+
+def lap_time_text(seconds: float) -> str:
+    """``m:ss.mmm``, or ``ss.mmm`` under a minute.
+
+    Rounded to the thousandth before the minutes are taken out: a time a hair
+    under a whole minute, as a sum of sectors can be, read ``1:60.000``.
+    """
+    minutes, thousandths = divmod(round(abs(float(seconds)) * 1000.0), 60_000)
+    sign = "-" if seconds < 0 else ""
+    rest = thousandths / 1000.0
+    return f"{sign}{minutes}:{rest:06.3f}" if minutes else f"{sign}{rest:.3f}"
 
 
 # ---------------------------------------------------------------------------

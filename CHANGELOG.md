@@ -429,6 +429,8 @@ versioning; dates are UTC.
 - The circuit beside the menus stays when you tick other laps from Stint,
   Sectors or any tab other than Summary. It went away until Summary was
   opened again. Crew Chief does not show it.
+- A lap time, a mean or a sum of sectors a hair under a whole minute is
+  written `2:00.000`. It could read `1:60.000`.
 
 ## [0.7.3] — 2026-12-24
 

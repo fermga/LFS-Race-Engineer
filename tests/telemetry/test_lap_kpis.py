@@ -220,3 +220,12 @@ def test_a_lap_with_a_refuel_has_no_fuel_figure():
 
 def test_a_level_that_does_not_fall_is_no_fuel_burnt():
     assert kpis.fuel_used(_lap(fuel=np.full(N, 0.4))).text() == "0.00 %"
+
+
+def test_a_lap_time_a_hair_under_a_whole_minute_carries_into_the_minutes():
+    """Rounded to thousandths after the minutes were taken out, 119.9996 s read 1:60.000."""
+    assert kpis.lap_time_text(119.9996) == "2:00.000"
+    assert kpis.lap_time_text(59.9996) == "1:00.000"
+    assert kpis.lap_time_text(59.9994) == "59.999"
+    assert kpis.lap_time_text(83.4567) == "1:23.457"
+    assert kpis.lap_time_text(0.0) == "0.000"
