@@ -3042,7 +3042,8 @@ Consulta [Conexión con LFS](#2-conexión-con-lfs).
 - **Guía de canales…** (<kbd>F1</kbd>) describe las señales, sus
   unidades y su interpretación.
 - **Manual de usuario…** (<kbd>Mayús</kbd>+<kbd>F1</kbd>) abre este manual.
-- **Acerca de** muestra la versión y los datos de compilación disponibles.
+- **Acerca de** muestra la versión y los datos de compilación disponibles, y
+  las direcciones de Bitcoin y Ethereum para apoyar el proyecto.
 
 [Volver al índice](#índice)
 

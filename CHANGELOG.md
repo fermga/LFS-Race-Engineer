@@ -531,6 +531,8 @@ versioning; dates are UTC.
   as −0.0. **Sectors**, **Stint**, the table of **Dampers**, the reading under
   the cursor and the suggestions of **Director** used a hyphen, narrower than
   the plus.
+- **Help → About** has a Bitcoin and an Ethereum address, each with a button to
+  copy it, for whoever wants to support the project.
 
 ## [0.7.3] — 2026-12-24
 

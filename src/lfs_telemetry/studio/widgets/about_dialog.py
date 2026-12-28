@@ -2,14 +2,24 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, Qt, QUrl
-from PySide6.QtGui import QDesktopServices, QFont, QIcon, QPixmap
+from functools import partial
+
+from PySide6.QtCore import QSize, Qt, QTimer, QUrl
+from PySide6.QtGui import (
+    QDesktopServices,
+    QFont,
+    QGuiApplication,
+    QIcon,
+    QPixmap,
+)
 from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
+    QPushButton,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -24,6 +34,12 @@ from ..i18n import tr
 from ._type import FONT_FAMILY, display_family
 
 _LFS_HOME = "https://www.lfs.net/"
+# Where the author takes donations. What is sent to a wrong address is lost: a
+# test checks the checksum that each of them carries.
+DONATIONS = {
+    "Bitcoin (BTC)": "bc1qf2qahz6xcq9eaa77n96uzdjcxtdv7qvyy0ws5n",
+    "Ethereum (ETH)": "0x9219a9B07CE6DbAa459E5fCD7f2235C9E0919E2A",
+}
 
 
 class AboutDialog(QDialog):
@@ -114,8 +130,55 @@ class AboutDialog(QDialog):
         ).format(author=__author__)
         layout.addWidget(paragraph(credit))
         layout.addWidget(paragraph(tr("JaumeAC (BRM) · Test driver and software tester")))
+
+        support = QFrame()
+        support.setObjectName("support")
+        theme.set_style(
+            support,
+            "QFrame#support {background: @panel; border: 1px solid @line;border-radius: 8px;}",
+        )
+        grid = QGridLayout(support)
+        grid.setContentsMargins(14, 12, 14, 12)
+        grid.setHorizontalSpacing(14)
+        grid.setVerticalSpacing(8)
+        grid.setColumnStretch(1, 1)
+        invitation = tr(
+            "LFS Race Engineer is free. If you want to support its development, "
+            "you can send a donation to one of these addresses."
+        )
+        grid.addWidget(paragraph(invitation), 0, 0, 1, 3)
+        self._copy_buttons: list[QPushButton] = []
+        for line, (currency, address) in enumerate(DONATIONS.items(), 1):
+            grid.addWidget(QLabel(currency), line, 0)
+            shown = paragraph(address)
+            shown.setWordWrap(False)
+            shown.setAccessibleName(currency)
+            theme.set_style(shown, "font-family: Consolas, monospace;")
+            grid.addWidget(shown, line, 1)
+            copy = QPushButton(tr("Copy address"))
+            copy.setAccessibleName(f"{tr('Copy address')}: {currency}")
+            copy.setAutoDefault(False)
+            copy.setMinimumWidth(copy.sizeHint().width())
+            copy.clicked.connect(partial(self._copy, copy, address))
+            grid.addWidget(copy, line, 2)
+            self._copy_buttons.append(copy)
+        self._copy_timer = QTimer(self)
+        self._copy_timer.setSingleShot(True)
+        self._copy_timer.timeout.connect(self._name_copy_buttons)
+        layout.addWidget(support)
+
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
         buttons.button(QDialogButtonBox.StandardButton.Close).setFocus()
         self.resize(600, layout.totalHeightForWidth(600))
+
+    def _copy(self, button: QPushButton, address: str) -> None:
+        QGuiApplication.clipboard().setText(address)
+        self._name_copy_buttons()
+        button.setText(tr("Copied"))
+        self._copy_timer.start(1800)
+
+    def _name_copy_buttons(self) -> None:
+        for button in self._copy_buttons:
+            button.setText(tr("Copy address"))

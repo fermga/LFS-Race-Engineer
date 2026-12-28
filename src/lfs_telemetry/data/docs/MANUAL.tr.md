@@ -3020,7 +3020,8 @@ için **Seyirci** seçeneğini belirleyin.
 - **Kanal rehberi…** (<kbd>F1</kbd>), sinyalleri, birimlerini ve nasıl
   yorumlanacaklarını açıklar.
 - **Kullanım kılavuzu…** (<kbd>Shift</kbd>+<kbd>F1</kbd>), bu kılavuzu açar.
-- **Hakkında** öğesi, sürümü ve varsa derleme ayrıntılarını gösterir.
+- **Hakkında** öğesi, sürümü ve varsa derleme ayrıntılarını, ayrıca projeyi
+  desteklemek için Bitcoin ve Ethereum adreslerini gösterir.
 
 [Bölümlere dön](#bölümler)
 

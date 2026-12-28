@@ -331,6 +331,7 @@ FR: dict[str, str] = {
     "Reset Layout": "Réinitialiser la disposition",
     "&Language": "&Langue",
     "{author} (wuu in LFS, naiqun in CESAV) created LFS Race Engineer, inspired by his experience as a member of the CESAV community and the BRM team.": "{author} (wuu sur LFS, naiqun sur CESAV) a créé LFS Race Engineer en s’inspirant de son expérience au sein de la communauté CESAV et de l’équipe BRM.",
+    "LFS Race Engineer is free. If you want to support its development, you can send a donation to one of these addresses.": "LFS Race Engineer est gratuit. Si vous souhaitez soutenir son développement, vous pouvez envoyer un don à l’une de ces adresses.",
     "JaumeAC (BRM) · Test driver and software tester": "JaumeAC (BRM) · Pilote d’essai et testeur de l’application",
     # Studio appearance
     "&Personalization": "&Personnalisation",

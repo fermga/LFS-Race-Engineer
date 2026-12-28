@@ -2993,7 +2993,8 @@ se ti interessano solo i tempi. Vedi [Collegamento a LFS](#2-collegamento-a-lfs)
 - **Guida ai canali…** (<kbd>F1</kbd>) descrive i segnali, le unità e come
   interpretarli.
 - **Manuale utente…** (<kbd>Maiusc</kbd>+<kbd>F1</kbd>) apre questo manuale.
-- **Informazioni** mostra la versione e le informazioni disponibili sulla build.
+- **Informazioni** mostra la versione, le informazioni disponibili sulla build
+  e gli indirizzi Bitcoin ed Ethereum per sostenere il progetto.
 
 [Torna all’indice](#indice)
 
