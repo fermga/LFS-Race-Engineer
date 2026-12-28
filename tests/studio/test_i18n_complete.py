@@ -232,12 +232,6 @@ _NOT_TEXT_FUNCTIONS = {
 #: ``(file, name of the constant)``.
 _NOT_TEXT_CONSTANTS = {
     ("widgets/live_modules/_example.py", "_TRAFFIC_DRIVERS"): "driver names in the traffic preview",
-    ("models/channels_model.py", "_GROUP_ORDER"): (
-        "keys of the channel groups; shown through the channel registry's own Spanish table"
-    ),
-    ("widgets/help_dialog.py", "_GROUP_ORDER"): (
-        "keys of the channel groups; shown through the channel registry's own Spanish table"
-    ),
     ("widgets/track_elevation_dock.py", "_ENVIRONMENT_NAMES"): (
         "names LFS gives its track environments: proper names"
     ),

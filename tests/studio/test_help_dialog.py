@@ -8,6 +8,7 @@ still described the physics as it was before it was corrected.
 
 from __future__ import annotations
 
+import html
 import re
 from functools import partial
 
@@ -20,6 +21,7 @@ from PySide6.QtGui import QTextDocument
 
 from lfs_telemetry.lfs_config import REQUIRED_SETTINGS
 from lfs_telemetry.studio.i18n import AVAILABLE_LANGS, tr
+from lfs_telemetry.studio.models import ChannelTreeModel
 from lfs_telemetry.studio.widgets.help_dialog import (
     _KEY_CHANNELS,
     HelpDialog,
@@ -86,6 +88,16 @@ def test_the_rows_are_in_the_language_of_the_page(pages):
     assert _flat(brake_es.interpretation) not in pages["en"]
     assert _flat(brake_en.interpretation) in pages["en"]
     assert _flat(brake_en.interpretation) not in pages["es"]
+
+
+def test_the_guide_lists_the_groups_as_the_panel_of_channels_does(qapp):
+    """Each had an order of its own, and they had come apart."""
+    model = ChannelTreeModel()
+    panel = [model.item(row).text() for row in range(model.rowCount())]
+    assert len(panel) > 8
+    titles = re.findall(r"<h3>(.*?)</h3>", build_help_html())
+    guide = [html.unescape(title) for title in titles]
+    assert [title for title in guide if title in panel] == panel
 
 
 @pytest.mark.parametrize("language", LANGUAGES)

@@ -809,9 +809,12 @@ def interface_texts(language: str) -> set[str]:
     pytest.importorskip("PySide6")
     from lfs_telemetry.app.observer_pits import pit_strings
 
-    return {_tidy(shown(text, language)) for text in _interface_literals()} | {
-        _tidy(text) for text in pit_strings(language).values()
-    }
+    return (
+        {_tidy(shown(text, language)) for text in _interface_literals()}
+        | {_tidy(text) for text in pit_strings(language).values()}
+        # The groups of channels, which the Channels panel and the guide list.
+        | {_tidy(name) for name in _group_names(language).values()}
+    )
 
 
 @pytest.fixture

@@ -825,8 +825,29 @@ def group_help(group: str, language: str | None = None) -> str:
     return _interpretation_for_lang("", group, language=(language or "en").lower())
 
 
+#: The order in which a browser of channels lists the groups. One that is not
+#: here, such as that of the columns of a file which the registry does not
+#: know, goes after them, by name.
+GROUP_ORDER: tuple[str, ...] = (
+    "Driver",
+    "Vehicle",
+    "Engine",
+    "Chassis",
+    "Suspension",
+    "Tyre",
+    "Derived",
+    "Track",
+    "Aids",
+    "Lap",
+    "Context",
+)
+
+
 def channels_by_group(columns: list[str] | None = None) -> dict[str, list[ChannelInfo]]:
     """Group known channels by ``group`` for tree-style channel browsers.
+
+    The groups come in the order of :data:`GROUP_ORDER`, and the channels
+    of each one by their label.
 
     If ``columns`` is given, restrict the listing to those (handy after
     inspecting a real DataFrame's ``df.columns``); every one of them is
@@ -843,7 +864,8 @@ def channels_by_group(columns: list[str] | None = None) -> dict[str, list[Channe
         groups.setdefault(info.group, []).append(info)
     for items in groups.values():
         items.sort(key=lambda i: i.label)
-    return groups
+    known = [group for group in GROUP_ORDER if group in groups]
+    return {group: groups[group] for group in known + sorted(groups.keys() - set(known))}
 
 
 __all__ = [

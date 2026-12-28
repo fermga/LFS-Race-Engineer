@@ -524,6 +524,9 @@ versioning; dates are UTC.
 - A lap file renamed by hand, such as `stint_lap5.csv` or `stint_LAP117.CSV`,
   counts as a lap everywhere. The list of captures took it as one, and the lap
   folders and Observer did not.
+- The **Channels** panel lists its groups in the order of the channel guide
+  (**F1**): **Vehicle** before **Engine**, and **Track**, **Lap** and **Context**
+  in their places, where they came last. Each of the two had an order of its own.
 - Every difference in Studio is written alike, with a real minus sign and never
   as −0.0. **Sectors**, **Stint**, the table of **Dampers**, the reading under
   the cursor and the suggestions of **Director** used a hyphen, narrower than

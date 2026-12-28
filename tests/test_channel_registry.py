@@ -286,6 +286,15 @@ def test_unknown_columns_still_get_pattern_help():
     assert channel_info("totally_made_up_column").interpretation == ""
 
 
+def test_the_groups_come_in_one_order_with_the_unknown_ones_last():
+    """The panel of channels and the guide had an order each, and they had come apart."""
+    from lfs_telemetry.telemetry.channels import GROUP_ORDER
+
+    assert list(channels_by_group()) == list(GROUP_ORDER)
+    of_a_file = channels_by_group(["zz_mine", "speed_ms", "track_s_m", "throttle", "rpm"])
+    assert list(of_a_file) == ["Driver", "Vehicle", "Engine", "Track", "Other"]
+
+
 def test_browser_listing_leaves_text_columns_out():
     text_columns = {c for c, info in CHANNELS.items() if not info.plottable}
     assert {"car", "ctx_track", "gear_label", "segment_kind"} <= text_columns
