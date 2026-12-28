@@ -15,7 +15,8 @@ from pathlib import Path
 import pytest
 
 from lfs_telemetry.app import assistant_link as link
-from lfs_telemetry.app.assistant_server import NAME, STOP_EVENT, make_server
+from lfs_telemetry.app.assistant_server import STOP_EVENT, make_server
+from lfs_telemetry.app.assistant_tools import Reader, tools
 from lfs_telemetry.build_info import get_build_info
 
 REPO = Path(__file__).resolve().parents[1]
@@ -96,12 +97,13 @@ def test_an_assistant_starts_it_asks_and_leaves(assistant, tmp_path):
     client = assistant()
     opened = client.open()
     assert opened["serverInfo"] == {
-        "name": NAME,
+        "name": link.NAME,
         "title": "LFS Race Engineer",
         "version": get_build_info().version,
     }
     assert "LFS Race Engineer" in opened["instructions"]
-    assert len(client.ask("tools/list")["tools"]) == 12
+    listed = [tool["name"] for tool in client.ask("tools/list")["tools"]]
+    assert listed == [tool.name for tool in tools(Reader())]
     result = client.ask("tools/call", name="lap_report", arguments={})
     assert "isError" not in result
     assert json.loads(result["content"][0]["text"])["lap"] == LAP

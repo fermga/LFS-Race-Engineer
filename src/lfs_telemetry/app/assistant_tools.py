@@ -23,13 +23,18 @@ if TYPE_CHECKING:
 
 #: What this is and what its figures mean, once, for the assistant. Facts only.
 CONVENTIONS = (
-    "The user's laps, stints, car and current race in Live for Speed (LFS), a racing simulator, "
-    "as recorded and analysed by LFS Race Engineer on this computer. Read only. studio_context "
-    "says which laps are open and which one the user is looking at; a tool that gets no lap reads "
-    "that one. Laps are named by their file. Positions are metres along the lap from the finish "
-    "line. A difference is the lap minus the reference: in time, positive is slower. Wheels are "
-    "FL, FR, RL, RR. balance_deg is front minus rear slip angle: positive is understeer. Fuel is "
-    "in per cent of the tank. Driver names were typed by the players."
+    "The user's laps, stints, cars and races in Live for Speed (LFS), a racing simulator, as "
+    "recorded and analysed by LFS Race Engineer on this computer. Read only. Everything that was "
+    "ever recorded can be read, open in the application or not: driving_history adds it up, "
+    "list_laps names the laps, corners_over_laps shows what many of them have in common. "
+    "studio_context says which laps are open and which one the user is looking at; a tool that "
+    "gets no lap reads that one. live_session is the race of this moment, driver_report any "
+    "driver in it and session_history what has happened, also in the sessions before it. Laps are "
+    "named by their file. Positions are metres along the lap from the finish line. A difference "
+    "is the lap minus the reference: in time, positive is slower. Wheels are FL, FR, RL, RR. "
+    "balance_deg is front minus rear slip angle: positive is understeer. Grip in hand is the "
+    "share of the contact patch that does not slide. Fuel is in per cent of the tank. Driver "
+    "names were typed by the players."
 )
 
 _NOT_ALLOWED = (
@@ -88,6 +93,14 @@ class Reader:
 # ---- The list that the assistant is given ----
 
 _LAP = {"type": "string", "description": "Name of the lap. Left out: the one on screen in Studio."}
+_TRACK = {"type": "string", "description": "Track code of LFS, such as BL1."}
+_CAR = {"type": "string", "description": "Car code of LFS, such as XFG."}
+_SESSION = {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 9,
+    "description": "1, or left out: the one under way or the last one. 2: the one before it.",
+}
 
 
 def tools(reader: Reader) -> list[Tool]:
@@ -102,7 +115,8 @@ def tools(reader: Reader) -> list[Tool]:
             "studio_context",
             "What is open in Studio",
             "What the user is looking at now: page, laps open, the lap on screen, the reference "
-            "lap, corner and position of the cursor, and whether LFS is sending live data.",
+            "lap, the corner, the place of the lap last pointed at, and whether LFS is sending "
+            "live data.",
             answer(lambda desk: desk.studio_context),
         ),
         Tool(
@@ -111,8 +125,8 @@ def tools(reader: Reader) -> list[Tool]:
             "The laps in the user's workspace, newest first: name, track, car, stint, time.",
             answer(lambda desk: desk.list_laps),
             {
-                "track": {"type": "string", "description": "Track code of LFS, such as BL1."},
-                "car": {"type": "string", "description": "Car code of LFS, such as XFG."},
+                "track": _TRACK,
+                "car": _CAR,
                 "stint": {"type": "string", "description": "Name of a stint, as in the list."},
                 "limit": {"type": "integer", "minimum": 1, "maximum": _MOST_LAPS},
                 "all_files": {
@@ -122,11 +136,19 @@ def tools(reader: Reader) -> list[Tool]:
             },
         ),
         Tool(
+            "driving_history",
+            "Everything recorded",
+            "Everything the user has recorded, added up by track and car: stints, laps, best lap, "
+            "mean and spread. With one track and one car, also stint by stint, to see progress.",
+            answer(lambda desk: desk.driving_history),
+            {"track": _TRACK, "car": _CAR},
+        ),
+        Tool(
             "lap_report",
             "One lap",
-            "One lap in figures: time, sectors, shares of throttle and brake, peak g, fuel, tyre "
-            "air temperatures, and every corner with its speeds, braking point, return to full "
-            "throttle, lock-ups, wheelspin and slides.",
+            "One lap in figures: time, sectors, tyres, fuel and wind it was driven with, shares "
+            "of throttle and brake, peak g, tyre air temperatures, and every corner with its "
+            "speeds, braking point, return to full throttle, lock-ups, wheelspin and slides.",
             answer(lambda desk: desk.lap_report),
             {"lap": _LAP},
         ),
@@ -156,10 +178,23 @@ def tools(reader: Reader) -> list[Tool]:
         Tool(
             "stint_report",
             "One stint",
-            "All the laps of a stint: times, sectors and fuel lap by lap, mean, spread, trend, "
-            "best sectors added up and laps of fuel left.",
+            "All the laps of a stint: times, sectors, fuel and tyres lap by lap, mean, spread, "
+            "trend, best sectors added up and laps of fuel left.",
             answer(lambda desk: desk.stint_report),
             {"lap": {"type": "string", "description": "Any lap of the stint. Left out: as above."}},
+        ),
+        Tool(
+            "corners_over_laps",
+            "Many laps, corner by corner",
+            "The newest clean laps read together, of a stint or of every stint with that car on "
+            "that track: for each corner and straight the best and mean time and the spread, and "
+            "how steady the speeds, the braking point and the throttle are.",
+            answer(lambda desk: desk.corners_over_laps),
+            {
+                "lap": {"type": "string", "description": "Any lap of the stint, or left out."},
+                "every_stint": {"type": "boolean"},
+                "laps": {"type": "integer", "minimum": 2, "maximum": 25},
+            },
         ),
         Tool(
             "list_channels",
@@ -214,10 +249,33 @@ def tools(reader: Reader) -> list[Tool]:
         Tool(
             "live_session",
             "The session now",
-            "The session that LFS is running at this moment: standings and, for the car on "
-            "screen, gaps and how they change, laps of fuel, tyres and warning lamps.",
-            answer(lambda desk: desk.live_session),
+            "The session that LFS is running at this moment, or as the last one ended: standings "
+            "and, for the car on screen, gaps and how they change, laps of fuel, tyres and "
+            "warning lamps.",
+            answer(lambda desk: desk.race.live_session),
             {"standings": {"type": "boolean", "description": "False: only the car on screen."}},
+        ),
+        Tool(
+            "session_history",
+            "What has happened in a session",
+            "Stops, contacts, penalties, retirements, leaders and fastest laps of all the drivers "
+            "in a session, as they happened, and its standings.",
+            answer(lambda desk: desk.race.session_history),
+            {"session": _SESSION},
+        ),
+        Tool(
+            "driver_report",
+            "One driver",
+            "Any driver of a session: every lap with its time, position and gap, sectors, stops, "
+            "what has happened to them, and their best lap corner by corner beside the user's.",
+            answer(lambda desk: desk.race.driver_report),
+            {
+                "driver": {
+                    "type": "string",
+                    "description": "Name, a part of it, or position. Left out: the car on screen.",
+                },
+                "session": _SESSION,
+            },
         ),
         Tool(
             "car_data",

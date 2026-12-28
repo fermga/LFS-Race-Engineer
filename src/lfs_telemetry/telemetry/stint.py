@@ -631,7 +631,7 @@ def _lap_metrics(idx: int, lap: LapTelemetry) -> dict[str, Any]:
         row.update(_friction_metrics(enr, wheel))
         row.update(_tyre_temperature_metrics(raw, wheel))
         row.update(_slip_metrics(raw, wheel))
-        grip = _grip_index(raw, wheel)
+        grip = grip_index(raw, wheel)
         if grip is not None:
             row[f"grip_idx_{wheel}"] = grip
         peak_load = _finite(raw, f"wheel_{wheel}_vertical_load_n")
@@ -733,7 +733,7 @@ def _slip_metrics(raw: pd.DataFrame, wheel: str) -> dict[str, Any]:
     return out
 
 
-def _grip_index(raw: pd.DataFrame, wheel: str) -> float | None:
+def grip_index(raw: pd.DataFrame, wheel: str) -> float | None:
     """Grip the tyre of ``wheel`` had in hand over the lap, 0..100.
 
     LFS reports the share of the contact patch of each tyre that slides

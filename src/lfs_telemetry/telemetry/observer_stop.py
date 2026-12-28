@@ -9,7 +9,8 @@ from typing import Any
 from .constants import WHEEL_ORDER_WIRE
 from .protocol.packets import PSE_REFUEL, PSE_SETUP, pit_repair_zones
 
-_COMPOUNDS = ("R1", "R2", "R3", "R4", "Road Super", "Road Normal", "Hybrid", "Knobbly")
+#: The names of the tyres, by the number that LFS gives them.
+COMPOUNDS = ("R1", "R2", "R3", "R4", "Road Super", "Road Normal", "Hybrid", "Knobbly")
 
 
 def completed_stop(raw: object, plid: int) -> dict[str, Any] | None:
@@ -40,8 +41,8 @@ def completed_stop(raw: object, plid: int) -> dict[str, Any] | None:
             if type(code) is int:
                 if code == 255:
                     changes[corner] = None  # Explicitly unchanged. Missing means unknown.
-                elif 0 <= code < len(_COMPOUNDS):
-                    changes[corner] = _COMPOUNDS[code]
+                elif 0 <= code < len(COMPOUNDS):
+                    changes[corner] = COMPOUNDS[code]
         if changes:
             report["tyres"] = changes
     return report

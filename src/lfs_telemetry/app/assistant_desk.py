@@ -1,10 +1,12 @@
 """The answers to what an assistant asks (:mod:`.assistant_tools`).
 
 An assistant reads what the pages of Studio and Observer show, worked out by
-the same functions: nothing is calculated here. An answer has the unit in the
-name of each figure, ``None`` where there is no value, and its tables as
-``columns`` and ``rows``. It says what the figures are, and never what to do
-with them.
+the same functions, of any lap that was ever recorded and of all of them
+together. An answer has the unit in the name of each figure, ``None`` where
+there is no value, and its tables as ``columns`` and ``rows``. It says what the
+figures are, and never what to do with them.
+
+The laps are here, and the sessions of LFS in :mod:`.assistant_race`.
 
 A lap is called by the name of its file. No answer holds a folder of the
 computer. The names that other players typed are only ever values.
@@ -15,13 +17,13 @@ one thread, with the first question.
 
 from __future__ import annotations
 
-import json
 import re
 import threading
 import time
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
+from statistics import fmean, pstdev
 from typing import Any
 
 import numpy as np
@@ -30,7 +32,7 @@ from ..app_paths import manual_doc_path
 from ..telemetry import lap_kpis as k
 from ..telemetry.catalog import CaptureInfo, discover_captures, sort_captures
 from ..telemetry.channels import ChannelInfo, channel_info, channels_by_group
-from ..telemetry.constants import WHEEL_ORDER_CANON
+from ..telemetry.constants import WHEEL_ORDER_CANON, WHEEL_ORDER_WIRE
 from ..telemetry.corner_report import (
     CornerFigures,
     Zone,
@@ -42,21 +44,27 @@ from ..telemetry.corner_report import (
 from ..telemetry.corners import corners_of
 from ..telemetry.damper_histogram import DEFAULT_LOW_SPEED_MPS, damper_histogram
 from ..telemetry.display import display_for
-from ..telemetry.finite import finite
 from ..telemetry.lap import LapTelemetry
-from ..telemetry.lap_kpis import Kpi
+from ..telemetry.lap_averages import clean_lap_numbers
 from ..telemetry.observables import resolve_car_spec
-from ..telemetry.observer_feed import GapWatch, PlaceWatch, TyreWatch, observer_state
+from ..telemetry.observer_stop import COMPOUNDS
 from ..telemetry.sectors import sector_times_s
 from ..telemetry.session_laps import SessionLaps, official_sectors_ms
+from ..telemetry.stint import grip_index
 from . import assistant_link as link
 from .assistant_protocol import ToolError
+from .assistant_race import RaceDesk
+from .assistant_values import kpi, less, moment, rounded, seconds, table
 from .state import WorkspaceState
 
 #: Files looked at again after this long (s): a lap recorded meanwhile is found.
 _LISTING_S = 2.0
 #: Laps of a stint that are read in one answer, the newest ones.
 _MOST_OF_A_STINT = 60
+#: Cars and tracks, and stints of one of them, that go in an answer.
+_MOST_DRIVEN = 80
+#: Laps that are set side by side when nobody says how many.
+_LAPS_BESIDE = 10
 #: What a page of the manual may take, in characters.
 _PAGE = 9000
 #: Channels that are explained in a list. A longer one only names them.
@@ -72,31 +80,6 @@ _LEFT_OUT = {
 }
 #: Figures that a table of values may have. Thousands of them would not be read.
 _MOST_CELLS = 2400
-#: A live file that has not changed for this long (s) is of a capture that stopped.
-_LIVE_S = 3.0
-
-
-def _round(value: Any, digits: int = 2) -> float | int | None:
-    number = finite(value)
-    if number is None:
-        return None
-    return round(number) if digits == 0 else round(number, digits) + 0.0  # never -0.0
-
-
-def _less(value: Any, other: Any, digits: int = 2) -> float | int | None:
-    """*value* minus *other*, when both are there."""
-    one, two = finite(value), finite(other)
-    return None if one is None or two is None else _round(one - two, digits)
-
-
-def _kpi(figures: Mapping[str, Kpi], key: str) -> float | int | None:
-    """A figure of a page of Studio, with the decimals that it has there."""
-    figure = figures.get(key)
-    return None if figure is None else _round(figure.value, figure.decimals)
-
-
-def _table(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> dict[str, Any]:
-    return {"columns": list(columns), "rows": [list(row) for row in rows]}
 
 
 class Desk:
@@ -110,7 +93,7 @@ class Desk:
         self._workspace: WorkspaceState | None = None
         self._listed: tuple[float, Path, dict[str, CaptureInfo]] | None = None
         self._lock = threading.Lock()
-        self._live = _LiveWatch(now)
+        self.race = RaceDesk(now)
 
     # ----- What there is --------------------------------------------
 
@@ -211,7 +194,7 @@ class Desk:
             "language": state.get("language"),
             "laps_in_workspace": len(laps),
             "newest_lap": next(reversed(laps), None),
-            "live_data": self._live.path(state) is not None,
+            "live_data": self.race.live(),
         }
         if studio is not None:
             open_laps = [self._name_of(path, laps) for path in studio.get("laps") or ()]
@@ -221,28 +204,33 @@ class Desk:
                 "lap_on_screen": self._name_of(studio.get("lap"), laps),
                 "reference": self._name_of(studio.get("reference"), laps),
                 "corner": studio.get("corner"),
-                "cursor_m": _round(studio.get("cursor_m"), 1),
+                "pointed_at_m": rounded(studio.get("cursor_m"), 1),
                 "recording": bool(studio.get("recording")),
             }
         return answer
 
-    def list_laps(self, state: Mapping[str, Any], args: Mapping[str, Any]) -> dict[str, Any]:
-        laps = self.laps(state)
+    def _chosen(
+        self, state: Mapping[str, Any], args: Mapping[str, Any]
+    ) -> list[tuple[str, CaptureInfo]]:
+        """The recordings of a track, a car or a stint, or all of them. The newest first."""
         track, car = str(args.get("track") or "").upper(), str(args.get("car") or "").upper()
         stint = str(args.get("stint") or "")
-        chosen = [
+        return [
             (name, info)
-            for name, info in reversed(laps.items())
+            for name, info in reversed(self.laps(state).items())
             if (not track or (info.track or "").upper() == track)
             and (not car or (info.car or "").upper() == car)
             and (not stint or info.path.parent.name == stint)
             and (args.get("all_files") or info.counts_as_lap)
         ]
+
+    def list_laps(self, state: Mapping[str, Any], args: Mapping[str, Any]) -> dict[str, Any]:
+        chosen = self._chosen(state, args)
         shown = chosen[: int(args.get("limit") or 30)]
         return {
             "order": "newest first",
             "found": len(chosen),
-            "laps": _table(
+            "laps": table(
                 ("lap", "track", "car", "stint", "number", "time_s", "from_the_grid", "kind"),
                 [
                     (
@@ -251,7 +239,7 @@ class Desk:
                         info.car,
                         info.path.parent.name,
                         info.lap_index,
-                        _round(info.lap_time_s, 3),
+                        rounded(info.lap_time_s, 3),
                         info.race_start,
                         info.kind if info.complete else "cut short",
                     )
@@ -259,6 +247,55 @@ class Desk:
                 ],
             ),
         }
+
+    def driving_history(self, state: Mapping[str, Any], args: Mapping[str, Any]) -> dict[str, Any]:
+        driven: dict[tuple[str | None, str | None], dict[str, list[tuple[str, CaptureInfo]]]] = {}
+        for name, info in self._chosen(state, args):
+            stints = driven.setdefault((info.track, info.car), {})
+            stints.setdefault(info.path.parent.name, []).append((name, info))
+        if not driven:
+            raise ToolError("No whole lap was recorded with that. list_laps says what there is.")
+        rows = []
+        for (track, car), stints in driven.items():
+            laps = [lap for stint in stints.values() for lap in stint]
+            metres = sum(info.distance_m or 0.0 for _name, info in laps)
+            rows.append(
+                (
+                    track,
+                    car,
+                    len(stints),
+                    rounded(metres / 1000.0, 0),
+                    _day(laps[-1][1]),
+                    _day(laps[0][1]),
+                    *_added_up(laps),
+                )
+            )
+        heads = (
+            "laps",
+            "best_s",
+            "best_lap",
+            "clean_laps",
+            "mean_of_clean_s",
+            "standard_deviation_s",
+        )
+        answer: dict[str, Any] = {
+            "order": "newest first",
+            "a_clean_lap": "within 3 per cent of the best one, and not from the grid",
+            "driven": table(
+                ("track", "car", "stints", "km", "first_day", "last_day", *heads),
+                rows[:_MOST_DRIVEN],
+            ),
+            "left_out": max(0, len(rows) - _MOST_DRIVEN),
+        }
+        if len(driven) == 1:
+            # One car on one track: how it has gone from one stint to the next.
+            (stints,) = driven.values()
+            answer["stints"] = table(
+                ("stint", *heads),
+                [(name, *_added_up(laps)) for name, laps in list(stints.items())[:_MOST_DRIVEN]],
+            )
+            answer["stints_left_out"] = max(0, len(stints) - _MOST_DRIVEN)
+        return answer
 
     # ----- Laps -----------------------------------------------------
 
@@ -274,44 +311,52 @@ class Desk:
         facts = lap.facts
         official = official_sectors_ms(lap)
         corners = corners_of(lap)
-        table = corner_table([lap], corners)
+        figures = corner_table([lap], corners)
         return {
             "lap": name,
             "track": lap.track,
             "car": facts.car,
-            "time_s": _round(facts.lap_time_s, 3),
+            "time_s": rounded(facts.lap_time_s, 3),
             "whole_lap": facts.complete,
             "from_the_grid": facts.is_race_start,
-            "length_m": _round(lap.track_length_m, 0),
+            "driven_with": _driven_with(lap),
+            "length_m": rounded(lap.track_length_m, 0),
             "figures": {
-                "top_speed_kmh": _round(k.top_speed(lap).value, 1),
-                "full_throttle_pct_of_time": _round(k.full_throttle_share(lap).value, 1),
-                "braking_pct_of_time": _round(k.braking_share(lap).value, 1),
-                "no_pedal_pct_of_time": _round(k.coasting_share(lap).value, 1),
-                "a_tyre_at_its_limit_pct_of_time": _round(k.at_the_limit_share(lap).value, 1),
-                "peak_lateral_g": _round(k.peak_lateral_g(lap).value),
-                "peak_braking_g": _round(k.peak_braking_g(lap).value),
-                "peak_traction_g": _round(k.peak_traction_g(lap).value),
-                "max_rpm": _round(k.max_rpm(lap).value, 0),
-                "gear_changes": _round(k.gear_changes(lap).value, 0),
-                "times_braked": _round(k.brake_applications(lap).value, 0),
-                "brake_force_on_the_front_pct": _round(k.brake_bias_front(lap).value, 1),
-                "balance_deg_in_corners": _round(k.cornering_balance(lap).value),
-                "fuel_used_pct": _round(k.fuel_used(lap).value),
+                "top_speed_kmh": rounded(k.top_speed(lap).value, 1),
+                "full_throttle_pct_of_time": rounded(k.full_throttle_share(lap).value, 1),
+                "braking_pct_of_time": rounded(k.braking_share(lap).value, 1),
+                "no_pedal_pct_of_time": rounded(k.coasting_share(lap).value, 1),
+                "a_tyre_at_its_limit_pct_of_time": rounded(k.at_the_limit_share(lap).value, 1),
+                "peak_lateral_g": rounded(k.peak_lateral_g(lap).value),
+                "peak_braking_g": rounded(k.peak_braking_g(lap).value),
+                "peak_traction_g": rounded(k.peak_traction_g(lap).value),
+                "max_rpm": rounded(k.max_rpm(lap).value, 0),
+                "gear_changes": rounded(k.gear_changes(lap).value, 0),
+                "times_braked": rounded(k.brake_applications(lap).value, 0),
+                "brake_force_on_the_front_pct": rounded(k.brake_bias_front(lap).value, 1),
+                "in_corners_pct_of_time": rounded(k.cornering_share(lap).value, 1),
+                "balance_deg_in_corners": rounded(k.cornering_balance(lap).value),
+                "fuel_used_pct": rounded(k.fuel_used(lap).value),
             },
             "sectors_s": [round(ms / 1000.0, 3) for ms in official]
             if official
-            else [_round(seconds, 3) for seconds in sector_times_s(lap)],
+            else [rounded(seconds, 3) for seconds in sector_times_s(lap)],
             "sectors_are": "those of LFS" if official else "thirds of the lap",
-            "corners": _table(
-                ("corner", "turns", *_CORNER),
+            "corners": table(
+                ("corner", "turns", "apex_m", "radius_m", *_CORNER),
                 [
-                    (corner.number, corner.kind, *_corner_row(row[0], corner.apex_m))
-                    for corner, row in zip(corners, table, strict=True)
+                    (
+                        corner.number,
+                        corner.kind,
+                        rounded(corner.apex_m, 0),
+                        rounded(corner.radius_m, 0),
+                        *_corner_row(row[0], corner.apex_m),
+                    )
+                    for corner, row in zip(corners, figures, strict=True)
                 ],
             ),
             "tyre_air_c_at_the_end": {
-                wheel: _round(k.tyre_temperature_end(lap, wheel).value, 0)
+                wheel: rounded(k.tyre_temperature_end(lap, wheel).value, 0)
                 for wheel in WHEEL_ORDER_CANON
             },
         }
@@ -326,12 +371,12 @@ class Desk:
             wheels.append(
                 (
                     wheel,
-                    _round(k.tyre_temperature_end(lap, wheel).value, 0),
-                    _round(k.at_the_limit_share(lap, one).value, 1),
-                    _round(k.flag_seconds(lap, "wheel_*_lockup", one).value),
-                    _round(k.flag_seconds(lap, "wheel_*_wheelspin", one).value),
-                    _round(k.flag_seconds(lap, "wheel_*_sliding", one).value),
-                    _round(k.suspension_travel(lap, one).value, 1),
+                    rounded(k.tyre_temperature_end(lap, wheel).value, 0),
+                    rounded(k.at_the_limit_share(lap, one).value, 1),
+                    rounded(k.flag_seconds(lap, "wheel_*_lockup", one).value),
+                    rounded(k.flag_seconds(lap, "wheel_*_wheelspin", one).value),
+                    rounded(k.flag_seconds(lap, "wheel_*_sliding", one).value),
+                    rounded(k.suspension_travel(lap, one).value, 1),
                 )
             )
             column = f"wheel_{wheel}_susp_speed_mps"
@@ -339,12 +384,12 @@ class Desk:
                 dampers.append(
                     (
                         wheel,
-                        _round(work.bump_low_pct, 1),
-                        _round(work.bump_high_pct, 1),
-                        _round(work.rebound_low_pct, 1),
-                        _round(work.rebound_high_pct, 1),
-                        _round(1000 * work.bump_avg_mps, 1),
-                        _round(1000 * work.rebound_avg_mps, 1),
+                        rounded(work.bump_low_pct, 1),
+                        rounded(work.bump_high_pct, 1),
+                        rounded(work.rebound_low_pct, 1),
+                        rounded(work.rebound_high_pct, 1),
+                        rounded(1000 * work.bump_avg_mps, 1),
+                        rounded(1000 * work.rebound_avg_mps, 1),
                     )
                 )
         corners = corners_of(lap)
@@ -356,15 +401,15 @@ class Desk:
                 (
                     corner.number,
                     corner.kind,
-                    *(_kpi(slides, key) for key in ("lateral", "balance", "front", "rear")),
-                    *(_kpi(moves, key) for key in ("front", "rear", "roll", "pitch")),
+                    *(kpi(slides, key) for key in ("lateral", "balance", "front", "rear")),
+                    *(kpi(moves, key) for key in ("front", "rear", "roll", "pitch")),
                 )
             )
         return {
             "lap": name,
             "track": lap.track,
             "car": lap.facts.car,
-            "wheels": _table(
+            "wheels": table(
                 (
                     "wheel",
                     "tyre_air_c_at_the_end",
@@ -376,8 +421,8 @@ class Desk:
                 ),
                 wheels,
             ),
-            "dampers_low_speed_is_below_mm_s": _round(1000 * DEFAULT_LOW_SPEED_MPS, 0),
-            "dampers": _table(
+            "dampers_low_speed_is_below_mm_s": rounded(1000 * DEFAULT_LOW_SPEED_MPS, 0),
+            "dampers": table(
                 (
                     "wheel",
                     "slow_bump_pct",
@@ -389,10 +434,10 @@ class Desk:
                 ),
                 dampers,
             ),
-            "roll_deg_per_g": _round(k.roll_per_g(lap).value),
-            "balance_deg_in_corners": _round(k.cornering_balance(lap).value),
-            "brake_force_on_the_front_pct": _round(k.brake_bias_front(lap).value, 1),
-            "corners": _table(
+            "roll_deg_per_g": rounded(k.roll_per_g(lap).value),
+            "balance_deg_in_corners": rounded(k.cornering_balance(lap).value),
+            "brake_force_on_the_front_pct": rounded(k.brake_bias_front(lap).value, 1),
+            "corners": table(
                 (
                     "corner",
                     "turns",
@@ -423,32 +468,106 @@ class Desk:
         where = [
             (
                 _stretch(zone),
-                _round(zone.start_m, 0),
-                _round(zone.end_m, 0),
-                _round(their[i], 3),
-                _less(own[i], their[i], 3),
+                rounded(zone.start_m, 0),
+                rounded(zone.end_m, 0),
+                rounded(their[i], 3),
+                less(own[i], their[i], 3),
             )
             for i, zone in enumerate(cut)
         ]
         told = sorted((row for row in where if row[4] is not None), key=lambda row: -(row[4] or 0))
-        table = corner_table([lap, ref], corners)
+        by_corner = corner_table([lap, ref], corners)
         return {
             "lap": name,
             "reference": against,
             "reference_is": why,
             "track": lap.track,
             "cars": [lap.facts.car, ref.facts.car],
-            "times_s": [_round(lap.facts.lap_time_s, 3), _round(ref.facts.lap_time_s, 3)],
-            "difference_s": _less(lap.facts.lap_time_s, ref.facts.lap_time_s, 3),
+            "driven_with": [_driven_with(lap), _driven_with(ref)],
+            "times_s": [rounded(lap.facts.lap_time_s, 3), rounded(ref.facts.lap_time_s, 3)],
+            "difference_s": less(lap.facts.lap_time_s, ref.facts.lap_time_s, 3),
             "loses_most": [[row[0], row[4]] for row in told[:3] if (row[4] or 0) > 0],
             "gains_most": [[row[0], row[4]] for row in told[::-1][:3] if (row[4] or 0) < 0],
-            "where": _table(("stretch", "from_m", "to_m", "reference_s", "difference_s"), where),
-            "corners": _table(
+            "where": table(("stretch", "from_m", "to_m", "reference_s", "difference_s"), where),
+            "corners": table(
                 ("corner", "turns", "of", *_CORNER),
                 [
                     (corner.number, corner.kind, whose, *_corner_row(figures, corner.apex_m))
-                    for corner, row in zip(corners, table, strict=True)
+                    for corner, row in zip(corners, by_corner, strict=True)
                     for whose, figures in zip(("lap", "reference"), row, strict=True)
+                ],
+            ),
+        }
+
+    def corners_over_laps(
+        self, state: Mapping[str, Any], args: Mapping[str, Any]
+    ) -> dict[str, Any]:
+        laps = self.laps(state)
+        name = self._pick(state, args.get("lap"))
+        one = laps[name]
+        alike = [
+            (other, info.lap_time_s)
+            for other, info in reversed(laps.items())
+            if info.counts_as_lap
+            and not info.race_start
+            and (info.track, info.car) == (one.track, one.car)
+            and (args.get("every_stint") or info.path.parent == one.path.parent)
+        ]
+        clean = [alike[n - 1] for n in clean_lap_numbers([time_s for _name, time_s in alike])]
+        most = int(args.get("laps") or _LAPS_BESIDE)
+        if len(clean) < 2:
+            raise ToolError(
+                "It takes two clean laps, and that stint has not got them. With every_stint, those "
+                f"of any stint with {one.car} at {one.track} are read."
+            )
+        first = self._whole(state, clean[0][0])
+        corners = corners_of(first)
+        cut = zones(corners, float(first.track_length_m or 0.0))
+        # One lap after another: twenty of them whole do not have to be in memory.
+        times, driven = [], []
+        for other, _time_s in clean[:most]:
+            lap = self._whole(state, other)
+            times.append(zone_times(lap, cut))
+            driven.append([row[0] for row in corner_table([lap], corners)])
+        stretches = []
+        for i, zone in enumerate(cut):
+            values = [float(row[i]) for row in times if np.isfinite(row[i])]
+            best, mean = min(values, default=None), fmean(values) if values else None
+            stretches.append(
+                (
+                    _stretch(zone),
+                    rounded(zone.start_m, 0),
+                    rounded(zone.end_m, 0),
+                    rounded(best, 3),
+                    rounded(mean, 3),
+                    _spread(values, 3),
+                    less(mean, best, 3),
+                )
+            )
+        lost = sorted((row for row in stretches if row[6]), key=lambda row: -(row[6] or 0.0))
+        return {
+            "track": one.track,
+            "car": one.car,
+            "laps": table(("lap", "time_s"), [(o, rounded(t, 3)) for o, t in clean[:most]]),
+            "older_laps_left_out": max(0, len(clean) - most),
+            "mean_lap_s": rounded(fmean(t for _o, t in clean[:most] if t), 3),
+            "best_stretches_added_up_s": rounded(sum(row[3] or 0.0 for row in stretches), 3),
+            "loses_most_on_average": [[row[0], row[6]] for row in lost[:5]],
+            "sd": "standard deviation over these laps",
+            "stretches": table(
+                ("stretch", "from_m", "to_m", "best_s", "mean_s", "sd_s", "mean_minus_best_s"),
+                stretches,
+            ),
+            "corners": table(
+                ("corner", "turns", "apex_m", *_OVER_LAPS),
+                [
+                    (
+                        corner.number,
+                        corner.kind,
+                        rounded(corner.apex_m, 0),
+                        *_over_laps([row[i] for row in driven], corner.apex_m),
+                    )
+                    for i, corner in enumerate(corners)
                 ],
             ),
         }
@@ -464,18 +583,26 @@ class Desk:
         ]
         session = SessionLaps()
         named: dict[int, str] = {}
+        tyres = []
         for other, info in files[-_MOST_OF_A_STINT:]:
-            added = session.add(self.load(state, info))
+            lap = self.load(state, info)
+            added = session.add(lap)
             if added is not None:
                 named[added[0]] = other
+                tyres.append(
+                    (
+                        other,
+                        *(
+                            rounded(k.tyre_temperature_end(lap, wheel).value, 0)
+                            for wheel in WHEEL_ORDER_CANON
+                        ),
+                        *(rounded(grip_index(lap.raw, wheel), 1) for wheel in WHEEL_ORDER_CANON),
+                    )
+                )
         listing = session.listing()
         if not listing["laps"]:
             raise ToolError("That stint has no whole, timed lap.")
         figures = listing["stint"]
-
-        def seconds(key: str) -> float | None:
-            return None if figures[key] is None else round(figures[key] / 1000.0, 3)
-
         rows = listing["laps"]
         sectors = max((len(row["sectors_ms"] or ()) for row in rows), default=0)
         return {
@@ -483,7 +610,7 @@ class Desk:
             "track": listing["track"],
             "car": listing["car"],
             "laps_left_out": max(0, len(files) - _MOST_OF_A_STINT),
-            "laps": _table(
+            "laps": table(
                 (
                     "lap",
                     "number",
@@ -515,11 +642,19 @@ class Desk:
                     for place, row in enumerate(rows)
                 ],
             ),
-            "mean_s": seconds("mean_ms"),
-            "best_s": seconds("best_ms"),
-            "standard_deviation_s": seconds("spread_ms"),
-            "trend_s_per_lap": seconds("trend_ms_per_lap"),
-            "best_sectors_added_up_s": seconds("theoretical_ms"),
+            "tyres": table(
+                (
+                    "lap",
+                    *(f"{wheel}_air_c_at_the_end" for wheel in WHEEL_ORDER_CANON),
+                    *(f"{wheel}_grip_in_hand_pct" for wheel in WHEEL_ORDER_CANON),
+                ),
+                tyres,
+            ),
+            "mean_s": seconds(figures["mean_ms"]),
+            "best_s": seconds(figures["best_ms"]),
+            "standard_deviation_s": seconds(figures["spread_ms"]),
+            "trend_s_per_lap": seconds(figures["trend_ms_per_lap"]),
+            "best_sectors_added_up_s": seconds(figures["theoretical_ms"]),
             "fuel_pct_per_lap": figures["fuel_pct_per_lap"],
             "laps_of_fuel_left": figures["fuel_laps"],
         }
@@ -558,9 +693,7 @@ class Desk:
         return {
             "found": len(found),
             "wheels": "A channel with FL in its name exists also with FR, RL and RR.",
-            "channels": _table(
-                (*head, "what_it_is", "how_to_read_it") if explained else head, rows
-            ),
+            "channels": table((*head, "what_it_is", "how_to_read_it") if explained else head, rows),
         }
 
     def read_channels(self, state: Mapping[str, Any], args: Mapping[str, Any]) -> dict[str, Any]:
@@ -621,85 +754,25 @@ class Desk:
                     extremes.append(
                         (
                             heads[-1],
-                            _round(samples[low], 3),
-                            _round(position[low], 0),
-                            _round(samples[high], 3),
-                            _round(position[high], 0),
+                            rounded(samples[low], 3),
+                            rounded(position[low], 0),
+                            rounded(samples[high], 3),
+                            rounded(position[high], 0),
                         )
                     )
         return answer | {
-            "samples": _table(
+            "samples": table(
                 heads,
                 [
-                    [_round(cell, 1 if n == 0 else 3) for n, cell in enumerate(row)]
+                    [rounded(cell, 1 if n == 0 else 3) for n, cell in enumerate(row)]
                     for row in zip(*values, strict=True)
                 ],
             ),
             # Between two rows of the table there may be a peak that it does not show.
-            "lowest_and_highest_in_between": _table(
+            "lowest_and_highest_in_between": table(
                 ("channel", "lowest", "lowest_at_m", "highest", "highest_at_m"), extremes
             ),
         }
-
-    # ----- Now ------------------------------------------------------
-
-    def live_session(self, state: Mapping[str, Any], args: Mapping[str, Any]) -> dict[str, Any]:
-        seen = self._live.look(state)
-        if seen is None:
-            raise ToolError(
-                "Nothing is arriving from LFS. There is live data while LFS runs and Studio "
-                "captures, also when it captures for the overlay only."
-            )
-        session, me, rows = seen["session"], seen["me"], seen["rows"]
-        answer: dict[str, Any] = {
-            "session": {
-                "kind": session["mode"],
-                "track": session["track"],
-                "lap": session["leader_lap"] or None,
-                "laps_in_all": session["laps_total"],
-                "cars": session["cars"],
-            },
-            "yellow_flag_for": seen["flags"]["yellow"],
-            "race_is_over": seen["flags"]["finish"],
-            "fastest_lap": seen["fastest"]
-            and {"driver": seen["fastest"]["name"], "time_s": _ms(seen["fastest"]["ms"])},
-            "car_on_screen": None if me is None else _own_car(me, rows[me["row"]]),
-        }
-        if args.get("standings", True):
-            answer["standings"] = _table(
-                (
-                    "position",
-                    "driver",
-                    "lap",
-                    "last_lap_s",
-                    "best_lap_s",
-                    "mean_of_three_s",
-                    "gap_to_first_s",
-                    "gap_to_the_next_s",
-                    "laps_down",
-                    "in_the_pits",
-                    "stops",
-                    "finished",
-                ),
-                [
-                    (
-                        row["pos"],
-                        row["name"],
-                        row["lap"],
-                        _ms(row["last_ms"]),
-                        _ms(row["best_ms"]),
-                        _ms(row["pace_3_ms"]),
-                        _gap(row, "gap"),
-                        _gap(row, "int"),
-                        row["laps_down"],
-                        row["pit"],
-                        row["stops"],
-                        row["finished"],
-                    )
-                    for row in rows
-                ],
-            )
-        return answer
 
     # ----- Reference ------------------------------------------------
 
@@ -720,7 +793,7 @@ class Desk:
         return {
             "car": found.car,
             "driven_wheels": spec.driven,
-            **{told: _round(getattr(spec, name), n) for name, (told, n) in fields.items()},
+            **{told: rounded(getattr(spec, name), n) for name, (told, n) in fields.items()},
             "where_from": {told: found.sources[name] for name, (told, _n) in fields.items()},
         }
 
@@ -783,79 +856,126 @@ def _corner_row(figures: CornerFigures | None, apex_m: float) -> tuple[Any, ...]
     if figures is None:
         return (None,) * len(_CORNER)
     return (
-        _round(figures.time_s, 3),
-        _round(figures.entry_kmh, 1),
-        _round(figures.min_kmh, 1),
-        _round(figures.exit_kmh, 1),
-        _less(apex_m, figures.brake_from_m, 0),
-        _less(figures.full_throttle_from_m, apex_m, 0),
-        _round(figures.locked_s),
-        _round(figures.spinning_s),
-        _round(figures.sliding_front_s),
-        _round(figures.sliding_rear_s),
-        _round(figures.balance_deg),
-        _round(figures.peak_lateral_g),
+        rounded(figures.time_s, 3),
+        rounded(figures.entry_kmh, 1),
+        rounded(figures.min_kmh, 1),
+        rounded(figures.exit_kmh, 1),
+        less(apex_m, figures.brake_from_m, 0),
+        less(figures.full_throttle_from_m, apex_m, 0),
+        rounded(figures.locked_s),
+        rounded(figures.spinning_s),
+        rounded(figures.sliding_front_s),
+        rounded(figures.sliding_rear_s),
+        rounded(figures.balance_deg),
+        rounded(figures.peak_lateral_g),
     )
+
+
+#: What some laps did in a corner, as ``_over_laps`` gives it.
+_OVER_LAPS = (
+    "lowest_kmh",
+    "lowest_sd",
+    "speed_out_kmh",
+    "speed_out_sd",
+    "brakes_m_before_apex",
+    "brakes_sd",
+    "full_throttle_m_after_apex",
+    "full_throttle_sd",
+    "balance_deg",
+    "laps_with_locked_wheels",
+    "laps_with_wheelspin",
+    "laps_with_front_slides",
+    "laps_with_rear_slides",
+)
+
+
+def _over_laps(driven: Sequence[CornerFigures | None], apex_m: float) -> tuple[Any, ...]:
+    known = [figures for figures in driven if figures is not None]
+
+    def typical(values: Sequence[float | None], digits: int) -> tuple[Any, Any]:
+        found = [value for value in values if value is not None]
+        return rounded(fmean(found), digits) if found else None, _spread(found, 1)
+
+    return (
+        *typical([one.min_kmh for one in known], 1),
+        *typical([one.exit_kmh for one in known], 1),
+        *typical([less(apex_m, one.brake_from_m, 3) for one in known], 0),
+        *typical([less(one.full_throttle_from_m, apex_m, 3) for one in known], 0),
+        typical([one.balance_deg for one in known], 2)[0],
+        *(
+            sum(seconds_of > 0.0 for seconds_of in column)
+            for column in (
+                [one.locked_s for one in known],
+                [one.spinning_s for one in known],
+                [one.sliding_front_s for one in known],
+                [one.sliding_rear_s for one in known],
+            )
+        ),
+    )
+
+
+def _spread(values: Sequence[float], digits: int) -> float | int | None:
+    return rounded(pstdev(values), digits) if len(values) > 1 else None
+
+
+def _day(info: CaptureInfo) -> str | None:
+    return moment(info.created or info.mtime, "%Y-%m-%d")
+
+
+def _added_up(laps: Sequence[tuple[str, CaptureInfo]]) -> tuple[Any, ...]:
+    """How many laps, the best one, and the mean and spread of the clean ones."""
+    times = [info.lap_time_s for _name, info in laps]
+    grid = [n for n, (_name, info) in enumerate(laps, 1) if info.race_start]
+    clean = [times[n - 1] or 0.0 for n in clean_lap_numbers(times, excluded=grid)]
+    best, name = min(
+        ((info.lap_time_s, name) for name, info in laps if info.lap_time_s), default=(None, None)
+    )
+    return (
+        len(laps),
+        rounded(best, 3),
+        name,
+        len(clean),
+        rounded(fmean(clean), 3) if clean else None,
+        _spread(clean, 3),
+    )
+
+
+def _driven_with(lap: LapTelemetry) -> dict[str, Any]:
+    """What a lap was driven with, as LFS told it."""
+
+    def told(column: str) -> Any:
+        values = lap.raw[column].dropna() if column in lap.raw.columns else None
+        return values.iloc[-1] if values is not None and len(values) else None
+
+    codes = str(told("ctx_view_tyre_compounds") or "").split("|")
+    tyres = {
+        wheel: COMPOUNDS[int(code)]
+        for wheel, code in zip(WHEEL_ORDER_WIRE, codes, strict=False)
+        if code.isdigit() and int(code) < len(COMPOUNDS)
+    }
+    under_way = told("ctx_race_in_progress")
+    race = under_way == 1 and told("ctx_race_laps") != 0
+    fuel = lap.summary.get("fuel_start_frac")
+    return {
+        "session": None
+        if under_way is None
+        else "race"
+        if race
+        else "qualifying"
+        if under_way == 2
+        else "practice",
+        "tyres": {wheel: tyres.get(wheel) for wheel in WHEEL_ORDER_CANON},
+        "fuel_at_the_start_pct": None if fuel is None else rounded(100.0 * fuel, 1),
+        "wind": {0: "none", 1: "weak", 2: "strong"}.get(told("ctx_wind")),
+        "ballast_kg": rounded(told("ctx_view_handicap_mass_kg"), 0),
+        "intake_restriction_pct": rounded(told("ctx_view_handicap_t_res"), 0),
+    }
 
 
 def _stretch(zone: Zone) -> str:
     if zone.corner is not None:
         return f"corner {zone.corner}"
     return f"after corner {zone.after}" if zone.after else "from the line to corner 1"
-
-
-def _ms(value: Any) -> float | None:
-    number = finite(value)
-    return None if number is None else round(number / 1000.0, 3)
-
-
-def _gap(row: Mapping[str, Any], which: str) -> float | None:
-    """The gap of a race in seconds, or the one between two lap times."""
-    seconds = finite(row.get(f"{which}_s"))
-    return _round(seconds, 1) if seconds is not None else _ms(row.get(f"{which}_ms"))
-
-
-def _own_car(me: Mapping[str, Any], row: Mapping[str, Any]) -> dict[str, Any]:
-    def other(car: Mapping[str, Any] | None) -> dict[str, Any] | None:
-        if car is None:
-            return None
-        return {
-            "driver": car["name"],
-            "position": car["pos"],
-            "gap_s": _gap(car, "gap"),
-            "gap_change_over_the_last_lap_s": _round(car.get("trend_s"), 2),
-        }
-
-    return {
-        "driver": row["name"],
-        "position": row["pos"],
-        "lap": row["lap"],
-        "in_the_pits": row["pit"],
-        "stops": row["stops"],
-        "penalty": row["penalty"] or None,
-        "this_lap_so_far_s": _ms(me["lap_ms"]),
-        "against_its_best_lap_s": _ms(me["delta_ms"]),
-        "last_lap_s": _ms(row["last_ms"]),
-        "best_lap_s": _ms(row["best_ms"]),
-        "mean_of_three_s": _ms(me["pace_3_ms"]),
-        "ahead": other(me["ahead"]),
-        "behind": other(me["behind"]),
-        "fuel_pct": _round(me["fuel_pct"], 1),
-        "fuel_pct_per_lap": _round(me["fuel_burn_pct_per_lap"]),
-        "laps_of_fuel_left": _round(me["fuel_laps"], 1),
-        "laps_of_fuel_over_at_the_finish": _round(me["fuel_margin_laps"], 1),
-        "speed_kmh": _round(me["speed_kmh"], 0),
-        "gear": me["gear"],
-        "warning_lamps": me["warnings"],
-        "last_stop": me.get("last_stop"),
-        "tyres": _table(
-            ("wheel", "air_c", "mean_air_c_of_recent_laps", "grip_in_hand_pct"),
-            [
-                (t["corner"], _round(t["temp_c"], 0), _round(t["mean_c"], 0), t["grip_pct"])
-                for t in me["tyres"]
-            ],
-        ),
-    }
 
 
 _HEADING = re.compile(r"^(#{2,3}) +(.+?) *$", re.MULTILINE)
@@ -869,79 +989,6 @@ def _sections(manual: str) -> list[tuple[str, str]]:
         (mark.group(2), manual[mark.end() : end].strip())
         for mark, end in zip(marks, ends, strict=True)
     ]
-
-
-class _LiveWatch:
-    """The live file of the capture, followed while somebody asks about it.
-
-    How a gap changes and which places were won need more than one look. The
-    first question starts the watch, and it ends when nobody has asked for a
-    while, so a server that is only asked about laps reads nothing.
-    """
-
-    _EVERY_S = 0.5
-    _IDLE_S = 1800.0
-
-    def __init__(self, now: Callable[[], float]) -> None:
-        self._now = now
-        self._lock = threading.Lock()
-        self._asked = 0.0
-        self._thread: threading.Thread | None = None
-        self._file: Path | None = None
-        self._watches: tuple[Any, Any, Any] | None = None
-        self._seen: dict[str, Any] | None = None
-
-    def path(self, state: Mapping[str, Any]) -> Path | None:
-        """The live file, while a capture writes it."""
-        studio = link.studio(state, self._now()) or {}
-        named = studio.get("live_file")
-        if not named:
-            return None
-        path = Path(str(named))
-        try:
-            return path if self._now() - path.stat().st_mtime <= _LIVE_S else None
-        except OSError:
-            return None
-
-    def look(self, state: Mapping[str, Any]) -> dict[str, Any] | None:
-        path = self.path(state)
-        with self._lock:
-            self._asked = time.monotonic()
-            if path != self._file:
-                self._file, self._watches = path, None
-            seen = self._read()
-            if path is not None and (self._thread is None or not self._thread.is_alive()):
-                self._thread = threading.Thread(
-                    target=self._follow, name="assistant-live", daemon=True
-                )
-                self._thread.start()
-        return seen
-
-    def _follow(self) -> None:
-        while True:
-            time.sleep(self._EVERY_S)
-            with self._lock:
-                if time.monotonic() - self._asked > self._IDLE_S:
-                    self._thread = None
-                    return
-                self._read()
-
-    def _read(self) -> dict[str, Any] | None:
-        if self._file is None:
-            return None
-        try:
-            if self._now() - self._file.stat().st_mtime > _LIVE_S:
-                return None
-            snap = json.loads(self._file.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return None
-        if not isinstance(snap, dict):
-            return None
-        if self._watches is None:
-            self._watches = (PlaceWatch(), GapWatch(), TyreWatch())
-        places, gaps, tyres = self._watches
-        state = observer_state(snap, places.update(snap), gaps.update(snap), tyres.update(snap))
-        return state if state["live"] else None
 
 
 __all__ = ["Desk"]

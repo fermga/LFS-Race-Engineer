@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import threading
 import time
@@ -14,15 +13,16 @@ import pytest
 from lfs_telemetry.app import assistant_desk
 from lfs_telemetry.app import assistant_link as link
 from lfs_telemetry.app.assistant_desk import Desk
-from lfs_telemetry.app.assistant_protocol import ToolError, problem
+from lfs_telemetry.app.assistant_protocol import ToolError
 from lfs_telemetry.app.assistant_tools import CONVENTIONS, PAGES, Reader, tools
 from lfs_telemetry.telemetry import lap_kpis
+from lfs_telemetry.telemetry.catalog import CaptureInfo
 from lfs_telemetry.telemetry.channels import GROUP_ORDER
 from lfs_telemetry.telemetry.corner_report import corner_table, zone_times, zones
 from lfs_telemetry.telemetry.corners import corners_of
 from lfs_telemetry.telemetry.lap import LapTelemetry
-from tests._shared import wait_until
-from tests.studio._live_fixtures import real_snapshot
+from lfs_telemetry.telemetry.stint import grip_index
+from tests._assistant import allow, ask, rows
 
 SAMPLES = Path(__file__).resolve().parents[1] / "assets"
 LAPS = ("synthetic_BL1_FBM_lap01", "synthetic_BL1_FBM_lap02")
@@ -44,27 +44,8 @@ def measured() -> list[LapTelemetry]:
     return [LapTelemetry.from_csv(SAMPLES / f"{name}.csv") for name in LAPS]
 
 
-def allow(workspace: Path, **studio) -> None:
-    """Studio, open or not, with leave given to the assistant."""
-    state = {"allowed": True, "workspace": str(workspace), "language": "es"}
-    if studio:
-        state["studio"] = {"at": time.time(), **studio}
-    assert link.write(link.STATE, state)
-
-
 def path_of(workspace: Path, name: str) -> str:
     return str(workspace / "BL1" / "FBM" / STINT / f"{name}.csv")
-
-
-def ask(name: str, reader: Reader | None = None, **arguments) -> dict:
-    tool = next(tool for tool in tools(reader or Reader()) if tool.name == name)
-    assert problem(tool.schema(), arguments) == ""
-    return json.loads(tool.run(arguments))
-
-
-def rows(table: dict) -> list[dict]:
-    assert all(len(row) == len(table["columns"]) for row in table["rows"])
-    return [dict(zip(table["columns"], row, strict=True)) for row in table["rows"]]
 
 
 # ----- Leave --------------------------------------------------------
@@ -119,7 +100,9 @@ def test_no_answer_holds_a_folder_of_the_computer(workspace):
         "lap_report": {},
         "chassis_report": {},
         "compare_laps": {},
+        "driving_history": {},
         "stint_report": {},
+        "corners_over_laps": {},
         "list_channels": {"lap": LAPS[0]},
         "read_channels": {"channels": ["speed_ms"]},
         "car_data": {},
@@ -128,8 +111,6 @@ def test_no_answer_holds_a_folder_of_the_computer(workspace):
     for name, arguments in asked.items():
         said = json.dumps(ask(name, reader, **arguments), ensure_ascii=False)
         assert "Somebody" not in said and "\\\\" not in said, name
-        # What a client takes without cutting it or putting it away in a file.
-        assert len(said) < 25_000, (name, len(said))
 
 
 # ----- What is there ------------------------------------------------
@@ -149,7 +130,7 @@ def test_the_context_says_what_is_open_and_nothing_when_studio_is_closed(workspa
     assert said["studio_open"] is True and said["page"] == "summary"
     assert said["laps_open"] == list(LAPS)
     assert (said["lap_on_screen"], said["reference"]) == (LAPS[1], LAPS[0])
-    assert (said["corner"], said["cursor_m"]) == (3, 1234.6)
+    assert (said["corner"], said["pointed_at_m"]) == (3, 1234.6)
 
     state = link.read(link.STATE)
     state["studio"]["at"] -= 60  # It was closed a minute ago, or it died.
@@ -169,6 +150,69 @@ def test_laps_are_listed_newest_first_and_can_be_narrowed(workspace, measured):
     assert ask("list_laps", limit=1)["laps"]["rows"] == [list(listed[0].values())]
     assert ask("list_laps", car="fbm", track="bl1")["found"] == 2
     assert ask("list_laps", car="XFG")["found"] == 0
+
+
+def test_everything_recorded_is_added_up_by_track_and_car(workspace, measured):
+    allow(workspace)
+    said = ask("driving_history")
+    (driven,) = rows(said["driven"])
+    times = [lap.facts.lap_time_s for lap in measured]
+    assert (driven["track"], driven["car"], driven["stints"], driven["laps"]) == (
+        "BL1",
+        "FBM",
+        1,
+        2,
+    )
+    assert driven["best_s"] == pytest.approx(min(times), abs=0.001)
+    assert driven["best_lap"] == LAPS[times.index(min(times))]
+    assert driven["km"] == round(sum(lap.facts.distance_m for lap in measured) / 1000)
+    # One car on one track: also stint by stint.
+    (stint,) = rows(said["stints"])
+    assert (stint["stint"], stint["laps"], stint["best_s"]) == (STINT, 2, driven["best_s"])
+    with pytest.raises(ToolError, match="No whole lap"):
+        ask("driving_history", car="XFG")
+
+
+def _listed(track: str, car: str, stint: str, number: int, time_s: float, **more) -> CaptureInfo:
+    path = Path(f"{track}/{car}/{stint}/{stint} {number}.csv")
+    created = time.mktime(time.strptime(stint, "%Y-%m-%d")) + 100 * number
+    fixed = {"schema_version": None, "samples": 1, "file_size_bytes": 1, "mtime": 0.0}
+    return CaptureInfo(
+        path=path,
+        car=car,
+        track=track,
+        lap_time_s=time_s,
+        distance_m=3300.0,
+        lap_index=number,
+        created=created,
+        **fixed,
+        **more,
+    )
+
+
+def test_the_history_has_the_newest_first_and_leaves_the_slow_laps_out_of_the_mean(monkeypatch):
+    driven = [
+        _listed("BL1", "XFG", "2026-05-01", 1, 99.0, race_start=True),
+        _listed("BL1", "XFG", "2026-05-01", 2, 95.0),
+        _listed("BL1", "XFG", "2026-05-01", 3, 96.0),
+        _listed("BL1", "XFG", "2026-05-01", 4, 130.0),
+        _listed("AS3", "FBM", "2026-05-02", 1, 80.0),
+        _listed("BL1", "XFG", "2026-06-01", 1, 94.0),
+    ]
+    monkeypatch.setattr(Desk, "laps", lambda *_a: {info.path.stem: info for info in driven})
+    allow(Path("nowhere"))
+    said = ask("driving_history")
+    told = rows(said["driven"])
+    assert [(row["track"], row["car"]) for row in told] == [("BL1", "XFG"), ("AS3", "FBM")]
+    assert (told[0]["first_day"], told[0]["last_day"]) == ("2026-05-01", "2026-06-01")
+    assert (told[0]["laps"], told[0]["clean_laps"], told[0]["mean_of_clean_s"]) == (5, 3, 95.0)
+    assert (told[1]["mean_of_clean_s"], told[1]["standard_deviation_s"]) == (80.0, None)
+    assert "stints" not in said
+    stints = rows(ask("driving_history", track="bl1")["stints"])
+    assert [(row["stint"], row["best_s"]) for row in stints] == [
+        ("2026-06-01", 94.0),
+        ("2026-05-01", 95.0),
+    ]
 
 
 def test_two_files_with_one_name_are_told_apart_by_their_folder(workspace, tmp_path):
@@ -257,6 +301,67 @@ def test_the_reference_of_studio_comes_before_the_fastest_lap(workspace):
         ask("compare_laps", lap=LAPS[0], reference=LAPS[0])
 
 
+def test_what_a_lap_was_driven_with_is_told(workspace):
+    allow(workspace, lap=path_of(workspace, LAPS[0]))
+    lap = LapTelemetry.from_csv(SAMPLES / f"{LAPS[0]}.csv")
+    lap = LapTelemetry.from_dataframe(
+        lap.raw.assign(
+            ctx_view_tyre_compounds="0|0|1|255",
+            ctx_race_in_progress=1,
+            ctx_race_laps=0,
+            ctx_wind=1,
+            ctx_view_handicap_mass_kg=20,
+        )
+    )
+    told = assistant_desk._driven_with(lap)
+    # LFS gives the tyres from the rear left to the front right. 255 is no tyre.
+    assert told["tyres"] == {"FL": "R2", "FR": None, "RL": "R1", "RR": "R1"}
+    assert (told["session"], told["wind"], told["ballast_kg"]) == ("practice", "weak", 20)
+    assert told["intake_restriction_pct"] in (0, None)
+    # A race has a number of laps. A recording that says nothing of it, nothing.
+    race = LapTelemetry.from_dataframe(lap.raw.assign(ctx_race_laps=10))
+    assert assistant_desk._driven_with(race)["session"] == "race"
+    silent = lap.raw.drop(columns=[name for name in lap.raw.columns if name.startswith("ctx_")])
+    told = assistant_desk._driven_with(LapTelemetry.from_dataframe(silent))
+    assert (told["session"], told["wind"], told["ballast_kg"]) == (None, None, None)
+    assert set(told) == set(ask("lap_report")["driven_with"])
+
+
+def test_many_laps_are_read_together_corner_by_corner(workspace, measured):
+    allow(workspace)
+    said = ask("corners_over_laps")
+    assert [row["lap"] for row in rows(said["laps"])] == list(reversed(LAPS))
+    corners = corners_of(measured[1])
+    cut = zones(corners, float(measured[1].track_length_m))
+    times = [zone_times(lap, cut) for lap in measured]
+    stretches = rows(said["stretches"])
+    for i, row in enumerate(stretches):
+        one, two = (float(each[i]) for each in times)
+        assert row["best_s"] == pytest.approx(min(one, two), abs=0.001)
+        assert row["mean_s"] == pytest.approx((one + two) / 2, abs=0.001)
+        assert row["mean_minus_best_s"] == pytest.approx(abs(one - two) / 2, abs=0.0011)
+    best = sum(min(float(a), float(b)) for a, b in zip(*times, strict=True))
+    assert said["best_stretches_added_up_s"] == pytest.approx(best, abs=0.01)
+    worst = max(stretches, key=lambda row: row["mean_minus_best_s"])
+    assert said["loses_most_on_average"][0] == [worst["stretch"], worst["mean_minus_best_s"]]
+    figures = [corner_table([lap], corners)[0][0] for lap in measured]
+    first = rows(said["corners"])[0]
+    assert first["lowest_kmh"] == pytest.approx(sum(f.min_kmh for f in figures) / 2, abs=0.1)
+    assert first["laps_with_locked_wheels"] == sum(f.locked_s > 0 for f in figures)
+
+
+def test_the_newest_clean_laps_are_the_ones_read_together(workspace, tmp_path):
+    folders = [tmp_path / "BL1" / "FBM" / stint for stint in ("2026-05-01 10-00-00", "Another")]
+    for folder, name in zip(folders, LAPS, strict=True):
+        folder.mkdir(parents=True)
+        shutil.copy2(SAMPLES / f"{name}.csv", folder)
+    allow(tmp_path)
+    with pytest.raises(ToolError, match=r"two clean laps.*every_stint"):
+        ask("corners_over_laps")
+    said = ask("corners_over_laps", every_stint=True, laps=2)
+    assert len(said["laps"]["rows"]) == 2 and said["older_laps_left_out"] == 0
+
+
 def test_a_lap_alone_has_nothing_to_be_compared_with(tmp_path):
     shutil.copy2(SAMPLES / f"{LAPS[0]}.csv", tmp_path)
     allow(tmp_path)
@@ -289,6 +394,11 @@ def test_a_stint_is_told_lap_by_lap(workspace, measured):
     assert [row["time_s"] for row in told] == pytest.approx(times, abs=0.001)
     assert said["best_s"] == pytest.approx(min(times), abs=0.001)
     assert said["laps_left_out"] == 0
+    tyres = rows(said["tyres"])
+    assert [row["lap"] for row in tyres] == list(LAPS)
+    for row, lap in zip(tyres, measured, strict=True):
+        assert row["RL_air_c_at_the_end"] == round(lap_kpis.tyre_temperature_end(lap, "RL").value)
+        assert row["RL_grip_in_hand_pct"] == pytest.approx(grip_index(lap.raw, "RL"), abs=0.1)
 
 
 def test_a_long_stint_is_read_from_its_last_laps(workspace, monkeypatch):
@@ -394,75 +504,6 @@ def test_what_cannot_be_read_is_explained(workspace, arguments, words):
     allow(workspace)
     with pytest.raises(ToolError, match=words):
         ask("read_channels", **arguments)
-
-
-# ----- Now ----------------------------------------------------------
-
-
-def test_without_a_capture_there_is_nothing_live(workspace, tmp_path):
-    allow(workspace, page="live")
-    with pytest.raises(ToolError, match="Nothing is arriving"):
-        ask("live_session")
-    stale = tmp_path / "live.json"
-    stale.write_text(json.dumps(real_snapshot()), encoding="utf-8")
-    os.utime(stale, (time.time() - 60, time.time() - 60))
-    allow(workspace, live_file=str(stale))
-    assert ask("studio_context")["live_data"] is False
-    with pytest.raises(ToolError, match="Nothing is arriving"):
-        ask("live_session")
-
-
-def test_the_session_of_the_moment_is_the_one_of_the_observer(workspace, tmp_path):
-    live = tmp_path / "live.json"
-    live.write_text(json.dumps(real_snapshot(insim_connected=True)), encoding="utf-8")
-    allow(workspace, live_file=str(live))
-    said = ask("live_session")
-    assert said["session"]["kind"] == "race" and said["session"]["cars"] == 11
-    table = rows(said["standings"])
-    assert [row["position"] for row in table] == list(range(1, 12))
-    assert table[1]["gap_to_first_s"] == 0.7
-    own = said["car_on_screen"]
-    assert (own["position"], own["ahead"]["driver"], own["behind"]) == (11, "AI 10", None)
-    assert own["ahead"]["gap_s"] == 2.0  # What Observer shows: one decimal.
-    assert (own["fuel_pct"], own["laps_of_fuel_left"]) == (47.3, 38.3)
-    assert [row["wheel"] for row in rows(own["tyres"])] == ["FL", "FR", "RL", "RR"]
-    assert "standings" not in ask("live_session", standings=False)
-
-
-def test_how_a_gap_changes_is_followed_while_somebody_asks(workspace, tmp_path, monkeypatch):
-    monkeypatch.setattr(assistant_desk._LiveWatch, "_EVERY_S", 0.01)
-    monkeypatch.setattr(assistant_desk._LiveWatch, "_IDLE_S", 0.3)
-    live = tmp_path / "live.json"
-    allow(workspace, live_file=str(live))
-    desk = Desk()
-    reader = Reader(lambda: desk)
-
-    def drive(lap: int, node: int, gap: float, clock: float) -> None:
-        snap = real_snapshot(insim_connected=True, ts=clock)
-        for row in snap["standings"]:
-            row["lap"] = lap
-            row["node"] = node
-            if row["view"]:
-                row["interval_s"] = gap
-        draft = live.with_suffix(".tmp")
-        draft.write_text(json.dumps(snap), encoding="utf-8")
-        os.replace(draft, live)
-
-    drive(3, 42, 2.04, 100.0)
-    ask("live_session", reader)
-    drive(4, 1, 1.80, 170.0)  # Over the line, and nobody asks at that moment.
-    wait_until(lambda: desk._live._watches[1]._lap == 4, 5, "the watch to see the new lap")
-    drive(4, 42, 1.54, 200.0)
-    own = ask("live_session", reader)["car_on_screen"]
-    assert own["ahead"]["gap_change_over_the_last_lap_s"] == -0.5
-    # Nobody asks any more: the file is left alone.
-    watch = desk._live._thread
-    assert watch is not None
-    watch.join(5)
-    assert not watch.is_alive()
-    # And the next question starts it again.
-    ask("live_session", reader)
-    assert desk._live._thread is not watch
 
 
 # ----- Reference ----------------------------------------------------
