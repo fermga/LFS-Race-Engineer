@@ -261,6 +261,9 @@ class SpectatorFeed:
 
     def _publish(self, client: InSimClient | None, snap: dict[str, Any]) -> None:
         """Consume once and attach camera state only to this in-memory feed."""
+        # The cameras beside a track are placed along its road, which is read
+        # from disk the first time: not under the lock that the window waits for.
+        beside = client.track_cameras() if client else None
         with self._camera_lock:
             now = time.monotonic()
             fresh = not self._cancelled.is_set() and now - self._camera_at <= _CAMERA_EXPIRY_S
@@ -294,10 +297,10 @@ class SpectatorFeed:
             if client and fresh and pending:
                 client.set_spectator_camera(self._camera, *pending)
             change, self._pending_track_cameras = self._pending_track_cameras, None
-            if client and fresh and change:
-                client.change_track_cameras(change)
-            if client:
-                track, working, off = client.track_cameras()
+            if client and fresh and change and client.change_track_cameras(change):
+                beside = client.track_cameras()
+            if beside is not None:
+                track, working, off = beside
                 snap["camera_beside"] = {"track": track, "working": working, "off": list(off)}
             self._camera = camera
             self._camera_at = now

@@ -33,8 +33,9 @@ SHOT_TIME_MS = 800
 #: Measured in LFS: with 0.43 s the eye stays 1.3 m behind where the shot wants
 #: it at 110 km/h, and with 0.475 s within 10 cm between 80 and 220 km/h.
 SHOT_LEAD_S = 0.475
-#: Height above the origin of the car that the eye looks at, in m.
-_AIM_UP_M = 0.6
+#: Height above the origin of the car that the eye looks at, in m. The cameras
+#: beside the track aim at the same point.
+AIM_UP_M = 0.6
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,14 +79,23 @@ def place(
     x = car.x_m - math.sin(car.direction_rad) * travel + off_x
     y = car.y_m + math.cos(car.direction_rad) * travel + off_y
     to_car = math.degrees(math.atan2(off_x, -off_y))
-    rise = math.degrees(math.atan2(_AIM_UP_M - shot.up_m, math.hypot(off_x, off_y)))
+    rise = math.degrees(math.atan2(AIM_UP_M - shot.up_m, math.hypot(off_x, off_y)))
     return x, y, car.z_m + climb_ms * ahead_s + shot.up_m, to_car + 180.0, -rise
 
 
-def shot_packet(car: CompCar, view: int, *, cut: bool, climb_ms: float = 0.0) -> bytes:
-    """The IS_CPP that holds the shot ``view`` on ``car``. A cut goes there at once."""
+def shot_packet(
+    car: CompCar, view: int, *, cut: bool, climb_ms: float = 0.0, still: bool = False
+) -> bytes:
+    """The IS_CPP that holds the shot ``view`` on ``car``. A cut goes there at once.
+
+    ``still`` says that the game is paused. A car still reports the speed it
+    had, and the eye would settle that much ahead of a car that goes nowhere:
+    measured in LFS, 24 m ahead of one stopped at 190 km/h. A slow replay needs
+    nothing: LFS slows the move of its camera with the game, and the same lead
+    kept the eye within 30 cm at a half and at a quarter of the speed.
+    """
     shot = SHOTS[view]
-    x, y, z, heading, pitch = place(car, shot, climb_ms=climb_ms)
+    x, y, z, heading, pitch = place(car, shot, 0.0 if still else SHOT_LEAD_S, climb_ms)
     return build_cpp_packet(
         x, y, z, heading, pitch, shot.fov_deg, 0 if cut else SHOT_TIME_MS, free=True
     )

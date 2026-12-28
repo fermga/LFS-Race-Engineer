@@ -40,7 +40,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from .packets import CompCar, build_cpp_packet
+from .follow_shot import AIM_UP_M
+from .packets import CCI_OOB, CompCar, build_cpp_packet
 
 if TYPE_CHECKING:
     from ..track.loader import TrackGeometry
@@ -67,8 +68,6 @@ _CAMERA_UP_M = 6.0
 #: A camera this much nearer to any road than it was put, in m, is on another
 #: stretch of the track or beside it: the other side is tried, and then none.
 _ROAD_CLEAR_M = 1.0
-#: Height above the origin of the car that the lens looks at, in m.
-_AIM_UP_M = 0.6
 #: Half the width of what the lens frames around the car, in m, and the limits
 #: of its field of view, in degrees.
 _FRAME_HALF_M = 9.0
@@ -172,7 +171,7 @@ def aim(
     off_x, off_y = camera.x_m - x, camera.y_m - y
     flat = math.hypot(off_x, off_y)
     to_car = math.degrees(math.atan2(off_x, -off_y))
-    down = math.degrees(math.atan2(camera.z_m - car.z_m - _AIM_UP_M, flat))
+    down = math.degrees(math.atan2(camera.z_m - car.z_m - AIM_UP_M, flat))
     fov = math.degrees(2 * math.atan2(_FRAME_HALF_M, flat))
     return to_car + 180.0, down, min(_FOV_DEG[1], max(_FOV_DEG[0], fov))
 
@@ -215,9 +214,14 @@ class TrackCameras:
         """How many cameras work and how many are switched off."""
         return len(self._cameras) - len(self._off), len(self._off)
 
-    def packet(self, car: CompCar, now: float, *, cut: bool) -> bytes:
-        """The IS_CPP that turns the camera for ``car`` towards it. A new camera is a cut."""
-        away = self._away(car)
+    def packet(self, car: CompCar, now: float, *, cut: bool, still: bool = False) -> bytes:
+        """The IS_CPP that turns the camera for ``car`` towards it. A new camera is a cut.
+
+        ``still`` says that the game is paused: the car is looked at where it
+        is, not where the speed it still reports would take it (see
+        follow_shot.shot_packet).
+        """
+        away = self._away(car, still)
         near, held = min(away, key=away.__getitem__), self._on
         if (
             cut
@@ -229,7 +233,7 @@ class TrackCameras:
                 self._on, self._since = near, now
         camera = self._on
         assert camera is not None
-        heading, pitch, fov = aim(camera, car)
+        heading, pitch, fov = aim(camera, car, 0.0 if still else CAMERA_LEAD_S)
         return build_cpp_packet(
             camera.x_m,
             camera.y_m,
@@ -241,17 +245,20 @@ class TrackCameras:
             free=True,
         )
 
-    def _away(self, car: CompCar) -> dict[TrackCamera, float]:
+    def _away(self, car: CompCar, still: bool = False) -> dict[TrackCamera, float]:
         """How far each working camera is from where the car will be, in m of lap.
 
-        In a straight line for a car at a node the road table does not have.
+        In a straight line for a car at a node the road table does not have,
+        and for one that LFS says is outside the path: its node is then that
+        of wherever it left the road, or of another stretch.
         """
         working = [c for c in self._cameras if c.key not in self._off]
-        s = self._node_s_m.get(car.node)
+        ahead_s = 0.0 if still else _CHOICE_AHEAD_S
+        s = None if car.info & CCI_OOB else self._node_s_m.get(car.node)
         if s is None:
-            x, y = _ahead(car, _CHOICE_AHEAD_S)
+            x, y = _ahead(car, ahead_s)
             return {c: math.dist((c.x_m, c.y_m, c.z_m), (x, y, car.z_m)) for c in working}
-        s, half = s + car.speed_ms * _CHOICE_AHEAD_S, self._lap_m / 2
+        s, half = s + car.speed_ms * ahead_s, self._lap_m / 2
         return {c: abs((c.s_m - s + half) % self._lap_m - half) for c in working}
 
     def switch_off(self) -> bool:

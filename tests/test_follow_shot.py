@@ -12,11 +12,18 @@ import pytest
 from lfs_telemetry.studio import observer_spectator
 from lfs_telemetry.studio.observer_spectator import SpectatorFeed
 from lfs_telemetry.telemetry.protocol import insim as insim_module
-from lfs_telemetry.telemetry.protocol.follow_shot import SHOT_LEAD_S, SHOT_TIME_MS, SHOTS, place
+from lfs_telemetry.telemetry.protocol.follow_shot import (
+    SHOT_LEAD_S,
+    SHOT_TIME_MS,
+    SHOTS,
+    place,
+    shot_packet,
+)
 from lfs_telemetry.telemetry.protocol.insim import InSimClient
 from lfs_telemetry.telemetry.protocol.packets import (
     FOLLOW_SHOTS,
     ISS_GAME,
+    ISS_PAUSED,
     ISS_SHIFTU,
     ISS_SHIFTU_NO_OPT,
     SHOT_FRONT,
@@ -412,3 +419,53 @@ async def test_stopping_the_feed_takes_lfs_out_of_the_free_view(monkeypatch):
         await asyncio.sleep(0.15)
         assert not conn.closed.is_set()
         await asyncio.wait_for(conn.closed.wait(), 5.0)
+
+
+def test_a_report_of_the_car_does_not_bring_back_the_free_view_that_esc_left():
+    """LFS says it has left the free view, and the car reports before its state is looked at again.
+
+    The place sent for that report would put the free view back. Seen in LFS:
+    it ignores ESC while a shot keeps its camera moving, and obeys it between
+    two moves, as in a pause.
+    """
+    client = _on_air(SHOT_SIDE)
+    view, plid, since = client._shot
+    client._shot = view, plid, since - 1.5
+    client._dispatch(_state(7, 2))
+    client._dispatch(is_mci(3, 7))
+    sent = _sent(client)
+    assert ISP["ISP_CPP"] not in [packet[1] for packet in sent]
+    assert _SHOW in sent
+    assert _seen(client) == (7, 2)
+    client._dispatch(is_mci(3, 7))
+    assert _sent(client) == []
+
+
+def test_a_game_that_stands_still_holds_the_eye_where_the_car_is():
+    """A replay in pause still reports its cars, with the speed they had: nothing moves, nothing leads."""
+    client = _on_air(SHOT_LOW)
+    client._dispatch(_state(7, 2, flags=_FREE | ISS_PAUSED))
+    client._dispatch(is_mci(3, 7))
+    (held,) = _sent(client)
+    assert _read(held)["eye"] == pytest.approx((7 + 1.8, -6, 0.45), abs=3e-3)
+    # A slow replay is not a pause. Measured in LFS: it slows the move of its camera with the
+    # game, and with a shorter lead the eye fell ten and sixteen metres behind the car.
+    slow = bytearray(
+        is_sta(view_plid=7, in_game_cam=2, flags=_FREE, track=b"BL1", replay_speed=0.25)
+    )
+    slow[12] = 2
+    client._dispatch(bytes(slow))
+    client._dispatch(is_mci(3, 7))
+    (held,) = _sent(client)
+    assert _read(held)["eye"] == pytest.approx((7 + 1.8, 10 * SHOT_LEAD_S - 6, 0.45), abs=3e-3)
+
+
+def test_the_eye_does_not_lead_a_car_of_a_game_that_stands_still():
+    led = place(_car(speed=40.0), SHOTS[SHOT_SIDE])
+    here = place(_car(speed=40.0), SHOTS[SHOT_SIDE], 0.0)
+    assert led[1] - here[1] == pytest.approx(40.0 * SHOT_LEAD_S)
+    still = _read(shot_packet(_car(speed=40.0), SHOT_SIDE, cut=True, still=True))
+    assert still["eye"][1] == pytest.approx(here[1], abs=3e-3)
+    moving = _read(shot_packet(_car(speed=40.0), SHOT_SIDE, cut=True))
+    assert moving["eye"][1] == pytest.approx(led[1], abs=3e-3)
+

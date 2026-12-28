@@ -2694,10 +2694,21 @@ class InSimClient:
         shot, writer = self._shot, self._writer
         if shot is None or writer is None or car.player_id != shot[1] or car.info & CCI_LAG:
             return
+        # LFS may have left the free view since its state was last looked at
+        # (it obeys ESC between two moves of its camera): the place of this
+        # report would put it back there, against whoever pressed the key.
+        self._watch_shot(time.monotonic())
+        if self._shot is None:
+            return
+        still = bool((self.context.state_flags or 0) & ISS_PAUSED)
         if shot[0] != SHOT_TRACK:
-            writer.write(shot_packet(car, shot[0], cut=self._shot_cut, climb_ms=self._climb(car)))
+            writer.write(
+                shot_packet(
+                    car, shot[0], cut=self._shot_cut, climb_ms=self._climb(car), still=still
+                )
+            )
         elif cameras := self._cameras_beside():
-            writer.write(cameras.packet(car, time.monotonic(), cut=self._shot_cut))
+            writer.write(cameras.packet(car, time.monotonic(), cut=self._shot_cut, still=still))
         else:
             self._end_shot()  # another track was loaded, and it has no cameras
         self._shot_cut = False
@@ -2756,8 +2767,11 @@ class InSimClient:
     def _watch_shot(self, now: float) -> None:
         """Give the free view back when LFS says it is no longer in it.
 
-        ESC or SHIFT+U inside the game end the free view. The next place would
-        bring it back, against whoever is at the keyboard.
+        Measured in LFS 0.8D, with the key of the keyboard: it ignores ESC while
+        it moves its camera to a place it was given a time to reach, so not
+        while a shot is held at the pace of the game, and obeys it between two
+        moves, as in a pause. The next place would bring the free view back,
+        against whoever is at the keyboard.
         """
         shot = self._shot
         if (
