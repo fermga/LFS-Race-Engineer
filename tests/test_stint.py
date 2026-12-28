@@ -128,8 +128,8 @@ def test_stint_empty_returns_empty_structures() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _timed_lap(seconds: float, *, pit_stop: bool = False) -> LapTelemetry:
-    """A lap of ``seconds`` at constant speed; ``pit_stop`` ends it in the pits."""
+def _timed_lap(seconds: float, *, pit_stop: bool = False, stop_at: float = 0.95) -> LapTelemetry:
+    """A lap of ``seconds`` at constant speed; ``pit_stop`` has a stop ``stop_at`` of the way."""
     n = round(seconds * 100)
     df = _synthetic_lap_df(n=n)
     # The same 600 m of track every lap, however long it takes.
@@ -137,7 +137,7 @@ def _timed_lap(seconds: float, *, pit_stop: bool = False) -> LapTelemetry:
     df["current_lap_dist_m"] = df["indexed_distance_m"]
     stops = np.zeros(n, dtype=int)
     if pit_stop:
-        stops[n // 2 :] = 1  # the stop is counted during this lap
+        stops[round(n * stop_at) :] = 1  # the stop is counted during this lap
     df["ctx_pit_stop_count"] = stops
     return LapTelemetry.from_dataframe(df, car="FBM")
 
@@ -161,6 +161,43 @@ def test_stint_laps_leave_out_the_laps_into_and_out_of_the_pits() -> None:
     assert stint.trends["num_laps"] == 3 and stint.trends["num_laps_total"] == 5
     assert stint.trends["excluded_lap_indices"] == [3, 4]
     assert stint.trends["lap_time_mean_s"] == pytest.approx(20.2, abs=0.02)
+
+
+def test_a_box_after_the_finish_line_makes_the_lap_before_the_stop_the_lap_into_the_pits() -> None:
+    """Every stop was taken for the end of a lap.
+
+    With the box after the line the car crosses it on its way in: the lap
+    into the pits stayed in the averages, and the first flying lap after the
+    stop was thrown out as the lap out of them.
+    """
+    stint = StintTelemetry.from_laps(
+        [
+            _timed_lap(20.0),
+            _timed_lap(20.2),
+            _timed_lap(22.0),  # ends in the pit lane
+            _timed_lap(26.0, pit_stop=True, stop_at=0.04),  # starts in it: the stop, then out
+            _timed_lap(20.4),
+        ]
+    )
+    assert stint.laps[3].summary["pit_stop_at"] == pytest.approx(0.04, abs=0.005)
+    assert stint.stint_lap_indices == [1, 2, 5]
+    assert stint.trends["excluded_lap_indices"] == [3, 4]
+    assert stint.average_lap_time("stint") == pytest.approx((20.0 + 20.2 + 20.4) / 3, abs=0.02)
+
+
+def test_the_lap_out_of_the_pits_is_the_next_of_the_session_not_the_next_that_is_ticked() -> None:
+    """Laps 3, 7 and 8 ticked: the stop of lap 3 threw lap 7 out with it."""
+    from tests.lap_builders import as_lap
+
+    def numbered(number: int, seconds: float, **stop: object) -> LapTelemetry:
+        return as_lap(_timed_lap(seconds, **stop).raw, name=f"stint_XFG_lap{number:02d}.csv")
+
+    stint = StintTelemetry.from_laps(
+        [numbered(3, 25.0, pit_stop=True), numbered(7, 20.0), numbered(8, 20.2)]
+    )
+
+    assert stint.lap_indices == [3, 7, 8]
+    assert stint.stint_lap_indices == [7, 8]
 
 
 def test_clean_laps_are_the_valid_stint_laps_within_103_percent_of_the_best() -> None:

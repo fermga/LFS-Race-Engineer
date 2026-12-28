@@ -705,6 +705,10 @@ class LapTelemetry:
         channel: ``fuel_start_frac``, ``fuel_end_frac`` and
         ``fuel_used_frac`` (0..1; absent on a lap with a refuel, which
         has ``refuel`` set instead).
+
+        ``pit_in_lap`` says the car stopped at its box during the lap, and
+        ``pit_stop_at`` how far along the lap that was (0 at the start of
+        the file, 1 at its end).
         """
         df = self.raw
         facts = self.facts
@@ -736,6 +740,14 @@ class LapTelemetry:
                 p_end = int(pc.iloc[-1])
                 out["pit_count_end"] = p_end
                 out["pit_in_lap"] = bool(p_end > p_start)
+                if p_end > p_start:
+                    # Where the car stopped at its box, to tell the lap into
+                    # the pits from the lap out of them (lap_averages).
+                    counts = pd.to_numeric(df["ctx_pit_stop_count"], errors="coerce")
+                    stopped = np.flatnonzero(counts.to_numpy(dtype=float) > p_start)
+                    where = _share_driven(df, int(stopped[0]), speed)
+                    if where is not None:
+                        out["pit_stop_at"] = where
         return out
 
     # ------------------------------------------------------------------
@@ -954,6 +966,23 @@ def _speed_over_ground(df: pd.DataFrame) -> np.ndarray | None:
     if speedo is None:
         return ground
     return np.where(np.isfinite(ground), ground, speedo)
+
+
+def _share_driven(df: pd.DataFrame, row: int, speed: np.ndarray | None) -> float | None:
+    """How much of the way of the file has been driven at ``row``, from 0 to 1.
+
+    By the distance covered (speed over time), which does not depend on the
+    track ruler: what the ruler says inside the pit lane is not relied on.
+    """
+    if speed is None or "time_ms" not in df.columns or len(df) < 2:
+        return None
+    time_s = pd.to_numeric(df["time_ms"], errors="coerce").to_numpy(dtype=float) / 1000.0
+    step = np.clip(np.diff(time_s, prepend=time_s[0]), 0.0, None)
+    driven = np.cumsum(np.nan_to_num(speed) * np.nan_to_num(step))
+    whole = float(driven[-1])
+    if not np.isfinite(whole) or whole <= 0.0:
+        return None
+    return float(driven[row] / whole)
 
 
 # The fuel level never rises while driving: a step up of more than this

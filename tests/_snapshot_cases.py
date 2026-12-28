@@ -91,6 +91,10 @@ def context(race_in_progress: int) -> RaceContext:
     ctx.pit_stops.append(_pit(2, 2))
     ctx.pit_stops.append(_pit(1, 1))
     ctx.pit_lane = {1: 1, 3: 0}
+    # What the packets of those stops leave behind: the box is after the finish
+    # line, so the lap before each stop ended in the pit lane and the next one
+    # began there. Car 1 is in the lane again, on its fourth lap.
+    ctx.pit_laps = {1: {1, 2, 4}, 2: {1, 2, 3}, 3: {1}}
     ctx.last_mci = InSimMCI(
         cars=[
             car(1, node=80, lap=3, position=3, speed_ms=40.0, x=-30.0, y=5.0),

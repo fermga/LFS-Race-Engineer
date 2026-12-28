@@ -59,7 +59,7 @@ class LapRecord:
     handicap_mass_kg: int | None = None
     handicap_t_res: int | None = None
     car_name: str | None = None
-    pit_stop_in_lap: bool = False  # IS_PIT seen during this lap
+    pit_stop_in_lap: bool = False  # the last lap completed before a stop (IS_PIT LapsDone)
     pit_work: tuple[str, ...] | None = None  # decoded PSE_* labels
     pit_fuel_add: int | None = None  # IS_PIT raw fuel_add field
     penalty_name: str | None = None  # active penalty after this lap

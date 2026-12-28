@@ -918,10 +918,10 @@ def _fill_view_laps(snap: dict[str, Any], ctx: RaceContext, plid: int) -> None:
         # along the lap. The real delta comes from the caller
         # (``delta_to_best_ms``, computed by LapDeltaTracker).
         snap["best_lap_ms"] = _best_lap_ms(laps)
-        pit_in_laps = [p.laps_done for p in ctx.pit_stops if p.player_id == plid]
-        # Keep the original lap numbers so pit visits still align.
+        # Keep the place of every lap in the list, a lap without a time
+        # too: the laps the pit lane touched are told by it.
         times = (timed_ms(ms) or 0 for ms in laps)
-        snap["lap_averages_ms"] = compute_lap_averages(times, pit_in_laps)
+        snap["lap_averages_ms"] = compute_lap_averages(times, ctx.pit_laps.get(plid, ()))
 
 
 def _fill_view_car(

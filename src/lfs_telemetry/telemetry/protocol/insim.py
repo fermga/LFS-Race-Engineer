@@ -501,6 +501,10 @@ class RaceContext:
     race_laps_done: dict[int, int] = field(default_factory=dict, init=False)
     # Per-PLID list of completed lap times (ms).
     lap_times_ms: dict[int, list[int]] = field(default_factory=dict)
+    # The laps of each car, by their place in the list above (from 1), that
+    # are not laps of a stint: the car was in the pit lane, at its box, in
+    # the garage or changing driver during them (see ``lap_averages``).
+    pit_laps: dict[int, set[int]] = field(default_factory=dict)
     # Stint pace is reset independently of session bests and recorded laps.
     _pace: dict[int, _LapPace] = field(default_factory=lambda: defaultdict(_LapPace), init=False)
     _checkpoints: dict[int, _Checkpoints] = field(default_factory=dict, init=False)
@@ -912,6 +916,7 @@ class RaceContext:
         self.lap_count.clear()
         self.race_laps_done.clear()
         self.lap_times_ms.clear()
+        self.pit_laps.clear()
         self._pace.clear()
         self._clear_grid()
         self._checkpoints.clear()
@@ -949,6 +954,13 @@ class RaceContext:
         if (pace := self._pace.get(plid)) is not None:
             pace.break_off()
         self._checkpoints.pop(plid, None)
+        # What breaks the stint is in the lap under way.
+        self._mark_pit_lap(plid)
+
+    def _mark_pit_lap(self, plid: int) -> None:
+        """The lap ``plid`` is on is not a lap of its stint."""
+        on = len(self.lap_times_ms.get(plid, ())) + 1
+        self.pit_laps.setdefault(plid, set()).add(on)
 
     def _on_new_player(self, packet: InSimNewPlayer) -> None:
         if packet.num_in_race == 0:
@@ -1040,6 +1052,7 @@ class RaceContext:
             self.lap_count,
             self.race_laps_done,
             self.lap_times_ms,
+            self.pit_laps,
             self._pace,
             self._checkpoints,
             self.split_times_ms,
@@ -1197,6 +1210,10 @@ class RaceContext:
         self.lap_count[plid] = self.lap_count.get(plid, 0) + 1
         self.race_laps_done[plid] = packet.laps_done
         self.lap_times_ms.setdefault(plid, []).append(packet.lap_time_ms)
+        if plid in self.tele_pits or self.pit_lane.get(plid):
+            # The line was crossed inside the pit lane: the lap that begins
+            # here starts in it, whichever side of the line the box is on.
+            self._mark_pit_lap(plid)
         self.lap_fuel_pct.setdefault(plid, []).append(packet.fuel_pct)
         pending = self._pending_splits.pop(plid, {})
         self.split_times_ms.setdefault(plid, []).append(pending)
