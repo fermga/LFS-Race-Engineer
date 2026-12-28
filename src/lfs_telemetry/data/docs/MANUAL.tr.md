@@ -1376,9 +1376,10 @@ kullanın veya Studio’da
   kalır. **Yandan** aracın yanında gider. **Alçak** onu zemine yakın izler.
   LFS’in serbest görünümünü kullanırlar; Studio onu aracın her konumuyla,
   saniyede on kez yeniden yerleştirir: görüntünün üzerine hiçbir şey
-  çizilmez. Bir LFS görünümü çekimi bitirir; oyunda ESC de öyle.
-  **Otomatik** modu başka bir pilota geçerken çekimi korur. LFS son çekimin
-  görüş alanını kendi serbest görünümü (SHIFT+U) için saklar.
+  çizilmez. Bir LFS görünümü çekimi bitirir. Oyunda ESC bitirmez: LFS,
+  kamerası hareket ettirilirken bu tuşu yok sayar. **Otomatik** modu başka
+  bir pilota geçerken çekimi korur. LFS son çekimin görüş alanını kendi
+  serbest görünümü (SHIFT+U) için saklar.
 - Sıranın dördüncüsü **Pist kenarı** araçla gitmez: pistin yanında, yaklaşık
   altı metre yüksekte duran kameralardır. Her biri araçla birlikte döner ve
   araç uzaklaştıkça yakınlaştırır; tur boyunca sıradaki kamera görevi

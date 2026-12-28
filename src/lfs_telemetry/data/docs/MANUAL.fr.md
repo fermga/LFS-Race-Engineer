@@ -1417,10 +1417,10 @@ Studio.
   poursuivants dans le cadre. **Côté** roule à sa hauteur. **Ras du sol** la
   suit au plus près de la piste. Ils utilisent la vue libre de LFS, que
   Studio replace à chaque position de la voiture, dix fois par seconde :
-  rien n’est dessiné sur l’image. Une vue de LFS met fin au plan, tout comme
-  Échap dans le jeu. **Auto** garde le plan quand il passe à un autre
-  pilote. LFS conserve le champ de vision du dernier plan pour sa propre vue
-  libre (SHIFT+U).
+  rien n’est dessiné sur l’image. Une vue de LFS met fin au plan. Échap dans
+  le jeu, non : LFS ignore cette touche tant que sa caméra est déplacée.
+  **Auto** garde le plan quand il passe à un autre pilote. LFS conserve le
+  champ de vision du dernier plan pour sa propre vue libre (SHIFT+U).
 - Le quatrième de la rangée, **Bord de piste**, ne voyage pas : ce sont des
   caméras plantées au bord de la piste, à environ six mètres de haut.
   Chacune pivote avec la voiture et resserre son objectif à mesure qu’elle

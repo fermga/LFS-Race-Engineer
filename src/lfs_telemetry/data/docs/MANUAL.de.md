@@ -1400,10 +1400,11 @@ verschiedene Fahrer. Um die Steuerung der LFS-Kamera zu teilen, verwende den
   den Verfolgern im Bild. **Seite** fährt neben ihm her. **Bodennah** folgt
   ihm dicht über dem Asphalt. Sie nutzen die freie Ansicht von LFS, die
   Studio mit jeder Position des Autos neu setzt, zehnmal pro Sekunde: Über
-  das Bild wird nichts gezeichnet. Eine Ansicht von LFS beendet die Fahrt,
-  ebenso ESC im Spiel. **Auto** behält die Fahrt bei, wenn es zu einem
-  anderen Fahrer wechselt. LFS übernimmt das Sichtfeld der letzten Fahrt für
-  seine eigene freie Ansicht (SHIFT+U).
+  das Bild wird nichts gezeichnet. Eine Ansicht von LFS beendet die Fahrt.
+  ESC im Spiel nicht: LFS ignoriert die Taste, solange seine Kamera bewegt
+  wird. **Auto** behält die Fahrt bei, wenn es zu einem anderen Fahrer
+  wechselt. LFS übernimmt das Sichtfeld der letzten Fahrt für seine eigene
+  freie Ansicht (SHIFT+U).
 - Die vierte der Reihe, **Strecke**, fährt nicht mit: Es sind Kameras, die
   neben der Fahrbahn stehen, etwa sechs Meter hoch. Jede schwenkt mit dem
   Auto und zoomt heran, wenn es sich entfernt, dann übernimmt die nächste

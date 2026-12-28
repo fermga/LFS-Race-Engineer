@@ -207,7 +207,8 @@ versioning; dates are UTC.
   ahead, with whoever follows in the picture; **Side** rides beside it; **Low**
   follows it close to the ground. They are the free view of LFS, placed again
   with every position of the car, in Studio, in the floating panel and on the
-  control page. A view of LFS, or ESC in the game, ends the shot.
+  control page. A view of LFS ends the shot. ESC in the game does not: LFS
+  ignores that key while its camera is being moved.
 - **Director** has cameras beside the track as well: **Trackside**, the fourth
   of the row of **Shots**. They stand beside the road, some six metres up, turn
   with the car and close their lens as it goes away, and the next one takes

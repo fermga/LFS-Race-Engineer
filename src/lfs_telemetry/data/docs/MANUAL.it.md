@@ -1374,9 +1374,10 @@ Studio.
   segue a filo d’asfalto. Usano la vista libera di LFS, che Studio
   riposiziona a ogni posizione dell’auto, dieci volte al secondo:
   sull’immagine non viene disegnato nulla. Una vista di LFS chiude la
-  ripresa, e così ESC nel gioco. **Auto** mantiene la ripresa quando passa a
-  un altro pilota. LFS conserva il campo visivo dell’ultima ripresa per la
-  propria vista libera (SHIFT+U).
+  ripresa. ESC nel gioco no: LFS ignora quel tasto mentre la sua telecamera
+  viene spostata. **Auto** mantiene la ripresa quando passa a un altro
+  pilota. LFS conserva il campo visivo dell’ultima ripresa per la propria
+  vista libera (SHIFT+U).
 - La quarta della fila, **Bordo pista**, non viaggia: sono telecamere
   piantate accanto all’asfalto, a circa sei metri di altezza. Ognuna ruota
   con l’auto e stringe l’obiettivo man mano che si allontana, poi la

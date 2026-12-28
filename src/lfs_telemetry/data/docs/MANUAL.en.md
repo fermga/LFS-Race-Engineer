@@ -1306,9 +1306,10 @@ or different drivers. To share control of the LFS camera, use the
   in the picture. **Side** rides beside it. **Low** follows it close to the
   ground. They use the free view of LFS, which Studio places again with
   every position of the car, ten times a second: nothing is drawn over the
-  picture. A view of LFS ends the shot, and so does ESC inside the game.
-  **Auto** keeps the shot when it moves to another driver. LFS keeps the
-  field of view of the last shot for its own free view (SHIFT+U).
+  picture. A view of LFS ends the shot. ESC inside the game does not: LFS
+  ignores that key while its camera is being moved. **Auto** keeps the shot
+  when it moves to another driver. LFS keeps the field of view of the last
+  shot for its own free view (SHIFT+U).
 - The fourth of the row, **Trackside**, does not travel: it is a set of
   cameras that stand beside the road, some six metres up. Each turns with
   the car and closes its lens as the car goes away, and the next one takes
