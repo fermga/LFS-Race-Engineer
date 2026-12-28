@@ -2714,6 +2714,7 @@ FR: dict[str, str] = {
     "RACE": "COURSE",
     "QUALIFYING": "QUALIFS",
     "PRACTICE": "ESSAIS",
+    "DELTA": "DELTA",
     "LAP": "TOUR",
     "CUR": "ACT.",
     "LAST": "DERN.",

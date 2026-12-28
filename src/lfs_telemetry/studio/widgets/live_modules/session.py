@@ -490,7 +490,7 @@ class SessionInfoWindow(_LiveModuleWindow):
         fields = (
             (view.mode, view.position, _LEFT, OVERLAY_DRIVER),
             (tr("LAP"), view.lap, _CENTRE, OVERLAY_TEXT),
-            ("DELTA", view.delta, _RIGHT, delta_colour),
+            (tr("DELTA"), view.delta, _RIGHT, delta_colour),
         )
         for i, (label, value, flags, colour) in enumerate(fields):
             left = pad + i * third

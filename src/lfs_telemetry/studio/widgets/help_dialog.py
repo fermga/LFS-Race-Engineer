@@ -23,6 +23,7 @@ speed>" for a tag and silently drops it.
 from __future__ import annotations
 
 import html
+import re
 from functools import partial
 
 from PySide6.QtCore import Qt
@@ -90,6 +91,23 @@ _DOCUMENT_CSS = (
     "th { text-align: left; }"
     "code, pre { color: #c0c0c0; }"
 )
+# The colours above, and what a skin has in their place.
+_SKIN_COLOURS = {"#d8d8d8": "ink", "#c0c0c0": "accent", "#333": "line"}
+
+
+def _document_css(skin: theme.Skin) -> str:
+    """The style sheet of the guide in the colours of ``skin``.
+
+    All of them go in at once. One replacement after another rewrote a
+    colour that had just been written: text of ``#333333`` was then taken
+    for the line colour.
+    """
+    return re.sub(
+        "|".join(re.escape(colour) for colour in _SKIN_COLOURS),
+        lambda found: getattr(skin, _SKIN_COLOURS[found.group()]),
+        _DOCUMENT_CSS,
+    )
+
 
 # ---------------------------------------------------------------------------
 # Text about the application (the only prose this module owns).
@@ -205,7 +223,7 @@ and restores them when LFS closes. Untick both to launch without reading
 or writing <code>cfg.txt</code>.</p>
 <p>When starting LFS manually, press T and enter <code>/insim {insim_port}</code>
 in the chat. If you changed the InSim port in <b>{capture}</b>,
-copy the updated command from <b>{configure}</b></p>
+copy the updated command from <b>{configure}</b>.</p>
 """
 
 _DATA_SOURCES_ES = """
@@ -237,7 +255,7 @@ marcadas disponibles en <code>cfg.txt</code> y las restaura al cerrar LFS.
 Desmarca ambas para iniciar el juego sin leer
 ni escribir <code>cfg.txt</code>.</p>
 <p>Si abres LFS manualmente, pulsa T y escribe <code>/insim {insim_port}</code>
-en el chat. Si has cambiado el puerto de InSim en <b>{capture}</b>, copia el nuevo comando de <b>{configure}</b></p>
+en el chat. Si has cambiado el puerto de InSim en <b>{capture}</b>, copia el nuevo comando de <b>{configure}</b>.</p>
 """
 
 
@@ -314,7 +332,7 @@ Décochez les deux pour lancer LFS sans lire ni écrire <code>cfg.txt</code>.</p
 <p>Si vous lancez LFS manuellement, appuyez sur T et saisissez
 <code>/insim {insim_port}</code> dans le chat. Si vous avez modifié le port
 InSim dans <b>{capture}</b>, copiez la nouvelle commande dans
-<b>{configure}</b></p>
+<b>{configure}</b>.</p>
 """
 
 _APP_GUIDE_DE = """
@@ -391,7 +409,7 @@ Lese- oder Schreibzugriff auf <code>cfg.txt</code> zu starten.</p>
 <p>Beim manuellen Start von LFS drückst du T und gibst
 <code>/insim {insim_port}</code> im Chat ein. Wenn du den InSim-Port in
 <b>{capture}</b> geändert hast, kopiere den aktualisierten Befehl
-unter <b>{configure}</b></p>
+unter <b>{configure}</b>.</p>
 """
 
 _APP_GUIDE_IT = """
@@ -862,11 +880,7 @@ class HelpDialog(QDialog):
         # Before the text: the style sheet of a document applies to what
         # is set after it.
         skin = theme.current_skin()
-        browser.document().setDefaultStyleSheet(
-            _DOCUMENT_CSS.replace("#d8d8d8", skin.ink)
-            .replace("#c0c0c0", skin.accent)
-            .replace("#333", skin.line)
-        )
+        browser.document().setDefaultStyleSheet(_document_css(skin))
         browser.setHtml(self._build_html())
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, self)

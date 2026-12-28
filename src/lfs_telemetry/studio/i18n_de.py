@@ -2400,6 +2400,7 @@ DE: dict[str, str] = {
     "RACE": "RENNEN",
     "QUALIFYING": "QUALIFYING",
     "PRACTICE": "TRAINING",
+    "DELTA": "DELTA",
     "LAP": "RUNDE",
     "CUR": "AKT.",
     "LAST": "LETZTE",

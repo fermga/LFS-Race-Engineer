@@ -8,6 +8,7 @@ still described the physics as it was before it was corrected.
 
 from __future__ import annotations
 
+import re
 import sys
 from functools import partial
 
@@ -208,6 +209,17 @@ def test_guide_uses_studio_labels_for_live_data_and_replays(pages, language):
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
+def test_every_paragraph_of_the_guide_ends_its_sentence(qapp, language):
+    """The last one of "Where the data comes from" had no full stop in four languages."""
+    paragraphs = re.findall(r"<p>(.*?)</p>", build_help_html(language), flags=re.DOTALL)
+    assert len(paragraphs) >= 15
+    ends = (".", "。", ":", "：", "?", "？", "!", "！", ")", "）")
+    texts = [_flat(re.sub(r"<[^>]+>", "", paragraph)) for paragraph in paragraphs]
+
+    assert [text[-60:] for text in texts if text and not text.endswith(ends)] == []
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
 def test_the_cfg_lines_match_the_connection_dialog(pages, language):
     page = pages[language]
     for key, value in REQUIRED_SETTINGS.items():
@@ -228,6 +240,19 @@ def test_the_tooltips_keep_their_angle_brackets_too(qapp):
             assert _flat(text.description) in shown, (column, language)
             assert _flat(text.interpretation) in shown
             assert _flat(text.engineer_focus) in shown and _flat(text.driver_focus) in shown
+
+
+def test_the_colours_of_a_skin_go_into_the_style_sheet_in_one_pass():
+    """Text of #333333 was written and then taken for the line colour: "#778899333"."""
+    from types import SimpleNamespace
+
+    from lfs_telemetry.studio.widgets.help_dialog import _document_css
+
+    css = _document_css(SimpleNamespace(ink="#333333", accent="#d8d8d8", line="#778899"))
+
+    assert "h3 { margin-top: 12px; color: #333333; }" in css
+    assert "border-bottom: 1px solid #778899;" in css
+    assert "code, pre { color: #d8d8d8; }" in css
 
 
 def test_the_dialog_shows_the_page_with_its_style_sheet(qapp):

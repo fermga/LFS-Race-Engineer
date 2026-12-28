@@ -1319,3 +1319,30 @@ def test_the_hints_of_the_video_code_name_the_view_of_the_page_as_the_page_does(
     for hint in _VIDEO_HINTS:
         assert hint in source
         assert session in i18n.tr(hint, language=language_code)
+
+
+def test_the_captions_of_session_info_are_all_in_the_language(qapp, language):
+    """LAP was translated and the delta beside it read "DELTA" in every language."""
+    from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
+    from lfs_telemetry.studio.widgets.live_modules import SessionInfoWindow
+    from tests.studio._live_fixtures import dispose, real_snapshot
+
+    language("ru")
+    source = LiveDataSource()
+    win = SessionInfoWindow(source)
+    try:
+        drawn: list[str] = []
+        draw = win._draw_text
+
+        def observe(p, box, flags, text, font, colour):
+            drawn.append(text)
+            draw(p, box, flags, text, font, colour)
+
+        win._draw_text = observe
+        source.feed(real_snapshot())
+        win.render_to_image()
+
+        assert "КРУГ" in drawn, drawn
+        assert "ДЕЛЬТА" in drawn and "DELTA" not in drawn, drawn
+    finally:
+        dispose(win)

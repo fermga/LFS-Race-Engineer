@@ -2342,6 +2342,7 @@ RU: dict[str, str] = {
     "RACE": "ГОНКА",
     "QUALIFYING": "КВАЛИФИКАЦИЯ",
     "PRACTICE": "ТРЕНИРОВКА",
+    "DELTA": "ДЕЛЬТА",
     "LAP": "КРУГ",
     "CUR": "ТЕК.",
     "LAST": "ПОСЛ.",

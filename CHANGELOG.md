@@ -453,6 +453,9 @@ versioning; dates are UTC.
   that asked for `127.0.0.1` or `localhost`. A page of another site could
   point its own name at this PC and read them through your browser, even with
   the local network off. Devices of the local network are answered as before.
+- The delta caption of **Session info** follows the language of Studio. It
+  read `DELTA` in all of them. In the channel guide (**F1**), a custom skin
+  whose text colour begins with `#333` keeps that colour.
 
 ## [0.7.3] — 2026-12-24
 
