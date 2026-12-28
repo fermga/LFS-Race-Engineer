@@ -307,14 +307,6 @@ class VrMirror(QObject):
             return None
         return self._sink.runtime_status()
 
-    @property
-    def is_available(self) -> bool:
-        if self._sink is None:
-            # Probe lazily so the UI can decide whether to even show
-            # the "Enable VR" toggle.
-            self._sink = OpenVROverlaySink()
-        return self._sink.available
-
     # ----- Tick --------------------------------------------------------
 
     def _tick(self) -> None:

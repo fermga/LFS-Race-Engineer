@@ -22,7 +22,7 @@ from ..i18n import tr
 # solid, dashed, dotted, dash-dot. Dashes and the
 # middle dot are in every text font, which box-drawing characters are
 # not; the spaces are no-break ones so a sample never wraps.
-_STYLE_SAMPLES: tuple[str, ...] = (
+STYLE_SAMPLES: tuple[str, ...] = (
     "\u2014\u2014",
     "\u2013\u00a0\u2013\u00a0\u2013",
     "\u00b7\u00a0\u00b7\u00a0\u00b7",
@@ -100,7 +100,7 @@ class LapLegend(QLabel):
                 if len(names) > 8 and index not in (0, focus):
                     continue
                 name = f"L{index + 1}"
-            style = _STYLE_SAMPLES[index % len(_STYLE_SAMPLES)] if styles else _STYLE_SAMPLES[0]
+            style = STYLE_SAMPLES[index % len(STYLE_SAMPLES)] if styles else STYLE_SAMPLES[0]
             entry = (
                 f'<span style="color: {theme.trace_color(index)}; font-family: Segoe UI Symbol;">●&nbsp;{style}</span>'
                 f"&nbsp;{html.escape(name)}"

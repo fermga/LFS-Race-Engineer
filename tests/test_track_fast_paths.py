@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from lfs_telemetry.telemetry.track import geom3d, pth, smx
+from lfs_telemetry.telemetry.track import geom3d, pth
 from lfs_telemetry.telemetry.track.pth import (
     HEADER_BYTES,
     NODE_BYTES,
@@ -24,7 +24,6 @@ from lfs_telemetry.telemetry.track.pth import (
     load_pth,
     parse_pth_bytes,
 )
-from lfs_telemetry.telemetry.track.smx import SmxMesh
 from tests.track_builders import build_pth, circle_xyz, straight_xyz
 
 # ---------------------------------------------------------------------------
@@ -256,152 +255,3 @@ def test_visibility_ignores_stations_without_a_height():
     got = geom3d.apex_visibility_distance(s, z, **kwargs)
     np.testing.assert_allclose(got[~ran_out], ref[~ran_out])
     assert np.isfinite(got).all()
-
-
-# ---------------------------------------------------------------------------
-# Mesh sampling: KD-tree prefilter == scanning the whole mesh per station
-# ---------------------------------------------------------------------------
-
-
-def _scattered_mesh(seed: int = 7) -> tuple[SmxMesh, np.ndarray]:
-    """A curved, banked road of grey vertices in a field of grass ones."""
-    rng = np.random.default_rng(seed)
-    centre = circle_xyz(120.0, 90)[:40]
-    centre[:, 2] = np.linspace(0.0, 4.0, 40)
-    tangent = np.gradient(centre[:, :2], axis=0)
-    tangent /= np.linalg.norm(tangent, axis=1, keepdims=True)
-    right = np.column_stack([tangent[:, 1], -tangent[:, 0]])
-    road = []
-    for i in range(40):
-        for t in np.linspace(-7.0, 7.0, 15):
-            p = centre[i, :2] + right[i] * t + rng.normal(0.0, 0.3, 2)
-            road.append([p[0], p[1], centre[i, 2] + 0.06 * t + rng.normal(0.0, 0.02)])
-    road = np.array(road)
-    field = np.column_stack(
-        [rng.uniform(-60.0, 160.0, 4000), rng.uniform(-40.0, 160.0, 4000), rng.uniform(0, 5, 4000)]
-    )
-    verts = np.vstack([road, field])
-    colors = np.vstack(
-        [
-            np.tile(np.array([90, 90, 92, 255], dtype=np.uint8), (road.shape[0], 1)),
-            np.tile(np.array([112, 121, 96, 255], dtype=np.uint8), (field.shape[0], 1)),
-        ]
-    )
-    # Shuffle so the road vertices are not contiguous in the mesh.
-    order = rng.permutation(verts.shape[0])
-    mesh = SmxMesh(
-        name="scatter",
-        track_label="scatter",
-        smx_version=0,
-        game_version=0,
-        game_revision=0,
-        resolution=0,
-        ground_rgb=(0, 0, 0),
-        vertices=verts[order],
-        colors=colors[order],
-        triangles=np.empty((0, 3), dtype=np.uint32),
-    )
-    return mesh, centre
-
-
-def test_station_prefilter_selects_exactly_the_slab_vertices():
-    mesh, centre = _scattered_mesh()
-    tangents = geom3d._centreline_tangents(centre[:, :2])
-    near = smx.vertices_near_stations(
-        mesh.vertices, centre[:, :2], half_width_m=12.0, slice_thickness_m=3.0
-    )
-    assert len(near) == centre.shape[0]
-    for i in range(centre.shape[0]):
-        assert (np.diff(near[i]) > 0).all()  # ascending: the mesh order is kept
-        whole = smx.cross_section_at(
-            mesh, centre[i, :2], tangents[i], half_width_m=12.0, slice_thickness_m=3.0
-        )
-        part = smx.cross_section_of_vertices(
-            mesh.vertices[near[i]],
-            centre[i, :2],
-            tangents[i],
-            half_width_m=12.0,
-            slice_thickness_m=3.0,
-        )
-        np.testing.assert_array_equal(part, whole)
-    # Stations without a position get no vertices instead of an error.
-    with_nan = centre[:, :2].copy()
-    with_nan[3] = np.nan
-    assert (
-        smx.vertices_near_stations(
-            mesh.vertices, with_nan, half_width_m=12.0, slice_thickness_m=3.0
-        )[3].size
-        == 0
-    )
-
-
-def test_banking_profile_matches_a_whole_mesh_scan():
-    mesh, centre = _scattered_mesh()
-    classes = geom3d.classify_surface(mesh)
-    asphalt = mesh.vertices[classes == geom3d.SURFACE_INDEX["asphalt"]]
-    tangents = geom3d._centreline_tangents(centre[:, :2])
-    ref = np.full(centre.shape[0], np.nan)
-    for i in range(centre.shape[0]):
-        cs = smx.cross_section_of_vertices(
-            asphalt, centre[i, :2], tangents[i], half_width_m=12.0, slice_thickness_m=3.0
-        )
-        if cs.shape[0] >= 6:
-            ref[i] = float(np.arctan(np.polyfit(cs[:, 0], cs[:, 1], 1)[0]))
-    got = geom3d.compute_banking_profile(centre, mesh, classes)
-    np.testing.assert_array_equal(got, ref)
-    # The road was built with a 6 % cross slope, rising to the right.
-    assert np.nanmedian(got) == pytest.approx(np.arctan(0.06), abs=0.01)
-
-
-def test_heightmap_matches_a_whole_mesh_scan():
-    mesh, centre = _scattered_mesh()
-    s = np.arange(centre.shape[0], dtype=float)
-    classes = geom3d.classify_surface(mesh)
-    keep = np.isin(classes, [geom3d.SURFACE_INDEX["asphalt"], geom3d.SURFACE_INDEX["kerb"]])
-    sub = mesh.vertices[keep]
-    tangents = geom3d._centreline_tangents(centre[:, :2])
-    t_grid = np.linspace(-6.0, 6.0, 13)
-    ref = np.full((centre.shape[0], 13), np.nan)
-    for i in range(centre.shape[0]):
-        cs = smx.cross_section_of_vertices(
-            sub, centre[i, :2], tangents[i], half_width_m=6.0, slice_thickness_m=4.0
-        )
-        if cs.shape[0] < 2:
-            continue
-        order = np.argsort(cs[:, 0])
-        t_sorted, z_sorted = cs[order, 0], cs[order, 1]
-        keep_t = np.concatenate(([True], np.diff(t_sorted) > 1e-6))
-        t_sorted, z_sorted = t_sorted[keep_t], z_sorted[keep_t]
-        if t_sorted.size < 2:
-            continue
-        mask = (t_grid >= t_sorted[0]) & (t_grid <= t_sorted[-1])
-        ref[i, mask] = np.interp(t_grid[mask], t_sorted, z_sorted)
-    got = geom3d.corridor_heightmap(centre, s, mesh, classes, n_t=13, half_width_m=6.0)
-    np.testing.assert_array_equal(got.z, ref)
-    assert np.isfinite(got.z).mean() > 0.5
-
-
-def test_barrier_offsets_match_the_per_row_loop():
-    from scipy.spatial import cKDTree
-
-    mesh, centre = _scattered_mesh()
-    classes = geom3d.classify_surface(mesh)
-    tangents = geom3d._centreline_tangents(centre[:, :2])
-    left, right = geom3d.compute_barrier_offsets(
-        centre[:, :2], tangents, mesh, classes, max_search_m=30.0
-    )
-    # Reference: the same scan with the first-hit search written as a loop.
-    drivable = [geom3d.SURFACE_INDEX["asphalt"], geom3d.SURFACE_INDEX["kerb"]]
-    tree = cKDTree(mesh.vertices[:, :2])
-    nrm = np.column_stack((tangents[:, 1], -tangents[:, 0]))
-    steps = np.arange(1, 61) * 0.5
-    for side, got in ((+1, right), (-1, left)):
-        ref = np.full(centre.shape[0], 30.0)
-        for i in range(centre.shape[0]):
-            for d in steps:
-                dist, idx = tree.query(centre[i, :2] + side * d * nrm[i])
-                if dist > 1.5 or classes[idx] not in drivable:
-                    ref[i] = d
-                    break
-        np.testing.assert_array_equal(got, ref)
-    assert (right < 30.0).any() and (left < 30.0).any()

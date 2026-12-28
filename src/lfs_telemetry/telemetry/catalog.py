@@ -48,6 +48,7 @@ from typing import TYPE_CHECKING, Any, TypeVar
 
 from .. import user_dirs
 from .csv_meta import KIND_IMPORT, KIND_LAP, KIND_SESSION, Preamble, read_preamble
+from .file_identity import file_key
 from .lap_position import RULER_COLUMN, TRAVELLED_COLUMN
 from .session_naming import lap_index_of, without_lap_index
 
@@ -163,10 +164,6 @@ _SEEN_GRANULARITY_S = 86_400.0
 _INFO_FIELDS = tuple(f.name for f in fields(CaptureInfo))
 
 
-def _key(path: Path) -> str:
-    return os.path.normcase(os.path.abspath(path))
-
-
 class _CaptureIndex:
     """What the catalog knows about files, in memory and in one JSON file."""
 
@@ -191,7 +188,7 @@ class _CaptureIndex:
 
     def lookup(self, path: Path, st: os.stat_result) -> tuple[bool, CaptureInfo | None]:
         """``(known, info)``; ``info`` is ``None`` for a file known not to be a capture."""
-        key = _key(path)
+        key = file_key(path)
         with self._lock:
             entry = self._entries.get(key)
             if (
@@ -227,16 +224,16 @@ class _CaptureIndex:
             stored.pop("pending", None)
             entry["info"] = stored
         with self._lock:
-            self._entries[_key(path)] = entry
+            self._entries[file_key(path)] = entry
             self._dirty = True
 
     def move(self, moved: Mapping[Path, Path]) -> None:
         """Give what is known of each file to the path it has now."""
         with self._lock:
             for source, target in moved.items():
-                entry = self._entries.pop(_key(source), None)
+                entry = self._entries.pop(file_key(source), None)
                 if entry is not None:
-                    self._entries[_key(target)] = entry
+                    self._entries[file_key(target)] = entry
                     self._dirty = True
 
     def save(self) -> None:

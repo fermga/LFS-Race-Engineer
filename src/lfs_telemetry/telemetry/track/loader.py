@@ -43,6 +43,7 @@ from ...app_paths import (
     candidate_racing_lines_dirs as _candidate_racing_lines_dirs,
 )
 from ..constants import SPEED_MS_TO_KMH
+from ..file_identity import file_stamp
 from .projection import PathProjector
 
 if TYPE_CHECKING:
@@ -395,11 +396,9 @@ def cached_track_geometry(track: str) -> TrackGeometry | None:
     csv = find_racing_line_csv(track)
     if csv is None:
         return None
-    try:
-        st = csv.stat()
-    except OSError:
+    stamp = file_stamp(csv)
+    if stamp is None:
         return None  # it was there a moment ago
-    stamp = (st.st_mtime_ns, st.st_size)
     known = _CACHE.get(csv)
     if known is None or known[0] != stamp:
         try:

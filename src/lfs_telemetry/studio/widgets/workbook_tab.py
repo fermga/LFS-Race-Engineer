@@ -97,6 +97,7 @@ from ...lfs_paths import settings_int
 from ...telemetry import LapTelemetry, channel_info
 from ...telemetry.channels import CHANNELS
 from ...telemetry.display import axis_range, display_for
+from ...telemetry.file_identity import file_key
 from .. import export, theme
 from ..chart_theme import style_plot
 from ..charts import LapLegend, MultiChannelChart, XYScatterPanel, lap_display_names
@@ -212,7 +213,7 @@ def _same_file(a: Path, b: Path) -> bool:
     try:
         return os.path.samefile(a, b)
     except OSError:
-        return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+        return file_key(a) == file_key(b)
 
 
 # ---------------------------------------------------------------------------

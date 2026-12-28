@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import gc
 import sys
 import threading
 import time
@@ -16,7 +15,6 @@ pytest.importorskip("pyqtgraph")
 from PySide6.QtCore import QItemSelectionModel, QPoint, Qt
 from PySide6.QtTest import QTest
 
-from lfs_telemetry.studio import worker_gc
 from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.models import CapturesTableModel
@@ -28,16 +26,7 @@ from lfs_telemetry.studio.workspace_state import WorkspaceState
 from lfs_telemetry.telemetry import catalog
 from lfs_telemetry.telemetry.catalog import CaptureInfo
 from lfs_telemetry.telemetry.csv_meta import format_meta_line
-from tests.lap_builders import (
-    LENGTH,
-    GarbageWitness,
-    automatic_collector,
-    drive,
-    eager_collector,
-    flying_lap,
-    settle_worker_gc,
-    write_capture,
-)
+from tests.lap_builders import LENGTH, drive, flying_lap, write_capture
 from tests.studio._workbook_fixtures import dispose
 
 
@@ -271,50 +260,39 @@ def test_a_file_that_turns_out_not_to_be_a_capture_loses_its_row(qapp, tmp_path:
         dispose(dock)
 
 
-def test_reading_captures_never_collects_garbage_on_the_worker(qapp, tmp_path: Path):
-    # See tests/studio/test_worker_gc.py: a collection that starts on a
-    # worker thread destroys Qt objects there, which freezes the application.
+def test_a_second_listing_replaces_the_one_being_read(qapp, tmp_path: Path):
     for i in range(6):
         write_capture(tmp_path / f"old_lap{i:02d}.csv", flying_lap())
-    settle_worker_gc()
-    with eager_collector():
-        dock = CapturesDock(WorkspaceState(tmp_path), SignalBus())
-        try:
-            assert dock.is_indexing() and not gc.isenabled()
-            freed_on = GarbageWitness.scatter()
-            # A second listing while the first is being read: the worker of
-            # the first is replaced, and still counted until it has stopped.
-            dock.refresh()
-            assert dock.wait_until_indexed()
-            deadline = time.monotonic() + 10.0
-            while worker_gc.paused() and time.monotonic() < deadline:
-                QTest.qWait(5)
-            assert gc.isenabled(), "the collector is back when no worker is left"
-            assert not any(cap.pending for cap in dock._model.captures())
-            assert freed_on and set(freed_on) == {threading.main_thread()}
-        finally:
-            dock.shutdown()
-            dispose(dock)
-        assert gc.isenabled()
-
-
-def test_closing_the_dock_while_it_reads_ends_the_pause(qapp, tmp_path: Path):
-    for i in range(12):
-        write_capture(tmp_path / f"old_lap{i:02d}.csv", flying_lap())
-    settle_worker_gc()
-    with automatic_collector():
-        dock = CapturesDock(WorkspaceState(tmp_path), SignalBus())
-        assert dock.is_indexing() and not gc.isenabled()
+    dock = CapturesDock(WorkspaceState(tmp_path), SignalBus())
+    finished: list[bool] = []
+    dock.indexing_finished.connect(lambda: finished.append(True))
+    try:
+        assert dock.is_indexing()
+        dock.refresh()
+        assert dock.wait_until_indexed()
+        rows = dock._model.captures()
+        assert len(rows) == 6 and not any(cap.pending for cap in rows)
+        assert finished == [True], "the listing that was replaced says nothing"
+    finally:
         dock.shutdown()
-        assert gc.isenabled()
         dispose(dock)
 
-        # Deleted without shutdown(), as a window closed by a test is.
-        catalog.clear_index()
-        other = CapturesDock(WorkspaceState(tmp_path), SignalBus())
-        assert other.is_indexing() and not gc.isenabled()
-        dispose(other)
-        assert gc.isenabled()
+
+def test_the_dock_can_be_closed_or_deleted_while_it_reads(qapp, tmp_path: Path, capfd):
+    for i in range(12):
+        write_capture(tmp_path / f"old_lap{i:02d}.csv", flying_lap())
+    dock = CapturesDock(WorkspaceState(tmp_path), SignalBus())
+    assert dock.is_indexing()
+    dock.shutdown()
+    assert not dock.is_indexing() and dock._index_pool.activeThreadCount() == 0
+    dispose(dock)
+
+    # Without shutdown(), as a window closed by a test is.
+    catalog.clear_index()
+    other = CapturesDock(WorkspaceState(tmp_path), SignalBus())
+    assert other.is_indexing()
+    dispose(other)
+    assert capfd.readouterr().err == ""
 
 
 def test_closing_the_window_stops_the_background_reading(qapp, tmp_path: Path):
@@ -322,18 +300,14 @@ def test_closing_the_window_stops_the_background_reading(qapp, tmp_path: Path):
 
     for i in range(12):
         write_capture(tmp_path / f"old_lap{i:02d}.csv", flying_lap())
-    settle_worker_gc()
-    collector_was_on = gc.isenabled()
     win = MainWindow(tmp_path)
     try:
         dock = win._captures
-        assert dock.is_indexing() and dock._gc_pause.held and not gc.isenabled()
+        assert dock.is_indexing()
         # Closed, not deleted, and with no event loop to deliver what the
         # worker still had to say: the window itself must stop the dock.
         assert win.close() is True
         assert not dock.is_indexing() and dock._index_pool.activeThreadCount() == 0
-        assert not dock._gc_pause.held and not worker_gc.paused()
-        assert gc.isenabled() == collector_was_on
     finally:
         dispose(win)
 

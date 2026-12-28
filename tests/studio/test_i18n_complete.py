@@ -824,7 +824,6 @@ _SAME_IN_SPANISH = {
     " (ref)",
     "Crew Chief",  # the names of two programs
     "Delta",
-    "English",
     "Monitor",
     "Manual",  # connection method
     "Norm.",
@@ -1230,9 +1229,13 @@ def test_language_menu_uses_native_names_and_saves_the_selected_language(
 ):
     from PySide6.QtWidgets import QMessageBox
 
-    monkeypatch.setattr(
-        QMessageBox, "question", staticmethod(lambda *_a, **_k: QMessageBox.StandardButton.No)
-    )
+    asked: list[str] = []
+
+    def answer_no(_parent, _title, text, *_args, **_kwargs):
+        asked.append(text)
+        return QMessageBox.StandardButton.No
+
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(answer_no))
     labels = {code: action.text() for code, action in window._lang_actions.items()}
     assert labels == {
         "en": "English",
@@ -1249,6 +1252,9 @@ def test_language_menu_uses_native_names_and_saves_the_selected_language(
         action.trigger()
         assert i18n.preferred_language() == code
         assert [key for key, item in window._lang_actions.items() if item.isChecked()] == [code]
+        if code != i18n.current_language():
+            assert labels[code] in asked.pop(), "the question names it as the menu does"
+    assert not asked
 
 
 def test_language_menu_offers_to_restart(language, window, monkeypatch):

@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
 from ...app import crew_chief, crew_chief_profile
 from ...app.crew_chief import Result
 from ...app.crew_chief_profile import OPTIONS, ProfileError
+from ...telemetry.file_identity import file_stamp
 from .. import theme
 from ..i18n import tr, tr_noop
 from ..theme import LED_IDLE_COLOR, LED_OK_COLOR, LED_WAITING_COLOR
@@ -324,11 +325,9 @@ class CrewChiefTab(QWidget):
     def _read(self) -> None:
         """Follow the profile. What the user has changed here stays changed."""
         path = crew_chief_profile.active()
-        try:
-            found = path.stat() if path is not None else None
-        except OSError:
-            path, found = None, None
-        stamp = (found.st_mtime_ns, found.st_size) if found is not None else None
+        stamp = file_stamp(path)
+        if stamp is None:
+            path = None
         if (path, stamp) == (self._path, self._stamp):
             return
         pending = self.changes() if path == self._path else {}

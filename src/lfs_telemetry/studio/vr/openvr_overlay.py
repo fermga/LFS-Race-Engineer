@@ -430,16 +430,12 @@ class OpenVROverlaySink:
 
         # OpenVR's setOverlayRaw expects a tightly packed RGBA byte buffer.
         # Qt's Format_RGBA8888 has byte order R,G,B,A regardless of CPU
-        # endianness, which is what we want.
+        # endianness, which is what we want, and no padding in its rows: Qt
+        # aligns them to 4 bytes, the size of a pixel.
         if image.format() != QImage.Format.Format_RGBA8888:
             image = image.convertToFormat(QImage.Format.Format_RGBA8888)
 
         w, h = image.width(), image.height()
-        # Strip per-row padding if Qt aligned scanlines.
-        expected_stride = w * 4
-        if image.bytesPerLine() != expected_stride:
-            # Force a packed copy.
-            image = image.copy()
         # ``constBits()`` is a memoryview over the image's backing store
         # (length == sizeInBytes()), so we can fill the ctypes buffer in
         # a single copy instead of routing through an intermediate

@@ -46,7 +46,6 @@ def test_mirror_enable_returns_false_without_openvr(no_openvr):
     try:
         assert mirror.enable() is False
         assert mirror.is_enabled is False
-        assert mirror.is_available is False
     finally:
         mirror.shutdown()
 

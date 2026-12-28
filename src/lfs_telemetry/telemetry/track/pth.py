@@ -62,7 +62,6 @@ from __future__ import annotations
 
 import logging
 import math
-import os
 import struct
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -72,6 +71,7 @@ import numpy as np
 
 from ...lfs_paths import smx_dir as _lfs_smx_dir
 from ..constants import FIXED_POINT_SCALE
+from ..file_identity import file_key, file_stamp
 
 _LOG = logging.getLogger(__name__)
 
@@ -366,22 +366,6 @@ class TrackProfile:
     finish_node: int | None = None
     # Raw PTH node id of every row; ``0..N-1`` when not given.
     node_index: np.ndarray = field(default_factory=_no_nodes)
-    # Optional enrichments populated from a parsed SMX mesh
-    # (see ``lfs_telemetry.telemetry.track.geom3d.enrich_profile_with_smx``).
-    banking_rad: np.ndarray | None = None  # (N,) signed transverse slope
-    surface_fractions: np.ndarray | None = None  # (N, 5) per class
-    surface_classes: tuple[str, ...] | None = None  # names of the cols
-    apex_visibility_m: np.ndarray | None = None  # (N,) line-of-sight
-    # 3D bounding / wall enrichments (BVH-style scan of the SMX mesh).
-    # Distance from the centreline to the first non-drivable surface
-    # (grass / runoff / other) on each side, in metres. ``effective_width_m``
-    # = barrier_left_m + barrier_right_m. ``los_apex_m`` is the
-    # line-of-sight distance to the next apex (mirrors ``apex_visibility_m``
-    # but updated when wall-aware logic is in place).
-    barrier_left_m: np.ndarray | None = None  # (N,) positive
-    barrier_right_m: np.ndarray | None = None  # (N,) positive
-    effective_width_m: np.ndarray | None = None  # (N,) positive
-    los_apex_m: np.ndarray | None = None  # (N,) positive
 
     def __post_init__(self) -> None:
         n = int(np.asarray(self.s).size)
@@ -603,15 +587,8 @@ def compute_profile(path: PthPath) -> TrackProfile:
 # Parsed paths and their profiles, per file. The stamp (mtime, size) makes
 # an entry stale as soon as the file changes. At most one entry per PTH
 # file of the install (about a hundred small ones).
-_PATH_CACHE: dict[str, tuple[tuple[int, int], PthPath]] = {}
-_PROFILE_CACHE: dict[str, tuple[tuple[int, int], TrackProfile]] = {}
-
-
-def _cache_key(path: str | _Path) -> tuple[str, tuple[int, int]]:
-    """Normalised file name and its (mtime, size) stamp; raises if missing."""
-    key = os.path.normcase(os.path.abspath(path))
-    st = os.stat(key)
-    return key, (st.st_mtime_ns, st.st_size)
+_PATH_CACHE: dict[str, tuple[tuple[int, int] | None, PthPath]] = {}
+_PROFILE_CACHE: dict[str, tuple[tuple[int, int] | None, TrackProfile]] = {}
 
 
 def load_pth(path: str | _Path) -> PthPath:
@@ -620,7 +597,7 @@ def load_pth(path: str | _Path) -> PthPath:
     The returned object is shared between callers; its arrays are
     read-only. Raises like :func:`parse_pth` (failures are not cached).
     """
-    key, stamp = _cache_key(path)
+    key, stamp = file_key(path), file_stamp(path)
     hit = _PATH_CACHE.get(key)
     if hit is not None and hit[0] == stamp:
         return hit[1]
@@ -636,7 +613,7 @@ def load_profile(path: str | _Path) -> TrackProfile:
     derive a new one with :func:`dataclasses.replace` instead of writing
     into it.
     """
-    key, stamp = _cache_key(path)
+    key, stamp = file_key(path), file_stamp(path)
     hit = _PROFILE_CACHE.get(key)
     if hit is not None and hit[0] == stamp:
         return hit[1]

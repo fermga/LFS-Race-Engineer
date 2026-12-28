@@ -519,6 +519,8 @@ versioning; dates are UTC.
 - **Fuel left** in **Stint** shows the tank level that its laps are worked out
   from. With a pit stop at the end, the laps were of one lap and the percentage
   beside them of another.
+- The question after you choose another language names it as the menu does,
+  such as **Español**, whatever the language on screen.
 
 ## [0.7.3] — 2026-12-24
 

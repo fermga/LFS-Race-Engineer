@@ -1137,10 +1137,10 @@ Worker threads run Python, and Python's garbage collector starts in
 whichever thread trips its threshold. A collection on a worker destroys
 Qt objects there and can deadlock with the GUI thread. So
 `app.GuiThreadCollector` switches the automatic collector off for the
-life of the application and collects from a timer on the GUI thread, and
-`worker_gc.GcPause` guards the two owners of worker threads when they
-are used without the application object. A new owner of worker threads
-must not allocate Qt objects on them.
+life of the application and collects from a timer on the GUI thread.
+`create_app` puts it in place: a script or a test that uses the owners of
+worker threads takes its application from there, not from `QApplication`.
+A new owner of worker threads must not allocate Qt objects on them.
 
 ## 7. Settings and files
 

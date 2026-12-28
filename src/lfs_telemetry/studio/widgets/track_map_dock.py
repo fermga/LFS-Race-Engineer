@@ -110,6 +110,7 @@ from PySide6.QtWidgets import (
 from ...lfs_paths import settings, settings_bool, settings_float, smx_dir
 from ...telemetry import LapTelemetry
 from ...telemetry.corners import Corner, corners_of
+from ...telemetry.file_identity import file_stamp
 from ...telemetry.map_markers import map_finish_index, map_split_indices
 from ...telemetry.map_pits import map_pit_paths
 from ...telemetry.map_style import (
@@ -231,19 +232,11 @@ _BAR_MIN_PX = 20.0
 _CORNER_MARGIN_PX = 8.0
 
 
-def _file_stamp(path: Path) -> tuple[int, int]:
-    """Date and size of ``path``: changes when the file does (raises if absent)."""
-    st = path.stat()
-    return st.st_mtime_ns, st.st_size
-
-
 def _first_existing(candidates: list[Path]) -> tuple[Path, tuple[int, int]] | None:
     """The first of ``candidates`` that exists, with its stamp."""
     for candidate in candidates:
-        try:
-            return candidate, _file_stamp(candidate)
-        except OSError:
-            continue
+        if (stamp := file_stamp(candidate)) is not None:
+            return candidate, stamp
     return None
 
 
@@ -2166,10 +2159,10 @@ class TrackMapDock(QWidget):
         csv = self._racing_line_file(track)
         if csv is None:
             return None
-        try:
-            key = (csv, _file_stamp(csv))
-        except OSError:
+        stamp = file_stamp(csv)
+        if stamp is None:
             return None
+        key = (csv, stamp)
         if key not in self._rline_cache:
             rl = load_theoretical_line(csv)
             self._rline_cache[key] = None if rl.is_empty else rl
@@ -2258,12 +2251,8 @@ class TrackMapDock(QWidget):
             )
             return
         failure = self._picture_failures.get(path)
-        if failure is not None:
-            try:
-                if failure[0] == _file_stamp(path):
-                    self._overlay_problem = failure[1]
-            except OSError:
-                pass
+        if failure is not None and failure[0] == file_stamp(path):
+            self._overlay_problem = failure[1]
         if not self._layer_on[LAYER_PICTURE]:
             self._picture_item.hide()
             return
@@ -2280,9 +2269,8 @@ class TrackMapDock(QWidget):
 
     def _request_picture(self, path: Path) -> None:
         """Have ``path`` decoded off the GUI thread, unless it already failed."""
-        try:
-            stamp = _file_stamp(path)
-        except OSError:
+        stamp = file_stamp(path)
+        if stamp is None:
             return
         failure = self._picture_failures.get(path)
         if failure is not None and failure[0] == stamp:

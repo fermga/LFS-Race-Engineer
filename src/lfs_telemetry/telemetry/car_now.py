@@ -24,6 +24,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from .file_identity import file_key
+
 #: What the record holds, under the names of the snapshot, besides LFS's clock.
 _VALUES = (
     "view_speed_kmh",
@@ -47,7 +49,7 @@ def _shared_memory(live_file: Path) -> mmap.mmap:
     """The same bytes for all who ask for the same *live_file*, whoever is first."""
     if sys.platform == "win32":
         # It has a name and no file: nothing is left behind, however a program ends.
-        where = os.path.normcase(os.path.abspath(live_file)).encode("utf-8")
+        where = file_key(live_file).encode("utf-8")
         name = f"LFSRaceEngineer-{hashlib.sha256(where).hexdigest()[:32]}"
         return mmap.mmap(-1, _SIZE, tagname=name)
     live_file.parent.mkdir(parents=True, exist_ok=True)

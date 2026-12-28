@@ -29,7 +29,6 @@ from __future__ import annotations
 
 import contextlib
 import logging
-import os
 import queue
 import sys
 import threading
@@ -39,6 +38,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from ..telemetry.car_laps import CarLap, CarLaps
+from ..telemetry.file_identity import file_key
 from ..telemetry.lap import LapTelemetry
 from ..telemetry.session_laps import SessionLaps
 from ..telemetry.session_naming import lap_index_of
@@ -305,7 +305,7 @@ class LapsFeed:
 
     def _take_folder(self, epoch: int, folder: Path) -> None:
         for path in _lap_files(folder):
-            key = os.path.normcase(str(path))
+            key = file_key(path)
             with self._lock:
                 if epoch != self._epoch:
                     return

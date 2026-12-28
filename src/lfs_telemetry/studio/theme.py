@@ -57,11 +57,9 @@ TRACE_COLORS: tuple[str, ...] = (
     "#d2b4de",  # lavender
 )
 
-# Background / grid / axis pen.
-BG_COLOR = "#101418"
-PANEL_COLOR = "#161b21"
-GRID_COLOR = "#262d36"
-TEXT_COLOR = "#d8dde3"
+# The dark tones of the original palette, for what does not follow the skins.
+PANEL_COLOR = CLASSIC.panel
+TEXT_COLOR = CLASSIC.ink
 MUTED_COLOR = "#5b6470"
 CURSOR_COLOR = "#ffd166"
 
@@ -134,13 +132,10 @@ PROXIMITY_YELLOW = OVERLAY_CAUTION  # within yellow band
 PROXIMITY_WHITE = QColor(230, 230, 230)  # within white band
 COMPARE_OUTLINE_COLOR = "#ffffff"  # damper-histogram compare lap
 
-# Classic palette exported for widgets that use the standalone Studio theme.
-SECONDARY_TEXT_COLOR = "#9aa4b0"
-TILE_COLOR = "#1c232c"
 KPI_LEVEL_COLORS: dict[str, str] = {
-    "good": "#3fbf5a",
-    "warn": "#e0a030",
-    "bad": "#e0433a",
+    "good": CLASSIC.good,
+    "warn": CLASSIC.warn,
+    "bad": CLASSIC.bad,
 }
 FUEL_COLOR = "#ffa040"
 # Sectors tab: one colour per sector (cycled beyond six).
@@ -248,8 +243,10 @@ def on_skin_change(slot: Callable[[], None]) -> None:
     _appearance.changed.connect(slot)
 
 
-def _resolve(template: str) -> str:
-    return _TOKEN.sub(lambda m: str(getattr(_current, m[1])), template)
+def _resolve(template: str, skin: Skin | None = None) -> str:
+    """``template`` with the colours of *skin*, or of the active one."""
+    palette = _current if skin is None else skin
+    return _TOKEN.sub(lambda m: str(getattr(palette, m[1])), template)
 
 
 def set_style(widget: QWidget, template: str) -> None:
@@ -395,19 +392,19 @@ def apply_dark_palette(app: QApplication) -> None:
     """Apply a dark Fusion palette consistent with the chart canvas."""
     app.setStyle("Fusion")
     palette = QPalette()
-    palette.setColor(QPalette.ColorRole.Window, QColor(BG_COLOR))
+    palette.setColor(QPalette.ColorRole.Window, QColor(CLASSIC.bg))
     palette.setColor(QPalette.ColorRole.WindowText, QColor(TEXT_COLOR))
     palette.setColor(QPalette.ColorRole.Base, QColor(PANEL_COLOR))
-    palette.setColor(QPalette.ColorRole.AlternateBase, QColor("#1a2028"))
+    palette.setColor(QPalette.ColorRole.AlternateBase, QColor(CLASSIC.base))
     palette.setColor(QPalette.ColorRole.ToolTipBase, QColor(PANEL_COLOR))
     palette.setColor(QPalette.ColorRole.ToolTipText, QColor(TEXT_COLOR))
     palette.setColor(QPalette.ColorRole.Text, QColor(TEXT_COLOR))
-    palette.setColor(QPalette.ColorRole.Button, QColor("#1c232c"))
+    palette.setColor(QPalette.ColorRole.Button, QColor(CLASSIC.strip))
     palette.setColor(QPalette.ColorRole.ButtonText, QColor(TEXT_COLOR))
     palette.setColor(QPalette.ColorRole.BrightText, QColor("#ff5252"))
     palette.setColor(QPalette.ColorRole.Highlight, QColor("#3a86ff"))
     palette.setColor(QPalette.ColorRole.HighlightedText, QColor("#ffffff"))
-    palette.setColor(QPalette.ColorRole.Link, QColor("#5dade2"))
+    palette.setColor(QPalette.ColorRole.Link, QColor(CLASSIC.blue))
     palette.setColor(
         QPalette.ColorGroup.Disabled, QPalette.ColorRole.WindowText, QColor(MUTED_COLOR)
     )
@@ -455,7 +452,9 @@ def _draw_dock_icon(name: str, light: bool = False) -> QImage:
     else:
         # A window in front of another one: "take this panel out".
         painter.drawRect(QRectF(13.0, 7.0, 12.0, 12.0))
-        painter.fillRect(QRectF(7.0, 13.0, 12.0, 12.0), QColor("#eaf1f5" if light else "#1c232c"))
+        painter.fillRect(
+            QRectF(7.0, 13.0, 12.0, 12.0), QColor("#eaf1f5" if light else CLASSIC.strip)
+        )
         painter.drawRect(QRectF(7.0, 13.0, 12.0, 12.0))
     painter.end()
     return image
@@ -534,7 +533,7 @@ def dark_list_arrow() -> str:
 
 def style_sheet() -> str:
     """The original Fusion theme used by stand-alone Qt tools."""
-    return _QSS.replace(_DOCK_ICON_RULES, _icons_qss())
+    return _resolve(_QSS, CLASSIC).replace(_DOCK_ICON_RULES, _icons_qss())
 
 
 # Touch-up specific widgets (dock title bars, splitter handles, scroll
@@ -563,16 +562,16 @@ QAbstractSpinBox::down-arrow, QComboBox::down-arrow { image: {down}; }
 
 _QSS = (
     """
-QMainWindow, QDialog { background-color: #101418; }
+QMainWindow, QDialog { background-color: @bg; }
 QDockWidget {
-    color: #d8dde3;
+    color: @ink;
 """
     + _DOCK_ICON_RULES
     + """}
 QDockWidget::title {
-    background: #1c232c;
+    background: @strip;
     padding: 6px 10px;
-    border-bottom: 1px solid #262d36;
+    border-bottom: 1px solid @rule;
     text-align: left;
     font-weight: 600;
 }
@@ -586,44 +585,44 @@ QDockWidget::close-button:hover, QDockWidget::float-button:hover {
     background: #2c3542;
     border-color: #3a4453;
 }
-QSplitter::handle { background: #262d36; }
+QSplitter::handle { background: @rule; }
 QSplitter::handle:horizontal { width: 4px; }
 QSplitter::handle:vertical { height: 4px; }
 QHeaderView::section {
-    background: #1c232c;
-    color: #d8dde3;
+    background: @strip;
+    color: @ink;
     padding: 4px 8px;
     border: none;
-    border-right: 1px solid #262d36;
+    border-right: 1px solid @rule;
 }
 QTableView, QTreeView, QListView {
-    background: #161b21;
-    alternate-background-color: #1a2028;
+    background: @panel;
+    alternate-background-color: @base;
     selection-background-color: #2a4365;
     selection-color: #ffffff;
-    gridline-color: #262d36;
+    gridline-color: @rule;
 }
-QStatusBar { background: #1c232c; color: #d8dde3; }
-QToolBar { background: #1c232c; border: none; spacing: 4px; padding: 4px; }
+QStatusBar { background: @strip; color: @ink; }
+QToolBar { background: @strip; border: none; spacing: 4px; padding: 4px; }
 QPushButton, QToolButton {
-    background: #232b35; color: #d8dde3;
-    border: 1px solid #2e3744; border-radius: 3px;
+    background: #232b35; color: @ink;
+    border: 1px solid @line; border-radius: 3px;
     padding: 4px 10px;
 }
 QPushButton:hover, QToolButton:hover { background: #2c3542; }
-QPushButton:pressed, QToolButton:pressed { background: #1a2028; }
+QPushButton:pressed, QToolButton:pressed { background: @base; }
 QLineEdit, QComboBox {
-    background: #161b21; color: #d8dde3;
-    border: 1px solid #2e3744; border-radius: 3px;
+    background: @panel; color: @ink;
+    border: 1px solid @line; border-radius: 3px;
     padding: 3px 6px;
 }
 QScrollBar:vertical, QScrollBar:horizontal {
-    background: #161b21; border: none;
+    background: @panel; border: none;
 }
 QScrollBar:vertical { width: 10px; }
 QScrollBar:horizontal { height: 10px; }
 QScrollBar::handle {
-    background: #2e3744; border-radius: 4px; min-height: 24px; min-width: 24px;
+    background: @line; border-radius: 4px; min-height: 24px; min-width: 24px;
 }
 QScrollBar::handle:hover { background: #3a4453; }
 QScrollBar::add-line, QScrollBar::sub-line {
@@ -635,14 +634,12 @@ QScrollBar::add-line, QScrollBar::sub-line {
 
 __all__ = [
     "BANKING_COLOR",
-    "BG_COLOR",
     "BLIND_CREST_COLOR",
     "COMPARE_OUTLINE_COLOR",
     "CURSOR_COLOR",
     "ELEVATION_FILL_COLOR",
     "ELEVATION_LINE_COLOR",
     "ELEVATION_TERRAIN_COLOR",
-    "GRID_COLOR",
     "LAMP_ORANGE",
     "LED_IDLE_COLOR",
     "LED_OK_COLOR",

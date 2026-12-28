@@ -1101,7 +1101,7 @@ def test_turkish_headings_keep_clear_of_the_dotted_capital_i():
 
 def test_the_manuals_are_the_ones_the_application_opens():
     for language, manual in MANUALS.items():
-        opened = app_paths.manual_doc_path(language, spanish_code="es")
+        opened = app_paths.manual_doc_path(language)
         assert opened is not None and opened.name == manual.name
         assert opened.read_bytes() == manual.read_bytes()
 
