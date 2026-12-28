@@ -23,9 +23,10 @@ A *boundary* is one of:
    before or after the sample of its crossing; within
    :data:`LAP_PACKET_BEFORE_MS` / :data:`LAP_PACKET_AFTER_MS` the two are
    one event, and the packet gives the lap its official time. An IS_LAP
-   with no crossing near it (a capture without the ruler, or a timing
-   line that is not where the ruler wraps) ends the lap by itself, at the
-   sample where it was seen.
+   with no crossing near it ends the lap by itself. In a capture without
+   the ruler that is at the sample where it was seen. With one (a timing
+   line that is not where the ruler wraps) it is when that wait ends, so
+   the lap also has the first :data:`LAP_PACKET_BEFORE_MS` of the next.
 3. **A new stint.** The session changed (``session_generation`` of the
    InSim context: a race restart or a reconnection), the viewed car
    changed or left, the track changed, or the lap count went back. The
