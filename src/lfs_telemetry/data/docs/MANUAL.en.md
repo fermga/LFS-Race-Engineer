@@ -1281,6 +1281,17 @@ heading. It remains clickable when driving layers are locked.
   picture. A view of LFS ends the shot, and so does ESC inside the game.
   **Auto** keeps the shot when it moves to another driver. LFS keeps the
   field of view of the last shot for its own free view (SHIFT+U).
+- The fourth of the row, **Trackside**, does not travel: it is a set of
+  cameras that stand beside the road, some six metres up. Each turns with
+  the car and closes its lens as the car goes away, and the next one takes
+  over along the lap. Studio works their places out from the road of the
+  circuit, about one every 275 m and on the outside of the bends, so there
+  are none on an open configuration. It cannot know what stands beside the
+  road: now and then a fence, a wall or a tree is in front of a camera.
+  While one of them is on air, **Skip this camera** does without it on that
+  circuit from then on, and its neighbours cover its stretch; **Use all
+  again** brings back those you skipped. Studio remembers them for each
+  circuit.
 - **LFS panel** changes the picture for everyone. **Tyres** holds F9
   and **Damage** holds F10. **Cycle** shows tyres for 12 seconds and
   damage for 6 seconds. **Off** closes these panels. Changing panels

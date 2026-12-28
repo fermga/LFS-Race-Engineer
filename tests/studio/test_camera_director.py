@@ -281,7 +281,7 @@ def test_default_tv_keeps_the_driver_and_never_resets_a_later_manual_choice(init
     d.update(feed, snap, state, 0.6)
     assert d.status()["view"] == 3
     assert not d.command(feed, {"token": 23, "plid": 4, "view": 4}, 0.7)
-    assert not d.command(feed, {"token": 23, "plid": 4, "view": 19}, 0.7)
+    assert not d.command(feed, {"token": 23, "plid": 4, "view": 20}, 0.7)
     assert not d.command(feed, {"token": 23, "plid": 4, "adjust": "left"}, 0.7)
     feed.request_camera.assert_not_called()
     # A shot that follows the car is asked for like a view of LFS.
@@ -645,3 +645,42 @@ async def test_overlay_without_browser_and_alongside_read_only_timing(tab, qapp)
         assert not tab.is_serving() and tab._direct is feed and tab._panel.isVisible()
         tab._panel.close()
         assert tab._direct is None and not tab._poll.isActive()
+
+
+def test_the_cameras_beside_the_track_are_told_of_and_changed_without_touching_auto_or_the_car():
+    d, feed, snap, state = (
+        CameraDirector(initial_tv=False, initial_auto=True),
+        Mock(),
+        _camera(),
+        _frame(),
+    )
+    feed.request_track_cameras.return_value = True
+    d.update(feed, snap, state, 0)
+    assert d.status()["track_cameras"] == [0, 0]
+    feed.reset_mock()
+    # A track that the program has no road of has no cameras to stand at.
+    assert not d.command(feed, {"token": 23, "plid": 4, "view": 19}, 0.1)
+    feed.request_camera.assert_not_called()
+    assert d.status()["auto"]
+    beside = {"track": "BL1", "working": 11, "off": [640]}
+    d.update(feed, {**snap, "camera_beside": beside}, state, 0.2)
+    assert d.status()["track_cameras"] == [11, 1]
+    cmd = {"token": 23, "track_cameras": "off"}
+    assert not d.command(feed, {**cmd, "token": 22}, 0.3)
+    assert not d.command(feed, {**cmd, "track_cameras": "gone"}, 0.3)
+    assert not d.command(feed, {**cmd, "plid": 4}, 0.3)
+    feed.request_track_cameras.assert_not_called()
+    assert d.command(feed, cmd, 0.3)
+    feed.request_track_cameras.assert_called_once_with(23, "off")
+    assert d.command(feed, {**cmd, "track_cameras": "all"}, 0.3)
+    feed.request_track_cameras.assert_called_with(23, "all")
+    assert d.status()["auto"], "a camera done without is not a choice of car or view"
+    feed.request_track_cameras.return_value = False
+    assert not d.command(feed, cmd, 0.3)
+    # With cameras the view is asked for like any other, and chosen by hand it ends Auto.
+    feed.reset_mock()
+    assert d.command(feed, {"token": 23, "plid": 4, "view": 19}, 0.4)
+    feed.request_camera.assert_called_once_with(23, 4, 19)
+    assert not d.status()["auto"]
+    d.stop(feed)
+    assert d.status()["track_cameras"] == [0, 0]

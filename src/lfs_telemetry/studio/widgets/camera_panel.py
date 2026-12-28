@@ -46,6 +46,7 @@ from ...telemetry.protocol.packets import (
     SHOT_FRONT,
     SHOT_LOW,
     SHOT_SIDE,
+    SHOT_TRACK,
     VIEW_CAM,
     VIEW_DRIVER,
     VIEW_FOLLOW,
@@ -340,12 +341,30 @@ class _CameraControls(QWidget):
             (SHOT_FRONT, tr("Front")),
             (SHOT_SIDE, tr("Side")),
             (SHOT_LOW, tr("Low")),
+            (SHOT_TRACK, tr("Trackside")),
         ):
             button = _CommandButton(label, self)
             button.setCheckable(True)
             button.setAccessibleName(f"{title.text()} · {label}")
             self._views[view] = button
             row.addWidget(button, 1)
+        # A camera beside the track may have a wall or a tree in front of it: the
+        # one on air can be done without on this track, and all of them used again.
+        self._beside_row = QWidget()
+        self._beside_row.setObjectName("hud")
+        row = QHBoxLayout(self._beside_row)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(4)
+        self._beside_off = _CommandButton(tr("Skip this camera"), self)
+        _describe(
+            self._beside_off,
+            tr("For a camera with something in front of it: it is not used again on this track"),
+        )
+        self._beside_all = _CommandButton("", self)
+        _describe(self._beside_all, tr("Use again the cameras skipped on this track"))
+        row.addWidget(self._beside_off, 1)
+        row.addWidget(self._beside_all, 1)
+        self._beside_row.hide()
 
         self._hud_row = QWidget()
         self._hud_row.setObjectName("hud")
@@ -416,13 +435,30 @@ class _CameraControls(QWidget):
         for mode, button in self._hud.items():
             button.setChecked(hud_token is not None and director.get("hud") == mode)
             button.bind({"token": hud_token, "hud": mode} if hud_token is not None else None)
+        working, off = director.get("track_cameras") or (0, 0)
         for view, button in self._views.items():
             button.setChecked(allowed and director.get("view") == view)
             button.bind(
                 {"token": token, "plid": target, "view": view}
-                if token is not None and current and director.get("pending") in (None, target)
+                if token is not None
+                and current
+                and director.get("pending") in (None, target)
+                # Only a circuit that the program has the road of has cameras beside it.
+                and (view != SHOT_TRACK or working)
                 else None
             )
+        beside = token if director.get("view") == SHOT_TRACK else None
+        self._beside_row.setVisible(beside is not None)
+        self._beside_off.bind(
+            {"token": beside, "track_cameras": "off"}
+            if beside is not None and working > 1
+            else None
+        )
+        self._beside_all.bind(
+            {"token": beside, "track_cameras": "all"} if beside is not None and off else None
+        )
+        # How many there are to bring back, after the text that the manual names.
+        self._beside_all.setText(f"{tr('Use all again')} ({off})")
 
 
 class StudioCamera(_CameraControls):
@@ -460,6 +496,7 @@ class StudioCamera(_CameraControls):
         body.addLayout(selection)
         body.addLayout(self._view_row)
         body.addWidget(self._shot_row)
+        body.addWidget(self._beside_row)
         # Give all four translated panel choices the full column width.
         body.addWidget(self._hud_title)
         body.addWidget(self._hud_row)
@@ -550,6 +587,7 @@ class CameraPanel(_CameraControls):
 
         body.addLayout(self._view_row)
         body.addWidget(self._shot_row)
+        body.addWidget(self._beside_row)
         body.addWidget(self._hud_row)
         self._alerts: list[_AlertLine] = []
         self._alert_count = 0

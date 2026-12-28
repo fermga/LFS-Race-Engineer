@@ -1362,6 +1362,17 @@ capas de pilotaje.
   imagen. Una vista de LFS termina el plano, y también ESC dentro del juego.
   **Auto** conserva el plano al pasar a otro piloto. LFS se queda con el
   campo de visión del último plano para su propia vista libre (SHIFT+U).
+- El cuarto de la fila, **Pista**, no viaja: son cámaras plantadas junto al
+  asfalto, a unos seis metros de altura. Cada una gira con el coche y cierra
+  el objetivo según se aleja, y la siguiente toma el relevo a lo largo de la
+  vuelta. Studio calcula dónde van a partir del trazado del circuito, más o
+  menos una cada 275 m y por el exterior de las curvas, así que no las hay
+  en una configuración abierta. No puede saber qué hay junto a la pista: de
+  vez en cuando una valla, un muro o un árbol queda delante de una cámara.
+  Mientras una de ellas está en el aire, **Quitar esta cámara** prescinde de
+  ella en ese circuito desde entonces, y sus vecinas cubren su tramo;
+  **Recuperar todas** devuelve las que hayas quitado. Studio lo recuerda
+  para cada circuito.
 - **Panel LFS** cambia la imagen que ven todos. **Gomas** fija F9 y
   **Averías** fija F10. **Alternar** muestra 12 segundos de gomas y
   6 de averías. **Apagar** cierra esos paneles. Puedes cambiar de

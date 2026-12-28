@@ -1376,6 +1376,18 @@ les calques de pilotage sont verrouillés.
   Échap dans le jeu. **Auto** garde le plan quand il passe à un autre
   pilote. LFS conserve le champ de vision du dernier plan pour sa propre vue
   libre (SHIFT+U).
+- Le quatrième de la rangée, **Bord de piste**, ne voyage pas : ce sont des
+  caméras plantées au bord de la piste, à environ six mètres de haut.
+  Chacune pivote avec la voiture et resserre son objectif à mesure qu’elle
+  s’éloigne, puis la suivante prend le relais le long du tour. Studio
+  calcule leur emplacement à partir du tracé du circuit, environ une tous
+  les 275 m et à l’extérieur des virages ; il n’y en a donc pas sur une
+  configuration ouverte. Il ne peut pas savoir ce qui borde la piste : de
+  temps à autre, un grillage, un mur ou un arbre se trouve devant une
+  caméra. Tant que l’une d’elles est à l’antenne, **Écarter cette caméra**
+  s’en passe désormais sur ce circuit, et ses voisines couvrent son tronçon
+  ; **Tout rétablir** ramène celles que vous avez écartées. Studio le
+  retient pour chaque circuit.
 - **Panneau LFS** modifie l’image pour tout le monde. **Pneus (F9)** maintient le
   panneau des pneus à l’écran et **Dégâts (F10)** celui des dégâts. **Alterner**
   affiche les pneus pendant 12 secondes et les dégâts pendant 6 secondes.

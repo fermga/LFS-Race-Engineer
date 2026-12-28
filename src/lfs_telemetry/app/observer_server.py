@@ -54,7 +54,12 @@ from typing import Any
 from ..app_paths import data_dir
 from ..appearance import CUSTOM_SKIN, SKINS, Skin
 from ..telemetry.observer_feed import observer_state
-from ..telemetry.protocol.packets import CAMERA_VIEWS, REPLAY_SPEEDS, SPECTATOR_HUD_MODES
+from ..telemetry.protocol.packets import (
+    CAMERA_VIEWS,
+    REPLAY_SPEEDS,
+    SPECTATOR_HUD_MODES,
+    TRACK_CAMERA_CHANGES,
+)
 from .observer_appearance import custom_appearance, custom_style
 from .observer_page import PAGE
 from .observer_pit_access import LOCAL_OPERATOR, PIT_BODY_LIMIT, PitAccess
@@ -338,13 +343,15 @@ def _event_command(cmd: dict[str, Any], events: list[dict[str, Any]]) -> dict[st
 
 
 def _command(cmd: dict[str, Any]) -> dict[str, Any] | None:
-    """Only camera choices, fixed LFS panels, Auto and replay transport are allowed."""
+    """Only camera choices, fixed LFS panels, Auto, the cameras beside the track and replay transport are allowed."""
     if type(cmd.get("token")) is not int:
         return None
     if set(cmd) == {"token", "auto"}:
         return cmd if type(cmd["auto"]) is bool else None
     if set(cmd) == {"token", "hud"}:
         return cmd if cmd["hud"] in SPECTATOR_HUD_MODES else None
+    if set(cmd) == {"token", "track_cameras"}:
+        return cmd if cmd["track_cameras"] in TRACK_CAMERA_CHANGES else None
     if set(cmd) == {"token", "position_ms", "paused"}:
         position = cmd["position_ms"]
         if type(cmd["paused"]) is not bool or (
@@ -455,7 +462,7 @@ class _CameraAccess:
             or (current is not None and not self._same_camera(current))
         ):
             return False
-        if "auto" in cmd or "hud" in cmd:
+        if "auto" in cmd or "hud" in cmd or "track_cameras" in cmd:
             return True
         if cmd["plid"] not in self.cars:
             return False

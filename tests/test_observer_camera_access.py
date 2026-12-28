@@ -166,7 +166,7 @@ def test_only_small_unambiguous_json_camera_choices_are_accepted(server):
         {**_CHOICE, "view": 4},
         {**_CHOICE, "view": 5},
         {**_CHOICE, "view": 15},
-        {**_CHOICE, "view": 19},
+        {**_CHOICE, "view": 20},
         {**_CHOICE, "plid": 255},
         {**_CHOICE, "plid": 0},
         {**_CHOICE, "plid": "3"},
@@ -193,7 +193,7 @@ def test_only_small_unambiguous_json_camera_choices_are_accepted(server):
         assert _request(server, secret, _CHOICE, headers=headers)[0] == 400
     assert server.take_camera_command() is None
     # The three shots that follow the car are views like those of LFS.
-    for view in (16, 17, 18):
+    for view in (16, 17, 18, 19):
         assert _request(server, secret, {**_CHOICE, "view": view})[0] == 200
         assert server.take_camera_command() == {**_CHOICE, "view": view}
 
@@ -504,3 +504,20 @@ def test_revoking_during_a_request_prevents_delivery_to_the_next_operator(server
     monkeypatch.setattr(observer_server, "_command", replace_before_queueing)
     assert _request(server, secret, _CHOICE)[0] == 403
     assert server.take_camera_command() is None
+
+
+def test_the_cameras_beside_the_track_take_an_exact_request_from_a_current_operator(server):
+    secret = server.enable_camera()
+    state = _frame()
+    server.set_camera_state(state)
+    command = {"token": 7, "track_cameras": "off"}
+    assert _request(server, command=command)[0] == 403
+    for change in ("off", "all"):
+        choice = {**command, "track_cameras": change}
+        assert _request(server, secret, choice)[0] == 200
+        assert server.take_camera_command(state["director"]) == choice
+    for change in ("on", "", True, 1, ["off"], None, {}):
+        assert _request(server, secret, {**command, "track_cameras": change})[0] == 400
+    assert _request(server, secret, {**command, "view": 19})[0] == 400
+    assert _request(server, secret, {**command, "plid": 2})[0] == 400
+    assert _request(server, secret, {**command, "token": 8})[0] == 409

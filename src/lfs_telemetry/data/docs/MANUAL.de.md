@@ -1370,6 +1370,18 @@ gesperrten Fahrebenen anklickbar.
   ebenso ESC im Spiel. **Auto** behält die Fahrt bei, wenn es zu einem
   anderen Fahrer wechselt. LFS übernimmt das Sichtfeld der letzten Fahrt für
   seine eigene freie Ansicht (SHIFT+U).
+- Die vierte der Reihe, **Strecke**, fährt nicht mit: Es sind Kameras, die
+  neben der Fahrbahn stehen, etwa sechs Meter hoch. Jede schwenkt mit dem
+  Auto und zoomt heran, wenn es sich entfernt, dann übernimmt die nächste
+  entlang der Runde. Studio berechnet ihre Standorte aus dem
+  Streckenverlauf, etwa eine alle 275 m und an der Außenseite der Kurven;
+  auf einer offenen Konfiguration gibt es deshalb keine. Was neben der
+  Strecke steht, kann Studio nicht wissen: Hin und wieder steht ein Zaun,
+  eine Mauer oder ein Baum vor einer Kamera. Solange eine von ihnen auf
+  Sendung ist, verzichtet **Diese Kamera auslassen** von da an auf dieser
+  Strecke auf sie, und ihre Nachbarn decken ihren Abschnitt ab; **Alle
+  wieder nutzen** holt die ausgelassenen zurück. Studio merkt sich das für
+  jede Strecke.
 - **LFS-Anzeige** ändert das Bild für alle. **Reifen (F9)** zeigt die
   Reifentafel dauerhaft, **Schäden (F10)** die Schadensanzeige. **Wechsel** zeigt 12 Sekunden lang die Reifen und
   6 Sekunden lang die Schäden. **Aus** schließt diese Anzeigen. Beim

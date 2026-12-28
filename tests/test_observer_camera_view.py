@@ -171,6 +171,8 @@ document.createElement = () => {
   const key = ++serial, node = element(key);
   node.dataset = {};
   node.querySelector = selector => element(key+selector);
+  node.children = [];
+  node.appendChild = child => node.children.push(child);
   return node;
 };
 for (const id of ["camera-alerts","camera-views","camera-shots","camera-hud"]) {
@@ -808,20 +810,23 @@ assert.ok(views.every(button=>button.disabled));
     )
 
 
-def test_camera_offers_three_shots_that_follow_the_car_in_a_row_of_their_own():
+def test_camera_offers_its_own_shots_in_a_row_of_their_own():
     _run_page_script(
         _CAMERA_DOM
         + r"""
 const rows = [{pos:1,plid:3,name:"Pilot"}];
 const director = {allowed:true,token:71,target:3,view:2};
 const render = () => controls.render({director,rows},false);
-const views = $("camera-views").children, shots = $("camera-shots").children;
+const views = $("camera-views").children, shots = $("camera-shots").children.slice(0,4);
 const on = list => list.map(button=>button.getAttribute("aria-pressed") === "true");
 render();
 assert.equal($("camera-shots-title").textContent,"cam_shots");
-assert.deepEqual(shots.map(button=>button.textContent),["cam_front","cam_side","cam_low"]);
+assert.deepEqual(shots.map(button=>button.textContent),
+  ["cam_front","cam_side","cam_low","cam_track"]);
 assert.deepEqual(on(views),[true,false,false,false]);
-assert.deepEqual(on(shots),[false,false,false]);
+assert.deepEqual(on(shots),[false,false,false,false]);
+// The three that follow the car need no road. The cameras beside the track do.
+assert.deepEqual(shots.map(button=>!!button.disabled),[false,false,false,true]);
 for (const [index,view] of [16,17,18].entries()) {
   click(shots[index]);
   assert.deepEqual(commands.pop(),{token:71,plid:3,view});
@@ -829,11 +834,70 @@ for (const [index,view] of [16,17,18].entries()) {
   assert.equal(on(shots)[index],false);
   director.view = view;
   render();
-  assert.deepEqual(on(shots),[0,1,2].map(n=>n === index));
+  assert.deepEqual(on(shots),[0,1,2,3].map(n=>n === index));
   assert.deepEqual(on(views),[false,false,false,false]);
 }
 director.target = null;
 render();
 assert.ok(shots.every(button=>button.disabled));
+"""
+    )
+
+
+def test_camera_offers_the_cameras_beside_the_track_and_to_do_without_the_one_on_air():
+    _run_page_script(
+        _CAMERA_DOM
+        + r"""
+const rows = [{pos:1,plid:3,name:"Pilot"}];
+const director = {allowed:true,token:71,target:3,view:2};
+const render = () => controls.render({director,rows},false);
+const row = $("camera-shots").children, beside = row[4];
+const [skip,all] = beside.children;
+assert.equal(row.length,5);
+assert.equal(beside.id,"camera-beside");
+render();
+assert.ok(row[3].disabled && beside.hidden, "a track without a road has no cameras");
+director.track_cameras = [12,0];
+render();
+assert.ok(!row[3].disabled && beside.hidden, "only while one of them is on air");
+click(row[3]);
+assert.deepEqual(commands.pop(),{token:71,plid:3,view:19});
+director.view = 19;
+render();
+assert.equal(row[3].getAttribute("aria-pressed"),"true");
+assert.ok(!beside.hidden && !skip.disabled && all.disabled);
+assert.equal(skip.textContent,"cam_beside_off");
+assert.equal(skip.title,"cam_beside_off_hint");
+assert.equal(all.title,"cam_beside_all_hint");
+click(skip);
+assert.deepEqual(commands.pop(),{token:71,track_cameras:"off"});
+click(all);
+assert.equal(commands.length,0,"nothing to bring back");
+director.track_cameras = [11,1];
+render();
+assert.ok(!skip.disabled && !all.disabled);
+assert.equal(all.textContent,"cam_beside_all (1)");
+click(all);
+assert.deepEqual(commands.pop(),{token:71,track_cameras:"all"});
+// The last camera stays.
+director.track_cameras = [1,11];
+render();
+assert.ok(skip.disabled && !all.disabled);
+click(skip);
+assert.equal(commands.length,0);
+// Another view, or a camera that is nobody's to direct, and the two are gone.
+director.view = 16;
+render();
+assert.ok(beside.hidden && skip.disabled && all.disabled);
+director.view = 19;
+render();
+assert.ok(!beside.hidden);
+director.allowed = false;
+render();
+assert.ok(beside.hidden && skip.disabled && all.disabled);
+director.allowed = true;
+render();
+controls.disable();
+assert.ok(beside.hidden);
 """
     )

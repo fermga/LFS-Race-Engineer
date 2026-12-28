@@ -13,6 +13,7 @@ receives the camera car's private data in that mode.
 
 from __future__ import annotations
 
+import json
 import logging
 import sys
 import time
@@ -82,6 +83,24 @@ LOG = logging.getLogger(__name__)
 
 KEY_SERVE = "observer/serve"
 KEY_LAN = "observer/lan"
+# The cameras beside each track that the user does without: {track: [key of the camera]}.
+KEY_CAMERAS_OFF = "observer/track_cameras_off"
+
+
+def stored_cameras_off() -> dict[str, list[int]]:
+    """What ``KEY_CAMERAS_OFF`` holds, without whatever is not a list of cameras."""
+    try:
+        stored = json.loads(str(app_settings().value(KEY_CAMERAS_OFF, "") or "{}"))
+    except ValueError:
+        return {}
+    if not isinstance(stored, dict):
+        return {}
+    return {
+        track: keys
+        for track, keys in stored.items()
+        if isinstance(keys, list) and keys and all(type(key) is int for key in keys)
+    }
+
 
 # What the camera controls need of each car. With the entry and the handover
 # the page knows the driver of the timing, whose number LFS can give to another.
@@ -355,6 +374,13 @@ def page_strings() -> dict[str, str]:
         "cam_front": tr("Front"),
         "cam_side": tr("Side"),
         "cam_low": tr("Low"),
+        "cam_track": tr("Trackside"),
+        "cam_beside_off": tr("Skip this camera"),
+        "cam_beside_off_hint": tr(
+            "For a camera with something in front of it: it is not used again on this track"
+        ),
+        "cam_beside_all": tr("Use all again"),
+        "cam_beside_all_hint": tr("Use again the cameras skipped on this track"),
         "cam_hud": tr("LFS panel"),
         "cam_hud_tyres": tr("Tyres (F9)"),
         "cam_hud_damage": tr("Damage (F10)"),
@@ -624,6 +650,7 @@ class ObserverTab(QWidget):
         self._control_key = ""
         self._operator_cut = False
         self._operator_hud = False
+        self._cameras_off = stored_cameras_off()
         self._replay_epoch: int | None = None
         self._seeking = False
         self._replay_focus: _ReplayFocus | None = None
@@ -1213,7 +1240,7 @@ class ObserverTab(QWidget):
             self._replay_focus = None
             if "hud" in cmd:
                 self._operator_hud = False
-            else:
+            elif "track_cameras" not in cmd:
                 self._operator_cut = False
             if operator := self._remote.camera_operator:
                 operator.discard_camera_command()
@@ -1504,7 +1531,7 @@ class ObserverTab(QWidget):
             # The replacement endpoint may never supply a first frame.
             self._clear_spectator_state()
             self._show_session()
-        self._direct = SpectatorFeed(*self._target)
+        self._direct = SpectatorFeed(*self._target, self._cameras_off)
         self._direct_last = time.monotonic()
         self._direct.start()
         self._poll.start()
@@ -1516,9 +1543,23 @@ class ObserverTab(QWidget):
         snap = self._direct.take()
         if snap is not None:
             self._direct_last = time.monotonic()
+            self._keep_cameras_off(snap.get("camera_beside"))
             self._publish(snap)
         elif self._connected and time.monotonic() - self._direct_last > 1.5:
             self._publish({"insim_connected": False})
+
+    def _keep_cameras_off(self, beside: dict[str, Any] | None) -> None:
+        """Remember for the next run which cameras beside this track are done without."""
+        if not beside or not beside["track"]:
+            return
+        track, off = beside["track"], beside["off"]
+        if self._cameras_off.get(track, []) == off:
+            return
+        if off:
+            self._cameras_off[track] = off
+        else:
+            del self._cameras_off[track]
+        app_settings().setValue(KEY_CAMERAS_OFF, json.dumps(self._cameras_off, sort_keys=True))
 
     def _reset_watches(self) -> None:
         """Only retain timing and wheel events within a continuous feed."""
@@ -1990,7 +2031,7 @@ class ObserverTab(QWidget):
         elif cmd and self._camera.command(feed, cmd, now):
             if "hud" in cmd:
                 self._operator_hud = True
-            else:
+            elif "track_cameras" not in cmd:
                 self._operator_cut = True
 
         rows = [

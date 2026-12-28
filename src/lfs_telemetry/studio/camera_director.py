@@ -9,8 +9,10 @@ from ..telemetry.protocol.packets import (
     CAMERA_VIEWS,
     SHOT_FRONT,
     SHOT_LOW,
+    SHOT_TRACK,
     SPECTATOR_HUD_MODES,
     SPECTATOR_VIEWS,
+    TRACK_CAMERA_CHANGES,
     VIEW_CAM,
     VIEW_DRIVER,
 )
@@ -112,6 +114,7 @@ class CameraDirector:
         self._vacant_at: float | None = None
         self._resume: tuple[float, tuple[Any, ...] | None] | None = None
         self._hud = ""
+        self._track_cameras = 0, 0
         self._pending: tuple[int, int, float] | None = None
         # What each alert says of its car, for Auto to say why it shows it.
         self._labels: dict[tuple[str, int], str] = {}
@@ -144,6 +147,7 @@ class CameraDirector:
         self._seen = (None, None)
         self._vacant_at = None
         self._hud = ""
+        self._track_cameras = 0, 0
         self._leader = None
         self._ahead = self._behind = None
         self._failed_until = -math.inf
@@ -164,6 +168,8 @@ class CameraDirector:
             "target": self._seen[0],
             "view": self._seen[1],
             "hud": self._hud,
+            # The cameras beside this track: how many work and how many are switched off.
+            "track_cameras": list(self._track_cameras),
             "leader": self._leader,
             "ahead": self._ahead if not self._pending else None,
             "behind": self._behind if not self._pending else None,
@@ -397,6 +403,12 @@ class CameraDirector:
                 and cmd["hud"] in SPECTATOR_HUD_MODES
                 and feed.request_hud(self._token, cmd["hud"])
             )
+        if "track_cameras" in cmd:
+            return (
+                set(cmd) == {"token", "track_cameras"}
+                and cmd["track_cameras"] in TRACK_CAMERA_CHANGES
+                and feed.request_track_cameras(self._token, cmd["track_cameras"])
+            )
         if set(cmd) == {"token", "auto"} and isinstance(cmd["auto"], bool):
             self._initial_auto = False
             if self._auto and cmd["auto"]:
@@ -415,6 +427,7 @@ class CameraDirector:
             or plid not in self._rows
             or type(view) is not int
             or (view not in CAMERA_VIEWS and view != _KEEP_VIEW)
+            or (view == SHOT_TRACK and not self._track_cameras[0])
             or set(cmd) - {"token", "plid", "view", "suggestion"}
         ):
             return False
@@ -463,6 +476,8 @@ class CameraDirector:
             self._replay_ms = playhead
         self._last_update = now
         self._hud = snap.get("camera_hud", "")
+        beside = snap.get("camera_beside") or {}
+        self._track_cameras = beside.get("working", 0), len(beside.get("off", ()))
         self._rows = {r["plid"]: r for r in state["rows"] if visible_driver(r)}
         self._navigation(snap.get("camera_target"), state["session"]["mode"] == "race")
         self._suggestions(state, now)
