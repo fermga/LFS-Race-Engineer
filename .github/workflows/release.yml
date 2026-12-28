@@ -2,10 +2,12 @@ name: release
 
 # Builds the Windows installer from a clean, hash-locked environment.
 #
-# - Pushing a tag vX.Y.Z builds it, self-tests the packaged app and
+# - Pushing a tag vX.Y.Z builds it, self-tests the packaged app, runs the
+#   jobs of test.yml on the same commit and, when all of them pass,
 #   publishes a GitHub release with the installer and its SHA-256.
-# - "Run workflow" (workflow_dispatch) does the same build as a dry run
-#   and only uploads the installer as a workflow artifact.
+# - "Run workflow" (workflow_dispatch) does the same build and the same
+#   tests as a dry run and only uploads the installer as a workflow
+#   artifact.
 
 on:
   push:
@@ -20,6 +22,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  tests:
+    name: Tests
+    uses: ./.github/workflows/test.yml
+
   build:
     name: Build installer
     runs-on: windows-latest
@@ -134,7 +140,7 @@ jobs:
 
   publish:
     name: Publish GitHub release
-    needs: build
+    needs: [build, tests]
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 10
