@@ -2987,7 +2987,8 @@ os tempos. Consulte [Ligação ao LFS](#2-ligação-ao-lfs).
 - **Guia de canais…** (<kbd>F1</kbd>) descreve os sinais, as unidades
   e a forma de interpretar os valores.
 - **Manual do utilizador…** (<kbd>Shift</kbd>+<kbd>F1</kbd>) abre este manual.
-- **Acerca de** apresenta a versão e os dados de compilação disponíveis.
+- **Acerca de** apresenta a versão, os dados de compilação disponíveis e os
+  endereços de Bitcoin e Ethereum para apoiar o projeto.
 
 [Voltar ao índice](#índice)
 

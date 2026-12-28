@@ -197,6 +197,7 @@ PT: dict[str, str] = {
     "Reset Layout": "Repor disposição",
     "&Language": "&Idioma",
     "{author} (wuu in LFS, naiqun in CESAV) created LFS Race Engineer, inspired by his experience as a member of the CESAV community and the BRM team.": "{author} (wuu no LFS, naiqun na CESAV) criou o LFS Race Engineer inspirado pela sua experiência como membro da comunidade CESAV e da equipa BRM.",
+    "LFS Race Engineer is free. If you want to support its development, you can send a donation to one of these addresses.": "O LFS Race Engineer é gratuito. Se quiser apoiar o seu desenvolvimento, pode enviar um donativo para um destes endereços.",
     "JaumeAC (BRM) · Test driver and software tester": "JaumeAC (BRM) · Piloto de testes e responsável por testar a aplicação",
     # Studio appearance
     "&Personalization": "&Personalização",

@@ -249,6 +249,7 @@ ZH: dict[str, str] = {
     "Reset Layout": "重置布局",
     "&Language": "语言(&L)",
     "{author} (wuu in LFS, naiqun in CESAV) created LFS Race Engineer, inspired by his experience as a member of the CESAV community and the BRM team.": "{author} 在 LFS 中使用 wuu，在 CESAV 中使用 naiqun。他在 CESAV 社区和 BRM 车队的经历启发他开发了 LFS Race Engineer。",
+    "LFS Race Engineer is free. If you want to support its development, you can send a donation to one of these addresses.": "LFS Race Engineer 是免费软件。如果你愿意支持它的开发，可以向以下任一地址捐款。",
     "JaumeAC (BRM) · Test driver and software tester": "JaumeAC（BRM）· 试车手兼软件测试员",
     # Studio appearance
     "&Personalization": "个性化(&P)",

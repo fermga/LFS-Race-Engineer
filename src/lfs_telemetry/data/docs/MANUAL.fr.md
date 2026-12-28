@@ -3147,7 +3147,8 @@ le chronométrage seul. Voir [Connexion à LFS](#2-connexion-à-lfs).
 - **Guide des canaux…** (<kbd>F1</kbd>) décrit les signaux, leurs unités et leur
   interprétation.
 - **Manuel d’utilisation…** (<kbd>Maj</kbd>+<kbd>F1</kbd>) ouvre ce manuel.
-- **À propos** affiche la version et les détails de compilation disponibles.
+- **À propos** affiche la version et les détails de compilation disponibles,
+  ainsi que les adresses Bitcoin et Ethereum pour soutenir le projet.
 
 [Retour au sommaire](#sommaire)
 

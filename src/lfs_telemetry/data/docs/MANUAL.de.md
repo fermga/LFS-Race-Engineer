@@ -3059,7 +3059,8 @@ Siehe [LFS verbinden](#2-lfs-verbinden).
 - **Kanalübersicht…** (<kbd>F1</kbd>) beschreibt Signale, Einheiten und
   Auswertung.
 - **Benutzerhandbuch…** (<kbd>Shift</kbd>+<kbd>F1</kbd>) öffnet dieses Handbuch.
-- **Über** zeigt die Version und verfügbare Build-Details an.
+- **Über** zeigt die Version und verfügbare Build-Details an, außerdem die
+  Bitcoin- und Ethereum-Adressen, um das Projekt zu unterstützen.
 
 [Zurück zum Inhalt](#inhalt)
 

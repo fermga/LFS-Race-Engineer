@@ -2838,7 +2838,8 @@ See [Connecting to LFS](#2-connecting-to-lfs).
 - **Channel guide…** (<kbd>F1</kbd>) describes the signals, their
   units and how to interpret them.
 - **User manual…** (<kbd>Shift</kbd>+<kbd>F1</kbd>) opens this manual.
-- **About** shows the version and available build details.
+- **About** shows the version and available build details, and the Bitcoin
+  and Ethereum addresses for supporting the project.
 
 [Back to contents](#contents)
 
