@@ -18,7 +18,7 @@ F. Martinez Gamo (wuu no LFS, naiqun na CESAV) criou o LFS Race Engineer inspira
 | Em direto | [9. Gravar](#9-gravar-uma-sessão) · [10. Overlay](#10-o-separador-overlay) · [11. RV](#11-duplicar-o-overlay-em-rv) · [12. Observador](#12-o-separador-observador) |
 | Na pista | [Tráfego e radar](#107-distinguir-adversários-e-tráfego) · [Mapa em direto e cores](#108-mapa-em-direto-e-cores) · [Painel do piloto](#123-painel-do-piloto-observado) · [Comparar setores](#124-comparar-setores-em-direto) · [Voltas da sessão](#126-voltas-da-sessão) |
 | Consulta | [13. Mapa e altimetria](#13-mapa-e-altimetria) · [14. Menus e RAF](#14-menus-e-importação-de-repetições) · [15. Dados do carro](#15-dados-do-carro) · [16. Ficheiros e cópias](#16-ficheiros-e-cópias-de-segurança) |
-| Partilhar | [Partilhar a página](#partilhar-a-página) · [Partilhar vídeo em direto](#partilhar-vídeo-em-direto) · [Partilhar pela Internet](#partilhar-pela-internet) · [Partilhar o controlo da câmara](#partilhar-o-controlo-da-câmara) · [Próxima paragem (F12)](#próxima-paragem-f12) |
+| Partilhar | [Partilhar a página](#partilhar-a-página) · [Partilhar vídeo em direto](#partilhar-vídeo-em-direto) · [Partilhar pela Internet](#partilhar-pela-internet) · [Partilhar o controlo da câmara](#partilhar-o-controlo-da-câmara) · [Próxima paragem (F12)](#próxima-paragem-f12) · [Monitor, Realização e grafismos](#1210-monitor-realização-e-grafismos) · [Realização](#109-realização) |
 | Ajuda | [17. Exemplos](#17-três-formas-de-trabalhar) · [18. Resolver problemas](#18-resolução-de-problemas) · [19. Limites](#19-como-interpretar-os-resultados) |
 
 ## 1. Instalação e atualizações
@@ -51,10 +51,12 @@ fechado.
    [Selecionar voltas](#4-selecionar-voltas-e-fixar-uma-referência). Para gravar
    ou ver dados em direto, consulte [Ligação ao LFS](#2-ligação-ao-lfs).
 
-Antes de atualizar, pare a captura e feche o Studio. Execute o novo instalador na
-mesma pasta. Se usava a disposição antiga com painéis empilhados, o mapa e a
-altimetria passam para a direita. A janela principal mantém o tamanho e a
-posição. A visibilidade do registo da captura também se mantém.
+Antes de atualizar, pare a captura e feche o Studio. Execute o novo
+instalador na mesma pasta. Se usava a disposição antiga com painéis
+empilhados, o mapa e a altimetria passam para a direita. A janela principal
+mantém o tamanho e a posição. A visibilidade do registo da captura também se
+mantém. A página do instalador para a pasta das voltas propõe a que já
+utiliza.
 
 Se o instalador avisar que há outros ficheiros na pasta, escolha uma pasta vazia
 ou a instalação anterior do LFS Race Engineer. A desinstalação preserva as
@@ -321,10 +323,12 @@ pastas e quantas capturas tem cada uma. Escolha uma e use os botões à direita.
   ficheiros.
 - **Alterar…** escolhe outro espaço de trabalho. As voltas que já tem ficam onde
   estão.
-- **Organizar capturas…** leva as gravações de versões anteriores para a pasta
-  do seu circuito e do seu carro. Mostra primeiro o que vai para cada sítio e
-  nada se move até aceitar. As pastas com um nome dado por si começam
-  desmarcadas.
+- **Organizar capturas…** leva as gravações de versões anteriores para a
+  pasta do seu circuito e do seu carro. Mostra primeiro o que vai para cada
+  sítio e nada se move até aceitar. As pastas com um nome dado por si
+  começam desmarcadas. Também remove as pastas sem voltas deixadas por
+  versões anteriores e deixa onde estão as capturas que não indicam o carro
+  ou o circuito.
 
 Ao mover voltas, o Studio nunca substitui um ficheiro. A seleção e a referência
 fixa acompanham as voltas movidas aqui. Se as mover no Explorador, volte a
@@ -1253,14 +1257,17 @@ seta para a frente desde a última posição, à velocidade do carro e com a sua
 rotação, para que se mova com suavidade. O Observador move as setas entre as
 posições que já recebeu.
 
-A camada mostra todo o circuito até a aproximar. Clique na lupa no canto
-inferior esquerdo da camada, sobre o LFS. Depois rode a roda do rato
-ou use − e +. O mapa ampliado segue o carro observado com o norte para cima, e
-o título indica quantos metros abrange. O botão da moldura ou um duplo clique
-repõe o circuito completo. Volte a clicar na lupa quando terminar. Até lá, os
-botões ficam à vista. Depois, nem a roda nem um clique acidental alteram nada.
-O Studio memoriza o zoom. Com as camadas bloqueadas, a camada não responde ao
-rato.
+A camada mostra todo o circuito até a aproximar:
+
+1. Clique na lupa no canto inferior esquerdo da camada, sobre o LFS.
+2. Rode a roda do rato ou use − e +. O mapa ampliado segue o carro observado
+   com o norte para cima, e o título indica quantos metros abrange.
+3. O botão da moldura ou um duplo clique repõe o circuito completo.
+4. Volte a clicar na lupa quando terminar. Até lá, os botões ficam à vista;
+   depois, nem a roda nem um clique acidental alteram nada.
+
+O Studio memoriza o zoom. Com as camadas bloqueadas, a camada não responde
+ao rato.
 
 Para ver a trajetória teórica sobre a pista, selecione **Mapa do circuito** na
 lista de camadas e assinale **Trajetória teórica**. É a mesma linha do mapa da
@@ -1341,6 +1348,18 @@ diretamente ao LFS sem ler ficheiros do jogo nem abrir o navegador. Arraste o
 painel pelo cabeçalho. O painel continua a aceitar cliques mesmo que bloqueie as
 camadas de condução.
 
+Se o controlo estiver indisponível, confirme que entrou como espectador ou está
+a ver uma repetição multijogador. Saia da vista livre (Shift+U), feche as caixas
+de diálogo do jogo, retome a sessão e aguarde que o InSim confirme os pilotos.
+
+Na [página do Observador](#121-abrir-a-página), as fichas e a opção
+**Seguir no mapa** são independentes da **Realização**. Pode escolher o mesmo
+piloto ou pilotos diferentes. Para partilhar o controlo da câmara do LFS, use a
+[ligação de controlo da rede local](#partilhar-o-controlo-da-câmara) ou conceda
+[permissão ao convidado pela Internet](#partilhar-pela-internet) no Studio.
+
+#### Vistas e planos
+
 - Por predefinição, o painel flutuante começa em **TV**. Pode alternar entre
   **TV**, **Cockpit**, **Perseguição** e **Aérea** sem mudar de piloto. O Studio
   mantém a vista escolhida quando passa para outro piloto.
@@ -1364,12 +1383,18 @@ camadas de condução.
   dela nesse circuito a partir daí, e as vizinhas cobrem o seu troço;
   **Recuperar todas** devolve as que tiver retirado. O Studio lembra-se
   disso para cada circuito.
+
+#### Painel do LFS
+
 - **Painel do LFS** altera a imagem que todos veem. **Pneus (F9)** mantém aberto
   o painel F9 e **Danos (F10)** mantém aberto o F10. **Alternar** mostra os
   pneus durante 12 segundos e os danos durante 6. **Desligado** fecha os dois
   painéis. Pode mudar de painel sem sair de **Auto** nem mudar de piloto. A
   apresentação dos pedais configura-se antes de iniciar o LFS e é independente
   destes botões.
+
+#### Escolher o piloto
+
 - Selecione um piloto ou clique em **Líder**. Use ↑ **Piloto à frente** ou ↓
   **Piloto atrás** para passar à posição disponível seguinte sem mudar de vista.
   Estes botões seguem a ordem da classificação, mesmo que haja outro carro mais
@@ -1377,6 +1402,9 @@ camadas de condução.
 - **Em imagem** identifica o piloto confirmado pelo LFS. **A aguardar o LFS**
   indica que há uma mudança manual pendente. Se o LFS não a confirmar, o painel
   apresenta um aviso.
+
+#### Avisos
+
 - O painel mostra todos os avisos ativos por ordem de posição dos pilotos. Se
   não couberem todos, percorra a lista. Clique em **Ver** para passar ao piloto
   envolvido. O azul-claro indica uma disputa e leva a câmara até ao perseguidor.
@@ -1390,6 +1418,9 @@ camadas de condução.
   parcial registado, o piloto está a melhorar o tempo da sua melhor volta. Na
   qualificação, o tempo nessa passagem também é comparado com o da pole
   provisória.
+
+#### Auto
+
 - O modo **Auto** é ativado ao abrir este painel ou ao partilhar o vídeo de
   espectador a partir do Studio. Abrir apenas a cronometragem não move a câmara.
   O modo automático conserva a vista escolhida e adapta a duração de cada plano
@@ -1410,6 +1441,8 @@ camadas de condução.
   ou a partida acabam, volta à sua vista. Se a vista que escolheu for um dos
   planos, o modo **Auto** mantém-na.
 
+#### Repetições e skins
+
 Numa repetição multijogador, o Observador indica *Repetição* ou *Em pausa*. Ao
 pôr a repetição em pausa, as posições no mapa mantêm-se e o modo **Auto** é
 desativado. Ao recuar, são apagadas as referências de tempo e as seleções. Volte
@@ -1422,16 +1455,6 @@ e carrega a mesma repetição no ponto onde fez a pausa. Os tempos e as seleçõ
 podem ser reiniciados. Verifique as definições do LFS antes de confirmar. As
 skins de alta resolução podem consumir créditos do LFS. Mesmo que o jogo aceite
 o pedido, as skins podem não estar disponíveis.
-
-Se o controlo estiver indisponível, confirme que entrou como espectador ou está
-a ver uma repetição multijogador. Saia da vista livre (Shift+U), feche as caixas
-de diálogo do jogo, retome a sessão e aguarde que o InSim confirme os pilotos.
-
-Na [página do Observador](#121-abrir-a-página), as fichas e a opção
-**Seguir no mapa** são independentes da **Realização**. Pode escolher o mesmo
-piloto ou pilotos diferentes. Para partilhar o controlo da câmara do LFS, use a
-[ligação de controlo da rede local](#partilhar-o-controlo-da-câmara) ou conceda
-[permissão ao convidado pela Internet](#partilhar-pela-internet) no Studio.
 
 [Voltar ao índice](#índice)
 
@@ -1505,6 +1528,8 @@ vídeo partilham a mesma câmara do LFS.
 | Convidar alguém de outra rede | [Partilhar pela Internet](#partilhar-pela-internet) | O convidado pede acesso no navegador. O anfitrião tem dois minutos para introduzir o código do convidado no Studio. Cada navegador requer autorização própria. |
 | Escolher a imagem que todos veem | [Partilhar o controlo da câmara](#partilhar-o-controlo-da-câmara) | Este PC tem autorização quando clica em **Abrir no navegador** em **Espectador**. Os outros dispositivos precisam da sua. Escolher quem seguir no mapa só altera o seu mapa. |
 | Preparar uma paragem | [Próxima paragem (F12)](#próxima-paragem-f12) | O piloto concede autorização específica. Reveja a ordem antes de a enviar. O piloto decide quando entrar nas boxes. |
+| Transmitir uma corrida com os grafismos | [Monitor, Realização e grafismos](#1210-monitor-realização-e-grafismos) | O modo **Espectador** e o vídeo do jogo. |
+| Rever as voltas do seu piloto | [Voltas da sessão](#126-voltas-da-sessão) | O modo **Engenheiro de pista**. Pela Internet, a autorização do piloto. |
 
 O link normal da rede local é só de leitura. Os convidados pela Internet começam
 também com acesso apenas de leitura. O vídeo é opcional nos dois modos.
@@ -1512,11 +1537,12 @@ também com acesso apenas de leitura. O vídeo é opcional nos dois modos.
 ### 12.1. Abrir a página
 
 No Studio, **Modo de observação** indica o que falta para ativar o modo
-**Engenheiro de pista**. Em **Acesso pelo navegador** → **Permissões locais**,
-pode autorizar o controlo da câmara no modo **Espectador** ou as instruções de
-paragem no modo **Engenheiro de pista**. Para convidados pela Internet, conceda
-as permissões a cada dispositivo em separado. Pode marcar a permissão do
-primeiro convidado antes de criar o link.
+**Engenheiro de pista**. Em **Acesso pelo navegador** →
+**Permissões locais**, pode autorizar o controlo da câmara no modo
+**Espectador** ou as instruções de paragem no modo **Engenheiro de pista**.
+Para convidados pela Internet, conceda as permissões a cada dispositivo em
+separado. Pode marcar a permissão do primeiro convidado antes de criar o
+link. O Studio memoriza **Ativar página do Observador** após reiniciar.
 
 #### Iniciar como espectador no Windows
 
@@ -1599,534 +1625,6 @@ voltar a partilhar a telemetria. Para manter a ligação do engenheiro entre
 corridas, use
 [Partilhar pela Internet](#partilhar-pela-internet).
 
-#### Próxima paragem (F12)
-
-O piloto pode autorizar um engenheiro de confiança a preparar a paragem. O piloto
-decide quando entrar nas boxes. É necessária uma captura em direto com InSim,
-Studio e LFS no mesmo PC. O vídeo é opcional.
-
-1. Em **Observador → Engenheiro de pista**, aguarde a identificação do piloto
-   local em pista. O link normal dos tempos continua a ser só de leitura. Neste
-   PC, marque **Permitir instruções para a próxima paragem (F12)** e clique
-   depois em **Abrir no navegador**. Para outro dispositivo numa rede local de
-   confiança, use **Copiar link de controlo das boxes**. Mantenha o link
-   privado. Quem o tiver pode alterar as instruções desta paragem. Em cada
-   paragem, volte a marcar a opção e use um link novo.
-2. Pela Internet, marque
-   **Permitir a este engenheiro gerir as minhas paragens (F12)** na linha do
-   dispositivo ligado. Ao escolher outro dispositivo transfere a autorização. Em
-   corrida, a autorização fica suspensa quando entra nas boxes ou entrega o
-   volante. É reativada sem repetir o código quando volta à pista no mesmo carro
-   e na mesma corrida, desde que o dispositivo continue autorizado. Pode
-   desmarcar a opção mesmo durante a pausa. Fora de corrida, autorize cada
-   paragem separadamente. Também pode marcar a opção
-   [antes de criar o link](#partilhar-pela-internet).
-3. No navegador, abra **Piloto** e clique em **Próxima paragem** junto a
-   **Piloto observado**. O botão aparece quando tem autorização e o carro aceita
-   instruções. Abrir o painel não envia ordens. Em
-   **Autonomia pretendida (voltas)** indique o total de voltas que pretende
-   poder fazer se parar agora, com uma casa decimal no máximo. Se ainda tiver
-   combustível para 3 voltas e introduzir `8,5`, precisa de combustível para
-   mais 5,5 voltas. Deixe o campo vazio para manter a instrução de F12.
-   Introduza `0` para não reabastecer. Se já tiver combustível suficiente, verá
-   **Sem reabastecimento** e, ao confirmar, será enviado zero.
-4. Para um objetivo acima de zero é preciso conhecer o consumo medido. O
-   Observador multiplica o número de voltas pretendido pelo consumo por volta e
-   limita o resultado a 100 % do depósito. Subtrai o nível atual e, se faltar
-   combustível, arredonda a quantidade a adicionar por excesso para uma
-   percentagem inteira antes de enviar a ordem ao LFS. Por exemplo, mais 5,5
-   voltas a 3 % por volta requerem 16,5 % do depósito. O valor enviado é 17 %. A
-   previsão de autonomia limita o reabastecimento ao espaço livre no depósito.
-   Verifique a autonomia no rascunho e na revisão. O arredondamento pode
-   aumentar ligeiramente a autonomia. Se o pedido exceder a capacidade do
-   depósito, nem um depósito cheio será suficiente. Numa corrida por voltas, a
-   margem na meta compara a autonomia com as voltas restantes, incluindo a
-   fração da volta atual. Vermelho indica falta de combustível, amarelo uma
-   margem de zero a menos de meia volta e verde uma margem de meia volta ou
-   mais. Sem referência válida ou com pelo menos uma volta de atraso, a margem é
-   omitida.
-5. Para ver a quantidade em litros, o piloto pode confirmar a capacidade do
-   depósito se o perfil do Studio tiver um ficheiro `CAR_info.bin` do carro.
-   Marque a caixa apenas se o valor corresponder ao depósito cheio. Para um
-   mod, use o identificador de seis dígitos no nome do ficheiro, por exemplo
-   `012abc_CAR_info.bin`. A caixa está em **Permissões locais** no Studio e
-   diz «Depósito cheio de», o carro e os litros.
-6. Escolha se pretende reparar danos. Em **Quando trocar os pneus**, selecione
-   **Sempre**, **Nunca** ou **Por desgaste** com um limite em percentagem.
-   **Composto dianteiro** e **Composto traseiro** indicam o pneu de cada eixo. A
-   pressão em bar e a cambagem em graus ficam visíveis, inicialmente
-   **Por roda**. Selecione **Por eixo** para ajustar os dois lados em conjunto.
-   Esta opção pode copiar os valores da esquerda para a direita. Se não alterar o
-   seletor nem os campos, mantém-se a simetria de F12. Os ângulos das asas só se
-   aplicam a carros com asas reguláveis.
-7. **Rever alterações** abre o resumo. Prima **Voltar** para editar. Só
-   **Confirmar e enviar** transmite a ordem ao LFS. Faça-o antes de entrar nas
-   boxes. Se mudar a quantidade a adicionar, reveja a estimativa antes de
-   confirmar. Uma vez enviada, a quantidade fica fixa mesmo que continue a
-   consumir combustível. O LFS aplica os limites do carro e pode substituir um
-   valor. A resposta mostra a pressão em bar, como no formulário. Se faltar uma
-   resposta, verifique F12 antes de repetir a ordem. A resposta indica o que o
-   LFS aceitou. Consulte **Última paragem** para confirmar os trabalhos
-   realizados. Reveja e confirme cada nova ordem. Restabelecer a ligação não
-   reenvia ordens anteriores.
-
-**Limpar rascunho** elimina as alterações ainda não enviadas deste navegador.
-Para retirar alterações de afinação pendentes no LFS, prima
-**Cancelar alterações à afinação** e depois **Confirmar cancelamento**. Esta ação
-também cancela as alterações pendentes do piloto. Repõe a simetria e conserva as
-instruções de combustível e desgaste. Verifique a opção de reparação em F12.
-Revogar a autorização mantém no jogo as ordens já enviadas.
-
-Em **Piloto**, consulte **Última paragem** mesmo sem permissão para F12.
-Quando o LFS confirma o fim da paragem, aparece o tempo parado. Se houver dados
-do serviço, verá também o número da paragem, as voltas concluídas, os pneus
-montados ou mantidos em cada roda, o reabastecimento, as reparações e os ajustes.
-Um traço indica um composto desconhecido. Se o Observador registar a saída das
-boxes, pode guardar a autonomia à saída e a margem estimada na meta. Após
-reabastecer pode ser necessária outra passagem pela meta para calcular a margem.
-
-#### Partilhar a página
-
-O acesso a partir de outros dispositivos começa desativado. Para convidar alguém
-de fora da rede, use [Partilhar pela Internet](#partilhar-pela-internet). Para
-outro dispositivo da rede local siga os passos abaixo. O Studio mantém a escolha
-ao reiniciar.
-
-1. Ligue os dois dispositivos à mesma rede de confiança e marque
-   **Permitir acesso pela minha rede local**. O Windows pode pedir autorização.
-2. Clique em **Copiar endereço** e abra o link no outro dispositivo. Se houver
-   vários, **Copiar endereços** copia um por linha. Escolha o endereço da rede
-   comum. O endereço `127.0.0.1` só funciona no computador que disponibiliza a
-   página.
-
-A página local usa HTTP sem palavra-passe. Ao ativar o acesso local, qualquer
-dispositivo que consiga chegar ao endereço e à porta pode consultar a sessão,
-incluindo a telemetria e as voltas do piloto em **Engenheiro de pista**. O
-código de vídeo protege apenas a transmissão. O Studio tenta usar a
-porta 8765. Se estiver
-ocupada, escolhe outra e inclui-a no endereço. Copie novamente o link se este
-mudar.
-
-Para limitar o acesso a este PC, desmarque o acesso pela rede local e encerre os
-convites pela Internet. Para fechar a página a todos, desmarque
-**Ativar página do Observador**.
-
-#### Partilhar pela Internet
-
-O mesmo link privado permite ligar dois navegadores em simultâneo, tanto em
-**Espectador** como em **Engenheiro de pista**. O anfitrião autoriza cada
-navegador separadamente. De início, ambos têm acesso apenas para consulta. Em
-cada dispositivo, pode marcar até quatro pilotos e seguir um carro no mapa
-independentemente da câmara do LFS.
-
-1. No PC Windows onde joga, abra **Observador** e marque
-   **Ativar página do Observador**. Deixe
-   **Permitir acesso pela minha rede local** desmarcado. Se estiver a partilhar
-   vídeo na rede local, clique primeiro em **Parar vídeo**.
-2. Escolha **Espectador** para partilhar os tempos públicos. Mesmo que comece a
-   conduzir, o link de espectador nunca dá acesso à telemetria privada. Para
-   partilhar também os dados do combustível, dos pneus e dos comandos, inicie a
-   captura e escolha [**Engenheiro de pista**](#engenheiro-de-pista) assim que o
-   Studio identificar o piloto local. Se ainda estiver na garagem, use a opção do
-   passo 4.
-3. Abra **Partilhar pela Internet**. No PC do jogo, use a versão estável oficial
-   mais recente do `cloudflared` para Windows. Se o Studio não a encontrar,
-   clique em **Obter cloudflared** para abrir a página de transferência. Guarde o
-   ficheiro num disco local. Clique em **Escolher cloudflared.exe** e selecione
-   `cloudflared.exe` ou `cloudflared-windows-amd64.exe`.
-4. Para associar o navegador ainda na garagem, marque
-   **Convidar o meu engenheiro antes de entrar em pista**. Esta opção aparece
-   com a captura ativa e o InSim ligado, enquanto o LFS ainda não o tiver
-   identificado como piloto local. O engenheiro pode ficar à espera mesmo que já
-   haja outros carros em pista. Para transmitir a imagem, marque
-   **Incluir vídeo do jogo em direto**. Para incluir o áudio, marque
-   **Som do LFS**. O convidado verá tudo o que aparecer na janela do LFS,
-   incluindo os menus e o chat. Para decidir já o que o convidado poderá fazer,
-   marque **Permitir ao convidado escolher o piloto e a câmara do LFS** ou, para
-   um engenheiro, **Permitir a este engenheiro gerir as minhas paragens (F12)**.
-   O primeiro dispositivo que autorizar recebe essa permissão assim que o LFS o
-   permitir.
-5. Clique em **Criar link privado**. O *passo 1* mostra o tempo decorrido. O
-   Studio aguarda até dois minutos pela ligação e até quinze minutos para que a
-   Cloudflare publique o endereço no DNS. Pode cancelar a espera. Quando o
-   endereço estiver disponível, aparece no *passo 2*. Clique em
-   **Copiar link privado** e envie o link por mensagem privada, por exemplo no
-   Discord ou no Telegram. O link expira se não associar um navegador no prazo de
-   10 minutos.
-6. O convidado abre o link e clica em *Pedir acesso*. O navegador mostra um
-   código de seis algarismos. Peça ao convidado que mantenha a página aberta e
-   lhe comunique o código por telefone ou através de uma conversa privada de
-   confiança.
-7. No PC do jogo, o *passo 3* indica que há um pedido de acesso. Introduza os
-   seis algarismos nesse campo e clique em **Autorizar** antes de terminar a
-   contagem decrescente. O código expira ao fim de dois minutos ou quando o link
-   expirar, consoante o que ocorrer primeiro. Se o link continuar ativo, o
-   convidado pode clicar em *Pedir outro código*. Se a ligação cair logo após a
-   autorização, o navegador verifica primeiro se já tem acesso. Autorize apenas o
-   código que o convidado lhe comunicar. O código de vídeo apresentado pelo
-   Studio para a rede local é independente.
-8. Para ligar um segundo navegador, por exemplo o do telemóvel além do PC,
-   aguarde que o primeiro estabeleça ligação. Clique em **Adicionar dispositivo**
-   no Studio. O mesmo link privado aceita um segundo navegador durante 10
-   minutos. Se já tinha a página aberta, recarregue-a. Repita os passos 6 e 7 com
-   o código do segundo navegador, mesmo que ambos usem o mesmo endereço IP. O
-   Studio apresenta **Dispositivo 1** e **Dispositivo 2** pela ordem de
-   autorização.
-9. Se incluiu vídeo, clique em **Ver em direto** no separador **Sessão** de cada
-   navegador. O Studio começa a captar a janela do jogo quando o primeiro
-   convidado se liga. O leitor começa sem som. Se houver áudio do jogo, clique
-   em **Ativar som**. O vídeo remoto é transmitido em direto, sem pausa nem
-   possibilidade de recuar.
-
-Pela Internet, ambos os modos tentam transmitir até 1920 × 1080 a 30 fps. O
-Studio mantém as proporções da imagem e não amplia janelas pequenas. Pode
-[verificar a qualidade no leitor](#usar-o-leitor).
-
-Cada navegador guarda o seu próprio cookie de sessão. Não precisa de criar uma
-conta. A autorização mantém-se ao recarregar ou fechar um separador. Pode voltar
-a abrir o link nesse navegador enquanto o cookie se mantiver. Se estiver a ver o
-vídeo e recarregar de imediato o mesmo separador, o Observador tenta retomar a
-reprodução sem som enquanto o navegador estiver autorizado. Se necessário, clique
-de novo em **Ver em direto**.
-
-*Escolher a vista no Studio.* Em **Observador → Espectador**, ative a página e
-pare a captura. Quando o InSim confirmar que é espectador ou está a ver uma
-repetição multijogador, use **Realização** no Studio para escolher um piloto e
-uma das vistas **TV**, **Cockpit**, **Perseguição** ou **Aérea**. Abrir o
-Observador mantém a vista atual. Pode controlar a câmara sem abrir o painel
-flutuante do overlay nem autorizar um navegador, mesmo durante uma partilha pela
-Internet. O jogo e as duas transmissões mostram a mesma imagem. As fichas e
-**Seguir no mapa** continuam independentes. O modo **Engenheiro de pista** não
-permite controlar a câmara.
-
-*Permitir que um convidado escolha a vista.* Esta autorização é opcional e só
-vale para o convite de **Espectador** em curso.
-
-1. Quando o InSim permitir mudar de câmara, marque
-   **Permitir ao convidado escolher o piloto e a câmara do LFS** na linha do
-   dispositivo autorizado no Studio. Se o fez antes de criar o link, o primeiro
-   dispositivo já tem essa permissão. Não precisa de enviar outro link.
-2. Na página do convidado desaparece o cadeado do botão **Realização**. O
-   convidado abre o painel e escolhe o piloto e a vista. A mudança reflete-se no
-   jogo e em todas as transmissões.
-3. Só um convidado de cada vez pode controlar a câmara. Para transferir o
-   controlo, marque a caixa do outro dispositivo. Os comandos desaparecem de
-   imediato se desmarcar a caixa ou se o InSim deixar de permitir o controlo.
-   Ambos os navegadores continuam com acesso à página e ao vídeo em curso.
-
-O convidado ligado pela Internet não pode usar **Auto**, pausar, recuar ou
-avançar numa repetição do LFS, nem pedir a transferência de pinturas dos
-carros. Esse convidado tem as vistas e os quatro **Planos**, mas não
-**Painel do LFS**, **Retirar esta câmara** nem **Recuperar todas**.
-
-*Deixar um engenheiro ver as suas voltas.* Em **Engenheiro de pista**, marque
-**Permitir a este engenheiro ver as minhas voltas** na linha do dispositivo
-autorizado para dar a esse navegador a vista
-[Voltas](#126-voltas-da-sessão). Cada dispositivo tem a sua caixa.
-Desmarque-a para lhe retirar as voltas.
-
-*Entre corridas.* O engenheiro mantém a ligação quando entra nas boxes, a corrida
-recomeça ou a sessão muda. Se a captura não conseguir confirmar a identidade do
-piloto local, aparece **A aguardar o piloto** no lugar dos dados privados. Assim
-que o LFS voltar a identificá-lo, os novos dados aparecem automaticamente.
-
-*Trocas de piloto.* Enquanto outro piloto estiver ao volante do seu carro, o
-engenheiro remoto só vê a cronometragem pública. Os comandos ficam desativados e
-o vídeo entra em pausa. Se havia uma transmissão em curso, o navegador tenta
-retomá-la quando regressar ao volante. O
-[controlo das boxes](#próxima-paragem-f12) tem uma autorização própria.
-
-*Terminar o acesso.* Clique em **Desligar** na linha de um dispositivo no Studio
-para retirar o acesso a esse navegador. O convidado também pode clicar em
-**Desligar** no navegador e confirmar. O outro navegador mantém a ligação. Quando
-o último dispositivo se desliga, a sessão partilhada termina. **Parar partilha**
-no Studio termina o acesso de todos. O link também deixa de funcionar se alterar
-manualmente o modo ou o acesso à rede, desativar a página do Observador, sair do
-Studio ou perder a ligação ao túnel. Para alterar as permissões de vídeo, crie
-outro link.
-
-A página, a imagem do seu cabeçalho, a imagem do circuito, os dados da sessão,
-a telemetria e as voltas que decidir partilhar, os comandos de câmara
-autorizados e os dados necessários para estabelecer a ligação de vídeo passam
-pela Cloudflare. O serviço temporário Quick
-Tunnel destina-se a testes e não garante disponibilidade. Partilhe apenas os
-dados que aceita enviar através desse serviço.
-
-Os dois convidados partilham uma única captura do Windows. O PC do jogo codifica
-e envia uma transmissão WebRTC independente para cada um. Verifique se tem
-largura de banda de envio suficiente para as duas. O vídeo e o áudio opcional
-chegam diretamente a cada dispositivo, sem passar pelo túnel. O servidor STUN da
-Cloudflare ajuda cada dispositivo a identificar o seu endereço público. O
-anfitrião e cada convidado podem ver o IP público um do outro. Não há servidor
-intermédio de retransmissão. O IPv4 público de cada convidado tem de coincidir
-com o que usa para abrir a página. O uso de IPv6, uma VPN, uma NAT restritiva ou
-o bloqueio de UDP podem impedir a transmissão de vídeo. Se falhar apenas o
-vídeo, continuam disponíveis os tempos, o mapa, as fichas dos pilotos e a
-telemetria partilhada.
-
-Quando o vídeo falha, a página diz onde: o navegador do convidado não deu um
-endereço IPv4 público que o anfitrião possa verificar; o PC do anfitrião não
-encontrou um endereço público ou não conseguiu capturar a janela do LFS; a
-rede do anfitrião usa uma porta pública diferente para cada destino; não
-houve caminho direto entre as duas redes; ou a ligação perdeu-se depois de
-começar. O Studio anota a mesma causa no seu registo, sem endereços.
-
-#### Partilhar o controlo da câmara
-
-Siga estes passos para dar o controlo a alguém neste PC ou na rede local. Para um
-convidado pela Internet, use a
-[autorização específica do Studio](#partilhar-pela-internet).
-
-1. Pare a captura e ative a página em modo **Espectador**. O painel flutuante
-   [Realização](#109-realização) é opcional. Se for usar outro dispositivo,
-   permita primeiro o acesso pela rede local.
-2. Neste PC, clique em **Abrir no navegador**. A página abre com os controlos
-   prontos e o Studio marca **Permitir controlo da câmara**. Para um operador da
-   rede local, marque essa opção, use **Copiar link de controlo** e mantenha o
-   link em privado.
-
-O botão **Realização** está no topo da página. Abre os comandos num painel sobre
-a página em uso, abaixo da imagem para que veja cada corte. Arraste o painel
-pelo título e ele voltará a abrir onde o deixou. Quando é o Studio a abrir a
-página, o painel já está aberto, a não ser que o tenha deixado fechado. Num
-telemóvel abre junto à margem inferior. O **Monitor** acopla o mesmo painel com
-o seu próprio botão. Um cadeado no botão indica que esse navegador não tem
-autorização. Clique nele para ver como a obter.
-
-Quem tiver o link de controlo pode abrir **Realização** no navegador e usar os
-[respetivos controlos](#109-realização), incluindo as quatro vistas, as setas ↑
-e ↓ para percorrer a classificação, **Ver**, **Auto** e **Painel do LFS**. Numa
-MPR também pode pausar, recuar ou avançar a repetição no LFS. Para passar
-diretamente a um piloto, abra o [menu](#seguir-um-carro-no-mapa) desse piloto e
-escolha **Focar no LFS**. Só é possível pedir as pinturas dos carros no painel
-do ambiente de trabalho. A página usa HTTP sem cifragem. Use uma rede de
-confiança e mantenha o link em privado. Para revogar o acesso, desmarque
-**Permitir controlo da câmara**, desative a página, feche o painel flutuante se
-estiver aberto ou saia do Studio. Os links de controlo anteriores também expiram
-ao iniciar a captura e ao iniciar ou terminar uma partilha pela Internet.
-Durante a partilha, clique em **Abrir no navegador** para realizar a partir
-deste PC quando o LFS permitir mudar de câmara. Se ceder o controlo a um
-convidado pela Internet, o link local perde a validade. Para o recuperar, retire
-a autorização ao convidado e volte a clicar em **Abrir no navegador**.
-
-#### Transmissão no PC do LFS
-
-Para ver a transmissão em direto no Windows, use **Partilhar vídeo do LFS** no
-Studio. O instalador para Windows inclui os componentes de vídeo. Se executar o
-Studio a partir do código-fonte no Windows, instale-os com
-`pip install -e ".[studio,video]"`. Para rever uma ação recente durante uma
-sessão em direto, use o
-[seletor de janelas do navegador](#escolher-a-janela-no-navegador).
-
-Deixe uma só janela do LFS aberta, sem a minimizar e com a imagem em movimento.
-Para jogar em ecrã inteiro, use o modo sem margens. O modo exclusivo pode deixar
-a imagem a preto. Se estiver a conduzir, escolha o cockpit no LFS. Ao partilhar
-vídeo de espectador a partir do Studio, o modo **Auto** é ativado. Em
-**Engenheiro de pista** vê a mesma janela que o piloto.
-
-#### Partilhar vídeo em direto
-
-Estes passos usam o código de vídeo local. Para fazer um convite privado pela
-Internet, consulte [Partilhar pela Internet](#partilhar-pela-internet).
-
-1. Ative a página do Observador. Se for usar um telemóvel, um tablet ou outro
-   computador, [ative o acesso pela rede local](#partilhar-a-página) numa rede de
-   confiança. A página e os pedidos de ligação usam HTTP sem cifragem. Para ver o
-   vídeo no PC do LFS, deixe o acesso pela rede desativado.
-2. No PC do jogo, abra **Observador** → **Vídeo e áudio** no Studio. O vídeo e
-   o som vêm desativados. Marque **Som do LFS** se quiser incluir o áudio e
-   clique em **Partilhar vídeo do LFS**. Só pode iniciar a transmissão neste
-   computador. O Studio mostra um código de seis algarismos que só pode usar
-   uma vez.
-3. Escolha um navegador compatível com WebRTC. No PC do LFS, clique em
-   **Abrir no navegador** para usar o endereço `127.0.0.1`. Se o acesso pela
-   rede local estiver desativado, o vídeo liga-se sozinho. Noutro dispositivo,
-   abra o endereço normal da rede indicado pelo Studio.
-4. Procure o leitor em **Sessão**. Se ainda não estiver ligado, introduza o
-   código e clique em **Ligar**. Tem cinco minutos para estabelecer a ligação
-   inicial. Esse prazo não limita a duração da transmissão. O leitor começa sem
-   som. Clique em **Ativar som** para ouvir o jogo.
-
-Se recarregar o mesmo separador no dispositivo recetor em menos de 15 segundos, o
-Observador tenta restabelecer a ligação ao Studio. O vídeo pode demorar alguns
-instantes a voltar e começa sem som. Só é possível recuperar uma ligação já
-estabelecida. O código continua a ser de utilização única. Clicar em
-**Parar vídeo** ou mudar de modo cancela a tentativa de restabelecer a ligação.
-
-Se a cronometragem falhar mas o vídeo continuar a chegar, a imagem mantém-se. Se
-o navegador perder brevemente a comunicação com o Studio, deixe o separador
-aberto enquanto tenta recuperar a ligação.
-
-Para consultar os tempos não precisa de código. Peça outro código para ver o
-vídeo noutro separador ou dispositivo, se o anterior expirar ou se a ligação
-não for recuperada. Se ainda estiver a transmitir, clique em **Parar vídeo**
-no Studio. Volte a clicar em **Partilhar vídeo do LFS**. Após cinco códigos
-errados, o leitor pede para aguardar 30 segundos.
-
-O Studio só inicia a captura de imagem do Windows quando o espectador se liga.
-Capta a janela do jogo associada a `LFS.exe`. O ambiente de trabalho, as
-restantes janelas, o microfone e a câmara Web ficam de fora. O navegador que
-recebe o vídeo não precisa de autorização para partilhar o ecrã. O código não dá
-acesso ao controlo da câmara. Nesta ligação local, o WebRTC envia a transmissão
-em direto para um único dispositivo. Em ambos os modos, o Studio tenta transmitir
-até 1920 × 1080 a 30 fps. Mantém as proporções da imagem sem ampliar janelas
-pequenas. Se o PC demorar demasiado a codificar o vídeo, o Studio pode baixar
-para 720p e voltar a tentar a resolução original quando o desempenho melhorar.
-Esta modalidade não guarda imagens para rever, nem sequer no PC do LFS.
-
-A partir da compilação 20348 do Windows, **Som do LFS** capta apenas o áudio do
-jogo. Se faltar a faixa de áudio, o leitor indica **Sem som** e o vídeo continua
-em silêncio. Para acrescentar som a uma transmissão em curso, pare o vídeo,
-marque **Som do LFS** no Studio e gere outro código. Se aparecer
-**Som interrompido**, deixe o vídeo a correr. O leitor retoma o áudio assim que a
-faixa voltar a estar disponível e mantém a opção de silêncio que escolheu.
-**Silenciar** e **Ativar som** só afetam o leitor. O piloto continua a ouvir o
-LFS. Se o jogo ficar sem som ao mudar de janela, ative o som em segundo plano nas
-opções do LFS (*Sound when window is inactive*). O Observador não altera o
-misturador do Windows nem grava vídeo ou áudio no disco.
-
-Se notar uma quebra de desempenho, clique em **Parar vídeo** no Studio. Esta
-opção cancela o código pendente ou termina a transmissão e liberta a janela do
-jogo. A cronometragem e a telemetria continuam ativas. Mudar entre
-**Engenheiro de pista** e **Espectador** também interrompe o vídeo. Se vir os
-tempos mas o vídeo não ligar, confirme que o navegador suporta WebRTC e que a
-rede permite a comunicação entre dispositivos. Experimente um novo código.
-
-#### Escolher a janela no navegador
-
-1. Deixe o vídeo do Studio desativado. Se for usar outro dispositivo, ative o
-   acesso pela rede antes de abrir o navegador. No PC do LFS, abra no Chrome ou
-   no Edge o endereço `http://127.0.0.1` com a porta indicada pelo Studio.
-2. No [leitor](#usar-o-leitor), marque **Som do LFS** se quiser ouvir o jogo e
-   clique em **Mostrar janela do LFS**. Selecione a janela do jogo sempre que lhe
-   for pedido, incluindo ao recarregar a página no PC do LFS. O leitor rejeita
-   ecrãs e separadores. Se o navegador o permitir, partilhe apenas o som da
-   aplicação. Se aparecer **Sem som**, volte a selecionar a janela e verifique se
-   o navegador permite partilhar o respetivo som. O Observador rejeita o áudio do
-   sistema e as faixas sem identificação.
-3. Confirme que vê a janela certa. Para enviar a transmissão para outro
-   dispositivo, clique em **Partilhar vídeo** ou **Partilhar vídeo e som**. Abra
-   o endereço normal da rede no outro dispositivo, introduza o novo código no
-   mesmo separador e clique em **Ligar**. O leitor começa sem som e mostra a
-   transmissão em direto mesmo que esteja a rever uma ação anterior no PC.
-4. Clique em **Parar partilha** para terminar a transmissão e manter a imagem
-   local. Clicar em **Parar vídeo** no navegador do PC do LFS também fecha a
-   vista local.
-
-O seletor de janelas do navegador pede até 1920 × 1080 a 30 fps em ambos os
-modos. **Engenheiro de pista** mantém a transmissão em direto, sem repetições nem
-controlos de câmara. O leitor local começa sem som mesmo que inclua o áudio para
-um colega. Em **Monitor**, o áudio acompanha o vídeo também em diferido. Se
-ouvir eco, clique em **Silenciar** no navegador do PC do LFS. Cada leitor tem o
-seu próprio controlo de som.
-
-#### Usar o leitor
-
-Se o anfitrião partilhar vídeo pela Internet, clique em **Ver em direto**. Pode
-mudar de vista no Observador sem interromper a ligação ou a transmissão. Nos
-navegadores compatíveis, pode deslizar o dedo para baixo em qualquer zona do
-Observador sem recarregar a página por engano. Para a recarregar, use o menu do
-navegador.
-
-Pode verificar a qualidade no dispositivo que recebe o vídeo, tanto na rede local
-como pela Internet. Em **Espectador**, clique em **Ampliar**. Em
-**Engenheiro de pista**, abra **Piloto**. O leitor indica a resolução
-recebida e, se o navegador o permitir, após alguns segundos mostra também os fps
-aproximados. A resolução e o número de fotogramas por segundo podem diminuir
-consoante a janela de origem, o equipamento, o navegador, o codificador e a rede.
-
-Em **Engenheiro de pista**, o leitor está disponível em **Sessão** e em
-**Piloto**; **Voltas** não o mostra. Abra **Piloto** para ver a imagem em
-direto ampliada junto da telemetria do
-[painel do piloto](#123-painel-do-piloto-observado). Vê a mesma janela do
-LFS que o piloto, sem controlos de câmara. A seleção de pilotos nas fichas
-ou no mapa não altera essa imagem. Pode passar diretamente para
-**Ecrã inteiro** em qualquer das duas.
-
-Em **Espectador**, inicie e veja o vídeo em **Sessão**. Clique em **Ampliar** no
-leitor compacto para abrir **Monitor** com os controlos de reprodução
-disponíveis. Os pilotos que marcou continuam por baixo da imagem. Clique em
-**Voltar** para regressar à vista anterior sem mudar de transmissão. Ampliar o
-leitor mantém as mesmas permissões de câmara e de repetição.
-
-Clique em **Ecrã inteiro** no leitor ou faça duplo clique na imagem. Se o
-navegador não permitir o ecrã inteiro, o leitor ocupa toda a janela. Toque na
-imagem ou mova o ponteiro para ver os comandos. Clique em
-**Sair do ecrã inteiro** ou prima Esc para voltar. Só o navegador autorizado a
-mudar de câmara mostra os respetivos comandos.
-
-O Observador recorta a moldura da janela quando reconhece a área do jogo. O
-overlay do Race Engineer usa janelas independentes e só o piloto o vê. Os
-elementos que o próprio LFS desenha no jogo, como o painel F9, continuam
-visíveis.
-
-Quando o Studio recebe a confirmação de que alguém está a ver o vídeo nativo de
-**Espectador**, começa a alternar entre F9 e F10 no LFS. Tem de estar como
-espectador no jogo ou a ver uma repetição multijogador em curso. O código de
-ligação por si só, a captura manual de uma janela no navegador e o modo
-**Engenheiro de pista** não ativam esta função. O LFS mantém os seus próprios nomes,
-tempos e posições.
-
-Use **Painel do LFS** na [Realização](#109-realização), no Studio ou num
-navegador com autorização de controlo neste PC ou na rede local. Os convidados
-pela Internet veem o resultado. Se mudar de painel no jogo, o Studio cede-lhe o
-controlo. Para o devolver ao Studio, selecione um botão. No fim da transmissão,
-o Studio tenta repor o painel anterior se ainda estiver na mesma sessão e o LFS
-confirmar a alteração. Se desconhecer o painel inicial, fecha o que abriu.
-
-Em **Monitor**, a [classificação](#122-acompanhar-a-sessão) fica ao lado ou
-por baixo do vídeo, sem tapar a imagem. Se os controlos de câmara estiverem
-abertos, clique em **Classificação** para voltar à tabela.
-
-Se também abriu o painel flutuante, pode marcar **Ocultar controlos flutuantes**
-no Studio depois de autorizar o controlo. Quando retirar a autorização, o painel
-volta ao estado de visibilidade anterior.
-
-A imagem aparece dentro de um monitor plano, que desaparece em ecrã inteiro.
-A moldura respeita as proporções do jogo. O Observador não desenha nada
-sobre a imagem do LFS, a não ser que prima **Grafismos** em **Monitor**: são
-os de uma transmissão desportiva. A classificação fica em cima à esquerda,
-com a diferença para o líder em corrida e a melhor volta em treino e
-qualificação; tem dez linhas, e um carro em câmara mais atrás é mostrado
-entre os seus dois vizinhos. O piloto em câmara fica em baixo à esquerda com
-a posição e a melhor volta e, quando está a menos de um segundo de outro
-carro, a luta e a diferença, que aparecem também em baixo à direita com os
-dois nomes. O botão ao lado, **Escolher grafismos**, tem uma caixa para cada
-um dos três, **Classificação**, **Em imagem** e **Luta**: o que desmarcar
-fica oculto até voltar a marcá-lo. Os grafismos são do seu navegador, que
-guarda a escolha; seguem os tempos da imagem, também em diferido, e não são
-desenhados numa imagem demasiado pequena para os ler nem no vídeo do
-engenheiro.
-
-*Sessão em direto no modo Espectador.* Com o seletor de janelas e um navegador
-compatível no PC do LFS, pode rever até três minutos de vídeo guardados em
-memória. A qualidade depende da imagem captada e da capacidade de gravação do
-navegador. Pode pausar, retomar, saltar −10 ou +10 segundos ou arrastar a linha
-temporal. **Câmara lenta**, ao lado desses botões, passa de 1× a ½×, a ¼× e
-volta a 1×. Em direto, começa no instante mais recente e vai ficando para trás.
-Fica sem som até voltar a 1×. O mapa, a classificação e as **Ações** acompanham
-o vídeo local. O LFS e os outros espectadores continuam em direto. Clique em
-**Em direto** ou **Voltar** para regressar à transmissão em direto e recuperar o
-controlo da câmara. Se o momento em pausa deixar de estar disponível, o
-navegador regressa automaticamente ao direto. O histórico de vídeo é limpo ao
-mudar de sessão. Mesmo sem memória temporária, pode ver o direto.
-
-*Repetição multijogador (MPR).* O link normal permite assistir sem interferir no
-LFS. Com [autorização de operador local](#partilhar-o-controlo-da-câmara), a
-linha temporal, a pausa e **Câmara lenta** atuam sobre a repetição aberta no
-LFS. O mesmo acontece a partir do painel **Realização** do operador da sua rede
-local. Quem está a assistir vê essa velocidade e o botão mostra a que o LFS
-comunica. Se retirar essa autorização ou fechar o Studio, a repetição volta à
-velocidade normal. Numa MPR não existe uma memória temporária independente de
-três minutos.
-
-Em **Monitor**, clique na indicação de tempo (↶) em **Ações**.
-A reprodução começa cerca de cinco segundos antes da ação ou no primeiro
-instante disponível. Numa MPR, o LFS salta para esse ponto e foca o piloto envolvido
-se o conseguir identificar em pista. O seguimento no mapa e os pilotos
-selecionados em A–D mantêm-se. Ao recuar numa transmissão em direto, vê
-apenas o enquadramento gravado nesse momento.
-
 ### 12.2. Acompanhar a sessão
 
 **Disponível** indica que já pode abrir a página. No modo espectador,
@@ -2138,6 +1636,13 @@ classificação e oculta os avisos em direto até voltar a receber dados. Se dei
 de ser possível confirmar a identidade do piloto, o engenheiro remoto deixa de
 ver os dados privados. Durante uma troca de piloto, mantém o acesso aos tempos
 públicos.
+
+Essas palavras são do separador do Studio. A página tem as suas, no
+cabeçalho: **em direto**, **Repetição**, **Em pausa**, **Em diferido**
+enquanto recua no vídeo de **Monitor**,
+**Troca de piloto · Tempos públicos** durante uma troca de piloto e
+**A aguardar a sessão…** até chegarem os primeiros dados. Após quatro
+segundos sem resposta do Studio, indica **Sem sinal da aplicação**.
 
 O navegador consulta o Studio a cada 100 ms (10 Hz). A ordem de corrida, as
 mudanças de posição, as diferenças de corrida (à décima de segundo), a
@@ -2188,10 +1693,12 @@ circuito e as **Ações** e volte a **Sessão** para ver a classificação.
 
 | No navegador | O que mostra |
 | --- | --- |
-| Cabeçalho | Circuito, tipo de sessão, volta do líder, progresso quando se conhece o total de voltas, volta mais rápida e respetivo piloto. A luz avisadora amarela acende quando o LFS assinala um carro lento ou parado, com os nomes dos pilotos envolvidos ao lado. A bandeira de xadrez aparece quando já há vencedor. |
+| Cabeçalho | Circuito, tipo de sessão, volta do líder, progresso quando se conhece o total de voltas, volta mais rápida e respetivo piloto. A luz avisadora amarela acende quando o LFS assinala um carro lento ou parado, com os nomes dos pilotos envolvidos ao lado. A bandeira de xadrez aparece quando já há vencedor. Tem também a imagem da barra de menus do Studio ([Personalização](#143-personalização)). |
 | **Classificação** | Em corrida, os carros aparecem por ordem de posição, com a diferença para o líder, o intervalo para o carro da frente, os tempos e as paragens. Nos treinos e na qualificação, a ordem depende do melhor tempo por volta. |
 | **Piloto observado** | Posição, volta, diferenças e os [instrumentos](#123-painel-do-piloto-observado) do carro. Os dois meios mostradores comparam o piloto com a sua melhor volta da captura no mesmo ponto. |
-| **Circuito** | As setas não têm números e indicam para onde está virada a frente de cada carro. A letra **P** identifica os carros nas boxes. |
+| **Circuito** | As setas não têm números e indicam para onde está virada a frente de cada carro. A letra **P** identifica os carros nas boxes. Uma legenda junto ao mapa identifica cada cor em uso. |
+
+#### Ler o mapa
 
 - Nos dois modos, a seta de cada piloto selecionado assume a cor da respetiva
   ficha. A é azul elétrico, B é fúcsia, C é ciano e D é lilás. Em
@@ -2215,6 +1722,9 @@ circuito e as **Ações** e volte a **Sessão** para ver a classificação.
   das boxes e desaparece à saída, mesmo que o piloto passe sem parar. Se
   regressar diretamente à garagem, o carro desaparece do mapa até voltar à pista.
   Um pequeno quadrado indica que falta a orientação.
+
+#### Ler a classificação
+
 - A posição a roxo identifica o autor da volta mais rápida da corrida, da pole
   ou da melhor volta dos treinos, mesmo com a coluna do melhor tempo oculta. Em
   caso de empate na qualificação, só o primeiro da tabela fica com a pole. A
@@ -2272,12 +1782,12 @@ circuito e as **Ações** e volte a **Sessão** para ver a classificação.
 #### Consultar as ações
 
 Percorra o painel **Ações** por baixo do mapa ou do vídeo de
-[Monitor](#transmissão-no-pc-do-lfs). Cada linha mostra um
-evento público confirmado que o Observador recebeu. O mais recente aparece no
-topo. O Studio guarda até 40 entradas em memória. O navegador obtém as
-atualizações quando o mapa está visível ou a transmissão precisa do histórico.
-Ative **Só destaques** para ocultar os parciais e as voltas sem melhoria de
-tempo. As melhores marcas e os avisos continuam visíveis.
+[Monitor](#monitor). Cada linha mostra um evento público confirmado que o
+Observador recebeu. O mais recente aparece no topo. O Studio guarda até 40
+entradas em memória. O navegador obtém as atualizações quando o mapa está
+visível ou a transmissão precisa do histórico. Ative **Só destaques** para
+ocultar os parciais e as voltas sem melhoria de tempo. As melhores marcas e
+os avisos continuam visíveis.
 
 O Observador e as camadas da sessão, do tráfego e da câmara mostram as cores e os
 símbolos do nome enviado pelo LFS. Cada ação conserva o nome que o piloto usava
@@ -2542,11 +2052,10 @@ significa que o perseguidor se aproxima de si.
 
 ### 12.5. Acompanhamento
 
-Marque até quatro pilotos para não perder de vista o seu desempenho. Clique com
-o botão direito do rato numa linha da classificação, numa seta do mapa ou numa
-ficha e escolha **Marcar como** com uma letra de A a D. Num ecrã tátil, mantenha
-o dedo premido para abrir o mesmo [menu](#seguir-um-carro-no-mapa). Cada piloto
-só pode ter uma letra. Para a retirar, escolha **Limpar** nesse menu.
+Marque até quatro pilotos para não perder de vista o seu desempenho: abra o
+[menu](#seguir-um-carro-no-mapa) de um piloto e escolha **Marcar como** com
+uma letra de A a D. Cada piloto só pode ter uma letra. Para a retirar,
+escolha **Limpar** nesse menu.
 
 As fichas são iguais nos dois modos. Aparecem por baixo da classificação em
 **Sessão**, por baixo da imagem em **Monitor** e em **Piloto**. Clique numa
@@ -2684,6 +2193,577 @@ nas suas posições. As voltas são as desta sessão: um reinício esquece-as.
 São oferecidas nos circuitos de que a aplicação tem tabela, assim que o
 seu piloto tem uma volta com que as comparar. Em linha, a posição de um
 carro com atraso é menos exata, e a sua volta também.
+
+### 12.7. Paragens nas boxes
+
+Com a autorização do piloto, o engenheiro de pista prepara a próxima paragem
+a partir da página e lê o que foi feito na última.
+
+#### Próxima paragem (F12)
+
+O piloto pode autorizar um engenheiro de confiança a preparar a paragem. O piloto
+decide quando entrar nas boxes. É necessária uma captura em direto com InSim,
+Studio e LFS no mesmo PC. O vídeo é opcional.
+
+1. Em **Observador → Engenheiro de pista**, aguarde a identificação do piloto
+   local em pista. O link normal dos tempos continua a ser só de leitura. Neste
+   PC, marque **Permitir instruções para a próxima paragem (F12)** e clique
+   depois em **Abrir no navegador**. Para outro dispositivo numa rede local de
+   confiança, use **Copiar link de controlo das boxes**. Mantenha o link
+   privado. Quem o tiver pode alterar as instruções desta paragem. Em cada
+   paragem, volte a marcar a opção e use um link novo.
+2. Pela Internet, marque
+   **Permitir a este engenheiro gerir as minhas paragens (F12)** na linha do
+   dispositivo ligado. Ao escolher outro dispositivo transfere a autorização. Em
+   corrida, a autorização fica suspensa quando entra nas boxes ou entrega o
+   volante. É reativada sem repetir o código quando volta à pista no mesmo carro
+   e na mesma corrida, desde que o dispositivo continue autorizado. Pode
+   desmarcar a opção mesmo durante a pausa. Fora de corrida, autorize cada
+   paragem separadamente. Também pode marcar a opção
+   [antes de criar o link](#partilhar-pela-internet).
+3. No navegador, abra **Piloto** e clique em **Próxima paragem** junto a
+   **Piloto observado**. O botão aparece quando tem autorização e o carro aceita
+   instruções. Abrir o painel não envia ordens. Em
+   **Autonomia pretendida (voltas)** indique o total de voltas que pretende
+   poder fazer se parar agora, com uma casa decimal no máximo. Se ainda tiver
+   combustível para 3 voltas e introduzir `8,5`, precisa de combustível para
+   mais 5,5 voltas. Deixe o campo vazio para manter a instrução de F12.
+   Introduza `0` para não reabastecer. Se já tiver combustível suficiente, verá
+   **Sem reabastecimento** e, ao confirmar, será enviado zero.
+4. Para um objetivo acima de zero é preciso conhecer o consumo medido. O
+   Observador multiplica o número de voltas pretendido pelo consumo por volta e
+   limita o resultado a 100 % do depósito. Subtrai o nível atual e, se faltar
+   combustível, arredonda a quantidade a adicionar por excesso para uma
+   percentagem inteira antes de enviar a ordem ao LFS. Por exemplo, mais 5,5
+   voltas a 3 % por volta requerem 16,5 % do depósito. O valor enviado é 17 %. A
+   previsão de autonomia limita o reabastecimento ao espaço livre no depósito.
+   Verifique a autonomia no rascunho e na revisão. O arredondamento pode
+   aumentar ligeiramente a autonomia. Se o pedido exceder a capacidade do
+   depósito, nem um depósito cheio será suficiente. Numa corrida por voltas, a
+   margem na meta compara a autonomia com as voltas restantes, incluindo a
+   fração da volta atual. Vermelho indica falta de combustível, amarelo uma
+   margem de zero a menos de meia volta e verde uma margem de meia volta ou
+   mais. Sem referência válida ou com pelo menos uma volta de atraso, a margem é
+   omitida.
+5. Para ver a quantidade em litros, o piloto pode confirmar a capacidade do
+   depósito se o perfil do Studio tiver um ficheiro `CAR_info.bin` do carro.
+   Marque a caixa apenas se o valor corresponder ao depósito cheio. Para um
+   mod, use o identificador de seis dígitos no nome do ficheiro, por exemplo
+   `012abc_CAR_info.bin`. A caixa está em **Permissões locais** no Studio e
+   diz «Depósito cheio de», o carro e os litros.
+6. Escolha se pretende reparar danos. Em **Quando trocar os pneus**, selecione
+   **Sempre**, **Nunca** ou **Por desgaste** com um limite em percentagem.
+   **Composto dianteiro** e **Composto traseiro** indicam o pneu de cada eixo. A
+   pressão em bar e a cambagem em graus ficam visíveis, inicialmente
+   **Por roda**. Selecione **Por eixo** para ajustar os dois lados em conjunto.
+   Esta opção pode copiar os valores da esquerda para a direita. Se não alterar o
+   seletor nem os campos, mantém-se a simetria de F12. Os ângulos das asas só se
+   aplicam a carros com asas reguláveis.
+7. **Rever alterações** abre o resumo. Prima **Voltar** para editar. Só
+   **Confirmar e enviar** transmite a ordem ao LFS. Faça-o antes de entrar nas
+   boxes. Se mudar a quantidade a adicionar, reveja a estimativa antes de
+   confirmar. Uma vez enviada, a quantidade fica fixa mesmo que continue a
+   consumir combustível. O LFS aplica os limites do carro e pode substituir um
+   valor. A resposta mostra a pressão em bar, como no formulário. Se faltar uma
+   resposta, verifique F12 antes de repetir a ordem. A resposta indica o que o
+   LFS aceitou. Consulte **Última paragem** para confirmar os trabalhos
+   realizados. Reveja e confirme cada nova ordem. Restabelecer a ligação não
+   reenvia ordens anteriores.
+
+**Limpar rascunho** elimina as alterações ainda não enviadas deste navegador.
+Para retirar alterações de afinação pendentes no LFS, prima
+**Cancelar alterações à afinação** e depois **Confirmar cancelamento**. Esta ação
+também cancela as alterações pendentes do piloto. Repõe a simetria e conserva as
+instruções de combustível e desgaste. Verifique a opção de reparação em F12.
+Revogar a autorização mantém no jogo as ordens já enviadas.
+
+Em **Piloto**, consulte **Última paragem** mesmo sem permissão para F12.
+Quando o LFS confirma o fim da paragem, aparece o tempo parado. Se houver dados
+do serviço, verá também o número da paragem, as voltas concluídas, os pneus
+montados ou mantidos em cada roda, o reabastecimento, as reparações e os ajustes.
+Um traço indica um composto desconhecido. Se o Observador registar a saída das
+boxes, pode guardar a autonomia à saída e a margem estimada na meta. Após
+reabastecer pode ser necessária outra passagem pela meta para calcular a margem.
+
+### 12.8. Partilhar com outros dispositivos
+
+A página abre-se neste PC. Outros dispositivos abrem-na pela sua rede local
+ou, com uma ligação privada, pela Internet.
+
+#### Partilhar a página
+
+O acesso a partir de outros dispositivos começa desativado. Para convidar alguém
+de fora da rede, use [Partilhar pela Internet](#partilhar-pela-internet). Para
+outro dispositivo da rede local siga os passos abaixo. O Studio mantém a escolha
+ao reiniciar.
+
+1. Ligue os dois dispositivos à mesma rede de confiança e marque
+   **Permitir acesso pela minha rede local**. O Windows pode pedir autorização.
+2. Clique em **Copiar endereço** e abra o link no outro dispositivo. Se houver
+   vários, **Copiar endereços** copia um por linha. Escolha o endereço da rede
+   comum. O endereço `127.0.0.1` só funciona no computador que disponibiliza a
+   página.
+
+A página local usa HTTP sem palavra-passe. Ao ativar o acesso local, qualquer
+dispositivo que consiga chegar ao endereço e à porta pode consultar a sessão,
+incluindo a telemetria e as voltas do piloto em **Engenheiro de pista**. O
+código de vídeo protege apenas a transmissão. O Studio tenta usar a
+porta 8765. Se estiver
+ocupada, escolhe outra e inclui-a no endereço. Copie novamente o link se este
+mudar.
+
+Para limitar o acesso a este PC, desmarque o acesso pela rede local e encerre os
+convites pela Internet. Para fechar a página a todos, desmarque
+**Ativar página do Observador**.
+
+#### Partilhar pela Internet
+
+O mesmo link privado permite ligar dois navegadores em simultâneo, tanto em
+**Espectador** como em **Engenheiro de pista**. O anfitrião autoriza cada
+navegador separadamente. De início, ambos têm acesso apenas para consulta. Em
+cada dispositivo, pode marcar até quatro pilotos e seguir um carro no mapa
+independentemente da câmara do LFS.
+
+1. No PC Windows onde joga, abra **Observador** e marque
+   **Ativar página do Observador**. Deixe
+   **Permitir acesso pela minha rede local** desmarcado. Se estiver a partilhar
+   vídeo na rede local, clique primeiro em **Parar vídeo**.
+2. Escolha **Espectador** para partilhar os tempos públicos. Mesmo que comece a
+   conduzir, o link de espectador nunca dá acesso à telemetria privada. Para
+   partilhar também os dados do combustível, dos pneus e dos comandos, inicie a
+   captura e escolha [**Engenheiro de pista**](#engenheiro-de-pista) assim que o
+   Studio identificar o piloto local. Se ainda estiver na garagem, use a opção do
+   passo 4.
+3. Abra **Partilhar pela Internet**. No PC do jogo, use a versão estável oficial
+   mais recente do `cloudflared` para Windows. Se o Studio não a encontrar,
+   clique em **Obter cloudflared** para abrir a página de transferência. Guarde o
+   ficheiro num disco local. Clique em **Escolher cloudflared.exe** e selecione
+   `cloudflared.exe` ou `cloudflared-windows-amd64.exe`.
+4. Para associar o navegador ainda na garagem, marque
+   **Convidar o meu engenheiro antes de entrar em pista**. Esta opção aparece
+   com a captura ativa e o InSim ligado, enquanto o LFS ainda não o tiver
+   identificado como piloto local. O engenheiro pode ficar à espera mesmo que já
+   haja outros carros em pista. Para transmitir a imagem, marque
+   **Incluir vídeo do jogo em direto**. Para incluir o áudio, marque
+   **Som do LFS**. O convidado verá tudo o que aparecer na janela do LFS,
+   incluindo os menus e o chat. Para decidir já o que o convidado poderá fazer,
+   marque **Permitir ao convidado escolher o piloto e a câmara do LFS** ou, para
+   um engenheiro, **Permitir a este engenheiro gerir as minhas paragens (F12)**.
+   O primeiro dispositivo que autorizar recebe essa permissão assim que o LFS o
+   permitir.
+5. Clique em **Criar link privado**. O *passo 1* mostra o tempo decorrido. O
+   Studio aguarda até dois minutos pela ligação e até quinze minutos para que a
+   Cloudflare publique o endereço no DNS. Pode cancelar a espera. Quando o
+   endereço estiver disponível, aparece no *passo 2*. Clique em
+   **Copiar link privado** e envie o link por mensagem privada, por exemplo no
+   Discord ou no Telegram. O link expira se não associar um navegador no prazo de
+   10 minutos.
+6. O convidado abre o link e clica em *Pedir acesso*. O navegador mostra um
+   código de seis algarismos. Peça ao convidado que mantenha a página aberta e
+   lhe comunique o código por telefone ou através de uma conversa privada de
+   confiança.
+7. No PC do jogo, o *passo 3* indica que há um pedido de acesso. Introduza os
+   seis algarismos nesse campo e clique em **Autorizar** antes de terminar a
+   contagem decrescente. O código expira ao fim de dois minutos ou quando o link
+   expirar, consoante o que ocorrer primeiro. Se o link continuar ativo, o
+   convidado pode clicar em *Pedir outro código*. Se a ligação cair logo após a
+   autorização, o navegador verifica primeiro se já tem acesso. Autorize apenas o
+   código que o convidado lhe comunicar. O código de vídeo apresentado pelo
+   Studio para a rede local é independente.
+8. Para ligar um segundo navegador, por exemplo o do telemóvel além do PC,
+   aguarde que o primeiro estabeleça ligação. Clique em **Adicionar dispositivo**
+   no Studio. O mesmo link privado aceita um segundo navegador durante 10
+   minutos. Se já tinha a página aberta, recarregue-a. Repita os passos 6 e 7 com
+   o código do segundo navegador, mesmo que ambos usem o mesmo endereço IP. O
+   Studio apresenta **Dispositivo 1** e **Dispositivo 2** pela ordem de
+   autorização.
+9. Se incluiu vídeo, clique em **Ver em direto** no separador **Sessão** de cada
+   navegador. O Studio começa a captar a janela do jogo quando o primeiro
+   convidado se liga. O leitor começa sem som. Se houver áudio do jogo, clique
+   em **Ativar som**. O vídeo remoto é transmitido em direto, sem pausa nem
+   possibilidade de recuar.
+
+Pela Internet, ambos os modos tentam transmitir até 1920 × 1080 a 30 fps. O
+Studio mantém as proporções da imagem e não amplia janelas pequenas. Pode
+[verificar a qualidade no leitor](#usar-o-leitor).
+
+Cada navegador guarda o seu próprio cookie de sessão. Não precisa de criar uma
+conta. A autorização mantém-se ao recarregar ou fechar um separador. Pode voltar
+a abrir o link nesse navegador enquanto o cookie se mantiver. Se estiver a ver o
+vídeo e recarregar de imediato o mesmo separador, o Observador tenta retomar a
+reprodução sem som enquanto o navegador estiver autorizado. Se necessário, clique
+de novo em **Ver em direto**.
+
+*Deixar um engenheiro ver as suas voltas.* Em **Engenheiro de pista**, marque
+**Permitir a este engenheiro ver as minhas voltas** na linha do dispositivo
+autorizado para dar a esse navegador a vista
+[Voltas](#126-voltas-da-sessão). Cada dispositivo tem a sua caixa.
+Desmarque-a para lhe retirar as voltas.
+
+*Entre corridas.* O engenheiro mantém a ligação quando entra nas boxes, a corrida
+recomeça ou a sessão muda. Se a captura não conseguir confirmar a identidade do
+piloto local, aparece **A aguardar o piloto** no lugar dos dados privados. Assim
+que o LFS voltar a identificá-lo, os novos dados aparecem automaticamente.
+
+*Trocas de piloto.* Enquanto outro piloto estiver ao volante do seu carro, o
+engenheiro remoto só vê a cronometragem pública. Os comandos ficam desativados e
+o vídeo entra em pausa. Se havia uma transmissão em curso, o navegador tenta
+retomá-la quando regressar ao volante. O
+[controlo das boxes](#próxima-paragem-f12) tem uma autorização própria.
+
+*Terminar o acesso.* Clique em **Desligar** na linha de um dispositivo no Studio
+para retirar o acesso a esse navegador. O convidado também pode clicar em
+**Desligar** no navegador e confirmar. O outro navegador mantém a ligação. Quando
+o último dispositivo se desliga, a sessão partilhada termina. **Parar partilha**
+no Studio termina o acesso de todos. O link também deixa de funcionar se alterar
+manualmente o modo ou o acesso à rede, desativar a página do Observador, sair do
+Studio ou perder a ligação ao túnel. Para alterar as permissões de vídeo, crie
+outro link.
+
+A página, a imagem do seu cabeçalho, a imagem do circuito, os dados da sessão,
+a telemetria e as voltas que decidir partilhar, os comandos de câmara
+autorizados e os dados necessários para estabelecer a ligação de vídeo passam
+pela Cloudflare. O serviço temporário Quick
+Tunnel destina-se a testes e não garante disponibilidade. Partilhe apenas os
+dados que aceita enviar através desse serviço.
+
+Os dois convidados partilham uma única captura do Windows. O PC do jogo codifica
+e envia uma transmissão WebRTC independente para cada um. Verifique se tem
+largura de banda de envio suficiente para as duas. O vídeo e o áudio opcional
+chegam diretamente a cada dispositivo, sem passar pelo túnel. O servidor STUN da
+Cloudflare ajuda cada dispositivo a identificar o seu endereço público. O
+anfitrião e cada convidado podem ver o IP público um do outro. Não há servidor
+intermédio de retransmissão. O IPv4 público de cada convidado tem de coincidir
+com o que usa para abrir a página. O uso de IPv6, uma VPN, uma NAT restritiva ou
+o bloqueio de UDP podem impedir a transmissão de vídeo. Se falhar apenas o
+vídeo, continuam disponíveis os tempos, o mapa, as fichas dos pilotos e a
+telemetria partilhada.
+
+Quando o vídeo falha, a página diz onde: o navegador do convidado não deu um
+endereço IPv4 público que o anfitrião possa verificar; o PC do anfitrião não
+encontrou um endereço público ou não conseguiu capturar a janela do LFS; a
+rede do anfitrião usa uma porta pública diferente para cada destino; não
+houve caminho direto entre as duas redes; ou a ligação perdeu-se depois de
+começar. O Studio anota a mesma causa no seu registo, sem endereços.
+
+### 12.9. Vídeo
+
+A página pode mostrar a imagem do jogo. O Studio captura a janela do LFS, ou
+o navegador do PC do LFS partilha-a.
+
+#### Transmissão no PC do LFS
+
+Para ver a transmissão em direto no Windows, use **Partilhar vídeo do LFS** no
+Studio. O instalador para Windows inclui os componentes de vídeo. Se executar o
+Studio a partir do código-fonte no Windows, instale-os com
+`pip install -e ".[studio,video]"`. Para rever uma ação recente durante uma
+sessão em direto, use o
+[seletor de janelas do navegador](#escolher-a-janela-no-navegador).
+
+Deixe uma só janela do LFS aberta, sem a minimizar e com a imagem em movimento.
+Para jogar em ecrã inteiro, use o modo sem margens. O modo exclusivo pode deixar
+a imagem a preto. Se estiver a conduzir, escolha o cockpit no LFS. Ao partilhar
+vídeo de espectador a partir do Studio, o modo **Auto** é ativado. Em
+**Engenheiro de pista** vê a mesma janela que o piloto.
+
+#### Partilhar vídeo em direto
+
+Estes passos usam o código de vídeo local. Para fazer um convite privado pela
+Internet, consulte [Partilhar pela Internet](#partilhar-pela-internet).
+
+1. Ative a página do Observador. Se for usar um telemóvel, um tablet ou outro
+   computador, [ative o acesso pela rede local](#partilhar-a-página) numa rede de
+   confiança. A página e os pedidos de ligação usam HTTP sem cifragem. Para ver o
+   vídeo no PC do LFS, deixe o acesso pela rede desativado.
+2. No PC do jogo, abra **Observador** → **Vídeo e áudio** no Studio. O vídeo e
+   o som vêm desativados. Marque **Som do LFS** se quiser incluir o áudio e
+   clique em **Partilhar vídeo do LFS**. Só pode iniciar a transmissão neste
+   computador. O Studio mostra um código de seis algarismos que só pode usar
+   uma vez.
+3. Escolha um navegador compatível com WebRTC. No PC do LFS, clique em
+   **Abrir no navegador** para usar o endereço `127.0.0.1`. Se o acesso pela
+   rede local estiver desativado, o vídeo liga-se sozinho. Noutro dispositivo,
+   abra o endereço normal da rede indicado pelo Studio.
+4. Procure o leitor em **Sessão**. Se ainda não estiver ligado, introduza o
+   código e clique em **Ligar**. Tem cinco minutos para estabelecer a ligação
+   inicial. Esse prazo não limita a duração da transmissão. O leitor começa sem
+   som. Clique em **Ativar som** para ouvir o jogo.
+
+Se recarregar o mesmo separador no dispositivo recetor em menos de 15 segundos, o
+Observador tenta restabelecer a ligação ao Studio. O vídeo pode demorar alguns
+instantes a voltar e começa sem som. Só é possível recuperar uma ligação já
+estabelecida. O código continua a ser de utilização única. Clicar em
+**Parar vídeo** ou mudar de modo cancela a tentativa de restabelecer a ligação.
+
+Se a cronometragem falhar mas o vídeo continuar a chegar, a imagem mantém-se. Se
+o navegador perder brevemente a comunicação com o Studio, deixe o separador
+aberto enquanto tenta recuperar a ligação.
+
+Para consultar os tempos não precisa de código. Peça outro código para ver o
+vídeo noutro separador ou dispositivo, se o anterior expirar ou se a ligação
+não for recuperada. Se ainda estiver a transmitir, clique em **Parar vídeo**
+no Studio. Volte a clicar em **Partilhar vídeo do LFS**. Após cinco códigos
+errados, o leitor pede para aguardar 30 segundos.
+
+O Studio só inicia a captura de imagem do Windows quando o espectador se liga.
+Capta a janela do jogo associada a `LFS.exe`. O ambiente de trabalho, as
+restantes janelas, o microfone e a câmara Web ficam de fora. O navegador que
+recebe o vídeo não precisa de autorização para partilhar o ecrã. O código não dá
+acesso ao controlo da câmara. Nesta ligação local, o WebRTC envia a transmissão
+em direto para um único dispositivo. Em ambos os modos, o Studio tenta transmitir
+até 1920 × 1080 a 30 fps. Mantém as proporções da imagem sem ampliar janelas
+pequenas. Se o PC demorar demasiado a codificar o vídeo, o Studio pode baixar
+para 720p e voltar a tentar a resolução original quando o desempenho melhorar.
+Esta modalidade não guarda imagens para rever, nem sequer no PC do LFS.
+
+A partir da compilação 20348 do Windows, **Som do LFS** capta apenas o áudio do
+jogo. Se faltar a faixa de áudio, o leitor indica **Sem som** e o vídeo continua
+em silêncio. Para acrescentar som a uma transmissão em curso, pare o vídeo,
+marque **Som do LFS** no Studio e gere outro código. Se aparecer
+**Som interrompido**, deixe o vídeo a correr. O leitor retoma o áudio assim que a
+faixa voltar a estar disponível e mantém a opção de silêncio que escolheu.
+**Silenciar** e **Ativar som** só afetam o leitor. O piloto continua a ouvir o
+LFS. Se o jogo ficar sem som ao mudar de janela, ative o som em segundo plano nas
+opções do LFS (*Sound when window is inactive*). O Observador não altera o
+misturador do Windows nem grava vídeo ou áudio no disco.
+
+Se notar uma quebra de desempenho, clique em **Parar vídeo** no Studio. Esta
+opção cancela o código pendente ou termina a transmissão e liberta a janela do
+jogo. A cronometragem e a telemetria continuam ativas. Mudar entre
+**Engenheiro de pista** e **Espectador** também interrompe o vídeo. Se vir os
+tempos mas o vídeo não ligar, confirme que o navegador suporta WebRTC e que a
+rede permite a comunicação entre dispositivos. Experimente um novo código.
+
+#### Escolher a janela no navegador
+
+1. Deixe o vídeo do Studio desativado. Se for usar outro dispositivo, ative o
+   acesso pela rede antes de abrir o navegador. No PC do LFS, abra no Chrome ou
+   no Edge o endereço `http://127.0.0.1` com a porta indicada pelo Studio.
+2. No [leitor](#usar-o-leitor), marque **Som do LFS** se quiser ouvir o jogo e
+   clique em **Mostrar janela do LFS**. Selecione a janela do jogo sempre que lhe
+   for pedido, incluindo ao recarregar a página no PC do LFS. O leitor rejeita
+   ecrãs e separadores. Se o navegador o permitir, partilhe apenas o som da
+   aplicação. Se aparecer **Sem som**, volte a selecionar a janela e verifique se
+   o navegador permite partilhar o respetivo som. O Observador rejeita o áudio do
+   sistema e as faixas sem identificação.
+3. Confirme que vê a janela certa. Para enviar a transmissão para outro
+   dispositivo, clique em **Partilhar vídeo** ou **Partilhar vídeo e som**. Abra
+   o endereço normal da rede no outro dispositivo, introduza o novo código no
+   mesmo separador e clique em **Ligar**. O leitor começa sem som e mostra a
+   transmissão em direto mesmo que esteja a rever uma ação anterior no PC.
+4. Clique em **Parar partilha** para terminar a transmissão e manter a imagem
+   local. Clicar em **Parar vídeo** no navegador do PC do LFS também fecha a
+   vista local.
+
+O seletor de janelas do navegador pede até 1920 × 1080 a 30 fps em ambos os
+modos. **Engenheiro de pista** mantém a transmissão em direto, sem repetições nem
+controlos de câmara. O leitor local começa sem som mesmo que inclua o áudio para
+um colega. Em **Monitor**, o áudio acompanha o vídeo também em diferido. Se
+ouvir eco, clique em **Silenciar** no navegador do PC do LFS. Cada leitor tem o
+seu próprio controlo de som.
+
+#### Usar o leitor
+
+Se o anfitrião partilhar vídeo pela Internet, clique em **Ver em direto**. Pode
+mudar de vista no Observador sem interromper a ligação ou a transmissão. Nos
+navegadores compatíveis, pode deslizar o dedo para baixo em qualquer zona do
+Observador sem recarregar a página por engano. Para a recarregar, use o menu do
+navegador.
+
+Pode verificar a qualidade no dispositivo que recebe o vídeo, tanto na rede local
+como pela Internet. Em **Espectador**, clique em **Ampliar**. Em
+**Engenheiro de pista**, abra **Piloto**. O leitor indica a resolução
+recebida e, se o navegador o permitir, após alguns segundos mostra também os fps
+aproximados. A resolução e o número de fotogramas por segundo podem diminuir
+consoante a janela de origem, o equipamento, o navegador, o codificador e a rede.
+
+Em **Engenheiro de pista**, o leitor está disponível em **Sessão** e em
+**Piloto**; **Voltas** não o mostra. Abra **Piloto** para ver a imagem em
+direto ampliada junto da telemetria do
+[painel do piloto](#123-painel-do-piloto-observado). Vê a mesma janela do
+LFS que o piloto, sem controlos de câmara. A seleção de pilotos nas fichas
+ou no mapa não altera essa imagem. Pode passar diretamente para
+**Ecrã inteiro** em qualquer das duas. Aí o seu painel tem o título
+**Vista do piloto**, e **Monitor** para um espectador.
+
+Clique em **Ecrã inteiro** no leitor ou faça duplo clique na imagem. Se o
+navegador não permitir o ecrã inteiro, o leitor ocupa toda a janela. Toque na
+imagem ou mova o ponteiro para ver os comandos. Clique em
+**Sair do ecrã inteiro** ou prima Esc para voltar. Só o navegador autorizado a
+mudar de câmara mostra os respetivos comandos.
+
+O Observador recorta a moldura da janela quando reconhece a área do jogo. O
+overlay do Race Engineer usa janelas independentes e só o piloto o vê. Os
+elementos que o próprio LFS desenha no jogo, como o painel F9, continuam
+visíveis.
+
+### 12.10. Monitor, Realização e grafismos
+
+No modo espectador, a imagem é o monitor de uma transmissão. **Realização**
+escolhe o carro e a vista que o LFS mostra a todos, e **Grafismos** coloca
+os grafismos sobre a imagem.
+
+#### Monitor
+
+Em **Espectador**, inicie e veja o vídeo em **Sessão**. Clique em **Ampliar** no
+leitor compacto para abrir **Monitor** com os controlos de reprodução
+disponíveis. Os pilotos que marcou continuam por baixo da imagem. Clique em
+**Voltar** para regressar à vista anterior sem mudar de transmissão. Ampliar o
+leitor mantém as mesmas permissões de câmara e de repetição.
+
+Em **Monitor**, a [classificação](#122-acompanhar-a-sessão) fica ao lado ou
+por baixo do vídeo, sem tapar a imagem. Se os controlos de câmara estiverem
+abertos, clique em **Classificação** para voltar à tabela.
+
+A imagem aparece dentro de um monitor plano, que desaparece em ecrã inteiro.
+A moldura respeita as proporções do jogo.
+
+#### Grafismos
+
+O Observador não desenha nada sobre a imagem do LFS, a não ser que prima
+**Grafismos** em **Monitor**: são os de uma transmissão desportiva. O botão
+ao lado, **Escolher grafismos**, tem uma caixa para cada um dos três, e o
+que desmarcar fica oculto até voltar a marcá-lo:
+
+- **Classificação**: a classificação, em cima à esquerda, com a diferença
+  para o líder em corrida e a melhor volta em treino e qualificação. Tem dez
+  linhas, e um carro em câmara mais atrás é mostrado entre os seus dois
+  vizinhos.
+- **Em imagem**: o piloto em câmara, em baixo à esquerda, com a posição e a
+  melhor volta e, quando está a menos de um segundo de outro carro, a luta e
+  a diferença.
+- **Luta**: de novo a luta e a diferença, em baixo à direita, com os dois
+  nomes.
+
+Os grafismos são do seu navegador, que guarda a escolha; seguem os tempos da
+imagem, também em diferido, e não são desenhados numa imagem demasiado
+pequena para os ler nem no vídeo do engenheiro.
+
+#### Realização
+
+**Realização** tem as quatro vistas do LFS e, por baixo, a fila **Planos**:
+**Frontal**, **Lateral**, **Rasante** e **Pista**. **Auto** escolhe sozinho
+o carro e a vista, e diz porquê. [Realização](#109-realização) descreve cada
+controlo.
+
+*Escolher a vista no Studio.* Em **Observador → Espectador**, ative a página
+e pare a captura. Quando o InSim confirmar que é espectador ou está a ver
+uma repetição multijogador, use **Realização** no Studio para escolher um
+piloto e uma das vistas **TV**, **Cockpit**, **Perseguição** ou **Aérea**,
+ou um dos **Planos**. Abrir o Observador mantém a vista atual. Pode
+controlar a câmara sem abrir o painel flutuante do overlay nem autorizar um
+navegador, mesmo durante uma partilha pela Internet. O jogo e as duas
+transmissões mostram a mesma imagem. As fichas e **Seguir no mapa**
+continuam independentes. O modo **Engenheiro de pista** não permite
+controlar a câmara.
+
+O botão **Realização** está no topo da página. Abre os comandos num painel sobre
+a página em uso, abaixo da imagem para que veja cada corte. Arraste o painel
+pelo título e ele voltará a abrir onde o deixou. Quando é o Studio a abrir a
+página, o painel já está aberto, a não ser que o tenha deixado fechado. Num
+telemóvel abre junto à margem inferior. O **Monitor** acopla o mesmo painel com
+o seu próprio botão. Um cadeado no botão indica que esse navegador não tem
+autorização. Clique nele para ver como a obter.
+
+Quando o Studio recebe a confirmação de que alguém está a ver o vídeo nativo de
+**Espectador**, começa a alternar entre F9 e F10 no LFS. Tem de estar como
+espectador no jogo ou a ver uma repetição multijogador em curso. O código de
+ligação por si só, a captura manual de uma janela no navegador e o modo
+**Engenheiro de pista** não ativam esta função. O LFS mantém os seus próprios nomes,
+tempos e posições.
+
+Use **Painel do LFS** na [Realização](#109-realização), no Studio ou num
+navegador com autorização de controlo neste PC ou na rede local. Os convidados
+pela Internet veem o resultado. Se mudar de painel no jogo, o Studio cede-lhe o
+controlo. Para o devolver ao Studio, selecione um botão. No fim da transmissão,
+o Studio tenta repor o painel anterior se ainda estiver na mesma sessão e o LFS
+confirmar a alteração. Se desconhecer o painel inicial, fecha o que abriu.
+
+#### Partilhar o controlo da câmara
+
+Siga estes passos para dar o controlo a alguém neste PC ou na rede local. Para um
+convidado pela Internet, use a
+[autorização específica do Studio](#partilhar-pela-internet).
+
+1. Pare a captura e ative a página em modo **Espectador**. O painel flutuante
+   [Realização](#109-realização) é opcional. Se for usar outro dispositivo,
+   permita primeiro o acesso pela rede local.
+2. Neste PC, clique em **Abrir no navegador**. A página abre com os controlos
+   prontos e o Studio marca **Permitir controlo da câmara**. Para um operador da
+   rede local, marque essa opção, use **Copiar link de controlo** e mantenha o
+   link em privado.
+
+Quem tiver o link de controlo pode abrir **Realização** no navegador e usar
+os [respetivos controlos](#109-realização), incluindo as vistas e os
+**Planos**, as setas ↑ e ↓ para percorrer a classificação, **Ver**, **Auto**
+e **Painel do LFS**. Numa MPR também pode pausar, recuar ou avançar a
+repetição no LFS. Para passar diretamente a um piloto, abra o
+[menu](#seguir-um-carro-no-mapa) desse piloto e escolha **Focar no LFS**. Só
+é possível pedir as pinturas dos carros no painel do ambiente de trabalho. A
+página usa HTTP sem cifragem. Use uma rede de confiança e mantenha o link em
+privado. Para revogar o acesso, desmarque **Permitir controlo da câmara**,
+desative a página, feche o painel flutuante se estiver aberto ou saia do
+Studio. Os links de controlo anteriores também expiram ao iniciar a captura
+e ao iniciar ou terminar uma partilha pela Internet. Durante a partilha,
+clique em **Abrir no navegador** para realizar a partir deste PC quando o
+LFS permitir mudar de câmara. Se ceder o controlo a um convidado pela
+Internet, o link local perde a validade. Para o recuperar, retire a
+autorização ao convidado e volte a clicar em **Abrir no navegador**.
+
+Se também abriu o painel flutuante, pode marcar **Ocultar controlos flutuantes**
+no Studio depois de autorizar o controlo. Quando retirar a autorização, o painel
+volta ao estado de visibilidade anterior.
+
+*Permitir que um convidado escolha a vista.* Esta autorização é opcional e só
+vale para o convite de **Espectador** em curso.
+
+1. Quando o InSim permitir mudar de câmara, marque
+   **Permitir ao convidado escolher o piloto e a câmara do LFS** na linha do
+   dispositivo autorizado no Studio. Se o fez antes de criar o link, o primeiro
+   dispositivo já tem essa permissão. Não precisa de enviar outro link.
+2. Na página do convidado desaparece o cadeado do botão **Realização**. O
+   convidado abre o painel e escolhe o piloto e a vista. A mudança reflete-se no
+   jogo e em todas as transmissões.
+3. Só um convidado de cada vez pode controlar a câmara. Para transferir o
+   controlo, marque a caixa do outro dispositivo. Os comandos desaparecem de
+   imediato se desmarcar a caixa ou se o InSim deixar de permitir o controlo.
+   Ambos os navegadores continuam com acesso à página e ao vídeo em curso.
+
+O convidado ligado pela Internet não pode usar **Auto**, pausar, recuar ou
+avançar numa repetição do LFS, nem pedir a transferência de pinturas dos
+carros. Esse convidado tem as vistas e os quatro **Planos**, mas não
+**Painel do LFS**, **Retirar esta câmara** nem **Recuperar todas**.
+
+#### Rever a ação
+
+*Sessão em direto no modo Espectador.* Com o seletor de janelas e um navegador
+compatível no PC do LFS, pode rever até três minutos de vídeo guardados em
+memória. A qualidade depende da imagem captada e da capacidade de gravação do
+navegador. Pode pausar, retomar, saltar −10 ou +10 segundos ou arrastar a linha
+temporal. **Câmara lenta**, ao lado desses botões, passa de 1× a ½×, a ¼× e
+volta a 1×. Em direto, começa no instante mais recente e vai ficando para trás.
+Fica sem som até voltar a 1×. O mapa, a classificação e as **Ações** acompanham
+o vídeo local. O LFS e os outros espectadores continuam em direto. Clique em
+**Em direto** ou **Voltar** para regressar à transmissão em direto e recuperar o
+controlo da câmara. Se o momento em pausa deixar de estar disponível, o
+navegador regressa automaticamente ao direto. O histórico de vídeo é limpo ao
+mudar de sessão. Mesmo sem memória temporária, pode ver o direto.
+
+*Repetição multijogador (MPR).* O link normal permite assistir sem interferir no
+LFS. Com [autorização de operador local](#partilhar-o-controlo-da-câmara), a
+linha temporal, a pausa e **Câmara lenta** atuam sobre a repetição aberta no
+LFS. O mesmo acontece a partir do painel **Realização** do operador da sua rede
+local. Quem está a assistir vê essa velocidade e o botão mostra a que o LFS
+comunica. Se retirar essa autorização ou fechar o Studio, a repetição volta à
+velocidade normal. Numa MPR não existe uma memória temporária independente de
+três minutos.
+
+Em **Monitor**, clique na indicação de tempo (↶) em **Ações**.
+A reprodução começa cerca de cinco segundos antes da ação ou no primeiro
+instante disponível. Numa MPR, o LFS salta para esse ponto e foca o piloto envolvido
+se o conseguir identificar em pista. O seguimento no mapa e os pilotos
+selecionados em A–D mantêm-se. Ao recuar numa transmissão em direto, vê
+apenas o enquadramento gravado nesse momento.
 
 [Voltar ao índice](#índice)
 

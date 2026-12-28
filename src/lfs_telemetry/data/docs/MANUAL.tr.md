@@ -22,7 +22,7 @@ edindiği deneyimden ilham alarak LFS Race Engineer uygulamasını geliştirdi.
 | Canlı | [9. Kayıt](#9-seans-kaydetme) · [10. Overlay](#10-overlay-sekmesi) · [11. VR](#11-vr-yansıtması) · [12. Gözlemci](#12-gözlemci-sekmesi) |
 | Pistte | [Trafik ve radar](#107-rakipleri-trafikten-ayırt-etme) · [Canlı harita ve renkler](#108-canlı-harita-ve-renkler) · [Pilot paneli](#123-gözlemlenen-pilot-paneli) · [Sektörleri karşılaştırma](#124-sektörleri-canlı-karşılaştırma) · [Seansın turları](#126-seansın-turları) |
 | Başvuru | [13. Harita ve yükselti](#13-pist-haritası-ve-yükselti) · [14. Menüler ve RAF](#14-menüler-ve-tekrarları-içe-aktarma) · [15. Araç verileri](#15-araç-verileri) · [16. Dosyalar ve yedekler](#16-dosyalar-ve-yedekler) |
-| Paylaşım | [Sayfayı paylaşma](#sayfayı-paylaşma) · [Canlı videoyu paylaşma](#canlı-video-paylaşma) · [İnternet üzerinden paylaşma](#sayfayı-internet-üzerinden-paylaşma) · [Kamera kontrolünü paylaşma](#kamera-kontrolünü-paylaşma) · [Sonraki pit stop (F12)](#sonraki-pit-stop-f12) |
+| Paylaşım | [Sayfayı paylaşma](#sayfayı-paylaşma) · [Canlı videoyu paylaşma](#canlı-video-paylaşma) · [İnternet üzerinden paylaşma](#sayfayı-internet-üzerinden-paylaşma) · [Kamera kontrolünü paylaşma](#kamera-kontrolünü-paylaşma) · [Sonraki pit stop (F12)](#sonraki-pit-stop-f12) · [Monitör, Reji ve grafikler](#1210-monitör-reji-ve-grafikler) · [Reji](#109-reji) |
 | Yardım | [17. Örnekler](#17-üç-pratik-iş-akışı) · [18. Sorun giderme](#18-sorun-giderme) · [19. Sınırlar](#19-sonuçları-yorumlama) |
 
 ## 1. Kurulum ve güncellemeler
@@ -56,10 +56,11 @@ edebilirsiniz. Canlı telemetri için LFS 0.8B veya sonraki bir sürümü kullan
    yapmak veya canlı verileri kullanmak için
    [LFS’ye bağlanma](#2-lfsye-bağlanma) bölümündeki adımları izleyin.
 
-Güncellemeden önce kaydı durdurun ve Studio’yu kapatın. Yeni kurulum programını
-çalıştırıp aynı konuma kurun. Panellerin üst üste dizildiği eski düzenden
-yükseltme yapıyorsanız harita ve yükselti sağda açılır. Ana pencere boyutunu ve
-konumunu, kayıt günlüğü de görünürlük durumunu korur.
+Güncellemeden önce kaydı durdurun ve Studio’yu kapatın. Yeni kurulum
+programını çalıştırıp aynı konuma kurun. Panellerin üst üste dizildiği eski
+düzenden yükseltme yapıyorsanız harita ve yükselti sağda açılır. Ana pencere
+boyutunu ve konumunu, kayıt günlüğü de görünürlük durumunu korur. Kurulum
+programının tur klasörü sayfası, halihazırda kullandığınız klasörü önerir.
 
 Kurulum programı klasörde başka dosyalar bulunduğunu bildirirse boş bir klasör
 veya önceki LFS Race Engineer kurulumunu seçin. Uygulamayı kaldırdığınızda
@@ -337,7 +338,8 @@ düğmeleri kullanın.
 - **Kayıtları düzenle…**, önceki sürümlerin kayıtlarını pistlerinin ve
   araçlarının klasörüne taşır. Önce neyin nereye gideceğini gösterir ve siz
   onaylamadan hiçbir şeyi taşımaz. Sizin ad verdiğiniz klasörler başlangıçta
-  işaretsizdir.
+  işaretsizdir. Ayrıca önceki sürümlerden kalan tursuz klasörleri kaldırır;
+  aracını veya pistini belirtmeyen kayıtları ise yerinde bırakır.
 
 Studio turları taşırken hiçbir dosyanın üzerine yazmaz. Seçim ve sabitlenen
 referans, burada taşıdığınız turları izler. Turları Dosya Gezgini’nde
@@ -1259,15 +1261,19 @@ LFS bu konumları saniyede yaklaşık on kez gönderir. Overlay, akıcı bir har
 için her oku son konumundan itibaren aracın hızına ve dönüşüne göre ilerletir.
 Gözlemci ise okları daha önce aldığı konumlar arasında hareket ettirir.
 
-Katman, siz yakınlaştırana kadar pistin tamamını gösterir. LFS’nin
-üzerindeki katmanın sol alt köşesindeki büyütece tıklayın. Ardından fare
-tekerleğini çevirin veya − ve + düğmelerini kullanın. Yakınlaştırılmış harita
-gözlemlenen aracı takip eder ve kuzey yukarıda kalır; etiketi, haritanın kaç
-metreyi kapsadığını gösterir. Çerçeve düğmesi veya çift tıklama pistin
-tamamını geri getirir. İşiniz bitince büyütece yeniden tıklayın. O zamana
-kadar düğmeler görünür kalır. Sonrasında tekerlek ve yanlışlıkla yapılan
-tıklamalar hiçbir şeyi değiştirmez. Studio yakınlaştırmayı hatırlar. Overlay
-kilitliyken katman fareyi yok sayar.
+Katman, siz yakınlaştırana kadar pistin tamamını gösterir:
+
+1. LFS’nin üzerindeki katmanın sol alt köşesindeki büyütece tıklayın.
+2. Fare tekerleğini çevirin veya − ve + düğmelerini kullanın.
+   Yakınlaştırılmış harita gözlemlenen aracı takip eder ve kuzey yukarıda
+   kalır; etiketi, haritanın kaç metreyi kapsadığını gösterir.
+3. Çerçeve düğmesi veya çift tıklama pistin tamamını geri getirir.
+4. İşiniz bitince büyütece yeniden tıklayın. O zamana kadar düğmeler görünür
+   kalır; sonrasında tekerlek ve yanlışlıkla yapılan tıklamalar hiçbir şeyi
+   değiştirmez.
+
+Studio yakınlaştırmayı hatırlar. Overlay kilitliyken katman fareyi yok
+sayar.
 
 Teorik çizgiyi yolun üzerinde görmek için katman listesinde **Pist haritası**
 katmanını seçin ve **Teorik çizgi** kutusunu işaretleyin. Bu, Analiz
@@ -1348,6 +1354,20 @@ işaretleyin. Studio, oyun dosyalarını okumadan ve tarayıcı açmadan doğrud
 LFS’ye bağlanır. Paneli başlığından tutup sürükleyin. Panel, sürüş katmanları
 kilitliyken de tıklanabilir kalır.
 
+Kamera kontrolleri kullanılamıyorsa seyirci olduğunuzu veya çok oyunculu bir
+tekrar oynattığınızı kontrol edin. Serbest görünümden çıkın (Shift+U), oyun
+içi iletişim kutularını kapatın, seansı devam ettirin ve InSim’in pilotları
+onaylamasını bekleyin.
+
+[Gözlemci sayfasında](#121-sayfayı-açma) pilot kartları ve
+**Haritada takip et** seçeneği, **Reji** panelinden bağımsız çalışır. Aynı
+pilotu veya farklı pilotları seçebilirsiniz. LFS kamerasının kontrolünü
+paylaşmak için [yerel ağ operatör bağlantısını](#kamera-kontrolünü-paylaşma)
+kullanın veya Studio’da
+[konuğa kamera izni](#sayfayı-internet-üzerinden-paylaşma) verin.
+
+#### Görünümler ve çekimler
+
 - Yüzen panel varsayılan olarak **TV** görünümüyle başlar. Pilotu
   değiştirmeden **TV**, **Kokpit**, **Takip** ve **Havadan** arasında geçiş
   yapın. Pilot değiştirdiğinizde Studio seçtiğiniz görünümü korur.
@@ -1369,11 +1389,17 @@ kilitliyken de tıklanabilir kalır.
   yayındayken **Bu kamerayı atla** o pistte artık onu kullanmaz ve bölümünü
   komşuları kapatır; **Tümünü geri al** atladıklarınızı geri getirir. Studio
   bunu her pist için hatırlar.
+
+#### LFS paneli
+
 - **LFS paneli** seçimi görüntüyü herkes için değiştirir. **Lastikler** F9
   panelini, **Hasar** ise F10 panelini ekranda tutar. **Dönüşümlü** seçeneği
   lastikleri 12 saniye, hasarı 6 saniye gösterir. **Kapalı** bu panelleri
   kapatır. Panel değiştirmek **Otomatik** modunu ve geçerli pilotu korur.
   Pedal göstergesi, LFS’yi başlatmadan önce seçtiğiniz ayrı bir ayardır.
+
+#### Pilotu seçme
+
 - Bir pilot seçin veya **Lider** düğmesine tıklayın. Görünümü koruyarak
   sıralamada kullanılabilir bir sonraki sıraya geçmek için
   ↑ **Öndeki pilot** veya ↓ **Arkadaki pilot** düğmesini kullanın. Bu
@@ -1382,6 +1408,9 @@ kilitliyken de tıklanabilir kalır.
 - **Kamerada** etiketi LFS’nin onayladığı pilotu belirtir.
   **LFS bekleniyor** ise elle yapılan bir değişikliğin beklemede olduğu
   anlamına gelir. LFS değişikliği onaylamazsa panel bunu size bildirir.
+
+#### Uyarılar
+
 - Panel, etkin tüm uyarıları pilotların sırasına göre listeler. Gerekirse
   daha fazla uyarı için listeyi kaydırın. İlgili pilota geçmek için **İzle**
   düğmesine tıklayın. Açık mavi bir mücadeleyi belirtir ve takip eden pilota
@@ -1394,6 +1423,9 @@ kilitliyken de tıklanabilir kalır.
 - Antrenmanda ve sıralama turlarında, bir pilot son ara zamanda kişisel en
   iyisinden daha hızlıysa bir uyarı gösterilir. Sıralama turlarında bu ara
   zaman, geçici pole temposuyla da karşılaştırılır.
+
+#### Otomatik
+
 - **Otomatik** modu, bu paneli açtığınızda veya Studio’dan seyirci videosu
   paylaştığınızda başlar. Yalnızca zamanlamayı açmak kamerayı değiştirmez.
   Otomatik mod seçtiğiniz görünümü korur ve her çekimi pistteki aksiyona göre
@@ -1413,6 +1445,8 @@ kilitliyken de tıklanabilir kalır.
   grup arkasında görülür. Mücadele veya start bitince görünümünüze döner.
   Seçtiğiniz görünüm çekimlerden biriyse **Otomatik** modu onu korur.
 
+#### Tekrarlar ve kaplamalar
+
 Çok oyunculu bir tekrarda Gözlemci *Tekrar* veya *Duraklatıldı* ifadesini
 gösterir. Duraklatmak, araç konumlarını haritada tutar ve **Otomatik** modunu
 durdurur. Geri sarmak, zamanlama referanslarını ve seçimleri temizler. Studio
@@ -1424,18 +1458,6 @@ ekranına döner ve aynı tekrarı duraklatma noktasında yeniden yükler.
 Zamanlama ve seçimler sıfırlanabilir. Onaylamadan önce LFS ayarlarınızı
 kontrol edin. Yüksek çözünürlüklü kaplamalar LFS kredisi harcayabilir.
 Kaplamalar mevcut olmasa bile LFS isteği aldığını bildirebilir.
-
-Kamera kontrolleri kullanılamıyorsa seyirci olduğunuzu veya çok oyunculu bir
-tekrar oynattığınızı kontrol edin. Serbest görünümden çıkın (Shift+U), oyun
-içi iletişim kutularını kapatın, seansı devam ettirin ve InSim’in pilotları
-onaylamasını bekleyin.
-
-[Gözlemci sayfasında](#121-sayfayı-açma) pilot kartları ve
-**Haritada takip et** seçeneği, **Reji** panelinden bağımsız çalışır. Aynı
-pilotu veya farklı pilotları seçebilirsiniz. LFS kamerasının kontrolünü
-paylaşmak için [yerel ağ operatör bağlantısını](#kamera-kontrolünü-paylaşma)
-kullanın veya Studio’da
-[konuğa kamera izni](#sayfayı-internet-üzerinden-paylaşma) verin.
 
 [Bölümlere dön](#bölümler)
 
@@ -1511,6 +1533,8 @@ haritası vardır. Yayını izleyen herkes aynı LFS kamerasını görür.
 | Ağınızın dışındaki bir konuğu davet etmek | [Sayfayı internet üzerinden paylaşma](#sayfayı-internet-üzerinden-paylaşma) | Konuk kendi tarayıcısından erişim ister. Ev sahibi, konuğun kodunu iki dakika içinde Studio’ya girer. Her tarayıcıyı ayrı ayrı yetkilendirin. |
 | Herkesin gördüğü görüntüyü seçmek | [Kamera kontrolünü paylaşma](#kamera-kontrolünü-paylaşma) | **Seyirci** modunda **Tarayıcıda aç** düğmesine tıkladığınızda bu bilgisayar izin almış olur. Diğer cihazlara izni siz verirsiniz. Haritada bir pilot seçmek yalnızca sizin haritanızı değiştirir. |
 | Bir pit stop hazırlamak | [Sonraki pit stop (F12)](#sonraki-pit-stop-f12) | Pilot bu izni ayrıca verir. Talimatı göndermeden önce inceleyin. Pite ne zaman girileceğine pilot karar verir. |
+| Bir yarışı grafikleriyle yayınlama | [Monitör, Reji ve grafikler](#1210-monitör-reji-ve-grafikler) | **Seyirci** modu ve oyunun videosu. |
+| Pilotunuzun turlarını inceleme | [Seansın turları](#126-seansın-turları) | **Yarış mühendisi** modu. İnternet üzerinden pilotun izni. |
 
 Normal yerel ağ bağlantısı salt okunurdur. İnternet üzerinden bağlanan konuklar
 salt okunur erişimle başlar. Video her iki modda da isteğe bağlıdır.
@@ -1522,7 +1546,9 @@ için gerekenleri gösterir. **Tarayıcı erişimi** altında, **Seyirci** modun
 kamera kontrolü veya **Yarış mühendisi** modunda pit talimatları için
 **Yerel izinler** bölümünü kullanın. İnternet üzerinden bağlanan konuklar
 için izinleri her cihaza ayrı ayrı verin. İlk konuğun iznini bağlantıyı
-oluşturmadan önce işaretleyebilirsiniz.
+oluşturmadan önce işaretleyebilirsiniz. Studio,
+**Gözlemci sayfasını etkinleştir** seçimini yeniden başlatmadan sonra da
+hatırlar.
 
 #### Windows’ta seyirci olarak başlatma
 
@@ -1606,556 +1632,6 @@ başlatırsanız **Seyirci** moduna döner. Paylaşımı sürdürmek için
 bağlı kalması için [Sayfayı internet üzerinden paylaşma](#sayfayı-internet-üzerinden-paylaşma)
 bölümündeki yöntemi kullanın.
 
-#### Sonraki pit stop (F12)
-
-Pilot, güvendiği bir mühendisin sonraki pit stopu hazırlamasına izin verebilir.
-Pite ne zaman girileceğini pilot belirler. Studio ve LFS’nin çalıştığı
-bilgisayarda InSim bağlantılı canlı bir kayıt kullanın. Video isteğe bağlıdır.
-
-1. **Gözlemci → Yarış mühendisi** modunda yerel pilotun pistte tanınmasını
-   bekleyin. Normal zamanlama bağlantısı salt okunur kalır. Bu bilgisayarda
-   **Sonraki pit stop için talimatlara izin ver (F12)** kutusunu işaretleyin,
-   ardından **Tarayıcıda aç** düğmesine tıklayın. Güvenilir bir yerel ağdaki
-   başka bir cihaz için **Pit kontrol bağlantısını kopyala** düğmesini
-   kullanın. Bu bağlantıyı gizli tutun. Bağlantıya sahip olan herkes o pit
-   stopa ait talimatları değiştirebilir. Her pit stop için kutuyu yeniden
-   işaretleyin ve yeni bir bağlantı kullanın.
-2. İnternet üzerinden paylaşımda, bağlı cihazın satırındaki
-   **Bu mühendisin pit stoplarımı yönetmesine izin ver (F12)** kutusunu
-   işaretleyin. Başka bir cihaz seçmek kontrolü o cihaza devreder. Yarışta
-   pit girişi veya pilot değişimi bu izni askıya alır. Aynı yarışta aynı
-   araçla piste döndüğünüzde, o cihaz hâlâ yetkiliyse izin yeni bir kod
-   gerekmeden yeniden devreye girer. İzni askıdayken bile geri almak için
-   işareti kaldırın. Yarış dışında her pit stop için erişimi yeniden verin.
-   Kutuyu
-   [bağlantıyı oluşturmadan önce](#sayfayı-internet-üzerinden-paylaşma) de
-   işaretleyebilirsiniz.
-3. Tarayıcıda **Pilot** sekmesini açın ve **Gözlemlenen pilot** başlığının
-   yanındaki **Sonraki pit stop** kısayolunu seçin. Bu kısayol, izniniz olduğunda
-   ve araç talimat kabul edebildiğinde görünür. Paneli açmak hiçbir talimat
-   göndermez. **Hedef menzil (tur)** alanına, şimdi pit stop yaparsanız pitten
-   çıkarken sahip olmak istediğiniz toplam menzili girin. En fazla bir ondalık
-   basamak kullanın. Depoda 3 turluk yakıtınız varsa ve `8.5` girerseniz 5,5 tur
-   daha yetecek yakıta ihtiyacınız olur. Mevcut F12 yakıt talimatını korumak
-   için alanı boş bırakın. Yakıt ikmalini atlamak için `0` girin. Yakıtınız
-   zaten yeterliyse önizleme **Yakıt ikmali yok** ifadesini gösterir ve
-   onayladığınızda sıfır gönderilir.
-4. Pozitif bir hedef için ölçülmüş yakıt tüketimi gerekir. Gözlemci, hedefi
-   deponun %100’üyle sınırlı bir yakıt seviyesine dönüştürür. Mevcut seviyeyi
-   çıkarır ve eklenecek miktarı bir üst tam yüzde puanına yuvarlar. Örneğin tur
-   başına %3 tüketimle 5,5 ek tur için deponun %16,5’i gerekir, dolayısıyla
-   talimat %17 olur. Onaylamadan önce tahmini menzili kontrol edin. Yuvarlama
-   size istediğinizden biraz fazlasını verebilir, ancak tahmin yalnızca depoya
-   sığan yakıtı hesaba katar. Tur sayısı sabit bir yarışta bitiş payı, bu
-   menzili mevcut turun kalanı da dahil damalı bayrağa kalan mesafeyle
-   karşılaştırır. Her iki değer de tur cinsindendir. Kırmızı yakıtın
-   yetmeyeceğini, sarı yarım turdan az yedek kaldığını, yeşil ise en az yarım
-   turluk yedek kaldığını gösterir. Geçerli bir referans yoksa veya araca tur
-   bindirilmişse pay gizli kalır.
-5. Eklenecek yakıtı tur tahmininin yanında litre olarak da görmek için
-   pilot, Studio profilindeki eşleşen bir `CAR_info.bin` dosyasından depo
-   kapasitesini onaylayabilir. Yalnızca değer bu aracın dolu deposu için
-   doğruysa onaylayın. Bir mod için dışa aktarılan dosyayı modun altı haneli
-   kimliğiyle adlandırın; örneğin `012abc_CAR_info.bin`. Kutu Studio’da
-   **Yerel izinler** altındadır; aracı ve litreyi “için dolu depo”
-   ifadesiyle gösterir.
-6. Hasarın onarılıp onarılmayacağını seçin. **Lastik değişimi** altında
-   **Her zaman**, **Asla** veya bir yüzde eşiğiyle birlikte **Aşınmaya göre**
-   seçeneğini belirleyin. **Ön lastik hamuru** ve **Arka lastik hamuru** alanları
-   her aksın lastik tipini belirler. Bar cinsinden basınç ve derece cinsinden
-   kamber her zaman görünür; başlangıçta **Tekerleğe göre** seçilidir. İki
-   tarafı birlikte ayarlamak için **Aksa göre** seçeneğini belirleyin. Bu,
-   soldaki ayarları sağa kopyalayabilir. Seçiciye ve bu alanlara dokunmazsanız
-   F12 simetrisi korunur. Kanat açıları için ayarlanabilir bir kanat gerekir.
-7. **Değişiklikleri incele** düğmesi özeti açar. Düzenlemek için **Geri**
-   düğmesini kullanın. Talimatı LFS’ye yalnızca **Onayla ve gönder** düğmesi
-   gönderir. Bunu pit girişinden önce yapın. Yeni bir yakıt okuması talimatı
-   değiştirirse güncellenen tahmini inceleyin. Gönderildikten sonra yakıt
-   talimatı, siz yakıt harcasanız da sabit kalır. LFS aracın sınırlarını uygular
-   ve değerin yerine başka bir değer koyabilir. Basınç yanıtları da formdaki
-   gibi bar cinsindendir. Yanıt gelmezse o ayar doğrulanmamış kalır. Yeniden
-   denemeden önce F12’yi kontrol edin. Gelen yanıt, LFS’nin kabul ettiği ayarı
-   doğrular. Yapılan işlemler için **Son pit stop** bölümüne bakın. Her yeni
-   talimatı inceleyip onaylayın. Yeniden bağlanmak eski bir talimatı asla
-   yeniden göndermez.
-
-**Taslağı temizle** düğmesi, bu tarayıcıdaki gönderilmemiş düzenlemeleri siler.
-LFS’de bekleyen araç ayarı değişikliklerini geri çekmek için önce
-**Araç ayarı değişikliklerini iptal et**, ardından **İptali onayla** düğmesini
-seçin. Bu işlem pilotun yaptığı değişiklikleri de iptal eder. Simetriyi
-sıfırlar; yakıt ve lastik aşınması talimatları ise yerinde kalır. Onarım
-seçimini F12’de kontrol edin. Erişim kaldırılsa da daha önce gönderilen
-talimatlar oyunda kalır.
-
-**Son pit stop** bölümü, F12 kontrolü olmadan da **Pilot** sekmesinde
-kullanılabilir. LFS tamamlanan bir pit stopu bildirdiğinde duruş süresini
-gösterir. İşlem ayrıntıları varsa pit stop numarasını, tamamlanan turları, her
-tekerlekte takılan veya değiştirilmeyen lastikleri, yakıt ikmalini, onarımları
-ve araç ayarı değişikliklerini de gösterir. Tire, lastiğin bilinmediği anlamına
-gelir. Gözlemci pit çıkışını görürse çıkıştaki tahmini menzili ve öngörülen
-bitiş payını kaydedebilir. Yakıt ikmalinden sonra pay için bitiş çizgisinden
-bir kez daha geçilmesi gerekebilir.
-
-#### Sayfayı paylaşma
-
-Diğer cihazlardan erişim başlangıçta kapalıdır. Ağınızın dışındaki bir konuk
-için [Sayfayı internet üzerinden paylaşma](#sayfayı-internet-üzerinden-paylaşma)
-bölümündeki yöntemi kullanın. Yerel ağınızdaki başka bir cihaz için aşağıdaki
-adımları izleyin. Studio, yerel ağ ayarını yeniden başlatıldıktan sonra da
-hatırlar.
-
-1. Cihazları aynı güvenilir ağa bağlayın ve **Yerel ağımdan erişime izin ver**
-   kutusunu işaretleyin. Windows izin isteyebilir.
-2. **Adresi kopyala** düğmesine tıklayın ve bağlantıyı diğer cihazda açın.
-   Birden fazla adres varsa **Adresleri kopyala** düğmesi her satıra bir adres
-   kopyalar. İki cihazın da bağlı olduğu ağdaki adresi seçin. `127.0.0.1`
-   adresi yalnızca sayfayı sunan bilgisayarda çalışır.
-
-Yerel sayfa HTTP kullanır ve parola gerektirmez. Yerel ağ erişimi açıkken adrese
-ve porta ulaşabilen her cihaz, **Yarış mühendisi** modundaki pilot telemetrisi
-ve turları da dahil olmak üzere seansı görüntüleyebilir. Video kodu yalnızca
-yayına erişimi korur. Studio önce 8765 numaralı portu dener. Bu port
-meşgulse boş bir port seçer ve onu adrese ekler. Bağlantı değişirse yeniden
-kopyalayın.
-
-Sayfayı yalnızca bu bilgisayarda tutmak için yerel ağ erişiminin işaretini
-kaldırın ve varsa internet davetini sonlandırın. Sayfanın herkese sunulmasını
-durdurmak için **Gözlemci sayfasını etkinleştir** kutusunun işaretini kaldırın.
-
-#### Sayfayı internet üzerinden paylaşma
-
-**Seyirci** veya **Yarış mühendisi** modunda tek bir özel bağlantıyı aynı
-anda en fazla iki tarayıcıda kullanın. Her tarayıcı ev sahibinin onayını
-gerektirir ve salt okunur başlar. Her izleyici, LFS kamerasından bağımsız
-olarak en fazla dört pilotu işaretleyebilir ve haritada bir aracı takip
-edebilir.
-
-1. Windows yüklü oyun bilgisayarında **Gözlemci** sekmesini açın ve
-   **Gözlemci sayfasını etkinleştir** kutusunu işaretleyin.
-   **Yerel ağımdan erişime izin ver** kutusunu işaretsiz bırakın. Zaten yerel
-   video paylaşıyorsanız önce **Videoyu durdur** düğmesine tıklayın.
-2. Herkese açık zamanlama için **Seyirci** modunu seçin. Seyirci bağlantısı, siz
-   sürmeye başlasanız bile özel telemetriye asla erişemez. Yakıtı, lastikleri ve
-   pilot girdilerini dahil etmek için kaydı başlatın ve Studio yerel pilotu
-   doğruladığında [**Yarış mühendisi**](#yarış-mühendisi) modunu seçin. Henüz
-   piste çıkmadıysanız 4. adımdaki seçeneği kullanın.
-3. **İnternet üzerinden paylaş** bölümünü açın. Oyun bilgisayarında `cloudflared`
-   programının en son kararlı resmi Windows sürümünü kullanın. Studio onu
-   bulamazsa **cloudflared indir** düğmesi indirme sayfasını açar. Dosyayı yerel
-   bir sürücüye kaydedin. **cloudflared.exe dosyasını seç** düğmesine tıklayın ve
-   `cloudflared.exe` veya `cloudflared-windows-amd64.exe` dosyasını seçin.
-4. Garajdan çıkmadan önce eşleşmek için
-   **Sürüşten önce mühendisimi davet et** kutusunu işaretleyin. Bu seçenek,
-   kayıt çalışırken ve InSim bağlıyken, ancak LFS sizi henüz yerel pilot
-   olarak tanımamışken görünür. Pistte başka araçlar olsa bile mühendisiniz
-   bekleyebilir. İsteğe bağlı video için **Canlı oyun videosunu ekle**
-   kutusunu işaretleyin. Oyunun sesini eklemek için **LFS sesi** kutusunu
-   işaretleyin. Konuk, menüler ve sohbet dahil oyun penceresindeki her şeyi
-   görür. Konuğunuzun neler yapabileceğine şimdiden karar vermek için
-   **Konuğum LFS pilotunu ve kamerasını seçebilsin** kutusunu, mühendis davet
-   ediyorsanız **Bu mühendisin pit stoplarımı yönetmesine izin ver (F12)**
-   kutusunu işaretleyin. Yetki verdiğiniz ilk cihaz bu izni LFS olanak
-   tanıdığı anda alır.
-5. **Özel bağlantı oluştur** düğmesine tıklayın. *1. adım* geçen süreyi
-   gösterir. Studio, bağlanmak için en fazla iki dakika, Cloudflare’in adresi
-   DNS’te yayımlaması için de en fazla on beş dakika bekler. Beklemeyi iptal
-   edebilirsiniz. Adres hazır olduğunda *2. adımda* gösterilir.
-   **Özel bağlantıyı kopyala** düğmesine tıklayın ve bağlantıyı özel mesajla,
-   örneğin Discord veya Telegram üzerinden gönderin. Eşleştirilmemiş bir
-   bağlantının süresi 10 dakika sonra dolar.
-6. Konuğunuz bağlantıyı açar ve *Erişim iste* düğmesine tıklar. Tarayıcısında
-   altı haneli bir kod görüntülenir. Konuğunuzdan sayfayı açık tutmasını ve
-   rakamları size sesli görüşmede okumasını veya güvenilir bir sohbet üzerinden
-   göndermesini isteyin.
-7. Oyun bilgisayarında altı rakamı *3. adımdaki* kutuya girin ve geri sayım
-   bitmeden **Yetkilendir** düğmesine tıklayın. Kod iki dakika boyunca veya
-   bağlantının süresi dolana kadar, hangisi önce gerçekleşirse, geçerlidir.
-   Bağlantı etkin olduğu sürece konuğunuz *Yeni kod iste* düğmesine
-   tıklayabilir. Erişimi bağlantı kopmasından hemen önce onayladıysanız tarayıcı
-   önce izninin zaten olup olmadığını kontrol eder. Yalnızca davet etmek
-   istediğiniz konuktan aldığınız kodu onaylayın. Studio’nun yerel video kodu
-   bundan ayrıdır.
-8. İkinci bir tarayıcı eklemek için (örneğin bilgisayarın yanında bir telefonda)
-   ilk tarayıcının bağlanmasını bekleyin. Studio’da **Cihaz ekle** düğmesine
-   tıklayın. Aynı özel bağlantı artık 10 dakika boyunca ikinci bir tarayıcıyı
-   kabul eder. Sayfayı erken açtıysanız yenileyin. İkisi aynı IP adresini
-   paylaşsa bile 6. ve 7. adımları ikinci tarayıcının kendi koduyla tekrarlayın.
-   Studio, **Cihaz 1** ve **Cihaz 2** öğelerini onay sırasına göre listeler.
-9. Videoyu eklediyseniz her izleyici **Seans** sekmesinde
-   **Canlı izle** düğmesine basabilir. Studio, ilk izleyici bağlandığında
-   oyun penceresini yakalamaya başlar. Oynatıcı sesi kapalı olarak başlar.
-   Oyun sesi varsa **Sesi aç** düğmesine tıklayın. Uzaktan video yalnızca
-   canlıdır; duraklatma veya geri sarma yoktur.
-
-İnternet üzerinden paylaşımda her iki mod da 30 fps hızında en fazla 1920 × 1080
-çözünürlüğü hedefler. Studio pencerenin en-boy oranını korur ve daha küçük
-pencereleri büyütmez.
-[Alınan görüntüyü oynatıcıda kontrol edebilirsiniz](#oynatıcıyı-kullanma).
-
-Her tarayıcı kendi oturum çerezini saklar. Hesap gerekmez. Bir sekme kapatılsa
-veya yeniden yüklense de izni korunur. Tarayıcıda çerez hâlâ dururken bağlantıyı
-aynı tarayıcıda yeniden açın. Canlı video izlerken aynı sekmeyi hızlıca yeniden
-yüklerseniz Gözlemci, tarayıcı hâlâ yetkiliyse sesi kapalı olarak yeniden
-bağlanmayı dener. Gerekirse **Canlı izle** düğmesine yeniden basın.
-
-*Görüntüyü Studio’dan seçme.* **Gözlemci → Seyirci** modunda sayfayı
-etkinleştirin ve kaydı durdurun. InSim, seyirci olduğunuzu veya çok oyunculu
-bir tekrar izlediğinizi doğruladığında Studio’daki **Reji** seçicisini
-kullanarak bir pilot ve **TV**, **Kokpit**, **Takip** veya **Havadan**
-görünümlerinden birini seçin. Gözlemci sayfasını açmak mevcut görünümü
-değiştirmez. Bu seçiciyi, yüzen overlay’i açmadan ve iki tarayıcıdan
-hiçbirine kamera kontrolü vermeden, internet üzerinden paylaşım sırasında da
-kullanabilirsiniz. Oyun ve her iki video yayını aynı görünümü gösterir.
-Kartlar ve **Haritada takip et** seçeneği bağımsız kalır. **Yarış mühendisi**
-modunda kamera kontrolü kullanılamaz.
-
-*Görüntüyü bir konuğun seçmesine izin verme.* Bu isteğe bağlı izin yalnızca
-mevcut **Seyirci** daveti için geçerlidir.
-
-1. InSim kamera değişikliklerine izin verdiğinde, Studio’da yetkili cihazın
-   satırındaki **Konuğum LFS pilotunu ve kamerasını seçebilsin** kutusunu
-   işaretleyin. Bunu bağlantıyı oluşturmadan önce yaptıysanız ilk cihazın
-   izni zaten vardır. Ayrı bir kontrol bağlantısı gerekmez.
-2. Konuğun sayfasında **Reji** düğmesindeki kilit kaybolur. Konuk paneli açar
-   ve bir pilot ile bir görünüm seçer. Paylaşılan videoyu izleyen herkes
-   değişikliği görür.
-3. Kamerayı aynı anda yalnızca bir konuk kontrol edebilir. Diğer cihazın
-   kutusunu işaretlemek kontrolü o cihaza devreder. Kutunun işaretini kaldırmak
-   veya InSim iznini kaybetmek kontrolleri hemen kaldırır. Her iki tarayıcı da
-   sayfayı ve varsa bağlı videoyu izlemeye devam edebilir.
-
-İnternet üzerinden bağlanan bir konuk **Otomatik** modunu kullanamaz, bir
-LFS tekrarını duraklatamaz, geri veya ileri saramaz ve kaplama indirme
-isteğinde bulunamaz. Bu konuk görünümleri ve dört **Çekimler** seçeneğini
-kullanabilir; **LFS paneli**, **Bu kamerayı atla** ve **Tümünü geri al** ise
-onda yoktur.
-
-*Bir mühendisin turlarınızı görmesine izin verme.* **Yarış mühendisi**
-modunda, Studio’da yetkili cihazın satırındaki
-**Bu mühendisin turlarımı görmesine izin ver** kutusunu işaretleyin. O
-tarayıcıda [Turlar](#126-seansın-turları) görünümü açılır. Her cihazın kendi
-kutusu vardır. Turları geri almak için işareti kaldırın.
-
-*Yarışlar arasında.* Mühendisiniz pit ziyaretleri, yarışın yeniden başlatılması
-ve seans değişiklikleri boyunca eşleşmiş kalır. Kayıt yerel pilotu
-doğrulayamazsa özel değerlerin yerini **Pilot bekleniyor** ifadesi alır. LFS
-sizi yeniden doğruladığında güncel veriler otomatik olarak geri gelir.
-
-*Pilot değişimleri.* Aracınızı başka bir pilot sürerken uzaktaki mühendis
-yalnızca herkese açık zamanlamayı görür. Kontroller devre dışı kalır ve video
-duraklar. Yayın yapıyorduysanız tarayıcı, siz döndüğünüzde videoyu sürdürmeyi
-dener. [Pit kontrolünün](#sonraki-pit-stop-f12) kendi izni vardır.
-
-*Erişimi sonlandırma.* Bir tarayıcıyı kaldırmak için Studio’da o cihazın
-satırındaki **Bağlantıyı kes** düğmesine tıklayın. Konuk da kendi tarayıcısında
-**Bağlantıyı kes** düğmesine tıklayıp onaylayabilir. Diğer tarayıcı bağlı kalır.
-Son cihazın bağlantısı kesildiğinde paylaşım sona erer. Studio’daki
-**Paylaşımı durdur** düğmesi herkesin erişimini sonlandırır. Modu veya ağ
-erişimini elle değiştirmek, Gözlemci sayfasını devre dışı bırakmak, Studio’dan
-çıkmak ya da tüneli kaybetmek de paylaşımı sonlandırır. Video izinlerini
-değiştirmek için yeni bir bağlantı oluşturun.
-
-Sayfa, sayfa başlığındaki görüntü, pist görüntüsü, seans verileri, paylaşılan
-pilot telemetrisi ve turları, izin verilen kamera seçimleri ve videoyu
-başlatmak için karşılıklı gönderilen bağlantı bilgileri Cloudflare üzerinden
-iletilir. Geçici Quick Tunnel hizmeti
-test amaçlıdır ve kullanılabilirlik garantisi sunmaz. Yalnızca bu hizmet
-üzerinden göndermeye razı olduğunuz verileri paylaşın.
-
-İki izleyici tek bir Windows pencere yakalamasını paylaşır. Oyun bilgisayarı,
-bağlı her izleyici için ayrı bir WebRTC yayını kodlayıp gönderir; bu nedenle
-ikisine de yetecek yükleme kapasitesi bırakın. Video ve isteğe bağlı ses
-doğrudan her izleyiciye gider. Tünelden geçmezler. Cloudflare’in STUN
-sunucusu her cihazın kendi genel adresini bulmasına yardımcı olur. Ev sahibi
-ve her izleyici birbirinin genel IP adresini görebilir. Medya aktarma
-sunucusu yoktur. Her izleyicinin genel IPv4 adresi, sayfayı açarken
-kullanılan adresle aynı olmalıdır. IPv6, VPN, kısıtlayıcı NAT veya
-engellenmiş UDP videoyu engelleyebilir. Yalnızca video başarısız olursa
-zamanlama, harita, pilot kartları ve paylaşılan telemetri çalışmaya devam
-eder.
-
-Video başarısız olduğunda sayfa nedenin nerede olduğunu söyler: konuğun
-tarayıcısı ev sahibinin doğrulayabileceği genel bir IPv4 adresi vermemiştir;
-ev sahibinin bilgisayarı genel bir adres bulamamış veya LFS penceresini
-yakalayamamıştır; ev sahibinin ağı her hedef için farklı bir genel bağlantı
-noktası kullanır; iki ağ arasında doğrudan bir yol kurulamamıştır; ya da
-bağlantı başladıktan sonra kesilmiştir. Studio aynı nedeni, adres içermeden
-günlüğüne yazar.
-
-#### Kamera kontrolünü paylaşma
-
-Bu adımlar, bu bilgisayardaki veya yerel ağınızdaki bir operatör için
-geçerlidir. İnternet üzerinden bağlanan bir konuk için
-[Studio’daki ayrı izni](#sayfayı-internet-üzerinden-paylaşma) kullanın.
-
-1. Kaydı durdurun ve sayfayı **Seyirci** modunda etkinleştirin. Yüzen
-   [reji paneli](#109-reji) isteğe bağlıdır. Başka bir cihaz için önce yerel
-   ağ erişimini etkinleştirin.
-2. Bu bilgisayarda **Tarayıcıda aç** düğmesine tıklayın. Sayfa, kontroller
-   hazır olarak açılır ve Studio **Kamera kontrolüne izin ver** kutusunu
-   işaretler. Yerel ağınızdaki bir kamera operatörü için bu kutuyu kendiniz
-   işaretleyin, **Kontrol bağlantısını kopyala** düğmesini kullanın ve
-   bağlantıyı gizli tutun.
-
-**Reji** düğmesi sayfanın üst kısmındadır. Kontrolleri, o sırada
-kullandığınız sayfanın üzerinde bir panel olarak açar. Panel, her geçişi
-görebilmeniz için görüntünün altında durur. Paneli başlığından tutup
-sürükleyin; yeniden açıldığında bıraktığınız yerde belirir. Sayfayı Studio
-açtığında, siz kapalı bırakmadıysanız panel zaten açıktır. Telefonda alt
-kenar boyunca açılır. **Monitör** görünümü, aynı paneli kendi düğmesiyle
-yerine sabitlenmiş olarak açar. Düğmedeki kilit, bu tarayıcının izni
-olmadığını gösterir. İzni nasıl alacağınızı görmek için düğmeye tıklayın.
-
-Kontrol bağlantısına sahip olan herkes tarayıcıda **Reji** panelini açabilir
-ve dört görünüm, sıralamada ↑ ve ↓ ile geçiş, **İzle**, **Otomatik** ve
-**LFS paneli** dahil [panelin kontrollerini](#109-reji) kullanabilir. Bir
-MPR’de bu bağlantı, operatörün LFS’deki tekrarı duraklatmasına veya tekrarda
-gezinmesine de olanak tanır. Doğrudan bir pilota geçmek için o pilotun
-[menüsünü](#haritada-bir-aracı-takip-etme) açın ve **LFS’de göster** komutunu
-seçin. Kaplama istekleri yalnızca masaüstü panelinden yapılabilir. Sayfa
-şifrelenmemiş HTTP kullanır. Güvenilir bir ağ kullanın ve bağlantıyı gizli
-tutun. Bağlantıyı iptal etmek için **Kamera kontrolüne izin ver** kutusunun
-işaretini kaldırın, sayfayı devre dışı bırakın, açıksa yüzen paneli kapatın
-veya Studio’dan çıkın. Kaydı başlattığınızda ya da internet üzerinden
-paylaşımı başlattığınızda veya durdurduğunuzda önceki bağlantıların da süresi
-dolar. Paylaşım sürerken, LFS kamera değişikliklerine izin verdiğinde bu
-bilgisayardan reji yapmak için **Tarayıcıda aç** düğmesine tıklayın. Kontrolü
-internet üzerinden bağlanan bir konuğa verdiğinizde o tarayıcı bağlantısı
-iptal edilir. Kontrolü geri almak için konuğun iznini iptal edin ve
-**Tarayıcıda aç** düğmesine yeniden tıklayın.
-
-#### LFS’nin çalıştığı bilgisayarda yayın
-
-Windows’ta canlı görüntü için Studio’da **LFS videosunu paylaş** düğmesini
-kullanın. Windows yükleyicisi video bileşenlerini içerir. Uygulamayı
-Windows’ta kaynak koddan çalıştırıyorsanız bunları
-`pip install -e ".[studio,video]"` komutuyla ekleyin. Canlı bir seansta az
-önce yaşananları yerel olarak yeniden izlemek için
-[tarayıcının pencere seçicisini](#pencereyi-tarayıcıda-seçme)
-kullanın.
-
-Tek bir LFS penceresini açık tutun; pencere simge durumuna küçültülmemiş
-olmalı ve görüntü oluşturmayı sürdürmelidir. Tam ekran için kenarlıksız modu
-kullanın. Özel tam ekran boş bir görüntü verebilir. Araç sürerken LFS’de
-kokpit görünümünü seçin. Studio’dan seyirci videosu paylaşmak **Otomatik**
-modunu başlatır. **Yarış mühendisi** modu pilotun kendi görünümünü korur.
-
-#### Canlı video paylaşma
-
-Bu adımlarda yerel video kodu kullanılır. Özel bir internet daveti için
-[internet üzerinden paylaşma](#sayfayı-internet-üzerinden-paylaşma) bölümündeki
-adımları izleyin.
-
-1. Gözlemci sayfasını etkinleştirin. Telefonda, tablette veya ikinci bir
-   bilgisayarda izlemek istiyorsanız önce güvenilir bir ağda
-   [yerel ağ erişimini etkinleştirin](#sayfayı-paylaşma). Sayfa ve bağlantı
-   istekleri şifrelenmemiş HTTP kullanır. LFS’nin çalıştığı bilgisayarda
-   izleyecekseniz ağ erişimini kapalı bırakın.
-2. LFS’nin çalıştığı bilgisayarda, Studio’daki **Gözlemci** →
-   **Video ve ses** bölümünü açın. Video ve ses başlangıçta kapalıdır.
-   İsterseniz **LFS sesi** kutusunu işaretleyin, ardından
-   **LFS videosunu paylaş** düğmesine tıklayın. Paylaşımı yalnızca bu
-   bilgisayarın başındaki biri başlatabilir. Studio, tek kullanımlık altı
-   haneli bir kod gösterir.
-3. WebRTC destekleyen tek bir tarayıcı seçin. Bu bilgisayarda `127.0.0.1`
-   adresini kullanmak için **Tarayıcıda aç** düğmesine tıklayın. Yerel ağ
-   erişimi kapalıysa video kendiliğinden bağlanır. Başka bir cihazda,
-   Studio’nun gösterdiği normal ağ adresini açın.
-4. Oynatıcıyı **Seans** görünümünde bulun. Henüz bağlı değilse kodu
-   girin ve **Bağlan** düğmesine dokunun. Bağlanmak için beş dakikanız var.
-   Bu süre sınırı yalnızca katılmak için geçerlidir. Oynatıcı, sesi kapalı
-   olarak başlar. Oyunu duymak isterseniz **Sesi aç** düğmesine dokunun.
-
-Aynı izleyici sekmesi 15 saniye içinde yeniden yüklenirse Gözlemci, Studio’ya
-yeniden bağlanmayı dener. Kısa bir duraksama olabilir. Oynatıcı yine sesi
-kapalı olarak başlar. Bu yalnızca daha önce bağlanmış bir izleyici için
-geçerlidir. Kod yine tek kullanımlıktır. **Videoyu durdur** düğmesi ve mod
-değişiklikleri bu kurtarma işlemini iptal eder.
-
-Zamanlama durur ama video gelmeye devam ederse oynatma sürer. Tarayıcı Studio
-ile bağlantısını kısa süreliğine kaybederse, yeniden bağlanmayı denerken
-sekmeyi açık bırakın.
-
-Zamanlama için kod gerekmez. Başka bir sekmede veya başka bir cihazda
-izlemek için ya da kodun süresi dolarsa veya yeniden bağlanma başarısız
-olursa yeni bir kod gerekir. Studio’da, paylaşım hâlâ etkinse
-**Videoyu durdur** düğmesine, ardından **LFS videosunu paylaş** düğmesine
-tıklayın. Beş yanlış koddan sonra oynatıcı 30 saniye beklemenizi ister.
-
-Studio, Windows Graphics Capture özelliğini yalnızca izleyici bağlandığında
-başlatır. `LFS.exe` uygulamasına ait oyun penceresini yakalar. Masaüstü,
-diğer pencereler, mikrofon ve web kamerası gizli kalır. Alıcı tarayıcının
-ekran paylaşımı iznine ihtiyacı yoktur. Kod, kamera kontrolü vermez. Bu
-yerel bağlantıda WebRTC, canlı görüntüyü doğrudan tek bir izleyiciye iletir.
-Her iki mod da 30 fps hızında en fazla 1920 × 1080 çözünürlüğü hedefler.
-Studio pencerenin en boy oranını korur ve daha küçük pencereleri büyütmez.
-Bilgisayarın kareleri kodlaması tekrar tekrar fazla uzun sürerse Studio 720p
-çözünürlüğe inebilir ve kapasite geri geldiğinde orijinal çözünürlüğü
-yeniden dener. LFS’nin çalıştığı bilgisayarda bile yeniden oynatma
-arabelleği yoktur.
-
-**LFS sesi** seçeneği, Windows’un 20348 veya sonraki derlemelerinde oyunun
-kendi sesini yakalar. Ses izi kullanılamıyorsa oynatıcı **Ses yok** mesajını
-gösterir ve video sessiz devam eder. Başladıktan sonra ses eklemek için
-videoyu durdurun, Studio’da **LFS sesi** kutusunu işaretleyin ve yeni bir
-kod oluşturun. **Ses kesildi** mesajını görürseniz videoyu açık bırakın.
-Ses izi geri gelir gelmez oynatıcı kaldığı yerden devam eder ve sesi kapatma
-ayarınızı hatırlar. **Sesi kapat** ve **Sesi aç** düğmeleri yalnızca
-oynatıcıyı etkiler. Pilot LFS’yi duymaya devam eder. Pencere
-değiştirdiğinizde oyunun sesi kesiliyorsa LFS ses seçeneklerinde
-*Sound when window is inactive* ayarını etkinleştirin. Gözlemci, Windows ses
-karıştırıcısına dokunmaz ve diske video veya ses kaydetmez.
-
-Performans düşerse Studio’da **Videoyu durdur** düğmesine tıklayın. Bu işlem
-bekleyen kodu iptal eder veya etkin yayını sonlandırır ve oyun penceresini
-serbest bırakır. Zamanlama ve telemetri devam eder. **Yarış mühendisi** ile
-**Seyirci** arasında geçiş yapmak da videoyu sonlandırır. Zamanlama
-çalışıyor ama video bağlanamıyorsa WebRTC desteğini ve ağın cihazların
-birbiriyle iletişim kurmasına izin verip vermediğini kontrol edin, ardından
-yeni bir kod deneyin.
-
-#### Pencereyi tarayıcıda seçme
-
-1. Studio’daki videoyu kapalı bırakın. Başka bir cihaz için, tarayıcıyı
-   açmadan önce yerel ağ erişimini etkinleştirin. LFS’nin çalıştığı
-   bilgisayarda, Studio’nun gösterdiği `http://127.0.0.1` adresini portuyla
-   birlikte Chrome veya Edge tarayıcısında açın.
-2. [Oynatıcıda](#oynatıcıyı-kullanma) isterseniz **LFS sesi** kutusunu
-   işaretleyin, ardından **LFS penceresini göster** düğmesine tıklayın. Oyun
-   penceresini her seferinde yeniden seçin; ev sahibinin sayfası yeniden
-   yüklendikten sonra da. Oynatıcı, ekranları ve tarayıcı sekmelerini
-   reddeder. Seçenek sunulursa yalnızca uygulama sesine izin verin.
-   **Ses yok** mesajını görürseniz pencereyi yeniden seçin ve tarayıcınızın
-   pencerenin sesini sunup sunmadığını kontrol edin. Gözlemci, sistem sesini
-   ve tanımlanamayan ses izlerini atar.
-3. Önizlemede doğru pencerenin göründüğünü kontrol edin. Canlı görüntüyü
-   bir başka cihaza göndermek için **Videoyu paylaş** veya
-   **Videoyu ve sesi paylaş** düğmesine tıklayın. Diğer cihazda normal ağ
-   adresini açın, yeni kodu aynı sekmede girin ve **Bağlan** düğmesine
-   dokunun. Video, sesi kapalı olarak başlar ve yerel gecikmeli oynatma
-   sırasında bile canlı pencereyi takip eder.
-4. Uzak yayını sonlandırıp önizlemeyi korumak için **Paylaşımı durdur**
-   düğmesine tıklayın. İkisini de sonlandırmak için ev sahibinin
-   tarayıcısında **Videoyu durdur** düğmesine tıklayın.
-
-Tarayıcının pencere seçicisi her iki modda da 30 fps hızında
-en fazla 1920 × 1080 çözünürlük ister. **Yarış mühendisi** modu canlı kalır;
-yeniden oynatma arabelleği ve kamera kontrolleri yoktur. Bir takım
-arkadaşınız için ses ekleseniz bile yerel oynatıcı, sesi kapalı olarak
-başlar. **Monitör** görünümünde ses, gecikmeli oynatmayı takip eder. Yankı
-duyarsanız LFS’nin çalıştığı bilgisayardaki tarayıcıda **Sesi kapat**
-düğmesine tıklayın. Her oynatıcı kendi sesini kontrol eder.
-
-#### Oynatıcıyı kullanma
-
-Ev sahibi videoyu internet üzerinden paylaşıyorsa **Canlı izle** düğmesine
-basın. Gözlemci içinde görünüm değiştirdiğinizde aynı bağlantı ve yayın
-korunur. Dokunmatik ekranlarda, bunu destekleyen tarayıcılar sayfanın
-tamamında yanlışlıkla aşağı çekerek yenilemeyi engeller. Sayfayı tarayıcı
-menüsünden yine de yeniden yükleyebilirsiniz.
-
-Yerel ağınız veya internet üzerinden alıcı cihazdaki video kalitesini
-kontrol etmek için **Seyirci** modunda **Büyüt** düğmesine tıklayın veya
-**Yarış mühendisi** modunda **Pilot** görünümünü açın. Oynatıcı, aldığınız
-çözünürlüğü gösterir. Desteklendiği yerlerde yaklaşık kare hızı birkaç
-saniye sonra görünür. Kaynak pencere, bilgisayar, tarayıcı, kodlayıcı ve ağ
-yayını sınırlayabilir. Oyun penceresi Full HD olsa bile daha düşük bir
-çözünürlük veya kare hızı mümkündür.
-
-**Yarış mühendisi** modunda oynatıcı **Seans** ve **Pilot** görünümlerinde
-kullanılabilir; **Turlar** görünümünde yoktur.
-[Pilot panelinin](#123-gözlemlenen-pilot-paneli) yanında büyük bir canlı
-görüntü için **Pilot** görünümünü açın. Pilotun LFS penceresini kamera
-kontrolleri olmadan görürsünüz. Bir kart veya harita için pilot seçmek
-görüntüyü değiştirmez. Bu iki görünümden doğrudan **Tam ekran** moduna
-geçebilirsiniz.
-
-**Seyirci** modunda videoyu **Seans** görünümünde başlatıp izleyin.
-Kompakt oynatıcıdaki **Büyüt** düğmesine tıklayarak **Monitör** görünümünü,
-kullanabildiğiniz oynatma kontrolleriyle birlikte açın. İşaretlediğiniz
-pilotlar görüntünün altında kalır. Aynı yayında kalarak önceki görünümünüze
-dönmek için **Geri** düğmesine tıklayın. Büyütülmüş oynatıcı aynı kamera ve
-tekrar izinlerini kullanır.
-
-Oynatıcıda **Tam ekran** düğmesine tıklayın veya görüntüye çift tıklayın.
-Tarayıcı kendi tam ekran modunu kullanamıyorsa oynatıcı tarayıcı penceresini
-doldurur. Kontrolleri göstermek için görüntüye dokunun veya fare imlecini
-hareket ettirin. Geri dönmek için **Tam ekrandan çık** düğmesini seçin veya
-Esc tuşuna basın. Kamera araçları yalnızca kamera izni olan bir tarayıcıda
-kullanılabilir.
-
-Gözlemci, oyun alanını tanıdığında pencere çerçevesini kırpar. Pilotun
-Race Engineer overlay’i ayrı pencereler kullanır ve gizli kalır. LFS’nin
-kendi penceresinin içine çizdiği her şey, örneğin F9 paneli, görünür kalır.
-
-Studio, doğrudan paylaştığı **Seyirci** videosunu birinin aldığını
-doğruladığında LFS’de F9 ile F10 arasında dönüşümlü geçiş yapmaya başlar.
-Bunun için oyunda seyirci olmanız veya çok oyunculu bir tekrar oynatıyor
-olmanız gerekir. Kullanılmamış bir eşleştirme kodu, tarayıcıda elle seçilen
-bir pencere ve **Yarış mühendisi** modu panellere dokunmaz. LFS kendi ad, zaman ve
-sıra bilgilerini korur.
-
-**LFS paneli** seçeneğini [Reji panelinde](#109-reji), Studio’da veya yerel
-ya da yerel ağ kamera izni olan tarayıcıda kullanın. İnternet üzerinden
-bağlanan konuklar sonucu görür. Oyunda panel değiştirirseniz kontrol
-Studio’dan oyuna geçer. Studio’nun devam etmesi için bir düğme seçin. Yayın
-sona erdiğinde Studio, LFS değişikliği aynı seansta doğrularsa önceki paneli
-geri yüklemeye çalışır. Baştaki panel bilinmiyorsa kendi açtığı paneli
-kapatır.
-
-**Monitör** görünümünde [sıralama](#122-seansı-takip-etme) videonun
-yanında veya altında görünür. Kamera kontrolleri açıksa tabloya dönmek için
-**Sıralama** öğesini seçin.
-
-Yüzen kamera panelini de açtıysanız, kontrolü verdikten sonra Studio’da
-**Yüzen kontrolleri gizle** kutusunu işaretleyebilirsiniz. Erişimi iptal
-ettiğinizde panel önceki görünürlük durumuna döner.
-
-Görüntü, tam ekranda kaybolan düz bir monitörün içinde yer alır. Çerçeve,
-oyunun en boy oranını korur. **Monitör** içinde **Grafikler** düğmesine
-basmadığınız sürece Gözlemci, LFS görüntüsünün üzerine hiçbir şey çizmez;
-grafikler bir spor yayınınınkilerdir. Sıralama sol üsttedir: yarışta lidere
-olan farkla, antrenman ve sıralamada en iyi turla; on satırdır ve daha
-geride olan kameradaki araç iki komşusunun arasında gösterilir. Kameradaki
-pilot sol altta sırası ve en iyi turuyla yer alır; başka bir araca bir
-saniyeden yakın olduğunda mücadele ve fark da gösterilir, bunlar sağ altta
-iki isimle birlikte de görünür. Yanındaki **Grafikleri seç** düğmesinde
-üçünün her biri için bir kutu vardır: **Sıralama**, **Kamerada** ve
-**Mücadele**. İşaretini kaldırdığınız grafik, yeniden işaretleyene kadar
-gösterilmez. Grafikler tarayıcınıza aittir ve tarayıcı seçimi hatırlar;
-gecikmeli izlemede de görüntünün zamanlamasını izler ve okunamayacak kadar
-küçük bir görüntüde ya da mühendis videosunda çizilmez.
-
-*Seyirci modunda canlı seans.* Tarayıcının pencere seçicisini LFS’nin
-çalıştığı bilgisayarda desteklenen bir tarayıcıyla kullanırsanız, bellekte
-tutulan en fazla üç dakikalık videoyu yeniden izleyebilirsiniz. Kalite,
-yakalanan görüntüye ve tarayıcının kayıt yeteneklerine bağlıdır.
-Duraklatabilir, sürdürebilir, −10 veya +10 saniye atlayabilir ya da zaman
-çizelgesini sürükleyebilirsiniz. Bu düğmelerin yanındaki **Ağır çekim**, hızı
-1×, ½× ve ¼× arasında sırayla değiştirir. Canlı izlerken en yeni andan başlar
-ve geride kalır. 1× hıza dönene kadar ses yoktur. Harita, sıralama ve
-**Eylemler** yerel videonuzu takip eder. LFS ve diğer izleyiciler canlıda
-kalır. Canlı zamanlamaya dönmek ve kamera kontrolünü geri almak için
-**Canlı** veya **Geri** düğmesine basın. Duraklattığınız an arabellekten
-çıkarsa tarayıcı otomatik olarak canlıya döner. Yeni bir seans yeni bir
-arabellek başlatır. Arabelleğe alma desteği olmasa da canlı izleyebilirsiniz.
-
-*Çok oyunculu tekrar (MPR).* Normal bağlantı, LFS’de hiçbir şeyi
-değiştirmeden izlemenizi sağlar.
-[Yerel operatör erişimiyle](#kamera-kontrolünü-paylaşma) zaman çizelgesi,
-duraklatma düğmesi ve **Ağır çekim** LFS’de oynatılan tekrarı kontrol eder.
-Bu, yerel ağdaki operatörün **Reji** paneli için de geçerlidir. İzleyen
-herkes bu hızı görür ve düğme LFS’nin bildirdiği hızı gösterir. Bu erişimi
-kaldırırsanız veya Studio’yu kapatırsanız tekrar normal hızına döner.
-Tekrarlar için ayrı bir üç dakikalık arabellek yoktur.
-
-**Monitör** görünümünde, **Eylemler** listesindeki bir olayın zaman
-damgasına (↶) tıklayarak olayı yaklaşık beş saniye öncesinden veya mevcut en
-erken noktadan itibaren izleyin. Bir MPR’de LFS o noktaya atlar ve ilgili
-pilotu pistte belirleyebilirse kamerayı o pilota çevirir. Harita hedefi ve
-A–D seçimleriniz değişmez. Canlı bir yayını geri sardığınızda yalnızca o
-anda kaydedilmiş kamera görünümü gösterilir.
-
 ### 12.2. Seansı takip etme
 
 **Kullanılabilir** ifadesi, sayfanın açılabileceği anlamına gelir. Seyirci
@@ -2168,6 +1644,13 @@ ve güncellemeler yeniden başlayana kadar canlı uyarıları gizlediğini belir
 Pilot doğrulaması kaybolursa uzaktaki mühendisin gördüğü özel değerler
 temizlenir. Pilot değişimi sırasında herkese açık zamanlama kullanılabilir
 kalır.
+
+Bu sözcükler Studio’daki sekmeye aittir. Sayfanın, başlığında kendi
+sözcükleri vardır: **canlı**, **Tekrar**, **Duraklatıldı**, **Monitör**
+videosunda geriye baktığınız sürece **Gecikmeli**, pilot değişimi sırasında
+**Pilot değişimi · Herkese açık zamanlama** ve ilk veriler gelene kadar
+**Seans bekleniyor…**. Studio’dan dört saniye yanıt gelmezse
+**Uygulamadan sinyal gelmiyor** yazar.
 
 Tarayıcı, güncellemeleri her 100 ms’de bir (10 Hz) kontrol eder. Yarış
 sıralaması, sıra değişiklikleri, yarıştaki farklar (saniyenin onda birine
@@ -2220,10 +1703,12 @@ görünümüne dönün.
 
 | Tarayıcıda | Gösterdiği bilgiler |
 | --- | --- |
-| Sayfa başlığı | Pist, seans türü, liderin turu, toplam biliniyorsa ilerleme, en hızlı tur ve bu turu atan pilot. LFS yavaş veya duran bir araç için uyarı verdiğinde sarı ikaz lambası yanar ve yanında ilgili pilotların adları görünür. Yarış kazanıldığında damalı bayrak belirir. |
+| Sayfa başlığı | Pist, seans türü, liderin turu, toplam biliniyorsa ilerleme, en hızlı tur ve bu turu atan pilot. LFS yavaş veya duran bir araç için uyarı verdiğinde sarı ikaz lambası yanar ve yanında ilgili pilotların adları görünür. Yarış kazanıldığında damalı bayrak belirir. Studio’nun menü çubuğundaki görseli de taşır ([Kişiselleştirme](#143-kişiselleştirme)). |
 | **Sıralama** | Yarışta araçlar; liderle fark, öndeki araçla aralık, tur zamanları ve pit stoplarla birlikte sıraya göre listelenir. Antrenman ve sıralama turlarında araçlar en iyi tura göre listelenir. |
 | **Gözlemlenen pilot** | Sıra, tur, farklar ve aracın [göstergeleri](#123-gözlemlenen-pilot-paneli). İki yarım kadran, pilotu kayıttaki en iyi turunun aynı noktasıyla karşılaştırır. |
-| **Pist** | Numarasız oklar her aracın baktığı yönü gösterir. **P** harfi pit yolundaki araçları belirtir. |
+| **Pist** | Numarasız oklar her aracın baktığı yönü gösterir. **P** harfi pit yolundaki araçları belirtir. Haritanın yanındaki açıklama, kullanılan her rengi adlandırır. |
+
+#### Haritayı okuma
 
 - Her iki modda da seçili bir pilotun oku, kartıyla aynı renktedir.
   A elektrik mavisi, B fuşya, C camgöbeği, D ise lila rengindedir.
@@ -2246,6 +1731,9 @@ görünümüne dönün.
   girişinden pit çıkışına kadar aracın yanında görünür. Araç doğrudan garaja
   geçerse geri dönene kadar haritadan kaldırılır. Küçük bir kare, yön
   bilgisinin olmadığı anlamına gelir.
+
+#### Sıralamayı okuma
+
 - Mor bir sıra numarası, en iyi zaman gizli olsa bile yarışın en hızlı
   turunu, pole pozisyonunu veya antrenmanın en iyi turunu belirtir. Sıralama
   turlarında eşitlik olursa pole pozisyonunu yalnızca sıralamadaki ilk pilot
@@ -2302,13 +1790,12 @@ görünümüne dönün.
 
 #### Olay günlüğünü okuma
 
-Haritanın altındaki veya [Monitör](#lfsnin-çalıştığı-bilgisayarda-yayın) görünümünde
-videonun altındaki **Eylemler** panelini kaydırarak inceleyin. Her satır,
-Gözlemci’ye ulaşan, doğrulanmış ve herkese açık tek bir olayı gösterir. En
-yenisi en üstte yer alır. Studio bellekte en fazla 40 giriş tutar. Tarayıcı,
-değişiklikleri harita görünür olduğunda veya yayın için olay günlüğü
-gerektiğinde alır.
-Ara zamanları ve sıradan tur zamanlarını gizleyip kişisel en iyileri, seans
+Haritanın altındaki veya [Monitör](#monitör) görünümünde videonun altındaki
+**Eylemler** panelini kaydırarak inceleyin. Her satır, Gözlemci’ye ulaşan,
+doğrulanmış ve herkese açık tek bir olayı gösterir. En yenisi en üstte yer
+alır. Studio bellekte en fazla 40 giriş tutar. Tarayıcı, değişiklikleri
+harita görünür olduğunda veya yayın için olay günlüğü gerektiğinde alır. Ara
+zamanları ve sıradan tur zamanlarını gizleyip kişisel en iyileri, seans
 rekorlarını ve uyarıları görünür tutmak için **Yalnızca öne çıkanlar**
 seçeneğini etkinleştirin.
 
@@ -2575,12 +2062,11 @@ takip eden pilotun size yaklaştığını gösterir.
 
 ### 12.5. Pilot takibi
 
-Performanslarını yakından izlemek için en fazla dört pilotu işaretleyin.
-Sıralamadaki bir satıra, haritadaki bir oka veya bir karta sağ tıklayın ve A
-ile D arasındaki bir harfle birlikte **olarak işaretle** komutunu seçin.
-Dokunmatik ekranda aynı [menüyü](#haritada-bir-aracı-takip-etme) açmak için
-parmağınızı üzerinde basılı tutun. Her pilotun yalnızca bir harfi olabilir.
-Harfi kaldırmak için aynı menüden **işaretini kaldır** komutunu seçin.
+Performanslarını yakından izlemek için en fazla dört pilotu işaretleyin: bir
+pilotun [menüsünü](#haritada-bir-aracı-takip-etme) açın ve A ile D
+arasındaki bir harfle birlikte **olarak işaretle** komutunu seçin. Her
+pilotun yalnızca bir harfi olabilir. Harfi kaldırmak için aynı menüden
+**işaretini kaldır** komutunu seçin.
 
 Kartlar iki modda da aynıdır. **Seans** görünümünde sıralamanın
 altında, **Monitör** görünümünde görüntünün altında ve **Pilot**
@@ -2715,6 +2201,600 @@ attıysa sayılır. Turlar bu oturuma aittir: yeniden başlatma onları unutur.
 Uygulamanın tablosu bulunan pistlerde, pilotunuzun karşılaştırılacak bir
 turu olur olmaz sunulurlar. Çevrimiçi oyunda gecikmeli bir aracın konumu
 daha az kesindir; turu da öyle.
+
+### 12.7. Pit stoplar
+
+Pilotun izniyle yarış mühendisi bir sonraki pit stopu sayfadan hazırlar ve
+son pit stopta ne yapıldığını okur.
+
+#### Sonraki pit stop (F12)
+
+Pilot, güvendiği bir mühendisin sonraki pit stopu hazırlamasına izin verebilir.
+Pite ne zaman girileceğini pilot belirler. Studio ve LFS’nin çalıştığı
+bilgisayarda InSim bağlantılı canlı bir kayıt kullanın. Video isteğe bağlıdır.
+
+1. **Gözlemci → Yarış mühendisi** modunda yerel pilotun pistte tanınmasını
+   bekleyin. Normal zamanlama bağlantısı salt okunur kalır. Bu bilgisayarda
+   **Sonraki pit stop için talimatlara izin ver (F12)** kutusunu işaretleyin,
+   ardından **Tarayıcıda aç** düğmesine tıklayın. Güvenilir bir yerel ağdaki
+   başka bir cihaz için **Pit kontrol bağlantısını kopyala** düğmesini
+   kullanın. Bu bağlantıyı gizli tutun. Bağlantıya sahip olan herkes o pit
+   stopa ait talimatları değiştirebilir. Her pit stop için kutuyu yeniden
+   işaretleyin ve yeni bir bağlantı kullanın.
+2. İnternet üzerinden paylaşımda, bağlı cihazın satırındaki
+   **Bu mühendisin pit stoplarımı yönetmesine izin ver (F12)** kutusunu
+   işaretleyin. Başka bir cihaz seçmek kontrolü o cihaza devreder. Yarışta
+   pit girişi veya pilot değişimi bu izni askıya alır. Aynı yarışta aynı
+   araçla piste döndüğünüzde, o cihaz hâlâ yetkiliyse izin yeni bir kod
+   gerekmeden yeniden devreye girer. İzni askıdayken bile geri almak için
+   işareti kaldırın. Yarış dışında her pit stop için erişimi yeniden verin.
+   Kutuyu
+   [bağlantıyı oluşturmadan önce](#sayfayı-internet-üzerinden-paylaşma) de
+   işaretleyebilirsiniz.
+3. Tarayıcıda **Pilot** sekmesini açın ve **Gözlemlenen pilot** başlığının
+   yanındaki **Sonraki pit stop** kısayolunu seçin. Bu kısayol, izniniz olduğunda
+   ve araç talimat kabul edebildiğinde görünür. Paneli açmak hiçbir talimat
+   göndermez. **Hedef menzil (tur)** alanına, şimdi pit stop yaparsanız pitten
+   çıkarken sahip olmak istediğiniz toplam menzili girin. En fazla bir ondalık
+   basamak kullanın. Depoda 3 turluk yakıtınız varsa ve `8.5` girerseniz 5,5 tur
+   daha yetecek yakıta ihtiyacınız olur. Mevcut F12 yakıt talimatını korumak
+   için alanı boş bırakın. Yakıt ikmalini atlamak için `0` girin. Yakıtınız
+   zaten yeterliyse önizleme **Yakıt ikmali yok** ifadesini gösterir ve
+   onayladığınızda sıfır gönderilir.
+4. Pozitif bir hedef için ölçülmüş yakıt tüketimi gerekir. Gözlemci, hedefi
+   deponun %100’üyle sınırlı bir yakıt seviyesine dönüştürür. Mevcut seviyeyi
+   çıkarır ve eklenecek miktarı bir üst tam yüzde puanına yuvarlar. Örneğin tur
+   başına %3 tüketimle 5,5 ek tur için deponun %16,5’i gerekir, dolayısıyla
+   talimat %17 olur. Onaylamadan önce tahmini menzili kontrol edin. Yuvarlama
+   size istediğinizden biraz fazlasını verebilir, ancak tahmin yalnızca depoya
+   sığan yakıtı hesaba katar. Tur sayısı sabit bir yarışta bitiş payı, bu
+   menzili mevcut turun kalanı da dahil damalı bayrağa kalan mesafeyle
+   karşılaştırır. Her iki değer de tur cinsindendir. Kırmızı yakıtın
+   yetmeyeceğini, sarı yarım turdan az yedek kaldığını, yeşil ise en az yarım
+   turluk yedek kaldığını gösterir. Geçerli bir referans yoksa veya araca tur
+   bindirilmişse pay gizli kalır.
+5. Eklenecek yakıtı tur tahmininin yanında litre olarak da görmek için
+   pilot, Studio profilindeki eşleşen bir `CAR_info.bin` dosyasından depo
+   kapasitesini onaylayabilir. Yalnızca değer bu aracın dolu deposu için
+   doğruysa onaylayın. Bir mod için dışa aktarılan dosyayı modun altı haneli
+   kimliğiyle adlandırın; örneğin `012abc_CAR_info.bin`. Kutu Studio’da
+   **Yerel izinler** altındadır; aracı ve litreyi “için dolu depo”
+   ifadesiyle gösterir.
+6. Hasarın onarılıp onarılmayacağını seçin. **Lastik değişimi** altında
+   **Her zaman**, **Asla** veya bir yüzde eşiğiyle birlikte **Aşınmaya göre**
+   seçeneğini belirleyin. **Ön lastik hamuru** ve **Arka lastik hamuru** alanları
+   her aksın lastik tipini belirler. Bar cinsinden basınç ve derece cinsinden
+   kamber her zaman görünür; başlangıçta **Tekerleğe göre** seçilidir. İki
+   tarafı birlikte ayarlamak için **Aksa göre** seçeneğini belirleyin. Bu,
+   soldaki ayarları sağa kopyalayabilir. Seçiciye ve bu alanlara dokunmazsanız
+   F12 simetrisi korunur. Kanat açıları için ayarlanabilir bir kanat gerekir.
+7. **Değişiklikleri incele** düğmesi özeti açar. Düzenlemek için **Geri**
+   düğmesini kullanın. Talimatı LFS’ye yalnızca **Onayla ve gönder** düğmesi
+   gönderir. Bunu pit girişinden önce yapın. Yeni bir yakıt okuması talimatı
+   değiştirirse güncellenen tahmini inceleyin. Gönderildikten sonra yakıt
+   talimatı, siz yakıt harcasanız da sabit kalır. LFS aracın sınırlarını uygular
+   ve değerin yerine başka bir değer koyabilir. Basınç yanıtları da formdaki
+   gibi bar cinsindendir. Yanıt gelmezse o ayar doğrulanmamış kalır. Yeniden
+   denemeden önce F12’yi kontrol edin. Gelen yanıt, LFS’nin kabul ettiği ayarı
+   doğrular. Yapılan işlemler için **Son pit stop** bölümüne bakın. Her yeni
+   talimatı inceleyip onaylayın. Yeniden bağlanmak eski bir talimatı asla
+   yeniden göndermez.
+
+**Taslağı temizle** düğmesi, bu tarayıcıdaki gönderilmemiş düzenlemeleri siler.
+LFS’de bekleyen araç ayarı değişikliklerini geri çekmek için önce
+**Araç ayarı değişikliklerini iptal et**, ardından **İptali onayla** düğmesini
+seçin. Bu işlem pilotun yaptığı değişiklikleri de iptal eder. Simetriyi
+sıfırlar; yakıt ve lastik aşınması talimatları ise yerinde kalır. Onarım
+seçimini F12’de kontrol edin. Erişim kaldırılsa da daha önce gönderilen
+talimatlar oyunda kalır.
+
+**Son pit stop** bölümü, F12 kontrolü olmadan da **Pilot** sekmesinde
+kullanılabilir. LFS tamamlanan bir pit stopu bildirdiğinde duruş süresini
+gösterir. İşlem ayrıntıları varsa pit stop numarasını, tamamlanan turları, her
+tekerlekte takılan veya değiştirilmeyen lastikleri, yakıt ikmalini, onarımları
+ve araç ayarı değişikliklerini de gösterir. Tire, lastiğin bilinmediği anlamına
+gelir. Gözlemci pit çıkışını görürse çıkıştaki tahmini menzili ve öngörülen
+bitiş payını kaydedebilir. Yakıt ikmalinden sonra pay için bitiş çizgisinden
+bir kez daha geçilmesi gerekebilir.
+
+### 12.8. Diğer cihazlarla paylaşma
+
+Sayfa bu bilgisayarda açılır. Diğer cihazlar onu yerel ağınız üzerinden veya
+özel bir bağlantıyla İnternet üzerinden açar.
+
+#### Sayfayı paylaşma
+
+Diğer cihazlardan erişim başlangıçta kapalıdır. Ağınızın dışındaki bir konuk
+için [Sayfayı internet üzerinden paylaşma](#sayfayı-internet-üzerinden-paylaşma)
+bölümündeki yöntemi kullanın. Yerel ağınızdaki başka bir cihaz için aşağıdaki
+adımları izleyin. Studio, yerel ağ ayarını yeniden başlatıldıktan sonra da
+hatırlar.
+
+1. Cihazları aynı güvenilir ağa bağlayın ve **Yerel ağımdan erişime izin ver**
+   kutusunu işaretleyin. Windows izin isteyebilir.
+2. **Adresi kopyala** düğmesine tıklayın ve bağlantıyı diğer cihazda açın.
+   Birden fazla adres varsa **Adresleri kopyala** düğmesi her satıra bir adres
+   kopyalar. İki cihazın da bağlı olduğu ağdaki adresi seçin. `127.0.0.1`
+   adresi yalnızca sayfayı sunan bilgisayarda çalışır.
+
+Yerel sayfa HTTP kullanır ve parola gerektirmez. Yerel ağ erişimi açıkken adrese
+ve porta ulaşabilen her cihaz, **Yarış mühendisi** modundaki pilot telemetrisi
+ve turları da dahil olmak üzere seansı görüntüleyebilir. Video kodu yalnızca
+yayına erişimi korur. Studio önce 8765 numaralı portu dener. Bu port
+meşgulse boş bir port seçer ve onu adrese ekler. Bağlantı değişirse yeniden
+kopyalayın.
+
+Sayfayı yalnızca bu bilgisayarda tutmak için yerel ağ erişiminin işaretini
+kaldırın ve varsa internet davetini sonlandırın. Sayfanın herkese sunulmasını
+durdurmak için **Gözlemci sayfasını etkinleştir** kutusunun işaretini kaldırın.
+
+#### Sayfayı internet üzerinden paylaşma
+
+**Seyirci** veya **Yarış mühendisi** modunda tek bir özel bağlantıyı aynı
+anda en fazla iki tarayıcıda kullanın. Her tarayıcı ev sahibinin onayını
+gerektirir ve salt okunur başlar. Her izleyici, LFS kamerasından bağımsız
+olarak en fazla dört pilotu işaretleyebilir ve haritada bir aracı takip
+edebilir.
+
+1. Windows yüklü oyun bilgisayarında **Gözlemci** sekmesini açın ve
+   **Gözlemci sayfasını etkinleştir** kutusunu işaretleyin.
+   **Yerel ağımdan erişime izin ver** kutusunu işaretsiz bırakın. Zaten yerel
+   video paylaşıyorsanız önce **Videoyu durdur** düğmesine tıklayın.
+2. Herkese açık zamanlama için **Seyirci** modunu seçin. Seyirci bağlantısı, siz
+   sürmeye başlasanız bile özel telemetriye asla erişemez. Yakıtı, lastikleri ve
+   pilot girdilerini dahil etmek için kaydı başlatın ve Studio yerel pilotu
+   doğruladığında [**Yarış mühendisi**](#yarış-mühendisi) modunu seçin. Henüz
+   piste çıkmadıysanız 4. adımdaki seçeneği kullanın.
+3. **İnternet üzerinden paylaş** bölümünü açın. Oyun bilgisayarında `cloudflared`
+   programının en son kararlı resmi Windows sürümünü kullanın. Studio onu
+   bulamazsa **cloudflared indir** düğmesi indirme sayfasını açar. Dosyayı yerel
+   bir sürücüye kaydedin. **cloudflared.exe dosyasını seç** düğmesine tıklayın ve
+   `cloudflared.exe` veya `cloudflared-windows-amd64.exe` dosyasını seçin.
+4. Garajdan çıkmadan önce eşleşmek için
+   **Sürüşten önce mühendisimi davet et** kutusunu işaretleyin. Bu seçenek,
+   kayıt çalışırken ve InSim bağlıyken, ancak LFS sizi henüz yerel pilot
+   olarak tanımamışken görünür. Pistte başka araçlar olsa bile mühendisiniz
+   bekleyebilir. İsteğe bağlı video için **Canlı oyun videosunu ekle**
+   kutusunu işaretleyin. Oyunun sesini eklemek için **LFS sesi** kutusunu
+   işaretleyin. Konuk, menüler ve sohbet dahil oyun penceresindeki her şeyi
+   görür. Konuğunuzun neler yapabileceğine şimdiden karar vermek için
+   **Konuğum LFS pilotunu ve kamerasını seçebilsin** kutusunu, mühendis davet
+   ediyorsanız **Bu mühendisin pit stoplarımı yönetmesine izin ver (F12)**
+   kutusunu işaretleyin. Yetki verdiğiniz ilk cihaz bu izni LFS olanak
+   tanıdığı anda alır.
+5. **Özel bağlantı oluştur** düğmesine tıklayın. *1. adım* geçen süreyi
+   gösterir. Studio, bağlanmak için en fazla iki dakika, Cloudflare’in adresi
+   DNS’te yayımlaması için de en fazla on beş dakika bekler. Beklemeyi iptal
+   edebilirsiniz. Adres hazır olduğunda *2. adımda* gösterilir.
+   **Özel bağlantıyı kopyala** düğmesine tıklayın ve bağlantıyı özel mesajla,
+   örneğin Discord veya Telegram üzerinden gönderin. Eşleştirilmemiş bir
+   bağlantının süresi 10 dakika sonra dolar.
+6. Konuğunuz bağlantıyı açar ve *Erişim iste* düğmesine tıklar. Tarayıcısında
+   altı haneli bir kod görüntülenir. Konuğunuzdan sayfayı açık tutmasını ve
+   rakamları size sesli görüşmede okumasını veya güvenilir bir sohbet üzerinden
+   göndermesini isteyin.
+7. Oyun bilgisayarında altı rakamı *3. adımdaki* kutuya girin ve geri sayım
+   bitmeden **Yetkilendir** düğmesine tıklayın. Kod iki dakika boyunca veya
+   bağlantının süresi dolana kadar, hangisi önce gerçekleşirse, geçerlidir.
+   Bağlantı etkin olduğu sürece konuğunuz *Yeni kod iste* düğmesine
+   tıklayabilir. Erişimi bağlantı kopmasından hemen önce onayladıysanız tarayıcı
+   önce izninin zaten olup olmadığını kontrol eder. Yalnızca davet etmek
+   istediğiniz konuktan aldığınız kodu onaylayın. Studio’nun yerel video kodu
+   bundan ayrıdır.
+8. İkinci bir tarayıcı eklemek için (örneğin bilgisayarın yanında bir telefonda)
+   ilk tarayıcının bağlanmasını bekleyin. Studio’da **Cihaz ekle** düğmesine
+   tıklayın. Aynı özel bağlantı artık 10 dakika boyunca ikinci bir tarayıcıyı
+   kabul eder. Sayfayı erken açtıysanız yenileyin. İkisi aynı IP adresini
+   paylaşsa bile 6. ve 7. adımları ikinci tarayıcının kendi koduyla tekrarlayın.
+   Studio, **Cihaz 1** ve **Cihaz 2** öğelerini onay sırasına göre listeler.
+9. Videoyu eklediyseniz her izleyici **Seans** sekmesinde
+   **Canlı izle** düğmesine basabilir. Studio, ilk izleyici bağlandığında
+   oyun penceresini yakalamaya başlar. Oynatıcı sesi kapalı olarak başlar.
+   Oyun sesi varsa **Sesi aç** düğmesine tıklayın. Uzaktan video yalnızca
+   canlıdır; duraklatma veya geri sarma yoktur.
+
+İnternet üzerinden paylaşımda her iki mod da 30 fps hızında en fazla 1920 × 1080
+çözünürlüğü hedefler. Studio pencerenin en-boy oranını korur ve daha küçük
+pencereleri büyütmez.
+[Alınan görüntüyü oynatıcıda kontrol edebilirsiniz](#oynatıcıyı-kullanma).
+
+Her tarayıcı kendi oturum çerezini saklar. Hesap gerekmez. Bir sekme kapatılsa
+veya yeniden yüklense de izni korunur. Tarayıcıda çerez hâlâ dururken bağlantıyı
+aynı tarayıcıda yeniden açın. Canlı video izlerken aynı sekmeyi hızlıca yeniden
+yüklerseniz Gözlemci, tarayıcı hâlâ yetkiliyse sesi kapalı olarak yeniden
+bağlanmayı dener. Gerekirse **Canlı izle** düğmesine yeniden basın.
+
+*Bir mühendisin turlarınızı görmesine izin verme.* **Yarış mühendisi**
+modunda, Studio’da yetkili cihazın satırındaki
+**Bu mühendisin turlarımı görmesine izin ver** kutusunu işaretleyin. O
+tarayıcıda [Turlar](#126-seansın-turları) görünümü açılır. Her cihazın kendi
+kutusu vardır. Turları geri almak için işareti kaldırın.
+
+*Yarışlar arasında.* Mühendisiniz pit ziyaretleri, yarışın yeniden başlatılması
+ve seans değişiklikleri boyunca eşleşmiş kalır. Kayıt yerel pilotu
+doğrulayamazsa özel değerlerin yerini **Pilot bekleniyor** ifadesi alır. LFS
+sizi yeniden doğruladığında güncel veriler otomatik olarak geri gelir.
+
+*Pilot değişimleri.* Aracınızı başka bir pilot sürerken uzaktaki mühendis
+yalnızca herkese açık zamanlamayı görür. Kontroller devre dışı kalır ve video
+duraklar. Yayın yapıyorduysanız tarayıcı, siz döndüğünüzde videoyu sürdürmeyi
+dener. [Pit kontrolünün](#sonraki-pit-stop-f12) kendi izni vardır.
+
+*Erişimi sonlandırma.* Bir tarayıcıyı kaldırmak için Studio’da o cihazın
+satırındaki **Bağlantıyı kes** düğmesine tıklayın. Konuk da kendi tarayıcısında
+**Bağlantıyı kes** düğmesine tıklayıp onaylayabilir. Diğer tarayıcı bağlı kalır.
+Son cihazın bağlantısı kesildiğinde paylaşım sona erer. Studio’daki
+**Paylaşımı durdur** düğmesi herkesin erişimini sonlandırır. Modu veya ağ
+erişimini elle değiştirmek, Gözlemci sayfasını devre dışı bırakmak, Studio’dan
+çıkmak ya da tüneli kaybetmek de paylaşımı sonlandırır. Video izinlerini
+değiştirmek için yeni bir bağlantı oluşturun.
+
+Sayfa, sayfa başlığındaki görüntü, pist görüntüsü, seans verileri, paylaşılan
+pilot telemetrisi ve turları, izin verilen kamera seçimleri ve videoyu
+başlatmak için karşılıklı gönderilen bağlantı bilgileri Cloudflare üzerinden
+iletilir. Geçici Quick Tunnel hizmeti
+test amaçlıdır ve kullanılabilirlik garantisi sunmaz. Yalnızca bu hizmet
+üzerinden göndermeye razı olduğunuz verileri paylaşın.
+
+İki izleyici tek bir Windows pencere yakalamasını paylaşır. Oyun bilgisayarı,
+bağlı her izleyici için ayrı bir WebRTC yayını kodlayıp gönderir; bu nedenle
+ikisine de yetecek yükleme kapasitesi bırakın. Video ve isteğe bağlı ses
+doğrudan her izleyiciye gider. Tünelden geçmezler. Cloudflare’in STUN
+sunucusu her cihazın kendi genel adresini bulmasına yardımcı olur. Ev sahibi
+ve her izleyici birbirinin genel IP adresini görebilir. Medya aktarma
+sunucusu yoktur. Her izleyicinin genel IPv4 adresi, sayfayı açarken
+kullanılan adresle aynı olmalıdır. IPv6, VPN, kısıtlayıcı NAT veya
+engellenmiş UDP videoyu engelleyebilir. Yalnızca video başarısız olursa
+zamanlama, harita, pilot kartları ve paylaşılan telemetri çalışmaya devam
+eder.
+
+Video başarısız olduğunda sayfa nedenin nerede olduğunu söyler: konuğun
+tarayıcısı ev sahibinin doğrulayabileceği genel bir IPv4 adresi vermemiştir;
+ev sahibinin bilgisayarı genel bir adres bulamamış veya LFS penceresini
+yakalayamamıştır; ev sahibinin ağı her hedef için farklı bir genel bağlantı
+noktası kullanır; iki ağ arasında doğrudan bir yol kurulamamıştır; ya da
+bağlantı başladıktan sonra kesilmiştir. Studio aynı nedeni, adres içermeden
+günlüğüne yazar.
+
+### 12.9. Video
+
+Sayfa oyunun görüntüsünü gösterebilir. LFS penceresini Studio yakalar veya
+LFS bilgisayarındaki tarayıcı paylaşır.
+
+#### LFS’nin çalıştığı bilgisayarda yayın
+
+Windows’ta canlı görüntü için Studio’da **LFS videosunu paylaş** düğmesini
+kullanın. Windows yükleyicisi video bileşenlerini içerir. Uygulamayı
+Windows’ta kaynak koddan çalıştırıyorsanız bunları
+`pip install -e ".[studio,video]"` komutuyla ekleyin. Canlı bir seansta az
+önce yaşananları yerel olarak yeniden izlemek için
+[tarayıcının pencere seçicisini](#pencereyi-tarayıcıda-seçme)
+kullanın.
+
+Tek bir LFS penceresini açık tutun; pencere simge durumuna küçültülmemiş
+olmalı ve görüntü oluşturmayı sürdürmelidir. Tam ekran için kenarlıksız modu
+kullanın. Özel tam ekran boş bir görüntü verebilir. Araç sürerken LFS’de
+kokpit görünümünü seçin. Studio’dan seyirci videosu paylaşmak **Otomatik**
+modunu başlatır. **Yarış mühendisi** modu pilotun kendi görünümünü korur.
+
+#### Canlı video paylaşma
+
+Bu adımlarda yerel video kodu kullanılır. Özel bir internet daveti için
+[internet üzerinden paylaşma](#sayfayı-internet-üzerinden-paylaşma) bölümündeki
+adımları izleyin.
+
+1. Gözlemci sayfasını etkinleştirin. Telefonda, tablette veya ikinci bir
+   bilgisayarda izlemek istiyorsanız önce güvenilir bir ağda
+   [yerel ağ erişimini etkinleştirin](#sayfayı-paylaşma). Sayfa ve bağlantı
+   istekleri şifrelenmemiş HTTP kullanır. LFS’nin çalıştığı bilgisayarda
+   izleyecekseniz ağ erişimini kapalı bırakın.
+2. LFS’nin çalıştığı bilgisayarda, Studio’daki **Gözlemci** →
+   **Video ve ses** bölümünü açın. Video ve ses başlangıçta kapalıdır.
+   İsterseniz **LFS sesi** kutusunu işaretleyin, ardından
+   **LFS videosunu paylaş** düğmesine tıklayın. Paylaşımı yalnızca bu
+   bilgisayarın başındaki biri başlatabilir. Studio, tek kullanımlık altı
+   haneli bir kod gösterir.
+3. WebRTC destekleyen tek bir tarayıcı seçin. Bu bilgisayarda `127.0.0.1`
+   adresini kullanmak için **Tarayıcıda aç** düğmesine tıklayın. Yerel ağ
+   erişimi kapalıysa video kendiliğinden bağlanır. Başka bir cihazda,
+   Studio’nun gösterdiği normal ağ adresini açın.
+4. Oynatıcıyı **Seans** görünümünde bulun. Henüz bağlı değilse kodu
+   girin ve **Bağlan** düğmesine dokunun. Bağlanmak için beş dakikanız var.
+   Bu süre sınırı yalnızca katılmak için geçerlidir. Oynatıcı, sesi kapalı
+   olarak başlar. Oyunu duymak isterseniz **Sesi aç** düğmesine dokunun.
+
+Aynı izleyici sekmesi 15 saniye içinde yeniden yüklenirse Gözlemci, Studio’ya
+yeniden bağlanmayı dener. Kısa bir duraksama olabilir. Oynatıcı yine sesi
+kapalı olarak başlar. Bu yalnızca daha önce bağlanmış bir izleyici için
+geçerlidir. Kod yine tek kullanımlıktır. **Videoyu durdur** düğmesi ve mod
+değişiklikleri bu kurtarma işlemini iptal eder.
+
+Zamanlama durur ama video gelmeye devam ederse oynatma sürer. Tarayıcı Studio
+ile bağlantısını kısa süreliğine kaybederse, yeniden bağlanmayı denerken
+sekmeyi açık bırakın.
+
+Zamanlama için kod gerekmez. Başka bir sekmede veya başka bir cihazda
+izlemek için ya da kodun süresi dolarsa veya yeniden bağlanma başarısız
+olursa yeni bir kod gerekir. Studio’da, paylaşım hâlâ etkinse
+**Videoyu durdur** düğmesine, ardından **LFS videosunu paylaş** düğmesine
+tıklayın. Beş yanlış koddan sonra oynatıcı 30 saniye beklemenizi ister.
+
+Studio, Windows Graphics Capture özelliğini yalnızca izleyici bağlandığında
+başlatır. `LFS.exe` uygulamasına ait oyun penceresini yakalar. Masaüstü,
+diğer pencereler, mikrofon ve web kamerası gizli kalır. Alıcı tarayıcının
+ekran paylaşımı iznine ihtiyacı yoktur. Kod, kamera kontrolü vermez. Bu
+yerel bağlantıda WebRTC, canlı görüntüyü doğrudan tek bir izleyiciye iletir.
+Her iki mod da 30 fps hızında en fazla 1920 × 1080 çözünürlüğü hedefler.
+Studio pencerenin en boy oranını korur ve daha küçük pencereleri büyütmez.
+Bilgisayarın kareleri kodlaması tekrar tekrar fazla uzun sürerse Studio 720p
+çözünürlüğe inebilir ve kapasite geri geldiğinde orijinal çözünürlüğü
+yeniden dener. LFS’nin çalıştığı bilgisayarda bile yeniden oynatma
+arabelleği yoktur.
+
+**LFS sesi** seçeneği, Windows’un 20348 veya sonraki derlemelerinde oyunun
+kendi sesini yakalar. Ses izi kullanılamıyorsa oynatıcı **Ses yok** mesajını
+gösterir ve video sessiz devam eder. Başladıktan sonra ses eklemek için
+videoyu durdurun, Studio’da **LFS sesi** kutusunu işaretleyin ve yeni bir
+kod oluşturun. **Ses kesildi** mesajını görürseniz videoyu açık bırakın.
+Ses izi geri gelir gelmez oynatıcı kaldığı yerden devam eder ve sesi kapatma
+ayarınızı hatırlar. **Sesi kapat** ve **Sesi aç** düğmeleri yalnızca
+oynatıcıyı etkiler. Pilot LFS’yi duymaya devam eder. Pencere
+değiştirdiğinizde oyunun sesi kesiliyorsa LFS ses seçeneklerinde
+*Sound when window is inactive* ayarını etkinleştirin. Gözlemci, Windows ses
+karıştırıcısına dokunmaz ve diske video veya ses kaydetmez.
+
+Performans düşerse Studio’da **Videoyu durdur** düğmesine tıklayın. Bu işlem
+bekleyen kodu iptal eder veya etkin yayını sonlandırır ve oyun penceresini
+serbest bırakır. Zamanlama ve telemetri devam eder. **Yarış mühendisi** ile
+**Seyirci** arasında geçiş yapmak da videoyu sonlandırır. Zamanlama
+çalışıyor ama video bağlanamıyorsa WebRTC desteğini ve ağın cihazların
+birbiriyle iletişim kurmasına izin verip vermediğini kontrol edin, ardından
+yeni bir kod deneyin.
+
+#### Pencereyi tarayıcıda seçme
+
+1. Studio’daki videoyu kapalı bırakın. Başka bir cihaz için, tarayıcıyı
+   açmadan önce yerel ağ erişimini etkinleştirin. LFS’nin çalıştığı
+   bilgisayarda, Studio’nun gösterdiği `http://127.0.0.1` adresini portuyla
+   birlikte Chrome veya Edge tarayıcısında açın.
+2. [Oynatıcıda](#oynatıcıyı-kullanma) isterseniz **LFS sesi** kutusunu
+   işaretleyin, ardından **LFS penceresini göster** düğmesine tıklayın. Oyun
+   penceresini her seferinde yeniden seçin; ev sahibinin sayfası yeniden
+   yüklendikten sonra da. Oynatıcı, ekranları ve tarayıcı sekmelerini
+   reddeder. Seçenek sunulursa yalnızca uygulama sesine izin verin.
+   **Ses yok** mesajını görürseniz pencereyi yeniden seçin ve tarayıcınızın
+   pencerenin sesini sunup sunmadığını kontrol edin. Gözlemci, sistem sesini
+   ve tanımlanamayan ses izlerini atar.
+3. Önizlemede doğru pencerenin göründüğünü kontrol edin. Canlı görüntüyü
+   bir başka cihaza göndermek için **Videoyu paylaş** veya
+   **Videoyu ve sesi paylaş** düğmesine tıklayın. Diğer cihazda normal ağ
+   adresini açın, yeni kodu aynı sekmede girin ve **Bağlan** düğmesine
+   dokunun. Video, sesi kapalı olarak başlar ve yerel gecikmeli oynatma
+   sırasında bile canlı pencereyi takip eder.
+4. Uzak yayını sonlandırıp önizlemeyi korumak için **Paylaşımı durdur**
+   düğmesine tıklayın. İkisini de sonlandırmak için ev sahibinin
+   tarayıcısında **Videoyu durdur** düğmesine tıklayın.
+
+Tarayıcının pencere seçicisi her iki modda da 30 fps hızında
+en fazla 1920 × 1080 çözünürlük ister. **Yarış mühendisi** modu canlı kalır;
+yeniden oynatma arabelleği ve kamera kontrolleri yoktur. Bir takım
+arkadaşınız için ses ekleseniz bile yerel oynatıcı, sesi kapalı olarak
+başlar. **Monitör** görünümünde ses, gecikmeli oynatmayı takip eder. Yankı
+duyarsanız LFS’nin çalıştığı bilgisayardaki tarayıcıda **Sesi kapat**
+düğmesine tıklayın. Her oynatıcı kendi sesini kontrol eder.
+
+#### Oynatıcıyı kullanma
+
+Ev sahibi videoyu internet üzerinden paylaşıyorsa **Canlı izle** düğmesine
+basın. Gözlemci içinde görünüm değiştirdiğinizde aynı bağlantı ve yayın
+korunur. Dokunmatik ekranlarda, bunu destekleyen tarayıcılar sayfanın
+tamamında yanlışlıkla aşağı çekerek yenilemeyi engeller. Sayfayı tarayıcı
+menüsünden yine de yeniden yükleyebilirsiniz.
+
+Yerel ağınız veya internet üzerinden alıcı cihazdaki video kalitesini
+kontrol etmek için **Seyirci** modunda **Büyüt** düğmesine tıklayın veya
+**Yarış mühendisi** modunda **Pilot** görünümünü açın. Oynatıcı, aldığınız
+çözünürlüğü gösterir. Desteklendiği yerlerde yaklaşık kare hızı birkaç
+saniye sonra görünür. Kaynak pencere, bilgisayar, tarayıcı, kodlayıcı ve ağ
+yayını sınırlayabilir. Oyun penceresi Full HD olsa bile daha düşük bir
+çözünürlük veya kare hızı mümkündür.
+
+**Yarış mühendisi** modunda oynatıcı **Seans** ve **Pilot** görünümlerinde
+kullanılabilir; **Turlar** görünümünde yoktur.
+[Pilot panelinin](#123-gözlemlenen-pilot-paneli) yanında büyük bir canlı
+görüntü için **Pilot** görünümünü açın. Pilotun LFS penceresini kamera
+kontrolleri olmadan görürsünüz. Bir kart veya harita için pilot seçmek
+görüntüyü değiştirmez. Bu iki görünümden doğrudan **Tam ekran** moduna
+geçebilirsiniz. Orada panelinin başlığı **Pilot görünümü**, seyirci için ise
+**Monitör** olur.
+
+Oynatıcıda **Tam ekran** düğmesine tıklayın veya görüntüye çift tıklayın.
+Tarayıcı kendi tam ekran modunu kullanamıyorsa oynatıcı tarayıcı penceresini
+doldurur. Kontrolleri göstermek için görüntüye dokunun veya fare imlecini
+hareket ettirin. Geri dönmek için **Tam ekrandan çık** düğmesini seçin veya
+Esc tuşuna basın. Kamera araçları yalnızca kamera izni olan bir tarayıcıda
+kullanılabilir.
+
+Gözlemci, oyun alanını tanıdığında pencere çerçevesini kırpar. Pilotun
+Race Engineer overlay’i ayrı pencereler kullanır ve gizli kalır. LFS’nin
+kendi penceresinin içine çizdiği her şey, örneğin F9 paneli, görünür kalır.
+
+### 12.10. Monitör, Reji ve grafikler
+
+Seyirci modunda görüntü bir yayının monitörüdür. **Reji**, LFS’in herkese
+gösterdiği aracı ve görünümü seçer; **Grafikler** ise grafikleri görüntünün
+üzerine yerleştirir.
+
+#### Monitör
+
+**Seyirci** modunda videoyu **Seans** görünümünde başlatıp izleyin.
+Kompakt oynatıcıdaki **Büyüt** düğmesine tıklayarak **Monitör** görünümünü,
+kullanabildiğiniz oynatma kontrolleriyle birlikte açın. İşaretlediğiniz
+pilotlar görüntünün altında kalır. Aynı yayında kalarak önceki görünümünüze
+dönmek için **Geri** düğmesine tıklayın. Büyütülmüş oynatıcı aynı kamera ve
+tekrar izinlerini kullanır.
+
+**Monitör** görünümünde [sıralama](#122-seansı-takip-etme) videonun
+yanında veya altında görünür. Kamera kontrolleri açıksa tabloya dönmek için
+**Sıralama** öğesini seçin.
+
+Görüntü, tam ekranda kaybolan düz bir monitörün içinde yer alır. Çerçeve,
+oyunun en boy oranını korur.
+
+#### Grafikler
+
+**Monitör** içinde **Grafikler** düğmesine basmadığınız sürece Gözlemci, LFS
+görüntüsünün üzerine hiçbir şey çizmez; grafikler bir spor
+yayınınınkilerdir. Yanındaki **Grafikleri seç** düğmesinde üçünün her biri
+için bir kutu vardır; işaretini kaldırdığınız grafik, yeniden işaretleyene
+kadar gösterilmez:
+
+- **Sıralama**: sıralama sol üsttedir; yarışta lidere olan farkla, antrenman
+  ve sıralamada en iyi turla. On satırdır ve daha geride olan kameradaki
+  araç iki komşusunun arasında gösterilir.
+- **Kamerada**: kameradaki pilot sol altta sırası ve en iyi turuyla yer
+  alır; başka bir araca bir saniyeden yakın olduğunda mücadele ve fark da
+  gösterilir.
+- **Mücadele**: mücadele ve fark sağ altta iki isimle birlikte bir kez daha
+  gösterilir.
+
+Grafikler tarayıcınıza aittir ve tarayıcı seçimi hatırlar; gecikmeli
+izlemede de görüntünün zamanlamasını izler ve okunamayacak kadar küçük bir
+görüntüde ya da mühendis videosunda çizilmez.
+
+#### Reji
+
+**Reji** panelinde LFS’in dört görünümü ve bunların altında **Çekimler**
+sırası bulunur: **Önden**, **Yandan**, **Alçak** ve **Pist kenarı**.
+**Otomatik**, aracı ve görünümü kendisi seçer ve nedenini söyler.
+[Reji](#109-reji) her kontrolü açıklar.
+
+*Görüntüyü Studio’dan seçme.* **Gözlemci → Seyirci** modunda sayfayı
+etkinleştirin ve kaydı durdurun. InSim, seyirci olduğunuzu veya çok oyunculu
+bir tekrar izlediğinizi doğruladığında Studio’daki **Reji** seçicisini
+kullanarak bir pilot ve **TV**, **Kokpit**, **Takip** veya **Havadan**
+görünümlerinden birini ya da **Çekimler** satırındaki çekimlerden birini
+seçin. Gözlemci sayfasını açmak mevcut görünümü değiştirmez. Bu seçiciyi,
+yüzen overlay’i açmadan ve iki tarayıcıdan hiçbirine kamera kontrolü
+vermeden, internet üzerinden paylaşım sırasında da kullanabilirsiniz. Oyun
+ve her iki video yayını aynı görünümü gösterir. Kartlar ve
+**Haritada takip et** seçeneği bağımsız kalır. **Yarış mühendisi** modunda
+kamera kontrolü kullanılamaz.
+
+**Reji** düğmesi sayfanın üst kısmındadır. Kontrolleri, o sırada
+kullandığınız sayfanın üzerinde bir panel olarak açar. Panel, her geçişi
+görebilmeniz için görüntünün altında durur. Paneli başlığından tutup
+sürükleyin; yeniden açıldığında bıraktığınız yerde belirir. Sayfayı Studio
+açtığında, siz kapalı bırakmadıysanız panel zaten açıktır. Telefonda alt
+kenar boyunca açılır. **Monitör** görünümü, aynı paneli kendi düğmesiyle
+yerine sabitlenmiş olarak açar. Düğmedeki kilit, bu tarayıcının izni
+olmadığını gösterir. İzni nasıl alacağınızı görmek için düğmeye tıklayın.
+
+Studio, doğrudan paylaştığı **Seyirci** videosunu birinin aldığını
+doğruladığında LFS’de F9 ile F10 arasında dönüşümlü geçiş yapmaya başlar.
+Bunun için oyunda seyirci olmanız veya çok oyunculu bir tekrar oynatıyor
+olmanız gerekir. Kullanılmamış bir eşleştirme kodu, tarayıcıda elle seçilen
+bir pencere ve **Yarış mühendisi** modu panellere dokunmaz. LFS kendi ad, zaman ve
+sıra bilgilerini korur.
+
+**LFS paneli** seçeneğini [Reji panelinde](#109-reji), Studio’da veya yerel
+ya da yerel ağ kamera izni olan tarayıcıda kullanın. İnternet üzerinden
+bağlanan konuklar sonucu görür. Oyunda panel değiştirirseniz kontrol
+Studio’dan oyuna geçer. Studio’nun devam etmesi için bir düğme seçin. Yayın
+sona erdiğinde Studio, LFS değişikliği aynı seansta doğrularsa önceki paneli
+geri yüklemeye çalışır. Baştaki panel bilinmiyorsa kendi açtığı paneli
+kapatır.
+
+#### Kamera kontrolünü paylaşma
+
+Bu adımlar, bu bilgisayardaki veya yerel ağınızdaki bir operatör için
+geçerlidir. İnternet üzerinden bağlanan bir konuk için
+[Studio’daki ayrı izni](#sayfayı-internet-üzerinden-paylaşma) kullanın.
+
+1. Kaydı durdurun ve sayfayı **Seyirci** modunda etkinleştirin. Yüzen
+   [reji paneli](#109-reji) isteğe bağlıdır. Başka bir cihaz için önce yerel
+   ağ erişimini etkinleştirin.
+2. Bu bilgisayarda **Tarayıcıda aç** düğmesine tıklayın. Sayfa, kontroller
+   hazır olarak açılır ve Studio **Kamera kontrolüne izin ver** kutusunu
+   işaretler. Yerel ağınızdaki bir kamera operatörü için bu kutuyu kendiniz
+   işaretleyin, **Kontrol bağlantısını kopyala** düğmesini kullanın ve
+   bağlantıyı gizli tutun.
+
+Kontrol bağlantısına sahip olan herkes tarayıcıda **Reji** panelini açabilir
+ve görünümler, **Çekimler**, sıralamada ↑ ve ↓ ile geçiş, **İzle**,
+**Otomatik** ve **LFS paneli** dahil [panelin kontrollerini](#109-reji)
+kullanabilir. Bir MPR’de bu bağlantı, operatörün LFS’deki tekrarı
+duraklatmasına veya tekrarda gezinmesine de olanak tanır. Doğrudan bir
+pilota geçmek için o pilotun [menüsünü](#haritada-bir-aracı-takip-etme) açın
+ve **LFS’de göster** komutunu seçin. Kaplama istekleri yalnızca masaüstü
+panelinden yapılabilir. Sayfa şifrelenmemiş HTTP kullanır. Güvenilir bir ağ
+kullanın ve bağlantıyı gizli tutun. Bağlantıyı iptal etmek için
+**Kamera kontrolüne izin ver** kutusunun işaretini kaldırın, sayfayı devre
+dışı bırakın, açıksa yüzen paneli kapatın veya Studio’dan çıkın. Kaydı
+başlattığınızda ya da internet üzerinden paylaşımı başlattığınızda veya
+durdurduğunuzda önceki bağlantıların da süresi dolar. Paylaşım sürerken, LFS
+kamera değişikliklerine izin verdiğinde bu bilgisayardan reji yapmak için
+**Tarayıcıda aç** düğmesine tıklayın. Kontrolü internet üzerinden bağlanan
+bir konuğa verdiğinizde o tarayıcı bağlantısı iptal edilir. Kontrolü geri
+almak için konuğun iznini iptal edin ve **Tarayıcıda aç** düğmesine yeniden
+tıklayın.
+
+Yüzen kamera panelini de açtıysanız, kontrolü verdikten sonra Studio’da
+**Yüzen kontrolleri gizle** kutusunu işaretleyebilirsiniz. Erişimi iptal
+ettiğinizde panel önceki görünürlük durumuna döner.
+
+*Görüntüyü bir konuğun seçmesine izin verme.* Bu isteğe bağlı izin yalnızca
+mevcut **Seyirci** daveti için geçerlidir.
+
+1. InSim kamera değişikliklerine izin verdiğinde, Studio’da yetkili cihazın
+   satırındaki **Konuğum LFS pilotunu ve kamerasını seçebilsin** kutusunu
+   işaretleyin. Bunu bağlantıyı oluşturmadan önce yaptıysanız ilk cihazın
+   izni zaten vardır. Ayrı bir kontrol bağlantısı gerekmez.
+2. Konuğun sayfasında **Reji** düğmesindeki kilit kaybolur. Konuk paneli açar
+   ve bir pilot ile bir görünüm seçer. Paylaşılan videoyu izleyen herkes
+   değişikliği görür.
+3. Kamerayı aynı anda yalnızca bir konuk kontrol edebilir. Diğer cihazın
+   kutusunu işaretlemek kontrolü o cihaza devreder. Kutunun işaretini kaldırmak
+   veya InSim iznini kaybetmek kontrolleri hemen kaldırır. Her iki tarayıcı da
+   sayfayı ve varsa bağlı videoyu izlemeye devam edebilir.
+
+İnternet üzerinden bağlanan bir konuk **Otomatik** modunu kullanamaz, bir
+LFS tekrarını duraklatamaz, geri veya ileri saramaz ve kaplama indirme
+isteğinde bulunamaz. Bu konuk görünümleri ve dört **Çekimler** seçeneğini
+kullanabilir; **LFS paneli**, **Bu kamerayı atla** ve **Tümünü geri al** ise
+onda yoktur.
+
+#### Aksiyonu yeniden izleme
+
+*Seyirci modunda canlı seans.* Tarayıcının pencere seçicisini LFS’nin
+çalıştığı bilgisayarda desteklenen bir tarayıcıyla kullanırsanız, bellekte
+tutulan en fazla üç dakikalık videoyu yeniden izleyebilirsiniz. Kalite,
+yakalanan görüntüye ve tarayıcının kayıt yeteneklerine bağlıdır.
+Duraklatabilir, sürdürebilir, −10 veya +10 saniye atlayabilir ya da zaman
+çizelgesini sürükleyebilirsiniz. Bu düğmelerin yanındaki **Ağır çekim**, hızı
+1×, ½× ve ¼× arasında sırayla değiştirir. Canlı izlerken en yeni andan başlar
+ve geride kalır. 1× hıza dönene kadar ses yoktur. Harita, sıralama ve
+**Eylemler** yerel videonuzu takip eder. LFS ve diğer izleyiciler canlıda
+kalır. Canlı zamanlamaya dönmek ve kamera kontrolünü geri almak için
+**Canlı** veya **Geri** düğmesine basın. Duraklattığınız an arabellekten
+çıkarsa tarayıcı otomatik olarak canlıya döner. Yeni bir seans yeni bir
+arabellek başlatır. Arabelleğe alma desteği olmasa da canlı izleyebilirsiniz.
+
+*Çok oyunculu tekrar (MPR).* Normal bağlantı, LFS’de hiçbir şeyi
+değiştirmeden izlemenizi sağlar.
+[Yerel operatör erişimiyle](#kamera-kontrolünü-paylaşma) zaman çizelgesi,
+duraklatma düğmesi ve **Ağır çekim** LFS’de oynatılan tekrarı kontrol eder.
+Bu, yerel ağdaki operatörün **Reji** paneli için de geçerlidir. İzleyen
+herkes bu hızı görür ve düğme LFS’nin bildirdiği hızı gösterir. Bu erişimi
+kaldırırsanız veya Studio’yu kapatırsanız tekrar normal hızına döner.
+Tekrarlar için ayrı bir üç dakikalık arabellek yoktur.
+
+**Monitör** görünümünde, **Eylemler** listesindeki bir olayın zaman
+damgasına (↶) tıklayarak olayı yaklaşık beş saniye öncesinden veya mevcut en
+erken noktadan itibaren izleyin. Bir MPR’de LFS o noktaya atlar ve ilgili
+pilotu pistte belirleyebilirse kamerayı o pilota çevirir. Harita hedefi ve
+A–D seçimleriniz değişmez. Canlı bir yayını geri sardığınızda yalnızca o
+anda kaydedilmiş kamera görünümü gösterilir.
 
 [Bölümlere dön](#bölümler)
 

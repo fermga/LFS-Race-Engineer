@@ -19,7 +19,7 @@ F. Martinez Gamo (wuu in LFS, naiqun bei CESAV) entwickelte LFS Race Engineer. D
 | Live | [9. Aufnahme](#9-eine-sitzung-aufnehmen) · [10. Overlay](#10-der-tab-overlay) · [11. VR](#11-vr-spiegelung) · [12. Beobachter](#12-der-tab-beobachter) |
 | Auf der Strecke | [Verkehr und Radar](#107-direkte-gegner-und-verkehr-unterscheiden) · [Live-Karte und Farben](#108-live-karte-und-farben) · [Fahreranzeige](#123-bereich-des-beobachteten-fahrers) · [Sektoren vergleichen](#124-sektoren-live-vergleichen) · [Runden der Sitzung](#126-runden-der-sitzung) |
 | Nachschlagen | [13. Karte und Höhenprofil](#13-streckenkarte-und-höhenprofil) · [14. Menüs und RAF](#14-menüs-und-import-aus-wiederholungen) · [15. Fahrzeugdaten](#15-fahrzeugdaten) · [16. Dateien und Sicherungen](#16-dateien-und-sicherungen) |
-| Freigabe | [Die Seite teilen](#die-seite-teilen) · [Live-Video teilen](#live-video-teilen) · [Freigabe über das Internet](#freigabe-über-das-internet) · [Kamerasteuerung freigeben](#kamerasteuerung-freigeben) · [Nächster Stopp (F12)](#nächster-stopp-f12) |
+| Freigabe | [Die Seite teilen](#die-seite-teilen) · [Live-Video teilen](#live-video-teilen) · [Freigabe über das Internet](#freigabe-über-das-internet) · [Kamerasteuerung freigeben](#kamerasteuerung-freigeben) · [Nächster Stopp (F12)](#nächster-stopp-f12) · [Monitor, Regie und Einblendungen](#1210-monitor-regie-und-einblendungen) · [Regie](#109-regie) |
 | Hilfe | [17. Beispiele](#17-drei-praxisbeispiele) · [18. Fehlerbehebung](#18-fehlerbehebung) · [19. Grenzen](#19-ergebnisse-einordnen) |
 
 ## 1. Installation und Updates
@@ -54,7 +54,8 @@ Beende vor einem Update die Aufnahme und schließe Studio. Installiere die
 neue Version im bisherigen Ordner. Beim Wechsel von der alten Anordnung mit
 gestapelten Fenstern öffnen sich Karte und Höhenprofil rechts. Größe und
 Position des Hauptfensters sowie die Sichtbarkeit des Aufnahmeprotokolls
-bleiben erhalten.
+bleiben erhalten. Die Seite des Installationsprogramms für den Rundenordner
+schlägt den bereits verwendeten vor.
 
 Meldet das Installationsprogramm fremde Dateien im Ordner, wähle einen leeren
 Ordner oder die bisherige Installation von LFS Race Engineer. Bei der
@@ -332,7 +333,9 @@ die Schaltflächen rechts.
 - **Aufnahmen ordnen…** bringt Aufnahmen früherer Versionen in den Ordner
   ihrer Strecke und ihres Fahrzeugs. Du siehst zuerst, was wohin kommt, und
   vor deiner Bestätigung wird nichts verschoben. Ordner, die du selbst
-  benannt hast, sind anfangs nicht markiert.
+  benannt hast, sind anfangs nicht markiert. Außerdem entfernt es die Ordner
+  ohne Runden, die frühere Versionen hinterlassen haben, und lässt Aufnahmen
+  ohne Angabe von Fahrzeug oder Strecke an ihrem Platz.
 
 Beim Verschieben ersetzt Studio nie eine Datei. Auswahl und feste Referenz
 folgen den hier verschobenen Runden. Verschiebst du sie im Explorer, wähle
@@ -1277,15 +1280,20 @@ Pfeil von seiner letzten Position aus weiter, mit Tempo und Drehung des
 Fahrzeugs, damit er sich flüssig bewegt. Der Beobachter bewegt die Pfeile
 zwischen den Positionen, die er schon erhalten hat.
 
-Die Ebene zeigt die ganze Strecke, bis du sie näher holst. Klicke auf die
-Lupe unten links in der Ebene über LFS.
-Drehe dann das Mausrad oder verwende − und +. Die nähere Karte folgt dem
-beobachteten Fahrzeug, Norden bleibt oben, und ihr Titel zeigt, wie viele
-Meter sie umfasst. Die Rahmen-Schaltfläche oder ein Doppelklick zeigt
-wieder die ganze Strecke. Klicke erneut auf die Lupe, wenn du fertig bist.
-Bis dahin bleiben die Schaltflächen sichtbar. Danach ändern weder das
-Mausrad noch ein versehentlicher Klick etwas. Studio merkt sich den Zoom.
-Solange die Overlays gesperrt sind, reagiert die Ebene nicht auf die Maus.
+Die Ebene zeigt die ganze Strecke, bis du sie näher holst:
+
+1. Klicke auf die Lupe unten links in der Ebene über LFS.
+2. Drehe das Mausrad oder verwende − und +. Die nähere Karte folgt dem
+   beobachteten Fahrzeug, Norden bleibt oben, und ihr Titel zeigt, wie viele
+   Meter sie umfasst.
+3. Die Rahmen-Schaltfläche oder ein Doppelklick zeigt wieder die ganze
+   Strecke.
+4. Klicke erneut auf die Lupe, wenn du fertig bist. Bis dahin bleiben die
+   Schaltflächen sichtbar; danach ändern weder das Mausrad noch ein
+   versehentlicher Klick etwas.
+
+Studio merkt sich den Zoom. Solange die Overlays gesperrt sind, reagiert die
+Ebene nicht auf die Maus.
 
 Um die theoretische Linie auf der Fahrbahn zu sehen, wähle **Streckenkarte**
 in der Liste der Ebenen und aktiviere **Theoretische Linie**. Es ist dieselbe
@@ -1371,6 +1379,19 @@ Studio verbindet sich direkt mit LFS, ohne Spieldateien zu lesen oder einen
 Browser zu öffnen. Ziehe das Fenster an der Überschrift. Es bleibt auch bei
 gesperrten Fahrebenen anklickbar.
 
+Fehlt die Kamerasteuerung, prüfe, ob du zuschaust oder eine
+Mehrspieler-Wiederholung abspielst. Verlasse die freie Ansicht (Shift+U),
+schließe Dialoge im Spiel, setze die Sitzung fort und warte, bis InSim
+die Fahrer bestätigt.
+
+Auf der [Beobachterseite](#121-die-seite-öffnen) arbeiten die Fahrerkarten
+und **Auf Karte folgen** unabhängig von **Regie**. Wähle denselben oder
+verschiedene Fahrer. Um die Steuerung der LFS-Kamera zu teilen, verwende den
+[LAN-Steuerlink](#kamerasteuerung-freigeben) oder erteile in Studio
+[einem Gast die Kameraberechtigung](#freigabe-über-das-internet).
+
+#### Ansichten und Fahrten
+
 - Die Zuschauerkamera startet standardmäßig mit **TV**. Wechsle zwischen
   **TV**, **Cockpit**, **Verfolger** und **Luftbild**, ohne den Fahrer zu
   wechseln. Beim Fahrerwechsel behält Studio die gewählte Ansicht bei.
@@ -1395,11 +1416,17 @@ gesperrten Fahrebenen anklickbar.
   Strecke auf sie, und ihre Nachbarn decken ihren Abschnitt ab; **Alle
   wieder nutzen** holt die ausgelassenen zurück. Studio merkt sich das für
   jede Strecke.
+
+#### LFS-Anzeige
+
 - **LFS-Anzeige** ändert das Bild für alle. **Reifen (F9)** zeigt die
   Reifentafel dauerhaft, **Schäden (F10)** die Schadensanzeige. **Wechsel** zeigt 12 Sekunden lang die Reifen und
   6 Sekunden lang die Schäden. **Aus** schließt diese Anzeigen. Beim
   Wechsel bleiben **Auto** und der aktuelle Fahrer erhalten. Die Pedalanzeige
   wählst du vor dem Start von LFS gesondert aus.
+
+#### Den Fahrer wählen
+
 - Wähle einen Fahrer oder klicke auf **Führender**. Mit ↑ **Vordermann**
   oder ↓ **Hintermann** wechselst du bei gleicher Ansicht zum nächsten
   verfügbaren Platz im Klassement. Die Schaltflächen folgen der Reihenfolge
@@ -1407,6 +1434,9 @@ gesperrten Fahrebenen anklickbar.
 - **Im Bild** markiert den von LFS bestätigten Fahrer. **Warte auf LFS**
   bedeutet, dass die Bestätigung eines manuellen Wechsels noch aussteht. Bleibt die Bestätigung
   durch LFS aus, weist dich das Fenster darauf hin.
+
+#### Meldungen
+
 - Das Fenster listet alle aktiven Meldungen nach Fahrerposition auf.
   Scrolle bei Bedarf zu weiteren Meldungen. Klicke auf **Ansehen**, um
   zum beteiligten Fahrer zu wechseln. Hellblau markiert einen Zweikampf
@@ -1421,6 +1451,9 @@ gesperrten Fahrebenen anklickbar.
   letzten Zwischenzeit unter seiner persönlichen Bestzeit liegt. Im
   Qualifying wird diese Zwischenzeit auch mit dem Tempo der vorläufigen
   Pole-Runde verglichen.
+
+#### Auto
+
 - **Auto** startet beim Öffnen dieses Fensters oder beim Freigeben des
   Zuschauervideos aus Studio. Die Zeitnahme allein ändert die Ansicht nicht.
   Die Automatik behält deine Ansicht bei und passt die Dauer jeder
@@ -1442,6 +1475,8 @@ gesperrten Fahrebenen anklickbar.
   Auto zu deiner Ansicht zurück. Ist deine gewählte Ansicht eine der
   Fahrten, behält Auto sie bei.
 
+#### Wiederholungen und Skins
+
 Bei einer Mehrspieler-Wiederholung zeigt der Beobachter *Wiederholung*
 oder *Pausiert*. Beim Pausieren bleiben die Fahrzeuge auf der Karte stehen
 und **Auto** stoppt. Zurückspulen löscht Zeitreferenzen und die Auswahl.
@@ -1455,17 +1490,6 @@ neu. Zeitnahme und Auswahl können dabei zurückgesetzt werden. Prüfe deine
 LFS-Einstellungen vor der Bestätigung. Hochauflösende Skins können
 LFS-Guthaben kosten. LFS kann die Anfrage auch dann bestätigen, wenn die
 Skins nicht verfügbar sind.
-
-Fehlt die Kamerasteuerung, prüfe, ob du zuschaust oder eine
-Mehrspieler-Wiederholung abspielst. Verlasse die freie Ansicht (Shift+U),
-schließe Dialoge im Spiel, setze die Sitzung fort und warte, bis InSim
-die Fahrer bestätigt.
-
-Auf der [Beobachterseite](#121-die-seite-öffnen) arbeiten die Fahrerkarten
-und **Auf Karte folgen** unabhängig von **Regie**. Wähle denselben oder
-verschiedene Fahrer. Um die Steuerung der LFS-Kamera zu teilen, verwende den
-[LAN-Steuerlink](#kamerasteuerung-freigeben) oder erteile in Studio
-[einem Gast die Kameraberechtigung](#freigabe-über-das-internet).
 
 [Zurück zum Inhalt](#inhalt)
 
@@ -1540,6 +1564,8 @@ Alle Zuschauer des Videos sehen dieselbe LFS-Kamera.
 | Einen Gast aus einem anderen Netz einladen | [Freigabe über das Internet](#freigabe-über-das-internet) | Der Gast fordert im Browser Zugriff an. Der Gastgeber hat zwei Minuten Zeit, den Code des Gastes in Studio einzugeben. Jeder Browser braucht eine eigene Freigabe. |
 | Das Bild für alle Zuschauer wählen | [Kamerasteuerung freigeben](#kamerasteuerung-freigeben) | Dieser PC ist berechtigt, wenn du im Modus **Zuschauer** auf **Im Browser öffnen** klickst. Andere Geräte brauchen deine Freigabe. Die Wahl des Fahrzeugs auf der Karte ändert nur deine Karte. |
 | Einen Stopp vorbereiten | [Nächster Stopp (F12)](#nächster-stopp-f12) | Der Fahrer erteilt dafür eine eigene Freigabe. Prüfe den Auftrag vor dem Senden. Der Fahrer entscheidet, wann er an die Box kommt. |
+| Ein Rennen mit Einblendungen übertragen | [Monitor, Regie und Einblendungen](#1210-monitor-regie-und-einblendungen) | Den Modus **Zuschauer** und das Video des Spiels. |
+| Die Runden deines Fahrers durchgehen | [Runden der Sitzung](#126-runden-der-sitzung) | Den Modus **Renningenieur**. Über das Internet die Erlaubnis des Fahrers. |
 
 Der normale LAN-Link bietet nur Lesezugriff. Auch Internetgäste erhalten
 zunächst nur Lesezugriff. Video ist in beiden Modi optional.
@@ -1552,7 +1578,8 @@ Modus **Renningenieur** fehlt. Unter **Browserzugriff** →
 Kamerasteuerung und im Modus **Renningenieur** die Boxenanweisungen
 freigeben. Für Gäste über das Internet vergibst du die Berechtigungen für
 jedes Gerät einzeln. Die Berechtigung für den ersten Gast kannst du schon
-vor dem Erstellen des Links festlegen.
+vor dem Erstellen des Links festlegen. Studio merkt sich
+**Beobachterseite aktivieren** über einen Neustart hinweg.
 
 #### LFS unter Windows als Zuschauer starten
 
@@ -1636,551 +1663,6 @@ oder Neustart zurück zu **Zuschauer**. Wähle erneut **Renningenieur**,
 um die Freigabe fortzusetzen. Soll die Verbindung zwischen Rennen
 bestehen bleiben, nutze die [Freigabe über das Internet](#freigabe-über-das-internet).
 
-#### Nächster Stopp (F12)
-
-Als Fahrer kannst du in Studio die Boxensteuerung für einen Ingenieur deines
-Vertrauens freigeben. Der Ingenieur bereitet den Stopp im Browser vor. Wann
-du an die Box kommst, entscheidest du selbst. Für die Boxensteuerung müssen
-die Live-Aufnahme, InSim, Studio und LFS auf demselben PC laufen. Das Video
-ist optional.
-
-1. Warte unter **Beobachter → Renningenieur**, bis Studio den lokalen Fahrer
-   auf der Strecke erkannt hat. Der normale Zeitnahmelink bleibt
-   schreibgeschützt. Aktiviere auf diesem PC
-   **Anweisungen für den nächsten Boxenstopp erlauben (F12)** und klicke
-   dann auf **Im Browser öffnen**. Für ein anderes Gerät in einem
-   vertrauenswürdigen LAN wähle **Link zur Boxensteuerung kopieren**.
-   Behandle den Link vertraulich. Wer ihn hat, kann die Anweisungen für
-   diesen Stopp ändern. Setze für jeden Stopp das Häkchen erneut und
-   verwende einen neuen Link.
-2. Aktiviere bei Internetzugriff in der Zeile des verbundenen Geräts
-   **Dieser Ingenieur darf meine Boxenstopps planen (F12)**. Wählst du ein
-   anderes Gerät, geht die Steuerung darauf über. Im Rennen ruht die
-   Berechtigung bei der Boxeneinfahrt oder einem Fahrerwechsel. Sie gilt
-   ohne neuen Code wieder, wenn du im selben Rennen dasselbe Auto wieder auf
-   der Strecke fährst und das Gerät weiterhin zugelassen ist. Entferne das
-   Häkchen, um die Berechtigung auch während der Pause zu entziehen.
-   Außerhalb eines Rennens ist jeder Stopp einzeln freizugeben. Das Häkchen
-   kannst du auch [vor dem Erstellen des Links](#freigabe-über-das-internet)
-   setzen.
-3. Öffne im Browser den Tab **Fahrer** und wähle neben **Beobachteter Fahrer**
-   die Option **Nächster Stopp**. Sie erscheint bei vorhandener Berechtigung,
-   sobald das Auto Anweisungen empfangen kann. Das Öffnen sendet noch keinen
-   Auftrag. Gib unter **Zielreichweite (Runden)** mit höchstens einer
-   Nachkommastelle an, für wie viele Runden der Tankinhalt
-   nach einem sofortigen Stopp reichen soll. Reicht er noch für 3 Runden
-   und du gibst `8,5` ein, brauchst du Kraftstoff für weitere 5,5 Runden.
-   Lass das Feld leer, um die Tankanweisung in F12 beizubehalten. Mit `0`
-   entfällt das Nachtanken. Reicht der Vorrat aus, zeigt die Vorschau
-   **Nicht nachtanken** und die Bestätigung sendet den Wert null.
-4. Eine positive Zielreichweite setzt einen gemessenen Verbrauch voraus.
-   Der Beobachter berechnet aus dem zuletzt gemessenen Verbrauch den
-   benötigten Tankfüllstand, höchstens 100 %. Davon zieht er den aktuellen
-   Füllstand ab. Die nachzutankende Menge rundet er für LFS auf ganze
-   Prozentpunkte auf. Für 5,5 zusätzliche Runden bei 3 % pro Runde brauchst
-   du 16,5 % des Tankvolumens. Ist genug Platz im Tank, lautet die Anweisung
-   an LFS daher 17 %. Prüfe die geschätzte Reichweite im Entwurf und in der
-   Übersicht. Sie berücksichtigt den freien Platz im Tank und kann durch
-   die Rundung etwas größer ausfallen als gewünscht. Unter Umständen reicht
-   auch ein voller Tank nicht aus.
-   Bei fester Rundenzahl ist die Zielreserve die geschätzte Reichweite
-   nach dem Stopp abzüglich der verbleibenden Renndistanz. Beide Angaben
-   sind in Runden. Der Rest der laufenden Runde zählt mit.
-   Rot bedeutet zu wenig Kraftstoff, Gelb weniger als eine
-   halbe Runde Reserve und Grün mindestens eine halbe Runde. Ohne gültigen
-   Bezugswert oder bei Rundenrückstand bleibt die Reserve verborgen.
-5. Für die zusätzliche Angabe der Tankmenge in Litern kann der Fahrer die
-   Tankgröße aus einer passenden `CAR_info.bin` im Studio-Profil bestätigen.
-   Bestätige nur, wenn der Wert dem vollen Tank dieses Fahrzeugs entspricht.
-   Benenne bei einem Mod den Export mit der sechsstelligen ID, z. B.
-   `012abc_CAR_info.bin`. Das Kästchen steht in Studio unter
-   **Lokale Berechtigungen** und nennt „Tankvolumen für“, das Fahrzeug und
-   die Liter.
-6. Wähle, ob Schäden repariert werden sollen. Unter **Reifenwechsel**
-   gibt es **Immer**, **Nie** und **Nach Verschleiß** mit einem prozentualen
-   Grenzwert. **Reifenmischung vorn** und **Reifenmischung hinten** legen
-   den Reifentyp je Achse fest. Druck in bar und Sturz in Grad sind immer
-   sichtbar, anfangs **Pro Rad**. Mit **Pro Achse** änderst du beide Seiten
-   gemeinsam. Dabei können die linken Werte nach rechts übernommen werden.
-   Lässt du Auswahl und Felder unverändert, bleibt die F12-Symmetrie erhalten.
-   Flügelwinkel lassen sich nur bei verstellbaren Flügeln ändern.
-7. **Änderungen prüfen** öffnet die Zusammenfassung. Mit **Zurück** kannst
-   du sie bearbeiten. Erst **Bestätigen und senden** übermittelt den
-   Auftrag an LFS. Sende ihn vor der Boxeneinfahrt. Ändert eine neue
-   Kraftstoffmessung den Auftrag, prüfe die aktualisierte Schätzung.
-   Nach dem Senden bleibt die Tankmenge trotz weiteren Verbrauchs fest.
-   LFS kann gemäß den Fahrzeuggrenzen andere Werte übernehmen. Der Druck
-   wird wie im Formular in bar zurückgemeldet. Ohne Antwort bleibt die
-   jeweilige Einstellung unbestätigt. Prüfe vor einem erneuten Versuch F12.
-   Die Rückmeldung bestätigt den von LFS angenommenen Wert. Welche Arbeiten
-   ausgeführt wurden, siehst du unter **Letzter Stopp**. Prüfe und bestätige
-   jeden neuen Auftrag. Beim Wiederverbinden wird kein alter Auftrag erneut gesendet.
-
-**Entwurf löschen** wirkt nur in diesem Browser. Wählst du **Setupänderungen
-zurücknehmen** und dann **Rücknahme bestätigen**, werden auch ausstehende
-Setupänderungen des Fahrers verworfen. Die Symmetrie wird
-zurückgesetzt, die Tank- und Verschleißvorgaben bleiben bestehen. Prüfe die
-Reparaturauswahl in F12. Bereits übermittelte Anweisungen bleiben nach
-Entzug des Zugriffs im Spiel erhalten.
-
-**Letzter Stopp** ist unter **Fahrer** auch ohne F12-Steuerung verfügbar.
-Sobald LFS den Abschluss meldet, siehst du die Standzeit. Mit Servicedaten
-erscheinen außerdem Stoppnummer, absolvierte Runden, gewechselte oder
-beibehaltene Reifen pro Rad, Tankvorgang, Reparaturen und Setupänderungen.
-Ein Strich bedeutet, dass der Reifentyp unbekannt ist. Erfasst der
-Beobachter die Boxenausfahrt, kann er die dann geschätzte Reichweite
-und die Zielreserve speichern. Nach dem Tanken ist für die Reserve
-eventuell eine weitere Zieldurchfahrt nötig.
-
-#### Die Seite teilen
-
-Der Zugriff von anderen Geräten ist anfangs ausgeschaltet. Für Gäste
-außerhalb deines Netzes nutze die [Freigabe über das Internet](#freigabe-über-das-internet).
-Für ein weiteres Gerät im lokalen Netz gehe wie unten beschrieben vor.
-Studio behält die Netzwerkeinstellung nach einem Neustart bei.
-
-1. Verbinde die Geräte mit demselben vertrauenswürdigen Netz und aktiviere
-   **Zugriff aus meinem lokalen Netzwerk erlauben**. Windows fragt eventuell
-   nach einer Berechtigung.
-2. Klicke auf **Adresse kopieren** und öffne den Link auf dem anderen Gerät.
-   Bei mehreren Adressen kopiert **Adressen kopieren** eine pro Zeile.
-   Wähle die für das gemeinsame Netz. Die Adresse `127.0.0.1` funktioniert
-   nur auf dem Rechner, der die Seite bereitstellt.
-
-Die lokale Seite verwendet HTTP ohne Passwort. Bei aktiviertem LAN-Zugriff
-kann jedes Gerät, das Adresse und Port erreicht, die Sitzung sehen, im Modus
-**Renningenieur** auch die Telemetrie und die Runden des Fahrers. Der
-Videocode schützt nur den Stream. Studio versucht zuerst Port 8765. Ist er
-belegt, wählt
-Studio einen freien Port und fügt ihn der Adresse hinzu. Kopiere den Link
-bei Änderungen erneut.
-
-Für die alleinige Nutzung auf diesem PC deaktiviere den lokalen Netzwerkzugriff
-und beende alle Interneteinladungen. Um die Seite für alle zu schließen,
-deaktiviere **Beobachterseite aktivieren**.
-
-#### Freigabe über das Internet
-
-Im Modus **Zuschauer** oder **Renningenieur** kannst du denselben privaten
-Link in bis zu zwei Browsern gleichzeitig verwenden. Jeder Browser braucht
-die Zustimmung des Gastgebers und erhält zunächst nur Lesezugriff. Jeder
-Gast kann bis zu vier Fahrer markieren und unabhängig von der LFS-Kamera
-einem Fahrzeug auf der Karte folgen.
-
-1. Öffne auf dem Windows-Spiel-PC **Beobachter** und wähle
-   **Beobachterseite aktivieren**. Lass **Zugriff aus meinem lokalen Netzwerk
-   erlauben** ausgeschaltet. Falls du schon ein lokales Video teilst, klicke
-   zuerst auf **Video beenden**.
-2. Wähle **Zuschauer** für die öffentliche Zeitnahme. Ein Zuschauerlink
-   erhält auch dann keinen Zugriff auf private Telemetrie, wenn du selbst
-   losfährst. Für Kraftstoff, Reifen und Fahrereingaben starte die Aufnahme
-   und wähle [**Renningenieur**](#renningenieur), sobald Studio den lokalen
-   Fahrer bestätigt. Bist du noch in der Garage, nutze die Option in Schritt 4.
-3. Öffne **Über das Internet teilen**. Verwende auf dem Spiel-PC die neueste
-   stabile offizielle Windows-Version von `cloudflared`. Findet Studio sie
-   nicht, öffnet **cloudflared herunterladen** die Downloadseite. Speichere
-   die Datei auf einem lokalen Laufwerk. Klicke auf **cloudflared.exe wählen**
-   und wähle `cloudflared.exe` oder `cloudflared-windows-amd64.exe`.
-4. Zum Koppeln vor dem Verlassen der Garage aktiviere
-   **Ingenieur vor Fahrtbeginn einladen**. Die Option erscheint bei
-   laufender Aufnahme und InSim-Verbindung, solange LFS dich noch nicht als
-   lokalen Fahrer erkannt hat. Dein Ingenieur kann warten, auch wenn bereits
-   andere Fahrzeuge auf der Strecke sind. Aktiviere bei Bedarf
-   **Live-Video aus dem Spiel teilen** und für den Spielton zusätzlich
-   **LFS-Ton**. Der Gast sieht das ganze Spielfenster einschließlich Menüs
-   und Chat. Um schon jetzt festzulegen, was dein Gast darf, aktiviere
-   **Gast darf Fahrer und Kamera in LFS wählen** oder für einen Ingenieur
-   **Dieser Ingenieur darf meine Boxenstopps planen (F12)**. Das erste
-   Gerät, das du zulässt, erhält diese Berechtigung, sobald LFS es erlaubt.
-5. Klicke auf **Privaten Link erstellen**. *Schritt 1* zeigt die verstrichene
-   Zeit. Studio wartet bis zu zwei Minuten auf die Verbindung und bis zu
-   fünfzehn Minuten auf die Veröffentlichung der Adresse im DNS durch
-   Cloudflare. Du kannst abbrechen. *Schritt 2* zeigt die fertige Adresse.
-   Wähle **Privaten Link kopieren** und sende den Link per privater
-   Nachricht, etwa über Discord oder Telegram. Ohne Kopplung läuft der
-   Link nach 10 Minuten ab.
-6. Dein Gast öffnet den Link und klickt auf *Zugriff anfordern*. Der Browser
-   zeigt einen sechsstelligen Code. Bitte den Gast, die Seite offen zu
-   lassen und dir die Ziffern am Telefon vorzulesen oder in einem
-   vertrauenswürdigen Chat zu schicken.
-7. Gib am Spiel-PC die sechs Ziffern in das Feld von *Schritt 3* ein und
-   klicke vor Ablauf des Countdowns auf **Freigeben**. Der Code gilt zwei
-   Minuten, längstens bis zum Ablauf des Links. Bei aktivem Link kann dein
-   Gast *Neuen Code anfordern* wählen. Hast du den Zugriff kurz vor einem
-   Verbindungsabbruch freigegeben, prüft der Browser zuerst, ob er bereits
-   berechtigt ist. Bestätige nur den direkt vom vorgesehenen Gast erhaltenen
-   Code. Der lokale Videocode von Studio ist davon unabhängig.
-8. Warte vor dem Hinzufügen eines zweiten Browsers, etwa auf einem Handy
-   neben dem PC, bis der erste verbunden ist. Klicke in Studio auf **Gerät
-   hinzufügen**. Derselbe private Link nimmt jetzt 10 Minuten lang einen
-   zweiten Browser an. Lade eine zu früh geöffnete Seite erneut. Wiederhole
-   Schritt 6 und 7 mit dem eigenen Code des zweiten Browsers, auch bei
-   gleicher IP-Adresse. Studio zeigt **Gerät 1** und **Gerät 2** in der
-   Reihenfolge der Freigabe an.
-9. Bei Videofreigabe kann jeder Gast unter **Sitzung** auf
-   **Live ansehen** drücken. Studio beginnt mit der Erfassung des
-   Spielfensters, sobald sich der erste Zuschauer verbindet. Der Player
-   startet stumm. Wähle bei verfügbarem Spielton **Ton ein**. Das
-   Internetvideo läuft ausschließlich live, ohne Pause oder Zurückspulen.
-
-Beide Internetmodi streben bis zu 1920 × 1080 bei 30 Bildern/s an.
-Studio bewahrt das Seitenverhältnis und vergrößert kleinere Fenster nicht.
-Du kannst das [empfangene Bild im Player prüfen](#den-player-bedienen).
-
-Jeder Browser speichert ein eigenes Sitzungscookie. Ein Konto ist nicht
-erforderlich. Die Berechtigung bleibt beim Schließen oder Neuladen eines
-Tabs erhalten. Öffne den Link im selben Browser erneut, solange das Cookie
-vorhanden ist. Beim schnellen Neuladen desselben Tabs während der
-Live-Wiedergabe versucht der Beobachter bei gültiger Berechtigung,
-die Verbindung stummgeschaltet wiederherzustellen. Drücke bei Bedarf
-erneut **Live ansehen**.
-
-*Bildausschnitt in Studio wählen.* Aktiviere unter
-**Beobachter → Zuschauer** die Seite und beende die Aufnahme. Sobald InSim
-bestätigt, dass du zuschaust oder eine Mehrspieler-Wiederholung ansiehst,
-wähle in Studio unter **Regie** einen Fahrer und **TV**, **Cockpit**,
-**Verfolger** oder **Luftbild**. Beim Öffnen des Beobachters bleibt die
-aktuelle Ansicht erhalten. Diese Auswahl funktioniert auch bei
-Internetfreigabe ohne schwebendes Overlay und ohne Kameraberechtigung für
-die Browser. Das Spiel und beide Videostreams zeigen dasselbe Bild. Die
-Fahrerkarten und **Auf Karte folgen** bleiben unabhängig. Im Modus
-**Renningenieur** ist die Kamerasteuerung gesperrt.
-
-*Einen Gast die Ansicht wählen lassen.* Diese freiwillige Berechtigung gilt
-nur für die aktuelle Einladung im Modus **Zuschauer**.
-
-1. Sobald InSim Kamerawechsel erlaubt, aktiviere in Studio in der Zeile des
-   zugelassenen Geräts **Gast darf Fahrer und Kamera in LFS wählen**. Hast
-   du das schon vor dem Erstellen des Links getan, besitzt das erste Gerät
-   die Berechtigung bereits. Ein eigener Steuerungslink erübrigt sich.
-2. Auf der Seite des Gastes verschwindet das Schloss von der Schaltfläche
-   **Regie**. Der Gast öffnet das Feld und wählt Fahrer und Ansicht. Die
-   Änderung sehen alle, die das geteilte Video verfolgen.
-3. Nur ein Gast gleichzeitig darf die Kamera steuern. Das Häkchen beim
-   anderen Gerät überträgt die Steuerung. Entfernst du das Häkchen oder
-   entfällt die InSim-Berechtigung, verschwinden die Bedienelemente sofort.
-   Beide Browser können die Seite und das verbundene Video weiter ansehen.
-
-Internetgäste haben keinen Zugriff auf **Auto**, die Wiedergabesteuerung von
-LFS (Pause, Zurück- oder Vorspulen) oder das Abrufen von Skins. Dieser Gast
-hat die Ansichten und die vier **Fahrten**, aber weder **LFS-Anzeige** noch
-**Diese Kamera auslassen** oder **Alle wieder nutzen**.
-
-*Einem Ingenieur deine Runden zeigen.* Aktiviere im Modus **Renningenieur**
-in der Zeile des autorisierten Geräts
-**Dieser Ingenieur darf meine Runden sehen**. Dieser Browser erhält dann
-die Ansicht [Runden](#126-runden-der-sitzung). Jedes Gerät hat sein eigenes
-Kästchen. Deaktiviere es, um die Runden wieder zu entziehen.
-
-*Zwischen Rennen.* Dein Ingenieur bleibt bei Boxenstopps, Rennneustarts
-und Sitzungswechseln gekoppelt. Kann die Aufnahme den lokalen Fahrer nicht
-bestätigen, erscheint anstelle der privaten Werte **Warte auf Fahrer**.
-Sobald LFS dich wieder erkennt, erscheinen automatisch aktuelle Daten.
-
-*Fahrerwechsel.* Solange ein anderer Fahrer dein Auto übernimmt, sieht
-der entfernte Ingenieur nur öffentliche Zeiten. Die Steuerung ist gesperrt
-und das Video pausiert. Bei laufender Übertragung versucht der Browser,
-das Video nach deiner Rückkehr fortzusetzen. Die [Boxensteuerung](#nächster-stopp-f12)
-hat eine eigene Berechtigung.
-
-*Zugriff beenden.* Klicke in Studio in der Gerätezeile auf **Trennen**,
-um diesen Browser zu entfernen. Auch ein Gast kann im Browser **Trennen**
-wählen und bestätigen. Der andere Browser bleibt verbunden. Mit dem letzten
-Gerät endet die Freigabe. **Freigabe beenden** in Studio beendet den Zugriff
-für alle. Die Freigabe endet auch bei manuellem Wechsel des Modus oder
-Netzwerkzugriffs, Abschalten der Beobachterseite, Beenden von Studio oder
-Verlust des Tunnels. Erstelle zum Ändern der Videorechte einen neuen Link.
-
-Cloudflare verarbeitet Seite, Bild der Kopfzeile, Streckenbild,
-Sitzungsdaten, freigegebene Fahrertelemetrie und Runden, zulässige
-Kamerawahl und die beim Videostart ausgetauschten Verbindungsangaben. Der
-temporäre Dienst Quick Tunnel ist für Tests gedacht und hat keine
-Verfügbarkeitsgarantie. Teile nur Daten, die du über diesen Dienst
-übertragen möchtest.
-
-Zwei Zuschauer nutzen dieselbe Windows-Bilderfassung. Der Spiel-PC kodiert
-und sendet an jeden verbundenen Zuschauer einen eigenen WebRTC-Stream. Plane
-genug Upload-Bandbreite für beide ein. Bild und optionaler Ton gehen am
-Tunnel vorbei direkt an den jeweiligen Zuschauer. Der STUN-Server von
-Cloudflare hilft jedem Gerät, seine öffentliche Adresse zu ermitteln.
-Gastgeber und jeweiliger Zuschauer können die öffentliche IP des anderen
-sehen. Es gibt keinen Medien-Relayserver. Die öffentliche IPv4-Adresse jedes
-Zuschauers muss der beim Seitenaufruf verwendeten entsprechen. IPv6, VPN,
-restriktives NAT oder gesperrtes UDP können die Videoverbindung verhindern.
-Fällt nur das Video aus, bleiben Zeitnahme, Streckenkarte, Fahrerkarten und
-geteilte Telemetrie verfügbar.
-
-Wenn das Video scheitert, sagt die Seite, wo: Der Browser des Gastes hat
-keine öffentliche IPv4-Adresse geliefert, die der Gastgeber prüfen kann; der
-PC des Gastgebers hat keine öffentliche Adresse gefunden oder konnte das
-LFS-Fenster nicht aufnehmen; das Netzwerk des Gastgebers nutzt für jedes
-Ziel einen anderen öffentlichen Port; es gab keinen direkten Weg zwischen
-den beiden Netzwerken; oder die Verbindung ist nach dem Start abgebrochen.
-Studio schreibt dieselbe Ursache ohne Adressen in sein Protokoll.
-
-#### Kamerasteuerung freigeben
-
-Diese Schritte gelten für die Bedienung auf diesem PC oder im lokalen
-Netz. Für einen Internetgast nutze die [eigene Berechtigung in Studio](#freigabe-über-das-internet).
-
-1. Beende die Aufnahme und aktiviere die Seite im Modus **Zuschauer**. Das
-   schwebende [Regiefenster](#109-regie) ist optional. Aktiviere für andere
-   Geräte zuerst den lokalen Netzwerkzugriff.
-2. Klicke auf diesem PC auf **Im Browser öffnen**. Die Seite öffnet sich mit
-   einsatzbereiter Steuerung und Studio aktiviert
-   **Kamerasteuerung erlauben**. Für eine Bedienung im LAN aktiviere diese
-   Option selbst, wähle **Steuerungslink kopieren** und behandle den Link
-   vertraulich.
-
-Die Schaltfläche **Regie** befindet sich oben auf der Seite. Sie öffnet die
-Bedienelemente als Feld über der aktuellen Seite, unterhalb des Bildes,
-damit du jeden Schnitt siehst. Ziehe das Feld an seinem Titel. Es öffnet
-sich später wieder an derselben Stelle. Öffnet Studio die Seite, ist das
-Feld bereits offen, außer du hast es zuletzt geschlossen. Auf dem Smartphone
-erscheint es am unteren Rand. **Monitor** dockt dasselbe Feld mit seiner
-eigenen Schaltfläche an. Ein Schloss auf der Schaltfläche bedeutet, dass
-diesem Browser die Berechtigung fehlt. Klicke darauf, um zu erfahren, wie du
-sie erhältst.
-
-Wer den Link hat, kann im Browser **Regie** öffnen und die
-[zugehörige Steuerung](#109-regie) nutzen, einschließlich der vier
-Ansichten, ↑ und ↓ im Klassement, **Ansehen**, **Auto** und **LFS-Anzeige**.
-Bei einer MPR lässt sich die Wiedergabe in LFS auch anhalten oder spulen. Um
-direkt auf einen Fahrer zu schneiden, öffne das
-[Menü](#einem-auto-auf-der-karte-folgen) dieses Fahrers und wähle
-**In LFS zeigen**. Skins können nur am Desktop angefordert werden. Die Seite
-verwendet unverschlüsseltes HTTP. Nutze ein vertrauenswürdiges Netz und
-halte den Link geheim. Um ihn zu widerrufen, deaktiviere
-**Kamerasteuerung erlauben** oder die Seite, schließe das schwebende
-Fenster, falls geöffnet, oder beende Studio. Frühere Links verfallen auch
-beim Start einer Aufnahme sowie beim Start oder Ende der Internetfreigabe.
-Klicke während der Freigabe auf **Im Browser öffnen**, um auf diesem PC
-Regie zu führen, sobald LFS Kamerawechsel erlaubt. Erhält ein Internetgast
-die Steuerung, verfällt der Browserlink. Um die Steuerung selbst zu
-übernehmen, entziehe dem Gast die Berechtigung und klicke erneut auf
-**Im Browser öffnen**.
-
-#### Übertragung auf dem LFS-PC
-
-Für Live-Video unter Windows nutze **LFS-Video teilen** in Studio.
-Das Windows-Installationsprogramm enthält die Videokomponenten. Bei
-Ausführung aus dem Quellcode unter Windows installierst du sie mit
-`pip install -e ".[studio,video]"`. Zur lokalen Wiedergabe kürzlich
-erfolgter Szenen in einer Live-Sitzung nutze die
-[Fensterauswahl im Browser](#fensterauswahl-im-browser).
-
-Halte ein einzelnes LFS-Fenster geöffnet, das laufend ein Bild rendert,
-und minimiere es nicht. Nutze für Vollbild den randlosen Modus.
-Exklusives Vollbild kann zu einem schwarzen Bild führen. Wähle beim Fahren
-in LFS das Cockpit. Die Videofreigabe in Studio startet als Zuschauer
-**Auto**. **Renningenieur** behält die Ansicht des Fahrers bei.
-
-#### Live-Video teilen
-
-Diese Schritte verwenden den lokalen Videocode. Für eine private
-Interneteinladung siehe [Freigabe über das Internet](#freigabe-über-das-internet).
-
-1. Aktiviere die Beobachterseite. Für Handy, Tablet oder Zweitrechner
-   [erlaube zuerst den lokalen Zugriff](#die-seite-teilen) in einem
-   vertrauenswürdigen Netz. Seite und Verbindungsanfragen nutzen
-   unverschlüsseltes HTTP. Für die Anzeige am LFS-PC lass den Netzwerkzugriff aus.
-2. Öffne am LFS-PC in Studio **Beobachter** → **Video und Audio**. Bild und Ton
-   sind anfangs ausgeschaltet. Aktiviere bei Bedarf **LFS-Ton** und klicke auf
-   **LFS-Video teilen**. Nur an diesem PC lässt sich die Freigabe starten.
-   Studio zeigt einen sechsstelligen Einmalcode.
-3. Wähle einen Browser mit WebRTC-Unterstützung. Am selben PC nutzt
-   **Im Browser öffnen** die Adresse `127.0.0.1`. Ist der lokale
-   Netzwerkzugriff ausgeschaltet, verbindet sich das Video von selbst. Öffne
-   auf einem anderen Gerät die in Studio angezeigte normale Netzwerkadresse.
-4. Unter **Sitzung** findest du den Player. Ist er noch nicht verbunden,
-   gib den Code ein und tippe auf **Verbinden**. Die Frist von fünf Minuten
-   gilt nur für den Verbindungsaufbau. Der Player startet stumm. Tippe auf
-   **Ton ein**, um das Spiel zu hören.
-
-Wird derselbe Zuschauertab innerhalb von 15 Sekunden neu geladen, versucht der
-Beobachter nach einer kurzen Pause, die Verbindung zu Studio wiederherzustellen.
-Der Player startet wieder stumm. Das funktioniert nur bei einem zuvor
-verbundenen Zuschauer. Der Code bleibt einmalig verwendbar. **Video beenden**
-und Moduswechsel brechen die Wiederherstellung ab.
-
-Bleibt die Zeitnahme aus und das Video kommt weiter an, läuft die Wiedergabe
-weiter. Verliert der Browser kurz den Kontakt zu Studio, lass den Tab beim
-Wiederverbinden offen.
-
-Die Zeitnahme funktioniert ohne Code. Für einen anderen Tab, ein anderes
-Gerät, nach Ablauf des Codes oder nach gescheiterter Wiederverbindung
-brauchst du einen neuen Code. Klicke in Studio bei laufender Freigabe auf
-**Video beenden** und anschließend auf **LFS-Video teilen**. Nach fünf
-falschen Codes bittet der Player, 30 Sekunden zu warten.
-
-Studio startet Windows Graphics Capture erst beim Verbinden des Zuschauers.
-Erfasst wird das Spielfenster von `LFS.exe`. Desktop, andere Fenster,
-Mikrofon und Webcam bleiben privat. Der empfangende Browser braucht keine
-Bildschirmfreigabe. Der Code gewährt keine Kamerasteuerung. Bei dieser
-lokalen Verbindung überträgt WebRTC das Livebild direkt an einen Zuschauer.
-Beide Modi streben bis zu 1920 × 1080 bei 30 Bildern/s an. Studio behält
-das Seitenverhältnis bei, ohne kleine Fenster zu vergrößern. Dauert die
-Kodierung wiederholt zu lange, kann Studio auf 720p wechseln und bei
-ausreichender Leistung die ursprüngliche Auflösung erneut versuchen.
-Auch auf dem LFS-PC gibt es hier keinen Wiedergabepuffer.
-
-**LFS-Ton** erfasst den Spielton ab Windows-Build 20348. Fehlt die Tonspur,
-meldet der Player **Kein Ton** und das Video läuft stumm weiter. Um Ton
-nachträglich hinzuzufügen, beende das Video, aktiviere **LFS-Ton** in Studio
-und erzeuge einen neuen Code. Lass bei **Ton unterbrochen** das Video laufen.
-Der Player setzt die Tonspur bei Rückkehr fort und merkt sich die
-Stummschaltung. **Stumm** und **Ton ein** gelten nur für den Player. Der
-Fahrer hört LFS weiterhin. Verstummt das Spiel beim Fensterwechsel,
-aktiviere in den LFS-Tonoptionen *Sound when window is inactive*. Der
-Beobachter lässt den Windows-Mixer unverändert und speichert weder Bild
-noch Ton auf der Festplatte.
-
-Sinkt die Leistung, klicke in Studio auf **Video beenden**. Damit verfällt
-ein offener Code oder der laufende Stream endet und das Spielfenster wird
-freigegeben. Zeitnahme und Telemetrie laufen weiter. Auch ein Wechsel zwischen
-**Renningenieur** und **Zuschauer** beendet das Video. Funktioniert die
-Zeitnahme, aber die Videoverbindung scheitert, prüfe die WebRTC-Unterstützung
-und die Kommunikation zwischen Geräten im Netz. Probiere dann einen neuen Code.
-
-#### Fensterauswahl im Browser
-
-1. Lass das Studio-Video ausgeschaltet. Für ein anderes Gerät aktiviere
-   vor dem Browserstart den LAN-Zugriff. Öffne am LFS-PC in Chrome oder
-   Edge die von Studio angezeigte Adresse `http://127.0.0.1` mit Port.
-2. Aktiviere im [Player](#den-player-bedienen) bei Bedarf **LFS-Ton** und
-   klicke auf **LFS-Fenster anzeigen**. Wähle jedes Mal das Spielfenster,
-   auch nach einem Neuladen der Gastgeberseite. Der Player akzeptiert
-   weder ganze Bildschirme noch Browsertabs. Erlaube, falls angeboten,
-   nur den Anwendungston. Wähle bei **Kein Ton** das Fenster erneut und
-   prüfe, ob der Browser seinen Ton anbietet. Der Beobachter verwirft
-   Systemton und nicht identifizierte Tonspuren.
-3. Prüfe, ob die Vorschau das richtige Fenster zeigt. Für die Live-Übertragung
-   an ein weiteres Gerät wähle **Video teilen** oder **Video und Ton teilen**.
-   Öffne dort die normale Netzwerkadresse, gib im selben Tab den neuen
-   Code ein und tippe auf **Verbinden**. Die Wiedergabe startet stumm
-   und bleibt auch bei lokal zeitversetztem Abspielen live.
-4. **Freigabe beenden** stoppt die Übertragung und lässt die Vorschau
-   laufen. **Video beenden** im Browser des Gastgebers beendet beides.
-
-Die Fensterauswahl des Browsers fordert in beiden Modi bis zu 1920 × 1080
-bei 30 Bildern/s an. **Renningenieur** bleibt live, ohne Wiedergabepuffer
-und Kamerasteuerung. Der lokale Player startet selbst dann stumm, wenn
-du einem Teamkollegen Ton überträgst. Unter **Monitor** folgt der Ton
-der zeitversetzten Wiedergabe. Bei Echo klicke im Browser des LFS-PCs auf
-**Stumm**. Jeder Player regelt seinen Ton unabhängig.
-
-#### Den Player bedienen
-
-Teilt der Gastgeber das Video über das Internet, drücke **Live ansehen**.
-Beim Wechsel der Ansichten im Beobachter bleiben Verbindung und Stream
-erhalten. Unterstützte Browser unterbinden auf Touchscreens das versehentliche
-Neuladen durch Herunterziehen auf der gesamten Seite. Über das Browsermenü
-kannst du sie weiterhin neu laden.
-
-Zur Qualitätskontrolle am Empfangsgerät im LAN oder Internet wähle unter
-**Zuschauer** die Option **Vergrößern** oder öffne im Modus **Renningenieur**
-den Tab **Fahrer**. Der Player zeigt die empfangene Auflösung an.
-Wenn unterstützt, erscheint nach einigen Sekunden die ungefähre Bildrate.
-Quellfenster, Rechner, Browser, Encoder und Netz können die Übertragung
-begrenzen. Selbst bei einem Full-HD-Spielfenster sind niedrigere
-Auflösungen und Bildraten möglich.
-
-Im Modus **Renningenieur** findest du den Player in **Sitzung** und
-**Fahrer**; **Runden** zeigt ihn nicht. Öffne **Fahrer** für ein großes
-Livebild neben dem [Fahrerbereich](#123-bereich-des-beobachteten-fahrers).
-Du siehst das LFS-Fenster des Fahrers ohne Kamerasteuerung. Die
-Fahrerauswahl für eine Karteikarte oder die Streckenkarte lässt das Bild
-unverändert. **Vollbild** ist in beiden direkt verfügbar.
-
-Als **Zuschauer** startest und verfolgst du das Video in der **Sitzung**.
-**Vergrößern** im kompakten Player öffnet **Monitor** mit den für dich
-verfügbaren Wiedergabefunktionen. Die markierten Fahrer bleiben unter dem
-Bild sichtbar. **Zurück** führt mit demselben Stream zur vorherigen Ansicht.
-Im großen Player gelten dieselben Kamera- und Wiedergaberechte.
-
-Klicke im Player auf **Vollbild** oder doppelt auf das Bild. Unterstützt der
-Browser kein natives Vollbild, füllt der Player das Browserfenster. Tippe
-auf das Bild oder bewege den Mauszeiger, um die Steuerung einzublenden. Mit
-**Vollbild beenden** oder Esc kehrst du zurück. Nur Browser mit
-Kameraberechtigung sehen die Kamerawerkzeuge.
-
-Erkennt der Beobachter den Spielbereich, schneidet er den Fensterrahmen
-ab. Das Race-Engineer-Overlay des Fahrers bleibt in eigenen Fenstern privat.
-Alles, was LFS im Spielfenster zeichnet, etwa die F9-Anzeige, bleibt sichtbar.
-
-Sobald Studio einen Empfänger für das native Video im Modus **Zuschauer**
-bestätigt, wechselt es in LFS zwischen F9 und F10. Dazu musst du im Spiel
-zuschauen oder eine Mehrspieler-Wiederholung abspielen. Ein ungenutzter
-Kopplungscode, ein manuell im Browser gewähltes Fenster und der Modus
-**Renningenieur** lassen die Anzeigen unverändert. LFS zeigt seine eigenen
-Namen, Zeiten und Positionen.
-
-Nutze **LFS-Anzeige** in der [Regie](#109-regie), in Studio oder im Browser
-mit lokaler oder LAN-Kameraberechtigung. Internetgäste sehen das Ergebnis.
-Wenn du die Anzeige im Spiel selbst umschaltest, überlässt dir Studio die
-Steuerung. Klicke unter **LFS-Anzeige** auf eine Schaltfläche, damit Studio
-sie wieder übernimmt. Am Ende des Streams versucht Studio, die vorherige
-Anzeige wiederherzustellen, wenn LFS den Wechsel in derselben Sitzung
-bestätigt. War die ursprüngliche Anzeige unbekannt, schließt Studio die von
-ihm geöffnete.
-
-Unter **Monitor** steht das [Klassement](#122-die-sitzung-verfolgen)
-neben oder unter dem Video. Wähle bei geöffneter Kamerasteuerung
-**Klassement**, um zur Tabelle zurückzukehren.
-
-Hast du das schwebende Kamerafenster geöffnet, kannst du nach der
-Steuerungsfreigabe in Studio **Schwebende Steuerung ausblenden** aktivieren.
-Ein Widerruf stellt die vorherige Sichtbarkeit wieder her.
-
-Das Bild erscheint in einem flachen Monitor, der im Vollbild verschwindet.
-Der Rahmen bewahrt das Seitenverhältnis des Spiels. Der Beobachter zeichnet
-nichts über das Bild von LFS, außer du drückst **Einblendungen** im
-**Monitor**: Es sind die einer Sportübertragung. Die Rangliste steht oben
-links, im Rennen mit dem Abstand zum Führenden, im Training und Qualifying
-mit der besten Runde; sie hat zehn Zeilen, und ein weiter hinten fahrendes
-Auto im Bild wird zwischen seinen beiden Nachbarn gezeigt. Der Fahrer im
-Bild steht unten links mit Position und bester Runde und, wenn er weniger
-als eine Sekunde von einem anderen Auto entfernt ist, mit Zweikampf und
-Abstand, die auch unten rechts mit beiden Namen erscheinen. Die Schaltfläche
-daneben, **Einblendungen wählen**, hat für jede der drei ein Kästchen,
-**Klassement**, **Im Bild** und **Zweikampf**: Was du abwählst, bleibt
-ausgeblendet, bis du es wieder anhakst. Die Einblendungen gehören zu deinem
-Browser, der die Wahl behält; sie folgen den Zeiten des Bildes, auch
-zeitversetzt, und werden weder auf einem Bild gezeichnet, das zum Lesen zu
-klein ist, noch auf dem Video des Ingenieurs.
-
-*Live-Sitzung als Zuschauer.* Mit der Fensterauswahl eines unterstützten
-Browsers am LFS-PC kannst du bis zu drei Minuten Video im Arbeitsspeicher
-erneut ansehen. Die Qualität hängt vom erfassten Bild und den
-Aufnahmemöglichkeiten des Browsers ab. Pausiere, setze die Wiedergabe fort,
-springe −10 oder +10 Sekunden oder ziehe an der Zeitleiste. **Zeitlupe**
-neben diesen Tasten wechselt von 1× zu ½×, ¼× und zurück. Live beginnt sie
-beim neuesten Moment und fällt dann zurück. Bis zur Rückkehr zu 1× bleibt
-der Ton aus. Karte, Klassement und **Aktionen** folgen dem lokalen Video.
-LFS und andere Zuschauer bleiben live. Mit **Live** oder **Zurück** kehrst
-du zur Live-Zeitnahme zurück und erhältst wieder Kamerazugriff. Fällt die
-angehaltene Szene aus dem Puffer, wechselt der Browser automatisch zu Live.
-Eine neue Sitzung beginnt mit einem leeren Puffer. Ohne Pufferunterstützung
-kannst du weiterhin live zuschauen.
-
-*Mehrspieler-Wiederholung (MPR).* Über den normalen Link schaust du zu, ohne
-LFS zu beeinflussen. Mit
-[lokaler Steuerungsberechtigung](#kamerasteuerung-freigeben) steuern
-Zeitleiste, Pausentaste und **Zeitlupe** die in LFS laufende Wiederholung.
-Das gilt auch für das Feld **Regie** bei Bedienung im LAN. Alle Zuschauer
-sehen diese Geschwindigkeit und die Taste zeigt die von LFS gemeldete.
-Entziehst du diese Berechtigung oder schließt du Studio, läuft die
-Wiederholung wieder normal. Für Wiederholungen gibt es keinen getrennten
-Drei-Minuten-Puffer.
-
-Klicke im Tab **Monitor** unter **Aktionen** auf die Zeitangabe (↶).
-Die Wiedergabe beginnt etwa fünf Sekunden vor dem Ereignis oder am
-frühestmöglichen Zeitpunkt. Bei einer MPR springt LFS an diese Stelle und
-richtet die Kamera auf den beteiligten Fahrer, sofern LFS ihn auf der
-Strecke identifizieren kann. Die Kartenverfolgung und die Fahrerauswahl A–D
-bleiben unverändert. Beim Zurückspulen einer Liveübertragung siehst du nur
-die zu diesem Zeitpunkt aufgezeichnete Kameraperspektive.
-
 ### 12.2. Die Sitzung verfolgen
 
 **Verfügbar** bedeutet, dass sich die Seite öffnen lässt. **Warte auf InSim**
@@ -2191,6 +1673,14 @@ Bei Signalverlust meldet der Browser **Daten pausiert**. Er zeigt das letzte
 Klassement und blendet Live-Hinweise bis zum nächsten Update aus. Verliert
 Studio die Fahrerbestätigung, verschwinden für den entfernten Ingenieur die
 privaten Werte. Beim Fahrerwechsel bleibt die öffentliche Zeitnahme verfügbar.
+
+Diese Wörter stehen im Tab von Studio. Die Seite hat ihre eigenen, in der
+Kopfzeile: **live**, **Wiederholung**, **Pausiert**, **Zeitversetzt**,
+solange du im Video von **Monitor** zurückschaust,
+**Fahrerwechsel · Öffentliche Zeiten** während eines Fahrerwechsels und
+**Warte auf die Sitzung…**, bis die ersten Daten eintreffen. Nach vier
+Sekunden ohne Antwort von Studio meldet sie
+**Kein Signal von der Anwendung**.
 
 Der Browser fragt alle 100 ms (10 Hz) nach Aktualisierungen. Reihenfolge,
 Positionswechsel, Rennabstände (auf die Zehntelsekunde), Geschwindigkeit,
@@ -2241,10 +1731,12 @@ für Strecke und **Aktionen** und kehre für das Klassement zur **Sitzung** zur�
 
 | Im Browser | Anzeige |
 | --- | --- |
-| Kopfzeile | Strecke, Sitzungsart, Runde des Führenden, Fortschritt bei bekanntem Gesamtumfang, schnellste Runde und Fahrer. Die gelbe Kontrollleuchte leuchtet, wenn LFS ein langsames oder stehendes Fahrzeug meldet. Daneben stehen die Namen der beteiligten Fahrer. Nach dem Sieg erscheint die Zielflagge. |
+| Kopfzeile | Strecke, Sitzungsart, Runde des Führenden, Fortschritt bei bekanntem Gesamtumfang, schnellste Runde und Fahrer. Die gelbe Kontrollleuchte leuchtet, wenn LFS ein langsames oder stehendes Fahrzeug meldet. Daneben stehen die Namen der beteiligten Fahrer. Nach dem Sieg erscheint die Zielflagge. Sie trägt auch das Bild der Menüleiste von Studio ([Personalisierung](#143-personalisierung)). |
 | **Klassement** | Im Rennen stehen die Autos nach Position mit Rückstand zur Spitze, Abstand zum Vordermann, Rundenzeiten und Boxenstopps. In Training und Qualifying zählt die Bestzeit. |
 | **Beobachteter Fahrer** | Position, Runde, Abstände und die [Instrumente](#123-bereich-des-beobachteten-fahrers) des Autos. Die beiden halben Rundinstrumente vergleichen den Fahrer an derselben Stelle mit seiner besten Runde dieser Aufnahme. |
-| **Strecke** | Pfeile ohne Zahlen zeigen die Ausrichtung der Autos. Ein **P** kennzeichnet Fahrzeuge in der Boxengasse. |
+| **Strecke** | Pfeile ohne Zahlen zeigen die Ausrichtung der Autos. Ein **P** kennzeichnet Fahrzeuge in der Boxengasse. Eine Legende neben der Karte benennt jede verwendete Farbe. |
+
+#### Die Karte lesen
 
 - In beiden Modi entspricht der Pfeil eines ausgewählten Fahrers seiner
   Kartenfarbe. A ist leuchtend blau, B fuchsia, C cyan und D fliederfarben.
@@ -2268,6 +1760,9 @@ für Strecke und **Aktionen** und kehre für das Klassement zur **Sitzung** zur�
   **P** neben dem Auto, auch bei einer Durchfahrtsstrafe. Beim Sprung
   in die Garage verschwindet es bis zur Rückkehr. Ein kleines Quadrat
   steht für fehlende Richtungsdaten.
+
+#### Das Klassement lesen
+
 - Eine violette Position kennzeichnet die schnellste Rennrunde, die Pole
   oder die Trainingsbestzeit, auch bei ausgeblendeter Bestzeit. Bei
   Zeitgleichheit im Qualifying hat nur der Erste im Klassement die Pole. Die
@@ -2323,13 +1818,13 @@ für Strecke und **Aktionen** und kehre für das Klassement zur **Sitzung** zur�
 #### Aktionen lesen
 
 Blättere durch die **Aktionen** unter der Karte oder dem Video im Tab
-[Monitor](#übertragung-auf-dem-lfs-pc). Jede Zeile enthält ein bestätigtes
-öffentliches Ereignis, das der Beobachter empfangen hat. Der neueste Eintrag
-steht oben. Studio hält bis zu 40 Einträge im Arbeitsspeicher. Der Browser
-lädt Änderungen am Protokoll, wenn die Karte sichtbar ist oder die
-Videoübertragung die Ereignisse benötigt.
-Mit **Nur Höhepunkte** blendest du Zwischenzeiten und normale Rundenzeiten
-aus. Persönliche Bestzeiten, Sitzungsrekorde und Hinweise bleiben sichtbar.
+[Monitor](#monitor). Jede Zeile enthält ein bestätigtes öffentliches
+Ereignis, das der Beobachter empfangen hat. Der neueste Eintrag steht oben.
+Studio hält bis zu 40 Einträge im Arbeitsspeicher. Der Browser lädt
+Änderungen am Protokoll, wenn die Karte sichtbar ist oder die
+Videoübertragung die Ereignisse benötigt. Mit **Nur Höhepunkte** blendest du
+Zwischenzeiten und normale Rundenzeiten aus. Persönliche Bestzeiten,
+Sitzungsrekorde und Hinweise bleiben sichtbar.
 
 Der Beobachter und die Overlays für Sitzung, Verkehr und Kamera zeigen
 die von LFS übermittelten Namensfarben und Symbole. Jede Aktion behält
@@ -2601,13 +2096,11 @@ dass der Verfolger auf dich aufholt.
 
 ### 12.5. Fahrerverfolgung
 
-Markiere bis zu vier Fahrer, um ihre Leistung im Blick zu behalten. Klicke
-mit der rechten Maustaste auf eine Zeile im Klassement, einen Kartenpfeil
-oder eine Fahrerkarte und wähle *Als A markieren* oder den entsprechenden
-Eintrag für B, C oder D. Auf einem Touchscreen öffnest du dasselbe
-[Menü](#einem-auto-auf-der-karte-folgen), indem du den Finger darauf
-gedrückt hältst. Jeder Fahrer kann nur einen Buchstaben haben. Um ihn
-freizugeben, wähle im selben Menü etwa *A entfernen*.
+Markiere bis zu vier Fahrer, um ihre Leistung im Blick zu behalten: Öffne
+das [Menü](#einem-auto-auf-der-karte-folgen) eines Fahrers und wähle *Als A
+markieren* oder den entsprechenden Eintrag für B, C oder D. Jeder Fahrer
+kann nur einen Buchstaben haben. Um ihn freizugeben, wähle im selben Menü
+etwa *A entfernen*.
 
 Die Fahrerkarten sind in beiden Modi gleich. Sie stehen in der **Sitzung**
 unter dem Klassement, in **Monitor** unter dem Bild und außerdem unter
@@ -2753,6 +2246,592 @@ Runden sind die dieser Sitzung: Ein Neustart vergisst sie. Sie werden auf
 den Strecken angeboten, für die die Anwendung eine Tabelle hat, sobald
 dein Fahrer eine Runde zum Vergleichen hat. Online ist die Position eines
 Fahrzeugs mit Verzögerung weniger genau, und seine Runde ebenso.
+
+### 12.7. Boxenstopps
+
+Mit Erlaubnis des Fahrers bereitet der Renningenieur den nächsten Boxenstopp
+auf der Seite vor und liest ab, was beim letzten gemacht wurde.
+
+#### Nächster Stopp (F12)
+
+Als Fahrer kannst du in Studio die Boxensteuerung für einen Ingenieur deines
+Vertrauens freigeben. Der Ingenieur bereitet den Stopp im Browser vor. Wann
+du an die Box kommst, entscheidest du selbst. Für die Boxensteuerung müssen
+die Live-Aufnahme, InSim, Studio und LFS auf demselben PC laufen. Das Video
+ist optional.
+
+1. Warte unter **Beobachter → Renningenieur**, bis Studio den lokalen Fahrer
+   auf der Strecke erkannt hat. Der normale Zeitnahmelink bleibt
+   schreibgeschützt. Aktiviere auf diesem PC
+   **Anweisungen für den nächsten Boxenstopp erlauben (F12)** und klicke
+   dann auf **Im Browser öffnen**. Für ein anderes Gerät in einem
+   vertrauenswürdigen LAN wähle **Link zur Boxensteuerung kopieren**.
+   Behandle den Link vertraulich. Wer ihn hat, kann die Anweisungen für
+   diesen Stopp ändern. Setze für jeden Stopp das Häkchen erneut und
+   verwende einen neuen Link.
+2. Aktiviere bei Internetzugriff in der Zeile des verbundenen Geräts
+   **Dieser Ingenieur darf meine Boxenstopps planen (F12)**. Wählst du ein
+   anderes Gerät, geht die Steuerung darauf über. Im Rennen ruht die
+   Berechtigung bei der Boxeneinfahrt oder einem Fahrerwechsel. Sie gilt
+   ohne neuen Code wieder, wenn du im selben Rennen dasselbe Auto wieder auf
+   der Strecke fährst und das Gerät weiterhin zugelassen ist. Entferne das
+   Häkchen, um die Berechtigung auch während der Pause zu entziehen.
+   Außerhalb eines Rennens ist jeder Stopp einzeln freizugeben. Das Häkchen
+   kannst du auch [vor dem Erstellen des Links](#freigabe-über-das-internet)
+   setzen.
+3. Öffne im Browser den Tab **Fahrer** und wähle neben **Beobachteter Fahrer**
+   die Option **Nächster Stopp**. Sie erscheint bei vorhandener Berechtigung,
+   sobald das Auto Anweisungen empfangen kann. Das Öffnen sendet noch keinen
+   Auftrag. Gib unter **Zielreichweite (Runden)** mit höchstens einer
+   Nachkommastelle an, für wie viele Runden der Tankinhalt
+   nach einem sofortigen Stopp reichen soll. Reicht er noch für 3 Runden
+   und du gibst `8,5` ein, brauchst du Kraftstoff für weitere 5,5 Runden.
+   Lass das Feld leer, um die Tankanweisung in F12 beizubehalten. Mit `0`
+   entfällt das Nachtanken. Reicht der Vorrat aus, zeigt die Vorschau
+   **Nicht nachtanken** und die Bestätigung sendet den Wert null.
+4. Eine positive Zielreichweite setzt einen gemessenen Verbrauch voraus.
+   Der Beobachter berechnet aus dem zuletzt gemessenen Verbrauch den
+   benötigten Tankfüllstand, höchstens 100 %. Davon zieht er den aktuellen
+   Füllstand ab. Die nachzutankende Menge rundet er für LFS auf ganze
+   Prozentpunkte auf. Für 5,5 zusätzliche Runden bei 3 % pro Runde brauchst
+   du 16,5 % des Tankvolumens. Ist genug Platz im Tank, lautet die Anweisung
+   an LFS daher 17 %. Prüfe die geschätzte Reichweite im Entwurf und in der
+   Übersicht. Sie berücksichtigt den freien Platz im Tank und kann durch
+   die Rundung etwas größer ausfallen als gewünscht. Unter Umständen reicht
+   auch ein voller Tank nicht aus.
+   Bei fester Rundenzahl ist die Zielreserve die geschätzte Reichweite
+   nach dem Stopp abzüglich der verbleibenden Renndistanz. Beide Angaben
+   sind in Runden. Der Rest der laufenden Runde zählt mit.
+   Rot bedeutet zu wenig Kraftstoff, Gelb weniger als eine
+   halbe Runde Reserve und Grün mindestens eine halbe Runde. Ohne gültigen
+   Bezugswert oder bei Rundenrückstand bleibt die Reserve verborgen.
+5. Für die zusätzliche Angabe der Tankmenge in Litern kann der Fahrer die
+   Tankgröße aus einer passenden `CAR_info.bin` im Studio-Profil bestätigen.
+   Bestätige nur, wenn der Wert dem vollen Tank dieses Fahrzeugs entspricht.
+   Benenne bei einem Mod den Export mit der sechsstelligen ID, z. B.
+   `012abc_CAR_info.bin`. Das Kästchen steht in Studio unter
+   **Lokale Berechtigungen** und nennt „Tankvolumen für“, das Fahrzeug und
+   die Liter.
+6. Wähle, ob Schäden repariert werden sollen. Unter **Reifenwechsel**
+   gibt es **Immer**, **Nie** und **Nach Verschleiß** mit einem prozentualen
+   Grenzwert. **Reifenmischung vorn** und **Reifenmischung hinten** legen
+   den Reifentyp je Achse fest. Druck in bar und Sturz in Grad sind immer
+   sichtbar, anfangs **Pro Rad**. Mit **Pro Achse** änderst du beide Seiten
+   gemeinsam. Dabei können die linken Werte nach rechts übernommen werden.
+   Lässt du Auswahl und Felder unverändert, bleibt die F12-Symmetrie erhalten.
+   Flügelwinkel lassen sich nur bei verstellbaren Flügeln ändern.
+7. **Änderungen prüfen** öffnet die Zusammenfassung. Mit **Zurück** kannst
+   du sie bearbeiten. Erst **Bestätigen und senden** übermittelt den
+   Auftrag an LFS. Sende ihn vor der Boxeneinfahrt. Ändert eine neue
+   Kraftstoffmessung den Auftrag, prüfe die aktualisierte Schätzung.
+   Nach dem Senden bleibt die Tankmenge trotz weiteren Verbrauchs fest.
+   LFS kann gemäß den Fahrzeuggrenzen andere Werte übernehmen. Der Druck
+   wird wie im Formular in bar zurückgemeldet. Ohne Antwort bleibt die
+   jeweilige Einstellung unbestätigt. Prüfe vor einem erneuten Versuch F12.
+   Die Rückmeldung bestätigt den von LFS angenommenen Wert. Welche Arbeiten
+   ausgeführt wurden, siehst du unter **Letzter Stopp**. Prüfe und bestätige
+   jeden neuen Auftrag. Beim Wiederverbinden wird kein alter Auftrag erneut gesendet.
+
+**Entwurf löschen** wirkt nur in diesem Browser. Wählst du **Setupänderungen
+zurücknehmen** und dann **Rücknahme bestätigen**, werden auch ausstehende
+Setupänderungen des Fahrers verworfen. Die Symmetrie wird
+zurückgesetzt, die Tank- und Verschleißvorgaben bleiben bestehen. Prüfe die
+Reparaturauswahl in F12. Bereits übermittelte Anweisungen bleiben nach
+Entzug des Zugriffs im Spiel erhalten.
+
+**Letzter Stopp** ist unter **Fahrer** auch ohne F12-Steuerung verfügbar.
+Sobald LFS den Abschluss meldet, siehst du die Standzeit. Mit Servicedaten
+erscheinen außerdem Stoppnummer, absolvierte Runden, gewechselte oder
+beibehaltene Reifen pro Rad, Tankvorgang, Reparaturen und Setupänderungen.
+Ein Strich bedeutet, dass der Reifentyp unbekannt ist. Erfasst der
+Beobachter die Boxenausfahrt, kann er die dann geschätzte Reichweite
+und die Zielreserve speichern. Nach dem Tanken ist für die Reserve
+eventuell eine weitere Zieldurchfahrt nötig.
+
+### 12.8. Mit anderen Geräten teilen
+
+Die Seite öffnet sich auf diesem PC. Andere Geräte öffnen sie über dein
+lokales Netzwerk oder, mit einem privaten Link, über das Internet.
+
+#### Die Seite teilen
+
+Der Zugriff von anderen Geräten ist anfangs ausgeschaltet. Für Gäste
+außerhalb deines Netzes nutze die [Freigabe über das Internet](#freigabe-über-das-internet).
+Für ein weiteres Gerät im lokalen Netz gehe wie unten beschrieben vor.
+Studio behält die Netzwerkeinstellung nach einem Neustart bei.
+
+1. Verbinde die Geräte mit demselben vertrauenswürdigen Netz und aktiviere
+   **Zugriff aus meinem lokalen Netzwerk erlauben**. Windows fragt eventuell
+   nach einer Berechtigung.
+2. Klicke auf **Adresse kopieren** und öffne den Link auf dem anderen Gerät.
+   Bei mehreren Adressen kopiert **Adressen kopieren** eine pro Zeile.
+   Wähle die für das gemeinsame Netz. Die Adresse `127.0.0.1` funktioniert
+   nur auf dem Rechner, der die Seite bereitstellt.
+
+Die lokale Seite verwendet HTTP ohne Passwort. Bei aktiviertem LAN-Zugriff
+kann jedes Gerät, das Adresse und Port erreicht, die Sitzung sehen, im Modus
+**Renningenieur** auch die Telemetrie und die Runden des Fahrers. Der
+Videocode schützt nur den Stream. Studio versucht zuerst Port 8765. Ist er
+belegt, wählt
+Studio einen freien Port und fügt ihn der Adresse hinzu. Kopiere den Link
+bei Änderungen erneut.
+
+Für die alleinige Nutzung auf diesem PC deaktiviere den lokalen Netzwerkzugriff
+und beende alle Interneteinladungen. Um die Seite für alle zu schließen,
+deaktiviere **Beobachterseite aktivieren**.
+
+#### Freigabe über das Internet
+
+Im Modus **Zuschauer** oder **Renningenieur** kannst du denselben privaten
+Link in bis zu zwei Browsern gleichzeitig verwenden. Jeder Browser braucht
+die Zustimmung des Gastgebers und erhält zunächst nur Lesezugriff. Jeder
+Gast kann bis zu vier Fahrer markieren und unabhängig von der LFS-Kamera
+einem Fahrzeug auf der Karte folgen.
+
+1. Öffne auf dem Windows-Spiel-PC **Beobachter** und wähle
+   **Beobachterseite aktivieren**. Lass **Zugriff aus meinem lokalen Netzwerk
+   erlauben** ausgeschaltet. Falls du schon ein lokales Video teilst, klicke
+   zuerst auf **Video beenden**.
+2. Wähle **Zuschauer** für die öffentliche Zeitnahme. Ein Zuschauerlink
+   erhält auch dann keinen Zugriff auf private Telemetrie, wenn du selbst
+   losfährst. Für Kraftstoff, Reifen und Fahrereingaben starte die Aufnahme
+   und wähle [**Renningenieur**](#renningenieur), sobald Studio den lokalen
+   Fahrer bestätigt. Bist du noch in der Garage, nutze die Option in Schritt 4.
+3. Öffne **Über das Internet teilen**. Verwende auf dem Spiel-PC die neueste
+   stabile offizielle Windows-Version von `cloudflared`. Findet Studio sie
+   nicht, öffnet **cloudflared herunterladen** die Downloadseite. Speichere
+   die Datei auf einem lokalen Laufwerk. Klicke auf **cloudflared.exe wählen**
+   und wähle `cloudflared.exe` oder `cloudflared-windows-amd64.exe`.
+4. Zum Koppeln vor dem Verlassen der Garage aktiviere
+   **Ingenieur vor Fahrtbeginn einladen**. Die Option erscheint bei
+   laufender Aufnahme und InSim-Verbindung, solange LFS dich noch nicht als
+   lokalen Fahrer erkannt hat. Dein Ingenieur kann warten, auch wenn bereits
+   andere Fahrzeuge auf der Strecke sind. Aktiviere bei Bedarf
+   **Live-Video aus dem Spiel teilen** und für den Spielton zusätzlich
+   **LFS-Ton**. Der Gast sieht das ganze Spielfenster einschließlich Menüs
+   und Chat. Um schon jetzt festzulegen, was dein Gast darf, aktiviere
+   **Gast darf Fahrer und Kamera in LFS wählen** oder für einen Ingenieur
+   **Dieser Ingenieur darf meine Boxenstopps planen (F12)**. Das erste
+   Gerät, das du zulässt, erhält diese Berechtigung, sobald LFS es erlaubt.
+5. Klicke auf **Privaten Link erstellen**. *Schritt 1* zeigt die verstrichene
+   Zeit. Studio wartet bis zu zwei Minuten auf die Verbindung und bis zu
+   fünfzehn Minuten auf die Veröffentlichung der Adresse im DNS durch
+   Cloudflare. Du kannst abbrechen. *Schritt 2* zeigt die fertige Adresse.
+   Wähle **Privaten Link kopieren** und sende den Link per privater
+   Nachricht, etwa über Discord oder Telegram. Ohne Kopplung läuft der
+   Link nach 10 Minuten ab.
+6. Dein Gast öffnet den Link und klickt auf *Zugriff anfordern*. Der Browser
+   zeigt einen sechsstelligen Code. Bitte den Gast, die Seite offen zu
+   lassen und dir die Ziffern am Telefon vorzulesen oder in einem
+   vertrauenswürdigen Chat zu schicken.
+7. Gib am Spiel-PC die sechs Ziffern in das Feld von *Schritt 3* ein und
+   klicke vor Ablauf des Countdowns auf **Freigeben**. Der Code gilt zwei
+   Minuten, längstens bis zum Ablauf des Links. Bei aktivem Link kann dein
+   Gast *Neuen Code anfordern* wählen. Hast du den Zugriff kurz vor einem
+   Verbindungsabbruch freigegeben, prüft der Browser zuerst, ob er bereits
+   berechtigt ist. Bestätige nur den direkt vom vorgesehenen Gast erhaltenen
+   Code. Der lokale Videocode von Studio ist davon unabhängig.
+8. Warte vor dem Hinzufügen eines zweiten Browsers, etwa auf einem Handy
+   neben dem PC, bis der erste verbunden ist. Klicke in Studio auf **Gerät
+   hinzufügen**. Derselbe private Link nimmt jetzt 10 Minuten lang einen
+   zweiten Browser an. Lade eine zu früh geöffnete Seite erneut. Wiederhole
+   Schritt 6 und 7 mit dem eigenen Code des zweiten Browsers, auch bei
+   gleicher IP-Adresse. Studio zeigt **Gerät 1** und **Gerät 2** in der
+   Reihenfolge der Freigabe an.
+9. Bei Videofreigabe kann jeder Gast unter **Sitzung** auf
+   **Live ansehen** drücken. Studio beginnt mit der Erfassung des
+   Spielfensters, sobald sich der erste Zuschauer verbindet. Der Player
+   startet stumm. Wähle bei verfügbarem Spielton **Ton ein**. Das
+   Internetvideo läuft ausschließlich live, ohne Pause oder Zurückspulen.
+
+Beide Internetmodi streben bis zu 1920 × 1080 bei 30 Bildern/s an.
+Studio bewahrt das Seitenverhältnis und vergrößert kleinere Fenster nicht.
+Du kannst das [empfangene Bild im Player prüfen](#den-player-bedienen).
+
+Jeder Browser speichert ein eigenes Sitzungscookie. Ein Konto ist nicht
+erforderlich. Die Berechtigung bleibt beim Schließen oder Neuladen eines
+Tabs erhalten. Öffne den Link im selben Browser erneut, solange das Cookie
+vorhanden ist. Beim schnellen Neuladen desselben Tabs während der
+Live-Wiedergabe versucht der Beobachter bei gültiger Berechtigung,
+die Verbindung stummgeschaltet wiederherzustellen. Drücke bei Bedarf
+erneut **Live ansehen**.
+
+*Einem Ingenieur deine Runden zeigen.* Aktiviere im Modus **Renningenieur**
+in der Zeile des autorisierten Geräts
+**Dieser Ingenieur darf meine Runden sehen**. Dieser Browser erhält dann
+die Ansicht [Runden](#126-runden-der-sitzung). Jedes Gerät hat sein eigenes
+Kästchen. Deaktiviere es, um die Runden wieder zu entziehen.
+
+*Zwischen Rennen.* Dein Ingenieur bleibt bei Boxenstopps, Rennneustarts
+und Sitzungswechseln gekoppelt. Kann die Aufnahme den lokalen Fahrer nicht
+bestätigen, erscheint anstelle der privaten Werte **Warte auf Fahrer**.
+Sobald LFS dich wieder erkennt, erscheinen automatisch aktuelle Daten.
+
+*Fahrerwechsel.* Solange ein anderer Fahrer dein Auto übernimmt, sieht
+der entfernte Ingenieur nur öffentliche Zeiten. Die Steuerung ist gesperrt
+und das Video pausiert. Bei laufender Übertragung versucht der Browser,
+das Video nach deiner Rückkehr fortzusetzen. Die [Boxensteuerung](#nächster-stopp-f12)
+hat eine eigene Berechtigung.
+
+*Zugriff beenden.* Klicke in Studio in der Gerätezeile auf **Trennen**,
+um diesen Browser zu entfernen. Auch ein Gast kann im Browser **Trennen**
+wählen und bestätigen. Der andere Browser bleibt verbunden. Mit dem letzten
+Gerät endet die Freigabe. **Freigabe beenden** in Studio beendet den Zugriff
+für alle. Die Freigabe endet auch bei manuellem Wechsel des Modus oder
+Netzwerkzugriffs, Abschalten der Beobachterseite, Beenden von Studio oder
+Verlust des Tunnels. Erstelle zum Ändern der Videorechte einen neuen Link.
+
+Cloudflare verarbeitet Seite, Bild der Kopfzeile, Streckenbild,
+Sitzungsdaten, freigegebene Fahrertelemetrie und Runden, zulässige
+Kamerawahl und die beim Videostart ausgetauschten Verbindungsangaben. Der
+temporäre Dienst Quick Tunnel ist für Tests gedacht und hat keine
+Verfügbarkeitsgarantie. Teile nur Daten, die du über diesen Dienst
+übertragen möchtest.
+
+Zwei Zuschauer nutzen dieselbe Windows-Bilderfassung. Der Spiel-PC kodiert
+und sendet an jeden verbundenen Zuschauer einen eigenen WebRTC-Stream. Plane
+genug Upload-Bandbreite für beide ein. Bild und optionaler Ton gehen am
+Tunnel vorbei direkt an den jeweiligen Zuschauer. Der STUN-Server von
+Cloudflare hilft jedem Gerät, seine öffentliche Adresse zu ermitteln.
+Gastgeber und jeweiliger Zuschauer können die öffentliche IP des anderen
+sehen. Es gibt keinen Medien-Relayserver. Die öffentliche IPv4-Adresse jedes
+Zuschauers muss der beim Seitenaufruf verwendeten entsprechen. IPv6, VPN,
+restriktives NAT oder gesperrtes UDP können die Videoverbindung verhindern.
+Fällt nur das Video aus, bleiben Zeitnahme, Streckenkarte, Fahrerkarten und
+geteilte Telemetrie verfügbar.
+
+Wenn das Video scheitert, sagt die Seite, wo: Der Browser des Gastes hat
+keine öffentliche IPv4-Adresse geliefert, die der Gastgeber prüfen kann; der
+PC des Gastgebers hat keine öffentliche Adresse gefunden oder konnte das
+LFS-Fenster nicht aufnehmen; das Netzwerk des Gastgebers nutzt für jedes
+Ziel einen anderen öffentlichen Port; es gab keinen direkten Weg zwischen
+den beiden Netzwerken; oder die Verbindung ist nach dem Start abgebrochen.
+Studio schreibt dieselbe Ursache ohne Adressen in sein Protokoll.
+
+### 12.9. Video
+
+Die Seite kann das Bild des Spiels zeigen. Studio nimmt das LFS-Fenster auf,
+oder der Browser des LFS-PCs teilt es.
+
+#### Übertragung auf dem LFS-PC
+
+Für Live-Video unter Windows nutze **LFS-Video teilen** in Studio.
+Das Windows-Installationsprogramm enthält die Videokomponenten. Bei
+Ausführung aus dem Quellcode unter Windows installierst du sie mit
+`pip install -e ".[studio,video]"`. Zur lokalen Wiedergabe kürzlich
+erfolgter Szenen in einer Live-Sitzung nutze die
+[Fensterauswahl im Browser](#fensterauswahl-im-browser).
+
+Halte ein einzelnes LFS-Fenster geöffnet, das laufend ein Bild rendert,
+und minimiere es nicht. Nutze für Vollbild den randlosen Modus.
+Exklusives Vollbild kann zu einem schwarzen Bild führen. Wähle beim Fahren
+in LFS das Cockpit. Die Videofreigabe in Studio startet als Zuschauer
+**Auto**. **Renningenieur** behält die Ansicht des Fahrers bei.
+
+#### Live-Video teilen
+
+Diese Schritte verwenden den lokalen Videocode. Für eine private
+Interneteinladung siehe [Freigabe über das Internet](#freigabe-über-das-internet).
+
+1. Aktiviere die Beobachterseite. Für Handy, Tablet oder Zweitrechner
+   [erlaube zuerst den lokalen Zugriff](#die-seite-teilen) in einem
+   vertrauenswürdigen Netz. Seite und Verbindungsanfragen nutzen
+   unverschlüsseltes HTTP. Für die Anzeige am LFS-PC lass den Netzwerkzugriff aus.
+2. Öffne am LFS-PC in Studio **Beobachter** → **Video und Audio**. Bild und Ton
+   sind anfangs ausgeschaltet. Aktiviere bei Bedarf **LFS-Ton** und klicke auf
+   **LFS-Video teilen**. Nur an diesem PC lässt sich die Freigabe starten.
+   Studio zeigt einen sechsstelligen Einmalcode.
+3. Wähle einen Browser mit WebRTC-Unterstützung. Am selben PC nutzt
+   **Im Browser öffnen** die Adresse `127.0.0.1`. Ist der lokale
+   Netzwerkzugriff ausgeschaltet, verbindet sich das Video von selbst. Öffne
+   auf einem anderen Gerät die in Studio angezeigte normale Netzwerkadresse.
+4. Unter **Sitzung** findest du den Player. Ist er noch nicht verbunden,
+   gib den Code ein und tippe auf **Verbinden**. Die Frist von fünf Minuten
+   gilt nur für den Verbindungsaufbau. Der Player startet stumm. Tippe auf
+   **Ton ein**, um das Spiel zu hören.
+
+Wird derselbe Zuschauertab innerhalb von 15 Sekunden neu geladen, versucht der
+Beobachter nach einer kurzen Pause, die Verbindung zu Studio wiederherzustellen.
+Der Player startet wieder stumm. Das funktioniert nur bei einem zuvor
+verbundenen Zuschauer. Der Code bleibt einmalig verwendbar. **Video beenden**
+und Moduswechsel brechen die Wiederherstellung ab.
+
+Bleibt die Zeitnahme aus und das Video kommt weiter an, läuft die Wiedergabe
+weiter. Verliert der Browser kurz den Kontakt zu Studio, lass den Tab beim
+Wiederverbinden offen.
+
+Die Zeitnahme funktioniert ohne Code. Für einen anderen Tab, ein anderes
+Gerät, nach Ablauf des Codes oder nach gescheiterter Wiederverbindung
+brauchst du einen neuen Code. Klicke in Studio bei laufender Freigabe auf
+**Video beenden** und anschließend auf **LFS-Video teilen**. Nach fünf
+falschen Codes bittet der Player, 30 Sekunden zu warten.
+
+Studio startet Windows Graphics Capture erst beim Verbinden des Zuschauers.
+Erfasst wird das Spielfenster von `LFS.exe`. Desktop, andere Fenster,
+Mikrofon und Webcam bleiben privat. Der empfangende Browser braucht keine
+Bildschirmfreigabe. Der Code gewährt keine Kamerasteuerung. Bei dieser
+lokalen Verbindung überträgt WebRTC das Livebild direkt an einen Zuschauer.
+Beide Modi streben bis zu 1920 × 1080 bei 30 Bildern/s an. Studio behält
+das Seitenverhältnis bei, ohne kleine Fenster zu vergrößern. Dauert die
+Kodierung wiederholt zu lange, kann Studio auf 720p wechseln und bei
+ausreichender Leistung die ursprüngliche Auflösung erneut versuchen.
+Auch auf dem LFS-PC gibt es hier keinen Wiedergabepuffer.
+
+**LFS-Ton** erfasst den Spielton ab Windows-Build 20348. Fehlt die Tonspur,
+meldet der Player **Kein Ton** und das Video läuft stumm weiter. Um Ton
+nachträglich hinzuzufügen, beende das Video, aktiviere **LFS-Ton** in Studio
+und erzeuge einen neuen Code. Lass bei **Ton unterbrochen** das Video laufen.
+Der Player setzt die Tonspur bei Rückkehr fort und merkt sich die
+Stummschaltung. **Stumm** und **Ton ein** gelten nur für den Player. Der
+Fahrer hört LFS weiterhin. Verstummt das Spiel beim Fensterwechsel,
+aktiviere in den LFS-Tonoptionen *Sound when window is inactive*. Der
+Beobachter lässt den Windows-Mixer unverändert und speichert weder Bild
+noch Ton auf der Festplatte.
+
+Sinkt die Leistung, klicke in Studio auf **Video beenden**. Damit verfällt
+ein offener Code oder der laufende Stream endet und das Spielfenster wird
+freigegeben. Zeitnahme und Telemetrie laufen weiter. Auch ein Wechsel zwischen
+**Renningenieur** und **Zuschauer** beendet das Video. Funktioniert die
+Zeitnahme, aber die Videoverbindung scheitert, prüfe die WebRTC-Unterstützung
+und die Kommunikation zwischen Geräten im Netz. Probiere dann einen neuen Code.
+
+#### Fensterauswahl im Browser
+
+1. Lass das Studio-Video ausgeschaltet. Für ein anderes Gerät aktiviere
+   vor dem Browserstart den LAN-Zugriff. Öffne am LFS-PC in Chrome oder
+   Edge die von Studio angezeigte Adresse `http://127.0.0.1` mit Port.
+2. Aktiviere im [Player](#den-player-bedienen) bei Bedarf **LFS-Ton** und
+   klicke auf **LFS-Fenster anzeigen**. Wähle jedes Mal das Spielfenster,
+   auch nach einem Neuladen der Gastgeberseite. Der Player akzeptiert
+   weder ganze Bildschirme noch Browsertabs. Erlaube, falls angeboten,
+   nur den Anwendungston. Wähle bei **Kein Ton** das Fenster erneut und
+   prüfe, ob der Browser seinen Ton anbietet. Der Beobachter verwirft
+   Systemton und nicht identifizierte Tonspuren.
+3. Prüfe, ob die Vorschau das richtige Fenster zeigt. Für die Live-Übertragung
+   an ein weiteres Gerät wähle **Video teilen** oder **Video und Ton teilen**.
+   Öffne dort die normale Netzwerkadresse, gib im selben Tab den neuen
+   Code ein und tippe auf **Verbinden**. Die Wiedergabe startet stumm
+   und bleibt auch bei lokal zeitversetztem Abspielen live.
+4. **Freigabe beenden** stoppt die Übertragung und lässt die Vorschau
+   laufen. **Video beenden** im Browser des Gastgebers beendet beides.
+
+Die Fensterauswahl des Browsers fordert in beiden Modi bis zu 1920 × 1080
+bei 30 Bildern/s an. **Renningenieur** bleibt live, ohne Wiedergabepuffer
+und Kamerasteuerung. Der lokale Player startet selbst dann stumm, wenn
+du einem Teamkollegen Ton überträgst. Unter **Monitor** folgt der Ton
+der zeitversetzten Wiedergabe. Bei Echo klicke im Browser des LFS-PCs auf
+**Stumm**. Jeder Player regelt seinen Ton unabhängig.
+
+#### Den Player bedienen
+
+Teilt der Gastgeber das Video über das Internet, drücke **Live ansehen**.
+Beim Wechsel der Ansichten im Beobachter bleiben Verbindung und Stream
+erhalten. Unterstützte Browser unterbinden auf Touchscreens das versehentliche
+Neuladen durch Herunterziehen auf der gesamten Seite. Über das Browsermenü
+kannst du sie weiterhin neu laden.
+
+Zur Qualitätskontrolle am Empfangsgerät im LAN oder Internet wähle unter
+**Zuschauer** die Option **Vergrößern** oder öffne im Modus **Renningenieur**
+den Tab **Fahrer**. Der Player zeigt die empfangene Auflösung an.
+Wenn unterstützt, erscheint nach einigen Sekunden die ungefähre Bildrate.
+Quellfenster, Rechner, Browser, Encoder und Netz können die Übertragung
+begrenzen. Selbst bei einem Full-HD-Spielfenster sind niedrigere
+Auflösungen und Bildraten möglich.
+
+Im Modus **Renningenieur** findest du den Player in **Sitzung** und
+**Fahrer**; **Runden** zeigt ihn nicht. Öffne **Fahrer** für ein großes
+Livebild neben dem [Fahrerbereich](#123-bereich-des-beobachteten-fahrers).
+Du siehst das LFS-Fenster des Fahrers ohne Kamerasteuerung. Die
+Fahrerauswahl für eine Karteikarte oder die Streckenkarte lässt das Bild
+unverändert. **Vollbild** ist in beiden direkt verfügbar. Sein Bereich heißt
+dort **Fahrersicht**, für Zuschauer **Monitor**.
+
+Klicke im Player auf **Vollbild** oder doppelt auf das Bild. Unterstützt der
+Browser kein natives Vollbild, füllt der Player das Browserfenster. Tippe
+auf das Bild oder bewege den Mauszeiger, um die Steuerung einzublenden. Mit
+**Vollbild beenden** oder Esc kehrst du zurück. Nur Browser mit
+Kameraberechtigung sehen die Kamerawerkzeuge.
+
+Erkennt der Beobachter den Spielbereich, schneidet er den Fensterrahmen
+ab. Das Race-Engineer-Overlay des Fahrers bleibt in eigenen Fenstern privat.
+Alles, was LFS im Spielfenster zeichnet, etwa die F9-Anzeige, bleibt sichtbar.
+
+### 12.10. Monitor, Regie und Einblendungen
+
+Im Zuschauermodus ist das Bild der Monitor einer Übertragung. **Regie**
+wählt das Auto und die Ansicht, die LFS allen zeigt, und **Einblendungen**
+legt die Grafiken über das Bild.
+
+#### Monitor
+
+Als **Zuschauer** startest und verfolgst du das Video in der **Sitzung**.
+**Vergrößern** im kompakten Player öffnet **Monitor** mit den für dich
+verfügbaren Wiedergabefunktionen. Die markierten Fahrer bleiben unter dem
+Bild sichtbar. **Zurück** führt mit demselben Stream zur vorherigen Ansicht.
+Im großen Player gelten dieselben Kamera- und Wiedergaberechte.
+
+Unter **Monitor** steht das [Klassement](#122-die-sitzung-verfolgen)
+neben oder unter dem Video. Wähle bei geöffneter Kamerasteuerung
+**Klassement**, um zur Tabelle zurückzukehren.
+
+Das Bild erscheint in einem flachen Monitor, der im Vollbild verschwindet.
+Der Rahmen bewahrt das Seitenverhältnis des Spiels.
+
+#### Einblendungen
+
+Der Beobachter zeichnet nichts über das Bild von LFS, außer du drückst
+**Einblendungen** im **Monitor**: Es sind die einer Sportübertragung. Die
+Schaltfläche daneben, **Einblendungen wählen**, hat für jede der drei ein
+Kästchen, und was du abwählst, bleibt ausgeblendet, bis du es wieder
+anhakst:
+
+- **Klassement**: die Rangliste, oben links, im Rennen mit dem Abstand zum
+  Führenden, im Training und Qualifying mit der besten Runde. Sie hat zehn
+  Zeilen, und ein weiter hinten fahrendes Auto im Bild wird zwischen seinen
+  beiden Nachbarn gezeigt.
+- **Im Bild**: der Fahrer im Bild, unten links, mit Position und bester
+  Runde und, wenn er weniger als eine Sekunde von einem anderen Auto
+  entfernt ist, mit Zweikampf und Abstand.
+- **Zweikampf**: Zweikampf und Abstand noch einmal, unten rechts, mit beiden
+  Namen.
+
+Die Einblendungen gehören zu deinem Browser, der die Wahl behält; sie folgen
+den Zeiten des Bildes, auch zeitversetzt, und werden weder auf einem Bild
+gezeichnet, das zum Lesen zu klein ist, noch auf dem Video des Ingenieurs.
+
+#### Regie
+
+**Regie** hat die vier Ansichten von LFS und darunter die Reihe **Fahrten**:
+**Front**, **Seite**, **Bodennah** und **Strecke**. **Auto** wählt Auto und
+Ansicht selbst und sagt, warum. [Regie](#109-regie) beschreibt jedes
+Bedienelement.
+
+*Bildausschnitt in Studio wählen.* Aktiviere unter
+**Beobachter → Zuschauer** die Seite und beende die Aufnahme. Sobald InSim
+bestätigt, dass du zuschaust oder eine Mehrspieler-Wiederholung ansiehst,
+wähle in Studio unter **Regie** einen Fahrer und **TV**, **Cockpit**,
+**Verfolger** oder **Luftbild** oder eine der **Fahrten**. Beim Öffnen des
+Beobachters bleibt die aktuelle Ansicht erhalten. Diese Auswahl funktioniert
+auch bei Internetfreigabe ohne schwebendes Overlay und ohne
+Kameraberechtigung für die Browser. Das Spiel und beide Videostreams zeigen
+dasselbe Bild. Die Fahrerkarten und **Auf Karte folgen** bleiben unabhängig.
+Im Modus **Renningenieur** ist die Kamerasteuerung gesperrt.
+
+Die Schaltfläche **Regie** befindet sich oben auf der Seite. Sie öffnet die
+Bedienelemente als Feld über der aktuellen Seite, unterhalb des Bildes,
+damit du jeden Schnitt siehst. Ziehe das Feld an seinem Titel. Es öffnet
+sich später wieder an derselben Stelle. Öffnet Studio die Seite, ist das
+Feld bereits offen, außer du hast es zuletzt geschlossen. Auf dem Smartphone
+erscheint es am unteren Rand. **Monitor** dockt dasselbe Feld mit seiner
+eigenen Schaltfläche an. Ein Schloss auf der Schaltfläche bedeutet, dass
+diesem Browser die Berechtigung fehlt. Klicke darauf, um zu erfahren, wie du
+sie erhältst.
+
+Sobald Studio einen Empfänger für das native Video im Modus **Zuschauer**
+bestätigt, wechselt es in LFS zwischen F9 und F10. Dazu musst du im Spiel
+zuschauen oder eine Mehrspieler-Wiederholung abspielen. Ein ungenutzter
+Kopplungscode, ein manuell im Browser gewähltes Fenster und der Modus
+**Renningenieur** lassen die Anzeigen unverändert. LFS zeigt seine eigenen
+Namen, Zeiten und Positionen.
+
+Nutze **LFS-Anzeige** in der [Regie](#109-regie), in Studio oder im Browser
+mit lokaler oder LAN-Kameraberechtigung. Internetgäste sehen das Ergebnis.
+Wenn du die Anzeige im Spiel selbst umschaltest, überlässt dir Studio die
+Steuerung. Klicke unter **LFS-Anzeige** auf eine Schaltfläche, damit Studio
+sie wieder übernimmt. Am Ende des Streams versucht Studio, die vorherige
+Anzeige wiederherzustellen, wenn LFS den Wechsel in derselben Sitzung
+bestätigt. War die ursprüngliche Anzeige unbekannt, schließt Studio die von
+ihm geöffnete.
+
+#### Kamerasteuerung freigeben
+
+Diese Schritte gelten für die Bedienung auf diesem PC oder im lokalen
+Netz. Für einen Internetgast nutze die [eigene Berechtigung in Studio](#freigabe-über-das-internet).
+
+1. Beende die Aufnahme und aktiviere die Seite im Modus **Zuschauer**. Das
+   schwebende [Regiefenster](#109-regie) ist optional. Aktiviere für andere
+   Geräte zuerst den lokalen Netzwerkzugriff.
+2. Klicke auf diesem PC auf **Im Browser öffnen**. Die Seite öffnet sich mit
+   einsatzbereiter Steuerung und Studio aktiviert
+   **Kamerasteuerung erlauben**. Für eine Bedienung im LAN aktiviere diese
+   Option selbst, wähle **Steuerungslink kopieren** und behandle den Link
+   vertraulich.
+
+Wer den Link hat, kann im Browser **Regie** öffnen und die
+[zugehörige Steuerung](#109-regie) nutzen, einschließlich der Ansichten und
+der **Fahrten**, ↑ und ↓ im Klassement, **Ansehen**, **Auto** und
+**LFS-Anzeige**. Bei einer MPR lässt sich die Wiedergabe in LFS auch
+anhalten oder spulen. Um direkt auf einen Fahrer zu schneiden, öffne das
+[Menü](#einem-auto-auf-der-karte-folgen) dieses Fahrers und wähle
+**In LFS zeigen**. Skins können nur am Desktop angefordert werden. Die Seite
+verwendet unverschlüsseltes HTTP. Nutze ein vertrauenswürdiges Netz und
+halte den Link geheim. Um ihn zu widerrufen, deaktiviere
+**Kamerasteuerung erlauben** oder die Seite, schließe das schwebende
+Fenster, falls geöffnet, oder beende Studio. Frühere Links verfallen auch
+beim Start einer Aufnahme sowie beim Start oder Ende der Internetfreigabe.
+Klicke während der Freigabe auf **Im Browser öffnen**, um auf diesem PC
+Regie zu führen, sobald LFS Kamerawechsel erlaubt. Erhält ein Internetgast
+die Steuerung, verfällt der Browserlink. Um die Steuerung selbst zu
+übernehmen, entziehe dem Gast die Berechtigung und klicke erneut auf
+**Im Browser öffnen**.
+
+Hast du das schwebende Kamerafenster geöffnet, kannst du nach der
+Steuerungsfreigabe in Studio **Schwebende Steuerung ausblenden** aktivieren.
+Ein Widerruf stellt die vorherige Sichtbarkeit wieder her.
+
+*Einen Gast die Ansicht wählen lassen.* Diese freiwillige Berechtigung gilt
+nur für die aktuelle Einladung im Modus **Zuschauer**.
+
+1. Sobald InSim Kamerawechsel erlaubt, aktiviere in Studio in der Zeile des
+   zugelassenen Geräts **Gast darf Fahrer und Kamera in LFS wählen**. Hast
+   du das schon vor dem Erstellen des Links getan, besitzt das erste Gerät
+   die Berechtigung bereits. Ein eigener Steuerungslink erübrigt sich.
+2. Auf der Seite des Gastes verschwindet das Schloss von der Schaltfläche
+   **Regie**. Der Gast öffnet das Feld und wählt Fahrer und Ansicht. Die
+   Änderung sehen alle, die das geteilte Video verfolgen.
+3. Nur ein Gast gleichzeitig darf die Kamera steuern. Das Häkchen beim
+   anderen Gerät überträgt die Steuerung. Entfernst du das Häkchen oder
+   entfällt die InSim-Berechtigung, verschwinden die Bedienelemente sofort.
+   Beide Browser können die Seite und das verbundene Video weiter ansehen.
+
+Internetgäste haben keinen Zugriff auf **Auto**, die Wiedergabesteuerung von
+LFS (Pause, Zurück- oder Vorspulen) oder das Abrufen von Skins. Dieser Gast
+hat die Ansichten und die vier **Fahrten**, aber weder **LFS-Anzeige** noch
+**Diese Kamera auslassen** oder **Alle wieder nutzen**.
+
+#### Die Aktion wiederholen
+
+*Live-Sitzung als Zuschauer.* Mit der Fensterauswahl eines unterstützten
+Browsers am LFS-PC kannst du bis zu drei Minuten Video im Arbeitsspeicher
+erneut ansehen. Die Qualität hängt vom erfassten Bild und den
+Aufnahmemöglichkeiten des Browsers ab. Pausiere, setze die Wiedergabe fort,
+springe −10 oder +10 Sekunden oder ziehe an der Zeitleiste. **Zeitlupe**
+neben diesen Tasten wechselt von 1× zu ½×, ¼× und zurück. Live beginnt sie
+beim neuesten Moment und fällt dann zurück. Bis zur Rückkehr zu 1× bleibt
+der Ton aus. Karte, Klassement und **Aktionen** folgen dem lokalen Video.
+LFS und andere Zuschauer bleiben live. Mit **Live** oder **Zurück** kehrst
+du zur Live-Zeitnahme zurück und erhältst wieder Kamerazugriff. Fällt die
+angehaltene Szene aus dem Puffer, wechselt der Browser automatisch zu Live.
+Eine neue Sitzung beginnt mit einem leeren Puffer. Ohne Pufferunterstützung
+kannst du weiterhin live zuschauen.
+
+*Mehrspieler-Wiederholung (MPR).* Über den normalen Link schaust du zu, ohne
+LFS zu beeinflussen. Mit
+[lokaler Steuerungsberechtigung](#kamerasteuerung-freigeben) steuern
+Zeitleiste, Pausentaste und **Zeitlupe** die in LFS laufende Wiederholung.
+Das gilt auch für das Feld **Regie** bei Bedienung im LAN. Alle Zuschauer
+sehen diese Geschwindigkeit und die Taste zeigt die von LFS gemeldete.
+Entziehst du diese Berechtigung oder schließt du Studio, läuft die
+Wiederholung wieder normal. Für Wiederholungen gibt es keinen getrennten
+Drei-Minuten-Puffer.
+
+Klicke im Tab **Monitor** unter **Aktionen** auf die Zeitangabe (↶).
+Die Wiedergabe beginnt etwa fünf Sekunden vor dem Ereignis oder am
+frühestmöglichen Zeitpunkt. Bei einer MPR springt LFS an diese Stelle und
+richtet die Kamera auf den beteiligten Fahrer, sofern LFS ihn auf der
+Strecke identifizieren kann. Die Kartenverfolgung und die Fahrerauswahl A–D
+bleiben unverändert. Beim Zurückspulen einer Liveübertragung siehst du nur
+die zu diesem Zeitpunkt aufgezeichnete Kameraperspektive.
 
 [Zurück zum Inhalt](#inhalt)
 
