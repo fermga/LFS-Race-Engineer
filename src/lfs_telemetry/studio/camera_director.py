@@ -235,9 +235,13 @@ class CameraDirector:
         shot = self._plan.shot
         # A cut that LFS has yet to confirm already says why: no blank between two shots.
         on_air = self._pending[0] if self._pending else self._seen[0]
-        if shot is None or shot[1] != on_air or shot[1] not in self._rows:
+        if shot is None or shot[1] != on_air:
             return ""
         kind, target, _front = shot
+        if target not in self._rows:
+            # It lags: what was said of it still holds.
+            known = self._told and self._told[0] == (kind, target)
+            return f"{tr('Auto')} · {self._told[1]}" if self._told and known else ""
         alert = {
             "strong": "incident",
             "pole_final": "pole",
@@ -296,8 +300,10 @@ class CameraDirector:
                     }
                 )
 
+        # A battle is told for a moment more when one of its cars lags.
+        everyone = {row["plid"]: row for row in state["rows"]}
         for battle in state.get("battles", ()):
-            front, rear = self._rows.get(battle["front"]), self._rows.get(battle["rear"])
+            front, rear = everyone.get(battle["front"]), everyone.get(battle["rear"])
             if front and rear:
                 caption = tr("Battle for P{pos}").format(pos=front["pos"])
                 notice(
@@ -367,6 +373,8 @@ class CameraDirector:
         if vacant and (self._vacant_at is None or now - self._vacant_at < _VACANT_S):
             return
         target = self._plan.select(self._seen[0], now, immediate=immediate or vacant)
+        if target is None and self._seen[0] not in self._rows:
+            return  # nothing can be asked of it now: the view stays for when it is back
         view = self._auto_view(
             self._seen[0] if target is None else target, now, staying=target is None
         )

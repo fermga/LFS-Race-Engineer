@@ -501,6 +501,10 @@ versioning; dates are UTC.
   only and counts from the finish line. A capture started in the middle of a
   lap, or on the grid, could make it tens of seconds wrong for the laps after
   it, and it jumped by a whole lap for a moment at each crossing.
+- A driver who lags for a moment no longer upsets the camera of a spectator.
+  The battle they are in stays on the list and **Auto** keeps their shot, its
+  view and its age. Each late position started all of it again, and a car that
+  lagged often was never left. After two seconds without it, **Auto** moves on.
 
 ## [0.7.3] — 2026-12-24
 

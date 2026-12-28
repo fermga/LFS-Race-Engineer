@@ -219,7 +219,6 @@ def test_cars_racing_for_position_a_lap_down_are_eligible_together():
         {"yellow": True},
         {"blue": True},
         {"laps_down": 1},
-        {"x": None},
         {"speed_kmh": 0.0},
         {"events": {"off_path": True}},
         {"events": {"retired": True}},
@@ -248,6 +247,75 @@ def test_ineligible_pairs_are_immediately_suppressed_and_do_not_reappear_stale(c
     _point(fresh, 4, 2, 400)
     assert not _battles(watch, fresh, 2.2)
     assert _trace(watch, 12) == [[4, 2, 400]]
+
+
+def _lags(state, plid):
+    """What is known of a car whose positions LFS marks as late: neither where it is nor its gaps."""
+    for row in state["rows"]:
+        if row["plid"] == plid:
+            row.update(x=None, y=None, checkpoint=None, speed_kmh=None, int_s=None)
+        elif row["plid"] == plid + 1:
+            row["int_s"] = None
+
+
+@pytest.mark.parametrize("who", [11, 12])
+def test_a_car_that_lags_for_a_moment_does_not_end_its_battle(who):
+    """The pair was forgotten at once and had to earn its two seconds again."""
+    state = _race(0.6)
+    _point(state, 4, 1, 500)
+    watch = BattleWatch()
+    watch.update(state, 0)
+    before = _battles(watch, state, 2)
+    assert before
+
+    late = _race(0.6)
+    _point(late, 4, 1, 500)
+    _lags(late, who)
+    for now in (2.1, 2.6, 3.1, 3.5):
+        assert _battles(watch, late, now) == before, "with what was last known of it"
+    assert _battles(watch, late, 3.9) == [], "but not for long"
+
+    back = _race(0.55)
+    _point(back, 4, 2, 480)
+    (again,) = _battles(watch, back, 4.5)
+    assert again["gap_ms"] == 550 and again["change_ms"] == -20
+
+
+def test_a_car_that_lags_for_long_starts_its_battle_again():
+    state = _race(0.6)
+    watch = BattleWatch()
+    watch.update(state, 0)
+    assert _battles(watch, state, 2)
+    late = _race(0.6)
+    _lags(late, 12)
+    for now in (3, 4, 5, 6, 6.1):
+        watch.update(late, now)
+    assert not watch._pairs
+    assert not _battles(watch, _race(0.6), 6.2) and not _battles(watch, _race(0.6), 8)
+    assert _battles(watch, _race(0.6), 8.3)
+
+
+def test_the_time_that_a_car_lags_does_not_count_as_racing_closely():
+    watch = BattleWatch()
+    watch.update(_race(0.6), 0)
+    watch.update(_race(0.6), 1)
+    late = _race(0.6)
+    _lags(late, 11)
+    for now in (1.5, 2.0, 2.5, 3.0):
+        watch.update(late, now)
+    assert not _battles(watch, _race(0.6), 3.1)
+    assert _battles(watch, _race(0.6), 4.1)
+
+
+def test_cars_that_change_places_while_one_lags_are_another_pair():
+    state = _race(0.6)
+    watch = BattleWatch()
+    watch.update(state, 0)
+    assert _battles(watch, state, 2)
+    late = _race(0.6)
+    _lags(late, 12)
+    late["rows"][0]["plid"], late["rows"][1]["plid"] = 12, 11
+    assert _battles(watch, late, 2.2) == [] and not watch._pairs
 
 
 @pytest.mark.parametrize(
