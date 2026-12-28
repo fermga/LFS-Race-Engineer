@@ -16,7 +16,6 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
-from functools import lru_cache
 from typing import Any, NamedTuple
 
 import numpy as np
@@ -40,6 +39,7 @@ from ....telemetry.map_markers import map_split_rows
 from ....telemetry.map_pits import map_pit_paths
 from ....telemetry.map_style import MAP_PIT_WIDTH_M
 from ....telemetry.track.loader import cached_theoretical_line, cached_track_geometry
+from ....telemetry.track.table_cache import per_table
 from ...i18n import tr
 from ...theme import (
     MAP_ARROW_COLORS,
@@ -150,7 +150,7 @@ class _Course:
     pits: tuple[np.ndarray, ...] = ()
 
 
-@lru_cache(maxsize=4)
+@per_table(4)
 def _course(code: str) -> _Course | None:
     """``None`` for a track without a line to follow."""
     line = cached_theoretical_line(code)

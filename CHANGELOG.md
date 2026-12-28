@@ -477,6 +477,10 @@ versioning; dates are UTC.
   build of the installer are in `CONTRIBUTING.md`.
 - A custom skin that starts from light **Emerald** or light **Neon** has their
   dark menu bar. It started with white text on a white one.
+- A racing table that you add or replace while Studio is open is used at once,
+  by the laps you open, the maps, the gaps and the timing lines. A lap opened
+  after the change took its track channels from the old table and kept them,
+  also after a restart, until **Clear Lap Cache**.
 
 ## [0.7.3] — 2026-12-24
 

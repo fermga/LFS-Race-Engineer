@@ -409,6 +409,7 @@ the tables made from them.
 | `track.projection` | projecting a position onto a path |
 | `track.proximity` | locating cars from InSim nodes and world coordinates, then measuring signed distances along the path across the finish line |
 | `track.loader` | the track tables `<TRACK>_racing.csv`: `load_track_geometry`, `cached_track_geometry`, `build_racing_table` |
+| `track.table_cache` | what is worked out from a table and drawn many times a second, kept while the table is the same (`per_table`) |
 | `track.overlay` | where the picture of an environment lies on the map |
 
 The tables are package data (`lfs_telemetry/data/racing_lines`), so the

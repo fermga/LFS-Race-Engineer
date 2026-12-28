@@ -20,7 +20,6 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from functools import lru_cache
 from typing import Any
 
 from PySide6.QtCore import QLineF, QPointF, QRectF, Qt
@@ -45,6 +44,7 @@ from ....telemetry.map_markers import (
 from ....telemetry.map_style import MAP_SECTOR_COLORS
 from ....telemetry.observer_feed import track_outline
 from ....telemetry.track.loader import cached_theoretical_line
+from ....telemetry.track.table_cache import per_table
 from ...i18n import tr, upper
 from ...theme import (
     MAP_ARROW_COLORS,
@@ -146,7 +146,7 @@ def _finish(points: list[list[float]], index: int | None) -> SplitLine | None:
     return SplitLine(x, y, -dy / length, dx / length)
 
 
-@lru_cache(maxsize=12)
+@per_table(12)
 def _circuit(code: str) -> _Circuit | None:
     """Reuse the Observer's world coordinates and finish line, including reversed layouts."""
     outline = track_outline(code)
@@ -172,7 +172,7 @@ def _circuit(code: str) -> _Circuit | None:
     return _Circuit(path, pits, bounds, start, outline["width"], sections, bool(outline["closed"]))
 
 
-@lru_cache(maxsize=12)
+@per_table(12)
 def _theoretical_line(code: str) -> QPainterPath | None:
     """The line of the other maps, in the coordinates of the road, or ``None``.
 
