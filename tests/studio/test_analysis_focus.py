@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import sys
-
 import numpy as np
 import pytest
 
@@ -11,7 +9,6 @@ pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
 from lfs_telemetry.app.capture_runner import CaptureRunner
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.models.lap_set import LapSet
 from lfs_telemetry.studio.signals import SignalBus
@@ -22,12 +19,6 @@ from lfs_telemetry.studio.widgets.question_pages import PAGES, SUMMARY
 from lfs_telemetry.telemetry.corners import Corner, corners_of
 from lfs_telemetry.telemetry.lap_kpis import Kpi
 from tests.studio._workbook_fixtures import FakeLoader, deliver_laps, dispose, make_lap
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
-
 
 CORNERS = [Corner(1, "left", 300, 450, 600, 50), Corner(2, "right", 700, 800, 900, 80)]
 

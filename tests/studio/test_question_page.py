@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 import weakref
 
 import numpy as np
@@ -14,7 +13,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QLabel
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.charts import MultiChannelChart
 from lfs_telemetry.studio.charts.wheel_grid import WheelGridChart
 from lfs_telemetry.studio.i18n import _ES, tr
@@ -36,12 +34,6 @@ from lfs_telemetry.studio.widgets.question_pages import PAGES
 from lfs_telemetry.telemetry import lap_kpis as kpis
 from lfs_telemetry.telemetry.channels import CHANNELS
 from tests.studio._workbook_fixtures import FakeLoader, deliver_laps, dispose, make_lap
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
-
 
 SPEC = PageSpec(
     key="test",

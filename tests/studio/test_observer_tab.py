@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import http.client
 import json
-import sys
 from copy import deepcopy
 from typing import Any, ClassVar
 from unittest.mock import Mock
@@ -23,7 +22,6 @@ pytest.importorskip("pyqtgraph")
 from lfs_telemetry.app.observer_pit_access import PitAccess
 from lfs_telemetry.appearance import custom_skin, custom_values
 from lfs_telemetry.lfs_paths import settings as app_settings
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets import observer_tab
@@ -43,11 +41,6 @@ from tests.test_insim_client import IS_ISI
 from tests.test_observer_camera_access import _request
 from tests.test_observer_camera_view import _CAMERA_DOM
 from tests.test_observer_server import _run_page_script
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 class _Runner:

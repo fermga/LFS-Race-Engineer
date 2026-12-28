@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 import threading
 from pathlib import Path
 
@@ -10,7 +9,6 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.models import LapLoader
 from lfs_telemetry.studio.models.lap_loader import LapBatch
@@ -19,11 +17,6 @@ from lfs_telemetry.telemetry import lap as lap_module
 from lfs_telemetry.telemetry import lap_cache
 from lfs_telemetry.telemetry.lap import LapTelemetry
 from tests.lap_builders import drive, flying_lap, schema_frame, write_capture
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 class Listener:

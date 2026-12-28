@@ -7,8 +7,6 @@ deterministic and offscreen-safe.
 
 from __future__ import annotations
 
-import os
-import sys
 from pathlib import Path
 
 import pytest
@@ -16,9 +14,7 @@ import pytest
 PySide6 = pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from lfs_telemetry.studio.app import create_app  # noqa: E402
 from lfs_telemetry.studio.signals import SignalBus  # noqa: E402
 from lfs_telemetry.studio.widgets.track_map_dock import (  # noqa: E402
     TrackMapDock,
@@ -29,11 +25,6 @@ from tests.studio._dock_fixtures import StubLoader  # noqa: E402
 ASSETS = Path(__file__).resolve().parents[2] / "assets"
 LAP1 = ASSETS / "synthetic_BL1_FBM_lap01.csv"
 LAP2 = ASSETS / "synthetic_BL1_FBM_lap02.csv"
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 def _make_dock(qapp):

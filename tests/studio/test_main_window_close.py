@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import pytest
@@ -12,14 +11,8 @@ pytest.importorskip("pyqtgraph")
 
 from PySide6.QtWidgets import QMessageBox
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.main_window import MainWindow
 from tests.studio._workbook_fixtures import dispose
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture

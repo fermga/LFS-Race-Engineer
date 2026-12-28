@@ -13,7 +13,6 @@ and the damper-work chart reads the derived channel.
 
 from __future__ import annotations
 
-import sys
 from dataclasses import replace
 
 import numpy as np
@@ -26,7 +25,6 @@ import pyqtgraph as pg
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.theme import (
@@ -48,11 +46,6 @@ from lfs_telemetry.studio.widgets.stint_tab import (
 from lfs_telemetry.telemetry import StintTelemetry
 from tests.studio._tab_fixtures import WHEELS, analysis_lap, bars_of, lines_of
 from tests.studio._workbook_fixtures import FakeLoader, deliver_laps, dispose
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture

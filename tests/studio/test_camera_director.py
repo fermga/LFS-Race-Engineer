@@ -20,7 +20,6 @@ from tests.studio._workbook_fixtures import dispose
 from tests.test_observer_camera_access import _request
 
 _own_settings_and_port = observer_fixtures._own_settings_and_port
-qapp = observer_fixtures.qapp
 tab = observer_fixtures.tab
 
 

@@ -6,8 +6,6 @@ follows: without a reading a pedal is dashes and not a pedal nobody presses.
 
 from __future__ import annotations
 
-import sys
-
 import pytest
 
 pytest.importorskip("PySide6")
@@ -17,7 +15,6 @@ from PySide6.QtGui import QColor, QImage
 
 from lfs_telemetry import signs
 from lfs_telemetry.studio import theme
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.widgets import _format as fmt
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
 from lfs_telemetry.studio.widgets.live_modules import ControlsWindow
@@ -32,11 +29,6 @@ from tests.studio._live_fixtures import (
 )
 
 SCALE = 4
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture()

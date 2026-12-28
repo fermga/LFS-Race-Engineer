@@ -7,15 +7,12 @@ means and ignored the option and the declared unit.
 
 from __future__ import annotations
 
-import sys
-
 import numpy as np
 import pytest
 
 pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import _ES, tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets.workbook_tab import WorkbookTab, _BarPanel
@@ -24,25 +21,14 @@ from tests.studio._workbook_fixtures import (
     all_cards,
     deliver_laps,
     dispose,
-    forbid_modal_dialogs,
     make_lap,
 )
 
+pytestmark = pytest.mark.usefixtures("no_unanswered_dialogs")
+
+
 WHEELS = ("FL", "FR", "RL", "RR")
 TEMPS = [f"wheel_{corner}_air_temp_c" for corner in WHEELS]
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
-
-
-@pytest.fixture(autouse=True)
-def _no_unanswered_dialogs(monkeypatch):
-    """An unexpected modal dialog fails the test instead of hanging the run."""
-    opened = forbid_modal_dialogs(monkeypatch)
-    yield
-    assert opened == []
 
 
 def _lap(name: str, start: float, end: float, *, length_m: float = 3000.0):

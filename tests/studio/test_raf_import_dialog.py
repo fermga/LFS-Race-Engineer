@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 import threading
 import time
 from pathlib import Path
@@ -15,7 +14,6 @@ pytest.importorskip("pyqtgraph")
 from PySide6.QtCore import QEventLoop, QTimer
 from PySide6.QtWidgets import QFileDialog, QMessageBox, QProgressDialog, QPushButton
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.main_window import MainWindow
 from lfs_telemetry.studio.widgets import raf_import_dialog
@@ -23,11 +21,6 @@ from lfs_telemetry.studio.widgets.raf_import_dialog import RafImportJob
 from lfs_telemetry.telemetry.raf import STAGE_WRITE
 from tests.raf_builders import synthetic_lap
 from tests.studio._workbook_fixtures import dispose
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture

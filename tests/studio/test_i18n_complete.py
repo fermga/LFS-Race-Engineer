@@ -990,13 +990,6 @@ def test_every_channel_has_a_spanish_label():
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture(scope="module")
-def qapp():
-    from lfs_telemetry.studio.app import create_app
-
-    return create_app([sys.argv[0]])
-
-
 @pytest.fixture
 def language(qapp):
     """Switch the interface language for one test, whatever the system's."""

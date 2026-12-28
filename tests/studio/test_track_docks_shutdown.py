@@ -9,8 +9,6 @@ ended. They now have a public ``shutdown()`` that the window calls.
 from __future__ import annotations
 
 import math
-import os
-import sys
 import threading
 from pathlib import Path
 
@@ -19,11 +17,9 @@ import pytest
 PySide6 = pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtWidgets import QMessageBox  # noqa: E402
 
-from lfs_telemetry.studio.app import create_app  # noqa: E402
 from lfs_telemetry.studio.main_window import MainWindow  # noqa: E402
 from lfs_telemetry.studio.signals import SignalBus  # noqa: E402
 from lfs_telemetry.studio.widgets import track_elevation_dock as elevation_module  # noqa: E402
@@ -41,11 +37,6 @@ from tests.studio._workbook_fixtures import dispose  # noqa: E402
 
 RADIUS = 100.0
 LAP = 2.0 * math.pi * RADIUS
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture

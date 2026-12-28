@@ -9,7 +9,6 @@ from __future__ import annotations
 import ast
 import math
 import os
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -19,14 +18,12 @@ import pytest
 PySide6 = pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QPoint, QPointF, QRectF, Qt  # noqa: E402
 from PySide6.QtGui import QWheelEvent  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
 from lfs_telemetry.studio import widgets  # noqa: E402
-from lfs_telemetry.studio.app import create_app  # noqa: E402
 from lfs_telemetry.studio.i18n import _ES, tr  # noqa: E402
 from lfs_telemetry.studio.signals import SignalBus  # noqa: E402
 from lfs_telemetry.studio.theme import CURSOR_COLOR, MAP_FINISH_COLOR  # noqa: E402
@@ -62,11 +59,6 @@ LAP = 2.0 * math.pi * RADIUS
 HALF_WIDTH = 5.0
 
 ALL_LAYERS = (LAYER_PICTURE, LAYER_EDGES, LAYER_CORNERS, LAYER_SECTORS, LAYER_REFERENCE)
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture

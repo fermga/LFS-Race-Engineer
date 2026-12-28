@@ -6,8 +6,6 @@ test session runs on Qt's off-screen platform).
 
 from __future__ import annotations
 
-import sys
-
 import numpy as np
 import pyqtgraph as pg
 import pytest
@@ -16,7 +14,6 @@ pytest.importorskip("PySide6")
 
 from PySide6.QtWidgets import QGraphicsRectItem, QGraphicsSimpleTextItem
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.charts import MultiChannelChart
 from lfs_telemetry.studio.i18n import channel_label
 from tests.studio._tab_fixtures import analysis_lap
@@ -24,11 +21,6 @@ from tests.studio._workbook_fixtures import (
     dispose,
     make_lap,
 )
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture

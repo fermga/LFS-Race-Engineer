@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 import threading
 import time
 from pathlib import Path
@@ -15,7 +14,6 @@ pytest.importorskip("pyqtgraph")
 from PySide6.QtCore import QItemSelectionModel, QPoint, Qt
 from PySide6.QtTest import QTest
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.models import CapturesTableModel
 from lfs_telemetry.studio.models.captures_model import kind_text
@@ -28,11 +26,6 @@ from lfs_telemetry.telemetry.catalog import CaptureInfo
 from lfs_telemetry.telemetry.csv_meta import format_meta_line
 from tests.lap_builders import LENGTH, drive, flying_lap, write_capture
 from tests.studio._workbook_fixtures import dispose
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture

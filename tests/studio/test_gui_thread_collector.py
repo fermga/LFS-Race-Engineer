@@ -27,11 +27,6 @@ from lfs_telemetry.studio.app import GuiThreadCollector, collect_due_garbage, cr
 _NEVER_MS = 3_600_000
 
 
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
-
-
 class _Node:
     """One object the collector counts; two tied in a ring only it can free."""
 

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import os
-import sys
 from pathlib import Path
 
 import pytest
@@ -11,9 +9,7 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import _ES, channel_label, tr
 from lfs_telemetry.studio.models import LapLoader
 from lfs_telemetry.studio.signals import SignalBus
@@ -35,22 +31,10 @@ from tests.studio._workbook_fixtures import (
     all_cards,
     deliver_laps,
     dispose,
-    forbid_modal_dialogs,
     make_lap,
 )
 
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
-
-
-@pytest.fixture(autouse=True)
-def _no_unanswered_dialogs(monkeypatch):
-    """An unexpected modal dialog fails the test instead of hanging the run."""
-    opened = forbid_modal_dialogs(monkeypatch)
-    yield
-    assert opened == []
+pytestmark = pytest.mark.usefixtures("no_unanswered_dialogs")
 
 
 @pytest.fixture

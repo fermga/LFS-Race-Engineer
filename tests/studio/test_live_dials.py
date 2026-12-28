@@ -13,8 +13,6 @@ instruments of the cars. Pinned here:
 
 from __future__ import annotations
 
-import sys
-
 import pytest
 
 pytest.importorskip("PySide6")
@@ -26,7 +24,6 @@ from PySide6.QtGui import QFontMetricsF, QImage
 from lfs_telemetry.appearance import RACE_CLOCK
 from lfs_telemetry.signs import GaugeScale
 from lfs_telemetry.studio import theme
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.widgets._format import NO_VALUE
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
 from lfs_telemetry.studio.widgets.live_modules import (
@@ -50,11 +47,6 @@ from tests.studio._live_fixtures import (
 #: Pixels under the needle, fifty from the hub, when it points to the start of
 #: the scale, to its middle and to its end.
 LOWER_LEFT, TOP, LOWER_RIGHT = (62, 133), (98, 48), (133, 133)
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture()

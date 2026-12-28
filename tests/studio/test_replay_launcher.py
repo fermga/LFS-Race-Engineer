@@ -13,14 +13,8 @@ from lfs_telemetry.app import crew_chief, replay_launch
 from lfs_telemetry.app.crew_chief import launch as open_crew_chief
 from lfs_telemetry.lfs_paths import settings
 from lfs_telemetry.studio import __main__ as studio
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.widgets import replay_launcher as ui
 from tests.studio._live_fixtures import dispose
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture

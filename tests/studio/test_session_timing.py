@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from collections import defaultdict
 
 import pytest
@@ -12,7 +11,6 @@ pytest.importorskip("pyqtgraph")
 
 from PySide6.QtGui import QColor
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.theme import OVERLAY_BAD, OVERLAY_DRIVER, OVERLAY_GOOD, OVERLAY_TEXT
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
@@ -21,11 +19,6 @@ from lfs_telemetry.telemetry.timing_marks import TimingMarks
 from tests.studio._live_fixtures import dispose
 
 _PURPLE = QColor("#d3a6ff")
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 def _snapshot():

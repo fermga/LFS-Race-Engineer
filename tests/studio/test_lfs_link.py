@@ -28,7 +28,6 @@ pytest.importorskip("PySide6")
 from PySide6.QtCore import QCoreApplication, QEvent
 
 from lfs_telemetry.studio import lfs_link
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.lfs_link import (
     CAMERA_INSIDE,
     CAMERA_OUTSIDE,
@@ -86,11 +85,6 @@ ISF_LOCAL = 4
 
 # Long enough for a dozen retries of a link that should stay quiet.
 QUIET_S = 0.4
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 def _monitor_threads() -> list[threading.Thread]:

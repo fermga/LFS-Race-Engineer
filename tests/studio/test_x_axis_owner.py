@@ -9,8 +9,6 @@ the cursor as metres.
 from __future__ import annotations
 
 import math
-import os
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -19,12 +17,10 @@ import pytest
 PySide6 = pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtWidgets import QMessageBox  # noqa: E402
 
 from lfs_telemetry import lfs_paths  # noqa: E402
-from lfs_telemetry.studio.app import create_app  # noqa: E402
 from lfs_telemetry.studio.main_window import MainWindow  # noqa: E402
 from lfs_telemetry.studio.signals import AXIS_DISTANCE, AXIS_KINDS, AXIS_TIME, SignalBus  # noqa: E402
 from lfs_telemetry.studio.widgets import track_elevation_dock as elevation_module  # noqa: E402
@@ -42,11 +38,6 @@ from tests.studio._workbook_fixtures import dispose  # noqa: E402
 RADIUS = 100.0
 LAP = 2.0 * math.pi * RADIUS
 SPEED = 40.0  # m/s of every synthetic lap
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 # ---------------------------------------------------------------------------

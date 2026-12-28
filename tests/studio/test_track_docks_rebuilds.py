@@ -9,8 +9,6 @@ back, and while the selection moves between laps of one track.
 from __future__ import annotations
 
 import math
-import os
-import sys
 import threading
 from collections import Counter
 from pathlib import Path
@@ -21,12 +19,10 @@ import pytest
 
 PySide6 = pytest.importorskip("PySide6")
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QRectF  # noqa: E402
 from PySide6.QtGui import QImage, QPixmap  # noqa: E402
 
-from lfs_telemetry.studio.app import create_app  # noqa: E402
 from lfs_telemetry.studio.signals import SignalBus  # noqa: E402
 from lfs_telemetry.studio.widgets import track_elevation_dock as elevation_module  # noqa: E402
 from lfs_telemetry.studio.widgets import track_map_dock as map_module  # noqa: E402
@@ -51,11 +47,6 @@ from tests.studio._workbook_fixtures import dispose  # noqa: E402
 
 RADIUS = 100.0
 LAP = 2.0 * math.pi * RADIUS
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture

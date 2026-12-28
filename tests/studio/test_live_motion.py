@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import sys
 from itertools import pairwise
 from types import SimpleNamespace
 
@@ -15,7 +14,6 @@ pytest.importorskip("pyqtgraph")
 
 from PySide6.QtWidgets import QWidget
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.widgets import _beat, live_data_source
 from lfs_telemetry.studio.widgets._beat import MOST_A_SECOND, TIMER_MS, Beat, EvenTime
 from lfs_telemetry.studio.widgets.live_data_source import (
@@ -37,10 +35,7 @@ from tests.studio._live_fixtures import (
     show,
 )
 
-
-@pytest.fixture(scope="module", autouse=True)
-def qapp():
-    return create_app([sys.argv[0]])
+pytestmark = pytest.mark.usefixtures("qapp")
 
 
 # ----- When the screen is refreshed ------------------------------------------

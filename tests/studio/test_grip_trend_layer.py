@@ -2,15 +2,10 @@
 
 from __future__ import annotations
 
-import os
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
 from typing import Any
 
 import pytest
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QApplication
 
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.theme import (
@@ -33,11 +28,6 @@ from ._live_fixtures import ManualClock, dispose, go_stale, next_picture, show
 WHEELS = ("FL", "FR", "RL", "RR")
 #: What each tyre kept in hand over four laps of a run: less and less.
 _GRIP = ((60, 64, 70, 72), (58, 62, 69, 71), (57, 60, 68, 70), (55, 59, 66, 69))
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 def _snapshot(grip: tuple[tuple[float, ...], ...] = _GRIP, first: int = 3) -> dict[str, Any]:

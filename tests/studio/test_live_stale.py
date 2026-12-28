@@ -10,7 +10,6 @@ arrive, and drops it 1.5 s after the last change.
 from __future__ import annotations
 
 import os
-import sys
 import time
 from pathlib import Path
 
@@ -22,7 +21,6 @@ pytest.importorskip("pyqtgraph")
 from PySide6.QtGui import QImage
 
 from lfs_telemetry.app.capture_runner import CaptureRunner
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets import _format as fmt
@@ -40,11 +38,6 @@ from tests.studio._live_fixtures import (
     real_snapshot,
     show,
 )
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 class _Recorder:

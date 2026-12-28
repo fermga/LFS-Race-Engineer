@@ -13,7 +13,6 @@ Every case below uses rows of a real capture (see ``_live_fixtures``).
 from __future__ import annotations
 
 import math
-import sys
 
 import pytest
 
@@ -22,7 +21,6 @@ pytest.importorskip("pyqtgraph")
 
 from lfs_telemetry.app.capture_runner import CaptureRunner
 from lfs_telemetry.signs import CAR_RADIUS, DIAL_GLASS
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets import _format as fmt
@@ -40,11 +38,6 @@ from lfs_telemetry.studio.widgets.race_dashboard_dock import RaceDashboardDock
 from lfs_telemetry.telemetry import tyre_state
 from lfs_telemetry.telemetry.constants import GRAVITY
 from tests.studio._live_fixtures import TYRE_ROWS, dispose, real_snapshot, show
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture()

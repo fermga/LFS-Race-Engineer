@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -22,26 +21,15 @@ from PySide6.QtWidgets import (
 
 from lfs_telemetry import lfs_config
 from lfs_telemetry.app import replay_launch
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.lfs_link import CAMERA_OUTSIDE, CONNECTED, INSIM_CLOSED, LinkState
 from lfs_telemetry.studio.widgets import _automatic_setup, lfs_config_dialog
 from lfs_telemetry.studio.widgets.capture_settings_dialog import CaptureSettings
 from lfs_telemetry.studio.widgets.lfs_config_dialog import LfsConfigDialog
 from lfs_telemetry.telemetry.constants import INSIM_DEFAULT_PORT
-from tests.studio._workbook_fixtures import dispose, forbid_modal_dialogs
+from tests.studio._workbook_fixtures import dispose
 
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
-
-
-@pytest.fixture(autouse=True)
-def _no_unanswered_dialogs(monkeypatch):
-    opened = forbid_modal_dialogs(monkeypatch)
-    yield
-    assert opened == []
+pytestmark = pytest.mark.usefixtures("no_unanswered_dialogs")
 
 
 def test_defaults_require_no_game_folder(qapp):

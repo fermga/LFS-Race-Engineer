@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from copy import copy
 from pathlib import Path
 
@@ -16,7 +15,6 @@ from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QToolButton
 
 from lfs_telemetry.studio import export
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets import _chart_export
@@ -24,11 +22,6 @@ from lfs_telemetry.studio.widgets.sectors_tab import SectorsTab
 from lfs_telemetry.studio.widgets.stint_tab import StintTab
 from tests.studio._tab_fixtures import WHEELS, analysis_lap, bars_of, lines_of
 from tests.studio._workbook_fixtures import FakeLoader, deliver_laps, dispose, forbid_modal_dialogs
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture(scope="module")

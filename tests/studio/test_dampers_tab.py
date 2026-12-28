@@ -14,7 +14,6 @@ split where the tab does.
 from __future__ import annotations
 
 import re
-import sys
 from dataclasses import replace
 
 import numpy as np
@@ -28,7 +27,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QImage, QTextDocumentFragment
 from PySide6.QtWidgets import QScrollArea, QToolBar, QToolButton
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.theme import (
@@ -52,11 +50,6 @@ from lfs_telemetry.telemetry.damper_histogram import (
 from tests.studio._workbook_fixtures import FakeLoader, deliver_laps, dispose, make_lap
 
 WHEELS = ("FL", "FR", "RL", "RR")
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture

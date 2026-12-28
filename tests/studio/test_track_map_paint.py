@@ -7,8 +7,6 @@ that what must be painted where is known. No LFS, no capture.
 from __future__ import annotations
 
 import math
-import os
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -17,12 +15,10 @@ import pytest
 PySide6 = pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QPointF, QRectF, Qt  # noqa: E402
 from PySide6.QtGui import QColor  # noqa: E402
 
-from lfs_telemetry.studio.app import create_app  # noqa: E402
 from lfs_telemetry.studio.i18n import tr  # noqa: E402
 from lfs_telemetry.studio.signals import SignalBus  # noqa: E402
 from lfs_telemetry.studio.theme import (  # noqa: E402
@@ -61,11 +57,6 @@ from tests.studio._workbook_fixtures import dispose  # noqa: E402
 RADIUS = 100.0
 LAP = 2.0 * math.pi * RADIUS
 WHEELS = ("FL", "FR", "RL", "RR")
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture

@@ -5,8 +5,6 @@ Skipped automatically if PySide6 isn't installed (the core-only install).
 
 from __future__ import annotations
 
-import os
-import sys
 from pathlib import Path
 
 import pytest
@@ -14,12 +12,7 @@ import pytest
 PySide6 = pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
-# Force the Qt offscreen platform plugin so the test runs headless on
-# Windows agents without a display server.
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-
-from lfs_telemetry.studio.app import create_app  # noqa: E402
 from lfs_telemetry.studio.main_window import MainWindow  # noqa: E402
 from lfs_telemetry.studio.models import (  # noqa: E402
     CapturesTableModel,
@@ -27,13 +20,6 @@ from lfs_telemetry.studio.models import (  # noqa: E402
 )
 from lfs_telemetry.studio.signals import SignalBus  # noqa: E402
 from tests.studio._workbook_fixtures import dispose  # noqa: E402
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    app = create_app([sys.argv[0]])
-    yield app
-    # Don't quit() — pytest may have other Qt fixtures.
 
 
 def test_signal_bus_signals_exist():

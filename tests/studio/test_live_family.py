@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import itertools
 import re
-import sys
 from pathlib import Path
 
 import pytest
@@ -33,7 +32,6 @@ from PySide6.QtGui import QColor, QFontInfo, QFontMetricsF, QImage
 from lfs_telemetry.appearance import RACE_CLOCK, RACE_DISPLAY
 from lfs_telemetry.lfs_paths import settings
 from lfs_telemetry.studio import theme
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.widgets import _format as fmt
 from lfs_telemetry.studio.widgets import live_modules as lm
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
@@ -43,11 +41,6 @@ from tests.studio._live_fixtures import dispose, real_snapshot, show
 
 MODULE_IDS = [mid for mid, _label, _factory in _MODULES]
 SOURCES = Path(_base.__file__).parent
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture()

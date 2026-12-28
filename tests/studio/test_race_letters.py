@@ -7,8 +7,6 @@ LFS skin, and the other skins keep the letters they had.
 
 from __future__ import annotations
 
-import sys
-
 import pytest
 
 pytest.importorskip("PySide6")
@@ -21,7 +19,6 @@ from lfs_telemetry.app.observer_appearance import OBSERVER_STYLE, custom_appeara
 from lfs_telemetry.app_paths import data_dir
 from lfs_telemetry.appearance import RACE_CLOCK, RACE_DISPLAY, SKINS, custom_skin, custom_values
 from lfs_telemetry.studio import i18n, theme
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets import _type
 from lfs_telemetry.studio.widgets._channel_readout import ChannelReadout
@@ -32,14 +29,12 @@ from lfs_telemetry.studio.widgets.track_map_dock import TrackMapDock
 from tests.studio._dock_fixtures import StubLoader
 from tests.studio._workbook_fixtures import dispose
 
+pytestmark = pytest.mark.usefixtures("qapp")
+
+
 #: What the race letters leave to the system font, besides Chinese: a cross,
 #: a raised e and the slip angle, none of them on the overlay.
 _LEFT_OUT = set("✖ᵉα")
-
-
-@pytest.fixture(scope="module", autouse=True)
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture

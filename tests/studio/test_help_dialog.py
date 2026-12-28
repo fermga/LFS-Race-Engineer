@@ -9,7 +9,6 @@ still described the physics as it was before it was corrected.
 from __future__ import annotations
 
 import re
-import sys
 from functools import partial
 
 import pytest
@@ -20,7 +19,6 @@ pytest.importorskip("pyqtgraph")
 from PySide6.QtGui import QTextDocument
 
 from lfs_telemetry.lfs_config import REQUIRED_SETTINGS
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import AVAILABLE_LANGS, tr
 from lfs_telemetry.studio.widgets.help_dialog import (
     _KEY_CHANNELS,
@@ -36,11 +34,6 @@ from lfs_telemetry.telemetry.channels import (
 from tests.studio._workbook_fixtures import dispose
 
 LANGUAGES = AVAILABLE_LANGS
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 def _flat(text: str) -> str:

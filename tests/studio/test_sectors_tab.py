@@ -12,8 +12,6 @@ a partial lap is left out and named.
 
 from __future__ import annotations
 
-import sys
-
 import numpy as np
 import pytest
 
@@ -25,7 +23,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtTest import QTest
 
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.theme import SECTOR_COLORS, trace_color
@@ -40,11 +37,6 @@ from lfs_telemetry.studio.widgets.sectors_tab import (
 from lfs_telemetry.telemetry.sectors import shared_split_distances_m
 from tests.studio._tab_fixtures import analysis_lap, bars_of
 from tests.studio._workbook_fixtures import FakeLoader, deliver_laps, dispose
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture

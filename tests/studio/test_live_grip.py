@@ -14,7 +14,6 @@ What each tyre does comes from real rows and is pinned in
 from __future__ import annotations
 
 import itertools
-import sys
 
 import pytest
 
@@ -28,7 +27,6 @@ from PySide6.QtWidgets import QLabel
 from lfs_telemetry.capture.live_feed import PUBLISH_INTERVAL_S
 from lfs_telemetry.languages import AVAILABLE_LANGS
 from lfs_telemetry.studio import i18n, theme
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.widgets import _overlay_preview
 from lfs_telemetry.studio.widgets import live_modules as lm
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
@@ -37,11 +35,6 @@ from tests.studio._live_fixtures import TYRE_ROWS, dispose, real_snapshot, show
 
 CORNERS = ("FL", "FR", "RL", "RR")
 LEVEL_COLOURS = (theme.OVERLAY_GOOD, theme.OVERLAY_CAUTION, theme.OVERLAY_PAST, theme.OVERLAY_BAD)
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 @pytest.fixture()

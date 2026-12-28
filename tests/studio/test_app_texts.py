@@ -8,7 +8,6 @@ VR tooltip promised the desktop layout and opacity.
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import pytest
@@ -23,7 +22,6 @@ from PySide6.QtWidgets import QCheckBox, QDialog, QLabel, QToolButton
 from lfs_telemetry import lfs_config
 from lfs_telemetry.build_info import get_build_info
 from lfs_telemetry.languages import AVAILABLE_LANGS
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import _ES, tr
 from lfs_telemetry.studio.main_window import MainWindow
 from lfs_telemetry.studio.widgets import about_dialog
@@ -31,20 +29,9 @@ from lfs_telemetry.studio.widgets.about_dialog import AboutDialog
 from lfs_telemetry.studio.widgets.help_dialog import HelpDialog
 from lfs_telemetry.studio.widgets.lfs_config_dialog import LfsConfigDialog
 from lfs_telemetry.studio.widgets.manual_dialog import ManualDialog
-from tests.studio._workbook_fixtures import dispose, forbid_modal_dialogs
+from tests.studio._workbook_fixtures import dispose
 
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
-
-
-@pytest.fixture(autouse=True)
-def _no_unanswered_dialogs(monkeypatch):
-    """An unexpected modal dialog fails the test instead of hanging the run."""
-    opened = forbid_modal_dialogs(monkeypatch)
-    yield
-    assert opened == []
+pytestmark = pytest.mark.usefixtures("no_unanswered_dialogs")
 
 
 @pytest.fixture

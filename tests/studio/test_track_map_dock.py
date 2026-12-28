@@ -9,8 +9,6 @@ caught even when no lap is loaded.
 
 from __future__ import annotations
 
-import os
-import sys
 from dataclasses import replace
 
 import numpy as np
@@ -19,10 +17,8 @@ import pytest
 PySide6 = pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from lfs_telemetry.studio import theme  # noqa: E402
-from lfs_telemetry.studio.app import create_app  # noqa: E402
 from lfs_telemetry.studio.i18n import tr  # noqa: E402
 from lfs_telemetry.studio.signals import SignalBus  # noqa: E402
 from lfs_telemetry.studio.widgets import track_map_dock  # noqa: E402
@@ -45,11 +41,6 @@ from tests.studio._dock_fixtures import (  # noqa: E402
     make_track_folders,
 )
 from tests.studio._workbook_fixtures import dispose  # noqa: E402
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
 
 
 def _make_dock(qapp) -> TrackMapDock:

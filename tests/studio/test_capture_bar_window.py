@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import asyncio
 import socket
-import sys
 import threading
 import time
 from pathlib import Path
@@ -34,7 +33,6 @@ from PySide6.QtWidgets import (
 
 from lfs_telemetry.studio import __main__ as launcher
 from lfs_telemetry.studio import lfs_link
-from lfs_telemetry.studio.app import create_app
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.lfs_link import OFF
 from lfs_telemetry.studio.main_window import MainWindow
@@ -48,20 +46,9 @@ from lfs_telemetry.studio.widgets.capture_settings_dialog import (
 from lfs_telemetry.studio.widgets.lfs_config_dialog import LfsConfigDialog
 from tests._fake_insim import WAIT_S, FakeInSim, is_npl, is_sta, is_ver
 from tests._wire import TINY
-from tests.studio._workbook_fixtures import dispose, forbid_modal_dialogs
+from tests.studio._workbook_fixtures import dispose
 
-
-@pytest.fixture(scope="module")
-def qapp():
-    return create_app([sys.argv[0]])
-
-
-@pytest.fixture(autouse=True)
-def _no_unanswered_dialogs(monkeypatch):
-    """An unexpected modal dialog fails the test instead of hanging the run."""
-    opened = forbid_modal_dialogs(monkeypatch)
-    yield
-    assert opened == []
+pytestmark = pytest.mark.usefixtures("no_unanswered_dialogs")
 
 
 @pytest.fixture
