@@ -98,6 +98,16 @@ INVALID = [
     ),
     (["--laps", "3", "--outsim-opts", "0"], "--laps needs to know where a lap ends"),
     (["--laps", "3", "--outsim-opts", "8c"], "--laps needs to know where a lap ends"),
+    (
+        # Every row went to a lap that is not complete, which is removed at
+        # the end: nothing on disk, and an exit code of 0.
+        ["--per-lap", "--no-aggregate", "--outsim-opts", "0"],
+        "--per-lap --no-aggregate needs to know where a lap ends",
+    ),
+    (
+        ["--per-lap", "--no-aggregate", "--lap-folders", "--outsim-opts", "8c"],
+        "--per-lap --no-aggregate needs to know where a lap ends",
+    ),
     (["--seconds", "-1"], "--seconds cannot be negative"),
     (["--laps", "-2"], "--laps cannot be negative"),
     (["--per-lap", "--warmup-laps", "-1"], "--warmup-laps cannot be negative"),
@@ -127,6 +137,11 @@ VALID = [
     ["--laps", "3"],  # counted on the ruler of the default OutSim Opts
     ["--laps", "3", "--warmup-laps", "1", "--trim-out-lap"],
     ["--laps", "3", "--outsim-opts", "0", "--insim-host", "127.0.0.1"],
+    ["--per-lap", "--outsim-opts", "0"],  # the session file is written
+    ["--per-lap", "--no-aggregate", "--outsim-opts", "0", "--insim-host", "127.0.0.1"],
+    ["--per-lap", "--no-aggregate", "--outsim-opts", "4c"],  # the ruler alone tells a lap
+    # Every piece is kept: the whole drive is written as one.
+    ["--per-lap", "--no-aggregate", "--include-out-lap", "--outsim-opts", "0"],
     ["--no-csv", "--live-file", "live.json"],
     ["--no-csv", "--live-file", "live.json", "--laps", "2", "--wait-on-track"],
     ["--seconds", "0"],

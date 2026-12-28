@@ -713,15 +713,20 @@ class _SessionFile:
         self.schema_line = ""
         self.header_line = ""
         self._fp = src_csv.open("r", newline="", encoding="utf-8-sig")
-        for line in self._fp:
-            if not line.startswith("#"):
-                self.header_line = line
-                break
-            if line.startswith(SCHEMA_PREFIX):
-                self.schema_line = line
-        if not self.header_line.strip():
+        try:
+            for line in self._fp:
+                if not line.startswith("#"):
+                    self.header_line = line
+                    break
+                if line.startswith(SCHEMA_PREFIX):
+                    self.schema_line = line
+            if not self.header_line.strip():
+                raise ValueError("not a telemetry CSV: no column header")
+        except BaseException:
+            # A file that is not text raises while it is read: no file may
+            # stay open behind an error.
             self._fp.close()
-            raise ValueError(f"{src_csv}: not a telemetry CSV (no column header)")
+            raise
         self.columns = _split_row(self.header_line)
 
     def rows(self) -> Iterator[tuple[str, list[str]]]:

@@ -437,6 +437,16 @@ versioning; dates are UTC.
   already took them for this PC.
 - **Auto** stays on when the race is started again. It switched itself off
   with every restart, so the start that followed went without its shot.
+- `lfs-telemetry calibrate` and `lfs-telemetry reslice` say what went wrong
+  where they ended in a traceback: InSim refusing the connection or a copy of
+  the telemetry sent to one of its own ports for `calibrate`, a file that is
+  not a capture or lap files that cannot be written for `reslice`. OutSim
+  flags `calibrate` cannot measure with are refused before it asks you to
+  park.
+- `lfs-telemetry capture --per-lap --no-aggregate` is refused when nothing can
+  tell where a lap ends: no InSim, no distance block in `--outsim-opts` and no
+  `--include-out-lap`. It recorded the whole drive, wrote nothing and exited
+  with 0.
 
 ## [0.7.3] — 2026-12-24
 

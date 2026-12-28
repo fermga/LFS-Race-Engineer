@@ -1,9 +1,10 @@
 """``lfs-telemetry calibrate`` subcommand.
 
-Exit code 0 when the car was measured and saved (or the store shown), 1
-otherwise: the time limit passed (``--timeout``, which holds whether or
-not telemetry arrives), the store cannot be read or written, a port is
-taken. Ctrl+C interrupts it (130).
+Exit code 0 when the car was measured and saved (or the store shown), 2
+for OutSim flags nothing can be measured with, 1 otherwise: the time limit
+passed (``--timeout``, which holds whether or not telemetry arrives), the
+store cannot be read or written, a port is taken, InSim refused the
+connection. Ctrl+C interrupts it (130).
 """
 
 from __future__ import annotations
@@ -15,7 +16,8 @@ import sys
 from ..telemetry.car_calibration import CarSpecStore, CarStoreUnreadableError, RestCalibrator
 from ..telemetry.live import LiveTelemetry
 from ..telemetry.observables import LAYER_DEFAULT, resolve_car_spec
-from ._common import EXIT_FAILED, EXIT_OK
+from ..telemetry.protocol.insim import InSimError
+from ._common import EXIT_FAILED, EXIT_OK, EXIT_USAGE
 
 
 def _explain_unreadable(store: CarSpecStore) -> None:
@@ -68,6 +70,12 @@ async def _cmd_calibrate(args: argparse.Namespace) -> int:
     if args.show:
         return _show(store)
 
+    try:
+        live = _listener(args)
+    except ValueError as exc:
+        # Flags nothing can be measured with: said before the user parks.
+        print(f"[calibrate] {exc}", file=sys.stderr)
+        return EXIT_USAGE
     print(
         "[calibrate] Park the car on a flat track surface, idle gear (or "
         "clutch in), no throttle/brake. The calibration takes ~1 second.",
@@ -78,7 +86,7 @@ async def _cmd_calibrate(args: argparse.Namespace) -> int:
         # The limit holds whether or not telemetry arrives: it used to be
         # looked at when a sample came, so without LFS it never fired.
         async with asyncio.timeout(args.timeout if args.timeout > 0 else None) as limit:
-            return await _measure(args, store, progress)
+            return await _measure(live, store, progress)
     except TimeoutError:
         if not limit.expired():
             raise
@@ -97,25 +105,19 @@ async def _cmd_calibrate(args: argparse.Namespace) -> int:
                 file=sys.stderr,
             )
         return EXIT_FAILED
-    except OSError as exc:
+    except ValueError as exc:
+        # A copy of the telemetry sent to one of this command's own ports.
+        print(f"[calibrate] {exc}", file=sys.stderr)
+        return EXIT_FAILED
+    except (OSError, InSimError) as exc:
         # A UDP port that is taken, InSim refusing the connection.
         print(f"[calibrate] {type(exc).__name__}: {exc}", file=sys.stderr)
         return EXIT_FAILED
 
 
-class _Progress:
-    """What the measurement has seen so far (read when it times out)."""
-
-    def __init__(self) -> None:
-        self.samples = 0
-
-
-async def _measure(args: argparse.Namespace, store: CarSpecStore, progress: _Progress) -> int:
-    """Take samples until the car has been at rest long enough; save the result."""
-    cal_engine = RestCalibrator()
-    detected: list[str] = []
-    last_diag_t = 0.0
-    async with LiveTelemetry(
+def _listener(args: argparse.Namespace) -> LiveTelemetry:
+    """The telemetry the options ask for; ``ValueError`` when they cannot work."""
+    return LiveTelemetry(
         args.outsim_port,
         args.outgauge_port,
         bind_host=getattr(args, "bind_host", None),
@@ -125,7 +127,22 @@ async def _measure(args: argparse.Namespace, store: CarSpecStore, progress: _Pro
         insim_admin_password=args.insim_admin,
         forward_outsim=getattr(args, "forward_outsim", None) or (),
         forward_outgauge=getattr(args, "forward_outgauge", None) or (),
-    ) as live:
+    )
+
+
+class _Progress:
+    """What the measurement has seen so far (read when it times out)."""
+
+    def __init__(self) -> None:
+        self.samples = 0
+
+
+async def _measure(live: LiveTelemetry, store: CarSpecStore, progress: _Progress) -> int:
+    """Take samples until the car has been at rest long enough; save the result."""
+    cal_engine = RestCalibrator()
+    detected: list[str] = []
+    last_diag_t = 0.0
+    async with live:
         async for sample in live.samples():
             progress.samples += 1
             og = sample.outgauge

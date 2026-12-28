@@ -31,12 +31,14 @@ from lfs_telemetry.cli._common import (
     EXIT_INTERRUPTED,
     EXIT_NO_DATA,
     EXIT_OK,
+    EXIT_USAGE,
     _request_stop,
     _ResilientTextStream,
     hex_flags,
     protected_std_streams,
     stop_signals,
 )
+from lfs_telemetry.telemetry.protocol.insim import InSimHandshakeError
 from tests._capture_sim import Drive, FakeLive, data_rows, make_sample, new_context
 
 
@@ -383,6 +385,51 @@ def test_calibrate_reports_a_port_that_is_taken(tmp_path, capsys):
 
     assert code == EXIT_FAILED
     assert f"UDP port {taken} (OutSim)" in capsys.readouterr().err
+
+
+def test_calibrate_says_what_insim_refused(monkeypatch, tmp_path, capsys):
+    """LFS with an admin password: the command ended in a traceback."""
+
+    class Refused:
+        def __init__(self, *args, **kwargs) -> None:
+            pass
+
+        async def __aenter__(self):
+            raise InSimHandshakeError("LFS closed the connection before its version reply")
+
+        async def __aexit__(self, *exc) -> bool:
+            return False
+
+    monkeypatch.setattr(calibrate_cli, "LiveTelemetry", Refused)
+
+    code = main(["calibrate", "--insim-host", "127.0.0.1", "--store", str(tmp_path / "c.json")])
+
+    assert code == EXIT_FAILED
+    err = capsys.readouterr().err
+    assert "[calibrate] InSimHandshakeError: LFS closed the connection" in err
+    assert "Traceback" not in err
+
+
+def test_calibrate_refuses_flags_it_cannot_measure_with_before_asking_to_park(tmp_path, capsys):
+    """``--outsim-opts 40`` has no time stamp: a traceback, after "Park the car"."""
+    code = main(
+        ["calibrate", "--outsim-opts", "40", "--store", str(tmp_path / "c.json"), *_ports()]
+    )
+
+    assert code == EXIT_USAGE
+    err = capsys.readouterr().err
+    assert "[calibrate] OutSim Opts 0x40 cannot be captured" in err
+    assert "Park the car" not in err
+
+
+def test_calibrate_says_when_it_would_forward_to_its_own_port(tmp_path, capsys):
+    port = str(_free_udp_port())
+    argv = ["calibrate", "--store", str(tmp_path / "c.json"), "--forward-outsim", port]
+    argv += ["--outsim-port", port, "--outgauge-port", str(_free_udp_port())]
+
+    assert main(argv) == EXIT_FAILED
+
+    assert f"[calibrate] cannot forward OutSim to 127.0.0.1:{port}" in capsys.readouterr().err
 
 
 # ---------------------------------------------------------------------------
