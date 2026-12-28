@@ -7,6 +7,7 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
+from lfs_telemetry.studio.camera_auto import BATTLE_VIEW_S
 from lfs_telemetry.studio.camera_director import CameraDirector
 from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.telemetry.observer_battles import BattleWatch
@@ -376,9 +377,10 @@ def test_auto_says_why_it_shows_the_car_on_air_in_the_words_of_its_alert():
     s.seconds(1)
     assert s.cuts == [(0, 1)] and _said(s) == f"{tr('Auto')} · {tr('Leader')}"
     s.seconds(9)
-    assert s.cuts[-1] == (9, 2) and _said(s) == "", "LFS has not put that car on air yet"
+    cover = f"{tr('Auto')} · {tr('Covering the field')}"
+    assert s.cuts[-1] == (9, 2) and _said(s) == cover, "the cut says why before LFS confirms it"
     s.seconds(10)
-    assert _said(s) == f"{tr('Auto')} · {tr('Covering the field')}"
+    assert _said(s) == cover
     s.state["battles"] = [_pair(2, 400)]
     s.seconds(19)
     battle = tr("Battle for P{pos}").format(pos=2)
@@ -423,14 +425,57 @@ def test_a_battle_is_seen_in_turns_from_the_view_that_was_on_and_from_another(ho
     s.state["battles"] = [_pair(2, 400)]
     s.start()
     assert s.cuts == [(0, 3)]
-    s.seconds(31)
+    s.seconds(23)
     assert s.cuts == [(0, 3)]
-    assert s.views == [(8, other), (16, home), (24, other)]
+    assert s.views == [(6, other), (12, home), (18, other)]
     # The battle is over while it is seen from the other view: the next car is seen from the first.
     s.state["battles"] = []
-    s.seconds(33)
+    s.seconds(25)
     assert s.cuts[-1][1] != 3 and s.snap["camera_view"] == home
-    assert s.views == [(8, other), (16, home), (24, other)]
+    assert s.views == [(6, other), (12, home), (18, other)]
+
+
+def test_another_battle_waits_for_both_views_of_the_one_on_air():
+    # Seen in LFS: with several battles the cut came two seconds into the second view.
+    s = _Session()
+    s.state["battles"] = [_pair(3, 950)]
+    s.start()
+    s.seconds(2)
+    s.state["battles"] = [_pair(1, 300), _pair(3, 950)]
+    s.seconds(11)
+    assert s.cuts == [] and s.views == [(6, 2)], "a closer battle is waiting"
+    s.seconds(12)
+    assert s.cuts == [(2 * BATTLE_VIEW_S, 2)] and s.snap["camera_view"] == 3
+
+
+def test_the_second_view_is_never_a_glimpse_on_the_car_it_stays_with():
+    s = _Session()
+    s.state["battles"] = [_pair(2, 400)]
+    s.start()
+    s.seconds(6)
+    assert s.cuts == [(0, 3)] and s.views == [(6, 2)]
+    # Its battle is over a second later and the shot goes on: the view does not jump back.
+    s.state["battles"] = []
+    s.seconds(8)
+    assert s.cuts == [(0, 3)] and s.views == [(6, 2)]
+    # The next car is seen from the view that was on, as ever.
+    s.seconds(12)
+    assert s.cuts[-1][1] != 3 and s.snap["camera_view"] == 3 and s.views == [(6, 2)]
+
+
+def test_the_second_view_goes_back_on_the_same_car_once_it_has_had_a_moment():
+    s = _Session(count=2)
+    s.state["battles"] = [_pair(1, 400)]
+    s.start()
+    s.seconds(7)
+    assert s.cuts == [] and s.views == [(6, 2)]
+    # The battle is over and nobody else is worth a cut: back to the first view, after a moment.
+    s.state["battles"] = []
+    s.rows[0]["pos"], s.rows[1]["pos"] = 2, 1
+    s.seconds(9)
+    assert s.views == [(6, 2)]
+    s.seconds(10)
+    assert s.cuts == [] and s.views == [(6, 2), (10, 3)]
 
 
 def test_only_a_battle_that_goes_on_changes_the_view():
@@ -441,9 +486,9 @@ def test_only_a_battle_that_goes_on_changes_the_view():
     s = _Session()
     s.state["battles"] = [_pair(2, 400)]
     s.start()
-    s.seconds(7)
+    s.seconds(5)
     s.state["battles"] = [_pair(1, 900)]
-    s.seconds(8)
+    s.seconds(6)
     assert s.cuts == [(0, 3)] and s.views == [], "its battle is over, whatever the others do"
 
 
@@ -451,13 +496,13 @@ def test_auto_leaves_the_view_alone_once_it_is_switched_off():
     s = _Session()
     s.state["battles"] = [_pair(2, 400)]
     s.start()
-    s.seconds(9)
-    assert s.views == [(8, 2)]
-    assert s.director.command(s.feed, {"token": 8, "auto": False}, 9)
+    s.seconds(7)
+    assert s.views == [(6, 2)]
+    assert s.director.command(s.feed, {"token": 8, "auto": False}, 7)
     s.seconds(20)
-    assert s.views == [(8, 2)] and s.snap["camera_view"] == 2
+    assert s.views == [(6, 2)] and s.snap["camera_view"] == 2
     # Switched on again, the view that is on is the one to come back to.
     assert s.director.command(s.feed, {"token": 8, "auto": True}, 20)
     s._confirm()
-    s.seconds(29)
-    assert s.views[-1] == (28, 3)
+    s.seconds(27)
+    assert s.views[-1] == (26, 3)

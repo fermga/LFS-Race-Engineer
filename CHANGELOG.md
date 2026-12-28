@@ -195,7 +195,7 @@ versioning; dates are UTC.
 - **Auto** says why it shows the car on air, under the alerts of **Director**:
   a battle, a lap that improves, a contact, the leader. It used to keep its
   choice to itself.
-- While a battle goes on, **Auto** shows it in turns of eight seconds from the
+- While a battle goes on, **Auto** shows it in turns of six seconds from the
   view you chose and from another one: the trackside cameras and the cockpit
   of the car behind, which has its rival in front. When the battle is over it
   returns to your view. Every other shot keeps your view, as before.

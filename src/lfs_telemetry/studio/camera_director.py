@@ -18,6 +18,8 @@ from .observer_spectator import SpectatorFeed
 _Row = dict[str, Any]
 _CONFIRM_S = 1.5
 _KEEP_VIEW = 255
+# The second view of a battle stays this long on its car, whatever becomes of the battle.
+_VIEW_MIN_S = 4.0
 # Give LFS time to move on by itself when the car on camera leaves the track.
 _VACANT_S = 1.0
 # A driver joining or leaving reaches InSim as two packets some 15 ms apart.
@@ -112,6 +114,7 @@ class CameraDirector:
         self._labels: dict[tuple[str, int], str] = {}
         # The view to come back to while Auto shows a battle from its other view.
         self._home: int | None = None
+        self._other_at = -math.inf
         # The reason last given for a shot, kept while the shot is the same.
         self._told: tuple[tuple[str, int], str] | None = None
 
@@ -202,7 +205,9 @@ class CameraDirector:
     def _reason(self) -> str:
         """Why Auto shows the car on air: in the words of its alert, when it has one."""
         shot = self._plan.shot
-        if shot is None or shot[1] != self._seen[0] or shot[1] not in self._rows:
+        # A cut that LFS has yet to confirm already says why: no blank between two shots.
+        on_air = self._pending[0] if self._pending else self._seen[0]
+        if shot is None or shot[1] != on_air or shot[1] not in self._rows:
             return ""
         kind, target, _front = shot
         alert = {
@@ -334,24 +339,28 @@ class CameraDirector:
         if vacant and (self._vacant_at is None or now - self._vacant_at < _VACANT_S):
             return
         target = self._plan.select(self._seen[0], now, immediate=immediate or vacant)
-        view = self._battle_view(now)
+        view = self._battle_view(now, staying=target is None)
         if target is not None:
             self._cut(feed, target, view, now)
         elif view != _KEEP_VIEW and self._seen[0] in self._rows:
             self._cut(feed, self._seen[0], view, now)
 
-    def _battle_view(self, now: float) -> int:
+    def _battle_view(self, now: float, *, staying: bool) -> int:
         """The view that the shot on air asks for. Only a battle asks for one.
 
         A battle is seen in turns from the view that was on and from the other of
         the two that show it whole: the cameras of the track, and the cockpit of
         the car behind, which has its rival in front. Any other shot goes back to
-        the view that was on.
+        the view that was on: at once on another car, and on the same one when the
+        second view has had a moment, so that it is never a glimpse.
         """
         if self._plan.other_view(now) and self._seen[1] in SPECTATOR_VIEWS:
             if self._home is None:
                 self._home = self._seen[1]
+                self._other_at = now
             return VIEW_CAM if self._home == VIEW_DRIVER else VIEW_DRIVER
+        if staying and self._home is not None and now - self._other_at < _VIEW_MIN_S:
+            return _KEEP_VIEW
         home, self._home = self._home, None
         return _KEEP_VIEW if home is None else home
 

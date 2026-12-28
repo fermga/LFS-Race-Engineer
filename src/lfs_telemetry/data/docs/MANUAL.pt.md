@@ -1369,7 +1369,7 @@ camadas de condução.
   desativa o modo **Auto**.
 - O modo **Auto** diz, por baixo dos avisos, porque mostra o carro que está
   no ecrã: uma luta, uma volta a melhorar, um toque, o líder. Enquanto uma
-  luta dura, mostra-a em turnos de oito segundos a partir da vista que
+  luta dura, mostra-a em turnos de seis segundos a partir da vista que
   escolheu e de outra: as câmaras de pista e o cockpit do carro de trás, que
   tem o rival à frente. Quando a luta acaba, volta à sua vista.
 

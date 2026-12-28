@@ -1400,7 +1400,7 @@ gesperrten Fahrebenen anklickbar.
   manueller Wechsel von Fahrer oder Ansicht schaltet **Auto** aus.
 - Auto sagt unter den Hinweisen, warum es das Auto im Bild zeigt: ein
   Zweikampf, eine Runde mit Verbesserung, ein Kontakt, der Führende. Solange
-  ein Zweikampf andauert, zeigt Auto ihn abwechselnd je acht Sekunden aus
+  ein Zweikampf andauert, zeigt Auto ihn abwechselnd je sechs Sekunden aus
   deiner gewählten Ansicht und aus einer anderen: den Streckenkameras und
   dem Cockpit des hinteren Autos, das seinen Gegner vor sich hat. Ist der
   Zweikampf vorbei, kehrt es zu deiner Ansicht zurück.
