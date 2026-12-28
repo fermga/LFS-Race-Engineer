@@ -34,15 +34,6 @@ from tests._capture_sim import (
 )
 from tests._fake_insim import is_mci
 
-
-def _lap_files(folder) -> dict[str, int]:
-    """Rows of every per-lap file in ``folder``, by the ``lapNN`` in its name."""
-    return {
-        path.stem.rsplit("_", 1)[-1]: len(data_rows(path))
-        for path in sorted(folder.glob("*_lap*.csv"))
-    }
-
-
 # ---------------------------------------------------------------------------
 # Arguments
 # ---------------------------------------------------------------------------

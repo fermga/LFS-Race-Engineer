@@ -18,7 +18,6 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
-from PySide6.QtGui import QImage
 
 from lfs_telemetry.app.capture_runner import CaptureRunner
 from lfs_telemetry.studio.i18n import tr
@@ -35,6 +34,7 @@ from tests.studio._live_fixtures import (
     ManualClock,
     dispose,
     go_stale,
+    on_screen,
     real_snapshot,
     show,
 )
@@ -299,16 +299,8 @@ def test_changing_the_file_drops_the_data(source, live_file, tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def _on_screen(win) -> QImage:
-    """The window as it is painted on the screen."""
-    img = QImage(win.width(), win.height(), QImage.Format.Format_ARGB32_Premultiplied)
-    img.fill(0)
-    win.render(img)
-    return img
-
-
 def _alpha_of_card(win) -> int:
-    img = _on_screen(win)
+    img = on_screen(win)
     return img.pixelColor(img.width() // 2, 3).alpha()
 
 
@@ -327,13 +319,13 @@ def test_every_module_has_a_visible_no_data_state(qapp, clock, module_id):
         win._clock = clock  # the needles, and the lamps that flash
     try:
         assert win.is_stale, "no data before the first snapshot"
-        no_data_yet = _on_screen(win)
+        no_data_yet = on_screen(win)
         card = _alpha_of_card(win)
         assert card > 200, "the card is as solid without data as with them"
 
         source.feed(real_snapshot())
         assert not win.is_stale
-        assert _on_screen(win) != no_data_yet, "live data do not look like no data"
+        assert on_screen(win) != no_data_yet, "live data do not look like no data"
         assert _alpha_of_card(win) == card
 
         go_stale(source, clock)
@@ -345,7 +337,7 @@ def test_every_module_has_a_visible_no_data_state(qapp, clock, module_id):
         never_fed = show(factory(LiveDataSource(clock=clock), 0.85))
         try:
             never_fed.resize(win.size())
-            assert _on_screen(win) == _on_screen(never_fed)
+            assert on_screen(win) == on_screen(never_fed)
         finally:
             dispose(never_fed)
     finally:
@@ -360,10 +352,10 @@ def test_no_data_is_not_a_real_zero(qapp, clock):
         source.feed(real_snapshot(view_speed_kmh=0.0))
         assert not win.is_stale
         assert win._value_text() == "0"
-        standing = _on_screen(win)
+        standing = on_screen(win)
         go_stale(source, clock)
         assert win._value_text() == fmt.NO_VALUE
-        assert _on_screen(win) != standing
+        assert on_screen(win) != standing
     finally:
         dispose(win)
 

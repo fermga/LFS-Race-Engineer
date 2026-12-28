@@ -40,6 +40,7 @@ from tests.studio._live_fixtures import (
     dispose,
     go_stale,
     next_picture,
+    on_screen,
     real_snapshot,
     show,
 )
@@ -69,13 +70,6 @@ def make(source):
 
     yield build
     dispose(*made)
-
-
-def _on_screen(win) -> QImage:
-    img = QImage(win.width(), win.height(), QImage.Format.Format_ARGB32_Premultiplied)
-    img.fill(0)
-    win.render(img)
-    return img
 
 
 def _speed(kmh: float) -> dict:
@@ -278,7 +272,7 @@ def test_a_new_scale_takes_the_needle_straight_to_its_place(source, gliding):
     win, _wait = gliding
     source.feed(_speed(90.0))
     win.set_full_scale_kmh(180)
-    assert _is_needle(_on_screen(win), TOP)
+    assert _is_needle(on_screen(win), TOP)
 
 
 def test_a_picture_of_a_hidden_dial_shows_its_reading(source, make):
@@ -307,7 +301,7 @@ def test_the_face_is_drawn_once_for_the_screen_and_once_for_vr(source, make, mon
     for kmh in (0.0, 90.0, 180.0):
         source.feed(_speed(kmh))
         win.render_to_image()
-        _on_screen(win)
+        on_screen(win)
     assert drawn == ["vr", "screen"]
     for change in (
         lambda: win.set_full_scale_kmh(200),
@@ -316,8 +310,8 @@ def test_the_face_is_drawn_once_for_the_screen_and_once_for_vr(source, make, mon
     ):
         drawn.clear()
         change()
-        _on_screen(win)
-        _on_screen(win)
+        on_screen(win)
+        on_screen(win)
         assert drawn == ["screen"]
 
 

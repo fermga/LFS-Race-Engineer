@@ -12,11 +12,9 @@ skipped without it; the report and the two live tools need nothing else.
 from __future__ import annotations
 
 import contextlib
-import importlib.util
 import json
 import socket
 import struct
-import sys
 import threading
 from pathlib import Path
 
@@ -35,21 +33,10 @@ from tests._capture_file import (
     pack_outsim2,
     write_capture,
 )
+from tests._shared import REPO, free_ports, load_script
 
-REPO = Path(__file__).resolve().parents[1]
 BUNDLED_LAP = REPO / "assets" / "synthetic_BL1_FBM_lap01.csv"
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
-
-
-def _load(relative: str):
-    """Import a script of the repository by path, as ``python <path>`` would."""
-    path = REPO / relative
-    spec = importlib.util.spec_from_file_location(f"{path.stem}_under_test", path)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
 
 
 @pytest.fixture(scope="module")
@@ -101,7 +88,7 @@ def test_capture_starts_with_comment_lines_a_plain_read_trips_on(capture):
 
 
 def test_motec_view_writes_its_three_figures(agg, lap_csv, tmp_path, capsys):
-    script = _load("scripts/motec_view.py")
+    script = load_script("scripts/motec_view.py")
     out = tmp_path / "figures"
     assert script.main([str(lap_csv), "--output", str(out / "lap"), "--no-show"]) == 0
     _assert_pngs(out, ["lap_lap.png", "lap_gg.png", "lap_map.png"])
@@ -110,7 +97,7 @@ def test_motec_view_writes_its_three_figures(agg, lap_csv, tmp_path, capsys):
 
 
 def test_motec_view_g_g_diagram_is_in_the_car_frame(agg, capture):
-    script = _load("scripts/motec_view.py")
+    script = load_script("scripts/motec_view.py")
     df = LapTelemetry.from_csv(capture).enriched
     fig = script.plot_gg(agg, df, "circle")
     ax = fig.axes[0]
@@ -133,7 +120,7 @@ def test_motec_view_g_g_diagram_is_in_the_car_frame(agg, capture):
 
 
 def test_wheel_view_writes_its_three_figures(agg, lap_csv, tmp_path, capsys):
-    script = _load("scripts/wheel_view.py")
+    script = load_script("scripts/wheel_view.py")
     out = tmp_path / "figures"
     assert script.main([str(lap_csv), "--output", str(out / "lap.png"), "--no-show"]) == 0
     _assert_pngs(out, ["lap_wheels.png", "lap_friction.png", "lap_balance.png"])
@@ -141,7 +128,7 @@ def test_wheel_view_writes_its_three_figures(agg, lap_csv, tmp_path, capsys):
 
 
 def test_wheel_view_friction_circle_has_lateral_across_and_longitudinal_up(agg, capture):
-    script = _load("scripts/wheel_view.py")
+    script = load_script("scripts/wheel_view.py")
     df = LapTelemetry.from_csv(capture).enriched
     fig = script.plot_friction_circles(agg, df, "circle")
     panels = {ax.get_title(): ax for ax in fig.axes if ax.get_title()}
@@ -164,7 +151,7 @@ def test_wheel_view_friction_circle_has_lateral_across_and_longitudinal_up(agg, 
 
 
 def test_full_lap_plots_writes_the_pack(agg, lap_csv, tmp_path, capsys):
-    tool = _load("tools/full_lap_plots.py")
+    tool = load_script("tools/full_lap_plots.py")
     out = tmp_path / "plots"
     assert tool.main([str(lap_csv), str(out)]) == 0
     stem = lap_csv.stem
@@ -185,7 +172,7 @@ def test_full_lap_plots_writes_the_pack(agg, lap_csv, tmp_path, capsys):
 
 
 def test_full_lap_report_lists_every_channel(lap_csv, tmp_path, capsys):
-    tool = _load("tools/full_lap_report.py")
+    tool = load_script("tools/full_lap_report.py")
     assert tool.main([str(lap_csv), str(tmp_path)]) == 0
     text = (tmp_path / f"{lap_csv.stem}_full_report.md").read_text(encoding="utf-8")
     data = json.loads((tmp_path / f"{lap_csv.stem}_full_report.json").read_text(encoding="utf-8"))
@@ -208,7 +195,7 @@ def test_full_lap_report_lists_every_channel(lap_csv, tmp_path, capsys):
 
 
 def test_full_lap_report_peaks_on_a_known_corner(capture, tmp_path):
-    tool = _load("tools/full_lap_report.py")
+    tool = load_script("tools/full_lap_report.py")
     _text, data = tool.build_report(capture)
     assert data["peak_lat_g"] == pytest.approx(LATERAL_MPS2 / GRAVITY, abs=1e-3)
     assert data["peak_long_g"] == pytest.approx(0.0, abs=1e-3)
@@ -226,7 +213,7 @@ def test_full_lap_report_peaks_on_a_known_corner(capture, tmp_path):
     ],
 )
 def test_a_file_that_is_not_there_is_reported_not_raised(relative, tmp_path, capsys):
-    script = _load(relative)
+    script = load_script(relative)
     missing = tmp_path / "nowhere.csv"
     args = [str(missing), str(tmp_path / "out")] if relative.startswith("tools") else [str(missing)]
     if relative.startswith("scripts"):
@@ -258,7 +245,7 @@ def _insim_new_player(plid: int, name: bytes) -> bytes:
 
 
 def test_live_inspect_screen_reads_the_packets_as_they_are():
-    script = _load("scripts/live_inspect.py")
+    script = load_script("scripts/live_inspect.py")
     context = RaceContext()
     for packet in (
         InSimState.parse(_insim_state(b"BL1", 1, 2)),
@@ -289,25 +276,13 @@ def test_live_inspect_screen_reads_the_packets_as_they_are():
 
 
 def test_live_inspect_screen_without_insim_or_wheel_data():
-    script = _load("scripts/live_inspect.py")
+    script = load_script("scripts/live_inspect.py")
     sample = circle_samples(1)[0]
     sample.race_context = None
     sample.outsim2 = None
     screen = script.render(sample, 1)
     assert "INSIM" not in screen and "basic OutSim" in screen and "ACCEL" in screen
     assert script.gear_name(0) == "R" and script.gear_name(1) == "N" and script.gear_name(2) == "1"
-
-
-def _free_udp_ports(count: int) -> list[int]:
-    """Ports nobody listens on right now, on the loopback interface."""
-    holders = [socket.socket(socket.AF_INET, socket.SOCK_DGRAM) for _ in range(count)]
-    try:
-        for holder in holders:
-            holder.bind(("127.0.0.1", 0))
-        return [holder.getsockname()[1] for holder in holders]
-    finally:
-        for holder in holders:
-            holder.close()
 
 
 @contextlib.contextmanager
@@ -333,8 +308,8 @@ def _lfs_sending_to(outsim_port: int, outgauge_port: int):
 
 
 def test_live_inspect_runs_on_packets_from_the_wire(capsys):
-    script = _load("scripts/live_inspect.py")
-    outsim, outgauge = _free_udp_ports(2)
+    script = load_script("scripts/live_inspect.py")
+    outsim, outgauge = free_ports(2)
     args = ["--bind", "127.0.0.1", "--outsim-port", str(outsim), "--outgauge-port", str(outgauge)]
     with _lfs_sending_to(outsim, outgauge):
         assert script.main([*args, "--refreshes", "2", "--timeout", "20"]) == 0
@@ -345,8 +320,8 @@ def test_live_inspect_runs_on_packets_from_the_wire(capsys):
 
 
 def test_live_inspect_gives_up_when_lfs_is_silent(capsys):
-    script = _load("scripts/live_inspect.py")
-    outsim, outgauge = _free_udp_ports(2)
+    script = load_script("scripts/live_inspect.py")
+    outsim, outgauge = free_ports(2)
     args = ["--bind", "127.0.0.1", "--outsim-port", str(outsim), "--outgauge-port", str(outgauge)]
     assert script.main([*args, "--timeout", "0.3"]) == 1
     assert "nothing from LFS" in capsys.readouterr().err
@@ -358,7 +333,7 @@ def test_live_inspect_gives_up_when_lfs_is_silent(capsys):
 
 
 def test_sniff_udp_counts_what_arrives_on_each_port():
-    script = _load("scripts/sniff_udp.py")
+    script = load_script("scripts/sniff_udp.py")
     sockets = {
         "OutSim": script.open_udp(0, "127.0.0.1"),
         "OutGauge": script.open_udp(0, "127.0.0.1"),
@@ -382,8 +357,8 @@ def test_sniff_udp_counts_what_arrives_on_each_port():
 
 
 def test_sniff_udp_runs_to_the_end_and_says_when_a_port_is_taken(capsys):
-    script = _load("scripts/sniff_udp.py")
-    outsim, outgauge = _free_udp_ports(2)
+    script = load_script("scripts/sniff_udp.py")
+    outsim, outgauge = free_ports(2)
     ports = ["--bind", "127.0.0.1", "--outsim-port", str(outsim), "--outgauge-port", str(outgauge)]
     assert script.main([*ports, "--duration", "0.2"]) == 0
     assert "total   OutSim:     0 pkts sizes=[]" in capsys.readouterr().out

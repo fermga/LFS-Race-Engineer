@@ -27,7 +27,7 @@ pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
 from PySide6.QtCore import QRect
-from PySide6.QtGui import QColor, QFontInfo, QFontMetricsF, QImage
+from PySide6.QtGui import QColor, QFontInfo, QFontMetricsF
 
 from lfs_telemetry.appearance import RACE_CLOCK, RACE_DISPLAY
 from lfs_telemetry.lfs_paths import settings
@@ -37,7 +37,7 @@ from lfs_telemetry.studio.widgets import live_modules as lm
 from lfs_telemetry.studio.widgets.live_data_source import LiveDataSource
 from lfs_telemetry.studio.widgets.live_modules import _base, _layout
 from lfs_telemetry.studio.widgets.live_tab import _MODULES
-from tests.studio._live_fixtures import dispose, real_snapshot, show
+from tests.studio._live_fixtures import dispose, on_screen, real_snapshot, show
 
 MODULE_IDS = [mid for mid, _label, _factory in _MODULES]
 SOURCES = Path(_base.__file__).parent
@@ -51,13 +51,6 @@ def source(qapp):
 def _make(module_id: str, source: LiveDataSource):
     factory = next(f for mid, _label, f in _MODULES if mid == module_id)
     return factory(source, 0.85)
-
-
-def _on_screen(win) -> QImage:
-    img = QImage(win.width(), win.height(), QImage.Format.Format_ARGB32_Premultiplied)
-    img.fill(0)
-    win.render(img)
-    return img
 
 
 def _in_pit_lane(**changes) -> dict:
@@ -202,7 +195,7 @@ def test_every_text_is_in_the_race_letters_or_in_the_clock(qapp, source, monkeyp
         win = _make(module_id, source)
         try:
             win.resize(round(win.width() * scale), round(win.height() * scale))
-            for render in (_on_screen, lambda widget: widget.render_to_image()):
+            for render in (on_screen, lambda widget: widget.render_to_image()):
                 drawn.clear()
                 assert not render(win).isNull()
                 clocks = {text for text, family in drawn if family == RACE_CLOCK}
@@ -224,7 +217,7 @@ def test_a_module_is_the_same_picture_at_any_size(qapp, source, module_id):
         # Stretched one way only it keeps its proportions.
         win.resize(width * 3, height)
         assert win._unit() == pytest.approx(1.0)
-        assert not _on_screen(win).isNull()
+        assert not on_screen(win).isNull()
     finally:
         win.deleteLater()
 
@@ -282,12 +275,12 @@ def test_opacity_fades_the_card_and_not_what_is_drawn_on_it(qapp, source):
         lamp = (win.width() // 4, win.height() * 2 // 3)  # solid blue, under the shine
 
         win.set_opacity_pct(100)
-        solid = _on_screen(win)
+        solid = on_screen(win)
         assert solid.pixelColor(*card).alpha() > 240
         assert solid.pixelColor(*lamp).rgb() == theme.OVERLAY_BLUE_FLAG.rgb()
 
         win.set_opacity_pct(20)
-        faded = _on_screen(win)
+        faded = on_screen(win)
         assert win.windowOpacity() == 1.0, "the window itself is never faded"
         assert win.current_opacity_pct() == 20
         assert 30 < faded.pixelColor(*card).alpha() < 70
@@ -295,7 +288,7 @@ def test_opacity_fades_the_card_and_not_what_is_drawn_on_it(qapp, source):
         assert faded.pixelColor(*lamp).rgb() == theme.OVERLAY_BLUE_FLAG.rgb()
         assert win._edged(), "and the texts get a dark edge"
         win.set_opacity_pct(0)
-        clear = _on_screen(win)
+        clear = on_screen(win)
         assert clear.pixelColor(*card).alpha() == 0
         assert clear.pixelColor(card[0], 0).alpha() == 0, "no frame around a transparent card"
         assert clear.pixelColor(*lamp) == solid.pixelColor(*lamp)
@@ -315,10 +308,10 @@ def test_the_resize_corner_can_be_grabbed_where_there_is_no_card(source, module_
         win.set_opacity_pct(pct)
         size = _base.RESIZE_GRIP_PX
         inner = (win.width() - size, win.height() - size)  # clear of the three strokes
-        assert _on_screen(win).pixelColor(*inner).alpha() > 0
-        assert _on_screen(win).pixelColor(inner[0] - 1, inner[1] - 1).alpha() == 0
+        assert on_screen(win).pixelColor(*inner).alpha() > 0
+        assert on_screen(win).pixelColor(inner[0] - 1, inner[1] - 1).alpha() == 0
         win.set_locked(True)
-        assert _on_screen(win).pixelColor(*inner).alpha() == 0
+        assert on_screen(win).pixelColor(*inner).alpha() == 0
     finally:
         dispose(win)
 

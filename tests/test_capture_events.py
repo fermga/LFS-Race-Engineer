@@ -11,7 +11,6 @@ import ast
 import io
 import json
 import sys
-import time
 from pathlib import Path
 
 import pytest
@@ -37,6 +36,7 @@ from lfs_telemetry.telemetry.lap_files import (
 from lfs_telemetry.telemetry.lap_slicer import lap_file_path
 from lfs_telemetry.telemetry.session_naming import lap_index_of, without_lap_index
 from tests._capture_sim import Drive, FakeLive, capture_args, new_context
+from tests._shared import wait_until
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "lfs_telemetry"
 
@@ -393,19 +393,11 @@ sys.exit(3)
 """
 
 
-def _until(condition, timeout_s: float, what: str) -> None:
-    deadline = time.monotonic() + timeout_s
-    while not condition():
-        if time.monotonic() > deadline:
-            raise AssertionError(f"timed out waiting for {what}")
-        time.sleep(0.02)
-
-
 def test_the_runner_reads_the_state_from_events_not_from_the_log(tmp_path):
     """1200 lines of text went through a log of 400: the state is all there."""
     runner = CaptureRunner(launcher=[sys.executable, "-c", TALKATIVE_CHILD])
     runner.start(workspace=tmp_path)
-    _until(lambda: runner.status()["exit_code"] is not None, 60, "the child to end")
+    wait_until(lambda: runner.status()["exit_code"] is not None, 60, "the child to end")
 
     st = runner.status()
     assert st["exit_code"] == 3 and not st["running"]
@@ -429,7 +421,7 @@ def test_runner_keeps_plain_stdout_among_the_capture_log_lines(tmp_path):
     """Keep the entire log to verify both streams regardless of reader scheduling."""
     runner = CaptureRunner(launcher=[sys.executable, "-c", TALKATIVE_CHILD], log_lines=1203)
     runner.start(workspace=tmp_path)
-    _until(lambda: runner.status()["exit_code"] is not None, 60, "the child to end")
+    wait_until(lambda: runner.status()["exit_code"] is not None, 60, "the child to end")
 
     log = runner.status()["log"]
     assert len(log) == 1203
@@ -445,10 +437,10 @@ def test_the_runner_asks_the_capture_for_its_events(tmp_path):
     runner = CaptureRunner(launcher=[sys.executable, "-c", echo])
 
     runner.start(workspace=tmp_path)
-    _until(lambda: runner.status()["exit_code"] is not None, 60, "the child to end")
+    wait_until(lambda: runner.status()["exit_code"] is not None, 60, "the child to end")
     recording = runner.status()["log"][0].split()
     runner.start(workspace=tmp_path, write_csv=False)
-    _until(lambda: runner.status()["exit_code"] is not None, 60, "the child to end")
+    wait_until(lambda: runner.status()["exit_code"] is not None, 60, "the child to end")
     overlay = runner.status()["log"][0].split()
 
     assert recording[0] == overlay[0] == "capture"

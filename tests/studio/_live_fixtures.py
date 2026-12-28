@@ -343,6 +343,16 @@ def show(widget: Any) -> Any:
     return widget
 
 
+def on_screen(window: Any) -> Any:
+    """The window as it is painted on the screen."""
+    from PySide6.QtGui import QImage
+
+    img = QImage(window.width(), window.height(), QImage.Format.Format_ARGB32_Premultiplied)
+    img.fill(0)
+    window.render(img)
+    return img
+
+
 def dispose(*widgets: Any) -> None:
     """Close and delete widgets created by a test."""
     for widget in widgets:

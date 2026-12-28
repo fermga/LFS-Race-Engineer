@@ -31,18 +31,11 @@ from lfs_telemetry.telemetry.lap_files import StreamedCsv, recover_unfinished_la
 from lfs_telemetry.telemetry.lap_slicer import LapObservation, LapTracker, reslice_csv
 from lfs_telemetry.telemetry.live import LiveTelemetry, TelemetrySample
 from lfs_telemetry.telemetry.replay import read_csv_dataframe
-from tests._capture_sim import Drive, FakeLive, capture_args, data_rows, make_sample
+from tests._capture_sim import Drive, FakeLive, capture_args, data_rows, lap_files, make_sample
 from tests._wire import cstruct
 from tests.test_live_udp import OS_MAIN, outgauge_pack
 
 REPO = Path(__file__).resolve().parents[1]
-
-
-def _lap_files(folder: Path) -> dict[str, int]:
-    return {
-        path.stem.rsplit("_", 1)[-1]: len(data_rows(path))
-        for path in sorted(folder.glob("*_lap*.csv"))
-    }
 
 
 def _session(tmp_path: Path, **options) -> tuple[CaptureSession, io.StringIO]:
@@ -99,13 +92,13 @@ def test_the_session_file_and_the_closed_laps_are_on_disk_during_the_capture(tmp
     session.files.sync()
 
     assert len(data_rows(tmp_path / "stint.csv")) == 480
-    assert _lap_files(tmp_path) == {"lap00": 20, "lap01": 200, "lap02": 200}
+    assert lap_files(tmp_path) == {"lap00": 20, "lap01": 200, "lap02": 200}
     (in_progress,) = tmp_path.glob("*.part")
     assert in_progress.name.endswith("_lap03.csv.part")
     assert len(data_rows(in_progress)) == 60
 
     session.finish()
-    assert _lap_files(tmp_path)["lap03"] == 60 and not list(tmp_path.glob("*.part"))
+    assert lap_files(tmp_path)["lap03"] == 60 and not list(tmp_path.glob("*.part"))
 
 
 def test_what_is_written_reaches_the_disk_within_the_flush_interval(tmp_path):
@@ -174,7 +167,7 @@ time.sleep(60)
     rows = len(data_rows(session_file))
     # At most the last second is missing: the 5 samples sent just before the kill.
     assert 480 <= rows <= 485
-    assert _lap_files(tmp_path) == {"lap00": 20, "lap01": 200, "lap02": 200}
+    assert lap_files(tmp_path) == {"lap00": 20, "lap01": 200, "lap02": 200}
     frame = read_csv_dataframe(session_file)
     assert len(frame) == rows and frame["time_ms"].is_monotonic_increasing
     # The lap that was being driven can be recovered from the session file.
@@ -217,7 +210,7 @@ time.sleep(60)
         proc.wait(10)
 
     assert not (tmp_path / "stint.csv").exists()
-    assert _lap_files(tmp_path) == {"lap00": 20, "lap01": 200, "lap02": 200}
+    assert lap_files(tmp_path) == {"lap00": 20, "lap01": 200, "lap02": 200}
     (part,) = tmp_path.glob("*.part")
     # Nothing lists a temporary file: without this the lap being driven would be lost.
     (lap,) = recover_unfinished_laps(tmp_path)
@@ -235,7 +228,7 @@ time.sleep(60)
     assert info is not None and info.kind == "lap" and not info.complete
     assert info.lap_index == 3 and info.samples == len(rows) and not info.counts_as_lap
     # The whole run is on disk once: the laps hold every row a session file would.
-    assert sum(_lap_files(tmp_path).values()) == 420 + len(rows)
+    assert sum(lap_files(tmp_path).values()) == 420 + len(rows)
     assert recover_unfinished_laps(tmp_path) == []
 
 
@@ -362,7 +355,7 @@ def test_the_next_capture_of_studio_keeps_the_lap_a_power_cut_left_behind(tmp_pa
     _, out = _session(tmp_path, no_aggregate=True, lap_folders=True)
     assert "kept 1 unfinished lap(s) of an earlier capture" in out.getvalue()
     (stint,) = {lap.parent for lap in tmp_path.rglob("*.csv")}
-    assert _lap_files(stint) == {"lap00": 20, "lap01": 200, "lap02": 60}
+    assert lap_files(stint) == {"lap00": 20, "lap01": 200, "lap02": 60}
     assert not list(tmp_path.glob("*.part"))
 
 
@@ -388,7 +381,7 @@ async def test_closing_a_lap_does_not_hold_the_loop(tmp_path, monkeypatch, caplo
 
     slow = [r.getMessage() for r in caplog.records if "took" in r.getMessage()]
     assert slow == []
-    assert _lap_files(tmp_path) == {"lap00": 500, "lap01": 5000, "lap02": 500}
+    assert lap_files(tmp_path) == {"lap00": 500, "lap01": 5000, "lap02": 500}
 
 
 def test_the_capture_loop_only_hands_the_samples_over(tmp_path):
@@ -478,7 +471,7 @@ def test_lap_files_without_a_session_file(tmp_path):
     files.close()
 
     assert not (tmp_path / "s.csv").exists()
-    assert _lap_files(tmp_path) == {"lap01": 200}
+    assert lap_files(tmp_path) == {"lap01": 200}
 
 
 def test_a_capture_without_samples_says_so(tmp_path):
@@ -524,7 +517,7 @@ def test_disk_failure_mid_lap_keeps_the_partial_out_of_completed_laps(tmp_path, 
     files.close()
 
     assert files.status.failed
-    assert _lap_files(tmp_path) == {"lap01": 200}
+    assert lap_files(tmp_path) == {"lap01": 200}
     (part,) = tmp_path.glob("*_lap02.csv.part")
     assert len(data_rows(part)) == 100
 
@@ -651,7 +644,7 @@ async def test_no_sample_is_lost_when_laps_close(tmp_path, monkeypatch):
 
     assert len(data_rows(out)) == total
     # The 50 samples before the first crossing last half a second: no file.
-    assert _lap_files(tmp_path) == {"lap01": 500, "lap02": 500, "lap03": 500, "lap04": 150}
+    assert lap_files(tmp_path) == {"lap01": 500, "lap02": 500, "lap03": 500, "lap04": 150}
 
 
 @pytest.mark.parametrize("flag", ["no_csv"])

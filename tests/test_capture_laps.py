@@ -14,16 +14,8 @@ from pathlib import Path
 
 from lfs_telemetry.cli.capture import _cmd_capture
 from lfs_telemetry.telemetry.csv_meta import read_preamble
-from tests._capture_sim import Drive, FakeLive, capture_args, data_rows, new_context
+from tests._capture_sim import Drive, FakeLive, capture_args, data_rows, lap_files, new_context
 from tests._fake_insim import is_lap
-
-
-def _lap_files(folder: Path) -> dict[str, int]:
-    """Rows of every per-lap file in ``folder``, by the ``lapNN`` in its name."""
-    return {
-        path.stem.rsplit("_", 1)[-1]: len(data_rows(path))
-        for path in sorted(folder.glob("*_lap*.csv"))
-    }
 
 
 def _lap_rows(folder: Path) -> dict[str, list[str]]:
@@ -42,7 +34,7 @@ async def test_a_studio_capture_writes_each_lap_as_it_ends(tmp_path, monkeypatch
     assert await _cmd_capture(args) == 0
 
     # Cut at the line, not where the IS_LAP was noticed two samples later.
-    assert _lap_files(tmp_path) == {"lap00": 20, "lap01": 200, "lap02": 200, "lap03": 60}
+    assert lap_files(tmp_path) == {"lap00": 20, "lap01": 200, "lap02": 200, "lap03": 60}
     assert len(data_rows(out)) == 480
     names = sorted(p.name for p in tmp_path.glob("*_lap*.csv"))
     assert all(name.startswith("stint_") and "_XFG_BL1_lap" in name for name in names)
@@ -65,7 +57,7 @@ async def test_a_lap_file_is_on_disk_before_the_capture_stops(tmp_path, monkeypa
         files: dict[str, int] = {}
         while time.monotonic() < deadline:
             try:
-                files = _lap_files(tmp_path)
+                files = lap_files(tmp_path)
             except OSError:
                 files = {}
             if len(files) >= 2:
@@ -103,7 +95,7 @@ async def test_a_race_from_the_grid_gives_each_lap_one_file(tmp_path, monkeypatc
 
     await _cmd_capture(capture_args(out, per_lap=True, include_out_lap=True))
 
-    assert _lap_files(tmp_path) == {"lap00": 14, "lap01": 200, "lap02": 200}
+    assert lap_files(tmp_path) == {"lap00": 14, "lap01": 200, "lap02": 200}
     laps = _lap_rows(tmp_path)
     assert laps["lap01"] != laps["lap02"]
     assert laps["lap00"] + laps["lap01"] + laps["lap02"] == data_rows(out)[:414]
@@ -151,7 +143,7 @@ async def test_a_lap_limit_stops_after_that_many_complete_laps(tmp_path, monkeyp
     assert await _cmd_capture(capture_args(out, per_lap=True, laps=2)) == 0
 
     # Without --include-out-lap the run to the line gets no file of its own.
-    assert _lap_files(tmp_path) == {"lap01": 200, "lap02": 200}
+    assert lap_files(tmp_path) == {"lap01": 200, "lap02": 200}
     # The capture ends when the IS_LAP of the second lap arrives.
     assert len(data_rows(out)) == 423
     assert "[capture] flying lap 2/2 complete (20.000s)" in capsys.readouterr().err
@@ -165,7 +157,7 @@ async def test_the_samples_after_the_last_lap_of_a_limit_are_not_a_lap_file(tmp_
     args = capture_args(tmp_path / "stint.csv", per_lap=True, laps=1, include_out_lap=True)
     await _cmd_capture(args)
 
-    assert _lap_files(tmp_path) == {"lap00": 20, "lap01": 200}
+    assert lap_files(tmp_path) == {"lap00": 20, "lap01": 200}
 
 
 async def test_warmup_laps_and_the_out_lap_can_be_discarded(tmp_path, monkeypatch, capsys):
@@ -179,7 +171,7 @@ async def test_warmup_laps_and_the_out_lap_can_be_discarded(tmp_path, monkeypatc
 
     # Lap 0 (to the line) and lap 1 (warm-up) are not recorded at all; the
     # first lap recorded keeps its number.
-    assert _lap_files(tmp_path) == {"lap02": 200}
+    assert lap_files(tmp_path) == {"lap02": 200}
     assert len(data_rows(out)) == 203
     err = capsys.readouterr().err
     assert "out-lap complete, starting flying laps (skipping 1 warmup, recording 1)" in err
@@ -195,7 +187,7 @@ async def test_trimming_the_out_lap_starts_the_session_file_at_the_line(tmp_path
 
     await _cmd_capture(capture_args(out, per_lap=True, trim_out_lap=True))
 
-    assert _lap_files(tmp_path) == {"lap01": 200}
+    assert lap_files(tmp_path) == {"lap01": 200}
     assert len(data_rows(out)) == 220
 
 
@@ -208,7 +200,7 @@ async def test_no_aggregate_leaves_only_the_lap_files(tmp_path, monkeypatch):
     await _cmd_capture(capture_args(out, per_lap=True, no_aggregate=True))
 
     assert not out.exists()
-    assert _lap_files(tmp_path) == {"lap01": 200}
+    assert lap_files(tmp_path) == {"lap01": 200}
 
 
 async def test_without_insim_the_laps_are_cut_on_the_ruler(tmp_path, monkeypatch, capsys):
@@ -220,7 +212,7 @@ async def test_without_insim_the_laps_are_cut_on_the_ruler(tmp_path, monkeypatch
     args = capture_args(out, per_lap=True, include_out_lap=True, insim_host=None)
     assert await _cmd_capture(args) == 0
 
-    assert _lap_files(tmp_path) == {"lap00": 20, "lap01": 200, "lap02": 200, "lap03": 20}
+    assert lap_files(tmp_path) == {"lap00": 20, "lap01": 200, "lap02": 200, "lap03": 20}
     names = sorted(p.name for p in tmp_path.glob("*_lap*.csv"))
     assert all("_XFG_unknown_lap" in name for name in names)  # no InSim, no track name
     err = capsys.readouterr().err
@@ -237,7 +229,7 @@ async def test_lap_packets_that_never_come_do_not_hold_the_files_back(
 
     await _cmd_capture(capture_args(tmp_path / "stint.csv", per_lap=True, include_out_lap=True))
 
-    assert _lap_files(tmp_path) == {"lap00": 20, "lap01": 200, "lap02": 200, "lap03": 20}
+    assert lap_files(tmp_path) == {"lap00": 20, "lap01": 200, "lap02": 200, "lap03": 20}
 
 
 async def test_a_drive_that_never_reaches_the_line_says_so(tmp_path, monkeypatch, capsys):
@@ -248,7 +240,7 @@ async def test_a_drive_that_never_reaches_the_line_says_so(tmp_path, monkeypatch
 
     await _cmd_capture(capture_args(out, per_lap=True, include_out_lap=True))
 
-    assert _lap_files(tmp_path) == {"lap00": 100}
+    assert lap_files(tmp_path) == {"lap00": 100}
     assert len(data_rows(out)) == 100
     assert "WARNING: no IS_LAP packet received" in capsys.readouterr().err
 
@@ -265,7 +257,7 @@ async def test_a_race_restart_closes_the_lap_and_starts_from_the_grid_again(
 
     await _cmd_capture(capture_args(out, per_lap=True, include_out_lap=True))
 
-    assert _lap_files(tmp_path) == {
+    assert lap_files(tmp_path) == {
         "lap00": 20,
         "lap01": 100,  # abandoned
         "lap02": 20,  # grid to line
@@ -302,4 +294,4 @@ async def test_the_followed_car_is_the_viewed_one_never_the_one_with_most_laps(
     err = capsys.readouterr().err
     assert "tracking PLID" not in err
     assert "flying lap" not in err and "out-lap complete" not in err
-    assert _lap_files(tmp_path) == {"lap00": 40}
+    assert lap_files(tmp_path) == {"lap00": 40}

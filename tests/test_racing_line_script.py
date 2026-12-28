@@ -6,7 +6,6 @@ renders do), so these tests run on CI with files built in memory.
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import re
 from pathlib import Path
@@ -20,18 +19,13 @@ from lfs_telemetry.telemetry.track.loader import (
     load_node_distances,
     load_track_geometry,
 )
+from tests._shared import load_script
 from tests.track_builders import build_knw, build_pin, build_pth, circle_xyz, straight_xyz
-
-SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "racing_line_view.py"
 
 
 @pytest.fixture(scope="module")
 def script():
-    spec = importlib.util.spec_from_file_location("racing_line_view_under_test", SCRIPT)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return load_script("scripts/racing_line_view.py")
 
 
 @pytest.fixture

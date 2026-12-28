@@ -33,6 +33,7 @@ from lfs_telemetry.telemetry.live import (
 from lfs_telemetry.telemetry.protocol.insim import InSimHandshakeError, InSimVersionError
 from lfs_telemetry.telemetry.protocol.packets import OutGaugePacket, OutSimPacket
 from tests._fake_insim import FakeInSim, is_npl, is_sta, is_tiny, is_ver, until
+from tests._shared import free_port
 from tests._wire import TINY, cstruct
 
 DATA_DIR = Path(__file__).parent / "data"
@@ -798,12 +799,6 @@ async def _received(sock: socket.socket, count: int) -> list[bytes]:
     return [await asyncio.wait_for(loop.sock_recv(sock, 4096), 5.0) for _ in range(count)]
 
 
-def _closed_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
-
-
 async def test_every_datagram_is_forwarded_byte_for_byte_and_the_capture_goes_on():
     """Crew Chief asks for the OutSim port and options this capture uses."""
     crew_chief, dashboard = _listening(), _listening()
@@ -841,7 +836,7 @@ async def test_a_program_on_the_same_port_hears_a_copy_on_another_loopback_addre
     On Windows it listens on every address, as Crew Chief does, next to a
     capture that keeps 127.0.0.1 for itself. It can be opened before or after.
     """
-    port = _closed_port()
+    port = free_port()
 
     def listen() -> socket.socket:
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -871,7 +866,7 @@ async def test_a_program_on_the_same_port_hears_a_copy_on_another_loopback_addre
 
 async def test_a_capture_on_every_address_hears_the_whole_loopback():
     """With LFS on another PC, a copy to any loopback address would come back."""
-    own = _closed_port()
+    own = free_port()
     live = LiveTelemetry(
         bind_host="0.0.0.0", outsim_port=own, outgauge_port=0, forward_outsim=[("127.0.0.2", own)]
     )
@@ -917,7 +912,7 @@ async def test_forwarding_does_not_wait_for_insim_and_what_came_before_is_not_re
 
 async def test_nobody_at_the_other_end_does_not_stop_the_capture():
     async with LiveTelemetry(
-        outsim_port=0, outgauge_port=0, forward_outsim=[("127.0.0.1", _closed_port())]
+        outsim_port=0, outgauge_port=0, forward_outsim=[("127.0.0.1", free_port())]
     ) as live:
         samples = live.samples()
         for time_ms in range(1000, 1100, 10):
@@ -930,7 +925,7 @@ async def test_nobody_at_the_other_end_does_not_stop_the_capture():
 @pytest.mark.parametrize("stream", ["outsim", "outgauge"])
 async def test_a_forward_to_a_port_of_the_capture_itself_is_refused(stream):
     """The datagrams would come back to it, and go out again, for ever."""
-    own = _closed_port()
+    own = free_port()
     live = LiveTelemetry(
         outsim_port=own if stream == "outsim" else 0,
         outgauge_port=own if stream == "outgauge" else 0,
