@@ -364,6 +364,8 @@ TRACK_CAMERA_CHANGES = ("off", "all")
 SPECTATOR_HUD_MODES = ("cycle", "tyres", "damage", "off")
 REPLAY_SPEEDS = (1.0, 0.5, 0.25)  # multipliers offered for slow motion
 VIEW_ANOTHER = 255  # viewing another car
+# IS_SCC and IS_CPP: "Set InGameCam or ViewPLID to 255 to leave that option unchanged".
+CAMERA_KEEP = 255
 
 # IS_NPL PType bits: "bit 0: female / bit 1: AI / bit 2: remote".
 PTYPE_FEMALE = 1
@@ -1881,13 +1883,13 @@ def build_replay_skins_packet(replay: InSimReplayInfo, req_i: int) -> bytes:
     return struct.pack("<8BII64s", 20, ISP_RIP, req_i, 0, 1, 1, 2, 0, replay.position_ms, 0, name)
 
 
-def build_scc_packet(plid: int, view: int = 255) -> bytes:
-    """Select a car in a standard LFS camera. View 255 preserves the current view."""
-    # Neither a missing driver (0) nor the leave-unchanged sentinel (255)
+def build_scc_packet(plid: int, view: int = CAMERA_KEEP) -> bytes:
+    """Select a car in a standard LFS camera, or in the current view."""
+    # Neither a missing driver (0) nor the leave-unchanged sentinel
     # identifies the driver the spectator picked.
-    if type(plid) is not int or not 1 <= plid < 255:
+    if type(plid) is not int or not 1 <= plid < CAMERA_KEEP:
         raise ValueError("A camera needs a player ID from 1 to 254")
-    if type(view) is not int or (view not in SPECTATOR_VIEWS and view != 255):
+    if type(view) is not int or (view not in SPECTATOR_VIEWS and view != CAMERA_KEEP):
         raise ValueError("Unknown in-game camera")
     return struct.pack("<8B", 8 // 4, ISP_SCC, 0, 0, plid, view, 0, 0)
 
@@ -1902,21 +1904,21 @@ def build_cpp_packet(
     time_ms: int,
     *,
     free: bool,
-    plid: int = 255,
-    view: int = 255,
+    plid: int = CAMERA_KEEP,
+    view: int = CAMERA_KEEP,
 ) -> bytes:
     """Build an IS_CPP packet (32 B): where the camera goes and how long it takes.
 
     With ``free`` it is the free view of LFS at an absolute place: "H: heading - 0
     points along Y axis", anticlockwise, and a positive pitch looks down. Without
-    it the packet goes back to a car, "Set InGameCam or ViewPLID to 255 to leave
-    that option unchanged", and the place is not used. "A zero Time means instant
+    it the packet goes back to a car, or to the one it had with ``CAMERA_KEEP``,
+    and the place is not used. "A zero Time means instant
     positioning"; any other makes LFS move there smoothly, which is what lets a
     place sent again and again hold a shot.
     """
-    if type(plid) is not int or not 1 <= plid <= 255:
+    if type(plid) is not int or not 1 <= plid <= CAMERA_KEEP:
         raise ValueError("A camera needs a player ID from 1 to 254, or 255 to keep it")
-    if type(view) is not int or (view not in SPECTATOR_VIEWS and view != 255):
+    if type(view) is not int or (view not in SPECTATOR_VIEWS and view != CAMERA_KEEP):
         raise ValueError("Unknown in-game camera")
     if not 0 <= time_ms <= 65535:
         raise ValueError("The camera time must fit in a word of milliseconds")

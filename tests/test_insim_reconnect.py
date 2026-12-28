@@ -172,7 +172,7 @@ async def test_without_reconnect_the_client_stops_and_the_context_says_so():
 
 async def test_a_connection_that_falls_silent_is_taken_for_dead(monkeypatch, caplog):
     """No FIN ever arrives from an LFS machine that dropped off the network."""
-    monkeypatch.setattr(insim, "_SILENCE_TIMEOUT_S", 0.1)
+    monkeypatch.setattr(insim, "SILENCE_TIMEOUT_S", 0.1)
     async with FakeInSim() as lfs:  # answers the handshake, then never speaks
         client = quick_client(lfs)
         with caplog.at_level("WARNING", logger=insim.__name__):
@@ -189,7 +189,7 @@ async def test_a_connection_that_falls_silent_is_taken_for_dead(monkeypatch, cap
 
 async def test_a_timeout_of_the_network_stack_is_reported_as_such(monkeypatch, caplog):
     """ETIMEDOUT from the socket is not the silence watchdog: say what it was."""
-    real_read = insim._read_packet
+    real_read = insim.read_packet
     failed = False
 
     async def read_then_time_out(reader):
@@ -204,7 +204,7 @@ async def test_a_timeout_of_the_network_stack_is_reported_as_such(monkeypatch, c
         await client.start()
         try:
             first = await lfs.connection(0)
-            monkeypatch.setattr(insim, "_read_packet", read_then_time_out)
+            monkeypatch.setattr(insim, "read_packet", read_then_time_out)
             with caplog.at_level("WARNING", logger=insim.__name__):
                 await first.send(is_tiny(TINY["TINY_NONE"]))  # ends the read in progress
                 await lfs.connection(1)

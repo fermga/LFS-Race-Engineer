@@ -52,7 +52,12 @@ from dataclasses import dataclass
 from PySide6.QtCore import QObject, Signal, Slot
 
 from ..telemetry.constants import INSIM_DEFAULT_PORT
-from ..telemetry.protocol.insim import RaceContext
+from ..telemetry.protocol.insim import (
+    SILENCE_TIMEOUT_S,
+    InSimProtocolError,
+    RaceContext,
+    read_packet,
+)
 from ..telemetry.protocol.packets import (
     INSIM_VERSION,
     ISP_NPL,
@@ -201,10 +206,6 @@ REJECTED_RETRY_S = 30.0
 #: local one is refused, or taken, well before).
 CONNECT_TIMEOUT_S = 3.0
 _HANDSHAKE_TIMEOUT_S = 5.0
-# LFS sends a keep-alive every 30 s and drops a client that is silent for
-# 70 s. A link on which nothing arrives for that long is dead even if TCP
-# has not noticed (LFS on a machine that left the network).
-_SILENCE_TIMEOUT_S = 70.0
 # ReqI of the requests: LFS echoes it, and complains on screen about a
 # request with none.
 _REQ_I = 1
@@ -219,7 +220,7 @@ _PARSERS: dict[int, Callable[[bytes], object]] = {
 }
 
 #: Why a connection that was open ended, or could not be used.
-_LinkLost = (asyncio.IncompleteReadError, OSError)
+_LinkLost = (asyncio.IncompleteReadError, OSError, InSimProtocolError)
 
 
 class _Rejected(Exception):
@@ -228,15 +229,6 @@ class _Rejected(Exception):
     def __init__(self, state: LinkState, why: str) -> None:
         super().__init__(why)
         self.state = state
-
-
-async def _read_packet(reader: asyncio.StreamReader) -> bytes:
-    """One whole InSim packet (its Size byte holds the size divided by 4)."""
-    head = await reader.readexactly(1)
-    size = head[0] * 4
-    if size < 4:
-        raise ConnectionError("not an InSim stream (a packet with Size 0)")
-    return head + await reader.readexactly(size - 1)
 
 
 async def _close(writer: asyncio.StreamWriter) -> None:
@@ -377,8 +369,8 @@ class _Monitor:
         await writer.drain()
         self._publish(state_from_context(context, self._host, self._port))
         while True:
-            async with asyncio.timeout(_SILENCE_TIMEOUT_S):
-                packet = await _read_packet(reader)
+            async with asyncio.timeout(SILENCE_TIMEOUT_S):
+                packet = await read_packet(reader)
             if packet[1] == ISP_TINY and packet[3] == TINY_NONE:
                 # "LFS will send a blank IS_TINY packet like this every 30
                 # seconds ... You should reply with a blank IS_TINY packet".
@@ -406,7 +398,7 @@ class _Monitor:
             await writer.drain()
             async with asyncio.timeout(_HANDSHAKE_TIMEOUT_S):
                 while True:
-                    packet = await _read_packet(reader)
+                    packet = await read_packet(reader)
                     if packet[1] == ISP_VER:
                         break
             version = InSimVersion.parse(packet)
@@ -414,7 +406,7 @@ class _Monitor:
             raise _Rejected(rejected, "no IS_VER in answer to IS_ISI: not LFS?") from None
         except _LinkLost as exc:
             raise _Rejected(
-                rejected, f"the connection was closed during the handshake ({type(exc).__name__})"
+                rejected, f"the handshake did not complete ({type(exc).__name__})"
             ) from None
         except Exception as exc:  # an IS_VER that cannot be read
             raise _Rejected(rejected, f"malformed IS_VER ({exc})") from None

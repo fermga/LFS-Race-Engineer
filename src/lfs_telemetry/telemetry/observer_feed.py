@@ -48,6 +48,8 @@ HOLD_S = 12.0
 MAX_SECTORS = 4
 #: A live gap this far (s) from the tenth on show moves on to another one.
 STEADY_S = 0.08
+#: After this long (s) without a picture nothing is compared with the one before.
+LOST_S = 4.0
 
 
 def _rows(snap: Mapping[str, Any]) -> list[Mapping[str, Any]]:
@@ -183,14 +185,21 @@ def _lap_shown(lap: int | None, laps_total: int | None) -> int | None:
     return min(lap, laps_total)
 
 
-def fastest_lap(rows: Sequence[Mapping[str, Any]]) -> tuple[str, int] | None:
-    """``(name, milliseconds)`` of the best lap of the session, if anybody has one."""
-    best: tuple[str, int] | None = None
-    for row in rows:
-        time_ms = _int(row.get("best_lap_ms"))
-        if time_ms is not None and time_ms > 0 and (best is None or time_ms < best[1]):
-            best = (str(row.get("name") or ""), time_ms)
-    return best
+def timing_line(checkpoint: Sequence[int]) -> tuple[int, int]:
+    """The line of a ``checkpoint`` as (lap in progress, splits passed): a finish is split 0 of the next lap."""
+    lap, split = checkpoint[0], checkpoint[1]
+    return lap + (split == 0), split
+
+
+def next_line(previous: tuple[int, int], line: tuple[int, int], sectors: int) -> bool:
+    """Whether ``line`` is the one that comes after ``previous`` on a lap of ``sectors``, with none missed between.
+
+    A lap whose split lines are not known (0 sectors) only joins two finishes
+    in a row, or a split and the one after it: how many are missing before
+    the finish cannot be told.
+    """
+    lap, split = previous
+    return line == (lap, split + 1) or (line == (lap + 1, 0) and split == (sectors or 1) - 1)
 
 
 class PlaceWatch:
@@ -802,8 +811,8 @@ def observer_state(
         if _valid_name_runs(entry["name"], row.get("name_runs")):
             entry["name_runs"] = row["name_runs"]
         if entry["fastest"] and fastest is None:
-            # Use the same first matching row as fastest_lap, even for
-            # identical nicknames or a tie between two different drivers.
+            # The first matching row, also for identical nicknames or a tie
+            # between two different drivers.
             fastest = {"name": entry["name"], "ms": best_ms}
             if "name_runs" in entry:
                 fastest["name_runs"] = entry["name_runs"]
@@ -1048,13 +1057,15 @@ def _corner_numbers(track: str, geometry: Any) -> list[list[float]]:
 
 __all__ = [
     "HOLD_S",
+    "LOST_S",
     "OUTLINE_POINTS",
     "GapWatch",
     "PlaceWatch",
     "TyreWatch",
-    "fastest_lap",
+    "next_line",
     "observer_state",
     "steady_tenth",
+    "timing_line",
     "track_outline",
     "venue_outline",
 ]

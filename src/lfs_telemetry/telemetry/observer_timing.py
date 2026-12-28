@@ -13,7 +13,15 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .fuel_tracker import JUMP_STEP_PCT, REFUEL_STEP_PCT
-from .observer_feed import DriverKey, driver_identity, steady_tenth, unique_race_places
+from .observer_feed import (
+    LOST_S,
+    DriverKey,
+    driver_identity,
+    next_line,
+    steady_tenth,
+    timing_line,
+    unique_race_places,
+)
 from .observer_stop import StopReadings
 
 _Row = dict[str, Any]
@@ -47,15 +55,8 @@ def _point(row: _Row) -> _Point:
     # IS_LAP can precede or follow the position packet. A finish belongs
     # to the completed lap, but starts the new sampling period.
     if clock := row["checkpoint"]:
-        lap, sector = clock[:2]
-        return lap + (sector == 0), sector
+        return timing_line(clock)
     return row["lap"] or 0, len(row["current_sectors"] or ())
-
-
-def _consecutive(previous: _Point, point: _Point, sectors: int) -> bool:
-    """A finish is point zero of the next lap, including finish-only layouts."""
-    lap, split = previous
-    return point == (lap, split + 1) or (point == (lap + 1, 0) and split == (sectors or 1) - 1)
 
 
 @dataclass(slots=True)
@@ -101,7 +102,7 @@ class _Car:
                 # Do not let a delayed packet become the next baseline.
                 previous.change = None
                 return None
-            elif _consecutive(previous.point, self.point, sectors):
+            elif next_line(previous.point, self.point, sectors):
                 change = (rear_ms - front_ms) - (previous.rear_ms - previous.front_ms)
         self.readings[kind] = _Reading(front, self.point, rear_ms, front_ms, change)
         return change
@@ -256,7 +257,7 @@ class TimingWatch:
         if (
             not state["live"]
             or self._session != identity
-            or not 0 <= now - self._at <= 4
+            or not 0 <= now - self._at <= LOST_S
             or rewound
         ):
             self._cars.clear()

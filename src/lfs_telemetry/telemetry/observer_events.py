@@ -5,8 +5,9 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, NamedTuple
 
+from .observer_feed import LOST_S
+
 _LIMIT = 40
-_LOST_S = 4.0
 _Driver = tuple[int, str]
 _Entry = tuple[int, int | str]
 _Event = dict[str, Any]
@@ -206,7 +207,7 @@ class EventWatch:
             self._best_ms = None
             self._replay = None
             self._replay_ms = None
-        elif now - self._clock > _LOST_S:
+        elif now - self._clock > LOST_S:
             self._previous.clear()
             self._leader = None
         self._session, self._clock, self._lap = identity, now, lap

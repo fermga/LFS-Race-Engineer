@@ -40,7 +40,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from .follow_shot import AIM_UP_M
+from .follow_shot import AIM_UP_M, road_ahead
 from .packets import CCI_OOB, CompCar, build_cpp_packet
 
 if TYPE_CHECKING:
@@ -151,14 +151,6 @@ def place_cameras(road: TrackGeometry) -> tuple[TrackCamera, ...]:
     return tuple(cameras)
 
 
-def _ahead(car: CompCar, ahead_s: float) -> tuple[float, float]:
-    travel = car.speed_ms * ahead_s
-    return (
-        car.x_m - math.sin(car.direction_rad) * travel,
-        car.y_m + math.cos(car.direction_rad) * travel,
-    )
-
-
 def aim(
     camera: TrackCamera, car: CompCar, ahead_s: float = CAMERA_LEAD_S
 ) -> tuple[float, float, float]:
@@ -167,7 +159,7 @@ def aim(
     The angles are those of follow_shot: the camera looks along its heading plus
     half a turn, and a positive pitch looks down.
     """
-    x, y = _ahead(car, ahead_s)
+    x, y = road_ahead(car, ahead_s)
     off_x, off_y = camera.x_m - x, camera.y_m - y
     flat = math.hypot(off_x, off_y)
     to_car = math.degrees(math.atan2(off_x, -off_y))
@@ -256,7 +248,7 @@ class TrackCameras:
         ahead_s = 0.0 if still else _CHOICE_AHEAD_S
         s = None if car.info & CCI_OOB else self._node_s_m.get(car.node)
         if s is None:
-            x, y = _ahead(car, ahead_s)
+            x, y = road_ahead(car, ahead_s)
             return {c: math.dist((c.x_m, c.y_m, c.z_m), (x, y, car.z_m)) for c in working}
         s, half = s + car.speed_ms * ahead_s, self._lap_m / 2
         return {c: abs((c.s_m - s + half) % self._lap_m - half) for c in working}

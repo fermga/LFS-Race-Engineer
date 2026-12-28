@@ -55,6 +55,7 @@ from ..app_paths import data_dir
 from ..appearance import CUSTOM_SKIN, SKINS, Skin
 from ..telemetry.observer_feed import observer_state
 from ..telemetry.protocol.packets import (
+    CAMERA_KEEP,
     CAMERA_VIEWS,
     REPLAY_SPEEDS,
     SPECTATOR_HUD_MODES,
@@ -383,7 +384,7 @@ def _command(cmd: dict[str, Any]) -> dict[str, Any] | None:
     if (
         set(cmd) - {"token", "plid", "view", "suggestion"}
         or type(cmd.get("view")) is not int
-        or (cmd["view"] not in CAMERA_VIEWS and cmd["view"] != 255)
+        or (cmd["view"] not in CAMERA_VIEWS and cmd["view"] != CAMERA_KEEP)
         or ("suggestion" in cmd and type(cmd["suggestion"]) is not int)
     ):
         return None

@@ -331,6 +331,18 @@ async def test_lfs_going_away_is_noticed_and_coming_back_is_too(link_to):
         assert lfs.connections[1].isi is not None, "the whole handshake again"
 
 
+async def test_a_stream_that_is_no_longer_insim_is_dropped_and_tried_again(link_to):
+    """No packet has size 0: what comes after it would be read out of step."""
+    async with an_lfs() as lfs:
+        link = link_to(lfs.port)
+        link.start()
+        await seen(link, _on_xfg)
+        first = await lfs.connection(0)
+        await first.send(bytes(4))
+        await lfs.connection(1)  # by itself
+        await seen(link, _on_xfg)
+
+
 @pytest.mark.parametrize(
     ("window", "status"),
     [(True, INSIM_CLOSED), (False, NOT_RUNNING), (None, UNREACHABLE)],
