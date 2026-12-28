@@ -106,7 +106,7 @@ from ..theme import (
     MAP_SECTOR_COLOR,
 )
 from ._background import BackgroundJobs
-from ._plot_items import CursorDot, round_length
+from ._plot_items import CursorDot, round_length, same_objects
 
 _LOG = logging.getLogger(__name__)
 
@@ -213,11 +213,6 @@ class TrackSideView:
             keep = (x >= lo - margin_m) & (x <= hi + margin_m)
             parts.append(np.column_stack((x[keep], rows[keep])))
         return np.vstack(parts) if parts else np.empty((0, 2))
-
-
-def _same(a: tuple, b: tuple) -> bool:
-    """Do two tuples hold the very same objects?"""
-    return len(a) == len(b) and all(x is y for x, y in zip(a, b, strict=True))
 
 
 @dataclass(frozen=True)
@@ -785,6 +780,8 @@ class TrackElevationDock(QWidget):
         if self._jobs.closed:
             return  # the window is closing: nothing is read any more
         self._reading_terrain = track
+        if self._jobs.is_running(key):
+            return  # one answer is enough, however many laps come meanwhile
         self.stats["terrain_jobs"] += self._jobs.submit(
             key,
             lambda: build_track_side_view(track, lookup),
@@ -982,7 +979,7 @@ class TrackElevationDock(QWidget):
         laps = tuple(self._loaded[p] for p in self._selection_order if p in self._loaded)
         about = (lap if drawn else None, *laps)
         before = self._drawn_marks
-        if before is not None and _same(before[0], about) and before[1] == self._lap_range:
+        if before is not None and same_objects(before[0], about) and before[1] == self._lap_range:
             return
         self._drawn_marks = (about, self._lap_range)
         self.stats["marks"] += 1
@@ -1146,8 +1143,6 @@ class TrackElevationDock(QWidget):
             return tr("Terrain off: {file} has nothing along {track}.").format(
                 file=view.mesh_path.name, track=view.track
             )
-        if not view.searched:
-            return tr("No mesh folder is available for {name}.").format(name=name)
         return tr(
             "Terrain off: no SMX mesh of {name} in {folder} (a separate download from "
             "lfs.net, see the manual)."

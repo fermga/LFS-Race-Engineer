@@ -307,6 +307,17 @@ class _CornerPanel(QGraphicsItem):
         painter.drawRoundedRect(self.boundingRect().adjusted(0.5, 0.5, -0.5, -0.5), 4.0, 4.0)
 
 
+def same_objects(before: tuple | None, now: tuple) -> bool:
+    """Is what is drawn what has to be? The very same objects, or the same text for a name.
+
+    Laps, traces and tables are compared by identity: comparing two laps by
+    value would compare all their samples.
+    """
+    if before is None or len(before) != len(now):
+        return False
+    return all(a is b or (isinstance(a, str) and a == b) for a, b in zip(before, now, strict=True))
+
+
 def round_length(at_most_m: float) -> float:
     """The longest of 1, 2 or 5 times a power of ten that is not above ``at_most_m``.
 

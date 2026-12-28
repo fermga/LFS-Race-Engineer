@@ -39,14 +39,13 @@ from lfs_telemetry.studio.widgets.track_map_dock import (  # noqa: E402
     LAYER_SECTORS,
     TrackMapDock,
 )
-from lfs_telemetry.telemetry import corners as corners_module  # noqa: E402
 from lfs_telemetry.telemetry.lap import LapTelemetry  # noqa: E402
 from lfs_telemetry.telemetry.map_style import (  # noqa: E402
     MAP_PIT_WIDTH_M,
     MAP_RGBA,
     MAP_SECTOR_COLORS,
 )
-from lfs_telemetry.telemetry.track.loader import load_track_geometry  # noqa: E402
+from lfs_telemetry.telemetry.track import loader as loader_module  # noqa: E402
 from tests.studio._dock_fixtures import (  # noqa: E402
     StubLoader,
     deliver,
@@ -72,13 +71,13 @@ def qapp():
 
 @pytest.fixture
 def tables(monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
-    """The racing-line tables the application "ships": filled in by each scene."""
+    """More tables that the application "ships", next to the real ones: each scene adds its own."""
     known: dict[str, Path] = {}
-    monkeypatch.setattr(dock_module, "find_racing_line_csv", lambda name: known.get(name.upper()))
+    shipped = loader_module.find_racing_line_csv
     monkeypatch.setattr(
-        corners_module,
-        "cached_track_geometry",
-        lambda name: load_track_geometry(name, path=known[name]) if name in known else None,
+        loader_module,
+        "find_racing_line_csv",
+        lambda name: known.get(name.upper()) or shipped(name),
     )
     return known
 
@@ -119,8 +118,9 @@ def test_the_road_is_drawn_for_a_mod_without_an_ai_file(scene):
     assert dock._outline.isVisible() and dock.layer_problem(LAYER_EDGES) == ""
 
 
-def test_a_pth_added_to_the_profile_is_used_without_a_restart(scene):
+def test_a_pth_added_to_the_profile_is_used_without_a_restart(scene, tables):
     track, profile, dock, bus, loader = scene
+    tables.clear()  # a track that the application has no table of
     pth = profile / "smx" / "XX1.pth"
     content = pth.read_bytes()
     pth.unlink()
@@ -242,11 +242,12 @@ def test_cursor_dot_is_where_the_car_was_at_that_lap_position(scene):
     assert not dock._dot.isVisible()
 
 
-def test_lap_without_any_distance_is_still_drawn(scene):
+def test_lap_without_any_distance_is_still_drawn(scene, tables):
     """A basic OutSim capture: no place on the distance axis, but a path."""
     track, profile, dock, bus, loader = scene
-    # Without a PTH the missing lap distance cannot be reconstructed.
+    # Without a PTH or a table the missing lap distance cannot be reconstructed.
     (profile / "smx" / "XX1.pth").unlink()
+    tables.clear()
     lap = make_lap(track, "basic.csv", ruler=False)
     lap.raw = lap.raw.drop(columns=["current_lap_dist_m"])
     deliver(bus, loader, [lap])
@@ -304,6 +305,20 @@ def test_theoretical_line_comes_from_the_bundled_table(scene):
         LAYER_REFERENCE,
         tr("Theoretical line unavailable for {track}.").format(track="ZZ9"),
     )
+
+
+def test_a_table_replaced_while_studio_is_open_moves_the_theoretical_line(scene, tmp_path):
+    """The map went by the name of the file: it drew the line of the old one until the track changed."""
+    track, _lfs, dock, bus, loader = scene
+    dock.layer_action(LAYER_REFERENCE).setChecked(True)
+    deliver(bus, loader, [make_lap(track)])
+    wide = make_track(tmp_path / "wide", "XX1", radius=2 * RADIUS, n_nodes=120, finish_node=30)
+    os.replace(wide.table_path, track.table_path)
+
+    deliver(bus, loader, [make_lap(track, "next.csv")])
+
+    x, y = dock._rline_item.getData()
+    np.testing.assert_allclose(np.hypot(x, y), 2 * RADIUS + HALF_WIDTH - 1, atol=0.1)
 
 
 def test_road_edges_come_from_the_pth_file_of_lfs(scene):
@@ -665,10 +680,13 @@ def test_demo_numbers_fit_when_resizing_and_the_scale_keeps_clear(qapp):
 
 
 @pytest.mark.parametrize("with_pth", [True, False], ids=["road-from-pth", "laps-alone"])
-def test_corner_numbers_stand_beside_the_track_on_the_outside_of_the_bend(stadium, qapp, with_pth):
+def test_corner_numbers_stand_beside_the_track_on_the_outside_of_the_bend(
+    stadium, qapp, with_pth, monkeypatch
+):
     track, profile, dock, bus, loader = stadium
     if not with_pth:
         (profile / "smx" / "ST1.pth").unlink()
+        monkeypatch.setattr(dock_module, "cached_track_geometry", lambda _track: None)
     lap = make_lap(track)
     deliver(bus, loader, [lap])
     qapp.processEvents()

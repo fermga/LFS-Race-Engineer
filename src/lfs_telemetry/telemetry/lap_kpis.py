@@ -105,16 +105,19 @@ def lap_time(lap: LapTelemetry) -> Kpi:
     return Kpi(float(seconds), "s", 3, lap_time_text(seconds))
 
 
-def lap_time_text(seconds: float) -> str:
-    """``m:ss.mmm``, or ``ss.mmm`` under a minute.
+def lap_time_text(seconds: float, decimals: int = 3) -> str:
+    """``m:ss.mmm``, or ``ss.mmm`` under a minute; the marks of an axis take fewer *decimals*.
 
-    Rounded to the thousandth before the minutes are taken out: a time a hair
-    under a whole minute, as a sum of sectors can be, read ``1:60.000``.
+    Rounded before the minutes are taken out: a time a hair under a whole
+    minute, as a sum of sectors can be, read ``1:60.000``.
     """
-    minutes, thousandths = divmod(round(abs(float(seconds)) * 1000.0), 60_000)
+    unit = 10**decimals
+    minutes, parts = divmod(round(abs(float(seconds)) * unit), 60 * unit)
     sign = "-" if seconds < 0 else ""
-    rest = thousandths / 1000.0
-    return f"{sign}{minutes}:{rest:06.3f}" if minutes else f"{sign}{rest:.3f}"
+    rest = f"{parts / unit:.{decimals}f}"
+    if not minutes:
+        return sign + rest
+    return f"{sign}{minutes}:{rest:0>{decimals + 3 if decimals else 2}}"
 
 
 # ---------------------------------------------------------------------------

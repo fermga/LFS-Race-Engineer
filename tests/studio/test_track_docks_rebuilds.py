@@ -107,7 +107,8 @@ def map_scene(qapp, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
     profile = make_track_folders()
     track = make_track(profile / "smx", "BL1", radius=RADIUS, n_nodes=120, finish_node=30)
-    monkeypatch.setattr(map_module, "find_racing_line_csv", lambda name: track.table_path)
+    road = load_track_geometry("BL1", path=track.table_path)
+    monkeypatch.setattr(map_module, "cached_track_geometry", lambda name: road)
     _pictures_in(tmp_path / "pictures", monkeypatch, "BL", "AS", "KY")
     bus, loader = SignalBus(), StubLoader()
     dock = TrackMapDock(loader, bus)
@@ -358,6 +359,29 @@ def test_elevation_changing_lap_does_not_read_the_mesh_again(elevation_scene, bu
     assert built["new ImageItem"] == 0 and built["new FillBetweenItem"] == 0
     # Laps of the same length over the same track: the track items stay as they are.
     assert built["ImageItem.setImage"] == 0
+
+
+def test_laps_that_come_while_the_mesh_is_read_do_not_ask_for_it_again(
+    elevation_scene, monkeypatch
+):
+    """Each of them added an answer: the terrain was put away and drawn once per lap."""
+    track, dock, bus, loader = elevation_scene
+    release = threading.Event()
+    real_build = elevation_module.build_track_side_view
+
+    def slow_build(name, lookup=None):
+        release.wait(10.0)
+        return real_build(name, lookup)
+
+    monkeypatch.setattr(elevation_module, "build_track_side_view", slow_build)
+    lap = make_lap(track)
+    deliver(bus, loader, [lap])
+    for _ in range(4):
+        loader.lap_loaded.emit(lap.source_path, lap)
+    release.set()
+    assert dock.wait_until_idle()
+    assert dock.stats["terrain_jobs"] == 1 and dock.stats["side_views"] == 1
+    assert dock._envelope_item is not None
 
 
 def test_configurations_of_one_environment_share_the_mesh(elevation_scene):

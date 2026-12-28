@@ -21,7 +21,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, QRect, QSignalBlocker, Qt, QTimer, Signal
+from PySide6.QtCore import QRect, QSignalBlocker, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QButtonGroup,
@@ -52,6 +52,7 @@ from ..theme import trace_color
 from ._analysis_values import LapReading, comparison, reading_sample
 from ._chart_export import add_chart_exports, add_table_exports
 from ._corner_metrics import corner_change, corner_labels, corner_values
+from ._delta_strip import DeltaStrip
 from ._format import signed
 from ._info_button import InfoButton
 from ._metric_help import metric_help
@@ -373,18 +374,8 @@ class QuestionPage(QWidget):
             self._corner_tiles.add_tile(key, title, help_text)
         kind = self._signals.x_axis_kind()
 
-        # In a box of its own, whose margins make its plot as wide as
-        # those of the graphs under it (see ``_fit_delta``).
-        self._delta_box = QWidget(self)
-        self._delta_row = QHBoxLayout(self._delta_box)
-        self._delta_row.setContentsMargins(0, 0, 0, 0)
-        delta = MultiChannelChart(self._delta_box, analysis=True)
-        delta.set_x_title_visible(False)
-        delta.set_axis_kind(kind)
-        self._delta_row.addWidget(delta)
-        self._delta_box.setFixedHeight(_DELTA_HEIGHT)
-        self._delta_box.hide()
-        self._delta = delta
+        self._delta_box = DeltaStrip(self, height=_DELTA_HEIGHT, axis_kind=kind)
+        self._delta = delta = self._delta_box.chart
         actions = QHBoxLayout(self._delta_actions)
         actions.setContentsMargins(0, 0, 0, 0)
         self._delta_value = QLabel(self._delta_actions)
@@ -932,22 +923,11 @@ class QuestionPage(QWidget):
         QTimer.singleShot(0, self, self._fit_delta)
 
     def _fit_delta(self) -> None:
-        """Make the delta strip's plot as wide as the graphs under it.
-
-        The graphs sit inside a frame, a margin and a scroll bar whose
-        widths depend on the style: measured, not assumed, so that one
-        crosshair is one straight line from the strip down the page.
-        """
+        """Give the controls their room, and the delta strip the width of the graphs under it."""
         self._fit_controls()
         graphs = [c for c in self.charts() if isinstance(c, MultiChannelChart) and c.isVisible()]
-        if self._delta is None or not self._delta_box.isVisible() or not graphs:
-            return
-        reference = graphs[0]
-        left = reference.mapTo(self, QPoint(0, 0)).x() - self._delta_box.x()
-        right = self._delta_box.width() - left - reference.width()
-        margins = self._delta_row.contentsMargins()
-        if (margins.left(), margins.right()) != (max(left, 0), max(right, 0)):
-            self._delta_row.setContentsMargins(max(left, 0), 0, max(right, 0), 0)
+        if self._delta is not None and self._delta_box.isVisible() and graphs:
+            self._delta_box.line_up_with(graphs[0])
 
     def _fit_controls(self) -> None:
         """Reserve room once per layout change, independently of cursor motion."""

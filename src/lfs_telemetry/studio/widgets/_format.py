@@ -40,6 +40,7 @@ from ...signs import (
     FUEL_PCT_LOW,
 )
 from ...telemetry.finite import finite
+from ...telemetry.lap_kpis import lap_time_text
 
 __all__ = [
     "DELTA_DECIMALS",
@@ -121,13 +122,7 @@ def format_finite(
 def format_lap_time_s(s: float | None, fallback: str = EMDASH) -> str:
     """``M:SS.mmm`` from seconds, ``SS.mmm`` for sub-minute laps."""
     seconds = finite(s)
-    if seconds is None:
-        return fallback
-    # To the thousandth first, then the minutes: taken out before rounding,
-    # 119.9996 s read 1:60.000 (a sum of sectors is not whole milliseconds).
-    m, ms = divmod(round(abs(seconds) * 1000.0), 60_000)
-    sign = "-" if seconds < 0 else ""
-    return f"{sign}{m:d}:{ms / 1000.0:06.3f}" if m else f"{sign}{ms / 1000.0:.3f}"
+    return fallback if seconds is None else lap_time_text(seconds)
 
 
 def format_lap_time_ms(ms: int | None, fallback: str = EMDASH) -> str:

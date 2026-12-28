@@ -250,3 +250,7 @@ def test_a_lap_time_a_hair_under_a_whole_minute_carries_into_the_minutes():
     assert kpis.lap_time_text(59.9994) == "59.999"
     assert kpis.lap_time_text(83.4567) == "1:23.457"
     assert kpis.lap_time_text(0.0) == "0.000"
+    # With the decimals of the marks of an axis, too.
+    assert kpis.lap_time_text(59.96, 1) == "1:00.0" and kpis.lap_time_text(108.5, 1) == "1:48.5"
+    assert kpis.lap_time_text(59.6, 0) == "1:00" and kpis.lap_time_text(65, 0) == "1:05"
+    assert kpis.lap_time_text(58.25, 2) == "58.25" and kpis.lap_time_text(7, 0) == "7"

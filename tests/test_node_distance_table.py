@@ -16,7 +16,6 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from lfs_telemetry.studio.widgets.racing_line_loader import load_racing_line
 from lfs_telemetry.telemetry.live_publisher import build_snapshot
 from lfs_telemetry.telemetry.protocol.insim import RaceContext
 from lfs_telemetry.telemetry.protocol.packets import CompCar, InSimMCI
@@ -260,24 +259,8 @@ def test_capture_uses_the_shared_loader():
     assert live_feed.load_node_distances is load_node_distances
 
 
-# ---------------------------------------------------------------------------
-# Studio reader
-# ---------------------------------------------------------------------------
-
-
-def test_studio_reader_draws_every_row_of_the_file(ring, tmp_path: Path):
-    _, csv_path = ring
-    line = load_racing_line(csv_path, x_col="x_line_m", y_col="y_line_m", value_col="v_target_kmh")
-    table = pd.read_csv(csv_path)
-    assert len(line.points) == len(line.values) == N
-    assert line.points[FINISH] == (near(table["x_line_m"][FINISH]), near(table["y_line_m"][FINISH]))
-    assert line.values == [near(v) for v in table["v_target_kmh"]]
-
-
 def test_every_reader_opens_the_file_through_the_loader(ring, monkeypatch):
-    """One function opens a racing-line file: the geometry, the node table
-    and the line Studio draws all read through it."""
-    from lfs_telemetry.studio.widgets import racing_line_loader
+    """One function opens a racing-line file: the geometry and the node table read through it."""
     from lfs_telemetry.telemetry.track import loader
 
     _, csv_path = ring
@@ -289,12 +272,10 @@ def test_every_reader_opens_the_file_through_the_loader(ring, monkeypatch):
         return real(path, **kwargs)
 
     monkeypatch.setattr(loader, "read_racing_table", spy)
-    monkeypatch.setattr(racing_line_loader, "read_racing_table", spy)
 
     assert loader.load_track_geometry("RING", path=csv_path) is not None
     assert loader.load_node_distances("RING", path=csv_path) is not None
-    assert not racing_line_loader.load_racing_line(csv_path).is_empty
-    assert opened == [csv_path] * 3
+    assert opened == [csv_path] * 2
 
 
 # ---------------------------------------------------------------------------

@@ -2528,7 +2528,6 @@ DE: dict[str, str] = {
     "Terrain, surface and banking from {file}.": "Gelände, Belag und Querneigung aus {file}.",
     "Terrain off: {file} could not be read ({error}).": "Gelände aus. {file} konnte nicht gelesen werden ({error}).",
     "Terrain off: {file} has nothing along {track}.": "Gelände aus. {file} enthält keine Daten entlang von {track}.",
-    "No mesh folder is available for {name}.": "Für {name} ist kein Ordner mit Geländedaten verfügbar.",
     (
         "Terrain off: no SMX mesh of {name} in {folder} (a separate download from lfs.net, see "
         "the manual)."

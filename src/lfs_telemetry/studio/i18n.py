@@ -2525,9 +2525,6 @@ _ES: dict[str, str] = {
     "Terrain, surface and banking from {file}.": "Terreno, superficie y peralte tomados de {file}.",
     "Terrain off: {file} could not be read ({error}).": "Terreno desactivado: no se pudo leer {file} ({error}).",
     "Terrain off: {file} has nothing along {track}.": "Terreno desactivado: {file} no contiene nada a lo largo de {track}.",
-    ("No mesh folder is available for {name}."): (
-        "No hay ninguna carpeta de mallas disponible para {name}."
-    ),
     (
         "Terrain off: no SMX mesh of {name} in {folder} (a separate download from lfs.net, "
         "see the manual)."

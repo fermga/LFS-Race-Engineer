@@ -2470,7 +2470,6 @@ RU: dict[str, str] = {
     "Terrain, surface and banking from {file}.": "Рельеф, покрытие и уклон из {file}.",
     "Terrain off: {file} could not be read ({error}).": "Рельеф отключён. Не удалось прочитать {file} ({error}).",
     "Terrain off: {file} has nothing along {track}.": "Рельеф отключён. В {file} нет данных вдоль {track}.",
-    "No mesh folder is available for {name}.": "Для {name} недоступна папка с сеткой рельефа.",
     (
         "Terrain off: no SMX mesh of {name} in {folder} (a separate download from lfs.net, "
         "see the manual)."

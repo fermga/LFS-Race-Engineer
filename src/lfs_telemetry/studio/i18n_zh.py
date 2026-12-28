@@ -2007,7 +2007,6 @@ ZH: dict[str, str] = {
     "Terrain, surface and banking from {file}.": "地形、路面和横坡角来自 {file}。",
     "Terrain off: {file} could not be read ({error}).": "地形已停用，无法读取 {file}（{error}）。",
     "Terrain off: {file} has nothing along {track}.": "地形已停用，{file} 中没有沿 {track} 的数据。",
-    "No mesh folder is available for {name}.": "没有可用于 {name} 的网格文件夹。",
     (
         "Terrain off: no SMX mesh of {name} in {folder} (a separate download from "
         "lfs.net, see the manual)."

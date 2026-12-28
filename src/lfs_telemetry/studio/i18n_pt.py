@@ -1565,7 +1565,6 @@ PT: dict[str, str] = {
     "Terrain, surface and banking from {file}.": "Terreno, piso e inclinação transversal de {file}.",
     "Terrain off: {file} could not be read ({error}).": "Terreno oculto. Não foi possível ler {file} ({error}).",
     "Terrain off: {file} has nothing along {track}.": "Terreno oculto. {file} não tem dados ao longo de {track}.",
-    "No mesh folder is available for {name}.": "Pasta de malhas indisponível para {name}.",
     "Terrain off: no SMX mesh of {name} in {folder} (a separate download from lfs.net, see the manual).": "Terreno oculto. Falta a malha SMX de {name} em {folder}. Obtenha-a em lfs.net conforme indicado no manual.",
     "blind crest (less than {metres} m of road in sight)": "crista cega (menos de {metres} m de pista visível)",
     "ground within 25 m of the track": "terreno até 25 m da pista",

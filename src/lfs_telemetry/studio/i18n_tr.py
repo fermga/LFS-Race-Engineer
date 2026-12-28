@@ -1509,7 +1509,6 @@ TR: dict[str, str] = {
     "Terrain, surface and banking from {file}.": "Arazi, zemin ve yanal eğim {file} dosyasından alındı.",
     "Terrain off: {file} could not be read ({error}).": "Arazi kapalı: {file} okunamadı ({error}).",
     "Terrain off: {file} has nothing along {track}.": "Arazi kapalı: {file} dosyasında {track} boyunca hiçbir veri yok.",
-    "No mesh folder is available for {name}.": "{name} için kullanılabilir bir model klasörü yok.",
     "Terrain off: no SMX mesh of {name} in {folder} (a separate download from lfs.net, see the manual).": "Arazi kapalı: {folder} içinde {name} için SMX modeli yok (lfs.net’ten ayrıca indirilir, kılavuza bakın).",
     "blind crest (less than {metres} m of road in sight)": "kör tepe (görünen yol {metres} m’den az)",
     "ground within 25 m of the track": "pistin 25 m çevresindeki arazi",

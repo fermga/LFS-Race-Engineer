@@ -53,6 +53,7 @@ from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QScrollArea, QVBox
 from ...telemetry import LapTelemetry, StintTelemetry
 from ...telemetry.display import axis_range, display_for
 from ...telemetry.finite import finite
+from ...telemetry.lap_kpis import lap_time_text
 from ...telemetry.sectors import shared_split_distances_m
 from ...telemetry.session_naming import lap_index_of, without_lap_index
 from .. import theme
@@ -428,13 +429,6 @@ def _dashed_pen(color: str) -> QPen:
     return pen
 
 
-def _clock(seconds: float, decimals: int) -> str:
-    """``seconds`` as a driver reads a lap time: ``1:48.5``, ``58.5``."""
-    minutes, rest = divmod(round(seconds, decimals), 60.0)
-    width = decimals + 3 if decimals else 2
-    return f"{int(minutes)}:{rest:0{width}.{decimals}f}" if minutes else f"{rest:.{decimals}f}"
-
-
 def lap_time_ticks(low: float, high: float) -> list[tuple[float, str]]:
     """Ticks of a lap-time axis from ``low`` to ``high`` seconds: few, round, as ``m:ss``."""
     span = high - low
@@ -445,7 +439,7 @@ def lap_time_ticks(low: float, high: float) -> list[tuple[float, str]]:
     decimals = 0 if step >= 1.0 else (1 if step in (0.5, 0.1) else 2)
     first = math.ceil(low / step - 1e-9)
     last = math.floor(high / step + 1e-9)
-    return [(k * step, _clock(k * step, decimals)) for k in range(first, last + 1)]
+    return [(k * step, lap_time_text(k * step, decimals)) for k in range(first, last + 1)]
 
 
 class _Chart(QWidget):

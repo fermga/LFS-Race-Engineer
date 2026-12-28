@@ -8,6 +8,7 @@ from typing import Any, NamedTuple
 from PySide6.QtCore import QRectF
 from PySide6.QtGui import QPainter
 
+from ....telemetry.lap_kpis import lap_time_text
 from ....telemetry.lap_pace import PaceCar, PaceView, lap_pace
 from ....telemetry.map_markers import map_roles
 from ...theme import MAP_ARROW_COLORS, OVERLAY_TEXT
@@ -43,11 +44,6 @@ def build_pace_content(snap: Mapping[str, Any]) -> PaceContent:
     return PaceContent(pace, tuple(map(role, pace.cars)))
 
 
-def _seconds(seconds: int) -> str:
-    minutes, rest = divmod(seconds, 60)
-    return f"{minutes}:{rest:02d}" if minutes else str(rest)
-
-
 class PaceWindow(_TrendWindow):
     """The last ten whole laps of the observed car: a lap is higher the faster it was.
 
@@ -75,7 +71,7 @@ class PaceWindow(_TrendWindow):
         plot = self._plot(width)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         self._paint_marks(
-            p, plot, ((s.down, _seconds(s.seconds), s.far, s.under) for s in pace.seconds)
+            p, plot, ((s.down, lap_time_text(s.seconds, 0), s.far, s.under) for s in pace.seconds)
         )
         # The observed car goes over the others.
         cars = zip(pace.cars, view.roles, strict=True)

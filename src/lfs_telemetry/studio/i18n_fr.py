@@ -2879,7 +2879,6 @@ FR: dict[str, str] = {
     "Terrain off: {file} has nothing along {track}.": (
         "Terrain désactivé : {file} ne contient rien le long de {track}."
     ),
-    "No mesh folder is available for {name}.": "Aucun dossier de maillages disponible pour {name}.",
     (
         "Terrain off: no SMX mesh of {name} in {folder} (a separate download from lfs.net, "
         "see the manual)."
