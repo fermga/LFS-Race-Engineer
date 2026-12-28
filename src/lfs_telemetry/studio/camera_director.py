@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from ..telemetry.finite import signed
 from ..telemetry.protocol.packets import (
     CAMERA_KEEP,
     CAMERA_VIEWS,
@@ -20,7 +21,6 @@ from ..telemetry.protocol.packets import (
 from .camera_auto import ShotPlanner
 from .i18n import tr
 from .observer_spectator import SpectatorFeed
-from .widgets._format import signed
 
 _Row = dict[str, Any]
 _CONFIRM_S = 1.5

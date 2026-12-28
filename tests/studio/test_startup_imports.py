@@ -35,6 +35,12 @@ def test_importing_the_main_window_does_not_load_scipy():
     assert "lfs_telemetry.studio.main_window" in loaded
 
 
+def test_the_director_of_cameras_needs_no_widget():
+    """The page of Observer imports it: with both ways, the one that comes first fails."""
+    loaded = _modules_loaded_by("import lfs_telemetry.studio.camera_director")
+    assert "lfs_telemetry.studio.widgets" not in loaded
+
+
 def test_the_track_projection_still_finds_scipy_when_it_needs_it():
     loaded = _modules_loaded_by(
         "from lfs_telemetry.telemetry.track.projection import PathProjector; "

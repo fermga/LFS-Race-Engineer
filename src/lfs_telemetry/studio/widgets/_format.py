@@ -39,7 +39,7 @@ from ...signs import (
     FUEL_PCT_CRITICAL,
     FUEL_PCT_LOW,
 )
-from ...telemetry.finite import finite
+from ...telemetry.finite import MINUS, finite, signed
 from ...telemetry.lap_kpis import lap_time_text
 
 __all__ = [
@@ -90,22 +90,6 @@ EMDASH = "—"
 #: What the overlay and the dashboard show for a live value that is not
 #: available (no capture, no InSim, or data that stopped arriving).
 NO_VALUE = "--"
-
-#: The minus sign of a figure: U+2212, as wide as "+" in the fonts of the
-#: application (the hyphen is narrower, and the digits would jump).
-MINUS = "\u2212"
-
-
-def signed(value: float, digits: int, *, zero: str = "+") -> str:
-    """*value* with *digits* decimals and always a sign.
-
-    *zero* is the one of what reads as nothing at all, such as -0.004 with
-    two decimals.
-    """
-    text = f"{abs(value):.{digits}f}"
-    if float(text) == 0.0:
-        return zero + text
-    return (MINUS if value < 0.0 else "+") + text
 
 
 def format_finite(
