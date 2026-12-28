@@ -39,6 +39,13 @@ their respective licences.
   cars drive on a track that LFS gives no road of. Both were written anew
   in Python from those ideas and the InSim documentation. No code from
   that project ships with this one.
+- [Automobilista-2-Auto-Director](https://github.com/RangeyRover/Automobilista-2-Auto-Director)
+  by RangeyRover (CC0) and
+  [iRacingReplayDirector](https://github.com/vipoo/iRacingReplayOverlay.net)
+  by vipoo (GPL-3.0) were references for the shape of **Auto**, the
+  automatic camera of **Director**: a rule for each reason to show a car, a
+  few named terms for the worth of a battle, and a battle seen in turns from
+  two views. No code from either project ships with this one.
 - The [LiveKit client](https://github.com/livekit/client-sdk-js) and
   [aiortc](https://github.com/aiortc/aiortc) were references when
   reviewing Observer reconnections and video delivery. The Windows

@@ -1398,6 +1398,12 @@ gesperrten Fahrebenen anklickbar.
   haben Vorrang. Klicke bei leichten Kontakten auf **Ansehen**. In ruhigen
   Phasen kann die Kamera zwischen Fahrern auf der Strecke wechseln. Ein
   manueller Wechsel von Fahrer oder Ansicht schaltet **Auto** aus.
+- Auto sagt unter den Hinweisen, warum es das Auto im Bild zeigt: ein
+  Zweikampf, eine Runde mit Verbesserung, ein Kontakt, der Führende. Solange
+  ein Zweikampf andauert, zeigt Auto ihn abwechselnd je acht Sekunden aus
+  deiner gewählten Ansicht und aus einer anderen: den Streckenkameras und
+  dem Cockpit des hinteren Autos, das seinen Gegner vor sich hat. Ist der
+  Zweikampf vorbei, kehrt es zu deiner Ansicht zurück.
 
 Bei einer Mehrspieler-Wiederholung zeigt der Beobachter *Wiederholung*
 oder *Pausiert*. Beim Pausieren bleiben die Fahrzeuge auf der Karte stehen

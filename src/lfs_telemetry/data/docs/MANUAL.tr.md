@@ -1375,6 +1375,11 @@ kilitliyken de tıklanabilir kalır.
   **İzle** düğmesine tıklayın. Daha sakin anlarda Otomatik mod pistteki
   pilotlar arasında geçiş yapabilir. Pilotu veya görünümü elle değiştirmek
   **Otomatik** modunu kapatır.
+- **Otomatik** modu, ekrandaki aracı neden gösterdiğini uyarıların altında
+  söyler: bir mücadele, iyileşen bir tur, bir temas, lider. Bir mücadele
+  sürdükçe onu sekizer saniyelik sıralarla seçtiğiniz görünümden ve bir
+  başkasından gösterir: pist kameraları ve rakibi önünde olan arkadaki
+  aracın kokpiti. Mücadele bitince görünümünüze döner.
 
 Çok oyunculu bir tekrarda Gözlemci *Tekrar* veya *Duraklatıldı* ifadesini
 gösterir. Duraklatmak, araç konumlarını haritada tutar ve **Otomatik** modunu

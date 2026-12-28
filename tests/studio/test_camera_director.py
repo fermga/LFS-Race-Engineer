@@ -11,6 +11,7 @@ pytest.importorskip("pyqtgraph")
 
 from lfs_telemetry.studio import camera_director
 from lfs_telemetry.studio.camera_director import CameraDirector
+from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.telemetry.protocol.packets import ISS_GAME, ISS_PAUSED, build_scc_packet
 from tests._fake_insim import FakeInSim, is_mci, is_npl, is_pll, is_plp, is_sta, until
 from tests._wire import ISP
@@ -238,7 +239,7 @@ def test_shortcuts_use_classification_skip_unavailable_cars_and_do_not_wrap():
     assert not d.status()["feedback"]
 
 
-def test_auto_rank_is_private_and_repeated_activation_cannot_bypass_the_hold():
+def test_auto_says_why_without_a_rank_and_repeated_activation_cannot_bypass_the_hold():
     d, feed, snap, state = CameraDirector(), Mock(), _camera(), _frame()
     for row, impact in zip(state["rows"], ("medium", "strong", "light"), strict=False):
         row["events"] = {"incident": "contact", "impact": impact}
@@ -248,10 +249,11 @@ def test_auto_rank_is_private_and_repeated_activation_cannot_bypass_the_hold():
     feed.request_camera.assert_called_once_with(23, 2, 255)
     snap["camera_target"] = 2
     d.update(feed, snap, state, 0.1)
-    assert "auto_pick" not in d.status() and not d.status()["feedback"]
+    why = f"{tr('Auto')} · {tr('Cars')} · {tr('Strong')} · P2"
+    assert "auto_pick" not in d.status() and d.status()["feedback"] == why
     state["rows"][1]["events"] = {}
     d.update(feed, snap, state, 0.2)
-    assert d.command(feed, auto, 0.2) and not d.status()["feedback"]
+    assert d.command(feed, auto, 0.2) and d.status()["feedback"] == why
     assert feed.request_camera.call_count == 1
 
 

@@ -693,6 +693,8 @@ TR: dict[str, str] = {
     "LFS did not confirm the change": "LFS değişikliği onaylamadı",
     "No active alerts": "Etkin uyarı yok",
     "Close camera panel": "Kamera panelini kapat",
+    "First timed lap": "İlk zamanlı tur",
+    "Covering the field": "Sahadaki araçların turu",
     "Battle for P{pos}": "P{pos} mücadelesi",
     "Pit lane": "Pit yolu",
     "Allow camera control": "Kamera kontrolüne izin ver",

@@ -1306,6 +1306,11 @@ heading. It remains clickable when driving layers are locked.
   the final sector. Strong impacts take priority. For light contacts, click
   **Watch**. In quieter spells Auto may switch between drivers on track.
   Changing the driver or view manually turns off **Auto**.
+- Auto says under the alerts why it shows the car on air: a battle, a lap
+  that improves, a contact, the leader. While a battle goes on, Auto shows
+  it in turns of eight seconds from the view you chose and from another one:
+  the trackside cameras and the cockpit of the car behind, which has its
+  rival in front. When the battle is over it returns to your view.
 
 In a multiplayer replay, Observer shows *Replay* or *Paused*.
 Pausing keeps car positions on the map and stops **Auto**. Rewinding

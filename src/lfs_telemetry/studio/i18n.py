@@ -1239,6 +1239,8 @@ _ES: dict[str, str] = {
     "LFS did not confirm the change": "LFS no confirmó el cambio",
     "No active alerts": "Sin avisos activos",
     "Close camera panel": "Cerrar el panel de cámara",
+    "First timed lap": "Primera vuelta cronometrada",
+    "Covering the field": "Repaso de la parrilla",
     "Battle for P{pos}": "Lucha por P{pos}",
     "Pit lane": "Boxes",
     "Allow camera control": "Permitir control de cámara",

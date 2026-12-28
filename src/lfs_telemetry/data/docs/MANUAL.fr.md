@@ -1402,6 +1402,12 @@ les calques de pilotage sont verrouillés.
   violents sont prioritaires. Pour un contact léger, cliquez sur **Voir**.
   Dans les moments calmes, Auto peut passer d’un pilote en piste à l’autre.
   Changer manuellement de pilote ou de vue désactive **Auto**.
+- Auto indique sous les alertes pourquoi il montre la voiture à l’écran :
+  une lutte, un tour en amélioration, un contact, le leader. Tant qu’une
+  lutte dure, Auto la montre par tranches de huit secondes depuis la vue que
+  vous avez choisie et depuis une autre : les caméras de piste et le cockpit
+  de la voiture qui suit, qui a sa rivale devant elle. Quand la lutte est
+  terminée, il revient à votre vue.
 
 Dans un replay multijoueur, l’Observateur affiche *Replay* ou *Pause*. La pause
 conserve les positions des voitures sur la carte et arrête **Auto**. Revenir en
