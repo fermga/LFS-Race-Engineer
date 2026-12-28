@@ -899,5 +899,15 @@ director.allowed = true;
 render();
 controls.disable();
 assert.ok(beside.hidden);
+// A guest over the Internet has the view, and not the two buttons: the cameras are the host's.
+globalThis.LFS_REMOTE = {video:true};
+director.track_cameras = [11,1];
+render();
+assert.ok(!row[3].disabled && beside.hidden && skip.disabled && all.disabled);
+click(row[3]);
+assert.deepEqual(commands.pop(),{token:71,plid:3,view:19});
+delete globalThis.LFS_REMOTE;
+render();
+assert.ok(!beside.hidden && !skip.disabled && !all.disabled);
 """
     )

@@ -3345,7 +3345,8 @@ function cameraControls(send) {
       bind(button, active && target && (view !== 19 || working > 0) && {token,plid:d.target,view});
       pressed(button, d.view === view);
     }
-    const onTrack = active && d.view === 19;
+    // A guest over the Internet chooses the view and leaves the cameras of the host as they are.
+    const onTrack = active && d.view === 19 && !globalThis.LFS_REMOTE;
     updateHidden(beside,!onTrack);
     bind(besideOff, onTrack && working > 1 && {token,track_cameras:"off"});
     bind(besideAll, onTrack && off > 0 && {token,track_cameras:"all"});
