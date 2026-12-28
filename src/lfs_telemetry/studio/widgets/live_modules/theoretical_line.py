@@ -196,7 +196,7 @@ def _drawn(points: np.ndarray, numbers: np.ndarray) -> np.ndarray:
     )
     if on.size < 2:
         return on[:0]  # the car is far from the road
-    shown = np.arange(on[0], on[-1] + 1)
+    shown = np.arange(int(on[0]), int(on[-1]) + 1, dtype=np.intp)
     apart = np.abs(np.gradient(paths[shown], axis=0)).max(axis=1)
     every = 1 << np.log2(np.clip(_APART / np.maximum(apart, 1e-6), 1.0, 16.0)).astype(int)
     kept = numbers[shown] % every == 0
