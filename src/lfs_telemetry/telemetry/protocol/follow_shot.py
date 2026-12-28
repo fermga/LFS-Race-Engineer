@@ -56,13 +56,18 @@ SHOTS = {
 
 
 def place(
-    car: CompCar, shot: FollowShot, ahead_s: float = SHOT_LEAD_S
+    car: CompCar, shot: FollowShot, ahead_s: float = SHOT_LEAD_S, climb_ms: float = 0.0
 ) -> tuple[float, float, float, float, float]:
     """The eye of ``shot`` for ``car`` as it will be ``ahead_s`` later: x, y, z in m, heading and pitch in degrees.
 
     A heading of LFS is measured from +Y and anticlockwise seen from above, so a
     car heading ``h`` moves along (-sin h, cos h). The camera looks along its own
     heading plus half a turn, and a positive pitch looks down: both read in LFS.
+
+    ``climb_ms`` is how fast the car gains height, which its report does not
+    tell. Without it the eye stays at the height the car had a moment ago: seen
+    in LFS, up a slope of four in a hundred at 200 km/h the eye of the front
+    shot was a metre and a half lower than its place, under the road.
     """
     heading = car.heading_rad + car.ang_vel_rads * ahead_s
     forward = -math.sin(heading), math.cos(heading)
@@ -74,13 +79,13 @@ def place(
     y = car.y_m + math.cos(car.direction_rad) * travel + off_y
     to_car = math.degrees(math.atan2(off_x, -off_y))
     rise = math.degrees(math.atan2(_AIM_UP_M - shot.up_m, math.hypot(off_x, off_y)))
-    return x, y, car.z_m + shot.up_m, to_car + 180.0, -rise
+    return x, y, car.z_m + climb_ms * ahead_s + shot.up_m, to_car + 180.0, -rise
 
 
-def shot_packet(car: CompCar, view: int, *, cut: bool) -> bytes:
+def shot_packet(car: CompCar, view: int, *, cut: bool, climb_ms: float = 0.0) -> bytes:
     """The IS_CPP that holds the shot ``view`` on ``car``. A cut goes there at once."""
     shot = SHOTS[view]
-    x, y, z, heading, pitch = place(car, shot)
+    x, y, z, heading, pitch = place(car, shot, climb_ms=climb_ms)
     return build_cpp_packet(
         x, y, z, heading, pitch, shot.fov_deg, 0 if cut else SHOT_TIME_MS, free=True
     )
