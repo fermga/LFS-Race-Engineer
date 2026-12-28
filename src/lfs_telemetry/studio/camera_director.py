@@ -6,6 +6,7 @@ import math
 from typing import Any
 
 from ..telemetry.protocol.packets import (
+    CAMERA_VIEWS,
     SPECTATOR_HUD_MODES,
     SPECTATOR_VIEWS,
     VIEW_CAM,
@@ -395,7 +396,7 @@ class CameraDirector:
             type(plid) is not int
             or plid not in self._rows
             or type(view) is not int
-            or (view not in SPECTATOR_VIEWS and view != _KEEP_VIEW)
+            or (view not in CAMERA_VIEWS and view != _KEEP_VIEW)
             or set(cmd) - {"token", "plid", "view", "suggestion"}
         ):
             return False

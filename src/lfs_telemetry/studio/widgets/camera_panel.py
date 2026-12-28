@@ -42,7 +42,15 @@ from PySide6.QtWidgets import (
 )
 
 from ...lfs_paths import settings as app_settings
-from ...telemetry.protocol.packets import VIEW_CAM, VIEW_DRIVER, VIEW_FOLLOW, VIEW_HELI
+from ...telemetry.protocol.packets import (
+    SHOT_FRONT,
+    SHOT_LOW,
+    SHOT_SIDE,
+    VIEW_CAM,
+    VIEW_DRIVER,
+    VIEW_FOLLOW,
+    VIEW_HELI,
+)
 from .. import theme
 from ..camera_director import visible_driver
 from ..i18n import tr, upper
@@ -318,6 +326,26 @@ class _CameraControls(QWidget):
             button.setCheckable(True)
             self._views[view] = button
             self._view_row.addWidget(button)
+        # The shots that follow the car are views of ours, chosen like those of LFS.
+        self._shot_row = QWidget()
+        self._shot_row.setObjectName("hud")
+        self._shot_row.setAccessibleName(tr("Shots"))
+        row = QHBoxLayout(self._shot_row)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(4)
+        title = _label("hud-title")
+        title.setText(tr("Shots"))
+        row.addWidget(title)
+        for view, label in (
+            (SHOT_FRONT, tr("Front")),
+            (SHOT_SIDE, tr("Side")),
+            (SHOT_LOW, tr("Low")),
+        ):
+            button = _CommandButton(label, self)
+            button.setCheckable(True)
+            button.setAccessibleName(f"{title.text()} · {label}")
+            self._views[view] = button
+            row.addWidget(button, 1)
 
         self._hud_row = QWidget()
         self._hud_row.setObjectName("hud")
@@ -431,6 +459,7 @@ class StudioCamera(_CameraControls):
         selection.addWidget(self._auto)
         body.addLayout(selection)
         body.addLayout(self._view_row)
+        body.addWidget(self._shot_row)
         # Give all four translated panel choices the full column width.
         body.addWidget(self._hud_title)
         body.addWidget(self._hud_row)
@@ -520,6 +549,7 @@ class CameraPanel(_CameraControls):
         body.addLayout(current)
 
         body.addLayout(self._view_row)
+        body.addWidget(self._shot_row)
         body.addWidget(self._hud_row)
         self._alerts: list[_AlertLine] = []
         self._alert_count = 0

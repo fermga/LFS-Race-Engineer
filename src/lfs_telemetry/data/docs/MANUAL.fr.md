@@ -1367,6 +1367,15 @@ les calques de pilotage sont verrouillés.
 - Le panneau flottant démarre par défaut en **TV**. Passez de **TV** à
   **Cockpit**, **Poursuite** ou **Aérienne** sans changer de pilote. Studio garde
   la vue choisie quand vous changez de pilote.
+- Sous les vues de LFS, **Plans** en propose trois propres à Studio qui
+  voyagent avec la voiture. **Avant** la regarde depuis l’avant, avec ses
+  poursuivants dans le cadre. **Côté** roule à sa hauteur. **Ras du sol** la
+  suit au plus près de la piste. Ils utilisent la vue libre de LFS, que
+  Studio replace à chaque position de la voiture, dix fois par seconde :
+  rien n’est dessiné sur l’image. Une vue de LFS met fin au plan, tout comme
+  Échap dans le jeu. **Auto** garde le plan quand il passe à un autre
+  pilote. LFS conserve le champ de vision du dernier plan pour sa propre vue
+  libre (SHIFT+U).
 - **Panneau LFS** modifie l’image pour tout le monde. **Pneus (F9)** maintient le
   panneau des pneus à l’écran et **Dégâts (F10)** celui des dégâts. **Alterner**
   affiche les pneus pendant 12 secondes et les dégâts pendant 6 secondes.

@@ -182,7 +182,7 @@ def test_jump_buttons_keep_the_view_and_never_wrap_or_follow_a_stale_target(pane
     assert not panel._leader.isEnabled()
 
 
-def test_only_four_native_views_are_offered_and_only_confirmation_selects_one(panel, frame):
+def test_the_views_of_lfs_and_the_shots_are_offered_and_only_confirmation_selects_one(panel, frame):
     requests = []
     panel.command.connect(requests.append)
     panel.update_state(frame)
@@ -192,9 +192,19 @@ def test_only_four_native_views_are_offered_and_only_confirmation_selects_one(pa
         (3, tr("Cockpit")),
         (0, tr("Chase")),
         (1, tr("Aerial")),
+        (16, tr("Front")),
+        (17, tr("Side")),
+        (18, tr("Low")),
     ]
     assert [key for key, button in views.items() if button.isChecked()] == [2]
-    for key in (0, 1, 3, 2):
+    # The shots that follow the car sit in a row of their own, under the views of LFS.
+    assert [panel._shot_row.isAncestorOf(views[key]) for key in (1, 16, 17, 18)] == [
+        False,
+        True,
+        True,
+        True,
+    ]
+    for key in (0, 1, 3, 16, 18, 17, 2):
         previous = frame["director"]["view"]
         views[key].click()
         assert requests.pop() == {"token": 123, "plid": 2, "view": key}

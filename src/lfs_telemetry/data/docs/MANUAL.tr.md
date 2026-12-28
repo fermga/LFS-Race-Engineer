@@ -1339,6 +1339,14 @@ kilitliyken de tıklanabilir kalır.
 - Yüzen panel varsayılan olarak **TV** görünümüyle başlar. Pilotu
   değiştirmeden **TV**, **Kokpit**, **Takip** ve **Havadan** arasında geçiş
   yapın. Pilot değiştirdiğinizde Studio seçtiğiniz görünümü korur.
+- LFS görünümlerinin altında **Çekimler**, Studio’ya ait ve araçla birlikte
+  giden üç çekim sunar. **Önden** araca önden bakar; takip edenler de karede
+  kalır. **Yandan** aracın yanında gider. **Alçak** onu zemine yakın izler.
+  LFS’in serbest görünümünü kullanırlar; Studio onu aracın her konumuyla,
+  saniyede on kez yeniden yerleştirir: görüntünün üzerine hiçbir şey
+  çizilmez. Bir LFS görünümü çekimi bitirir; oyunda ESC de öyle.
+  **Otomatik** modu başka bir pilota geçerken çekimi korur. LFS son çekimin
+  görüş alanını kendi serbest görünümü (SHIFT+U) için saklar.
 - **LFS paneli** seçimi görüntüyü herkes için değiştirir. **Lastikler** F9
   panelini, **Hasar** ise F10 panelini ekranda tutar. **Dönüşümlü** seçeneği
   lastikleri 12 saniye, hasarı 6 saniye gösterir. **Kapalı** bu panelleri

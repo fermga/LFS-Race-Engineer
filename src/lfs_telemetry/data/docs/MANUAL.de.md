@@ -1361,6 +1361,15 @@ gesperrten Fahrebenen anklickbar.
 - Die Zuschauerkamera startet standardmäßig mit **TV**. Wechsle zwischen
   **TV**, **Cockpit**, **Verfolger** und **Luftbild**, ohne den Fahrer zu
   wechseln. Beim Fahrerwechsel behält Studio die gewählte Ansicht bei.
+- Unter den Ansichten von LFS bietet **Fahrten** drei eigene von Studio, die
+  mit dem Auto mitfahren. **Front** blickt von vorn auf das Auto zurück, mit
+  den Verfolgern im Bild. **Seite** fährt neben ihm her. **Bodennah** folgt
+  ihm dicht über dem Asphalt. Sie nutzen die freie Ansicht von LFS, die
+  Studio mit jeder Position des Autos neu setzt, zehnmal pro Sekunde: Über
+  das Bild wird nichts gezeichnet. Eine Ansicht von LFS beendet die Fahrt,
+  ebenso ESC im Spiel. **Auto** behält die Fahrt bei, wenn es zu einem
+  anderen Fahrer wechselt. LFS übernimmt das Sichtfeld der letzten Fahrt für
+  seine eigene freie Ansicht (SHIFT+U).
 - **LFS-Anzeige** ändert das Bild für alle. **Reifen (F9)** zeigt die
   Reifentafel dauerhaft, **Schäden (F10)** die Schadensanzeige. **Wechsel** zeigt 12 Sekunden lang die Reifen und
   6 Sekunden lang die Schäden. **Aus** schließt diese Anzeigen. Beim

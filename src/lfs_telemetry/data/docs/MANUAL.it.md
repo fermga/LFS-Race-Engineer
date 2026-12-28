@@ -1326,6 +1326,15 @@ bloccati.
 - Il pannello mobile si apre nella vista **TV** predefinita. Passa fra **TV**,
   **Abitacolo**, **Inseguimento** e **Aerea** senza cambiare pilota. Quando
   cambi pilota, Studio mantiene la visuale scelta.
+- Sotto le viste di LFS, **Riprese** ne offre tre proprie di Studio che
+  viaggiano con l’auto. **Frontale** la guarda da davanti, con chi la
+  insegue nell’inquadratura. **Laterale** le corre accanto. **Radente** la
+  segue a filo d’asfalto. Usano la vista libera di LFS, che Studio
+  riposiziona a ogni posizione dell’auto, dieci volte al secondo:
+  sull’immagine non viene disegnato nulla. Una vista di LFS chiude la
+  ripresa, e così ESC nel gioco. **Auto** mantiene la ripresa quando passa a
+  un altro pilota. LFS conserva il campo visivo dell’ultima ripresa per la
+  propria vista libera (SHIFT+U).
 - **Pannello LFS** cambia l’immagine per tutti. **Gomme** mantiene aperto F9 e
   **Danni** mantiene aperto F10. **Alterna** mostra le gomme per 12 secondi e i
   danni per 6 secondi. **Disattivato** chiude questi pannelli. Cambiare pannello

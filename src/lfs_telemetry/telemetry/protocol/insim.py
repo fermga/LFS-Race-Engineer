@@ -48,6 +48,7 @@ from typing import Any
 from ..clocks import EvenTimes
 from ..constants import INSIM_DEFAULT_PORT, SPEED_MS_TO_KMH, timed_ms
 from ..lap_averages import PACE_LAPS
+from .follow_shot import shot_packet
 from .packets import (
     CCI_BLUE,
     CCI_LAG,
@@ -55,6 +56,7 @@ from .packets import (
     CCI_RETIRED,
     CCI_YELLOW,
     CIM_NORMAL,
+    FOLLOW_SHOTS,
     HLVC_WALL,
     INSIM_VERSION,
     ISF_CON,
@@ -104,6 +106,7 @@ from .packets import (
     ISS_PAUSED,
     ISS_REPLAY,
     ISS_SHIFTU,
+    ISS_SHIFTU_NO_OPT,
     ISS_SHOW_2D,
     ISS_TEXT_ENTRY,
     ISS_VIEW_OVERRIDE,
@@ -166,6 +169,7 @@ from .packets import (
     InSimTiny,
     InSimVersion,
     InSimVoteAction,
+    build_cpp_packet,
     build_isi_packet,
     build_replay_packet,
     build_replay_skins_packet,
@@ -1796,6 +1800,12 @@ _REPLAY_SPEED = {
 }
 _SHOW_2D = struct.pack("<4BHBB", 2, ISP_SFP, 0, 0, ISS_SHOW_2D, 1, 0)
 _HIDE_2D = struct.pack("<4BHBB", 2, ISP_SFP, 0, 0, ISS_SHOW_2D, 0, 0)
+# The free view of LFS draws buttons of its own over the picture: off for a shot.
+_HIDE_FREE_BUTTONS = struct.pack("<4BHBB", 2, ISP_SFP, 0, 0, ISS_SHIFTU_NO_OPT, 1, 0)
+_SHOW_FREE_BUTTONS = struct.pack("<4BHBB", 2, ISP_SFP, 0, 0, ISS_SHIFTU_NO_OPT, 0, 0)
+# LFS says it is in the free view in the IS_STA that follows the first IS_CPP.
+# After this long without it, somebody has left the free view from inside LFS.
+_SHOT_ENTRY_S = 1.0
 
 
 @dataclass(slots=True)
@@ -1955,6 +1965,15 @@ class InSimClient:
         self._hud: _SpectatorHud | None = None
         self._hud_overridden = ""
         self._hud_status = ""
+        # A shot of ours that follows a car with the free view of LFS: the view
+        # asked for, its car, when it was asked for and whether the next place
+        # is a cut. See follow_shot.
+        self._shot: tuple[int, int, float] | None = None
+        self._shot_cut = False
+        # Entering or leaving the free view is several changes for LFS, which may
+        # tell of them one by one: the camera as it was, where it is going and
+        # since when, until LFS says it has arrived.
+        self._camera_move: tuple[tuple[int | None, int | None], int, bool, int, float] | None = None
         self._task: asyncio.Task[None] | None = None
         # Created by the first call to events(): see there.
         self._queue: asyncio.Queue[object] | None = None
@@ -2012,6 +2031,8 @@ class InSimClient:
         self._hud = None
         self._hud_overridden = ""
         self._hud_status = ""
+        self._shot = None  # never held on a socket that did not ask for it
+        self._camera_move = None
         self._spectator_poll_at = 0.0
         self._request_state(writer)
 
@@ -2358,6 +2379,7 @@ class InSimClient:
         writer = self._writer
         if writer is None or not self.context.connected:
             return
+        self._watch_shot(now)
         mode = (self.context.state_flags or 0) & (ISS_GAME | ISS_PAUSED | ISS_FRONT_END)
         request = self._playback
         if request:
@@ -2449,20 +2471,37 @@ class InSimClient:
 
         Seeing another car does not prove that the local driver is spectating.
         Wait for all IS_NPL records, including after a takeover. Local AI cars
-        are safe to watch. Free view needs a different protocol from IS_SCC.
+        are safe to watch. The free view is somebody else's, and no camera of
+        ours, unless it holds a shot asked for here: that shot is then the view.
         """
         ctx, now = self.context, time.monotonic()
         flags = ctx.state_flags or 0
+        shot, move = self._shot, self._camera_move
         current = bool(
             ctx.connected
             and flags & ISS_GAME
-            and not flags & (ISS_FRONT_END | ISS_SHIFTU)
+            and not flags & ISS_FRONT_END
+            and (shot is not None or move is not None or not flags & ISS_SHIFTU)
             and ctx._state_at is not None
             and now - ctx._state_at <= 2 * _STATE_REFRESH_INTERVAL_S
         )
         view = ctx.in_game_cam if current else None
         if view is not None and not VIEW_FOLLOW <= view <= VIEW_CUSTOM:
             view = None
+        if current and shot is not None and flags & ISS_SHIFTU:
+            view = shot[0]
+        before = None
+        if move is not None:
+            was, plid, free, cam, since = move
+            arrived = (
+                ctx._reported_view_id == plid
+                and bool(flags & ISS_SHIFTU) == free
+                and (free or cam == 255 or ctx.in_game_cam == cam)
+            )
+            if arrived or not current or now - since > _SHOT_ENTRY_S:
+                self._camera_move = None
+            else:
+                before = was
         cars = frozenset(
             plid
             for plid, (car, seen) in ctx._mci_cars_by_plid.items()
@@ -2473,6 +2512,9 @@ class InSimClient:
             and not car.info & (CCI_LAG | CCI_RETIRED)
         )
         target = ctx._reported_view_id if ctx._reported_view_id in cars else None
+        if before is not None and before[0] in cars:
+            # Half way there is no camera anybody chose: it is still the one it was.
+            target, view = before
         if (
             not _local_peer(self._writer)
             or flags & (ISS_PAUSED | ISS_DIALOG | ISS_REPLAY | ISS_VIEW_OVERRIDE)
@@ -2593,7 +2635,12 @@ class InSimClient:
         hud.select(writer, panel, visible, now)
 
     def set_spectator_camera(self, previous: SpectatorCamera, plid: int, view: int) -> bool:
-        """Write one IS_SCC on the client loop. Never replay it after reconnecting."""
+        """Write one camera change on the client loop. Never replay it after reconnecting.
+
+        A view of LFS is one IS_SCC. A shot that follows the car starts here and
+        is held by every IS_MCI that comes after; 255 keeps the one on air on the
+        new car, and a view of LFS ends it.
+        """
         camera = self.spectator_camera()
         if (
             self._writer is None
@@ -2604,9 +2651,75 @@ class InSimClient:
             or plid not in camera.choices
         ):
             return False
-        packet = build_scc_packet(plid, view)
-        self._writer.write(packet)
+        held = self._shot
+        shot = view if view in FOLLOW_SHOTS else held[0] if held and view == 255 else None
+        now = time.monotonic()
+        if shot is None:
+            packet = build_scc_packet(plid, view)
+            if held:
+                self._camera_move = (camera.target, camera.view), plid, False, view, now
+                self._end_shot(plid, view)
+            else:
+                self._writer.write(packet)
+            return True
+        if plid != camera.target:
+            # The car of LFS too: its name, its place in the list and what IS_STA says.
+            self._writer.write(build_scc_packet(plid))
+        if not held:
+            self._camera_move = (camera.target, camera.view), plid, True, 255, now
+            self._writer.write(_HIDE_FREE_BUTTONS)
+        self._shot, self._shot_cut = (shot, plid, now), True
+        placed = self.context._mci_cars_by_plid.get(plid)
+        if placed:
+            self._hold_shot(placed[0])
         return True
+
+    def _hold_shot(self, car: CompCar) -> None:
+        """Put the eye of the shot where this report of its car asks for it."""
+        shot, writer = self._shot, self._writer
+        if shot is None or writer is None or car.player_id != shot[1] or car.info & CCI_LAG:
+            return
+        writer.write(shot_packet(car, shot[0], cut=self._shot_cut))
+        self._shot_cut = False
+
+    def _watch_shot(self, now: float) -> None:
+        """Give the free view back when LFS says it is no longer in it.
+
+        ESC or SHIFT+U inside the game end the free view. The next place would
+        bring it back, against whoever is at the keyboard.
+        """
+        shot = self._shot
+        if (
+            shot is not None
+            and now - shot[2] > _SHOT_ENTRY_S
+            and not (self.context.state_flags or 0) & ISS_SHIFTU
+        ):
+            self._shot = None
+            self._write_quietly(_SHOW_FREE_BUTTONS)
+
+    def _end_shot(self, plid: int = 255, view: int = 255) -> None:
+        """Leave the free view for a car view, the one it was in unless told another."""
+        if self._shot is None:
+            return
+        self._shot = None
+        self._write_quietly(
+            _SHOW_FREE_BUTTONS
+            + build_cpp_packet(0, 0, 0, 0, 0, 0, 0, free=False, plid=plid, view=view)
+        )
+
+    def release_shot(self) -> None:
+        """Do not leave LFS in a free view that nobody will move again."""
+        self._end_shot()
+
+    def _write_quietly(self, data: bytes) -> None:
+        writer = self._writer
+        if writer is None:
+            return
+        try:
+            writer.write(data)
+        except OSError:
+            # A socket may close between two writes: nothing to give back then.
+            _LOG.debug("Camera unavailable during disconnect")
 
     @classmethod
     async def send_pit_plan(
@@ -3164,6 +3277,10 @@ class InSimClient:
             ):
                 self._spectator_track(event)
             self.context.update(event)
+            if self._shot is not None and isinstance(event, InSimMCI):
+                # The place of the eye rides on the report it was worked out from.
+                for car in event.cars:
+                    self._hold_shot(car)
             if self._hud and self._hud.overridden(event):
                 if (
                     self._playback

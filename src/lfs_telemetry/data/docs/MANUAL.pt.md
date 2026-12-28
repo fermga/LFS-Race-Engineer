@@ -1330,6 +1330,15 @@ camadas de condução.
 - Por predefinição, o painel flutuante começa em **TV**. Pode alternar entre
   **TV**, **Cockpit**, **Perseguição** e **Aérea** sem mudar de piloto. O Studio
   mantém a vista escolhida quando passa para outro piloto.
+- Por baixo das vistas do LFS, **Planos** tem três próprios do Studio que
+  viajam com o carro. **Frontal** olha para ele pela frente, com quem o
+  segue dentro do enquadramento. **Lateral** vai ao seu lado. **Rasante**
+  segue-o rente ao chão. Usam a vista livre do LFS, que o Studio volta a
+  colocar a cada posição do carro, dez vezes por segundo: nada é desenhado
+  sobre a imagem. Uma vista do LFS termina o plano, e também ESC dentro do
+  jogo. O modo **Auto** mantém o plano ao passar para outro piloto. O LFS
+  fica com o campo de visão do último plano para a sua própria vista livre
+  (SHIFT+U).
 - **Painel do LFS** altera a imagem que todos veem. **Pneus (F9)** mantém aberto
   o painel F9 e **Danos (F10)** mantém aberto o F10. **Alternar** mostra os
   pneus durante 12 segundos e os danos durante 6. **Desligado** fecha os dois

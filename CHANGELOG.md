@@ -192,6 +192,16 @@ versioning; dates are UTC.
   is to the hundredth, with its bar beside it where there is room.
   **Straights** and **Lap** close the table also for a lap alone.
   **Past the limit [s]** keeps its small signs in colour.
+- **Director** has three shots of its own that travel with the car, in a row
+  called **Shots** under the views of LFS: **Front** looks back at the car from
+  ahead, with whoever follows in the picture; **Side** rides beside it; **Low**
+  follows it close to the ground. They are the free view of LFS, placed again
+  with every position of the car, in Studio, in the floating panel and on the
+  control page. A view of LFS, or ESC in the game, ends the shot.
+- When the Observer stops, Studio waits a moment before it closes its
+  connection as a spectator. LFS ignores what a connection sends in its last
+  moment, so what Studio gave back on the way out could be lost: the panels
+  of LFS, the speed of a replay and, now, the camera of a shot.
 - **Auto** says why it shows the car on air, under the alerts of **Director**:
   a battle, a lap that improves, a contact, the leader. It used to keep its
   choice to itself.

@@ -282,15 +282,19 @@ PAGE = (
   .camera-jumps { display: grid; gap: 5px; grid-template-columns: repeat(3,minmax(0,1fr));
     margin-top: 7px; font-variant-numeric: tabular-nums; }
   #camera-views { display: grid; grid-template-columns: repeat(4,minmax(max-content,1fr));
-    gap: 5px; margin-block: 7px 12px; }
+    gap: 5px; margin-block: 7px 5px; }
   #camera-panel #camera-views button { padding-inline: 7px; font-size: 13px; }
+  /* The shots that follow the car: views of ours, beside those of LFS. */
+  #camera-shots { display: grid; align-items: center; gap: 4px; margin-bottom: 12px;
+    grid-template-columns: max-content repeat(3,minmax(0,1fr)); }
   #camera-hud { display: grid; align-items: center; gap: 4px; margin-bottom: 10px;
     grid-template-columns: max-content repeat(4,minmax(0,1fr)); }
-  #camera-hud-title { color: var(--dim); font-size: 12px; font-weight: 600; }
-  #camera-panel #camera-hud button { padding-inline: 3px; font-size: 13px; }
+  :is(#camera-hud-title,#camera-shots-title) { color: var(--dim); font-size: 12px; font-weight: 600; }
+  #camera-panel :is(#camera-hud,#camera-shots) button { padding-inline: 3px; font-size: 13px; }
   @container camera (width < 365px) {
     #camera-hud { grid-template-columns: repeat(4,minmax(0,1fr)); }
-    #camera-hud-title { grid-column: 1 / -1; }
+    #camera-shots { grid-template-columns: repeat(3,minmax(0,1fr)); }
+    :is(#camera-hud-title,#camera-shots-title) { grid-column: 1 / -1; }
   }
   @container camera (width < 302px) {
     #camera-hud, #camera-views { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -821,7 +825,7 @@ __WHEELS_STYLE__
     #camera-panel h2 { padding-block: 4px; }
     #camera-panel button, #camera-driver { min-height: 34px; }
     #camera-views { margin-block: 5px; }
-    #camera-hud { margin-bottom: 5px; }
+    :is(#camera-hud,#camera-shots) { margin-bottom: 5px; }
     .camera-jumps, #camera-status { margin-top: 5px; }
     #camera-status { padding-top: 4px; }
     .camera-body { padding: 6px; }
@@ -842,7 +846,9 @@ __WHEELS_STYLE__
       .camera-pick, .camera-jumps { grid-column: 1; margin: 0; }
       #camera-views, #camera-hud { grid-column: 1; grid-template-columns: repeat(2,minmax(0,1fr));
         align-content: start; margin: 0; }
-      #camera-hud-title { grid-column: 1 / -1; }
+      #camera-shots { grid-column: 1; grid-template-columns: repeat(3,minmax(0,1fr));
+        align-content: start; margin: 0; }
+      :is(#camera-hud-title,#camera-shots-title) { grid-column: 1 / -1; }
       #camera-alerts { grid-area: 1 / 2 / 4; contain: size; }
       .camera-body:has(#camera-status:empty) #camera-alerts { grid-row-end: 5; }
       #camera-status { grid-area: 4 / 2; margin: 0; }
@@ -1083,6 +1089,9 @@ __BROADCAST_PANEL__
         <button type="button" id="camera-behind" disabled></button>
       </div>
       <div id="camera-views"></div>
+      <div id="camera-shots" role="group" aria-labelledby="camera-shots-title">
+        <span id="camera-shots-title"></span>
+      </div>
       <div id="camera-hud" role="group" aria-labelledby="camera-hud-title" hidden>
         <span id="camera-hud-title"></span>
       </div>
@@ -3158,13 +3167,17 @@ function cameraControls(send) {
   auto.hidden = !!globalThis.LFS_REMOTE;
   auto.textContent = say("cam_auto");
   select.setAttribute("aria-label", say("cam_driver"));
+  // 0 to 3 are the views of LFS. 16 to 18 are shots of ours that follow the car
+  // with the free view of the game: for the page, three more views.
+  $("camera-shots-title").textContent = say("cam_shots");
   const views = [
-    [2,say("cam_tv")], [3,say("cam_cockpit")], [0,say("cam_chase")], [1,say("cam_aerial")]
+    [2,say("cam_tv")], [3,say("cam_cockpit")], [0,say("cam_chase")], [1,say("cam_aerial")],
+    [16,say("cam_front")], [17,say("cam_side")], [18,say("cam_low")]
   ].map(([view,label]) => {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = label;
-    $("camera-views").appendChild(button);
+    $(view < 16 ? "camera-views" : "camera-shots").appendChild(button);
     return {view,button};
   });
   const hudRow = $("camera-hud");
