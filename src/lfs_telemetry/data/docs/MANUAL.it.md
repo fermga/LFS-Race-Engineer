@@ -1335,6 +1335,17 @@ bloccati.
   ripresa, e così ESC nel gioco. **Auto** mantiene la ripresa quando passa a
   un altro pilota. LFS conserva il campo visivo dell’ultima ripresa per la
   propria vista libera (SHIFT+U).
+- La quarta della fila, **Bordo pista**, non viaggia: sono telecamere
+  piantate accanto all’asfalto, a circa sei metri di altezza. Ognuna ruota
+  con l’auto e stringe l’obiettivo man mano che si allontana, poi la
+  successiva prende il testimone lungo il giro. Studio ne calcola la
+  posizione dal tracciato del circuito, circa una ogni 275 m e all’esterno
+  delle curve; perciò non ce ne sono in una configurazione aperta. Non può
+  sapere che cosa c’è accanto alla pista: ogni tanto una rete, un muro o un
+  albero si trova davanti a una telecamera. Mentre una di esse è in onda,
+  **Escludi questa telecamera** ne fa a meno su quel circuito da quel
+  momento, e le vicine coprono il suo tratto; **Ripristina tutte** riporta
+  quelle escluse. Studio lo ricorda per ogni circuito.
 - **Pannello LFS** cambia l’immagine per tutti. **Gomme** mantiene aperto F9 e
   **Danni** mantiene aperto F10. **Alterna** mostra le gomme per 12 secondi e i
   danni per 6 secondi. **Disattivato** chiude questi pannelli. Cambiare pannello

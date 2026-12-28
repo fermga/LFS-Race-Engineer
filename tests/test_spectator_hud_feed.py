@@ -14,6 +14,7 @@ def _client():
     client = Mock(spectator_hud_status="")
     client.replay_controls.return_value = None
     client.skin_controls.return_value = (None, "")
+    client.track_cameras.return_value = ("", 0, ())
     client.spectator_camera.return_value = SpectatorCamera(12, 4, 2, frozenset({4}))
     client.context.connected = False
     return client

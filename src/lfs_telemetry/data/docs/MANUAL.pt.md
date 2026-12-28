@@ -1339,6 +1339,17 @@ camadas de condução.
   jogo. O modo **Auto** mantém o plano ao passar para outro piloto. O LFS
   fica com o campo de visão do último plano para a sua própria vista livre
   (SHIFT+U).
+- O quarto da fila, **Pista**, não viaja: são câmaras colocadas junto ao
+  asfalto, a cerca de seis metros de altura. Cada uma roda com o carro e
+  fecha a objetiva à medida que ele se afasta, e a seguinte assume ao longo
+  da volta. O Studio calcula onde ficam a partir do traçado do circuito,
+  mais ou menos uma a cada 275 m e pelo exterior das curvas, pelo que não
+  existem numa configuração aberta. Não pode saber o que há junto à pista:
+  de vez em quando uma rede, um muro ou uma árvore fica à frente de uma
+  câmara. Enquanto uma delas está no ar, **Retirar esta câmara** prescinde
+  dela nesse circuito a partir daí, e as vizinhas cobrem o seu troço;
+  **Recuperar todas** devolve as que tiver retirado. O Studio lembra-se
+  disso para cada circuito.
 - **Painel do LFS** altera a imagem que todos veem. **Pneus (F9)** mantém aberto
   o painel F9 e **Danos (F10)** mantém aberto o F10. **Alternar** mostra os
   pneus durante 12 segundos e os danos durante 6. **Desligado** fecha os dois

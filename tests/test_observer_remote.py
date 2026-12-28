@@ -1169,3 +1169,22 @@ def test_during_a_driver_swap_the_laps_wait_and_come_back_to_the_same_device(inv
     assert room.call("laps.json", cookie=first)[0] == 200
     assert room.call("state.json", cookie=first)[1]["x-lfs-laps"] == "1"
     assert room.call("laps.json", cookie=second)[0] == 403
+
+
+def test_a_guest_who_directs_can_choose_the_cameras_beside_the_track_and_not_switch_them_off(
+    invite,
+):
+    room = invite()
+    cookie = room.approve()
+    share = room.share
+    share.set_camera(True)
+    frame = _frame()
+    frame["director"]["track_cameras"] = [12, 1]
+    share.set_camera_state(frame)
+    seen = json.loads(room.call("camera.json", cookie=cookie, headers={"Origin": _ORIGIN})[2])
+    assert seen["director"]["track_cameras"] == [12, 1], "or the view would never be offered"
+    for change in ("off", "all"):
+        assert room.call("camera", {"token": 7, "track_cameras": change}, cookie=cookie)[0] == 400
+    assert share.take_camera_command(frame["director"]) is None
+    assert room.call("camera", {**_CHOICE, "view": 19}, cookie=cookie)[0] == 200
+    assert share.take_camera_command(frame["director"]) == {**_CHOICE, "view": 19}

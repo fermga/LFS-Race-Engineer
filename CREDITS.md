@@ -37,8 +37,9 @@ their respective licences.
   with another car, corner by corner, with the best lap of each other car
   in the **Laps** view; the road that the map learns from where the cars
   drive on a track that LFS gives no road of; and the shots of **Director**
-  that follow a car, which place the free view of LFS with camera packets
-  as that project does for its broadcasts. All were written anew in Python
+  that follow a car and its cameras beside the track, which place the free
+  view of LFS with camera packets as that project does for its broadcasts.
+  All were written anew in Python
   from those ideas and the InSim documentation. No code from that project
   ships with this one.
 - [Automobilista-2-Auto-Director](https://github.com/RangeyRover/Automobilista-2-Auto-Director)

@@ -56,7 +56,6 @@ from .packets import (
     CCI_RETIRED,
     CCI_YELLOW,
     CIM_NORMAL,
-    FOLLOW_SHOTS,
     HLVC_WALL,
     INSIM_VERSION,
     ISF_CON,
@@ -113,11 +112,13 @@ from .packets import (
     NRM_NORMAL,
     NRM_WHEEL_DAMAGE,
     NRM_WHEEL_TEMPS,
+    OWN_SHOTS,
     PIF_INPITS,
     PITLANE_EXIT,
     PTYPE_AI,
     PTYPE_REMOTE,
     REPLAY_SPEEDS,
+    SHOT_TRACK,
     SPECTATOR_HUD_MODES,
     TINY_CLOSE,
     TINY_CLR,
@@ -178,6 +179,7 @@ from .packets import (
     decode_pit_work,
     pit_repair_zones,
 )
+from .track_shot import TrackCameras, track_cameras
 
 _LOG = logging.getLogger(__name__)
 
@@ -1976,6 +1978,11 @@ class InSimClient:
         # The car of the shot as last reported: its height, when, and how fast it
         # was climbing by then. IS_MCI does not tell the last one.
         self._shot_climb: tuple[float, float, float] | None = None
+        # The cameras beside the track that LFS is on, and those switched off on
+        # each track, by the key of the camera. Whoever owns this client fills
+        # the second one in and reads it back: see track_shot.
+        self._track_cameras: TrackCameras | None = None
+        self.track_cameras_off: dict[str, tuple[int, ...]] = {}
         # Entering or leaving the free view is several changes for LFS, which may
         # tell of them one by one: the camera as it was, where it is going and
         # since when, until LFS says it has arrived.
@@ -2658,7 +2665,9 @@ class InSimClient:
         ):
             return False
         held = self._shot
-        shot = view if view in FOLLOW_SHOTS else held[0] if held and view == 255 else None
+        shot = view if view in OWN_SHOTS else held[0] if held and view == 255 else None
+        if shot == SHOT_TRACK and not self._cameras_beside():
+            return False
         now = time.monotonic()
         if shot is None:
             packet = build_scc_packet(plid, view)
@@ -2685,7 +2694,12 @@ class InSimClient:
         shot, writer = self._shot, self._writer
         if shot is None or writer is None or car.player_id != shot[1] or car.info & CCI_LAG:
             return
-        writer.write(shot_packet(car, shot[0], cut=self._shot_cut, climb_ms=self._climb(car)))
+        if shot[0] != SHOT_TRACK:
+            writer.write(shot_packet(car, shot[0], cut=self._shot_cut, climb_ms=self._climb(car)))
+        elif cameras := self._cameras_beside():
+            writer.write(cameras.packet(car, time.monotonic(), cut=self._shot_cut))
+        else:
+            self._end_shot()  # another track was loaded, and it has no cameras
         self._shot_cut = False
 
     def _climb(self, car: CompCar) -> float:
@@ -2704,6 +2718,40 @@ class InSimClient:
             climb = (before[2] + (car.z_m - before[0]) / (now - before[1])) / 2
         self._shot_climb = car.z_m, now, climb
         return climb
+
+    def _cameras_beside(self) -> TrackCameras:
+        """The cameras of the track that LFS is on, worked out when it changes."""
+        track = self.context.track or ""
+        cameras = self._track_cameras
+        if cameras is None or cameras.track != track:
+            cameras = track_cameras(track, self.track_cameras_off.get(track, ()))
+            self._track_cameras = cameras
+        return cameras
+
+    def track_cameras(self) -> tuple[str, int, tuple[int, ...]]:
+        """The track, how many of its cameras work and which are switched off."""
+        cameras = self._cameras_beside()
+        return cameras.track, cameras.counts[0], cameras.off
+
+    def change_track_cameras(self, change: str) -> bool:
+        """Do without the camera on air on this track ("off"), or use them all again ("all").
+
+        A camera with a wall or a tree in front of it is no use on that track,
+        whoever watches: what is switched off is kept for the next time.
+        """
+        cameras, shot = self._cameras_beside(), self._shot
+        if change == "all":
+            done = cameras.bring_back()
+        else:
+            done = (
+                change == "off"
+                and shot is not None
+                and shot[0] == SHOT_TRACK
+                and cameras.switch_off()
+            )
+        if done:
+            self.track_cameras_off[cameras.track] = cameras.off
+        return done
 
     def _watch_shot(self, now: float) -> None:
         """Give the free view back when LFS says it is no longer in it.

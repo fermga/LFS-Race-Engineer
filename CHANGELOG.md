@@ -206,6 +206,14 @@ versioning; dates are UTC.
   follows it close to the ground. They are the free view of LFS, placed again
   with every position of the car, in Studio, in the floating panel and on the
   control page. A view of LFS, or ESC in the game, ends the shot.
+- **Director** has cameras beside the track as well: **Trackside**, the fourth
+  of the row of **Shots**. They stand beside the road, some six metres up, turn
+  with the car and close their lens as it goes away, and the next one takes
+  over along the lap. Studio places them from the road of the circuit, so an
+  open configuration has none. A camera with a fence, a wall or a tree in
+  front of it can be done without on that circuit: **Skip this camera** while
+  it is on air, and **Use all again** to bring them back. Studio remembers it
+  for each circuit.
 - When the Observer stops, Studio waits a moment before it closes its
   connection as a spectator. LFS ignores what a connection sends in its last
   moment, so what Studio gave back on the way out could be lost: the panels

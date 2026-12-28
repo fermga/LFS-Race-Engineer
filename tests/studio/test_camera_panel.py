@@ -195,11 +195,13 @@ def test_the_views_of_lfs_and_the_shots_are_offered_and_only_confirmation_select
         (16, tr("Front")),
         (17, tr("Side")),
         (18, tr("Low")),
+        (19, tr("Trackside")),
     ]
     assert [key for key, button in views.items() if button.isChecked()] == [2]
     # The shots that follow the car sit in a row of their own, under the views of LFS.
-    assert [panel._shot_row.isAncestorOf(views[key]) for key in (1, 16, 17, 18)] == [
+    assert [panel._shot_row.isAncestorOf(views[key]) for key in (1, 16, 17, 18, 19)] == [
         False,
+        True,
         True,
         True,
         True,
@@ -606,3 +608,52 @@ def test_panel_closes_independently_and_remembers_being_moved(panel):
     reopened = CameraPanel()
     assert reopened.pos() == panel.pos()
     reopened.deleteLater()
+
+
+@pytest.mark.parametrize("host", [False, True])
+def test_the_trackside_view_needs_cameras_and_offers_to_do_without_the_one_on_air(
+    panel, frame, host
+):
+    controls = StudioCamera() if host else panel
+    controls.show()
+    requests = []
+    controls.command.connect(requests.append)
+    controls.update_state(frame)
+    track, row = controls._views[19], controls._beside_row
+    skip, back = controls._beside_off, controls._beside_all
+    assert controls._shot_row.isAncestorOf(track) and controls.isAncestorOf(row)
+    assert not track.isEnabled() and not row.isVisible(), "a track without a road has no cameras"
+    frame["director"]["track_cameras"] = [12, 0]
+    controls.update_state(frame)
+    assert track.isEnabled() and not row.isVisible(), "only while one of them is on air"
+    track.click()
+    assert requests.pop() == {"token": 123, "plid": 2, "view": 19}
+    frame["director"]["view"] = 19
+    controls.update_state(frame)
+    assert row.isVisible() and skip.isEnabled() and not back.isEnabled()
+    assert skip.text() == tr("Skip this camera")
+    assert skip.toolTip() == tr(
+        "For a camera with something in front of it: it is not used again on this track"
+    )
+    assert back.toolTip() == tr("Use again the cameras skipped on this track")
+    skip.click()
+    assert requests.pop() == {"token": 123, "track_cameras": "off"}
+    frame["director"]["track_cameras"] = [11, 1]
+    controls.update_state(frame)
+    assert skip.isEnabled() and back.isEnabled()
+    assert back.text() == tr("Use all again") + " (1)"
+    back.click()
+    assert requests.pop() == {"token": 123, "track_cameras": "all"}
+    frame["director"]["track_cameras"] = [1, 11]
+    controls.update_state(frame)
+    assert not skip.isEnabled() and back.isEnabled(), "the last one stays"
+    assert back.text() == tr("Use all again") + " (11)"
+    frame["director"]["view"] = 16
+    controls.update_state(frame)
+    assert not row.isVisible() and not skip.isEnabled() and not back.isEnabled()
+    frame["director"].update(view=19, allowed=False)
+    controls.update_state(frame)
+    assert not row.isVisible() and requests == []
+    if host:
+        controls.close()
+        controls.deleteLater()

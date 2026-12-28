@@ -54,6 +54,9 @@ _MANUAL_CAMERA_FIELDS = (
     "token",
     "target",
     "view",
+    # How many cameras beside the track there are: a guest can choose that view,
+    # and does not get to switch any of them off for the host.
+    "track_cameras",
     "leader",
     "ahead",
     "behind",

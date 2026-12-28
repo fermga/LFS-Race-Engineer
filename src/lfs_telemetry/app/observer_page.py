@@ -286,14 +286,17 @@ PAGE = (
   #camera-panel #camera-views button { padding-inline: 7px; font-size: 13px; }
   /* The shots that follow the car: views of ours, beside those of LFS. */
   #camera-shots { display: grid; align-items: center; gap: 4px; margin-bottom: 12px;
-    grid-template-columns: max-content repeat(3,minmax(0,1fr)); }
+    grid-template-columns: max-content repeat(4,minmax(0,1fr)); }
+  /* What can be done with the camera beside the track that is on air. */
+  #camera-beside { grid-column: 1 / -1; display: grid; gap: 4px;
+    grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #camera-beside[hidden] { display: none; }
   #camera-hud { display: grid; align-items: center; gap: 4px; margin-bottom: 10px;
     grid-template-columns: max-content repeat(4,minmax(0,1fr)); }
   :is(#camera-hud-title,#camera-shots-title) { color: var(--dim); font-size: 12px; font-weight: 600; }
   #camera-panel :is(#camera-hud,#camera-shots) button { padding-inline: 3px; font-size: 13px; }
   @container camera (width < 365px) {
-    #camera-hud { grid-template-columns: repeat(4,minmax(0,1fr)); }
-    #camera-shots { grid-template-columns: repeat(3,minmax(0,1fr)); }
+    #camera-hud, #camera-shots { grid-template-columns: repeat(4,minmax(0,1fr)); }
     :is(#camera-hud-title,#camera-shots-title) { grid-column: 1 / -1; }
   }
   @container camera (width < 302px) {
@@ -844,10 +847,8 @@ __WHEELS_STYLE__
       .camera-body { display: grid; flex: 1; min-height: min-content; gap: 4px 8px;
         grid-template-columns: minmax(0,1fr) minmax(0,1.08fr); grid-template-rows: auto auto auto 1fr; }
       .camera-pick, .camera-jumps { grid-column: 1; margin: 0; }
-      #camera-views, #camera-hud { grid-column: 1; grid-template-columns: repeat(2,minmax(0,1fr));
-        align-content: start; margin: 0; }
-      #camera-shots { grid-column: 1; grid-template-columns: repeat(3,minmax(0,1fr));
-        align-content: start; margin: 0; }
+      #camera-views, #camera-hud, #camera-shots { grid-column: 1;
+        grid-template-columns: repeat(2,minmax(0,1fr)); align-content: start; margin: 0; }
       :is(#camera-hud-title,#camera-shots-title) { grid-column: 1 / -1; }
       #camera-alerts { grid-area: 1 / 2 / 4; contain: size; }
       .camera-body:has(#camera-status:empty) #camera-alerts { grid-row-end: 5; }
@@ -3168,11 +3169,12 @@ function cameraControls(send) {
   auto.textContent = say("cam_auto");
   select.setAttribute("aria-label", say("cam_driver"));
   // 0 to 3 are the views of LFS. 16 to 18 are shots of ours that follow the car
-  // with the free view of the game: for the page, three more views.
+  // with the free view of the game, and 19 the cameras of ours beside the track:
+  // for the page, four more views.
   $("camera-shots-title").textContent = say("cam_shots");
   const views = [
     [2,say("cam_tv")], [3,say("cam_cockpit")], [0,say("cam_chase")], [1,say("cam_aerial")],
-    [16,say("cam_front")], [17,say("cam_side")], [18,say("cam_low")]
+    [16,say("cam_front")], [17,say("cam_side")], [18,say("cam_low")], [19,say("cam_track")]
   ].map(([view,label]) => {
     const button = document.createElement("button");
     button.type = "button";
@@ -3180,6 +3182,19 @@ function cameraControls(send) {
     $(view < 16 ? "camera-views" : "camera-shots").appendChild(button);
     return {view,button};
   });
+  // A camera beside the track may have a wall or a tree in front of it: the one
+  // on air can be done without on this track, and all of them used again.
+  const beside = document.createElement("div");
+  const besideOff = document.createElement("button"), besideAll = document.createElement("button");
+  beside.id = "camera-beside";
+  beside.hidden = true;
+  besideOff.type = besideAll.type = "button";
+  besideOff.textContent = say("cam_beside_off");
+  besideOff.title = say("cam_beside_off_hint");
+  besideAll.title = say("cam_beside_all_hint");
+  beside.appendChild(besideOff);
+  beside.appendChild(besideAll);
+  $("camera-shots").appendChild(beside);
   const hudRow = $("camera-hud");
   $("camera-hud-title").textContent = say("cam_hud");
   const modes = globalThis.LFS_REMOTE ? [] : [
@@ -3292,6 +3307,7 @@ function cameraControls(send) {
     roster = held = null;
     select.disabled = true;
     for (const button of panel.querySelectorAll("button")) bind(button,null);
+    updateHidden(beside,true);
     syncHud(null);
     renderAlerts([],null,null);
     $("camera-kmh").textContent = "—";
@@ -3323,10 +3339,18 @@ function cameraControls(send) {
       bind(button, active && driver && (!arrow || (target && pos && plid !== d.target))
         && {token,plid,view:255});
     }
+    const [working,off] = Array.isArray(d.track_cameras) ? d.track_cameras : [0,0];
     for (const {button,view} of views) {
-      bind(button, active && target && {token,plid:d.target,view});
+      // Only a circuit that the program has the road of has cameras beside it.
+      bind(button, active && target && (view !== 19 || working > 0) && {token,plid:d.target,view});
       pressed(button, d.view === view);
     }
+    // A guest over the Internet chooses the view and leaves the cameras of the host as they are.
+    const onTrack = active && d.view === 19 && !globalThis.LFS_REMOTE;
+    updateHidden(beside,!onTrack);
+    bind(besideOff, onTrack && working > 1 && {token,track_cameras:"off"});
+    bind(besideAll, onTrack && off > 0 && {token,track_cameras:"all"});
+    updateText(besideAll,say("cam_beside_all") + " (" + off + ")");
     const items = active && Array.isArray(d.suggestions) ? d.suggestions : [];
     renderAlerts(items,token,target);
     const feedback = typeof d.feedback === "string" ? d.feedback.trim() : "";

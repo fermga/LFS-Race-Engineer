@@ -8,6 +8,7 @@ import logging
 import threading
 import time
 from collections import deque
+from collections.abc import Iterable, Mapping
 from dataclasses import asdict
 from typing import Any
 
@@ -15,10 +16,11 @@ from ..telemetry.live_gaps import PassageBook
 from ..telemetry.live_publisher import FinishLineSeam, SectorBook, build_snapshot
 from ..telemetry.protocol.insim import InSimClient, InSimError, SpectatorCamera, SpectatorReplay
 from ..telemetry.protocol.packets import (
-    FOLLOW_SHOTS,
     ISS_PAUSED,
+    OWN_SHOTS,
     REPLAY_SPEEDS,
     SPECTATOR_HUD_MODES,
+    TRACK_CAMERA_CHANGES,
     build_scc_packet,
 )
 from ..telemetry.track.loader import load_node_distances
@@ -40,8 +42,14 @@ class SpectatorFeed:
     so a delayed frame cannot overwrite a newer session.
     """
 
-    def __init__(self, host: str, port: int) -> None:
+    def __init__(
+        self, host: str, port: int, cameras_off: Mapping[str, Iterable[int]] | None = None
+    ) -> None:
         self.target = host, port
+        # The cameras beside each track that were switched off before. Only the
+        # worker reads and changes it from here on: the rest see it in the frame.
+        self._cameras_off = {track: tuple(keys) for track, keys in (cameras_off or {}).items()}
+        self._pending_track_cameras: str | None = None
         self._mailbox: deque[dict[str, Any]] = deque(maxlen=1)
         # Only the worker touches the InSim connection. A new choice replaces
         # the previous request, so clicking quickly cannot queue a sequence.
@@ -103,6 +111,20 @@ class SpectatorFeed:
             self._hud_request = token, mode
             return True
 
+    def request_track_cameras(self, token: int, change: str) -> bool:
+        """Queue doing without the camera beside the track that is on air, or using them all again."""
+        with self._camera_lock:
+            if (
+                self._cancelled.is_set()
+                or type(token) is not int
+                or token != self._camera.token
+                or not self._fresh_display(time.monotonic())
+                or change not in TRACK_CAMERA_CHANGES
+            ):
+                return False
+            self._pending_track_cameras = change
+            return True
+
     def clear_hud_choice(self) -> None:
         """A revoked operator cannot keep overriding the host's default cycle."""
         with self._camera_lock:
@@ -145,10 +167,10 @@ class SpectatorFeed:
         """Queue one change. Only a later state packet confirms the new camera.
 
         ``view`` is a view of LFS, 255 to keep the one on air, or one of the
-        shots of ours that follow the car.
+        shots of ours: those that follow the car and the cameras beside the track.
         """
         try:
-            build_scc_packet(plid, 255 if view in FOLLOW_SHOTS else view)
+            build_scc_packet(plid, 255 if view in OWN_SHOTS else view)
         except (TypeError, ValueError):
             return False
         with self._camera_lock:
@@ -271,6 +293,12 @@ class SpectatorFeed:
             camera = client.spectator_camera() if client else SpectatorCamera()
             if client and fresh and pending:
                 client.set_spectator_camera(self._camera, *pending)
+            change, self._pending_track_cameras = self._pending_track_cameras, None
+            if client and fresh and change:
+                client.change_track_cameras(change)
+            if client:
+                track, working, off = client.track_cameras()
+                snap["camera_beside"] = {"track": track, "working": working, "off": list(off)}
             self._camera = camera
             self._camera_at = now
             snap.update(
@@ -307,6 +335,7 @@ class SpectatorFeed:
                     client_name="LFSRE-Observer",
                     connect_retry_interval_s=2.0,
                 ) as client:
+                    client.track_cameras_off = self._cameras_off
                     try:
                         await self._receive(client)
                     finally:

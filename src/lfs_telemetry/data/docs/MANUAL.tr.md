@@ -1347,6 +1347,16 @@ kilitliyken de tıklanabilir kalır.
   çizilmez. Bir LFS görünümü çekimi bitirir; oyunda ESC de öyle.
   **Otomatik** modu başka bir pilota geçerken çekimi korur. LFS son çekimin
   görüş alanını kendi serbest görünümü (SHIFT+U) için saklar.
+- Sıranın dördüncüsü **Pist kenarı** araçla gitmez: pistin yanında, yaklaşık
+  altı metre yüksekte duran kameralardır. Her biri araçla birlikte döner ve
+  araç uzaklaştıkça yakınlaştırır; tur boyunca sıradaki kamera görevi
+  devralır. Studio yerlerini pistin çizgisinden hesaplar: yaklaşık her 275
+  m’de bir ve virajların dışında. Bu yüzden açık konfigürasyonlarda
+  bulunmazlar. Studio pistin kenarında ne olduğunu bilemez: ara sıra bir
+  kameranın önünde tel örgü, duvar veya ağaç olur. Bunlardan biri
+  yayındayken **Bu kamerayı atla** o pistte artık onu kullanmaz ve bölümünü
+  komşuları kapatır; **Tümünü geri al** atladıklarınızı geri getirir. Studio
+  bunu her pist için hatırlar.
 - **LFS paneli** seçimi görüntüyü herkes için değiştirir. **Lastikler** F9
   panelini, **Hasar** ise F10 panelini ekranda tutar. **Dönüşümlü** seçeneği
   lastikleri 12 saniye, hasarı 6 saniye gösterir. **Kapalı** bu panelleri

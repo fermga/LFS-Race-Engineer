@@ -1899,3 +1899,75 @@ def test_the_window_has_the_tab_and_stops_it_on_closing(qapp, tmp_path):
         window.close()
     assert not observer.is_serving()
     dispose(window)
+
+
+def test_cameras_done_without_are_kept_for_each_track_and_handed_to_the_next_feed(tab, monkeypatch):
+    key = observer_tab.KEY_CAMERAS_OFF
+    assert observer_tab.stored_cameras_off() == {} and tab._cameras_off == {}
+    feed = Mock()
+    tab._direct = feed
+    feed.take.return_value = {
+        "insim_connected": True,
+        "camera_beside": {"track": "BL1", "working": 11, "off": [640]},
+    }
+    tab._read_spectator()
+    assert observer_tab.stored_cameras_off() == {"BL1": [640]}
+    tab._keep_cameras_off({"track": "SO1", "working": 5, "off": [120, 900]})
+    assert json.loads(app_settings().value(key)) == {"BL1": [640], "SO1": [120, 900]}
+    # Nothing is written while nothing changes.
+    app_settings().setValue(key, "untouched")
+    tab._keep_cameras_off({"track": "SO1", "working": 5, "off": [120, 900]})
+    tab._keep_cameras_off({"track": "", "working": 0, "off": []})
+    tab._keep_cameras_off({"track": "AU1", "working": 0, "off": []})
+    tab._keep_cameras_off(None)
+    assert app_settings().value(key) == "untouched"
+    # All of them back: the track is no longer in the list.
+    tab._keep_cameras_off({"track": "BL1", "working": 12, "off": []})
+    assert observer_tab.stored_cameras_off() == {"SO1": [120, 900]}
+    made, other = [], Mock(target=("127.0.0.1", 29999))
+    other.take.return_value = None
+    monkeypatch.setattr(observer_tab, "SpectatorFeed", lambda *args: made.append(args) or other)
+    tab._direct = None
+    tab.set_insim_target(*other.target)
+    tab._serve.click()
+    tab.set_camera_overlay(True)
+    tab._poll.stop()
+    assert made[-1] == ("127.0.0.1", 29999, {"SO1": [120, 900]})
+    # What is not a list of cameras is not read.
+    for junk, read in (
+        ("not json", {}),
+        ("[640]", {}),
+        (
+            '{"BL1": [1, "x"], "SO1": [], "FE1": "5", "KY1": [7], "WE1": [true], "AS1": 5}',
+            {"KY1": [7]},
+        ),
+        ("", {}),
+    ):
+        app_settings().setValue(key, junk)
+        assert observer_tab.stored_cameras_off() == read
+
+
+def test_a_request_about_the_cameras_beside_the_track_is_not_a_cut_of_the_operator(replay_tab):
+    tab, feed, snap = replay_tab
+    snap.update(
+        spectator_paused=False,
+        camera_allowed=True,
+        camera_token=12,
+        camera_target=2,
+        camera_view=19,
+        camera_beside={"track": "BL1", "working": 12, "off": []},
+    )
+    snap["camera_replay"]["paused"] = False
+    tab._publish(snap)
+    tab._control.click()
+    tab._publish(snap)
+    request = {"token": 12, "track_cameras": "off"}
+    assert _request(tab._server, tab._control_key, request)[0] == 200
+    tab._publish(snap)
+    feed.request_track_cameras.assert_called_once_with(12, "off")
+    assert not tab._operator_cut and not tab._operator_hud
+    # Nor does it take a cut of the operator for one of the host.
+    tab._operator_cut = True
+    tab._panel_command({"token": 12, "track_cameras": "all"})
+    feed.request_track_cameras.assert_called_with(12, "all")
+    assert tab._operator_cut

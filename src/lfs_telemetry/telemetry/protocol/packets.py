@@ -353,7 +353,14 @@ SHOT_FRONT = 16  # ahead of the car, looking back at it and at whoever follows
 SHOT_SIDE = 17  # beside the car
 SHOT_LOW = 18  # behind the car, close to the ground
 FOLLOW_SHOTS = (SHOT_FRONT, SHOT_SIDE, SHOT_LOW)
-CAMERA_VIEWS = SPECTATOR_VIEWS + FOLLOW_SHOTS
+# And one that does not: cameras that stand beside the track and turn towards
+# the car, each for its stretch of the lap.
+SHOT_TRACK = 19
+OWN_SHOTS = (*FOLLOW_SHOTS, SHOT_TRACK)
+CAMERA_VIEWS = SPECTATOR_VIEWS + OWN_SHOTS
+# What can be asked of those cameras: do without the one on air on this track,
+# or use them all again.
+TRACK_CAMERA_CHANGES = ("off", "all")
 SPECTATOR_HUD_MODES = ("cycle", "tyres", "damage", "off")
 REPLAY_SPEEDS = (1.0, 0.5, 0.25)  # multipliers offered for slow motion
 VIEW_ANOTHER = 255  # viewing another car
