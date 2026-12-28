@@ -246,6 +246,10 @@ def page_strings() -> dict[str, str]:
             "Show the standings, the driver on camera and its battle over the picture"
         ),
         "bc_battle": tr("Battle for P{pos}"),
+        "bc_caption_menu": tr("Choose captions"),
+        "bc_caption_ranks": tr("Classification"),
+        "bc_caption_third": tr("On camera"),
+        "bc_caption_duel": tr("Battle"),
         "bc_return": tr("Return to live"),
         "bc_jump": tr("Replay the lead-up to this event for {driver}"),
         "bc_unsupported": tr(

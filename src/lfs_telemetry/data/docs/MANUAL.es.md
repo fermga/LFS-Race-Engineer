@@ -2116,10 +2116,12 @@ vuelta en práctica y clasificación; tiene diez líneas, y un coche en cámara
 que va más atrás se enseña entre sus dos vecinos. El piloto en cámara va
 abajo a la izquierda con su puesto y su mejor vuelta y, cuando está a menos
 de un segundo de otro coche, la lucha y la diferencia, que salen también
-abajo a la derecha con los dos nombres. Los rótulos son de tu navegador, que
-recuerda la elección; siguen los tiempos de la imagen, también en diferido,
-y no se dibujan en una imagen demasiado pequeña para leerlos ni en el vídeo
-del ingeniero.
+abajo a la derecha con los dos nombres. El botón de al lado, **Elegir
+rótulos**, tiene una casilla para cada uno de los tres, **Posiciones**, **En
+cámara** y **Lucha**: el que desmarques no se enseña hasta que lo vuelvas a
+marcar. Los rótulos son de tu navegador, que recuerda la elección; siguen
+los tiempos de la imagen, también en diferido, y no se dibujan en una imagen
+demasiado pequeña para leerlos ni en el vídeo del ingeniero.
 
 *Sesión en directo en modo Espectador.* Con el selector de ventanas y un
 navegador compatible en el PC de LFS, puedes revisar hasta tres minutos de

@@ -2092,9 +2092,12 @@ olan farkla, antrenman ve sıralamada en iyi turla; on satırdır ve daha
 geride olan kameradaki araç iki komşusunun arasında gösterilir. Kameradaki
 pilot sol altta sırası ve en iyi turuyla yer alır; başka bir araca bir
 saniyeden yakın olduğunda mücadele ve fark da gösterilir, bunlar sağ altta
-iki isimle birlikte de görünür. Grafikler tarayıcınıza aittir ve tarayıcı
-seçimi hatırlar; gecikmeli izlemede de görüntünün zamanlamasını izler ve
-okunamayacak kadar küçük bir görüntüde ya da mühendis videosunda çizilmez.
+iki isimle birlikte de görünür. Yanındaki **Grafikleri seç** düğmesinde
+üçünün her biri için bir kutu vardır: **Sıralama**, **Kamerada** ve
+**Mücadele**. İşaretini kaldırdığınız grafik, yeniden işaretleyene kadar
+gösterilmez. Grafikler tarayıcınıza aittir ve tarayıcı seçimi hatırlar;
+gecikmeli izlemede de görüntünün zamanlamasını izler ve okunamayacak kadar
+küçük bir görüntüde ya da mühendis videosunda çizilmez.
 
 *Seyirci modunda canlı seans.* Tarayıcının pencere seçicisini LFS’nin
 çalıştığı bilgisayarda desteklenen bir tarayıcıyla kullanırsanız, bellekte

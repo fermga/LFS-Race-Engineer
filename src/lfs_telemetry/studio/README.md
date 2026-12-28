@@ -938,8 +938,10 @@ The Observer tab connects the following components that run without Qt.
 - Nothing is drawn over the picture of LFS, in any view, until the viewer
   presses **Captions** in the Monitor: `broadcastCaptions(frame)` then says
   the standings, the driver that `session["on_air"]` confirms and its battle,
-  from the timing that goes with the picture. The choice stays in that
-  browser, and the engineer's video never carries them. The standings and
+  from the timing that goes with the picture, and `chosenCaptions` leaves
+  out those that the viewer unticked in the menu beside the button. Both
+  choices stay in that browser, and the engineer's video never carries them.
+  The standings and
   **Actions** stay around the picture. Full screen shows camera tools only to an
   authorised operator. The speed in the web camera panel belongs to the car
   that `session["on_air"]` confirms, never to one still being requested.

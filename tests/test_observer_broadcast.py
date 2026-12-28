@@ -760,6 +760,7 @@ assert.ok($("bc-transport").hidden && $("bc-cam").hidden);
 assert.ok($("bc-enlarge").hidden && !$("bc-fullscreen").hidden);
 // The engineer's video is the driver's own: no captions are offered over it.
 assert.ok(v.active && $("bc-captions-toggle").hidden && $("bc-captions").hidden);
+assert.ok($("bc-caption-menu").hidden, "nor the menu of what it would not show");
 last.session.epoch++;
 broadcast.sample(last);
 workspace.dataset.view="driver";broadcast.viewChanged();
@@ -936,5 +937,105 @@ broadcast.refresh();
 assert.ok(!box.hidden);
 button.onclick();
 assert.ok(box.hidden, "off again");
+"""
+    )
+
+
+def test_each_caption_can_be_done_without_and_the_driver_on_camera_keeps_its_battle():
+    _run_page_script(
+        _CAPTION_FRAME
+        + r"""
+const all = {ranks:true, third:true, duel:true}, none = {ranks:false, third:false, duel:false};
+const said = broadcastCaptions(frame([car(1,7), car(2,8,{int_ms:400})], {on_air:8}));
+assert.ok(said.tower.length === 2 && said.third && said.duel);
+assert.equal(chosenCaptions(null,all), null, "nothing to say, nothing to choose from");
+assert.deepEqual(chosenCaptions(said,all), {track:"BL1", lap:said.lap, tower:said.tower,
+  third:{...said.third, battle:{why:said.duel.why, gap:"0.4"}}, duel:said.duel});
+assert.deepEqual(chosenCaptions(said,none), {track:"BL1", lap:said.lap, tower:null, third:null, duel:null});
+assert.deepEqual(chosenCaptions(said,{...none, ranks:true}),
+  {track:"BL1", lap:said.lap, tower:said.tower, third:null, duel:null});
+// Alone, the driver on camera still says the battle it is in.
+assert.deepEqual(chosenCaptions(said,{...none, third:true}), {track:"BL1", lap:said.lap, tower:null,
+  third:{...said.third, battle:{why:said.duel.why, gap:"0.4"}}, duel:null});
+assert.deepEqual(chosenCaptions(said,{...none, duel:true}),
+  {track:"BL1", lap:said.lap, tower:null, third:null, duel:said.duel});
+// Chosen or not, there is no driver without a car on camera, and no battle without one.
+const alone = broadcastCaptions(frame([car(1,7), car(2,8)], {on_air:8}));
+assert.equal(chosenCaptions(alone,all).third.battle, null);
+assert.equal(chosenCaptions(alone,all).duel, null);
+const nobody = broadcastCaptions(frame([car(1,7), car(2,8)]));
+assert.equal(chosenCaptions(nobody,all).third, null);
+"""
+    )
+
+
+def test_the_menu_beside_the_button_chooses_the_captions_and_the_browser_keeps_the_choice():
+    _guest(
+        r"""
+const stored = {"observer-caption-layers":JSON.stringify({ranks:true, third:false, duel:0})};
+globalThis.localStorage = {getItem:key => stored[key] ?? null, setItem:(key,value) => { stored[key] = String(value); }};
+const heard = [];
+window.addEventListener = (name,fn) => { if (name === "pointerdown") heard.push(fn); };
+"""
+        + _LOCAL_PLAYER
+        + r"""
+const box = $("bc-captions"), button = $("bc-captions-toggle"), menu = $("bc-caption-menu");
+const layer = name => $("bc-caption-" + name);
+const tick = (name, on) => { layer(name).checked = on; layer(name).onchange(); };
+const shown = () => ["bc-ranks","bc-third","bc-duel"].map(id => !$(id).hidden);
+const row = (pos, plid, name, int_ms) => ({pos, plid, name, best_ms:91000, gap_ms:pos*1000, int_ms, laps_down:0});
+$("bc-frame").clientWidth = 1600;
+last = {...last, rows:[row(1,7,"Ada",null), row(2,8,"Bo",400)],
+  session:{...last.session, on_air:8, laps_total:8, leader_lap:3}};
+broadcast.refresh();
+assert.ok(!menu.hidden && !button.hidden, "offered with the button");
+assert.equal($("bc-caption-menu-button").title, "bc_caption_menu");
+assert.deepEqual(["ranks","third","duel"].map(name => $("bc-caption-" + name + "-text").textContent),
+  ["bc_caption_ranks","bc_caption_third","bc_caption_duel"]);
+// What this browser kept, and all of what it kept nothing sensible of.
+assert.deepEqual(["ranks","third","duel"].map(name => layer(name).checked), [true,false,true]);
+// Ticking changes nothing on the picture while the button is off.
+tick("third", true);
+assert.ok(box.hidden);
+assert.deepEqual(JSON.parse(stored["observer-caption-layers"]), {ranks:true, third:true, duel:true});
+button.onclick();
+assert.ok(!box.hidden);
+assert.deepEqual(shown(), [true,true,true]);
+tick("duel", false);
+assert.deepEqual(shown(), [true,true,false]);
+assert.ok(!$("bc-third-tag").hidden, "the driver on camera keeps its battle");
+assert.equal($("bc-third-gap").textContent, "0.4 s");
+tick("ranks", false);
+assert.deepEqual(shown(), [false,true,false]);
+tick("third", false);
+assert.deepEqual(shown(), [false,false,false]);
+assert.deepEqual(JSON.parse(stored["observer-caption-layers"]), {ranks:false, third:false, duel:false});
+tick("duel", true);
+tick("ranks", true);
+assert.deepEqual(shown(), [true,false,true]);
+assert.ok($("bc-ranks-rows").innerHTML.includes("Ada"));
+// The button still shows and hides whatever is chosen.
+button.onclick();
+assert.ok(box.hidden && !menu.hidden);
+// Escape and a click anywhere else close the menu. One inside it does not.
+menu.open = true;
+menu.onkeydown({key:"a"});
+assert.ok(menu.open);
+menu.onkeydown({key:"Escape"});
+assert.ok(!menu.open);
+menu.onkeydown({key:"Escape"});
+assert.ok(!menu.open);
+menu.contains = target => target === "a box of the menu";
+assert.equal(heard.length, 1);
+menu.open = true;
+heard[0]({target:"a box of the menu"});
+assert.ok(menu.open);
+heard[0]({target:"the picture"});
+assert.ok(!menu.open);
+heard[0]({target:"the picture"});
+assert.ok(!menu.open);
+// Without a picture there is nothing to put captions on, and no menu of them.
+$("bc-stop").onclick();
+assert.ok(menu.hidden && button.hidden);
 """
     )

@@ -2163,10 +2163,12 @@ qualification ; il compte dix lignes, et une voiture à l’écran plus loin
 dans le classement est montrée entre ses deux voisines. Le pilote à l’écran
 est en bas à gauche avec sa position et son meilleur tour et, lorsqu’il est
 à moins d’une seconde d’une autre voiture, la lutte et l’écart, repris en
-bas à droite avec les deux noms. L’habillage appartient à votre navigateur,
-qui retient le choix ; il suit les temps de l’image, même en différé, et
-n’est dessiné ni sur une image trop petite pour le lire ni sur la vidéo de
-l’ingénieur.
+bas à droite avec les deux noms. Le bouton voisin, **Choisir l’habillage**,
+a une case pour chacun des trois, **Classement**, **À l’écran** et **Lutte**
+: celui que vous décochez reste masqué jusqu’à ce que vous le cochiez de
+nouveau. L’habillage appartient à votre navigateur, qui retient le choix ;
+il suit les temps de l’image, même en différé, et n’est dessiné ni sur une
+image trop petite pour le lire ni sur la vidéo de l’ingénieur.
 
 *Session en direct en mode Spectateur.* Sur le PC de LFS, utilisez le
 sélecteur de fenêtre d’un navigateur compatible pour revoir jusqu’à trois

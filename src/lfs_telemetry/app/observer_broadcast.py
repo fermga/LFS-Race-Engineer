@@ -122,6 +122,14 @@ BROADCAST_STYLE = r"""
   #bc-duel small { display:block; color:var(--cap-dim); font-size:.62em; letter-spacing:.12em; }
   #bc-duel b { font-size:1.55em; font-weight:700; color:#ffd166; }
   #bc-captions-toggle[aria-pressed=true] { color:var(--accent); border-color:var(--accent); }
+  /* Which of them are shown: a menu like the one of the layers of a map, beside their button. */
+  #bc-caption-menu summary { display:inline-flex; align-items:center; justify-content:center; flex:none;
+    border:1px solid var(--line); background:var(--panel); color:var(--text); border-radius:8px;
+    width:var(--bc-size,var(--control,34px)); min-height:var(--bc-size,var(--control,34px)); cursor:pointer; }
+  #bc-caption-menu summary svg { width:17px; height:17px; flex:none; stroke-width:1.9;
+    stroke-linecap:round; stroke-linejoin:round; }
+  #bc-caption-menu summary:hover { border-color:var(--accent); background:var(--tile); }
+  #bc-caption-menu summary:focus-visible { outline:2px solid var(--me); outline-offset:2px; }
   #bc-audio { width:16px; height:16px; margin:0; flex:none; accent-color:var(--accent); }
   /* The monitor takes its space outside the picture, never over it, so that the
      game keeps its proportions. --rim is the case around the picture and --chin
@@ -392,6 +400,16 @@ BROADCAST_PANEL = r"""
       <span id="bc-quality" hidden></span>
       <button type="button" id="bc-board" aria-pressed="true" hidden></button>
       <button type="button" id="bc-captions-toggle" aria-pressed="false" aria-controls="bc-captions" hidden></button>
+      <details class="map-layers" id="bc-caption-menu" hidden>
+        <summary id="bc-caption-menu-button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg>
+        </summary>
+        <div class="map-layer-list" id="bc-caption-list">
+          <label><input type="checkbox" id="bc-caption-ranks" aria-controls="bc-ranks"><span id="bc-caption-ranks-text"></span></label>
+          <label><input type="checkbox" id="bc-caption-third" aria-controls="bc-third"><span id="bc-caption-third-text"></span></label>
+          <label><input type="checkbox" id="bc-caption-duel" aria-controls="bc-duel"><span id="bc-caption-duel-text"></span></label>
+        </div>
+      </details>
       <button type="button" id="bc-cam" aria-pressed="false" aria-controls="camera-panel" hidden></button>
       <output id="bc-pair" hidden></output>
       <button type="button" id="bc-share" aria-pressed="false" hidden></button>
@@ -592,6 +610,9 @@ let broadcast = null;
 // dimensions and frame counters are independent of the player's CSS size.
 // Under a second between two cars on the same lap is a battle, as in the list of alerts.
 const CAPTION_BATTLE_MS = 1000, CAPTION_ROWS = 10, CAPTION_MIN_PX = 560;
+// The captions, each of which a browser can do without: the standings, the
+// driver on camera and the two of its battle.
+const CAPTION_LAYERS = ["ranks","third","duel"];
 // What the captions over the picture say for one frame of timing, the one that
 // goes with the picture also when it is delayed: the standings, the driver on
 // camera and its battle. Nothing without timing, and no driver without a car
@@ -640,6 +661,16 @@ function broadcastCaptions(frame) {
     }
   }
   return {track:s.track || "",lap,tower,third,duel};
+}
+// Of what the captions say, what this browser chose to show. The driver on
+// camera keeps the battle it is in, with or without the caption of the two.
+function chosenCaptions(said, layers) {
+  if (!said) return null;
+  const battle = said.duel && {why:said.duel.why,gap:said.duel.gap};
+  return {track:said.track, lap:said.lap,
+    tower:layers.ranks ? said.tower : null,
+    third:layers.third && said.third ? {...said.third,battle} : null,
+    duel:layers.duel ? said.duel : null};
 }
 function receivedQuality(player, output) {
   let source = null, previous = null, sampled = 0, size = "";
@@ -1028,6 +1059,7 @@ function setupBroadcast() {
   // Captions are a choice of this browser, off until asked for: the picture of
   // LFS is shown as it is. The engineer's picture never carries them.
   const captionsBox = $("bc-captions"), captionsButton = $("bc-captions-toggle");
+  const captionMenu = $("bc-caption-menu"), captionMenuButton = $("bc-caption-menu-button");
   let captionsOn = false, captionsDrawn = "";
   try { captionsOn = localStorage.getItem("observer-captions") === "1"; } catch {}
   captionsButton.textContent = say("bc_captions");
@@ -1037,12 +1069,38 @@ function setupBroadcast() {
     try { localStorage.setItem("observer-captions",captionsOn ? "1" : "0"); } catch {}
     refresh();
   };
+  // The button shows or hides them all. The menu beside it says which ones: all
+  // of them until this browser unticks one, and ticking changes nothing on the
+  // picture while the button is off.
+  const captionLayers = {}, keptLayers = recall("observer-caption-layers");
+  captionMenuButton.title = say("bc_caption_menu");
+  captionMenuButton.setAttribute("aria-label",say("bc_caption_menu"));
+  for (const name of CAPTION_LAYERS) {
+    const box = $("bc-caption-" + name);
+    captionLayers[name] = box.checked = typeof keptLayers?.[name] === "boolean" ? keptLayers[name] : true;
+    $("bc-caption-" + name + "-text").textContent = say("bc_caption_" + name);
+    box.onchange = () => {
+      captionLayers[name] = !!box.checked;
+      remember("observer-caption-layers",captionLayers);
+      refresh();
+    };
+  }
+  window.addEventListener("pointerdown",event => {
+    if (captionMenu.open && !captionMenu.contains(event.target)) captionMenu.open = false;
+  });
+  captionMenu.onkeydown = event => {
+    if (event.key !== "Escape" || !captionMenu.open) return;
+    captionMenu.open = false;
+    captionMenuButton.focus();
+  };
   function showCaptions(v,picture) {
     const offered = !driver && v.active;
     updateHidden(captionsButton,!offered);
+    updateHidden(captionMenu,!offered);
     pressed(captionsButton,captionsOn);
     const width = $("bc-frame").clientWidth;
-    const say_ = offered && captionsOn && width >= CAPTION_MIN_PX ? broadcastCaptions(picture) : null;
+    const say_ = offered && captionsOn && width >= CAPTION_MIN_PX
+      ? chosenCaptions(broadcastCaptions(picture),captionLayers) : null;
     updateHidden(captionsBox,!say_);
     if (!say_) { captionsDrawn = ""; return; }
     const size = (width/100).toFixed(2) + "px";
@@ -1050,21 +1108,24 @@ function setupBroadcast() {
     const drawn = JSON.stringify(say_);
     if (drawn === captionsDrawn) return;
     captionsDrawn = drawn;
-    updateText($("bc-ranks-track"),say_.track);
-    updateText($("bc-ranks-lap"),say_.lap);
-    $("bc-ranks-rows").innerHTML = say_.tower.map(line =>
-      `<div class="bc-row${line.on ? " on" : ""}${line.gap_before ? " gap" : ""}"><b>${Number(line.pos)}</b>`
-      + `<span dir="auto">${esc(line.name)}</span><em>${esc(line.gap)}</em></div>`).join("");
-    const third = say_.third, duel = say_.duel;
+    const tower = say_.tower, third = say_.third, duel = say_.duel;
+    updateHidden($("bc-ranks"),!tower);
+    if (tower) {
+      updateText($("bc-ranks-track"),say_.track);
+      updateText($("bc-ranks-lap"),say_.lap);
+      $("bc-ranks-rows").innerHTML = tower.map(line =>
+        `<div class="bc-row${line.on ? " on" : ""}${line.gap_before ? " gap" : ""}"><b>${Number(line.pos)}</b>`
+        + `<span dir="auto">${esc(line.name)}</span><em>${esc(line.gap)}</em></div>`).join("");
+    }
     updateHidden($("bc-third"),!third);
     if (third) {
       updateText($("bc-third-pos"),String(third.pos));
       updateText($("bc-third-name"),third.name);
       updateText($("bc-third-note"),third.note);
-      updateHidden($("bc-third-tag"),!duel);
-      if (duel) {
-        updateText($("bc-third-why"),duel.why);
-        updateText($("bc-third-gap"),duel.gap + " s");
+      updateHidden($("bc-third-tag"),!third.battle);
+      if (third.battle) {
+        updateText($("bc-third-why"),third.battle.why);
+        updateText($("bc-third-gap"),third.battle.gap + " s");
       }
     }
     updateHidden($("bc-duel"),!duel);

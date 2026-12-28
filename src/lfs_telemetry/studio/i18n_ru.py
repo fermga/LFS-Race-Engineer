@@ -749,6 +749,8 @@ RU: dict[str, str] = {
     "Front": "Спереди",
     "Side": "Сбоку",
     "Low": "У земли",
+    "Choose captions": "Выбрать титры",
+    "Battle": "Борьба",
     "Captions": "Титры",
     "Show the standings, the driver on camera and its battle over the picture": "Показывает поверх изображения положение в гонке, пилота в кадре и его борьбу",
     "Aerial": "Сверху",
