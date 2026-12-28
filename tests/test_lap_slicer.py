@@ -452,6 +452,47 @@ def test_a_teleport_back_past_half_the_track_cuts_but_completes_nothing():
     ]
 
 
+@pytest.mark.parametrize("insim", [False, True])
+@pytest.mark.parametrize("box_m", [20.0, 300.0])
+def test_a_jump_to_the_garage_is_not_a_crossing_of_the_line(insim, box_m):
+    """Shift+P with more than half a lap done, into a box a little after the line.
+
+    The ruler drops as it does at the line. The way out of the box passed for
+    a lap that starts at the line and, from a box in the first twentieth of
+    the track, for a complete one: it went into the averages and could be the
+    reference of the delta.
+    """
+    stream = Stream(insim=insim)
+    stream.run(100 + 1000 + 700)
+    stream.time_ms += 6_000  # OutSim says nothing in the garage
+    stream.pos_m = box_m
+    stream.run(1000 - box_m + 1000 + 50)
+
+    laps = stream.finish()
+
+    assert [lap.complete for lap in laps] == [False, True, False, True, False]
+    abandoned, whole = laps[2], laps[3]
+    assert abandoned.has_gap and abandoned.rows == 140 + round((1000 - box_m) / STEP_M)
+    assert whole.rows == 200
+    assert stream.tracker.boundaries == 4
+
+
+@pytest.mark.parametrize(
+    ("hole_ms", "crossed"), [(0, True), (400, True), (900, True), (1500, False)]
+)
+def test_the_samples_around_a_crossing_are_close_in_time(hole_ms, crossed):
+    """In 46 real crossings they are 10 ms apart. Some lost datagrams change nothing."""
+    stream = Stream(insim=False, start_m=990.0)
+    stream.run(10)
+    stream.time_ms += hole_ms
+    stream.run(30)
+
+    laps = stream.finish()
+
+    assert len(laps) == (2 if crossed else 1)
+    assert laps[0].has_gap is not crossed
+
+
 def test_small_steps_back_are_neither_crossings_nor_gaps():
     stream = Stream(insim=False, start_m=500.0)
     for delta in (5.0, -30.0, 5.0, -80.0, 90.0):

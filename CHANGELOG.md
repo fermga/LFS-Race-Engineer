@@ -493,6 +493,10 @@ versioning; dates are UTC.
   with laps of 101.
 - The list of captures says **(start)** beside the first lap of a race again.
   It never did for the laps recorded by the latest versions.
+- Going to the garage past half a lap is no longer taken for crossing the
+  finish line. From a box just after the line, the way out of the pits could
+  be saved as a complete lap, count in the averages and become the reference
+  of the live delta.
 
 ## [0.7.3] — 2026-12-24
 
