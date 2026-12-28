@@ -1379,8 +1379,11 @@ camadas de condução.
 - O modo **Auto** diz, por baixo dos avisos, porque mostra o carro que está
   no ecrã: uma luta, uma volta a melhorar, um toque, o líder. Enquanto uma
   luta dura, mostra-a em turnos de seis segundos a partir da vista que
-  escolheu e de outra: as câmaras de pista e o cockpit do carro de trás, que
-  tem o rival à frente. Quando a luta acaba, volta à sua vista.
+  escolheu e de outra: primeiro o plano **Rasante** do carro de trás, com o
+  rival à frente na imagem, e depois o seu cockpit. A partida de uma corrida
+  vê-se com o plano **Frontal** do líder, com o pelotão atrás. Quando a luta
+  ou a partida acabam, volta à sua vista. Se a vista que escolheu for um dos
+  planos, o modo **Auto** mantém-na.
 
 Numa repetição multijogador, o Observador indica *Repetição* ou *Em pausa*. Ao
 pôr a repetição em pausa, as posições no mapa mantêm-se e o modo **Auto** é

@@ -61,8 +61,8 @@ class _Session:
             token, target, view = self.feed.request_camera.call_args.args
             assert token == 8
             if target == self.snap["camera_target"]:
-                # The same car from another view: a battle, seen in turns from two.
-                assert view in (2, 3, self.home) and view != self.snap["camera_view"]
+                # The same car from another view: a battle seen in turns, or the start of a race.
+                assert view in (2, 3, 16, 18, self.home) and view != self.snap["camera_view"]
                 self.views.append((self.now, view))
             else:
                 # Another car, in the view that was on before any battle.
@@ -427,12 +427,12 @@ def test_a_battle_is_seen_in_turns_from_the_view_that_was_on_and_from_another(ho
     assert s.cuts == [(0, 3)]
     s.seconds(23)
     assert s.cuts == [(0, 3)]
-    assert s.views == [(6, other), (12, home), (18, other)]
+    assert s.views == [(6, 18), (12, home), (18, other)]
     # The battle is over while it is seen from the other view: the next car is seen from the first.
     s.state["battles"] = []
     s.seconds(25)
     assert s.cuts[-1][1] != 3 and s.snap["camera_view"] == home
-    assert s.views == [(6, other), (12, home), (18, other)]
+    assert s.views == [(6, 18), (12, home), (18, other)]
 
 
 def test_another_battle_waits_for_both_views_of_the_one_on_air():
@@ -443,7 +443,7 @@ def test_another_battle_waits_for_both_views_of_the_one_on_air():
     s.seconds(2)
     s.state["battles"] = [_pair(1, 300), _pair(3, 950)]
     s.seconds(11)
-    assert s.cuts == [] and s.views == [(6, 2)], "a closer battle is waiting"
+    assert s.cuts == [] and s.views == [(6, 18)], "a closer battle is waiting"
     s.seconds(12)
     assert s.cuts == [(2 * BATTLE_VIEW_S, 2)] and s.snap["camera_view"] == 3
 
@@ -453,14 +453,14 @@ def test_the_second_view_is_never_a_glimpse_on_the_car_it_stays_with():
     s.state["battles"] = [_pair(2, 400)]
     s.start()
     s.seconds(6)
-    assert s.cuts == [(0, 3)] and s.views == [(6, 2)]
+    assert s.cuts == [(0, 3)] and s.views == [(6, 18)]
     # Its battle is over a second later and the shot goes on: the view does not jump back.
     s.state["battles"] = []
     s.seconds(8)
-    assert s.cuts == [(0, 3)] and s.views == [(6, 2)]
+    assert s.cuts == [(0, 3)] and s.views == [(6, 18)]
     # The next car is seen from the view that was on, as ever.
     s.seconds(12)
-    assert s.cuts[-1][1] != 3 and s.snap["camera_view"] == 3 and s.views == [(6, 2)]
+    assert s.cuts[-1][1] != 3 and s.snap["camera_view"] == 3 and s.views == [(6, 18)]
 
 
 def test_the_second_view_goes_back_on_the_same_car_once_it_has_had_a_moment():
@@ -468,14 +468,14 @@ def test_the_second_view_goes_back_on_the_same_car_once_it_has_had_a_moment():
     s.state["battles"] = [_pair(1, 400)]
     s.start()
     s.seconds(7)
-    assert s.cuts == [] and s.views == [(6, 2)]
+    assert s.cuts == [] and s.views == [(6, 18)]
     # The battle is over and nobody else is worth a cut: back to the first view, after a moment.
     s.state["battles"] = []
     s.rows[0]["pos"], s.rows[1]["pos"] = 2, 1
     s.seconds(9)
-    assert s.views == [(6, 2)]
+    assert s.views == [(6, 18)]
     s.seconds(10)
-    assert s.cuts == [] and s.views == [(6, 2), (10, 3)]
+    assert s.cuts == [] and s.views == [(6, 18), (10, 3)]
 
 
 def test_only_a_battle_that_goes_on_changes_the_view():
@@ -507,12 +507,68 @@ def test_auto_leaves_the_view_alone_once_it_is_switched_off():
     s.state["battles"] = [_pair(2, 400)]
     s.start()
     s.seconds(7)
-    assert s.views == [(6, 2)]
+    assert s.views == [(6, 18)]
     assert s.director.command(s.feed, {"token": 8, "auto": False}, 7)
     s.seconds(20)
-    assert s.views == [(6, 2)] and s.snap["camera_view"] == 2
-    # Switched on again, the view that is on is the one to come back to.
+    assert s.views == [(6, 18)] and s.snap["camera_view"] == 18
+    # Switched on again from a view of LFS, that view is the one to come back to.
+    s.snap["camera_view"] = s.home = 2
+    s.frame(20)
     assert s.director.command(s.feed, {"token": 8, "auto": True}, 20)
     s._confirm()
-    s.seconds(27)
-    assert s.views[-1] == (26, 3)
+    s.seconds(33)
+    assert s.views[-2:] == [(26, 18), (32, 2)]
+
+
+def test_a_battle_takes_turns_from_low_behind_the_chaser_and_from_its_cockpit():
+    s = _Session()
+    s.state["battles"] = [_pair(2, 400)]
+    s.start()
+    s.seconds(47)
+    assert s.cuts == [(0, 3)]
+    # 18 is the shot of ours that follows the car close to the ground: its rival is ahead in the picture.
+    assert s.views == [(6, 18), (12, 3), (18, 2), (24, 3), (30, 18), (36, 3), (42, 2)]
+
+
+def test_the_start_of_a_race_is_seen_from_ahead_of_the_leader_with_the_field_behind():
+    s = _Session()
+    s.director = CameraDirector(initial_tv=False, initial_auto=True)
+    s.snap["camera_target"] = 1
+    for row in s.rows:
+        row.update(lap=1, speed_kmh=0)
+    s.frame(0)
+    assert s.views == [], "on the grid the view is the one that was on"
+    for row in s.rows:
+        row["speed_kmh"] = 50
+    s.seconds(17)
+    # 16 is the shot of ours from ahead of the car. It lasts what the opening shot is held for.
+    assert s.cuts == [] and s.views == [(1, 16)]
+    s.seconds(20)
+    assert s.snap["camera_view"] == 3, "the opening is over: back to the view that was on"
+    # A start that nobody saw from the grid, or a car that is not the leader, keeps the view.
+    late = _Session()
+    late.director = CameraDirector(initial_tv=False, initial_auto=True)
+    for row in late.rows:
+        row.update(lap=1, speed_kmh=0)
+    late.frame(0)
+    for row in late.rows:
+        row["speed_kmh"] = 50
+    late.seconds(17)
+    assert late.snap["camera_target"] == 4 and late.views == []
+
+
+def test_a_cut_at_the_start_goes_to_the_other_car_in_the_view_that_was_on():
+    s = _Session()
+    s.director = CameraDirector(initial_tv=False, initial_auto=True)
+    s.snap["camera_target"] = 1
+    for row in s.rows:
+        row.update(lap=1, speed_kmh=0)
+    s.frame(0)
+    for row in s.rows:
+        row["speed_kmh"] = 50
+    s.seconds(5)
+    assert s.views == [(1, 16)]
+    # A strong impact behind interrupts the opening: that car is not the leader, and is not seen from ahead.
+    s.rows[2]["events"] = {"incident": "contact", "impact": "strong"}
+    s.seconds(8)
+    assert s.cuts[-1][1] == 3 and s.snap["camera_view"] == 3

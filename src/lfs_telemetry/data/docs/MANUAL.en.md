@@ -1317,8 +1317,11 @@ heading. It remains clickable when driving layers are locked.
 - Auto says under the alerts why it shows the car on air: a battle, a lap
   that improves, a contact, the leader. While a battle goes on, Auto shows
   it in turns of six seconds from the view you chose and from another one:
-  the trackside cameras and the cockpit of the car behind, which has its
-  rival in front. When the battle is over it returns to your view.
+  first the **Low** shot of the car behind, with its rival ahead in the
+  picture, then its cockpit. The start of a race is seen with the **Front**
+  shot of the leader, with the field behind it. When the battle or the start
+  is over, Auto returns to your view. If the view you chose is one of the
+  shots, Auto keeps it.
 
 In a multiplayer replay, Observer shows *Replay* or *Paused*.
 Pausing keeps car positions on the map and stops **Auto**. Rewinding

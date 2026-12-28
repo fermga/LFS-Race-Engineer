@@ -1371,8 +1371,11 @@ bloccati.
 - Auto dice sotto gli avvisi perché mostra l’auto in onda: una lotta, un
   giro in miglioramento, un contatto, il leader. Finché una lotta continua,
   Auto la mostra a turni di sei secondi dalla vista che hai scelto e da
-  un’altra: le telecamere di pista e l’abitacolo dell’auto che segue, che ha
-  il rivale davanti. Quando la lotta finisce torna alla tua vista.
+  un’altra: prima la ripresa **Radente** dell’auto che segue, con il rivale
+  davanti nell’inquadratura, poi il suo abitacolo. La partenza di una gara
+  si vede con la ripresa **Frontale** del leader, con il gruppo alle spalle.
+  Quando la lotta o la partenza finiscono, Auto torna alla tua vista. Se la
+  vista che hai scelto è una delle riprese, Auto la mantiene.
 
 In un replay multigiocatore l’Osservatore mostra *Replay* o *In pausa*. La pausa
 conserva le posizioni delle auto sulla mappa e sospende **Auto**. Tornare

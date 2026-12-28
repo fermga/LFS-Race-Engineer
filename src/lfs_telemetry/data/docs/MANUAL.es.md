@@ -1400,9 +1400,11 @@ capas de pilotaje.
 - Auto dice debajo de los avisos por qué enseña el coche que está en
   pantalla: una lucha, una vuelta que mejora, un golpe, el líder. Mientras
   dura una lucha, Auto la enseña por turnos de seis segundos desde la vista
-  que elegiste y desde otra: las cámaras de pista y la cabina del coche que
-  va detrás, que tiene a su rival delante. Cuando la lucha acaba, vuelve a
-  tu vista.
+  que elegiste y desde otra: primero el plano **Rasante** del coche que va
+  detrás, con su rival delante en la imagen, y después su cabina. La salida
+  de una carrera se ve con el plano **Frontal** del líder, con el pelotón
+  detrás. Cuando la lucha o la salida acaban, Auto vuelve a tu vista. Si la
+  vista que elegiste es uno de los planos, Auto la conserva.
 
 En una repetición multijugador, el Observador indica *Repetición* o
 *En pausa*. Al pausar se mantienen las posiciones en el mapa y se

@@ -1410,9 +1410,12 @@ gesperrten Fahrebenen anklickbar.
 - Auto sagt unter den Hinweisen, warum es das Auto im Bild zeigt: ein
   Zweikampf, eine Runde mit Verbesserung, ein Kontakt, der Führende. Solange
   ein Zweikampf andauert, zeigt Auto ihn abwechselnd je sechs Sekunden aus
-  deiner gewählten Ansicht und aus einer anderen: den Streckenkameras und
-  dem Cockpit des hinteren Autos, das seinen Gegner vor sich hat. Ist der
-  Zweikampf vorbei, kehrt es zu deiner Ansicht zurück.
+  deiner gewählten Ansicht und aus einer anderen: zuerst die Fahrt
+  **Bodennah** des hinteren Autos, mit seinem Gegner vorn im Bild, dann sein
+  Cockpit. Den Start eines Rennens zeigt Auto mit der Fahrt **Front** des
+  Führenden, das Feld hinter ihm. Sind Zweikampf oder Start vorbei, kehrt
+  Auto zu deiner Ansicht zurück. Ist deine gewählte Ansicht eine der
+  Fahrten, behält Auto sie bei.
 
 Bei einer Mehrspieler-Wiederholung zeigt der Beobachter *Wiederholung*
 oder *Pausiert*. Beim Pausieren bleiben die Fahrzeuge auf der Karte stehen
