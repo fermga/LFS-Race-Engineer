@@ -90,7 +90,9 @@ The Windows installer also includes the full text in `THIRD_PARTY_NOTICES.txt`.
   or endorsed by its developers.
 * The About dialog identifies the simulator with the original
   [Live for Speed logo](src/lfs_telemetry/data/branding/LFS_logo_plain.png)
-  from the [official logo pack](https://www.lfs.net/downloads).
+  from the [official logo pack](https://www.lfs.net/downloads). The same
+  logo is the image of the menu bar of Studio and of the header of the
+  Observer page until the user chooses another.
   The logo remains © the Live for Speed developers and is excluded
   from the MIT licence for this project.
 * `src/lfs_telemetry/data/racing_lines/*.csv` are **derived data**: per-node geometry,

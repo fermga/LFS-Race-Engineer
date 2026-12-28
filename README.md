@@ -31,7 +31,7 @@ and restart to switch. **Shift+F1** opens the user manual in the active
 language. **F1** opens the channel guide with units and reading tips.
 
 Open [Personalization](src/lfs_telemetry/data/docs/MANUAL.en.md#143-personalization)
-to choose one of thirteen Studio skins, switch between light and dark modes
+to choose one of thirteen Studio skins or make your own, switch between light and dark modes
 or replace the Live for Speed logo on the menu bar with your own image.
 Observer picks up skin and mode changes without a refresh, and shows the
 image of the menu bar in its header to anyone who opens the page.
@@ -329,13 +329,16 @@ and tick [Director](src/lfs_telemetry/data/docs/MANUAL.en.md#109-director)
 in *Overlay*. This desktop panel works without a browser and starts
 in *TV* by default. Switch between *TV*, *Cockpit*,
 *Chase* and *Aerial* at any time. Studio keeps the view you choose
-when switching drivers.
+when switching drivers. Under them, *Shots* has four of Studio's own:
+*Front*, *Side* and *Low* travel with the car, and *Trackside* shows it
+from cameras beside the road.
 
 Choose a driver, click *Leader* or use *Watch* beside an alert. Alerts follow
 the standings. *On camera* marks the driver confirmed by LFS. The ↑
 and ↓ buttons move up or down the standings while keeping your view.
 *Auto* starts when you open this panel or share spectator video from
-Studio. In races it favours incidents and close battles.
+Studio. In races it favours incidents and close battles, and it says
+under the alerts why it shows a car.
 Picking a driver or view manually or pausing switches it off. Click
 *Auto* to resume. Opening timing alone leaves the camera untouched.
 
@@ -362,7 +365,7 @@ application in the style of those LFS shows while you drive.
 | Group | Driver's guide |
 | --- | --- |
 | Timing | *Delta lights* and *Speed delta lights* compare your time and your speed at this point of the track with your best lap in the live session. *Delta dial* and *Speed delta dial* show the same with a needle. *Pace* draws your last ten whole laps and, in a race, those of the cars one place ahead and behind. *Session info* switches between a compact view and standings. *Gap ahead* and *Gap behind* refer to the cars next to you in the standings. |
-| Car | Read gear, RPM, speed, fuel percentage, estimated laps of fuel, grip and acceleration. *Shift lights* are a row of lamps that light up with the revs, and the two at the end flash when it is time to change up. Show RPM and speed as figures, on the round dials *Rev counter* and *Speedometer*, or both. *Grip* shows the four tyres from above. Each one empties as less of its contact patch grips, and all of it lights up with a sign when it locks, spins or slides. *Grip trend* draws how much grip each tyre kept in hand over your last ten whole laps, with the mean of the four. |
+| Car | Read gear, RPM, speed, fuel percentage, estimated laps of fuel, grip and acceleration. *Shift lights* are a row of lamps that light up with the revs, and the two at the end flash when it is time to change up. Show RPM and speed as figures, on the round dials *Rev counter* and *Speedometer*, or both. *Grip* shows the four tyres from above. Each one empties as less of its contact patch grips, and all of it lights up with a sign when it locks, spins or slides. *Grip trend* draws how much grip each tyre kept in hand over your last ten whole laps, with the mean of the four. *Pedals and steering* shows the three pedals and the steering wheel, and *G-meter* a dot that goes the way the tyres push the car. |
 | Race | *Radar* covers 360° around the car and lights up a lamp on the side where another one gets close. *Track traffic* and *Track map* help you find clear track. *Race circle* puts every car round the lap on a circle, to judge among which cars a pit stop would put you back. *Theoretical line* turns the road under your car, with the line on it. *Flags* has two pilot lamps that light up during blue and yellow flags. *Pit limiter* stays visible while ticked. Its orange lamp is lit while the limiter is on. On track with the limiter off, it shows only *PIT LIMITER OFF* and the pit speed limit. In the pit lane or with the limiter on it adds your speed, the difference and a warning if you are too fast. |
 
 ### Track map and traffic
@@ -516,7 +519,7 @@ the *Captions* of the Monitor in their own browser.
 
 | Symptom | Check |
 | --- | --- |
-| Green light but no samples | Green confirms InSim. Check the camera view, the two UDP ports and `OutSim Opts 1ff`, then drive above 3 m/s. Close any other program using the same port or set up forwarding. |
+| Red light but no samples | Red means the recorder is connected through InSim. Check the camera view, the two UDP ports and `OutSim Opts 1ff`, then drive above 3 m/s. Close any other program using the same port or set up forwarding. |
 | No wheel data or distance comparison | Check `OutSim Opts 1ff` in LFS and the packet layout expected by the capture. The basic 64-byte packet lacks wheel data, driver inputs, steering torque and lap distance. Use time for files without distance. |
 | Missing laps | Check the workspace path and the search filter. Refresh with **F5**. Check that overlay-only mode was off while recording. A graph export is a report, separate from a capture. |
 | Empty live view | Start capture, ensure the car is moving and check the capture log. Try the overlay with *Gear* and *Speed*. The *Flags* lamps only light up when LFS raises a blue or yellow flag. |
@@ -722,6 +725,7 @@ first use or when you add files.
   smx\<TRACK>.pth
   smx\*.smx
   knw\
+  crew-chief\
   logs\studio.log
   logs\studio-crash.log
 ```
@@ -737,6 +741,7 @@ first use or when you add files.
 | `track_overlays.json` | Image placement saved by map calibration. |
 | `racing_lines`, `tracks` | Optional track tables and pictures. A local file takes precedence over the bundled one. Pictures can be PNG, JPEG, TIFF or WebP. |
 | `smx`, `knw` | In Analysis a matching local path in `smx`, such as `BL1.pth` for Blackwood GP, takes priority over the bundled track edges. A local `.smx` mesh can add terrain. The theoretical line uses the edges of the bundled tables. Legacy `knw` files are optional and unused by the map. |
+| `crew-chief` | The last five versions of each Crew Chief profile that Studio changed. |
 | `logs` | Studio messages, error reports and crash diagnostics. |
 
 On Linux the usual data folder is `~/.local/share/lfs-race-engineer`.

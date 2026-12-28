@@ -101,7 +101,10 @@ their country or add usage reporting to the application.
 2. Keep the Studio and telemetry catalogues, F1 help, Shift+F1 manual,
    Observer pairing and pit controls, installer messages and Qt catalogue
    allowlist in sync. Maintain consistent terms for slip, grip, braking,
-   gaps, sectors and flags.
+   gaps, sectors and flags. Add the language to the three tables of
+   `tests/test_docs.py` that have a row for each one (the name of the
+   **Configure LFS…** entry, the names of the keys and the numbers written
+   out in words): they fail for a language they do not list.
 3. Check missing and unused entries, formatting placeholders, accelerators
    and line wrapping. Check font coverage for accented Latin characters,
    the Turkish letters, Cyrillic and Simplified Chinese. Include Russian

@@ -63,8 +63,8 @@ The **Personalization** menu in `widgets/personalization.py` lets the user
 choose any of the thirteen designs in `skins.py` and independently switch
 between light and dark modes. `theme.set_skin` updates the running window.
 Open Observer pages follow the selected skin and mode automatically.
-The custom menu bar image stays in Studio. Maps, video and the in-game
-overlay keep their original appearance.
+The custom menu bar image is also the image of the header of the Observer
+page. Maps, video and the in-game overlay keep their original appearance.
 
 `widgets/_type.py` registers the typefaces of `data/fonts` once, when
 `app.create_app` prepares the application. Oxanium serves most skins.
@@ -343,7 +343,8 @@ starts `lfs-telemetry capture` as a child process and follows it:
 
 ```text
 capture bar ── CaptureRunner.start() ──► child process: lfs-telemetry capture
-                                           --per-lap --lap-folders --include-out-lap
+                                           --per-lap --no-aggregate --lap-folders
+                                           --include-out-lap
                                            --stop-file … --live-file … --status-events
    stdout: one JSON event per line ──► CaptureProgress (InSim state, armed,
                                        lap files written, errors)
@@ -568,6 +569,17 @@ sector. Strong impacts take priority. Light contacts require manual
 selection. In quiet periods the director may rotate among drivers on
 track. Pausing, a manual selection, an unexpected camera change in LFS
 or lost confirmation cancels automatic switching.
+
+The rules are in `camera_auto.py` (`ShotPlanner`: which car, for how
+long and why) and `camera_director.py` applies them, with the view of
+each turn of a battle. Besides the four views of LFS the director has
+four of its own, which hold the free view of the game with one camera
+packet for every report of the car:
+`lfs_telemetry/telemetry/protocol/follow_shot.py` places the eye of
+**Front**, **Side** and **Low** in the frame of the car, and
+`lfs_telemetry/telemetry/protocol/track_shot.py` places the cameras of
+**Trackside** beside the road of the circuit and turns each one towards
+the car.
 
 With capture stopped and the page running in **Spectator** mode,
 **Allow camera control** creates a temporary operator key. The
@@ -1017,8 +1029,8 @@ asymmetry about the reference path. The edges are visual guides. Exact
 kerbs and collision boundaries are outside the scope of the map.
 Both views enable the calibrated aerial picture at 35% opacity by
 default when available. LA lacks a picture. KY8 and KY8R have partial coverage.
-The picture button in the **Map** header toggles the background or
-retries a failed download. The map stays usable without the picture.
+The **Layers** menu of the map switches the picture on and off, and its
+row retries a failed download. The map stays usable without the picture.
 
 The map and the instruments of **Driver** move on the beat of
 `app.observer_motion`, usually at 60 pictures a second and a fraction of a
