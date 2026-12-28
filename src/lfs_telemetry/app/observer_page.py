@@ -3561,7 +3561,11 @@ function syncAppearance(value) {
   const custom = value.skin === "custom" ? customStyle(value) : null;
   if (!custom && !studioSkins.has(value.skin)) return;
   const key = JSON.stringify(value);
-  if (key === shownAppearance) return;
+  if (key === shownAppearance) {
+    // The image has a guard of its own: one that did not come is asked for again.
+    void syncHeaderImage(value.image);
+    return;
+  }
   shownAppearance = key;
   const html = document.documentElement, root = html.dataset;
   const mode = value.light ? "light" : "dark";
