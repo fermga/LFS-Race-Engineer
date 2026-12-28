@@ -21,6 +21,7 @@ from .channels import channel_info
 from .constants import GRAVITY, SPEED_MS_TO_KMH
 from .lap_position import RULER_COLUMN, lap_axis_from_frame
 from .protocol.packets import WHEEL_ORDER_CANON
+from .tyre_state import MIN_LOAD_N
 
 __all__ = [
     "WHEELS",
@@ -46,9 +47,6 @@ WHEEL_COLORS: dict[str, str] = {
     "RL": "#00b894",  # aqua
     "RR": "#f2a600",  # yellow
 }
-
-# A wheel that carries less than this cannot be said to use its grip.
-_MIN_LOAD_N = 50.0
 
 
 @dataclass(frozen=True)
@@ -149,7 +147,7 @@ def tyre_grip_use(df: pd.DataFrame, wheel: str) -> tuple[Axis, Axis]:
     )
     _require(df, lat, long_, load)
     carried = _numbers(df, load)
-    carried = np.where(carried >= _MIN_LOAD_N, carried, np.nan)
+    carried = np.where(carried >= MIN_LOAD_N, carried, np.nan)
     return (
         Axis(_numbers(df, lat) / carried, "Lateral force / load  (+ = to the tyre's right)"),
         Axis(

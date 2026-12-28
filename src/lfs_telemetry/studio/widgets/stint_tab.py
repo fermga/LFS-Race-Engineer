@@ -346,7 +346,9 @@ def _fuel_tiles(df: pd.DataFrame, trends: dict[str, Any]) -> dict[str, TileValue
     left = _number(trends.get("fuel_laps_remaining"))
     at_end = _column(df, "fuel_pct_end")
     note = ""
-    if at_end is not None:
+    if left is not None:  # the level the laps are worked out from
+        note = tr("{pct:.1f} % in the tank").format(pct=trends["fuel_left_frac"] * 100.0)
+    elif at_end is not None:
         last = at_end[np.isfinite(at_end)][-1]
         note = tr("{pct:.1f} % in the tank").format(pct=float(last))
     tiles["fuel_left"] = (

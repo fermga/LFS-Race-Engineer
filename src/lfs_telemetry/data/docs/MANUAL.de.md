@@ -831,7 +831,9 @@ Vorrunde erfordert aufeinanderfolgende Runden derselben Sitzung.
 
 Bei Höchstgeschwindigkeit und maximalen Beschleunigungen wird jeweils die
 Runde mit dem Spitzenwert angegeben. In Längsrichtung zählen Beschleunigen
-und Bremsen dem Betrag nach.
+und Bremsen dem Betrag nach. Wie in der Analyse einer Runde verwenden beide
+Spitzenwerte das 99. Perzentil, um den Einfluss einzelner Ausreißer zu
+verringern.
 
 ### 8.2. Diagramme nach Runde
 

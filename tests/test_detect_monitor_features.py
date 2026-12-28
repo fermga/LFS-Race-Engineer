@@ -1,5 +1,5 @@
-"""Tests for the Detect&Monitor-style additions: fuel_usage,
-clean/stint/total/rolling averages, and traffic time gaps.
+"""Tests for the Detect&Monitor-style additions: clean/stint/total/rolling
+averages, and traffic time gaps.
 """
 
 from __future__ import annotations
@@ -92,25 +92,11 @@ def _make_lap(**kwargs) -> LapTelemetry:
 
 
 # ---------------------------------------------------------------------------
-# fuel_usage
+# Fuel per lap
 # ---------------------------------------------------------------------------
 
 
-def test_fuel_usage_basic():
-    laps = [
-        _make_lap(fuel_start=0.50, fuel_end=0.45),
-        _make_lap(fuel_start=0.45, fuel_end=0.40),
-        _make_lap(fuel_start=0.40, fuel_end=0.35),
-    ]
-    stint = StintTelemetry.from_laps(laps)
-    fu = stint.fuel_usage
-    assert fu["mean_pct"] == pytest.approx(5.0, abs=0.1)
-    assert fu["last_fuel_pct"] == pytest.approx(35.0, abs=0.1)
-    assert fu["laps_remaining"] == pytest.approx(7.0, abs=0.1)
-    assert len(fu["per_lap_pct"]) == 3
-
-
-def test_fuel_usage_excludes_race_start_from_mean():
+def test_the_fuel_per_lap_leaves_a_race_start_out_of_the_mean():
     # Race-start lap with weird consumption would pollute the mean.
     rs = _make_lap(fuel_start=0.50, fuel_end=0.30, race_start=True)
     flying = [
@@ -119,9 +105,8 @@ def test_fuel_usage_excludes_race_start_from_mean():
     ]
     stint = StintTelemetry.from_laps([rs, *flying])
     assert 1 in stint.race_start_lap_indices
-    fu = stint.fuel_usage
     # mean only across the two flying laps (5%) — not across all three (10%).
-    assert fu["mean_pct"] == pytest.approx(5.0, abs=0.1)
+    assert stint.trends["fuel_pct_per_lap_mean"] == pytest.approx(5.0, abs=0.1)
 
 
 # ---------------------------------------------------------------------------

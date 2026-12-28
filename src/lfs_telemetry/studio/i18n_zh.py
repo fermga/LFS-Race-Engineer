@@ -1493,13 +1493,7 @@ ZH: dict[str, str] = {
     (
         "Highest speed recorded across all displayed laps. The number after L identifies the lap."
     ): "所有显示圈次中的最高车速。L 后的数字表示圈次。",
-    (
-        "The strongest sideways acceleration recorded in either direction, in multiples of gravity."
-    ): "左右两个方向中记录到的最大横向加速度，以重力加速度的倍数表示。",
-    (
-        "The strongest acceleration or braking recorded, in multiples of gravity. Both "
-        "directions count as positive."
-    ): "记录到的最大加速或制动强度，以重力加速度的倍数表示。两个方向均取正值。",
+    "Acceleration or braking, whichever is stronger, in g. The 99th percentile reduces the effect of isolated spikes.": "加速或制动中较强的一个，单位为 g。使用第 99 百分位数减小孤立尖峰的影响。",
     "Fastest valid time in sector {n}. The number after L identifies the lap.": "第 {n} 计时段的最快有效用时。L 后的数字表示圈次。",
     (
         "Each point shows the percentage of fuel left in the tank at the end of that lap."

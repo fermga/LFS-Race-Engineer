@@ -18,7 +18,7 @@ from ....signs import (
     TYRE_GROOVES,
     TYRE_SHAPE,
 )
-from ....telemetry.constants import WHEEL_ORDER_CANON
+from ....telemetry.constants import SPEED_MS_TO_KMH, WHEEL_ORDER_CANON
 from ....telemetry.tyre_state import TyreState, grip_in_hand, state_of
 from ...i18n import tr
 from ...theme import (
@@ -187,7 +187,7 @@ class TyreRiskWindow(_LiveModuleWindow):
             # says nothing about the tyres when the data come back.
             self._reset_smoothing()
             return
-        speed_ms = float(snap.get("view_speed_kmh") or 0.0) / 3.6
+        speed_ms = float(snap.get("view_speed_kmh") or 0.0) / SPEED_MS_TO_KMH
         for corner in WHEEL_ORDER_CANON:
             hold = self._light_hold[corner]
             for light in LIGHTS:

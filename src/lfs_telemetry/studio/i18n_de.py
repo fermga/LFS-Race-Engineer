@@ -1918,19 +1918,7 @@ DE: dict[str, str] = {
     ("Highest speed recorded across all displayed laps. The number after L identifies the lap."): (
         "Höchste Geschwindigkeit aller angezeigten Runden. Die Zahl nach L gibt die Runde an."
     ),
-    (
-        "The strongest sideways acceleration recorded in either direction, in multiples of gravity."
-    ): (
-        "Stärkste gemessene Querbeschleunigung in einer der beiden Richtungen als Vielfaches "
-        "der Erdbeschleunigung."
-    ),
-    (
-        "The strongest acceleration or braking recorded, in multiples of gravity. Both "
-        "directions count as positive."
-    ): (
-        "Stärkste gemessene Beschleunigung oder Verzögerung als Vielfaches der "
-        "Erdbeschleunigung. Beide Richtungen zählen positiv."
-    ),
+    "Acceleration or braking, whichever is stronger, in g. The 99th percentile reduces the effect of isolated spikes.": "Beschleunigung oder Verzögerung in g, je nachdem, welche stärker ist. Das 99. Perzentil verringert den Einfluss einzelner Spitzen.",
     "Fastest valid time in sector {n}. The number after L identifies the lap.": "Schnellste gültige Zeit in Sektor {n}. Die Zahl nach L gibt die Runde an.",
     "Each point shows the percentage of fuel left in the tank at the end of that lap.": "Jeder Punkt zeigt den Tankfüllstand in Prozent am Ende der jeweiligen Runde.",
     (

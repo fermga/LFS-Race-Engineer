@@ -1863,16 +1863,7 @@ IT: dict[str, str] = {
         "carburante di un giro valido."
     ),
     "Highest speed recorded across all displayed laps. The number after L identifies the lap.": "Velocità più alta registrata nei giri visualizzati. Il numero dopo L identifica il giro.",
-    (
-        "The strongest sideways acceleration recorded in either direction, in multiples of gravity."
-    ): "Massima accelerazione laterale registrata a destra o a sinistra, espressa in g.",
-    (
-        "The strongest acceleration or braking recorded, in multiples of gravity. Both directions "
-        "count as positive."
-    ): (
-        "Massima accelerazione o decelerazione in frenata registrata, espressa in g. Il valore è "
-        "positivo in entrambi i casi."
-    ),
+    "Acceleration or braking, whichever is stronger, in g. The 99th percentile reduces the effect of isolated spikes.": "Accelerazione o frenata in g, la più intensa delle due. Il 99º percentile riduce l’effetto dei picchi isolati.",
     "Fastest valid time in sector {n}. The number after L identifies the lap.": "Miglior tempo valido nel settore {n}. Il numero dopo L identifica il giro.",
     "Each point shows the percentage of fuel left in the tank at the end of that lap.": (
         "Ogni punto indica la percentuale di carburante rimasta nel serbatoio alla fine di quel "

@@ -841,8 +841,9 @@ session. **Tous les tours** rétablit la vue d’ensemble.
   deux tours et au rouge sous un tour.
 
 La vitesse de pointe et les pics d’accélération indiquent le tour où chaque
-maximum a été atteint. Le pic longitudinal tient compte de l’accélération et du
-freinage en valeur absolue.
+maximum a été atteint. Le pic longitudinal tient compte de l’accélération et
+du freinage en valeur absolue. Comme dans l’analyse d’un tour, les deux pics
+utilisent le 99ᵉ centile pour atténuer les valeurs isolées.
 
 ### 8.2. Graphiques tour par tour
 

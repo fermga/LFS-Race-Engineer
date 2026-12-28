@@ -825,7 +825,8 @@ gerekir. **Tüm turlar** seçeneği genel görünümü geri getirir.
 
 En yüksek hız ve en yüksek ivme değerlerinde, her tepe değerin yapıldığı tur
 belirtilir. Boyuna tepe değer, hızlanmayı ve frenlemeyi mutlak değer olarak
-kapsar.
+kapsar. Bir turun analizinde olduğu gibi, iki tepe değer de tekil
+sıçramaların etkisini azaltmak için 99. yüzdelik dilimi kullanır.
 
 ### 8.2. Tur tur grafikler
 

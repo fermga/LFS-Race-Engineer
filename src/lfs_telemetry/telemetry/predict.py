@@ -136,18 +136,6 @@ class SplitPredictor:
             total += best
         return total
 
-    def best_cumulative_at_split(self, split_idx: int) -> int | None:
-        """SPB-cumulative time at the end of segment ``split_idx``."""
-        if split_idx < 1 or split_idx > self.n_segments:
-            return None
-        total = 0
-        for i in range(1, split_idx + 1):
-            v = self.best_segments_ms.get(i)
-            if v is None:
-                return None
-            total += v
-        return total
-
     def predicted_lap_ms(
         self,
         *,
@@ -194,34 +182,6 @@ class SplitPredictor:
         if self.best_lap_ms is None:
             return None
         return int(max(elapsed_ms, self.best_lap_ms))
-
-    def delta_to_best_ms(
-        self,
-        *,
-        elapsed_ms: int,
-        last_split_idx: int,
-    ) -> int | None:
-        """Live delta to the personal best at the same point in lap.
-
-        Positive = slower than PB, negative = faster.
-        """
-        cum_best = self.best_cumulative_at_split(last_split_idx) if last_split_idx > 0 else 0
-        if cum_best is None:
-            return None
-        # Add the partial elapsed since the last split to the cumulative
-        # best at the last split → that's the comparable time.
-        # However ``elapsed_ms`` is total since lap start, not since
-        # the last split, so the comparison is direct: actual_cum vs
-        # best_cum at the same split crossing point.
-        if last_split_idx == 0:
-            # No split yet — nothing to compare against.
-            return None
-        # We compare actual cumulative at the last completed split
-        # against the personal-best cumulative at that same split.
-        actual_at_split = self._current_splits_ms.get(last_split_idx)
-        if actual_at_split is None:
-            return None
-        return int(actual_at_split - cum_best)
 
     # ------------------------------------------------------------------
     # Persistence

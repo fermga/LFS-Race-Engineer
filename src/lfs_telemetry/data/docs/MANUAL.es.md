@@ -821,9 +821,10 @@ de la misma sesión. **Todas las vueltas** recupera la vista general.
   medio. Se marca en ámbar por debajo de dos vueltas y en rojo por debajo
   de una.
 
-La velocidad punta y los picos de aceleración indican en qué vuelta
-se registraron. El pico longitudinal incluye tanto aceleración como
-frenada en valor absoluto.
+La velocidad punta y los picos de aceleración indican en qué vuelta se
+registraron. El pico longitudinal incluye tanto aceleración como frenada en
+valor absoluto. Como en el análisis de una vuelta, los dos picos usan el
+percentil 99 para reducir el efecto de valores aislados.
 
 ### 8.2. Gráficas por vuelta
 

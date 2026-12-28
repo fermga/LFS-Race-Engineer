@@ -61,6 +61,8 @@ def make_lap(
             "speed_ms": 30.0 + 10.0 * np.sin(time_ms / 4000.0),
         }
     )
+    for column in raw.columns.intersection(list(extra or {})):
+        raw[column] = (extra or {})[column]  # the enriched table only adds columns to it
     data: dict[str, object] = {column: raw[column].to_numpy() for column in raw.columns}
     for column in CHANNELS if columns is None else columns:
         if column not in data:

@@ -815,9 +815,10 @@ sessione. **Tutti i giri** ripristina la panoramica.
   per il consumo medio. Diventa arancione sotto i due giri e rosso sotto un
   giro.
 
-La velocità massima e i picchi di accelerazione indicano il giro in cui è stato
-raggiunto ogni massimo. Il picco longitudinale considera accelerazione e frenata
-in valore assoluto.
+La velocità massima e i picchi di accelerazione indicano il giro in cui è
+stato raggiunto ogni massimo. Il picco longitudinale considera accelerazione
+e frenata in valore assoluto. Come nell’analisi di un giro, i due picchi
+usano il 99º percentile per ridurre l’effetto dei valori isolati.
 
 ### 8.2. Grafici giro per giro
 

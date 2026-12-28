@@ -11,7 +11,6 @@ import pandas as pd
 import pytest
 
 from lfs_telemetry.telemetry import LapTelemetry
-from lfs_telemetry.telemetry.calibrate import CarSpec
 from lfs_telemetry.telemetry.corner_report import (
     APPROACH_M,
     HOLDS_KMH,
@@ -22,6 +21,7 @@ from lfs_telemetry.telemetry.corner_report import (
     zone_times,
     zones,
 )
+from lfs_telemetry.telemetry.observables import CarSpec
 
 G = 9.80665
 N = 3001  # one sample per metre of a 3000 m lap

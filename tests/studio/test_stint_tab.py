@@ -157,6 +157,20 @@ def test_the_fuel_tiles_give_the_use_in_percent_once(studio, three_laps):
     )
 
 
+def test_the_fuel_left_and_the_tank_beside_it_are_of_the_same_lap(studio, three_laps):
+    """With a stop at the end, the laps were of one lap and the level of another."""
+    tab, bus, loader = studio
+
+    deliver_laps(
+        bus, loader, [*three_laps, analysis_lap("stop.csv", fuel_start=0.40, pit_stop=True)]
+    )
+
+    assert _tile(tab, "fuel_left") == (
+        tr("{laps:.1f} laps").format(laps=17.0),
+        tr("{pct:.1f} % in the tank").format(pct=42.5),
+    )
+
+
 @pytest.mark.parametrize(
     ("fuel_start", "level"),
     [(0.065, "warn"), (0.040, "bad")],  # 1.6 laps left, 0.6 laps left

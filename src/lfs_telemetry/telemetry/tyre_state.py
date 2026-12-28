@@ -50,6 +50,8 @@ from typing import Any, NamedTuple
 
 import numpy as np
 
+from .constants import SPEED_MS_TO_KMH
+
 #: Tyre load below which a wheel counts as in the air, N.
 MIN_LOAD_N = 50.0
 
@@ -70,7 +72,7 @@ FAR_PAST_PEAK = 3.0
 
 #: A wheel that stops with the car is not a lock-up, and a slip angle
 #: means nothing at walking pace.
-LOCK_MIN_SPEED_MS = 25.0 / 3.6
+LOCK_MIN_SPEED_MS = 25.0 / SPEED_MS_TO_KMH
 SLIDE_MIN_SPEED_MS = 3.0
 
 

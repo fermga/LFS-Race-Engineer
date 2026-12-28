@@ -62,9 +62,15 @@ import pandas as pd
 
 from . import lap_cache as _lap_cache
 from .channels import ChannelInfo, channel_info, channels_by_group
-from .constants import SPEED_MS_TO_KMH
+from .constants import GRAVITY, SPEED_MS_TO_KMH
 from .csv_meta import KIND_IMPORT, KIND_LAP, KIND_SESSION, read_preamble
-from .derived import coerce_numeric_columns, enrich_dataframe, ground_speed_ms, sample_period_s
+from .derived import (
+    coerce_numeric_columns,
+    enrich_dataframe,
+    ground_speed_ms,
+    sample_period_s,
+    track_code,
+)
 from .frames import world_to_car
 from .lap_position import RULER_COLUMN, TRAVELLED_COLUMN, LapAxis, lap_axis_from_frame
 from .observables import CarSpec, car_spec_for
@@ -72,6 +78,9 @@ from .replay import read_csv_dataframe
 from .session_naming import lap_index_of
 from .track.loader import cached_track_geometry
 
+#: A peak is the level the car reaches for the top 1 % of the lap, not one
+#: sample: a kerb or a contact does not set it.
+PEAK_PERCENTILE: float = 99.0
 #: How far beyond its first or last sample the position/time relation of a
 #: lap is carried on. A per-lap file is cut when LFS reports the lap, which
 #: is a few metres after the line, so the line itself is usually just
@@ -459,14 +468,7 @@ class LapTelemetry:
         declared = self.meta.get("track")
         if isinstance(declared, str) and declared.strip():
             return declared.strip().upper()
-        df = self.raw
-        if "ctx_track" not in df.columns or not len(df):
-            return None
-        values = df["ctx_track"].dropna().astype(str).str.strip()
-        values = values[values != ""]
-        if values.empty:
-            return None
-        return str(values.mode().iloc[0]).upper()
+        return track_code(self.raw)
 
     @cached_property
     def track_length_m(self) -> float | None:
@@ -697,6 +699,12 @@ class LapTelemetry:
         number of the lap in its session (the one in the file name or in
         the preamble). Keys without a value are left out, except ``car``.
 
+        The peaks are of the lap itself, not of what the file has before the
+        line or after it: ``top_speed_kmh`` over the ground (by the
+        speedometer when the lap has no OutSim velocity), and ``peak_lat_g``,
+        ``peak_braking_g``, ``peak_traction_g`` and the larger of these two,
+        ``peak_long_g``, each the level of :data:`PEAK_PERCENTILE`.
+
         ``basic_outsim`` says the capture was made with the basic OutSim
         packet (see :attr:`is_basic_outsim`).
 
@@ -718,9 +726,11 @@ class LapTelemetry:
         out["schema_version"] = self.schema_version
         out["basic_outsim"] = bool(self.is_basic_outsim)
         out.update(fuel_of_the_lap(df))
-        speed = _speed_over_ground(df)
-        if speed is not None and np.isfinite(speed).any():
-            out["top_speed_kmh"] = float(np.nanmax(speed) * SPEED_MS_TO_KMH)
+        body = self.axis.body
+        for speeds in (ground_speed_ms(df), _speedometer(df)):
+            if speeds is not None and np.isfinite(speeds[body]).any():
+                out["top_speed_kmh"] = float(np.nanmax(speeds[body]) * SPEED_MS_TO_KMH)
+                break
         if "accel_x" in df and "accel_y" in df and "heading" in df and len(df):
             # OutSim acceleration is a world-frame vector: rotate it by the
             # heading before splitting it into longitudinal and lateral.
@@ -729,8 +739,10 @@ class LapTelemetry:
                 pd.to_numeric(df["accel_y"], errors="coerce"),
                 pd.to_numeric(df["heading"], errors="coerce"),
             )
-            out["peak_long_g"] = _peak_abs(a_long) / self.car.g
-            out["peak_lat_g"] = _peak_abs(a_lat) / self.car.g
+            out["peak_lat_g"] = _peak(np.abs(a_lat[body])) / GRAVITY
+            out["peak_braking_g"] = max(_peak(-a_long[body]), 0.0) / GRAVITY
+            out["peak_traction_g"] = max(_peak(a_long[body]), 0.0) / GRAVITY
+            out["peak_long_g"] = max(out["peak_braking_g"], out["peak_traction_g"])
         if "ctx_pit_stop_count" in df and len(df):
             pc = pd.to_numeric(df["ctx_pit_stop_count"], errors="coerce")
             pc = pc.dropna()
@@ -744,7 +756,7 @@ class LapTelemetry:
                     # the pits from the lap out of them (lap_averages).
                     counts = pd.to_numeric(df["ctx_pit_stop_count"], errors="coerce")
                     stopped = np.flatnonzero(counts.to_numpy(dtype=float) > p_start)
-                    where = _share_driven(df, int(stopped[0]), speed)
+                    where = _share_driven(df, int(stopped[0]))
                     if where is not None:
                         out["pit_stop_at"] = where
         return out
@@ -811,10 +823,10 @@ class LapTelemetry:
         )
 
 
-def _peak_abs(values: np.ndarray) -> float:
-    """Largest magnitude among the finite samples (NaN when there are none)."""
-    finite = np.abs(values[np.isfinite(values)])
-    return float(finite.max()) if finite.size else float("nan")
+def _peak(values: np.ndarray) -> float:
+    """The level ``values`` reach for :data:`PEAK_PERCENTILE` (NaN without any)."""
+    finite = values[np.isfinite(values)]
+    return float(np.percentile(finite, PEAK_PERCENTILE)) if finite.size else float("nan")
 
 
 def _read_capture(path: Path) -> pd.DataFrame:
@@ -907,18 +919,20 @@ def _last_positive(df: pd.DataFrame, column: str) -> float | None:
     return float(values[-1]) if values.size else None
 
 
+def _speedometer(df: pd.DataFrame) -> np.ndarray | None:
+    """What the dashboard shows, one value per row; ``None`` without that column."""
+    if "speed_ms" not in df.columns:
+        return None
+    return pd.to_numeric(df["speed_ms"], errors="coerce").to_numpy(dtype=float)
+
+
 def _speed_over_ground(df: pd.DataFrame) -> np.ndarray | None:
     """How fast the car moves, one value per row.
 
     The OutSim ground speed; rows (or files) without it fall back to the
     speedometer, which follows the wheels. ``None`` when there is neither.
     """
-    ground = ground_speed_ms(df)
-    speedo = (
-        pd.to_numeric(df["speed_ms"], errors="coerce").to_numpy(dtype=float)
-        if "speed_ms" in df.columns
-        else None
-    )
+    ground, speedo = ground_speed_ms(df), _speedometer(df)
     if ground is None:
         return speedo
     if speedo is None:
@@ -926,12 +940,13 @@ def _speed_over_ground(df: pd.DataFrame) -> np.ndarray | None:
     return np.where(np.isfinite(ground), ground, speedo)
 
 
-def _share_driven(df: pd.DataFrame, row: int, speed: np.ndarray | None) -> float | None:
+def _share_driven(df: pd.DataFrame, row: int) -> float | None:
     """How much of the way of the file has been driven at ``row``, from 0 to 1.
 
     By the distance covered (speed over time), which does not depend on the
     track ruler: what the ruler says inside the pit lane is not relied on.
     """
+    speed = _speed_over_ground(df)
     if speed is None or "time_ms" not in df.columns or len(df) < 2:
         return None
     time_s = pd.to_numeric(df["time_ms"], errors="coerce").to_numpy(dtype=float) / 1000.0

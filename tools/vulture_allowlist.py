@@ -406,7 +406,6 @@ _.mark_lap_invalid  # method. public API. Read by: tests (test_detect_monitor_fe
 _.mark_invalid_from_records  # method. public API. Read by: tests (test_detect_monitor_features.py); docs (README.md)
 _.race_start_lap_indices  # method. public API. Read by: tests (test_detect_monitor_features.py); docs (README.md)
 _.average_lap_time  # method. public API. Read by: tests (test_detect_monitor_features.py, test_stint.py); docs (README.md)
-_.fuel_usage  # method. public API. Read by: tests (test_detect_monitor_features.py, test_stint.py)
 
 # telemetry/track/geom3d.py
 _.save_npz  # method. heightmap cache on disk. Read by: tests (test_smx_geom3d.py)

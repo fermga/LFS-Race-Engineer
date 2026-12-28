@@ -146,16 +146,6 @@ def test_observe_split_ignores_out_of_range():
     assert p.best_lap_ms is None
 
 
-def test_delta_to_best_after_split():
-    p = SplitPredictor(n_splits=2)
-    _feed_lap(p, [28_500, 58_200], 86_500)
-    # Current lap S1 a bit slower than PB
-    p.observe_split(1, 28_900)
-    delta = p.delta_to_best_ms(elapsed_ms=29_000, last_split_idx=1)
-    # actual cum at S1 = 28_900, best cum at S1 = 28_500 → +400
-    assert delta == 400
-
-
 def test_roundtrip_persistence():
     p = SplitPredictor(n_splits=3)
     _feed_lap(p, [20_000, 40_000, 60_000], 80_000)

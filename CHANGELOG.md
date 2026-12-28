@@ -512,6 +512,13 @@ versioning; dates are UTC.
 - A version is now published only when every test passes on the same commit.
   GitHub also runs the tests of the LFS video and of the SteamVR mirror, which
   used to be skipped there.
+- **Stint** gives a lap the same peak g and top speed as its analysis. It took
+  the largest single reading of the file, so a kerb, a contact or the run to
+  the line could set them. Both now use the lap itself and, for the g, the
+  99th percentile: expect slightly lower figures in **Stint**.
+- **Fuel left** in **Stint** shows the tank level that its laps are worked out
+  from. With a pit stop at the end, the laps were of one lap and the percentage
+  beside them of another.
 
 ## [0.7.3] — 2026-12-24
 

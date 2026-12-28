@@ -2171,16 +2171,7 @@ FR: dict[str, str] = {
         "Vitesse maximale enregistrée sur l’ensemble des tours affichés. Le numéro après L "
         "identifie le tour."
     ),
-    (
-        "The strongest sideways acceleration recorded in either direction, in multiples of gravity."
-    ): ("Accélération latérale maximale enregistrée à gauche ou à droite, exprimée en g."),
-    (
-        "The strongest acceleration or braking recorded, in multiples of gravity. Both "
-        "directions count as positive."
-    ): (
-        "Pic d’accélération ou de décélération au freinage, exprimé en g. La valeur est positive "
-        "dans les deux cas."
-    ),
+    "Acceleration or braking, whichever is stronger, in g. The 99th percentile reduces the effect of isolated spikes.": "Accélération ou freinage, selon le plus intense, en g. Le 99e centile atténue les pics isolés.",
     (
         "Fastest valid time in sector {n}. The number after L identifies the lap."
     ): "Meilleur temps valide du secteur {n}. Le numéro après L identifie le tour.",

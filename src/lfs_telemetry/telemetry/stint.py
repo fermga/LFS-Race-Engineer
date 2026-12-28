@@ -180,10 +180,8 @@ class StintTelemetry:
             "num_laps_total": len(full),
             "num_laps": len(df),
             "excluded_lap_indices": excluded,
-            "car": str(full["car"].iloc[0]) if "car" in full else None,
-            "track": str(full["track"].iloc[0])
-            if "track" in full and full["track"].notna().any()
-            else None,
+            "car": _first_name(full["car"]),
+            "track": _first_name(full["track"]),
         }
         if df.empty:
             return out
@@ -211,7 +209,8 @@ class StintTelemetry:
                 out["fuel_pct_per_lap_stdev"] = out["fuel_used_frac_stdev"] * 100.0
                 last_fuel = df["fuel_end_frac"].dropna()
                 if not last_fuel.empty and mean_use > 1e-8:
-                    out["fuel_laps_remaining"] = float(last_fuel.iloc[-1] / mean_use)
+                    out["fuel_left_frac"] = float(last_fuel.iloc[-1])
+                    out["fuel_laps_remaining"] = out["fuel_left_frac"] / mean_use
 
         # Tyre work integral progression — slope per wheel (W·s gained per lap).
         for c in WHEEL_ORDER:
@@ -549,55 +548,15 @@ class StintTelemetry:
         number_of = {index: number for number, index in enumerate(indices, start=1)}
         return mean_lap_time(self._lap_times_s, [number_of[index] for index in chosen])
 
-    @cached_property
-    def fuel_usage(self) -> dict[str, Any]:
-        """Fuel-consumption summary across the stint.
-
-        Mirrors what an in-cockpit overlay needs:
-
-        * ``per_lap_pct`` — list of per-lap fuel deltas (%); race-start
-          and warmup laps included in the list but flagged via index.
-        * ``mean_pct`` / ``stdev_pct`` — across the laps of the stint
-          proper only (:attr:`stint_lap_indices`).
-        * ``last_fuel_pct`` — fuel level at the end of the last lap.
-        * ``laps_remaining`` — last_fuel_pct / mean_pct (None if no
-          consumption observed yet).
-        * ``per_lap_frac`` / ``mean_frac`` — the same per-lap figures and
-          their mean as fractions of the tank (0..1).
-
-        A lap with a refuel has no consumption: NaN in the lists, and
-        left out of the mean.
-        """
-        full = self.per_lap
-        if full.empty or "fuel_pct_used" not in full.columns:
-            return {}
-        per_lap = full["fuel_pct_used"].tolist()
-        flying_mask = full["lap_index"].isin(self.stint_lap_indices)
-        flying_use = full.loc[flying_mask, "fuel_pct_used"].dropna()
-        out: dict[str, Any] = {
-            "per_lap_pct": per_lap,
-            "mean_pct": (float(flying_use.mean()) if not flying_use.empty else None),
-            "stdev_pct": (float(flying_use.std(ddof=0)) if len(flying_use) > 1 else None),
-            "per_lap_frac": full["fuel_used_frac"].tolist(),
-            "mean_frac": (float(flying_use.mean()) / 100.0 if not flying_use.empty else None),
-        }
-        if "fuel_pct_end" in full.columns:
-            last = full["fuel_pct_end"].dropna()
-            out["last_fuel_pct"] = float(last.iloc[-1]) if not last.empty else None
-        else:
-            out["last_fuel_pct"] = None
-        mean_use = out["mean_pct"]
-        last_fuel = out["last_fuel_pct"]
-        if mean_use and mean_use > 1e-6 and last_fuel is not None:
-            out["laps_remaining"] = float(last_fuel / mean_use)
-        else:
-            out["laps_remaining"] = None
-        return out
-
 
 # ---------------------------------------------------------------------------
 # Internals
 # ---------------------------------------------------------------------------
+
+
+def _first_name(names: pd.Series) -> str | None:
+    """The first of ``names`` that a lap says; ``None`` when none does."""
+    return next((name for name in names if isinstance(name, str) and name), None)
 
 
 def _slope(x: pd.Series, y: pd.Series) -> float:
@@ -681,7 +640,6 @@ def _lap_metrics(idx: int, lap: LapTelemetry) -> dict[str, Any]:
             row[f"vert_load_max_n_{wheel}"] = float(peak_load.max())
     row.update(_aid_metrics(raw, enr))
     row.update(_ffb_metrics(raw, lap.car))
-    row.update(_engine_metrics(raw))
     # Brake bias mean across the lap (only braking samples).
     if "brake_bias_front_real" in enr:
         bias = enr["brake_bias_front_real"].dropna()
@@ -844,14 +802,3 @@ def _ffb_metrics(raw: pd.DataFrame, car: CarSpec) -> dict[str, Any]:
     if origin == "car" and not finite.empty:
         clip = float((finite >= reference).mean())
     return {"ffb_reference_nm": reference, "ffb_clip_fraction": clip}
-
-
-def _engine_metrics(raw: pd.DataFrame) -> dict[str, Any]:
-    """Engine / oil temperatures: maximum and value at the end of the lap."""
-    out: dict[str, Any] = {}
-    for column, key in (("eng_temp_c", "eng_temp"), ("oil_temp_c", "oil_temp")):
-        values = _finite(raw, column)
-        if values.size:
-            out[f"{key}_max_c"] = float(values.max())
-            out[f"{key}_end_c"] = float(values[-1])
-    return out

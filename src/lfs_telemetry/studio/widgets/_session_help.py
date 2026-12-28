@@ -62,13 +62,13 @@ def session_help(title: str) -> str:
         )
     if title == tr("Peak lateral g"):
         return tr(
-            "The strongest sideways acceleration recorded in either direction, in multiples of "
-            "gravity."
+            "Lateral acceleration in either direction, in g. The 99th percentile reduces the "
+            "effect of isolated spikes."
         )
     if title == tr("Peak longitudinal g"):
         return tr(
-            "The strongest acceleration or braking recorded, in multiples of gravity. Both "
-            "directions count as positive."
+            "Acceleration or braking, whichever is stronger, in g. The 99th percentile reduces "
+            "the effect of isolated spikes."
         )
     if title == tr("Time to find"):
         return tr(

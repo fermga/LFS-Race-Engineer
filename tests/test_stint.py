@@ -447,8 +447,13 @@ def test_fuel_per_lap_is_a_fraction_of_the_tank() -> None:
     assert stint.trends["fuel_used_frac_mean"] == pytest.approx(0.025)
     assert stint.trends["fuel_pct_per_lap_mean"] == pytest.approx(2.5)
     assert stint.trends["fuel_laps_remaining"] == pytest.approx(18.0)
-    assert stint.fuel_usage["mean_frac"] == pytest.approx(0.025)
-    assert stint.fuel_usage["per_lap_frac"] == pytest.approx([0.025, 0.025])
+
+
+def test_a_stint_without_a_car_or_a_track_does_not_call_them_none() -> None:
+    """The tile of the laps read "None · None"."""
+    frame = _synthetic_lap_df().drop(columns=["car"])
+    trends = StintTelemetry.from_laps([LapTelemetry.from_dataframe(frame)]).trends
+    assert trends["car"] is None and trends["track"] is None
 
 
 def test_a_lap_with_a_refuel_does_not_count_as_a_lap_that_used_nothing() -> None:
@@ -470,7 +475,6 @@ def test_a_lap_with_a_refuel_does_not_count_as_a_lap_that_used_nothing() -> None
     # 3 % with the refuel lap counted as zero.
     assert stint.trends["fuel_pct_per_lap_mean"] == pytest.approx(4.0)
     assert stint.trends["fuel_laps_remaining"] == pytest.approx(0.56 / 0.04)
-    assert stint.fuel_usage["mean_pct"] == pytest.approx(4.0)
 
 
 def test_per_lap_row_keeps_every_group_of_columns() -> None:
@@ -480,8 +484,7 @@ def test_per_lap_row_keeps_every_group_of_columns() -> None:
         "peak_long_g", "peak_lat_g", "is_race_start", "kind", "complete", "is_flying",
         "pit_in_lap", "fuel_start_frac", "fuel_end_frac", "fuel_used_frac", "refuel",
         "fuel_pct_start", "fuel_pct_end", "fuel_pct_used", "ffb_reference_nm",
-        "ffb_clip_fraction", "eng_temp_max_c", "eng_temp_end_c", "oil_temp_max_c",
-        "oil_temp_end_c", "tc_active_fraction", "abs_active_fraction",
+        "ffb_clip_fraction", "tc_active_fraction", "abs_active_fraction",
     }  # fmt: skip
     for c in WHEEL_ORDER:
         expected |= {
@@ -491,5 +494,4 @@ def test_per_lap_row_keeps_every_group_of_columns() -> None:
             f"tyre_temp_end_c_{c}", f"vert_load_max_n_{c}",
         }  # fmt: skip
     assert expected <= set(row.index)
-    assert row["eng_temp_max_c"] == 85.0 and row["oil_temp_end_c"] == 92.0
     assert row["vert_load_max_n_FL"] == 1500.0
