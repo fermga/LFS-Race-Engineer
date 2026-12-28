@@ -456,6 +456,15 @@ versioning; dates are UTC.
 - The delta caption of **Session info** follows the language of Studio. It
   read `DELTA` in all of them. In the channel guide (**F1**), a custom skin
   whose text colour begins with `#333` keeps that colour.
+- The laps of a pit stop are left out of the averages whichever side of the
+  finish line your box is on. The **Stint** tab and the laps of Observer took
+  every stop for the end of a lap, and the stint average of the live data for
+  the start of one. Each was right on one side of the line and, on the other,
+  threw a good lap out and kept the lap into or out of the pits.
+- The live stint average also leaves out the laps of a drive-through, and
+  finds the laps of a stop when Studio joined a race that was under way.
+- With laps ticked that do not follow on, such as 3, 7 and 8, a stop in lap 3
+  no longer takes lap 7 out of the **Stint** tab as the lap out of the pits.
 
 ## [0.7.3] — 2026-12-24
 

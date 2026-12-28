@@ -42,6 +42,7 @@ from lfs_telemetry.telemetry.protocol.packets import (
     PENALTY_30,
     PENALTY_DT,
     PENALTY_NONE,
+    PITLANE_DT,
     PITLANE_ENTER,
     PITLANE_EXIT,
     PSE_FR_DAM,
@@ -2073,3 +2074,101 @@ def test_a_radar_car_says_which_way_it_points_against_the_view_car() -> None:
     assert math.degrees(cars[2].relative_heading_rad) == pytest.approx(0.0, abs=1e-9)
     assert math.degrees(cars[3].relative_heading_rad) == pytest.approx(30.0)
     assert math.degrees(cars[4].relative_heading_rad) == pytest.approx(-45.0)
+
+
+# ---------------------------------------------------------------------------
+# The stint average and the laps the pit lane touched
+# ---------------------------------------------------------------------------
+
+
+def _laps_with_a_stop(box: str, *, done_before: int = 0) -> RaceContext:
+    """Car 1 drives six laps with a stop; ``done_before`` laps were driven before we joined.
+
+    Laps of 90 s, apart from the first (95 s), the lap into the pits (100 s)
+    and the lap out of them (120 s). The finish line runs across the pit lane.
+    """
+    ctx = RaceContext()
+    ctx.race_in_progress = 1
+    feed(ctx, is_npl(1))
+    ctx.view_player_id = 1
+
+    def lap(number: int, ms: int) -> None:
+        feed(ctx, is_lap(1, ltime=ms, etime=ms * number, laps_done=done_before + number))
+
+    def stop(laps_done: int) -> None:
+        ctx.update(InSimPit(1, done_before + laps_done, 0, 27, 0, 1, (255, 0, 2, 1), 0))
+
+    lap(1, 95_000)
+    lap(2, 90_000)
+    if box == "before the line":
+        lap(3, 90_000)
+        ctx.update(InSimPitLane(1, PITLANE_ENTER))
+        stop(3)
+        lap(4, 100_000)  # crossed on the way out of the box
+        ctx.update(InSimPitLane(1, PITLANE_EXIT))
+        lap(5, 120_000)
+    else:
+        ctx.update(InSimPitLane(1, PITLANE_ENTER))
+        lap(3, 100_000)  # crossed on the way to the box
+        stop(3)
+        ctx.update(InSimPitLane(1, PITLANE_EXIT))
+        lap(4, 120_000)
+        lap(5, 90_000)
+    lap(6, 90_600)
+    return ctx
+
+
+def _stint_average(ctx: RaceContext) -> int | None:
+    snap = build_snapshot(ctx, armed=True, samples_count=1)
+    return snap["lap_averages_ms"]["stint"]
+
+
+@pytest.mark.parametrize(
+    ("box", "pit_laps", "average"),
+    [
+        ("before the line", {4, 5}, (90_000 + 90_000 + 90_600) // 3),
+        ("after the line", {3, 4}, (90_000 + 90_000 + 90_600) // 3),
+    ],
+)
+def test_the_stint_average_leaves_out_the_laps_the_pit_lane_touched(box, pit_laps, average) -> None:
+    """The lap of a stop was LapsDone of IS_PIT, and the lap after it.
+
+    That is right for a box after the finish line. With the box before it,
+    the last flying lap was thrown out and the lap out of the pits kept.
+    """
+    ctx = _laps_with_a_stop(box)
+
+    assert ctx.pit_laps[1] - {1} == pit_laps
+    assert _stint_average(ctx) == average
+
+
+def test_the_laps_of_a_stop_are_found_after_joining_a_race_under_way() -> None:
+    """LapsDone counts from the start of the race and the list of laps from when we joined."""
+    ctx = _laps_with_a_stop("after the line", done_before=20)
+
+    assert _stint_average(ctx) == (90_000 + 90_000 + 90_600) // 3
+
+
+def test_a_drive_through_takes_its_laps_out_of_the_stint_average() -> None:
+    ctx = RaceContext()
+    ctx.race_in_progress = 1
+    feed(ctx, is_npl(1))
+    ctx.view_player_id = 1
+    for number, ms in enumerate((95_000, 90_000, 90_400), start=1):
+        feed(ctx, is_lap(1, ltime=ms, etime=ms * number, laps_done=number))
+    ctx.update(InSimPitLane(1, PITLANE_DT))
+    feed(ctx, is_lap(1, ltime=104_000, etime=400_000, laps_done=4))  # the line, inside the lane
+    ctx.update(InSimPitLane(1, PITLANE_EXIT))
+    feed(ctx, is_lap(1, ltime=97_000, etime=500_000, laps_done=5))
+    feed(ctx, is_lap(1, ltime=90_200, etime=600_000, laps_done=6))
+
+    assert _stint_average(ctx) == (90_000 + 90_400 + 90_200) // 3
+
+
+def test_the_pit_laps_of_a_car_go_with_its_laps() -> None:
+    ctx = _laps_with_a_stop("before the line")
+    assert ctx.pit_laps[1]
+
+    feed(ctx, is_rst())  # another race: the laps start again
+
+    assert ctx.lap_times_ms == {} and ctx.pit_laps == {}

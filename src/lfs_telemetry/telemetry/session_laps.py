@@ -68,7 +68,7 @@ from .corner_report import (
 )
 from .corners import Corner, corners_of
 from .lap import LAP_TIME_OFFICIAL, LapTelemetry, _last_positive
-from .lap_averages import stint_lap_numbers
+from .lap_averages import pit_lap_numbers, stint_lap_numbers
 from .track.loader import cached_track_geometry
 from .track_map import PAINT_SPEED, LapTrace, TrackAxis, lap_trace, line_paint, worst_tyre_band
 
@@ -165,7 +165,7 @@ class LapDigest:
     #: A whole lap started at speed: the kind that sets a best.
     flying: bool
     race_start: bool
-    #: The lap ended in the pit lane.
+    #: The car stopped at its box during the lap.
     pit_in: bool
     sectors_ms: tuple[int, ...] | None
     fuel_used_frac: float | None
@@ -179,6 +179,8 @@ class LapDigest:
     zones_s: tuple[float | None, ...]
     #: What orders the laps of a session (see :func:`.catalog.chronological`).
     order: tuple[Any, ...] = ()
+    #: How far along the lap that stop was, from 0 to 1 (see :mod:`.lap_averages`).
+    pit_at: float | None = None
 
     @property
     def time_s(self) -> float:
@@ -404,6 +406,7 @@ def digest_lap(
         flying=facts.is_flying,
         race_start=facts.is_race_start,
         pit_in=bool(summary.get("pit_in_lap", False)),
+        pit_at=_finite(summary.get("pit_stop_at")),
         sectors_ms=official_sectors_ms(lap),
         fuel_used_frac=_finite(summary.get("fuel_used_frac")),
         fuel_end_frac=_finite(summary.get("fuel_end_frac")),
@@ -509,10 +512,11 @@ def stint_figures(laps: Sequence[LapDigest]) -> dict[str, Any]:
     out is ``None``.
     """
     numbers = _numbers(laps)
+    stops = {place: lap.pit_at for place, lap in enumerate(laps, start=1) if lap.pit_in}
     places = stint_lap_numbers(
         len(laps),
         out_laps=[place for place, lap in enumerate(laps, start=1) if not lap.flying],
-        pit_in_laps=[place for place, lap in enumerate(laps, start=1) if lap.pit_in],
+        pit_laps=pit_lap_numbers(stops, [lap.lap for lap in laps]),
     )
     counted = [laps[place - 1] for place in places]
     out: dict[str, Any] = {

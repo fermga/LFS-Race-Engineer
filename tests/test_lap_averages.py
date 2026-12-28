@@ -10,6 +10,7 @@ from lfs_telemetry.telemetry.lap_averages import (
     compute_lap_averages,
     lap_trend,
     mean_lap_time,
+    pit_lap_numbers,
     stint_lap_numbers,
 )
 
@@ -38,7 +39,7 @@ def test_stint_excludes_lap1_pit_in_and_outlap() -> None:
     # 6 laps: L1 out-lap, L2 flying, L3 flying, L4 in-lap (pit),
     # L5 out-lap (post-pit), L6 flying.
     laps = [95_000, 90_000, 90_500, 96_000, 95_500, 90_200]
-    out = compute_lap_averages(laps, pit_in_laps=[4])
+    out = compute_lap_averages(laps, pit_laps=[4, 5])
     # stint keeps L2, L3, L6
     expected = round((90_000 + 90_500 + 90_200) / 3)
     assert out["stint"] == expected
@@ -67,16 +68,40 @@ def test_a_lap_without_a_time_is_skipped_but_keeps_its_number() -> None:
 def test_pit_lap_numbers_point_at_the_right_laps_when_a_time_is_missing() -> None:
     # Lap 2 has no time; the stop was at the end of lap 4.
     laps = [95_000, 0, 90_000, 97_000, 96_000, 90_400]
-    out = compute_lap_averages(laps, pit_in_laps=[4])
+    out = compute_lap_averages(laps, pit_laps=[4, 5])
     assert out["stint"] == round((90_000 + 90_400) / 2)  # laps 3 and 6
 
 
-def test_stint_laps_are_all_but_out_laps_and_in_laps() -> None:
-    assert stint_lap_numbers(6, out_laps=[1], pit_in_laps=[4]) == [2, 3, 6]
+def test_stint_laps_are_all_but_out_laps_and_pit_laps() -> None:
+    assert stint_lap_numbers(6, out_laps=[1], pit_laps=[4, 5]) == [2, 3, 6]
     assert stint_lap_numbers(3) == [1, 2, 3]
     assert stint_lap_numbers(0) == []
-    # Two stops in a row, and a stop on the last lap.
-    assert stint_lap_numbers(6, out_laps=[1], pit_in_laps=[2, 3, 6]) == [5]
+    # A drive-through takes one lap alone, and a lap beyond the last is nobody's.
+    assert stint_lap_numbers(6, out_laps=[1], pit_laps=[3, 6, 7]) == [2, 4, 5]
+
+
+def test_the_laps_of_a_stop_are_the_lap_into_the_pits_and_the_lap_out_of_them() -> None:
+    """Which two they are depends on the side of the finish line the box is on.
+
+    The stop was taken for the end of a lap in the files and for its start
+    in the live data: each was right on one side of the line only.
+    """
+    # Box before the line: the stop ends lap 4, and lap 5 starts in the pit lane.
+    assert pit_lap_numbers({4: 0.97}) == {4, 5}
+    # Box after the line: lap 3 ended in the pit lane, and the stop opens lap 4.
+    assert pit_lap_numbers({4: 0.03}) == {3, 4}
+    assert pit_lap_numbers({4: None}) == {4, 5}, "as before, where the place is not known"
+    assert pit_lap_numbers({2: 0.9, 6: 0.1}) == {2, 3, 5, 6}
+    assert pit_lap_numbers({}) == set()
+
+
+def test_a_lap_that_does_not_follow_on_is_not_the_other_lap_of_a_stop() -> None:
+    """Laps 3, 7 and 8 of a session ticked by hand: the stop of lap 3 took lap 7 with it."""
+    assert pit_lap_numbers({1: 0.97}, [3, 7, 8]) == {1}
+    assert pit_lap_numbers({2: 0.03}, [3, 7, 8]) == {2}
+    assert pit_lap_numbers({2: 0.97}, [3, 7, 8]) == {2, 3}
+    assert pit_lap_numbers({2: 0.97}, [None, None, None]) == {2, 3}
+    assert pit_lap_numbers({3: 0.97}, [3, 7, 8]) == {3}, "no lap after the last"
 
 
 def test_clean_laps_are_within_103_percent_of_the_best_lap_left_in() -> None:

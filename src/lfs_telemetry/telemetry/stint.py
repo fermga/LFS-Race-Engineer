@@ -47,7 +47,12 @@ import pandas as pd
 from .catalog import chronological
 from .derived import sample_period_s, steer_torque_reference_nm
 from .lap import LapTelemetry
-from .lap_averages import clean_lap_numbers, mean_lap_time, stint_lap_numbers
+from .lap_averages import (
+    clean_lap_numbers,
+    mean_lap_time,
+    pit_lap_numbers,
+    stint_lap_numbers,
+)
 from .observables import CarSpec
 from .protocol.packets import DL_ABS, DL_TC, WHEEL_ORDER
 from .sectors import TheoreticalBest, theoretical_best
@@ -476,12 +481,13 @@ class StintTelemetry:
                 for number, length in lengths.items()
                 if length < shortest_whole and self.laps[number - 1].axis.track_length_m is None
             }
-        pit_in = [
-            number
+        stops = {
+            number: lap.summary.get("pit_stop_at")
             for number, lap in enumerate(self.laps, start=1)
             if lap.summary.get("pit_in_lap", False)
-        ]
-        numbers = stint_lap_numbers(len(indices), out_laps=not_flying, pit_in_laps=pit_in)
+        }
+        pit_laps = pit_lap_numbers(stops, [lap.facts.lap_index for lap in self.laps])
+        numbers = stint_lap_numbers(len(indices), out_laps=not_flying, pit_laps=pit_laps)
         return [indices[number - 1] for number in numbers]
 
     @property

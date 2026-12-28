@@ -5,10 +5,17 @@ overlay (lap times from InSim) and by the stint analysis (laps loaded
 from files) alike:
 
 **stint lap**
-    A lap of the stint proper: every completed lap except the *out-laps*
-    (the first lap, driven out of the pits or off the grid, and the lap
-    after each pit stop) and the *in-laps* (the lap that ends in the
-    pits). :func:`stint_lap_numbers`.
+    A lap of the stint proper: every completed lap except the first one,
+    driven out of the pits or off the grid, and the *pit laps*.
+    :func:`stint_lap_numbers`.
+
+**pit lap**
+    A lap in which the car was in the pit lane: the lap into the pits and
+    the lap out of them. Which two laps those are depends on the side of
+    the finish line the box of the car is on, since the line runs across
+    the pit lane. The live data has the pit lane itself (IS_PLA); a lap
+    file has the place of the stop along the lap, and
+    :func:`pit_lap_numbers` tells the two laps from it.
 
 **clean lap**
     A lap that was not thrown out (invalidated, or not a racing lap at
@@ -35,7 +42,7 @@ Everything here is pure logic (no I/O, no Qt).
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 
 CLEAN_THRESHOLD = 1.03
 #: Whole laps of each car that are kept to show how its pace goes.
@@ -62,19 +69,53 @@ def stint_lap_numbers(
     n_laps: int,
     *,
     out_laps: Iterable[int] = (),
-    pit_in_laps: Iterable[int] = (),
+    pit_laps: Iterable[int] = (),
 ) -> list[int]:
     """Numbers (1-based) of the laps that belong to the stint proper.
 
     ``out_laps`` are laps known to start from the pits or the grid;
-    ``pit_in_laps`` the laps on which the driver entered the pit lane.
-    The lap after each in-lap is an out-lap too.
+    ``pit_laps`` the laps in which the car was in the pit lane (the lap
+    into the pits and the lap out of them).
     """
-    skip = {int(n) for n in out_laps}
-    for in_lap in pit_in_laps:
-        skip.add(int(in_lap))
-        skip.add(int(in_lap) + 1)
+    skip = {int(n) for n in out_laps} | {int(n) for n in pit_laps}
     return [n for n in range(1, int(n_laps) + 1) if n not in skip]
+
+
+def pit_lap_numbers(
+    stops: Mapping[int, float | None],
+    session_numbers: Sequence[int | None] | None = None,
+) -> set[int]:
+    """The pit laps of a list of laps, from where on its lap each stop was.
+
+    ``stops`` gives, for the place in the list (from 1) of each lap in
+    which the car stopped at its box, how far along that lap the stop was:
+    0 at the line, 1 at the next crossing, ``None`` if it is not known.
+
+    A box after the finish line is reached after crossing it: the stop is
+    early in its lap, and the lap before it ended in the pit lane. A box
+    before the line is left by crossing it: the stop is late in its lap,
+    and the lap after it starts in the pit lane. So the other pit lap of a
+    stop is the one before it or the one after it. Where the place is not
+    known it is taken to be the one after.
+
+    ``session_numbers`` are the numbers the laps have in their session, in
+    the order of the list. With them, the lap beside a stop in the list
+    counts only if its number follows on: of laps 3, 7 and 8 ticked by
+    hand, lap 7 is not the lap out of the pits of a stop in lap 3.
+    """
+    laps: set[int] = set()
+    for place, where in stops.items():
+        laps.add(int(place))
+        step = -1 if where is not None and where < 0.5 else 1
+        other = int(place) + step
+        if session_numbers is not None:
+            if not 1 <= other <= len(session_numbers):
+                continue
+            mine, theirs = session_numbers[int(place) - 1], session_numbers[other - 1]
+            if mine is not None and theirs is not None and theirs != mine + step:
+                continue
+        laps.add(other)
+    return laps
 
 
 def clean_lap_numbers(
@@ -133,18 +174,18 @@ def lap_trend(laps: Sequence[tuple[int, float]]) -> float | None:
 
 def compute_lap_averages(
     lap_times_ms: Iterable[int],
-    pit_in_laps: Iterable[int] = (),
+    pit_laps: Iterable[int] = (),
 ) -> dict[str, int | None]:
     """Return ``{"stint", "clean", "total"}`` averages in ms.
 
     ``lap_times_ms`` is the chronological list of completed lap times
-    (lap 1 first). ``pit_in_laps`` are the 1-based lap numbers on which
-    the driver entered the pit lane (i.e. the in-laps). Lap 1 is taken as
-    an out-lap: it starts in the pits or on the grid.
+    (lap 1 first). ``pit_laps`` are the 1-based numbers, in that list, of
+    the laps in which the car was in the pit lane. Lap 1 is taken as an
+    out-lap: it starts in the pits or on the grid.
     """
     times: list[float | None] = [_usable(t) for t in lap_times_ms]
     everything = range(1, len(times) + 1)
-    stint = stint_lap_numbers(len(times), out_laps=(1,), pit_in_laps=pit_in_laps)
+    stint = stint_lap_numbers(len(times), out_laps=(1,), pit_laps=pit_laps)
     averages = {
         "stint": mean_lap_time(times, stint),
         "clean": mean_lap_time(times, clean_lap_numbers(times)),
@@ -162,5 +203,6 @@ __all__ = [
     "compute_lap_averages",
     "lap_trend",
     "mean_lap_time",
+    "pit_lap_numbers",
     "stint_lap_numbers",
 ]
