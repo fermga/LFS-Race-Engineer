@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...telemetry import LapTelemetry
+from ...telemetry.corner_report import corner_values
 from ...telemetry.corners import Corner, corners_of
 from ...telemetry.lap_kpis import Kpi
 from .. import theme
@@ -51,7 +52,7 @@ from ..signals import SignalBus
 from ..theme import trace_color
 from ._analysis_values import LapReading, comparison, reading_sample
 from ._chart_export import add_chart_exports, add_table_exports
-from ._corner_metrics import corner_change, corner_labels, corner_values
+from ._corner_metrics import corner_change, corner_labels
 from ._delta_strip import DeltaStrip
 from ._format import signed
 from ._info_button import InfoButton

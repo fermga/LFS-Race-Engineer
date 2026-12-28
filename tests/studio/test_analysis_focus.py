@@ -13,9 +13,10 @@ from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.models.lap_set import LapSet
 from lfs_telemetry.studio.signals import SignalBus
 from lfs_telemetry.studio.widgets import corner_table, question_page
-from lfs_telemetry.studio.widgets._corner_metrics import corner_change, corner_labels, corner_values
+from lfs_telemetry.studio.widgets._corner_metrics import corner_change, corner_labels
 from lfs_telemetry.studio.widgets.center_tabs import CenterTabs
 from lfs_telemetry.studio.widgets.question_pages import PAGES, SUMMARY
+from lfs_telemetry.telemetry.corner_report import corner_values
 from lfs_telemetry.telemetry.corners import Corner, corners_of
 from lfs_telemetry.telemetry.lap_kpis import Kpi
 from tests.studio._workbook_fixtures import FakeLoader, deliver_laps, dispose, make_lap

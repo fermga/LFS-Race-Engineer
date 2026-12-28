@@ -30,7 +30,7 @@ import numpy as np
 from .constants import GRAVITY, SPEED_MS_TO_KMH, WHEEL_ORDER_CANON
 from .derived import sample_period_s
 from .lap import LapTelemetry
-from .lap_kpis import FRONT, PEDAL_FULL, PEDAL_ON, REAR
+from .lap_kpis import FRONT, PEDAL_FULL, PEDAL_ON, REAR, Kpi
 
 #: How far before a corner the search for its braking point starts, and
 #: how far after it the search for full throttle goes on, in metres.
@@ -214,6 +214,82 @@ def corner_table(
     ]
 
 
+def corner_values(
+    topic: str, lap: LapTelemetry, corners: Sequence[CornerLike], index: int
+) -> dict[str, Kpi]:
+    """What the page *topic* of Studio says of a lap in ``corners[index]``.
+
+    The corners are those of the reference: both laps are read with the same
+    edges, the same apex and the same search for the braking point.
+    """
+    corner = corners[index]
+    previous = corners[index - 1].end_m if index else None
+    data = corner_figures(lap, corner, not_before_m=previous)
+    if data is None:
+        return {}
+    position = lap.axis.position_m
+    inside = (position >= corner.start_m) & (position <= corner.end_m)
+    body = np.zeros(len(inside), dtype=bool)
+    body[lap.axis.body] = True
+    frame = lap.enriched.iloc[inside & body]
+
+    def samples(channel: str) -> np.ndarray:
+        if channel not in frame:
+            return np.array([], dtype=float)
+        values = frame[channel].to_numpy(dtype=float, na_value=np.nan)
+        return values[np.isfinite(values)]
+
+    def event(seconds: float, flag: str, wheels: tuple[str, ...] = FRONT + REAR) -> Kpi:
+        # The report counts active samples. Missing wheel data cannot certify zero.
+        if not len(frame) or any(
+            len(samples(f"wheel_{wheel}_{flag}")) != len(frame) for wheel in wheels
+        ):
+            return Kpi(None)
+        return Kpi(seconds, "s", 2)
+
+    def travel(wheels: tuple[str, ...]) -> Kpi:
+        spans = []
+        for wheel in wheels:
+            values = samples(f"wheel_{wheel}_susp_deflect_m")
+            if len(values) < 2:
+                return Kpi(None)
+            low, high = np.percentile(values, (0.5, 99.5))
+            spans.append(float(high - low) * 1000)
+        return Kpi(max(spans), "mm", 1)
+
+    def angle(channel: str) -> Kpi:
+        values = samples(channel)
+        return Kpi(math.degrees(float(np.max(np.abs(values)))) if len(values) else None, "°", 1)
+
+    result = {"time": Kpi(data.time_s, "s", 3)}
+    if topic in ("engine", "brakes"):
+        result["minimum"] = Kpi(data.min_kmh, "km/h", 1)
+    if topic in ("engine", "tyres"):
+        result["spin"] = event(data.spinning_s, "wheelspin")
+    if topic in ("brakes", "tyres"):
+        result["lock"] = event(data.locked_s, "lockup")
+    if topic in ("balance", "tyres"):
+        result["front"] = event(data.sliding_front_s, "sliding", FRONT)
+        result["rear"] = event(data.sliding_rear_s, "sliding", REAR)
+    if topic == "engine":
+        point = data.full_throttle_from_m
+        result["throttle"] = Kpi(None if point is None else point - corner.apex_m, "m")
+        result["exit"] = Kpi(data.exit_kmh, "km/h", 1)
+    elif topic == "brakes":
+        point = data.brake_from_m
+        result["brake"] = Kpi(None if point is None else corner.apex_m - point, "m")
+        result["entry"] = Kpi(data.entry_kmh, "km/h", 1)
+    elif topic == "suspension":
+        result.update(
+            front=travel(FRONT), rear=travel(REAR), roll=angle("roll"), pitch=angle("pitch")
+        )
+    elif topic == "balance":
+        result.update(
+            balance=Kpi(data.balance_deg, "°", 1), lateral=Kpi(data.peak_lateral_g, "g", 2)
+        )
+    return result
+
+
 def slowing_points(
     position_m: np.ndarray, kmh: np.ndarray, corners: Sequence[CornerLike]
 ) -> list[float | None]:
@@ -296,6 +372,7 @@ __all__ = [
     "Zone",
     "corner_figures",
     "corner_table",
+    "corner_values",
     "slowing_points",
     "zone_times",
     "zones",
