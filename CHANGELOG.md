@@ -447,6 +447,8 @@ versioning; dates are UTC.
   tell where a lap ends: no InSim, no distance block in `--outsim-opts` and no
   `--include-out-lap`. It recorded the whole drive, wrote nothing and exited
   with 0.
+- `LFS_RACE_ENGINEER_CACHE_MB` set to `inf`, `nan` or another value that is
+  no size is taken as the default of 512 MB. Opening a lap failed with it.
 
 ## [0.7.3] — 2026-12-24
 
