@@ -2624,14 +2624,14 @@ süreye göre boyanır, tek bir tur ise kendi rengini korur. Kayıtta verisi
 bulunmayan bir seçenek gri görünür. Ölçek haritanın altındadır ve tarayıcı
 seçiminizi hatırlar.
 
-**Viraj viraj** tablosu,
-[Studio’daki tablonun](#51-bir-virajı-referansla-karşılaştırma) daha kısa bir
-sürümüdür. Küçük renkli sayılar referansa göre değişimi gösterir; iyileşme
-yeşildir. **Düzlükler** ve **Tur** satırları toplamı tamamlar: satırların
-toplamı iki tur arasındaki farkı verir. Bir viraja tıkladığınızda harita o
-viraja yaklaşır, grafikler virajı her iki yanında 100 m ile gösterir ve
-araç apekse gider. Turun tamamını yeniden görmek için **Tur** satırına
-tıklayın.
+**Viraj viraj** tablosu, [Studio’daki
+tablonun](#51-bir-virajı-referansla-karşılaştırma) aynısıdır ve sütunları da
+aynıdır. Parantez içindeki sayı referansa göre değişimi, pedallarda ise
+pistte kaç metre erken veya geç olduğunu gösterir. **Düzlükler** ve **Tur**
+satırları toplamı tamamlar: satırların toplamı iki tur arasındaki farkı
+verir. Bir viraja tıkladığınızda harita o viraja yaklaşır, grafikler virajı
+her iki yanında 100 m ile gösterir ve araç apekse gider. Turun tamamını
+yeniden görmek için **Tur** satırına tıklayın.
 
 **Limit aşımı [s]** sütununda lastiklerin yaptığı her şey, lastiklerdeki
 lambasının renginde küçük bir işaretle ve saniyesiyle gösterilir:

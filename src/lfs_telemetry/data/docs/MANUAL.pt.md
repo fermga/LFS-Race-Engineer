@@ -2587,14 +2587,14 @@ tempo ganho ou perdido e uma volta única mantém a sua cor. Uma opção para
 a qual a captura não tem dados aparece esbatida. A escala fica por baixo
 do mapa, e o navegador lembra-se da sua escolha.
 
-**Curva a curva** é uma versão mais curta da
-[tabela do Studio](#51-comparar-uma-curva-com-a-referência). Os pequenos
-valores a cores são a variação em relação à referência, a verde quando é
-para melhor. **Retas** e **Volta** completam a soma: as linhas dão, em
-conjunto, a diferença entre as duas voltas. Clique numa curva e o mapa
-aproxima-se dela, os gráficos mostram-na com 100 m de cada lado e o carro
-vai para o seu vértice. Clique em **Volta** para voltar a ver a volta
-inteira.
+**Curva a curva** é a [tabela do
+Studio](#51-comparar-uma-curva-com-a-referência), com as mesmas colunas. O
+valor entre parênteses é a variação em relação à referência e, nos pedais,
+quantos metros mais cedo ou mais tarde na pista. **Retas** e **Volta**
+completam a soma: as linhas dão, em conjunto, a diferença entre as duas
+voltas. Clique numa curva e o mapa aproxima-se dela, os gráficos mostram-na
+com 100 m de cada lado e o carro vai para o seu vértice. Clique em **Volta**
+para voltar a ver a volta inteira.
 
 Em **Além do limite [s]**, cada coisa que os pneus fizeram tem um pequeno
 sinal com a cor da sua luz nos pneus e os seus segundos: vermelho para o

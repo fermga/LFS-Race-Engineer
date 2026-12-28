@@ -2658,14 +2658,14 @@ el tiempo ganado o perdido y una sola conserva su color. Una opción para la
 que la captura no tiene datos aparece atenuada. La escala está debajo del
 mapa, y el navegador recuerda tu elección.
 
-**Curva a curva** es una versión más corta de la
-[tabla de Studio](#51-comparar-una-curva-con-la-referencia). Las cifras
-pequeñas de color son el cambio respecto a la referencia, en verde cuando
-es a mejor. **Rectas** y **Vuelta** completan la suma, de modo que las
-filas dan la diferencia entre las dos vueltas. Pulsa una curva y el mapa
-se acerca a ella, las gráficas la muestran con 100 m a cada lado y el coche
-se coloca en su vértice. Pulsa **Vuelta** para ver de nuevo la vuelta
-entera.
+**Curva a curva** es la [tabla de
+Studio](#51-comparar-una-curva-con-la-referencia), con sus mismas columnas.
+La cifra entre paréntesis es el cambio respecto a la referencia y, en los
+pedales, cuántos metros antes o después en la pista. **Rectas** y **Vuelta**
+completan la suma, de modo que las filas dan la diferencia entre las dos
+vueltas. Pulsa una curva y el mapa se acerca a ella, las gráficas la
+muestran con 100 m a cada lado y el coche se coloca en su vértice. Pulsa
+**Vuelta** para ver de nuevo la vuelta entera.
 
 En **Pasado el límite [s]**, cada cosa que hicieron los neumáticos lleva
 un signo pequeño con el color de su luz en los neumáticos y sus segundos:

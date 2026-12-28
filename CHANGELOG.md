@@ -185,6 +185,13 @@ versioning; dates are UTC.
   it had.
 - **Redline** in the overlay settings is now **Rev limit**, which is what it
   sets: the red starts at 95 % of it. Your saved value stays.
+- **Corner by corner**, in the **Laps** view of the engineer, is now the table
+  of **Summary** in Studio, with its nine columns: **In [km/h]** and
+  **Time [s]** are new. Each figure has its change from the reference in
+  brackets, and the pedals say how many metres earlier or later. The time lost
+  is to the hundredth, with its bar beside it where there is room.
+  **Straights** and **Lap** close the table also for a lap alone.
+  **Past the limit [s]** keeps its small signs in colour.
 - **Auto** says why it shows the car on air, under the alerts of **Director**:
   a battle, a lap that improves, a contact, the leader. It used to keep its
   choice to itself.

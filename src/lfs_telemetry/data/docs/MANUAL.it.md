@@ -2593,14 +2593,14 @@ guadagnato o perso e un giro solo mantiene il suo colore. Una scelta per
 cui la registrazione non ha dati appare in grigio. La scala è sotto la
 mappa, e il browser ricorda la tua scelta.
 
-**Curva per curva** è una versione più breve della
-[tabella di Studio](#51-confrontare-una-curva-con-il-riferimento). Le
-piccole cifre colorate sono la variazione rispetto al riferimento, in verde
-quando è in meglio. **Rettilinei** e **Giro** completano la somma: le
-righe danno insieme la differenza fra i due giri. Fai clic su una curva e
-la mappa la ingrandisce, i grafici la mostrano con 100 m per lato e l’auto
-si porta al suo punto di corda. Fai clic su **Giro** per rivedere il giro
-intero.
+**Curva per curva** è la [tabella di
+Studio](#51-confrontare-una-curva-con-il-riferimento), con le stesse
+colonne. La cifra tra parentesi è la variazione rispetto al riferimento e,
+per i pedali, quanti metri prima o dopo in pista. **Rettilinei** e **Giro**
+completano la somma: le righe danno insieme la differenza fra i due giri.
+Fai clic su una curva e la mappa la ingrandisce, i grafici la mostrano con
+100 m per lato e l’auto si porta al suo punto di corda. Fai clic su **Giro**
+per rivedere il giro intero.
 
 In **Oltre il limite [s]**, ogni cosa che hanno fatto le gomme ha un
 piccolo segno del colore della sua spia sulle gomme, con i suoi secondi:

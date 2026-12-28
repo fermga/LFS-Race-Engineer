@@ -2735,14 +2735,15 @@ colorés selon le temps gagné ou perdu et un tour seul garde sa couleur. Un
 choix pour lequel la capture n’a pas de données est grisé. L’échelle se
 trouve sous la carte, et le navigateur mémorise votre choix.
 
-**Virage par virage** est une version abrégée du
-[tableau de Studio](#51-comparer-un-virage-à-la-référence). Les petits
-chiffres en couleur donnent l’écart avec la référence, en vert quand il
-est favorable. **Lignes droites** et **Tour** complètent le total : la
-somme des lignes donne l’écart entre les deux tours. Cliquez sur un virage
-et la carte zoome dessus, les graphiques le montrent avec 100 m de chaque
-côté et la voiture se place à son point de corde. Cliquez sur **Tour**
-pour revoir le tour entier.
+**Virage par virage** est le [tableau de
+Studio](#51-comparer-un-virage-à-la-référence), avec les mêmes colonnes. Le
+chiffre entre parenthèses donne l’écart avec la référence et, pour les
+pédales, le nombre de mètres plus tôt ou plus tard sur la piste. **Lignes
+droites** et **Tour** complètent le total : la somme des lignes donne
+l’écart entre les deux tours. Cliquez sur un virage et la carte zoome
+dessus, les graphiques le montrent avec 100 m de chaque côté et la voiture
+se place à son point de corde. Cliquez sur **Tour** pour revoir le tour
+entier.
 
 Dans **Au-delà de la limite [s]**, chaque chose que les pneus ont faite
 porte un petit signe de la couleur de son voyant sur les pneus, avec ses

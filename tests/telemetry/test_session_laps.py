@@ -492,6 +492,8 @@ def test_the_list_carries_the_corners_of_the_track_and_the_lap_cut_at_them():
     corners = listing["corners"]
     assert [corner["n"] for corner in corners] == list(range(1, len(corners) + 1))
     assert all(corner["start_m"] < corner["apex_m"] < corner["end_m"] for corner in corners)
+    # Which way each one turns, for the arrow beside its number: this circuit has both.
+    assert {corner["kind"] for corner in corners} == {"left", "right"}
     cut = listing["zones"]
     assert cut[0]["start_m"] == 0.0 and cut[-1]["end_m"] == pytest.approx(
         listing["length_m"], abs=0.1

@@ -78,6 +78,10 @@ LAPS_TAB = f"""
     </button>
 """
 
+#: A difference of time under this, in seconds, is neither a gain nor a loss: the
+#: ``LEVEL_S`` of the corner table of Studio, which the table of the page copies.
+LAPS_LEVEL_S = 0.05
+
 LAPS_PANEL = f"""
   <section id="laps-panel" aria-labelledby="h-laps">
     <h2>
@@ -258,8 +262,10 @@ LAPS_STYLE = """
   #laps-map-key .laps-swatch { border-top-width: 3px; }
   #laps-map-key .laps-swatch.line { border-top: 2px dashed #fff; }
   #laps-corners-box { min-width: 0; overflow-x: auto; container: laps-corners / inline-size; }
-  /* The bars beside the time lost are for a box with room for them. */
-  @container laps-corners (max-width: 660px) {
+  /* Nine columns, as in Studio: less air between them, and the bars beside the time lost
+     only in a box with room for them. */
+  #laps-corners :is(th,td) { padding-inline: 4px; }
+  @container laps-corners (max-width: 980px) {
     #laps-corners .laps-bars { display: none; }
   }
   #laps-corners th { white-space: normal; }
@@ -268,6 +274,11 @@ LAPS_STYLE = """
   #laps-corners tr[data-corner]:is(:hover,:focus-visible) td { background: color-mix(in srgb,var(--compared) 12%,transparent); }
   #laps-corners tr[data-corner]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   #laps-corners small { margin-left: 3px; font-size: 11px; }
+  /* As in the Summary of Studio: the corner is a link, the times are clocks, the lap is the foot. */
+  #laps-corners .laps-corner { color: var(--accent); white-space: pre; }
+  #laps-corners :is(.laps-clock,.laps-delta) { font-variant-numeric: tabular-nums; }
+  #laps-corners .laps-delta .laps-bar { margin-right: 6px; vertical-align: middle; }
+  #laps-corners tr.laps-whole td { background: var(--tile); font-weight: 700; }
   #laps-corners .good { color: var(--good); }
   #laps-corners .bad { color: var(--bad); }
   /* Past the limit: a small sign and its seconds for each thing the tyres did, on a
@@ -341,6 +352,13 @@ LAPS_STYLE = """
   .laps-figure u { position: absolute; top: calc(100% + 5px); transform: translateX(-50%); color: var(--dim);
     font: 600 10.5px var(--figures); text-decoration: none; }
   html[data-touch-scroll] :is(#laps-map,#laps-charts,#laps-charts *) { touch-action: none; }
+  /* The corner table has the nine columns of Studio: on a screen that is not wide it takes
+     room from the map and writes a little smaller. */
+  @container laps (max-width: 1600px) {
+    #laps-where { grid-template-columns: minmax(230px,26fr) minmax(0,74fr); }
+    #laps-corners :is(th,td) { font-size: 12px; padding-inline: 3px; }
+    #laps-corners th { font-size: 9.5px; }
+  }
   @container laps (max-width: 900px) {
     #laps-body { grid-template-columns: minmax(0,1fr); }
     #laps-where { grid-template-columns: minmax(0,1fr); }
@@ -699,26 +717,40 @@ function lapsTop(list) {
   return {best, figure:lapsFigure(laps,[{cls:"line", values:speeds, dots:i => speeds[i] === best ? "fastest" : "dots"}],
     {low, high, labels, level:best, mark:value => String(Math.round(value))})};
 }
+// The corners of the lap, as the table of the Summary of Studio has them: each figure with its
+// difference to the reference in brackets, the pedals as metres earlier or later on the track,
+// the time of each corner and what it lost or gained with its bar beside it, and at the foot
+// the straights together and the whole lap.
 function lapsCornerTable(list, reference, lap) {
   const compared = reference ? lapsCorners(list,reference,lap) : null;
   const rows = compared ? compared.rows
-    : list.corners.map((corner,i) => ({n:corner.n, i, a:null, b:lap.corners[i]})).filter(row => row.b);
-  const span = compared ? Math.max(0.05,...rows.map(row => Math.abs(row.lost)),Math.abs(compared.straights)) : 1;
-  const bar = lost => {
-    const size = Math.min(36,Math.abs(lost)/span*36);
-    return `<span class="laps-bar"><i style="width:${size.toFixed(1)}px;${lost > 0 ? "left:38px;background:var(--bad)" : `left:${(36-size).toFixed(1)}px;background:var(--good)`}"></i></span>`;
-  };
-  // More speed is good, and so is braking later and being flat out sooner.
-  const pair = (a,b,goodIfMore,digits = 0) => {
+    : list.corners.map((corner,i) => ({n:corner.n, i, a:null, b:lap.corners[i], lost:null})).filter(row => row.b);
+  // Beside another car, where each began to slow down takes the place of where the brake went on.
+  const rival = lapsRival(reference), slows = rival ? "slows_m" : "brake_m";
+  const change = (value,digits) => signed(value,digits,"±");
+  // "81 (+4)": a figure and, with a reference, its difference to it.
+  const figure = (a,b,digits = 0) => b == null ? "—" : b.toFixed(digits)+(a == null ? "" : ` (${change(b-a,digits)})`);
+  // Metres from the apex, and against the reference where on the track: earlier or later.
+  const pedal = (a,b,before) => {
     if (b == null) return "—";
-    const change = a == null ? 0 : b-a, shown = Number(change.toFixed(digits));
-    return decimal(b.toFixed(digits)) + (shown ? `<small class="${(shown > 0) === goodIfMore ? "good" : "bad"}">${esc(decimal(signed(change,digits)))}</small>` : "");
+    if (a == null) return String(Math.round(b));
+    const shift = Math.round(before ? a-b : b-a);
+    const where = !shift ? say("laps_same_metre")
+      : shift < 0 ? say("laps_earlier",{n:-shift}) : say("laps_later",{n:shift});
+    return `${Math.round(b)} (${where})`;
   };
-  // Beside another car, where each began to slow down takes the place of where the brake
-  // went on, and the time through a corner is told to the hundredth: its lap is made of
-  // ten places a second.
-  const rival = lapsRival(reference), digits = rival ? 2 : 3, slows = rival ? "slows_m" : "brake_m";
-  const lost = value => compared ? `<td class="${tone(value,true,digits)}">${signed(value,digits)}</td><td class="laps-bars">${bar(value)}</td>` : "";
+  // One scale for the corners and the straights: the lap is their sum, not one more of them.
+  const losses = compared ? [...rows.map(row => row.lost),compared.straights] : [];
+  const scale = Math.max(0,...losses.map(value => Math.abs(Number(value.toFixed(2)))));
+  const level = value => Math.abs(value) <= LAPS.level_s;
+  const bar = value => {
+    const size = scale ? Math.abs(Number(value.toFixed(2)))/scale*36 : 0;
+    const colour = level(value) ? "var(--dim)" : value > 0 ? "var(--bad)" : "var(--good)";
+    return `<span class="laps-bar laps-bars"><i style="width:${size.toFixed(1)}px;left:${(value > 0 ? 38 : 36-size).toFixed(1)}px;background:${colour}"></i></span>`;
+  };
+  const lost = (value,barred = true) => value == null ? `<td class="laps-delta off">—</td>`
+    : `<td class="laps-delta ${level(value) ? "" : value > 0 ? "bad" : "good"}">${barred ? bar(value) : ""}${change(value,2)}</td>`;
+  const time = ms => `<td class="laps-clock">${(ms/1000).toFixed(2)}</td>`;
   // What the lap did past the limit in each corner: locked, spun, slid. For each, the sign
   // that the tyres of the overlay light, small and in the colour of its lamp, with the
   // seconds; pointing at it says what it is, in the words of Studio. A slide is one thing
@@ -742,14 +774,17 @@ function lapsCornerTable(list, reference, lap) {
   const events = b => !past.some(([draw]) => draw(b)) ? "—"
     : `<span class="laps-pasts" style="grid-template-columns:${past.map(([,wide]) => wide).join(" ")}">`
       + past.map(([draw]) => draw(b) || "<i></i>").join("") + "</span>";
-  const head = [say("laps_corner"),say("laps_low_kmh"),say("laps_out_kmh"),rival ? say("laps_slows") : say("laps_brakes"),say("laps_floored"),
-    say("laps_limit"),...(compared ? [say("laps_lost"),null] : [])]
-    .map((name,i) => name == null ? `<th class="laps-bars"></th>` : `<th${i === 5 ? ' class="laps-pasts-cell"' : ""}>${esc(name)}</th>`).join("");
+  const head = [say("laps_corner"),say("laps_in_kmh"),say("laps_low_kmh"),say("laps_out_kmh"),
+    rival ? say("laps_slows") : say("laps_brakes"),say("laps_floored"),say("laps_limit"),say("laps_time_s"),say("laps_lost")]
+    .map((name,i) => `<th${i === 6 ? ' class="laps-pasts-cell"' : ""}>${esc(name)}</th>`).join("");
+  const inCorners = lap.corners.reduce((sum,corner) => sum+(corner ? corner.time_ms : 0),0);
   return `<table><thead><tr>${head}</tr></thead><tbody>`
-    + rows.map(({n,i,a,b,lost:value}) => `<tr data-corner="${i}" tabindex="0"><td>${n}</td><td>${pair(a?.min_kmh,b.min_kmh,true)}</td><td>${pair(a?.exit_kmh,b.exit_kmh,true)}</td>`
-      + `<td>${pair(a?.[slows],b[slows],false)}</td><td>${pair(a?.floored_m,b.floored_m,false)}</td><td class="laps-pasts-cell">${events(b)}</td>${lost(value)}</tr>`).join("")
-    + (compared ? `<tr><td class="off">${esc(say("laps_straights"))}</td><td colspan="5"></td>${lost(compared.straights)}</tr>`
-      + `<tr data-corner="-1" tabindex="0"><td><b>${esc(say("h_lap"))}</b></td><td colspan="5"></td><td class="${tone(compared.whole,true,3)}"><b>${signed(compared.whole,3)}</b></td><td class="laps-bars"></td></tr>` : "")
+    + rows.map(({n,i,a,b,lost:value}) => `<tr data-corner="${i}" tabindex="0"><td class="laps-corner">${n}  ${list.corners[i].kind === "left" ? "↰" : "↱"}</td>`
+      + `<td>${figure(a?.entry_kmh,b.entry_kmh)}</td><td>${figure(a?.min_kmh,b.min_kmh)}</td><td>${figure(a?.exit_kmh,b.exit_kmh)}</td>`
+      + `<td>${pedal(a?.[slows],b[slows],true)}</td><td>${pedal(a?.floored_m,b.floored_m,false)}</td>`
+      + `<td class="laps-pasts-cell">${events(b)}</td>${time(b.time_ms)}${lost(value)}</tr>`).join("")
+    + `<tr><td>${esc(say("laps_straights"))}</td><td colspan="6"></td>${time(lap.time_ms-inCorners)}${lost(compared ? compared.straights : null)}</tr>`
+    + `<tr data-corner="-1" tabindex="0" class="laps-whole"><td>${esc(say("h_lap"))}</td><td colspan="6"></td>${time(lap.time_ms)}${lost(compared ? compared.whole : null,false)}</tr>`
     + "</tbody></table>";
 }
 // One row of the charts: its name and what it reads at the place looked at, the two ends
@@ -1323,6 +1358,7 @@ function setupLaps() {
     json.dumps(
         {
             "kept": LAPS_KEPT,
+            "level_s": LAPS_LEVEL_S,
             "lines": LAPS_MAP_LINES,
             "corner": LAPS_CORNER_VIEW,
             "least_m": LAPS_LEAST_SPAN_M,
