@@ -513,6 +513,8 @@ TR: dict[str, str] = {
     "Front": "Önden",
     "Side": "Yandan",
     "Low": "Alçak",
+    "Choose captions": "Grafikleri seç",
+    "Battle": "Mücadele",
     "Captions": "Grafikler",
     "Show the standings, the driver on camera and its battle over the picture": "Görüntünün üzerinde sıralamayı, kameradaki pilotu ve mücadelesini gösterir",
     "Aerial": "Havadan",

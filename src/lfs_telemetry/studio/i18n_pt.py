@@ -526,6 +526,8 @@ PT: dict[str, str] = {
     "Front": "Frontal",
     "Side": "Lateral",
     "Low": "Rasante",
+    "Choose captions": "Escolher grafismos",
+    "Battle": "Luta",
     "Captions": "Grafismos",
     "Show the standings, the driver on camera and its battle over the picture": "Mostra sobre a imagem a classificação, o piloto em câmara e a sua luta",
     "Aerial": "Aérea",

@@ -2072,9 +2072,12 @@ prova e in qualifica; ha dieci righe, e un’auto in onda più indietro è
 mostrata fra le sue due vicine. Il pilota in onda sta in basso a sinistra
 con la posizione e il giro migliore e, quando è a meno di un secondo da
 un’altra auto, la lotta e il distacco, che compaiono anche in basso a destra
-con i due nomi. Le grafiche sono del tuo browser, che ricorda la scelta;
-seguono i tempi dell’immagine, anche in differita, e non vengono disegnate
-su un’immagine troppo piccola per leggerle né sul video dell’ingegnere.
+con i due nomi. Il pulsante accanto, **Scegli le grafiche**, ha una casella
+per ciascuna delle tre, **Classifica**, **Inquadrato** e **Lotta**: quella
+che deselezioni resta nascosta finché non la selezioni di nuovo. Le grafiche
+sono del tuo browser, che ricorda la scelta; seguono i tempi dell’immagine,
+anche in differita, e non vengono disegnate su un’immagine troppo piccola
+per leggerle né sul video dell’ingegnere.
 
 *Sessione in diretta da spettatore.* Con il selettore di finestre di un browser
 compatibile sul PC di LFS puoi rivedere fino a tre minuti di video conservati

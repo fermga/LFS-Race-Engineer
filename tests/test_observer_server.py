@@ -581,6 +581,7 @@ def test_the_page_has_a_text_for_everything_it_says():
         "clutch brake throttle steer",
         "traffic_": "pits no_track no_position alone partial",
         "map_layer_": "picture edges corners sectors line",
+        "bc_caption_": "ranks third duel",
         "laps_paint_": "lap delta speed pedals tyres",
         "laps_legend_": "delta speed pedals",
         "laps_band_": "1 2 3 4",
@@ -1576,7 +1577,7 @@ tick = async () => { polls++; };
   const count = names => Object.fromEntries([...new Set(names)].sort()
     .map(name => [name,names.filter(other => other === name).length]));
   assert.deepEqual(count(events),{blur:1,change:8,click:13,contextmenu:4,dblclick:1,focusin:1,
-    fullscreenchange:1,input:1,keydown:4,pagehide:1,pointercancel:3,pointerdown:6,pointermove:3,
+    fullscreenchange:1,input:1,keydown:4,pagehide:1,pointercancel:3,pointerdown:7,pointermove:3,
     pointerup:2,resize:2,touchend:2,webkitfullscreenchange:1});
   assert.deepEqual(count(lapsEvents),{change:9,click:8,dblclick:1,keydown:2,pointercancel:1,pointerdown:1,
     pointerleave:1,pointermove:1,pointerup:1,touchcancel:1,touchend:1,touchmove:1,touchstart:1,wheel:1});

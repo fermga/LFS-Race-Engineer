@@ -2061,9 +2061,12 @@ qualificação; tem dez linhas, e um carro em câmara mais atrás é mostrado
 entre os seus dois vizinhos. O piloto em câmara fica em baixo à esquerda com
 a posição e a melhor volta e, quando está a menos de um segundo de outro
 carro, a luta e a diferença, que aparecem também em baixo à direita com os
-dois nomes. Os grafismos são do seu navegador, que guarda a escolha; seguem
-os tempos da imagem, também em diferido, e não são desenhados numa imagem
-demasiado pequena para os ler nem no vídeo do engenheiro.
+dois nomes. O botão ao lado, **Escolher grafismos**, tem uma caixa para cada
+um dos três, **Classificação**, **Em imagem** e **Luta**: o que desmarcar
+fica oculto até voltar a marcá-lo. Os grafismos são do seu navegador, que
+guarda a escolha; seguem os tempos da imagem, também em diferido, e não são
+desenhados numa imagem demasiado pequena para os ler nem no vídeo do
+engenheiro.
 
 *Sessão em direto no modo Espectador.* Com o seletor de janelas e um navegador
 compatível no PC do LFS, pode rever até três minutos de vídeo guardados em

@@ -1966,10 +1966,12 @@ a race and the best lap in practice and qualifying; they have ten lines, and
 a car on camera further back is shown between its two neighbours. The driver
 on camera is bottom left with its position and best lap and, when it is
 within a second of another car, the battle and the gap, which also appear
-bottom right with both names. The captions belong to your browser, which
-remembers the choice; they follow the timing of the picture, also when it is
-delayed, and they are not drawn on a picture too small to read them or on
-the engineer's video.
+bottom right with both names. The button beside it, **Choose captions**, has
+a box for each of the three, **Classification**, **On camera** and
+**Battle**: a caption you untick stays out until you tick it again. The
+captions belong to your browser, which remembers the choice; they follow the
+timing of the picture, also when it is delayed, and they are not drawn on a
+picture too small to read them or on the engineer's video.
 
 *Live session in Spectator.* With the browser window picker and a supported
 browser on the LFS PC, you can review up to three minutes of video held in
