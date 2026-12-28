@@ -593,3 +593,18 @@ def test_on_a_track_without_a_table_there_are_laps_of_the_driver_and_of_nobody_e
     assert feed.wait(WAIT_S)
     assert sink.listed == [1] and sink.lists[-1]["track"] == "XY1"
     assert sink.lists[-1]["rivals"] == [] and not caplog.records
+
+
+def test_a_reset_forgets_what_was_last_seen_of_the_other_cars(raced):
+    """The count of what the cars have done starts again with them.
+
+    The same count on the same track, with the same car on screen, is news
+    after a reset, and it was taken for what had been seen before it.
+    """
+    race, feed, _sink, folder = raced
+    race.until(9, 2)
+    feed.offer(_own(folder))
+    assert feed.wait(WAIT_S)
+    assert feed._cars_seen is not None
+    feed.reset()
+    assert feed._cars_seen is None

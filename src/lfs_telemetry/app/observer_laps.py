@@ -616,7 +616,17 @@ async function syncLaps(state) {
     lapsAsked = revision;
     lapsList = list;
     const named = [...list.laps,...(list.rivals || [])];
-    for (const id of [...lapsDocs.keys()]) if (!named.some(lap => lap.id === id)) lapsDocs.delete(id);
+    // A lap that was read goes when the list has none by its number, and when it has another
+    // one: a session that starts again counts its laps from 1 once more, and what was
+    // chosen to compare was chosen among the laps of the one before.
+    let again = false;
+    for (const [id,kept] of [...lapsDocs]) {
+      const line = named.find(lap => lap.id === id);
+      const same = !!line && kept.lap === line.lap && kept.time_ms === line.time_ms;
+      if (!same) lapsDocs.delete(id);
+      if (line && !same && !lapsRivalId(id)) again = true;
+    }
+    if (again) Object.assign(lapsPick,{reference:null,compared:null,follow:true});
     await drawLaps();
   } finally { lapsLoading = false; }
 }

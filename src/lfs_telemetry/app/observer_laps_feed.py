@@ -199,6 +199,7 @@ class LapsFeed:
             self._tries.clear()
             self._revision = 0
             self._cars = CarLaps()
+            self._cars_seen = None  # its count starts again: the same count is news
             self._rivals = {}  # the sink is told to forget them, or never had any
             if had_laps:
                 self._sink.set_laps(None)
