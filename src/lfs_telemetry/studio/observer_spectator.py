@@ -32,6 +32,9 @@ _BROADCAST_EXPIRY_S = 1.5
 # LFS 0.8D: a packet followed at once by the end of the connection is ignored,
 # and one sent 50 ms before it is obeyed.
 _LAST_WORDS_S = 0.1
+# How long LFS is given to say that it has left the free view of a shot, before
+# its panels are given back anyway. Measured in LFS 0.8D: it says so in 40 ms.
+_SHOT_EXIT_S = 0.2
 
 
 class SpectatorFeed:
@@ -343,9 +346,7 @@ class SpectatorFeed:
                         await self._receive(client)
                     finally:
                         self.set_broadcast(False)
-                        client.update_spectator_hud(False, time.monotonic())
-                        client.release_replay_speed()
-                        client.release_shot()
+                        await self._give_back(client)
                         # What was just given back must reach LFS before the
                         # connection ends: the panels, the speed and the camera.
                         await asyncio.sleep(_LAST_WORDS_S)
@@ -355,6 +356,21 @@ class SpectatorFeed:
                 LOG.exception("Spectator timing interrupted")
             self._publish(None, {"insim_connected": False})
             await asyncio.sleep(5.0)
+
+    async def _give_back(self, client: InSimClient) -> None:
+        """Leave LFS as it was: the pace of its replay, its own camera and its panels, in that order.
+
+        The panels are given back from a view of a car. Seen in LFS: asked for
+        with a shot still on air, nothing was done, and the game kept the
+        tyres panel that Studio had put up.
+        """
+        client.release_replay_speed()
+        if client.release_shot():
+            for _ in range(round(_SHOT_EXIT_S / 0.01)):
+                if client.back_in_a_car_view():
+                    break
+                await asyncio.sleep(0.01)
+        client.update_spectator_hud(False, time.monotonic())
 
     async def _receive(self, client: InSimClient) -> None:
         ctx = client.context

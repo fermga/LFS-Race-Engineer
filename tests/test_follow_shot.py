@@ -469,3 +469,59 @@ def test_the_eye_does_not_lead_a_car_of_a_game_that_stands_still():
     moving = _read(shot_packet(_car(speed=40.0), SHOT_SIDE, cut=True))
     assert moving["eye"][1] == pytest.approx(led[1], abs=3e-3)
 
+
+class _Leaving:
+    """A client of LFS as the feed uses it when it ends, with a shot on air or without one."""
+
+    def __init__(self, shot: bool, answers_after: int | None) -> None:
+        self.shot, self.answers_after, self.asked, self.calls = shot, answers_after, 0, []
+
+    def release_replay_speed(self) -> None:
+        self.calls.append("speed")
+
+    def release_shot(self) -> bool:
+        self.calls.append("shot")
+        return self.shot
+
+    def back_in_a_car_view(self) -> bool:
+        self.asked += 1
+        return self.answers_after is not None and self.asked >= self.answers_after
+
+    def update_spectator_hud(self, active: bool, _now: float) -> None:
+        self.calls.append(("panels", active, self.asked))
+
+
+async def test_the_panels_are_given_back_once_lfs_has_left_the_free_view_of_a_shot(monkeypatch):
+    """Seen in LFS: stopped with a shot on air, the game kept the tyres panel that Studio had put up.
+
+    From inside the free view the panels are left alone, and they were given
+    back first and the shot let go after: nobody asked again.
+    """
+    monkeypatch.setattr(observer_spectator, "_SHOT_EXIT_S", 5.0)
+    feed = SpectatorFeed("127.0.0.1", 29999)
+    client = _Leaving(shot=True, answers_after=3)
+    await feed._give_back(client)
+    assert client.calls == ["speed", "shot", ("panels", False, 3)], "after LFS said so, not before"
+    # Without a shot there is nothing to wait for.
+    client = _Leaving(shot=False, answers_after=None)
+    await feed._give_back(client)
+    assert client.calls == ["speed", "shot", ("panels", False, 0)]
+
+
+async def test_a_game_that_does_not_answer_does_not_keep_the_feed_from_ending(monkeypatch):
+    monkeypatch.setattr(observer_spectator, "_SHOT_EXIT_S", 0.05)
+    feed = SpectatorFeed("127.0.0.1", 29999)
+    client = _Leaving(shot=True, answers_after=None)
+    await feed._give_back(client)
+    assert client.calls[:2] == ["speed", "shot"] and client.calls[2][:2] == ("panels", False)
+    assert client.asked > 1
+
+
+def test_lfs_is_back_in_a_car_view_when_it_says_so_and_a_shot_let_go_is_told_of():
+    client = _on_air(SHOT_LOW)
+    assert not client.back_in_a_car_view()
+    assert client.release_shot() is True
+    assert not client.back_in_a_car_view(), "told to leave, and still to say that it has"
+    client._dispatch(_state(7, 2))
+    assert client.back_in_a_car_view()
+    assert client.release_shot() is False, "no shot to let go"

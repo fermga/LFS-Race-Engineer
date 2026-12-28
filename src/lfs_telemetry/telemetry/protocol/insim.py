@@ -2792,9 +2792,21 @@ class InSimClient:
             + build_cpp_packet(0, 0, 0, 0, 0, 0, 0, free=False, plid=plid, view=view)
         )
 
-    def release_shot(self) -> None:
-        """Do not leave LFS in a free view that nobody will move again."""
+    def release_shot(self) -> bool:
+        """Do not leave LFS in a free view that nobody will move again. True when a shot was on air."""
+        held = self._shot is not None
         self._end_shot()
+        return held
+
+    def back_in_a_car_view(self) -> bool:
+        """Whether LFS says it is in a view of a car, where its panels can be given back.
+
+        It says so a moment after being told to leave the free view of a shot
+        (measured in LFS 0.8D: some 40 ms).
+        """
+        local = self.context.interface_mode.get(0)
+        in_free_view = (self.context.state_flags or 0) & ISS_SHIFTU
+        return not in_free_view and (local is None or local[0] == CIM_NORMAL)
 
     def _write_quietly(self, data: bytes) -> None:
         writer = self._writer
