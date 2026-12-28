@@ -1301,3 +1301,21 @@ def test_language_menu_restarts_on_yes(language, window, monkeypatch):
 
     assert restarted == [True]
     assert not window.isVisible()
+
+
+_VIDEO_HINTS = (
+    "Open the address above on one device. In the {view} panel on Session, enter the code and "
+    "press Connect within five minutes.",
+    "Click {button} within five minutes and the video connects by itself. In a page that is "
+    "already open, enter the code in the {view} panel on Session.",
+)
+
+
+@pytest.mark.parametrize("language_code", sorted(i18n.AVAILABLE_LANGS))
+def test_the_hints_of_the_video_code_name_the_view_of_the_page_as_the_page_does(language_code):
+    """They sent the reader to Overview, a name that the page gave up for Session."""
+    source = (STUDIO / "widgets" / "observer_tab.py").read_text(encoding="utf-8")
+    session = i18n.tr("Session", language=language_code)
+    for hint in _VIDEO_HINTS:
+        assert hint in source
+        assert session in i18n.tr(hint, language=language_code)

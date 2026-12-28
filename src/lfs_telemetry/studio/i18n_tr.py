@@ -528,8 +528,8 @@ TR: dict[str, str] = {
     "Driver behind": "Arkadaki pilot",
     "On camera": "Kamerada",
     "Waiting for LFS": "LFS bekleniyor",
-    "Click {button} within five minutes and the video connects by itself. In a page that is already open, enter the code in the {view} panel on Overview.": (
-        "Beş dakika içinde “{button}” düğmesine basın, video kendiliğinden bağlanır. Sayfa zaten açıksa kodu “Genel bakış” sekmesindeki “{view}” paneline girin."
+    "Click {button} within five minutes and the video connects by itself. In a page that is already open, enter the code in the {view} panel on Session.": (
+        "Beş dakika içinde “{button}” düğmesine basın, video kendiliğinden bağlanır. Sayfa zaten açıksa kodu “Seans” görünümündeki “{view}” paneline girin."
     ),
     "Hide floating controls": "Yüzen kontrolleri gizle",
     "Share over the Internet": "İnternet üzerinden paylaş",
@@ -670,7 +670,7 @@ TR: dict[str, str] = {
     "Share LFS video": "LFS videosunu paylaş",
     "Stop sharing in the browser before starting another video.": "Başka bir video başlatmadan önce tarayıcıdaki paylaşımı durdurun.",
     "Video code  {code}": "Video kodu  {code}",
-    "Open the address above on one device. In the {view} panel on Overview, enter the code and press Connect within five minutes.": "Yukarıdaki adresi tek bir cihazda açın. “Genel bakış” sekmesindeki “{view}” panelinde kodu girin ve beş dakika içinde “Bağlan” düğmesine basın.",
+    "Open the address above on one device. In the {view} panel on Session, enter the code and press Connect within five minutes.": "Yukarıdaki adresi tek bir cihazda açın. “Seans” görünümündeki “{view}” panelinde kodu girin ve beş dakika içinde “Bağlan” düğmesine basın.",
     "One device paired. To switch devices, stop video and share again.": "Bir cihaz eşleştirildi. Cihaz değiştirmek için videoyu durdurup yeniden paylaşın.",
     "If switching windows silences the game, enable “Sound when window is inactive” in the LFS sound options.": "Pencere değiştirdiğinizde oyunun sesi kesiliyorsa LFS ses seçeneklerinde “Sound when window is inactive” ayarını etkinleştirin.",
     "Choose whether to include audio, then share LFS video to get a one-use code. Timing works without a code.": "Sesin eklenip eklenmeyeceğini seçin, ardından tek kullanımlık bir kod almak için LFS videosunu paylaşın. Zamanlama için kod gerekmez.",

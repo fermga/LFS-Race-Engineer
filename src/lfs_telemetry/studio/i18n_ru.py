@@ -764,8 +764,8 @@ RU: dict[str, str] = {
     "Driver behind": "Пилот сзади",
     "On camera": "В кадре",
     "Waiting for LFS": "Ожидание LFS",
-    "Click {button} within five minutes and the video connects by itself. In a page that is already open, enter the code in the {view} panel on Overview.": (
-        "Нажмите «{button}» в течение пяти минут, и видео подключится само. Если страница уже открыта, введите код на панели «{view}» во вкладке «Обзор»."
+    "Click {button} within five minutes and the video connects by itself. In a page that is already open, enter the code in the {view} panel on Session.": (
+        "Нажмите «{button}» в течение пяти минут, и видео подключится само. Если страница уже открыта, введите код на панели «{view}» в представлении «Сессия»."
     ),
     "Hide floating controls": "Скрыть плавающую панель",
     "Share over the Internet": "Поделиться через интернет",
@@ -997,10 +997,10 @@ RU: dict[str, str] = {
     "Stop sharing in the browser before starting another video.": "Перед запуском нового видео остановите передачу в браузере.",
     "Video code  {code}": "Код видео  {code}",
     (
-        "Open the address above on one device. In the {view} panel on Overview, enter the "
+        "Open the address above on one device. In the {view} panel on Session, enter the "
         "code and press Connect within five minutes."
     ): (
-        "Откройте указанный выше адрес на одном устройстве. Во вкладке «Обзор» на панели "
+        "Откройте указанный выше адрес на одном устройстве. В представлении «Сессия» на панели "
         "«{view}» введите код и нажмите «Подключиться» в течение пяти минут."
     ),
     "One device paired. To switch devices, stop video and share again.": (

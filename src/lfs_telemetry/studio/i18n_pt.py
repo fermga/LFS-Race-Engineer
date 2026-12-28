@@ -541,8 +541,8 @@ PT: dict[str, str] = {
     "Driver behind": "Piloto atrás",
     "On camera": "Em imagem",
     "Waiting for LFS": "A aguardar o LFS",
-    "Click {button} within five minutes and the video connects by itself. In a page that is already open, enter the code in the {view} panel on Overview.": (
-        "Clique em {button} no prazo de cinco minutos e o vídeo liga-se sozinho. Se a página já estiver aberta, introduza o código no painel {view} do separador Geral."
+    "Click {button} within five minutes and the video connects by itself. In a page that is already open, enter the code in the {view} panel on Session.": (
+        "Clique em {button} no prazo de cinco minutos e o vídeo liga-se sozinho. Se a página já estiver aberta, introduza o código no painel {view} da vista Sessão."
     ),
     "Hide floating controls": "Ocultar controlos flutuantes",
     "Share over the Internet": "Partilhar pela Internet",
@@ -687,7 +687,7 @@ PT: dict[str, str] = {
     "Share LFS video": "Partilhar vídeo do LFS",
     "Stop sharing in the browser before starting another video.": "Pare a partilha no navegador antes de iniciar outro vídeo.",
     "Video code  {code}": "Código de vídeo  {code}",
-    "Open the address above on one device. In the {view} panel on Overview, enter the code and press Connect within five minutes.": "Abra o endereço acima num dispositivo. No painel {view} do separador Geral, introduza o código e prima Ligar no prazo de cinco minutos.",
+    "Open the address above on one device. In the {view} panel on Session, enter the code and press Connect within five minutes.": "Abra o endereço acima num dispositivo. No painel {view} da vista Sessão, introduza o código e prima Ligar no prazo de cinco minutos.",
     "One device paired. To switch devices, stop video and share again.": "Um dispositivo associado. Para mudar de dispositivo, pare o vídeo e volte a partilhar.",
     "If switching windows silences the game, enable “Sound when window is inactive” in the LFS sound options.": "Se o jogo ficar sem som ao mudar de janela, ative o som em segundo plano nas opções de som do LFS («Sound when window is inactive»).",
     "Choose whether to include audio, then share LFS video to get a one-use code. Timing works without a code.": "Escolha se pretende incluir som e partilhe o vídeo do LFS para obter um código de utilização única. Os tempos funcionam sem código.",

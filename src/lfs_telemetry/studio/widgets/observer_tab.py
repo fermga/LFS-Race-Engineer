@@ -1681,11 +1681,11 @@ class ObserverTab(QWidget):
                 hint = tr("One device paired. To switch devices, stop video and share again.")
             elif self._server.on_lan():
                 hint = tr(
-                    "Open the address above on one device. In the {view} panel on Overview, enter the code and press Connect within five minutes."
+                    "Open the address above on one device. In the {view} panel on Session, enter the code and press Connect within five minutes."
                 ).format(view=view)
             else:
                 hint = tr(
-                    "Click {button} within five minutes and the video connects by itself. In a page that is already open, enter the code in the {view} panel on Overview."
+                    "Click {button} within five minutes and the video connects by itself. In a page that is already open, enter the code in the {view} panel on Session."
                 ).format(button=tr("Open in browser"), view=view)
             if not self._video_timer.isActive():
                 self._video_timer.start()

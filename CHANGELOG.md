@@ -47,6 +47,8 @@ versioning; dates are UTC.
 - The views of the Observer page have new names. **Overview** is now
   **Session**, for spectators too, and the view of the race engineer that was
   **Engineer** is **Driver**. The mode of Studio is still **Race engineer**.
+  The hint under **Share LFS video** says **Session** too: it still sent you
+  to Overview.
 - **Laps** is a new view for the race engineer. It lists the laps of the
   session as each one ends, with their sectors, and the pace, fuel and top
   speed of the stint. It compares two of them, by default the newest
