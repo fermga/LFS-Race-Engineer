@@ -19,7 +19,7 @@ from lfs_telemetry.telemetry.lap import (
     lap_index_from_name,
 )
 from tests.lap_builders import LENGTH, as_lap, drive, flying_lap, row_at, write_capture
-from tests.synth import real_lap_csv
+from tests.synth import real_lap_csv, real_session_csv
 
 
 def _line_to_line_s(frame: pd.DataFrame) -> float:
@@ -248,10 +248,9 @@ def test_lap_number_in_the_file_name():
 
 
 def test_real_capture_is_one_session_and_two_laps():
-    folder = real_lap_csv("_lap01.csv").parent
     first = LapTelemetry.from_csv(real_lap_csv("_lap00.csv"))
     flying = LapTelemetry.from_csv(real_lap_csv("_lap01.csv"))
-    session = LapTelemetry.from_csv(next(p for p in folder.glob("*.csv") if "_lap" not in p.name))
+    session = LapTelemetry.from_csv(real_session_csv())
 
     assert (first.facts.kind, first.facts.lap_index) == ("lap", 0)
     assert first.facts.is_race_start and first.facts.complete and not first.is_flying

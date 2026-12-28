@@ -577,10 +577,9 @@ def test_there_is_one_detector_of_finish_crossings():
 
 
 def test_the_real_session_is_cut_at_its_three_crossings(tmp_path):
-    from tests.synth import real_lap_csv
+    from tests.synth import real_session_csv
 
-    folder = real_lap_csv("_lap00.csv").parent
-    session = next(p for p in folder.glob("*.csv") if "_lap" not in p.name)
+    session = real_session_csv()
 
     written = reslice_csv(session, out_dir=tmp_path, stem="real", include_out_lap=True)
 

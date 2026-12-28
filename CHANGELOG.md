@@ -437,6 +437,25 @@ versioning; dates are UTC.
   already took them for this PC.
 - **Auto** stays on when the race is started again. It switched itself off
   with every restart, so the start that followed went without its shot.
+- `lfs-telemetry calibrate` and `lfs-telemetry reslice` say what went wrong
+  where they ended in a traceback: InSim refusing the connection or a copy of
+  the telemetry sent to one of its own ports for `calibrate`, a file that is
+  not a capture or lap files that cannot be written for `reslice`. OutSim
+  flags `calibrate` cannot measure with are refused before it asks you to
+  park.
+- `lfs-telemetry capture --per-lap --no-aggregate` is refused when nothing can
+  tell where a lap ends: no InSim, no distance block in `--outsim-opts` and no
+  `--include-out-lap`. It recorded the whole drive, wrote nothing and exited
+  with 0.
+- `LFS_RACE_ENGINEER_CACHE_MB` set to `inf`, `nan` or another value that is
+  no size is taken as the default of 512 MB. Opening a lap failed with it.
+- The Observer page and its timing are given on this PC only to a browser
+  that asked for `127.0.0.1` or `localhost`. A page of another site could
+  point its own name at this PC and read them through your browser, even with
+  the local network off. Devices of the local network are answered as before.
+- The delta caption of **Session info** follows the language of Studio. It
+  read `DELTA` in all of them. In the channel guide (**F1**), a custom skin
+  whose text colour begins with `#333` keeps that colour.
 
 ## [0.7.3] — 2026-12-24
 

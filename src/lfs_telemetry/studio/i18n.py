@@ -2371,6 +2371,7 @@ _ES: dict[str, str] = {
     "QUALIFYING": "CLASIFICACIÓN",
     "PRACTICE": "PRÁCTICA",
     # Session window: captions of its values and headings of its columns.
+    "DELTA": "DELTA",
     "LAP": "VUELTA",
     "CUR": "ACT",
     "LAST": "ÚLT",

@@ -1470,6 +1470,7 @@ PT: dict[str, str] = {
     "RACE": "CORRIDA",
     "QUALIFYING": "QUALIFICAÇÃO",
     "PRACTICE": "TREINOS",
+    "DELTA": "DELTA",
     "LAP": "VOLTA",
     "CUR": "ATUAL",
     "LAST": "ÚLT.",

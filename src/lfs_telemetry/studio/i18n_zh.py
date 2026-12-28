@@ -1893,6 +1893,7 @@ ZH: dict[str, str] = {
     "RACE": "正赛",
     "QUALIFYING": "排位赛",
     "PRACTICE": "练习赛",
+    "DELTA": "时间差",
     "LAP": "圈",
     "CUR": "本圈",
     "LAST": "上一圈",

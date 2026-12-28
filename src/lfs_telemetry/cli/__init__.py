@@ -141,7 +141,10 @@ def _add_capture(sub: argparse._SubParsersAction) -> None:
     p_cap.add_argument(
         "--no-aggregate",
         action="store_true",
-        help="with --per-lap, do not write the session CSV.",
+        help="with --per-lap, do not write the session CSV. The lap files are "
+        "then all there is: unless --include-out-lap keeps every piece, "
+        "something must tell where a lap ends (InSim with --insim-host, or "
+        "the distance block, 0x40, in --outsim-opts).",
     )
     p_cap.add_argument(
         "--include-out-lap",

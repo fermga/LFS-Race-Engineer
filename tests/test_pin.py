@@ -12,7 +12,7 @@ from lfs_telemetry.telemetry.track.pin import (
     parse_pin,
     parse_pin_bytes,
 )
-from lfs_telemetry.telemetry.track.pth import DEFAULT_SMX_DIR
+from tests.real_files import LFS_PTH_DIR
 
 # Synthetic file builder (shared with the other track tests); no LFS
 # install is needed for the tests that use it.
@@ -79,15 +79,15 @@ def test_find_env_for_xy_filters_correctly():
 
 
 _install = pytest.mark.skipif(
-    not DEFAULT_SMX_DIR.exists(),
+    not LFS_PTH_DIR.exists(),
     reason="Optional PIN data folder unavailable",
 )
 
 
 @_install
 def test_load_all_pin_files_from_install():
-    files = list_pin_files()
-    pins = load_all()
+    files = list_pin_files(LFS_PTH_DIR)
+    pins = load_all(LFS_PTH_DIR)
     assert len(files) >= 7  # ship at least 7 envs
     # Ship envs we expect to see (RO/LA may be missing on some installs).
     expected_subset = {"AS", "AU", "BL", "FE", "KY", "SO", "WE"}
@@ -98,8 +98,8 @@ def test_load_all_pin_files_from_install():
 def test_pin_layout_counts_match_pth_inventory():
     """For every shipped env, the PIN layout_count must equal the number of
     base (non-reverse) PTH files for that env in the same directory."""
-    pins = load_all()
-    pth_files = list(DEFAULT_SMX_DIR.glob("*.pth"))
+    pins = load_all(LFS_PTH_DIR)
+    pth_files = list(LFS_PTH_DIR.glob("*.pth"))
     for env, info in pins.items():
         base = [
             f
@@ -118,7 +118,7 @@ def test_pin_layout_counts_match_pth_inventory():
 @_install
 def test_blackwood_pin_bbox_matches_published_layout():
     """BL.pin world bbox should match the well-known Blackwood cell."""
-    info = parse_pin(DEFAULT_SMX_DIR / "BL.pin")
+    info = parse_pin(LFS_PTH_DIR / "BL.pin")
     assert info.env == "BL"
     assert info.layout_count == 4
     assert info.x_min_m == pytest.approx(-1152.0, abs=1.0)
@@ -132,9 +132,9 @@ def test_pin_bbox_contains_pth_centerline():
     """Every PTH centerline should fit within its env's PIN bbox."""
     from lfs_telemetry.telemetry.track.pth import parse_pth
 
-    pins = load_all()
+    pins = load_all(LFS_PTH_DIR)
     for env, info in pins.items():
-        for pth_file in DEFAULT_SMX_DIR.glob(f"{env}*.pth"):
+        for pth_file in LFS_PTH_DIR.glob(f"{env}*.pth"):
             try:
                 path = parse_pth(pth_file)
             except Exception:

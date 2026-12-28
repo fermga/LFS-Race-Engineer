@@ -7,7 +7,7 @@ import pytest
 
 from lfs_telemetry.telemetry import LapComparison, LapTelemetry
 from tests.lap_builders import LENGTH, as_lap, drive, flying_lap, row_at, wavy_speed
-from tests.synth import real_lap_csv
+from tests.synth import real_lap_csv, real_session_csv
 
 
 def test_two_copies_of_a_lap_trimmed_differently_give_delta_zero_everywhere():
@@ -111,9 +111,7 @@ def test_no_position_means_no_comparison_instead_of_an_error():
 def test_real_capture_lap_inside_the_session_file_matches_its_own_file():
     """The flying lap exists twice: as a file and inside the session file."""
     flying = LapTelemetry.from_csv(real_lap_csv("_lap01.csv"))
-    session_path = next(
-        p for p in real_lap_csv("_lap01.csv").parent.glob("*.csv") if "_lap" not in p.name
-    )
+    session_path = real_session_csv()
     session = LapTelemetry.from_csv(session_path)
 
     cmp = LapComparison.from_laps(flying, session)

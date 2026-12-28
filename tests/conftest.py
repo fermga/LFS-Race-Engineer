@@ -13,7 +13,9 @@ anything changed.
 
 from __future__ import annotations
 
+import atexit
 import os
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -27,6 +29,9 @@ _REAL_LOCALAPPDATA = os.environ.get("LOCALAPPDATA")
 _REAL_HOME = Path.home()
 
 _SESSION_ROOT = Path(tempfile.mkdtemp(prefix="lfs-re-tests-"))
+# Every run left this folder behind. It goes when the interpreter does, after
+# everything that may still write to it; what is still open is left.
+atexit.register(shutil.rmtree, _SESSION_ROOT, ignore_errors=True)
 for _var, _sub in (
     ("LOCALAPPDATA", "localappdata"),
     ("APPDATA", "appdata"),

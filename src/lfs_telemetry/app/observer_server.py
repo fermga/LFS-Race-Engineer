@@ -288,6 +288,22 @@ class _ObserverHandler(BaseHTTPRequestHandler):
         return body
 
 
+def _names_this_computer(address: str, port: int, host: str) -> bool:
+    """Whether a read that arrived on ``address`` is answered for the ``Host`` it names.
+
+    A page of another site can have its own name resolve to 127.0.0.1 and
+    read the documents through the browser of this PC, which sends that name
+    as the host: what arrives on the loopback must name the loopback. What
+    arrives from the local network is answered as before, since a device may
+    have reached this PC by its name or through a forwarded port, and the
+    page is open to that network anyway.
+    """
+    if address != "127.0.0.1":
+        return True
+    suffix = f":{port}" if port != 80 else ""
+    return host.lower() in ("127.0.0.1" + suffix, "localhost" + suffix)
+
+
 def _encode(document: Any) -> bytes:
     return json.dumps(document, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode(
         "utf-8"
@@ -951,6 +967,10 @@ class ObserverServer:
 
             def _answer(self) -> None:
                 if owner._server is not self.server:
+                    self._reply(HTTPStatus.FORBIDDEN)
+                    return
+                address, port = self.connection.getsockname()
+                if not _names_this_computer(address, port, self._single("Host")):
                     self._reply(HTTPStatus.FORBIDDEN)
                     return
                 if self.path == "/circuit.webp":

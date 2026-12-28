@@ -589,7 +589,7 @@ file lacks the official LFS time.
 | `--per-lap` | off | also write one CSV per lap next to the session CSV. Files are tagged with stint timestamp + car + track to avoid overwriting earlier sessions, e.g. stint_20260514-153012_FBM_BL1_lap01.csv. Laps are cut where the car crosses the finish line (the track ruler of OutSim); with --insim-host each lap also carries the time LFS gave it. |
 | `--lap-stem NAME` | — | with --per-lap, use this prefix instead of the session filename stem. |
 | `--lap-folders` | off | with --per-lap, put each lap file in the folder of its circuit, its car and the start of its stint, such as BL1/XFG/2026-12-26 10-15-30, inside the folder of the session CSV (what Studio does in its workspace). |
-| `--no-aggregate` | off | with --per-lap, do not write the session CSV. |
+| `--no-aggregate` | off | with --per-lap, do not write the session CSV. The lap files are then all there is: unless --include-out-lap keeps every piece, something must tell where a lap ends (InSim with --insim-host, or the distance block, 0x40, in --outsim-opts). |
 | `--include-out-lap` | off | with --per-lap, also write the pieces that are not complete laps: the run from the start of the capture to the first finish crossing (_lap00.csv) and the lap cut short when the capture stops. Implies --wait-on-track; cannot be combined with --warmup-laps or --trim-out-lap. |
 | `--wait-on-track` | off | keep retrying the InSim TCP connection until LFS is up, and discard incoming samples until the car actually starts moving (>3 m/s) so the recording is aligned with race start / pit exit. Implied by --include-out-lap. |
 | `--debug-insim` | off | log every InSim packet (state, lap, npl, mci...) to stderr and emit a heartbeat with current RaceContext every 5 s. |

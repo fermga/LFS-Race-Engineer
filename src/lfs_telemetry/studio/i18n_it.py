@@ -2346,6 +2346,7 @@ IT: dict[str, str] = {
     "RACE": "GARA",
     "QUALIFYING": "QUALIFICHE",
     "PRACTICE": "PROVE",
+    "DELTA": "DELTA",
     "LAP": "GIRO",
     "CUR": "ATT",
     "LAST": "ULT",

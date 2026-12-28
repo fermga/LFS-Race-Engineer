@@ -149,12 +149,22 @@ def _discarded_start(asked: _Asked) -> str | None:
 
 
 def _lap_limit(asked: _Asked) -> str | None:
-    if asked.laps > 0 and not asked.insim and not asked.ruler:
-        # Without InSim the laps are counted where the track ruler of
-        # OutSim wraps; without the ruler either, nothing tells a lap.
+    if asked.insim or asked.ruler:
+        return None
+    # Without InSim the laps are counted where the track ruler of OutSim
+    # wraps; without the ruler either, nothing tells a lap.
+    how = (
+        "give --insim-host, or have the distance block in --outsim-opts "
+        f"(0x{OSO_DISTANCE:x}; the default 1ff has it)"
+    )
+    if asked.laps > 0:
+        return f"--laps needs to know where a lap ends: {how}"
+    if asked.per_lap and asked.no_aggregate and not asked.include_out_lap:
+        # The whole drive would be one piece that is not a lap, and such a
+        # piece is removed when the capture ends.
         return (
-            "--laps needs to know where a lap ends: give --insim-host, or have the distance "
-            f"block in --outsim-opts (0x{OSO_DISTANCE:x}; the default 1ff has it)"
+            "--per-lap --no-aggregate needs to know where a lap ends, or it would write "
+            f"nothing: {how}"
         )
     return None
 

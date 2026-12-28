@@ -30,6 +30,12 @@ captures/
 *.raf
 *.csv.gz
 
+# Real files some tests read when they are there (tests/real_files.py)
+/assets/capture/
+/assets/smx/
+/assets/pth/
+/assets/knw/
+
 # Runtime logs
 stderr.txt
 *.log

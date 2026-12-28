@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from lfs_telemetry.telemetry.track.pth import DEFAULT_SMX_DIR, compute_profile, parse_pth
+from lfs_telemetry.telemetry.track.pth import compute_profile, parse_pth
 from lfs_telemetry.telemetry.track.racing_line import (
     compute_edges,
     compute_geometric_line,
@@ -13,8 +13,9 @@ from lfs_telemetry.telemetry.track.racing_line import (
     corridor_bounds,
 )
 from lfs_telemetry.telemetry.track.segments import segment_track
+from tests.real_files import LFS_PTH_DIR
 
-SMX = DEFAULT_SMX_DIR
+SMX = LFS_PTH_DIR
 pytestmark = pytest.mark.skipif(
     not SMX.exists(),
     reason="Optional PTH data folder unavailable",

@@ -1414,6 +1414,7 @@ TR: dict[str, str] = {
     "RACE": "YARIŞ",
     "QUALIFYING": "SIRALAMA TURLARI",
     "PRACTICE": "ANTRENMAN",
+    "DELTA": "DELTA",
     "LAP": "TUR",
     "CUR": "MEVCUT",
     "LAST": "SON",

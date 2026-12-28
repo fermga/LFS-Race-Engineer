@@ -8,7 +8,6 @@ import numpy as np
 import pytest
 
 from lfs_telemetry.telemetry.track.smx import (
-    DEFAULT_SMX_DIR,
     SmxMesh,
     cross_section_at,
     elevation_envelope,
@@ -17,9 +16,10 @@ from lfs_telemetry.telemetry.track.smx import (
     parse_smx,
     parse_smx_bytes,
 )
+from tests.real_files import SMX_PACK_DIR
 from tests.track_builders import argb, build_smx, quad_strip
 
-SMX_FILES = list_smx_files(DEFAULT_SMX_DIR)
+SMX_FILES = list_smx_files(SMX_PACK_DIR)
 
 
 def _expected_track_id(stem: str) -> str:
@@ -39,11 +39,11 @@ def _expected_track_id(stem: str) -> str:
 @pytest.fixture(scope="module")
 def first_mesh() -> SmxMesh:
     if not SMX_FILES:
-        pytest.skip("no SMX files in DEFAULT_SMX_DIR")
+        pytest.skip("the SMX pack is not there")
     return parse_smx(SMX_FILES[0])
 
 
-@pytest.mark.skipif(not SMX_FILES, reason="no SMX files in DEFAULT_SMX_DIR")
+@pytest.mark.skipif(not SMX_FILES, reason="the SMX pack is not there")
 def test_bundled_smx_files_present() -> None:
     assert SMX_FILES
     assert len(SMX_FILES) >= 6
@@ -135,7 +135,7 @@ def test_find_smx_for_track() -> None:
     if not SMX_FILES:
         pytest.skip("no bundled SMX")
     # Match by 2-letter env id via the env_map fallback.
-    p = find_smx_for_track("BL1", smx_dir=DEFAULT_SMX_DIR)
+    p = find_smx_for_track("BL1", smx_dir=SMX_PACK_DIR)
     if p is not None:
         assert "blackwood" in p.stem.lower()
 

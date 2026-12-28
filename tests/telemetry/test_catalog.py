@@ -27,7 +27,7 @@ from lfs_telemetry.telemetry.catalog import (
 )
 from lfs_telemetry.telemetry.csv_meta import format_meta_line
 from tests.lap_builders import LENGTH, as_lap, drive, flying_lap, row_at, write_capture
-from tests.synth import real_lap_csv
+from tests.synth import real_lap_csv, real_session_csv
 
 
 @pytest.fixture
@@ -449,7 +449,8 @@ def test_laps_without_a_clock_go_by_number_and_then_by_name():
 
 
 def test_real_capture_folder_shows_one_session_and_two_laps():
-    folder = real_lap_csv("_lap01.csv").parent
+    folder = real_session_csv().parent
+    assert real_lap_csv("_lap00.csv").parent == real_lap_csv("_lap01.csv").parent == folder
     infos = sort_captures(discover_captures(folder))
 
     kinds = [(info.kind, info.lap_index) for info in infos]

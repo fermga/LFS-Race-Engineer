@@ -635,7 +635,7 @@ de LFS.
 | `--per-lap` | desactivado | Guarda también un CSV por vuelta junto al de la sesión. El nombre incluye fecha, hora, coche y circuito, por ejemplo `stint_20260514-153012_FBM_BL1_lap01.csv`. La distancia de OutSim marca los cruces de meta. Con `--insim-host` se añade el tiempo comunicado por LFS. |
 | `--lap-stem NAME` | — | Con `--per-lap`, usa este prefijo en los archivos de vuelta en lugar del nombre base de la sesión. |
 | `--lap-folders` | desactivado | Con `--per-lap`, guarda cada vuelta en la carpeta de su circuito, su coche y el inicio de su tanda, por ejemplo `BL1/XFG/2026-12-26 10-15-30`, dentro de la carpeta del CSV de sesión. Es lo que hace Studio en su espacio de trabajo. |
-| `--no-aggregate` | desactivado | Omite el CSV de sesión cuando se usa `--per-lap`. |
+| `--no-aggregate` | desactivado | Omite el CSV de sesión cuando se usa `--per-lap`. Entonces solo quedan los archivos de vuelta: salvo que `--include-out-lap` conserve todos los tramos, algo tiene que decir dónde acaba una vuelta (InSim con `--insim-host`, o el bloque de distancia, 0x40, en `--outsim-opts`). |
 | `--include-out-lap` | desactivado | Con `--per-lap`, guarda también el tramo hasta el primer cruce de meta (`_lap00.csv`) y la vuelta interrumpida al finalizar la captura. Activa `--wait-on-track`. Es incompatible con `--warmup-laps` y `--trim-out-lap`. |
 | `--wait-on-track` | desactivado | Reintenta la conexión TCP con InSim hasta que LFS esté disponible. Descarta las muestras hasta superar los 3 m/s para sincronizar la grabación con la salida de carrera o de boxes. Se activa al usar `--include-out-lap`. |
 | `--debug-insim` | desactivado | Envía los paquetes InSim recibidos a la salida de error estándar y muestra el estado de `RaceContext` cada 5 s. |

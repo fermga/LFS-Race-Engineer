@@ -240,16 +240,46 @@ def test_the_command_reports_a_missing_file_and_a_file_without_laps(tmp_path, ca
     assert "no complete lap found" in capsys.readouterr().err
 
 
+def test_the_command_says_when_the_file_is_not_a_capture(tmp_path, capsys):
+    """Another CSV, an empty file and a binary one ended in a traceback."""
+    other = tmp_path / "other.csv"
+    other.write_text("a,b\n1,2\n", encoding="utf-8")
+    empty = tmp_path / "empty.csv"
+    empty.write_bytes(b"")
+    binary = tmp_path / "lap.raf"
+    binary.write_bytes(b"LFSRAF\x00\xff\xfe\x80" * 40)
+
+    for path in (other, empty, binary):
+        assert main(["reslice", str(path)]) == 2
+        assert f"[reslice] {path}: not a telemetry CSV" in capsys.readouterr().err
+    # Nothing holds the files any more: they can be removed at once.
+    for path in (other, empty, binary):
+        path.unlink()
+
+
+def test_the_command_says_when_it_cannot_write_the_laps(tmp_path, capsys):
+    session = tmp_path / "stint.csv"
+    rows = [f"{i * 100},{(900 + i * 5) % 1000}.5\n" for i in range(60)]
+    session.write_text("time_ms,indexed_distance_m\n" + "".join(rows), encoding="utf-8")
+    taken = tmp_path / "taken"
+    taken.write_text("a file where the folder should be", encoding="utf-8")
+
+    code = main(["reslice", str(session), "--out-dir", str(taken / "laps"), "--include-out-lap"])
+
+    assert code == 1
+    err = capsys.readouterr().err
+    assert "[reslice] failed: " in err and "Traceback" not in err
+
+
 # ---------------------------------------------------------------------------
 # The real capture
 # ---------------------------------------------------------------------------
 
 
 def test_the_real_stint_gives_back_its_two_laps_with_every_column(tmp_path):
-    from tests.synth import real_lap_csv
+    from tests.synth import real_session_csv
 
-    folder = real_lap_csv("_lap00.csv").parent
-    session = next(p for p in folder.glob("*.csv") if "_lap" not in p.name)
+    session = real_session_csv()
 
     written = reslice_csv(session, out_dir=tmp_path)
 

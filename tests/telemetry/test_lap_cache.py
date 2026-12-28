@@ -201,6 +201,19 @@ def test_limit_from_environment_and_bad_values(monkeypatch):
     assert lap_cache.max_bytes() == 512 * 1024 * 1024
 
 
+@pytest.mark.parametrize("value", ["inf", "-inf", "nan", "1e999", "Infinity"])
+def test_a_limit_that_is_not_a_finite_number_is_the_default(monkeypatch, tmp_path, value):
+    """``inf`` and ``nan`` are numbers to ``float``: opening a lap raised on saving it."""
+    monkeypatch.setenv("LFS_RACE_ENGINEER_CACHE_MB", value)
+
+    assert lap_cache.max_bytes() == 512 * 1024 * 1024
+
+    path = _csv(tmp_path)
+    raw, enriched = _frames()
+    lap_cache.save(path, raw, enriched)
+    assert lap_cache.load(path) is not None
+
+
 # --- validity beyond the CSV itself (ERR-61) ----------------------------------
 
 _LAP_CSV = (
@@ -326,6 +339,29 @@ def test_signature_depends_on_car_geometry_file_and_code(tmp_path, monkeypatch):
 
     monkeypatch.setattr(lap_cache, "_code_token", lambda: "another-build")
     assert lap_cache.enrichment_signature(spec, "XX1") != with_geometry
+
+
+def test_a_source_checkout_signs_every_module_the_derived_channels_come_from(monkeypatch):
+    """``tyre_state.py`` was not signed: its lock-up and spin columns stayed stale."""
+    import ast
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from lfs_telemetry import build_info
+    from lfs_telemetry.telemetry import derived
+
+    checkout = SimpleNamespace(version="0.0.0", commit="")
+    monkeypatch.setattr(build_info, "get_build_info", lambda: checkout)
+    token = lap_cache._code_token()
+
+    tree = ast.parse(Path(derived.__file__).read_text(encoding="utf-8"))
+    imported = {
+        node.module.replace(".", "/") + ".py"
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom) and node.level == 1 and node.module
+    }
+    assert "tyre_state.py" in imported, "read from the imports of derived.py"
+    assert sorted(name for name in imported if f"{name}:" not in token) == []
 
 
 def test_an_edited_lap_is_not_written_back_under_the_files_key(tmp_path):

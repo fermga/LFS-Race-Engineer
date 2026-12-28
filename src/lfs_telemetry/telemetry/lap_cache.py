@@ -40,6 +40,7 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import logging
+import math
 import os
 import pickle
 import threading
@@ -52,8 +53,9 @@ from .. import user_dirs
 
 logger = logging.getLogger(__name__)
 
-# Bumped when the on-disk payload layout changes. Entries with another
-# value are ignored (and overwritten on the next save).
+# Bumped when the on-disk payload layout changes. The value is part of
+# the name of each entry, so entries of another layout are never opened:
+# they stay until the size limit prunes them as the oldest.
 _CACHE_FORMAT_VERSION = 4
 
 _CACHE_SUFFIX = ".pkl"
@@ -62,6 +64,20 @@ _ENV_MAX_MB = "LFS_RACE_ENGINEER_CACHE_MB"
 # After a prune the folder is left this far below the limit, so a burst of
 # loads does not prune on every save.
 _PRUNE_TARGET = 0.8
+
+# The modules the derived channels come from: ``derived.py``, what it
+# imports from this package and what the geometry of the track is read with.
+_ENRICHMENT_MODULES = (
+    "derived.py",
+    "observables.py",
+    "frames.py",
+    "channels.py",
+    "constants.py",
+    "tyre_state.py",
+    "protocol/packets.py",
+    "track/loader.py",
+    "track/projection.py",
+)
 
 # Single shared lock so concurrent writers can't race on the same key.
 # Reads are fine without locking (atomic file replace on write).
@@ -121,6 +137,10 @@ def max_bytes() -> int:
         megabytes = float(raw) if raw else float(_DEFAULT_MAX_MB)
     except ValueError:
         megabytes = float(_DEFAULT_MAX_MB)
+    if not math.isfinite(megabytes):
+        # ``inf`` and ``nan`` are numbers to float() and no size: turning
+        # them into bytes raised, and a lap could not be opened.
+        megabytes = float(_DEFAULT_MAX_MB)
     return int(max(megabytes, 0.0) * 1024 * 1024)
 
 
@@ -139,14 +159,7 @@ def _code_token() -> str:
         return f"{info.version}+{info.commit}"
     parts = [__version__]
     here = Path(__file__).resolve().parent
-    for rel in (
-        "derived.py",
-        "observables.py",
-        "frames.py",
-        "channels.py",
-        "track/loader.py",
-        "track/projection.py",
-    ):
+    for rel in _ENRICHMENT_MODULES:
         try:
             st = (here / rel).stat()
         except OSError:

@@ -176,3 +176,23 @@ def test_reset_lap_drops_transient_only():
     assert p.best_segments_ms[1] == 28_500
     # Transient buffer cleared:
     assert p._current_splits_ms == {}
+
+
+def test_the_example_of_the_module_says_what_the_code_does():
+    """It promised 86 500 at 30 s, when the clock had already passed the best first segment."""
+    import re
+
+    from lfs_telemetry.telemetry import predict
+
+    example = (predict.__doc__ or "").split("Example::")[1]
+    scope: dict[str, object] = {"SplitPredictor": SplitPredictor}
+    checked = 0
+    for line in filter(None, (line.strip() for line in example.splitlines())):
+        code, _, comment = line.partition("#")
+        result = re.match(r"\s*→ ([\d_]+)", comment)
+        if result is None:
+            exec(code, scope)
+        else:
+            assert eval(code, scope) == int(result.group(1)), line
+            checked += 1
+    assert checked == 2
