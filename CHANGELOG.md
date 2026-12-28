@@ -475,6 +475,8 @@ versioning; dates are UTC.
   What a chapter of the manual already explains is now a link to it, and the
   layout of the repository, the scripts, the tests that need LFS and the
   build of the installer are in `CONTRIBUTING.md`.
+- A custom skin that starts from light **Emerald** or light **Neon** has their
+  dark menu bar. It started with white text on a white one.
 
 ## [0.7.3] — 2026-12-24
 

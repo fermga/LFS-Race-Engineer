@@ -240,7 +240,7 @@ SKINS = {
     ("emerald", True): Skin(
         "emerald", True, 8, 5,
         bg="#e3e7df", panel="#fffef9", paper="#fcfcf7", strip="#edf0e9",
-        menu="#f8f8f0", ink="#152e27", soft="#465d53", line="#adbdb3",
+        menu="#0a211c", ink="#152e27", soft="#465d53", line="#adbdb3",
         rule="#d9e1d8", grid="#d9e1d6", accent="#79531b", active="#124538",
         hit="#fffef5", trim="#997030", good="#077557", bad="#b12930",
         warn="#865600", blue="#0a5b88", lap="#b43229", base="#f6f7f2",
@@ -258,7 +258,7 @@ SKINS = {
     ("neon", True): Skin(
         "neon", True, 10, 6,
         bg="#eae7f5", panel="#ffffff", paper="#fbfaff", strip="#efecf9",
-        menu="#f7f5ff", ink="#24173d", soft="#51466c", line="#cbbfe3",
+        menu="#17122c", ink="#24173d", soft="#51466c", line="#cbbfe3",
         rule="#e8e3f2", grid="#e2dcef", accent="#7024af", active="#5f2cb3",
         hit="#ffffff", trim="#8031c8", good="#077557", bad="#ad2240",
         warn="#865600", blue="#005ba0", lap="#bf234f", base="#f7f5fd",

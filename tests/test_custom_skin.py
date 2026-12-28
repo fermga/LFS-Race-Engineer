@@ -44,6 +44,13 @@ def test_untouched_custom_skin_has_the_colours_and_typefaces_of_its_design():
         assert parse_custom(dump_custom(key, colours, fonts)) == (key, colours, fonts)
 
 
+def test_a_custom_skin_starts_with_a_menu_bar_that_can_be_read():
+    """Light Emerald and Neon paint a dark bar and kept a white one: white text on it."""
+    for (key, light), skin in SKINS.items():
+        made = custom_skin(key, *custom_values(skin))
+        assert contrast(made.menu_ink, made.menu) >= 7, (key, light)
+
+
 def test_light_surfaces_on_a_dark_design_take_its_light_tones_and_stay_legible():
     colours, _ = custom_values(SKINS[DEFAULT_SKIN, False])
     colours.update(bg="#f4efe6", panel="#fffaf0", ink="#2b1d0e", soft="#6b5a45", accent="#b3541e")
