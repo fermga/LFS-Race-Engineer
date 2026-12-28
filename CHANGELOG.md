@@ -431,6 +431,9 @@ versioning; dates are UTC.
   opened again. Crew Chief does not show it.
 - A lap time, a mean or a sum of sectors a hair under a whole minute is
   written `2:00.000`. It could read `1:60.000`.
+- **Allow next pit stop instructions (F12)** is offered when the InSim host is
+  written `Localhost` or `::1` too, as the launcher and the connection light
+  already took them for this PC.
 
 ## [0.7.3] — 2026-12-24
 

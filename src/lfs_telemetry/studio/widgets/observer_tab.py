@@ -60,6 +60,7 @@ from ...telemetry.radar import RadarModel
 from .. import theme
 from ..camera_director import CameraDirector, visible_driver
 from ..i18n import current_language, tr, tr_noop
+from ..lfs_link import is_local_host
 from ..observer_spectator import SpectatorFeed
 from ..signals import SignalBus
 from ..theme import (
@@ -1411,7 +1412,7 @@ class ObserverTab(QWidget):
         race = None
         if (
             self._target
-            and self._target[0] in ("localhost", "127.0.0.1")
+            and is_local_host(self._target[0])
             and type(generation) is int
             and row["plid"] == self._owner[-1]
             and not row["finished"]

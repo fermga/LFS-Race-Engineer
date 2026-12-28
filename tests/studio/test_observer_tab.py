@@ -1971,3 +1971,15 @@ def test_a_request_about_the_cameras_beside_the_track_is_not_a_cut_of_the_operat
     tab._panel_command({"token": 12, "track_cameras": "all"})
     feed.request_track_cameras.assert_called_with(12, "all")
     assert tab._operator_cut
+
+
+@pytest.mark.parametrize("host", ["Localhost", " localhost ", "::1"])
+def test_pit_control_is_offered_for_this_pc_however_its_name_is_written(tab, monkeypatch, host):
+    """The launcher and the link take these for this PC, and the pit box did not."""
+    tab._runner.running = True
+    tab.set_insim_target(host, 29999)
+    tab._serve.click()
+    monkeypatch.setattr(observer_tab, "exported_fuel", lambda snap: ("XFG", 45.0))
+    snap = _driver(session_generation=1, session_mode="race", track="SO4", view_car_id="XFG")
+    _engineer(tab, snap)
+    assert not tab._pit_control.isHidden()
