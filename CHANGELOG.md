@@ -426,6 +426,9 @@ versioning; dates are UTC.
 - With the capture stopped, the line under the layers of **Overlay** says that
   they show **NO DATA** until the next capture. It said that they kept the
   last data.
+- The circuit beside the menus stays when you tick other laps from Stint,
+  Sectors or any tab other than Summary. It went away until Summary was
+  opened again. Crew Chief does not show it.
 
 ## [0.7.3] — 2026-12-24
 

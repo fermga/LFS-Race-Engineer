@@ -116,7 +116,14 @@ class _TrackBadge(QWidget):
 
     def _sync(self) -> None:
         lap = self._summary.study_lap()
-        live = self._center.currentWidget() in (self._center.live, self._center.observer)
+        if lap is None:
+            # A page that is out of sight keeps no laps. The badge is about
+            # what is loaded, whichever tab is open: the lap Summary would
+            # study, the first compared one.
+            laps = self._center.lap_set.laps()
+            lap = (laps[1] if len(laps) > 1 else laps[0]) if laps else None
+        center = self._center
+        live = center.currentWidget() in (center.live, center.observer, center.crew_chief)
         code = (lap.track or "") if lap is not None and not live else ""
         self._name.setText(
             self._name.fontMetrics().elidedText(code, Qt.TextElideMode.ElideRight, 130)

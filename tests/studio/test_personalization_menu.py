@@ -426,3 +426,37 @@ def test_the_image_of_the_menu_bar_is_shared_as_it_is_shown(build_menu, monkeypa
     shiboken6.delete(listener)
     menu._images.actions()[1].trigger()
     assert ui.header_image_png() is None
+
+
+def test_track_badge_follows_the_laps_loaded_from_a_tab_other_than_summary(
+    qapp, tmp_path, monkeypatch
+):
+    """The badge read the laps that the Summary page keeps, and a page out of sight keeps none.
+
+    Ticking other laps from Stint or Sectors took the circuit off the menu
+    bar until Summary was opened again. Crew Chief is no place for it either.
+    """
+    window = MainWindow(tmp_path)
+    try:
+        window.resize(1152, 830)
+        window.show()
+        qapp.processEvents()
+        monkeypatch.setattr(window._loader, "request", lambda *_: None)
+        laps = [make_lap(str(tmp_path / f"lap{n}.csv")) for n in (1, 2, 3)]
+        for lap in laps:
+            lap.meta["track"] = "BL1"
+        deliver_laps(window._signals, window._loader, laps[:2])
+        qapp.processEvents()
+        header = window.menuBar().cornerWidget(Qt.Corner.TopRightCorner)
+        badge = next(label for label in header.findChildren(QLabel) if label.text() == "BL1")
+        centre = window._center
+        centre.setCurrentWidget(centre.stint)
+        qapp.processEvents()
+        deliver_laps(window._signals, window._loader, laps[1:])
+        qapp.processEvents()
+        assert badge.text() == "BL1" and badge.isVisible()
+        centre.setCurrentWidget(centre.crew_chief)
+        qapp.processEvents()
+        assert not badge.isVisible()
+    finally:
+        dispose(window)
