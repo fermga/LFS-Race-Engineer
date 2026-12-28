@@ -31,6 +31,8 @@ The `scripts` extra includes the plotting tools used by the documentation tests.
 
 These checks match the lint and test jobs in CI. The coverage floor
 is set in `[tool.coverage.report]` in `pyproject.toml`.
+Continuous integration covers Python 3.11, 3.12 and 3.13 on Linux, 3.13 on
+Windows and a separate run with minimum dependency versions.
 
 - **Tests use isolated profiles.** A guard compares the application's
   Windows registry keys and user folders before and after the suite
@@ -126,9 +128,177 @@ is set in `[tool.coverage.report]` in `pyproject.toml`.
   `reports/`, build output) out of commits. The pre-commit hook rejects
   files over 2 MB.
 
+## Repository layout
+
+```text
+src/lfs_telemetry/
+  cli/
+  capture/
+  telemetry/
+    protocol/
+    track/
+  studio/
+    widgets/
+    charts/
+    models/
+    vr/
+  app/
+  data/
+    racing_lines/
+    tracks/
+    config/
+    docs/
+    fonts/
+  lfs_config.py
+  lfs_paths.py
+  user_dirs.py
+  app_paths.py
+  signs.py
+tests/
+scripts/
+tools/
+assets/
+installer/
+requirements/
+```
+
+| Path | Role |
+| --- | --- |
+| `cli`, `capture` | Commands, lap tracking, CSV writing and live snapshots. |
+| `telemetry` | Packet formats and InSim client in `protocol`, track geometry in `track`, lap and stint analysis, comparison, sectors and channels. |
+| `studio` | PySide6 interface. Widgets include analysis pages, dialogs and overlay modules. Charts use pyqtgraph. Models handle indexing, selection and loading. The VR mirror uses SteamVR. |
+| `app` | Shared capture runner, loaded laps and observer server and web page. |
+| `data` | Bundled track tables and manifest, pictures, configuration examples, user manuals in all nine languages and the typefaces. |
+| `lfs_config.py`, `lfs_paths.py` | Manual connection instructions and application settings. |
+| `user_dirs.py`, `app_paths.py` | User profile and package resources respectively. |
+| `signs.py` | Outlines of the signs, the arrow of a car, the tyres, the pedals and the steering wheel that the overlay and Observer both draw, with the lamp steps, the measures of the dials and the scales they share. |
+| `tests`, `assets` | Automated tests, two synthetic laps and the icon. |
+| `scripts`, `tools` | Build and diagnostics, reporting and sample generation. |
+| `installer`, `requirements` | Inno Setup script, locked build dependencies and minimum supported versions. |
+
+## Scripts and tools
+
+These utilities run from the source checkout. For scripts that plot data,
+install matplotlib with `pip install -e ".[scripts]"`. Try
+`python scripts/motec_view.py assets/synthetic_BL1_FBM_lap01.csv` at the
+repository root.
+
+- For a connection check, stop capture before running `sniff_udp.py`
+  for packet counts or `live_inspect.py` for decoded values.
+- For a lap review, `motec_view.py` and `wheel_view.py` draw charts.
+  `full_lap_plots.py` saves images and `full_lap_report.py` writes
+  channel statistics. `synth_stint_v2.py` creates synthetic laps.
+- For circuit data, `track_view.py` and `racing_line_view.py` work on
+  copies of track files. `convert_track_images.py` creates WebP images.
+- For colours that share a map or a chart, `colour_palette.py` measures
+  how alike they look and tunes them apart.
+- Use `build.ps1` to package the app. Run `test_installer.ps1` only on
+  a disposable Windows machine because it installs and removes real
+  applications.
+
+<!-- BEGIN scripts -->
+| File | Reads | Writes or shows |
+| --- | --- | --- |
+| `scripts/build.ps1` | the project and a build environment | the packaged application in `dist\`, self-tested, and with `-Installer` the installer in `installer\Output\` |
+| `scripts/convert_track_images.py` | pictures Qt can read (TIFF, PNG, JPEG) | the same pictures as WebP, by default into the package's `data/tracks` |
+| `scripts/live_inspect.py` | OutSim and OutGauge from a running LFS, InSim with `--insim` | a text screen of what arrives, four times a second |
+| `scripts/motec_view.py` | one lap CSV | three figures (traces, G-G diagram, map) in windows, or as PNG with `--output` |
+| `scripts/pyi_hooks/hook-pyqtgraph.py` | nothing: PyInstaller loads it during the build | the list of pyqtgraph modules to package |
+| `scripts/racing_line_view.py` | copies of `.pth` and `.knw` track files | the track tables `<TRACK>_racing.csv`, their summary and manifest, and a PNG per track unless `--no-png` |
+| `scripts/sniff_udp.py` | the two UDP ports, with nothing from the package | a count of the datagrams received and their sizes, once a second |
+| `scripts/test_installer.ps1` | a setup program, and optionally the one of the previous release | nothing: it installs, runs the installed program, updates and uninstalls on a throw-away machine, and fails if any step does |
+| `scripts/third_party_notices.py` | the licences of the libraries in the build environment | `THIRD_PARTY_NOTICES.txt`, at the path given |
+| `scripts/track_view.py` | copies of `.pth` track files | per track, an overview PNG and a per-node CSV in `tracks/` |
+| `scripts/wheel_view.py` | one lap CSV | three per-wheel figures (tyres, friction use, balance) in windows, or as PNG with `--output` |
+| `tools/colour_palette.py` | a palette file of `tools/palettes`, such as `map_arrows.json`, `grip_layer.json` or `lamps.json` | the pairs of colours that look most alike, also to colour-blind readers, and with `--tune` the tones that keep them furthest apart |
+| `tools/full_lap_plots.py` | one lap CSV | nine PNG plots in the folder given |
+| `tools/full_lap_report.py` | one lap CSV | a Markdown report and a JSON file with the range of every channel |
+| `tools/race_fonts.py` | nothing: the letters are drawn in the script, which needs fonttools and skia-pathops | the two typefaces of the overlay and the LFS skin, in the folder given |
+| `tools/synth_stint_v2.py` | a track table and a car code | synthetic laps as capture files (the two in `assets/` were made with it) |
+| `tools/vulture_allowlist.py` | nothing: vulture reads it next to the sources | the names vulture would report as unused although something it cannot see uses them, each with its reason |
+<!-- END scripts -->
+
+## Tests that need LFS
+
+The following opt-in tests require a running LFS.
+
+```powershell
+$env:LFS_TELEMETRY_LIVE_TEST = "1"
+python -m pytest tests/test_live_lfs_integration.py -v
+```
+
+Their connection and timeout settings come from `LFS_TELEMETRY_HOST`,
+`LFS_TELEMETRY_INSIM_PORT`, `LFS_TELEMETRY_OUTSIM_PORT`,
+`LFS_TELEMETRY_OUTGAUGE_PORT`, `LFS_TELEMETRY_ADMIN` and
+`LFS_TELEMETRY_TIMEOUT`.
+
+## Building the Windows installer
+
+Use a clean Python 3.13 environment and the locked dependencies from
+`requirements/build-win.txt`. This keeps unrelated libraries out of the
+bundle. To update the lock file after changing dependencies, use the
+command in its header.
+
+`scripts/build.ps1` runs in Windows PowerShell 5.1 and PowerShell 7.
+It reads the version from `pyproject.toml`, records the Git commit,
+packages the application with PyInstaller and runs the self-test. Use
+step 2 below for the application alone or step 3 to include the installer.
+Step 3 needs Inno Setup 6.3 or newer.
+
+```powershell
+# 1. A clean build environment with exactly the locked dependencies.
+uv venv .venv-build --python 3.13
+uv pip install --python .venv-build\Scripts\python.exe --require-hashes -r requirements\build-win.txt
+uv pip install --python .venv-build\Scripts\python.exe --no-deps .
+
+# 2. The application: dist\lfs-race-engineer\lfs-race-engineer.exe
+.\scripts\build.ps1
+
+# 3. The application and the installer: installer\Output\lfs-race-engineer-setup-<version>.exe (+ .sha256)
+.\scripts\build.ps1 -Installer
+```
+
+The packaged self-test (`lfs-race-engineer.exe --self-test report.json`)
+uses a temporary profile. It builds the main window, checks the manual
+connection dialog, reads a track table and picture, processes a sample
+lap and draws a chart. The script checks the reported version and commit.
+For upgrade testing, also start Studio normally with a copy of an earlier
+profile and verify that it closes and reopens with the same selection.
+
+The installer puts the guides and licence files beside the executable.
+The `_internal` folder contains the build record, bundled resources and
+libraries.
+
+```text
+lfs-race-engineer.exe
+README.txt
+README.es.txt
+LICENSE.txt
+CREDITS.txt
+THIRD_PARTY_NOTICES.txt
+_internal\
+  build_info.json
+  lfs_telemetry\data\
+  ...
+```
+
+The installer script `installer/lfs-race-engineer.iss` supports all nine Studio
+languages. It asks you to close Studio before replacing files. Choose
+an empty folder for a new installation or the existing installation for
+an update. Uninstalling preserves your recordings, profile, saved views
+and calibrations.
+
 ## Releases
 
 For a release, a maintainer updates `version` in `pyproject.toml`, moves the
 `Unreleased` notes under the new version in `CHANGELOG.md` and pushes an
-annotated tag `vX.Y.Z`. The `release` workflow builds, self-tests and
-publishes the installer.
+annotated tag `vX.Y.Z`.
+
+A pushed `vX.Y.Z` tag triggers `.github/workflows/release.yml`. The
+version must match `pyproject.toml` and have a section in `CHANGELOG.md`.
+The workflow builds on Windows, checks the package and exercises
+installation, an update from the latest published Windows installer and removal.
+A successful tag run publishes the installer, its SHA-256
+and the matching release notes. Manual *Run workflow* builds and uploads
+a workflow artifact only. Running the local build script keeps the
+output on your computer.

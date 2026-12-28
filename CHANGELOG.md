@@ -471,6 +471,10 @@ versioning; dates are UTC.
   the end of their scale on any lap driven at pace, so it told one lap from
   another by almost nothing: the front tyres of an XFG read 34 lap after
   lap. Its guide line at 70, which had no measurement behind it, is gone.
+- The README, in English and in Spanish, is little more than half as long.
+  What a chapter of the manual already explains is now a link to it, and the
+  layout of the repository, the scripts, the tests that need LFS and the
+  build of the installer are in `CONTRIBUTING.md`.
 
 ## [0.7.3] — 2026-12-24
 
