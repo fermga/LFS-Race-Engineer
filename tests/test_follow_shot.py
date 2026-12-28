@@ -1,6 +1,7 @@
 """Shots that follow a car: the free view of LFS placed again with every report of the car."""
 
 import asyncio
+import dataclasses
 import math
 import struct
 import time
@@ -10,6 +11,7 @@ import pytest
 
 from lfs_telemetry.studio import observer_spectator
 from lfs_telemetry.studio.observer_spectator import SpectatorFeed
+from lfs_telemetry.telemetry.protocol import insim as insim_module
 from lfs_telemetry.telemetry.protocol.follow_shot import SHOT_LEAD_S, SHOT_TIME_MS, SHOTS, place
 from lfs_telemetry.telemetry.protocol.insim import InSimClient
 from lfs_telemetry.telemetry.protocol.packets import (
@@ -297,11 +299,60 @@ def test_the_shot_is_let_go_when_the_connection_ends_and_never_held_on_another()
     assert [p for p in _sent(held) if p[1] == ISP["ISP_CPP"]] == []
 
 
+def test_the_eye_is_put_at_the_height_the_car_will_have():
+    shot = SHOTS[SHOT_FRONT]
+    level = place(_car(z=3.0), shot)
+    rising = place(_car(z=3.0), shot, climb_ms=2.5)
+    assert level[2] == pytest.approx(3.0 + shot.up_m)
+    assert rising[2] - level[2] == pytest.approx(2.5 * SHOT_LEAD_S)
+    assert rising[:2] == level[:2] and rising[3:] == level[3:], "only its height"
+    assert place(_car(z=3.0), shot, climb_ms=-2.5)[2] < level[2]
+    # Seen in LFS at the start of a race on Blackwood: up a slope of four in a hundred at
+    # 200 km/h, the eye of the front shot was under the road. This is how much lower it
+    # stayed than the car, and how much higher the road is where it stands.
+    slope, speed = 0.04, 200 / 3.6
+    assert slope * speed * SHOT_LEAD_S + slope * -shot.back_m > shot.up_m
+
+
+def test_a_shot_follows_the_climb_of_its_car_from_one_report_to_the_next(monkeypatch):
+    clock = [100.0]
+    monkeypatch.setattr(insim_module.time, "monotonic", lambda: clock[0])
+    client = _on_air(SHOT_FRONT)
+    up = SHOTS[SHOT_FRONT].up_m
+
+    def eye_after(seconds, z, plid=7):
+        clock[0] += seconds
+        car = _car(float(plid), 0.0, z, speed=10.0)
+        client._hold_shot(car if plid == 7 else dataclasses.replace(car, player_id=plid))
+        (packet,) = _sent(client)
+        return _read(packet)["eye"][2]
+
+    assert eye_after(0.1, 5.0) == pytest.approx(5.0 + up + 25.0 * SHOT_LEAD_S, abs=1e-3), (
+        "from the report it was cut with: half of fifty metres a second"
+    )
+    # Two metres a second from here on: half of what it was and half of what the last two say.
+    assert eye_after(0.1, 5.2) == pytest.approx(5.2 + up + 13.5 * SHOT_LEAD_S, abs=1e-3)
+    assert eye_after(0.1, 5.4) == pytest.approx(5.4 + up + 7.75 * SHOT_LEAD_S, abs=1e-3)
+    # One report in two pieces, or one that was missed, says nothing of the climb.
+    assert eye_after(0.01, 5.5) == pytest.approx(5.5 + up, abs=1e-3)
+    assert eye_after(0.1, 5.7) == pytest.approx(5.7 + up + 1.0 * SHOT_LEAD_S, abs=1e-3)
+    assert eye_after(2.0, 9.0) == pytest.approx(9.0 + up, abs=1e-3)
+    # Nor does the height of the car that was on camera before a cut.
+    clock[0] += 0.1
+    client._dispatch(_state(7, 2, flags=_FREE))
+    client._dispatch(is_mci(3, 7))
+    _sent(client)
+    assert client.set_spectator_camera(client.spectator_camera(), 3, 255)
+    _car_of_lfs, cut = _sent(client)
+    assert _read(cut)["eye"][2] == pytest.approx(up, abs=1e-3) and _read(cut)["ms"] == 0
+    assert eye_after(0.1, 0.3, plid=3) == pytest.approx(0.3 + up + 1.5 * SHOT_LEAD_S, abs=1e-3)
+
+
 def test_the_feed_takes_a_shot_as_one_more_view_and_nothing_else():
     feed, client = SpectatorFeed("127.0.0.1", 29999), _client()
     feed._publish(client, {})
     token = feed.take()["camera_token"]
-    assert not feed.request_camera(token, 7, 19)
+    assert not feed.request_camera(token, 7, 20)
     assert not feed.request_camera(token, 7, 4)
     assert not feed.request_camera(token, 0, SHOT_FRONT)
     assert feed.request_camera(token, 7, SHOT_FRONT)

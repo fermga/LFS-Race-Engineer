@@ -1806,6 +1806,9 @@ _SHOW_FREE_BUTTONS = struct.pack("<4BHBB", 2, ISP_SFP, 0, 0, ISS_SHIFTU_NO_OPT, 
 # LFS says it is in the free view in the IS_STA that follows the first IS_CPP.
 # After this long without it, somebody has left the free view from inside LFS.
 _SHOT_ENTRY_S = 1.0
+# Two reports of a car this far apart, in s, tell how fast it climbs: nearer they
+# are one report in two pieces, and further apart something was missed.
+_CLIMB_GAP_S = 0.03, 0.5
 
 
 @dataclass(slots=True)
@@ -1970,6 +1973,9 @@ class InSimClient:
         # is a cut. See follow_shot.
         self._shot: tuple[int, int, float] | None = None
         self._shot_cut = False
+        # The car of the shot as last reported: its height, when, and how fast it
+        # was climbing by then. IS_MCI does not tell the last one.
+        self._shot_climb: tuple[float, float, float] | None = None
         # Entering or leaving the free view is several changes for LFS, which may
         # tell of them one by one: the camera as it was, where it is going and
         # since when, until LFS says it has arrived.
@@ -2679,8 +2685,25 @@ class InSimClient:
         shot, writer = self._shot, self._writer
         if shot is None or writer is None or car.player_id != shot[1] or car.info & CCI_LAG:
             return
-        writer.write(shot_packet(car, shot[0], cut=self._shot_cut))
+        writer.write(shot_packet(car, shot[0], cut=self._shot_cut, climb_ms=self._climb(car)))
         self._shot_cut = False
+
+    def _climb(self, car: CompCar) -> float:
+        """How fast the car of the shot gains height, in m/s, from its last two reports.
+
+        Half of what it was and half of what these two say: a report comes a few
+        milliseconds early or late. Nothing is known of a car just cut to.
+        """
+        now, before = time.monotonic(), self._shot_climb
+        climb = 0.0
+        if (
+            before is not None
+            and not self._shot_cut
+            and _CLIMB_GAP_S[0] < now - before[1] < _CLIMB_GAP_S[1]
+        ):
+            climb = (before[2] + (car.z_m - before[0]) / (now - before[1])) / 2
+        self._shot_climb = car.z_m, now, climb
+        return climb
 
     def _watch_shot(self, now: float) -> None:
         """Give the free view back when LFS says it is no longer in it.
