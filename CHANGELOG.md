@@ -497,6 +497,10 @@ versioning; dates are UTC.
   finish line. From a box just after the line, the way out of the pits could
   be saved as a complete lap, count in the averages and become the reference
   of the live delta.
+- With basic OutSim (`OutSim Opts 0`), the live delta compares with whole laps
+  only and counts from the finish line. A capture started in the middle of a
+  lap, or on the grid, could make it tens of seconds wrong for the laps after
+  it, and it jumped by a whole lap for a moment at each crossing.
 
 ## [0.7.3] — 2026-12-24
 
