@@ -23,10 +23,11 @@ LOCK_FILE = ROOT / "requirements" / "build-win.txt"
 FONT_LICENCE = ROOT / "src" / "lfs_telemetry" / "data" / "fonts" / "OFL.txt"
 
 # Build-time tools: used to produce the bundle, but only the PyInstaller
-# bootloader ends up inside it (covered by PyInstaller's own notice).
+# bootloader ends up inside it (covered by PyInstaller's own notice). Only
+# what PyInstaller alone requires belongs here: a library that a bundled
+# library requires, as pyqtgraph does colorama, goes into the executable.
 BUILD_ONLY = {
     "altgraph",
-    "colorama",
     "packaging",
     "pefile",
     "pyinstaller-hooks-contrib",

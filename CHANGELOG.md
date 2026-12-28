@@ -410,6 +410,9 @@ versioning; dates are UTC.
   headers, as can happen over Wi-Fi or an Internet invitation. On Windows
   the connection was reset before the answer was read, and the page could
   take the refusal for a lost connection.
+- The third-party notices of the installer include colorama. pyqtgraph
+  brings it into the executable, and it was filed as a tool that only builds
+  the installer, so its licence was left out.
 
 ## [0.7.3] — 2026-12-24
 
