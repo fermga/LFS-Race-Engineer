@@ -339,7 +339,7 @@ def test_stale_camera_never_restarts_or_retargets_a_new_owner():
     feed.request_camera.assert_called_once()
 
 
-def test_auto_survives_a_roster_change_but_not_a_pause_or_a_new_session():
+def test_auto_survives_a_roster_change_and_a_restart_but_not_a_pause_or_another_track():
     d, feed, snap, state = CameraDirector(initial_tv=False), Mock(), _camera(), _frame()
     state["battles"] = []
     snap["camera_target"] = 1
@@ -360,9 +360,47 @@ def test_auto_survives_a_roster_change_but_not_a_pause_or_a_new_session():
     d.update(feed, {**snap, "camera_token": 25}, state, 10.3)
     assert not d.status()["auto"]
     assert d.command(feed, {"token": 25, "auto": True}, 10.3)
+    # The race is started again: another session of the same track, and Auto goes on with it.
     state["session"]["epoch"] = 2
     d.update(feed, {**snap, "camera_token": 26}, state, 10.4)
+    assert d.status()["auto"] and d.status()["token"] == 26
+    # Another track is another event.
+    state["session"].update(track="AS1", epoch=3)
+    d.update(feed, {**snap, "camera_token": 27}, state, 10.5)
     assert not d.status()["auto"]
+
+
+def test_auto_goes_on_with_a_race_that_is_started_again():
+    """Seen in LFS: a restart is another session, with no car on camera for 0.8 s in between."""
+    d, feed, snap, state = CameraDirector(initial_tv=False), Mock(), _camera(), _frame()
+    state["battles"] = []
+    state["session"].update(track="BL1", epoch=1, replay=False)
+    snap["camera_target"] = 1
+    d.update(feed, snap, state, 0)
+    assert d.command(feed, {"token": 23, "auto": True}, 0)
+    gap = {**snap, "camera_allowed": False}
+    d.update(feed, {**gap, "camera_token": 24}, state, 1.0)
+    assert not d.status()["allowed"] and not d.status()["auto"]
+    state["session"]["epoch"] = 2
+    d.update(feed, {**snap, "camera_token": 25}, state, 1.8)
+    assert d.status()["auto"] and d.status()["token"] == 25
+    # Back from the setup screen much later, it is another race: whoever comes back decides.
+    d.update(feed, {**gap, "camera_token": 26}, state, 2.0)
+    state["session"]["epoch"] = 3
+    d.update(feed, {**snap, "camera_token": 27}, state, 5.5)
+    assert not d.status()["auto"]
+    # A pause in between ends it, as it does within a session.
+    assert d.command(feed, {"token": 27, "auto": True}, 5.5)
+    d.update(feed, {**gap, "camera_token": 28, "spectator_paused": True}, state, 5.6)
+    state["session"]["epoch"] = 4
+    d.update(feed, {**snap, "camera_token": 29}, state, 5.9)
+    assert not d.status()["auto"]
+    # And a replay is not the race it shows, nor the other way round.
+    assert d.command(feed, {"token": 29, "auto": True}, 5.9)
+    state["session"].update(epoch=5, replay=True)
+    d.update(feed, {**snap, "camera_token": 30}, state, 6.0)
+    assert not d.status()["auto"]
+    feed.request_camera.assert_not_called()
 
 
 def test_auto_bridges_the_gap_between_the_two_packets_of_a_roster_change():

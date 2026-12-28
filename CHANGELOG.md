@@ -435,6 +435,8 @@ versioning; dates are UTC.
 - **Allow next pit stop instructions (F12)** is offered when the InSim host is
   written `Localhost` or `::1` too, as the launcher and the connection light
   already took them for this PC.
+- **Auto** stays on when the race is started again. It switched itself off
+  with every restart, so the start that followed went without its shot.
 
 ## [0.7.3] — 2026-12-24
 

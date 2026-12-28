@@ -1479,7 +1479,8 @@ Studio.
   pourraient valoir la pole, surtout dans le dernier secteur. Les chocs
   violents sont prioritaires. Pour un contact léger, cliquez sur **Voir**.
   Dans les moments calmes, Auto peut passer d’un pilote en piste à l’autre.
-  Changer manuellement de pilote ou de vue désactive **Auto**.
+  Changer manuellement de pilote ou de vue désactive **Auto**. Si la course
+  est relancée, **Auto** reste activé.
 - Auto indique sous les alertes pourquoi il montre la voiture à l’écran :
   une lutte, un tour en amélioration, un contact, le leader. Tant qu’une
   lutte dure, Auto la montre par tranches de six secondes depuis la vue que

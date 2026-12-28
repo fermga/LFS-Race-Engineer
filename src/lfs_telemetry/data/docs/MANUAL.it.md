@@ -1427,13 +1427,14 @@ Studio.
 - **Auto** si attiva quando apri questo pannello o condividi il video da
   spettatore in Studio. Se apri solo i tempi, la telecamera resta invariata.
   Auto conserva la visuale scelta e adatta la durata di ogni inquadratura
-  all’azione. Privilegia la partenza, l’arrivo, le lotte in gruppo e i piloti
-  che riducono il distacco. Può mantenere l’inquadratura per qualche secondo
-  dopo un sorpasso. In prova segue chi sta migliorando il proprio tempo. In
-  qualifica privilegia i giri che possono valere la pole, soprattutto
-  nell’ultimo settore. Gli urti forti hanno la priorità. Per i contatti lievi
-  premi **Guarda**. Nei momenti di calma Auto può alternare i piloti in pista.
-  Cambiare manualmente pilota o visuale disattiva **Auto**.
+  all’azione. Privilegia la partenza, l’arrivo, le lotte in gruppo e i
+  piloti che riducono il distacco. Può mantenere l’inquadratura per qualche
+  secondo dopo un sorpasso. In prova segue chi sta migliorando il proprio
+  tempo. In qualifica privilegia i giri che possono valere la pole,
+  soprattutto nell’ultimo settore. Gli urti forti hanno la priorità. Per i
+  contatti lievi premi **Guarda**. Nei momenti di calma Auto può alternare i
+  piloti in pista. Cambiare manualmente pilota o visuale disattiva **Auto**.
+  Se la gara viene riavviata, **Auto** resta attivo.
 - Auto dice sotto gli avvisi perché mostra l’auto in onda: una lotta, un
   giro in miglioramento, un contatto, il leader. Finché una lotta continua,
   Auto la mostra a turni di sei secondi dalla vista che hai scelto e da

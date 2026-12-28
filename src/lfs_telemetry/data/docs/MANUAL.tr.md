@@ -1429,15 +1429,16 @@ kullanın veya Studio’da
 
 - **Otomatik** modu, bu paneli açtığınızda veya Studio’dan seyirci videosu
   paylaştığınızda başlar. Yalnızca zamanlamayı açmak kamerayı değiştirmez.
-  Otomatik mod seçtiğiniz görünümü korur ve her çekimi pistteki aksiyona göre
-  uyarlar. Starta, bitişe, birbirine yakın gruplara ve farkı kapatan
+  Otomatik mod seçtiğiniz görünümü korur ve her çekimi pistteki aksiyona
+  göre uyarlar. Starta, bitişe, birbirine yakın gruplara ve farkı kapatan
   pilotlara öncelik verir. Bir sollamanın ardından çekimi kısa bir süre
-  koruyabilir. Antrenmanda kişisel en iyisini yapma yolundaki pilotları takip
-  eder. Sıralama turlarında, özellikle son sektörde, pole getirebilecek
-  turlara öncelik verir. Sert çarpmalar önceliklidir. Hafif temaslar için
-  **İzle** düğmesine tıklayın. Daha sakin anlarda Otomatik mod pistteki
-  pilotlar arasında geçiş yapabilir. Pilotu veya görünümü elle değiştirmek
-  **Otomatik** modunu kapatır.
+  koruyabilir. Antrenmanda kişisel en iyisini yapma yolundaki pilotları
+  takip eder. Sıralama turlarında, özellikle son sektörde, pole
+  getirebilecek turlara öncelik verir. Sert çarpmalar önceliklidir. Hafif
+  temaslar için **İzle** düğmesine tıklayın. Daha sakin anlarda Otomatik mod
+  pistteki pilotlar arasında geçiş yapabilir. Pilotu veya görünümü elle
+  değiştirmek **Otomatik** modunu kapatır. Yarış yeniden başlatılırsa
+  **Otomatik** açık kalır.
 - **Otomatik** modu, ekrandaki aracı neden gösterdiğini uyarıların altında
   söyler: bir mücadele, iyileşen bir tur, bir temas, lider. Bir mücadele
   sürdükçe onu altışar saniyelik sıralarla seçtiğiniz görünümden ve bir

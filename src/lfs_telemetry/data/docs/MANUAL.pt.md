@@ -1422,16 +1422,17 @@ piloto ou pilotos diferentes. Para partilhar o controlo da câmara do LFS, use a
 #### Auto
 
 - O modo **Auto** é ativado ao abrir este painel ou ao partilhar o vídeo de
-  espectador a partir do Studio. Abrir apenas a cronometragem não move a câmara.
-  O modo automático conserva a vista escolhida e adapta a duração de cada plano
-  à ação. Privilegia a partida, a chegada, as disputas em grupo e os pilotos que
-  encurtam distâncias. Pode manter o plano durante alguns segundos após uma
-  ultrapassagem. Nos treinos, acompanha quem está a melhorar a sua marca
-  pessoal. Na qualificação, privilegia as voltas que podem valer a pole,
-  sobretudo no último setor. Os impactos fortes têm prioridade. Para ver um
-  contacto ligeiro, clique em **Ver**. Nos momentos mais calmos, a câmara pode
-  alternar entre pilotos em pista. Mudar de piloto ou de vista manualmente
-  desativa o modo **Auto**.
+  espectador a partir do Studio. Abrir apenas a cronometragem não move a
+  câmara. O modo automático conserva a vista escolhida e adapta a duração de
+  cada plano à ação. Privilegia a partida, a chegada, as disputas em grupo e
+  os pilotos que encurtam distâncias. Pode manter o plano durante alguns
+  segundos após uma ultrapassagem. Nos treinos, acompanha quem está a
+  melhorar a sua marca pessoal. Na qualificação, privilegia as voltas que
+  podem valer a pole, sobretudo no último setor. Os impactos fortes têm
+  prioridade. Para ver um contacto ligeiro, clique em **Ver**. Nos momentos
+  mais calmos, a câmara pode alternar entre pilotos em pista. Mudar de
+  piloto ou de vista manualmente desativa o modo **Auto**. Se a corrida for
+  reiniciada, **Auto** continua ligado.
 - O modo **Auto** diz, por baixo dos avisos, porque mostra o carro que está
   no ecrã: uma luta, uma volta a melhorar, um toque, o líder. Enquanto uma
   luta dura, mostra-a em turnos de seis segundos a partir da vista que

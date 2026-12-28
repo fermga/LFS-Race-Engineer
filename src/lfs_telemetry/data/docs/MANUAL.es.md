@@ -1449,7 +1449,7 @@ Studio.
   sobre todo en el último sector. Los golpes fuertes tienen prioridad. Para
   ver un roce leve, pulsa **Ver**. Si hay poca acción, Auto puede alternar
   entre pilotos en pista. Cambiar de piloto o de vista a mano desactiva
-  **Auto**.
+  **Auto**. Si la carrera se reinicia, **Auto** sigue encendido.
 - Auto dice debajo de los avisos por qué enseña el coche que está en
   pantalla: una lucha, una vuelta que mejora, un golpe, el líder. Mientras
   dura una lucha, Auto la enseña por turnos de seis segundos desde la vista

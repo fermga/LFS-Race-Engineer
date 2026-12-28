@@ -30,6 +30,25 @@ _VACANT_S = 1.0
 # A driver joining or leaving reaches InSim as two packets some 15 ms apart.
 # A snapshot taken in between offers no cars at all.
 _GAP_S = 0.5
+# A race that is started again is another session of the same track, and LFS
+# has no car on camera for longer while it puts the grid back: measured in LFS
+# 0.8D, 0.8 s. Coming back from the setup screen takes much longer than this.
+_RESTART_GAP_S = 3.0
+
+
+def _goes_on(before: tuple[Any, ...] | None, session: tuple[Any, ...], waited_s: float) -> bool:
+    """Whether Auto, which was directing ``before``, goes on with ``session`` after ``waited_s`` without a camera.
+
+    A session is its track, its number and whether it is a replay. The same
+    one, within the gap of a roster change; or the next one on the same
+    track, which is the race started again, within the longer gap that LFS
+    takes to put the grid back. A replay is not the race it shows.
+    """
+    if before is None:
+        return False
+    if before == session:
+        return waited_s < _GAP_S
+    return (before[0], before[2]) == (session[0], session[2]) and waited_s < _RESTART_GAP_S
 
 
 def visible_driver(row: _Row) -> bool:
@@ -125,7 +144,7 @@ class CameraDirector:
         self._told: tuple[tuple[str, int], str] | None = None
 
     def interrupt(self, feed: SpectatorFeed | None, snap: _Row, now: float) -> None:
-        """LFS offers no camera for now. Auto only survives the gap of a roster change.
+        """LFS offers no camera for now. Auto survives the gap of a roster change or of a restart.
 
         Pausing ends Auto at once, and so does any longer loss of control.
         """
@@ -133,7 +152,7 @@ class CameraDirector:
         if snap.get("spectator_paused"):
             resume = None
         elif self._auto:
-            resume = now + _GAP_S, self._session
+            resume = now, self._session
         self.stop(feed)
         self._resume = resume
 
@@ -455,8 +474,8 @@ class CameraDirector:
             # A driver joining, leaving or returning from the garage renews
             # the token. Auto keeps directing the same session, but no shot
             # or request made for the previous roster carries over.
-            directing = self._auto and not stale and identity == self._session
-            if self._resume and now < self._resume[0] and identity == self._resume[1]:
+            directing = self._auto and not stale and _goes_on(self._session, identity, 0.0)
+            if self._resume and _goes_on(self._resume[1], identity, now - self._resume[0]):
                 directing = True
             home = self._home
             self.stop(feed)
