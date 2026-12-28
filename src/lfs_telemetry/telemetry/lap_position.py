@@ -12,7 +12,7 @@ LFS reports two distances in OutSimPack2:
 * ``CurrentLapDist`` (column ``current_lap_dist_m``) is the distance the
   car has travelled in the current lap. It depends on the line driven
   (a real lap of Blackwood: 3329.9 m travelled on a 3296.6 m ruler), and
-  LFS leaves it at 0 for the whole first lap of a race.
+  LFS does not move it during the whole first lap of a race.
 
 Everything that places a sample on the lap (charts by distance, lap
 comparison, sectors, the cursor on the map) therefore uses the ruler, and

@@ -486,6 +486,13 @@ versioning; dates are UTC.
   given by the window. An error that repeats is told once and counted in the
   log. Its notice came back as soon as you closed it, or opened on top of the
   one before many times a second, and the log was filled with it.
+- The first lap after a race is started again counts as a standing start, so
+  it stays out of the averages, the trend and the theoretical best of
+  **Stint**, **Sectors** and Observer. Only the first race since LFS was
+  opened was told apart. In a real stint of an XFG, the mean read 103.3 s
+  with laps of 101.
+- The list of captures says **(start)** beside the first lap of a race again.
+  It never did for the laps recorded by the latest versions.
 
 ## [0.7.3] — 2026-12-24
 

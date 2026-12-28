@@ -673,7 +673,7 @@ PT = ChannelCatalogue(
             "ao dos ponteiros do relógio vista de cima. Tenha em conta a passagem entre "
             "extremos ao comparar ângulos.",
             "current_lap_dist_m": "Distância percorrida desde a meta, em metros, segundo o OutSim. "
-            "Depende da trajetória e fica a zero durante a primeira volta com "
+            "Depende da trajetória e não se altera durante a primeira volta com "
             "partida da grelha. Prefira indexed_distance_m para alinhar curvas.",
             "indexed_distance_m": "Posição na referência de distância da pista, em metros. O mesmo ponto "
             "tem a mesma distância independentemente da trajetória. Volta a zero "

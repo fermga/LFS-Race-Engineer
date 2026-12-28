@@ -462,8 +462,8 @@ _INTERP_BY_COLUMN: dict[str, str] = {
     "current_lap_dist_m": (
         "Distance the car has travelled since it crossed the "
         "start/finish line (m), from OutSim. It depends on the line "
-        "driven (a wide line makes a longer lap) and it stays at 0 "
-        "for the whole first lap of a race started from the grid. To "
+        "driven (a wide line makes a longer lap) and LFS does not move it "
+        "during the whole first lap of a race started from the grid. To "
         "align corners between laps prefer indexed_distance_m."
     ),
     "indexed_distance_m": (

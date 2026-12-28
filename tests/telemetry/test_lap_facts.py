@@ -72,6 +72,41 @@ def test_the_first_lap_of_a_race_is_timed_from_the_green_light():
     assert lap.summary["is_race_start"] is True
 
 
+@pytest.mark.parametrize("left_at_m", [0.0, 2067.3, 3274.4])
+def test_the_distance_that_lfs_does_not_move_on_the_first_lap_of_a_race(left_at_m):
+    """It was taken to be 0, as in the first race after LFS starts.
+
+    After a restart, or in a second race, it keeps what it read last: two real
+    first laps (XFG and FBM at Blackwood) read 3274.4 m and 2067.3 m all the way
+    round. They passed for flying laps, 8 s slower than the others, and went
+    into the averages and the trend of the stint.
+    """
+    frame = flying_lap(travelled="zero").assign(current_lap_dist_m=left_at_m)
+    timed = round(_line_to_line_s(frame) * 1000) + 3500
+    lap = as_lap(frame.assign(ctx_view_last_lap_ms=timed), name="race_lap01.csv")
+
+    assert lap.is_race_start and not lap.is_flying
+    assert lap.facts.lap_time_s == pytest.approx(timed / 1000)
+    # And with the few metres of the next lap that a file can end with.
+    ahead = as_lap(frame).axis.position_m - (LENGTH - 6.0)
+    frame["current_lap_dist_m"] = np.where(ahead > 0, ahead, left_at_m)
+    assert as_lap(frame, name="race_lap01.csv").is_race_start
+
+
+def test_a_flying_lap_that_starts_with_the_distance_of_the_one_before_is_still_one():
+    """LFS starts the distance again some samples after the ruler wraps."""
+    frame = flying_lap()
+    late = np.arange(len(frame)) < 40
+    frame["current_lap_dist_m"] = np.where(late, 1010.0, frame["current_lap_dist_m"])
+    assert as_lap(frame, name="race_lap02.csv").is_flying
+
+
+def test_a_car_that_stands_on_the_track_has_no_first_lap_of_a_race():
+    frame = flying_lap(travelled="zero").iloc[:300].assign(current_lap_dist_m=812.5)
+    frame["indexed_distance_m"] = 400.0
+    assert not as_lap(frame).facts.is_race_start
+
+
 def test_the_timing_line_can_come_before_the_ruler_wraps():
     # Already moving at the first crossing. LFS starts counting distance
     # for the next lap a few metres before the file ends.

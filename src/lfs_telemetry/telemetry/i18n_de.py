@@ -558,7 +558,7 @@ DE = ChannelCatalogue(
             "current_lap_dist_m": (
                 "Seit der Start- und Ziellinie gefahrene Strecke (m) aus OutSim. Eine weite Linie "
                 "verlängert die Runde. Nach einem Start aus der Startaufstellung bleibt der Wert die "
-                "ganze erste Runde bei 0. Nutze indexed_distance_m zum Ausrichten von Kurven mehrerer "
+                "ganze erste Runde stehen. Nutze indexed_distance_m zum Ausrichten von Kurven mehrerer "
                 "Runden."
             ),
             "indexed_distance_m": (

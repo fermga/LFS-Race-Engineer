@@ -154,7 +154,7 @@ class CatalogScan:
 _INDEX_FILE = "capture_index.json"
 # Bump when the stored facts, or the way they are worked out, change: the
 # entries of another version are discarded.
-_INDEX_VERSION = 1
+_INDEX_VERSION = 2
 # Entries not seen for the longest are dropped beyond this many.
 _INDEX_MAX_ENTRIES = 5000
 # An entry's "last seen" is refreshed when older than this (seconds), so
@@ -333,6 +333,12 @@ def _text(value: Any) -> str | None:
     return value.strip() or None if isinstance(value, str) else None
 
 
+#: A lap that LFS timed this much longer than its rows was launched from the
+#: grid, s. From the green light to the line there were 2.5 to 4.2 s in twelve
+#: real starts, and the other laps differ by 0.15 s at most.
+_LAUNCH_S = 1.0
+
+
 def _from_preamble(path: Path, st: os.stat_result, preamble: Preamble) -> CaptureInfo | None:
     """The record of a file whose ``# meta`` line describes it, else ``None``."""
     meta = preamble.meta
@@ -359,6 +365,11 @@ def _from_preamble(path: Path, st: os.stat_result, preamble: Preamble) -> Captur
         lap_time = duration
     track = _text(meta.get("track"))
     samples = meta.get("samples")
+    # LFS times the first lap of a race from the green light, and its file
+    # starts at the line.
+    before_the_line = 0.0
+    if complete and lap_time_ms is not None and duration is not None:
+        before_the_line = lap_time_ms / 1000.0 - duration
     return CaptureInfo(
         path=path,
         schema_version=preamble.schema_version,
@@ -374,6 +385,7 @@ def _from_preamble(path: Path, st: os.stat_result, preamble: Preamble) -> Captur
         kind=kind,
         lap_index=lap_index,
         complete=complete,
+        race_start=before_the_line > _LAUNCH_S,
         lap_time_official=lap_time_ms is not None,
         duration_s=duration,
         created=_parse_utc(meta.get("created_utc")) or st.st_mtime,

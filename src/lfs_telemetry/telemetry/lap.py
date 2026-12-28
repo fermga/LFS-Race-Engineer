@@ -649,7 +649,7 @@ class LapTelemetry:
         Either the car is all but stationary somewhere in the first 10
         seconds of the file (measured with the speed over the ground: the
         speedometer follows the wheels and drops to zero when they lock),
-        or LFS left the travelled distance at 0 until the timing line,
+        or LFS did not move the travelled distance until the timing line,
         which can come a few metres before the track ruler wraps.
 
         The run to the line of such a lap is the launch, not the end of a
@@ -899,7 +899,7 @@ _FRAGMENTS_MAX_FRACTION = 0.25
 _STANDING_SPEED_MS = 1.0
 _STANDING_WINDOW_S = 10.0
 # The travelled distance only says "first lap of a race" over a real stretch.
-_MIN_BODY_FOR_ZERO_TRAVEL_M = 100.0
+_MIN_BODY_FOR_STILL_TRAVEL_M = 100.0
 
 
 def lap_index_from_name(path: str | Path | None) -> int | None:
@@ -1012,23 +1012,30 @@ def fuel_of_the_lap(df: pd.DataFrame) -> dict[str, Any]:
     return out
 
 
-def _zero_travel_to_line(ruler: np.ndarray, travelled: np.ndarray) -> bool:
-    """LFS leaves the distance at zero up to the first timed crossing."""
-    # The zero readings themselves must cover the lap. A few isolated
-    # zeros in an otherwise empty channel say nothing about the start.
-    zero = ruler[(travelled == 0) & np.isfinite(ruler)]
-    if zero.size < 2 or zero[-1] - zero[0] <= _MIN_BODY_FOR_ZERO_TRAVEL_M:
+def _still_travel_to_line(ruler: np.ndarray, travelled: np.ndarray) -> bool:
+    """LFS does not move the distance until the first timed crossing of a race.
+
+    It reads 0 in the first race since LFS started. After a restart, or in a
+    later race, it stays where the drive before left it: 2067.3 m all the way
+    round, for instance (LFS 0.8D).
+    """
+    known = travelled[np.isfinite(travelled)]
+    if not known.size:
+        return False
+    # The readings that do not move must cover the lap. A few isolated ones
+    # in an otherwise empty channel say nothing about the start.
+    still = ruler[(travelled == known[0]) & np.isfinite(ruler)]
+    if still.size < 2 or still[-1] - still[0] <= _MIN_BODY_FOR_STILL_TRAVEL_M:
         return False
     if (
-        zero[0] - np.nanmin(ruler) > EDGE_REACH_M
-        or np.nanmax(ruler) - zero[-1] > EDGE_REACH_M
-        or np.any(np.abs(np.diff(zero)) > EDGE_REACH_M)
+        still[0] - np.nanmin(ruler) > EDGE_REACH_M
+        or np.nanmax(ruler) - still[-1] > EDGE_REACH_M
+        or np.any(np.abs(np.diff(still)) > EDGE_REACH_M)
     ):
         return False
     # When the timing line comes first, the last few samples already
     # report metres of the next lap. Only allow that short tail.
-    known = travelled[np.isfinite(travelled)]
-    moving = np.flatnonzero(known)
+    moving = np.flatnonzero(known != known[0])
     if not moving.size:
         return True
     tail = known[moving[0] :]
@@ -1052,7 +1059,7 @@ def _starts_from_the_grid(lap: LapTelemetry) -> bool:
     axis = lap.axis
     if axis.source == RULER_COLUMN and TRAVELLED_COLUMN in df.columns:
         travelled = pd.to_numeric(df[TRAVELLED_COLUMN], errors="coerce").to_numpy(dtype=float)
-        return _zero_travel_to_line(axis.position_m[axis.body], travelled[axis.body])
+        return _still_travel_to_line(axis.position_m[axis.body], travelled[axis.body])
     return False
 
 

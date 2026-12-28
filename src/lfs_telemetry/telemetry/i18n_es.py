@@ -683,7 +683,7 @@ _INTERP_BY_COLUMN_ES: dict[str, str] = {
     "current_lap_dist_m": (
         "Distancia que ha recorrido el coche desde que cruzó la línea"
         " de meta (m), desde OutSim. Depende de la trazada (una línea"
-        " abierta hace una vuelta más larga) y se queda en 0 durante"
+        " abierta hace una vuelta más larga) y LFS no la mueve durante"
         " toda la primera vuelta de una carrera con salida desde"
         " parrilla. Para alinear curvas entre vueltas es preferible"
         " indexed_distance_m."
