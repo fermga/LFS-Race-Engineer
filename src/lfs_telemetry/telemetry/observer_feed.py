@@ -926,6 +926,8 @@ def observer_state(
 
 #: Target sample count for legacy paths without usable cross-sections.
 OUTLINE_POINTS = 400
+#: A path this wide (m) is the ground of its environment and not a road on it.
+OPEN_GROUND_M = 1000.0
 
 
 def track_outline(track: str | None, *, line: bool = False) -> dict[str, Any] | None:
@@ -1001,6 +1003,10 @@ def venue_outline(track: str | None) -> dict[str, Any] | None:
     take up between them, each as in :func:`track_outline`: a map opens on
     that. There is no ``xy``.
 
+    Layout Square has no roads to open on: it is a square of asphalt 4 km
+    across, with a layout somewhere on it. Its ``bounds`` are left out, and
+    a map opens on the cars.
+
     ``None`` for a track that has a table, and for one of an environment
     without any.
     """
@@ -1013,21 +1019,19 @@ def venue_outline(track: str | None) -> dict[str, Any] | None:
     environment = track_to_environment(code)
     if not environment or cached_track_geometry(code) is not None:
         return None
-    boxes = [
-        outline["bounds"] for name in tabled_tracks(environment) if (outline := track_outline(name))
-    ]
-    if not boxes:
+    roads = [road for name in tabled_tracks(environment) if (road := track_outline(name))]
+    if not roads:
         return None
-    return {
-        "track": code,
-        "venue": environment,
-        "bounds": [
+    venue: dict[str, Any] = {"track": code, "venue": environment}
+    boxes = [road["bounds"] for road in roads if road["width"] < OPEN_GROUND_M]
+    if boxes:
+        venue["bounds"] = [
             min(box[0] for box in boxes),
             min(box[1] for box in boxes),
             max(box[2] for box in boxes),
             max(box[3] for box in boxes),
-        ],
-    }
+        ]
+    return venue
 
 
 def _corner_numbers(track: str, geometry: Any) -> list[list[float]]:
@@ -1050,6 +1054,7 @@ def _corner_numbers(track: str, geometry: Any) -> list[list[float]]:
 __all__ = [
     "HOLD_S",
     "LOST_S",
+    "OPEN_GROUND_M",
     "OUTLINE_POINTS",
     "GapWatch",
     "PlaceWatch",

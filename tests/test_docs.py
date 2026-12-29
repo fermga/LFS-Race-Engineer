@@ -618,6 +618,7 @@ def test_a_script_with_options_explains_them(name: str, monkeypatch, capsys):
 
 def test_the_files_of_the_data_folder_have_the_names_the_documents_give():
     from lfs_telemetry import lfs_paths
+    from lfs_telemetry.app import assistant_link
     from lfs_telemetry.telemetry import observables
 
     data = user_dirs.data_dir()
@@ -629,6 +630,7 @@ def test_the_files_of_the_data_folder_have_the_names_the_documents_give():
         "cars.json": user_dirs.cars_json_path().relative_to(data),
         "track_overlays.json": user_dirs.overlay_config_path().relative_to(data),
         "logs\\studio.log": log,
+        "logs\\assistant.log": logging_setup.log_file_path("assistant").relative_to(data),
         "car_info": observables.user_car_info_bin_dir().relative_to(data),
         "knw": lfs_paths.knw_dir().relative_to(data),
         "smx": lfs_paths.smx_dir().relative_to(data),
@@ -639,6 +641,12 @@ def test_the_files_of_the_data_folder_have_the_names_the_documents_give():
         assert Path(written.replace("\\", "/")) == real
         for path in USER_DOCUMENTS:
             assert written in _text(path), f"{_doc_id(path)} does not name {written}"
+    # Also a word of the text, so it only counts written as a name.
+    assert assistant_link.folder() == data / "assistant"
+    for path in USER_DOCUMENTS:
+        assert "| `assistant` |" in _text(path), (
+            f"{_doc_id(path)} does not name the folder of the assistant"
+        )
     assert observables.car_info_folders() == [data / "car_info"]
     assert "car_info\\" in _text(README)
     for path in USER_DOCUMENTS:
@@ -1028,6 +1036,7 @@ def test_a_manual_is_shown_whole_by_the_application(language: str):
 def test_the_numbers_the_manuals_give_are_the_ones_of_the_program():
     """Counts and defaults written out in the manuals, where they can be checked."""
     pytest.importorskip("PySide6")
+    from lfs_telemetry.app import assistant_book
     from lfs_telemetry.studio.workbooks import MAX_CHANNELS_PER_COMPONENT, builtin_template_names
     from lfs_telemetry.telemetry.damper_histogram import DEFAULT_LOW_SPEED_MPS
 
@@ -1054,8 +1063,25 @@ def test_the_numbers_the_manuals_give_are_the_ones_of_the_program():
             "zh": "八",
             "tr": "sekiz",
         },
+        9: {
+            "en": "nine",
+            "es": "nueve",
+            "fr": "neuf",
+            "de": "neun",
+            "pt": "nove",
+            "it": "nove",
+            "ru": "девять",
+            "zh": "九",
+            "tr": "dokuz",
+        },
     }
+    # The sessions kept for the assistant: the one under way and the ones before it.
+    sessions = words[assistant_book._KEPT + 1]
+    for path, language in ((README, "en"), (README_ES, "es")):
+        row = next(line for line in _text(path).splitlines() if line.startswith("| `assistant` |"))
+        assert sessions[language] in row
     for language, manual in MANUALS.items():
+        assert sessions[language] in _text(manual).partition("### 20.3")[2]
         text = " ".join(_text(manual).split())
         assert words[len(builtin_template_names())][language] in text
         assert words[MAX_CHANNELS_PER_COMPONENT][language] in text
@@ -1091,6 +1117,15 @@ def test_manual_distinguishes_pedal_time_from_the_coasting_channel(language):
     assert re.search(percent(f"{PEDAL_ON * 100:g}"), section)
     assert re.search(percent("5"), section)
     assert re.search(r"(?<!\d)3\s*(?:m/s|м/с)", section)
+
+
+@pytest.mark.parametrize("language", sorted(MANUALS))
+def test_the_groups_of_channels_are_in_the_order_of_the_panel(language: str):
+    from lfs_telemetry.telemetry.channels import GROUP_ORDER, localized_group
+
+    groups = [localized_group(group, language) for group in GROUP_ORDER]
+    rows = re.findall(r"^\| \*\*([^*|]+)\*\* \|", _text(MANUALS[language]), flags=re.MULTILINE)
+    assert any(rows[first : first + len(groups)] == groups for first in range(len(rows)))
 
 
 def test_turkish_headings_keep_clear_of_the_dotted_capital_i():

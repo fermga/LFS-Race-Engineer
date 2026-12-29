@@ -739,7 +739,9 @@ The Observer tab connects the following components that run without Qt.
   (`telemetry.observer_feed.venue_outline`): `venue`, the bounds of the
   roads of the environment and the same image placement. The page keeps
   it apart from a circuit (`venue`) and draws the picture alone under
-  the cars and under the laps.
+  the cars and under the laps. Layout Square has no roads, it is a square
+  4 km across: its answer has no bounds, and the map opens on the cars
+  and on where they have driven.
 - On a track that Studio has no road of (an answer to `track.json`
   without `xy`), the page learns one from where the cars drive
   (`learnRoad`, with every `state.json`): one stretch for each square of
@@ -1033,7 +1035,8 @@ The road surface follows both edges, including changes in width and
 asymmetry about the reference path. The edges are visual guides. Exact
 kerbs and collision boundaries are outside the scope of the map.
 Both views enable the calibrated aerial picture at 35% opacity by
-default when available. LA lacks a picture. KY8 and KY8R have partial coverage.
+default. There is one of each of the nine environments of LFS, and every
+layout lies inside its own.
 The **Layers** menu of the map switches the picture on and off, and its
 row retries a failed download. The map stays usable without the picture.
 
@@ -1152,6 +1155,10 @@ assistant  --starts-->  lfs-race-engineer --mcp  --reads-->  laps, manual
   screen, the session under way (`../app/assistant_book.py`), and what the
   assistant was asked to show. Its files are touched on a thread of its own
   and without an assistant it does nothing.
+- The book of the sessions holds the one under way and the eight before it,
+  with the names of their drivers. It is written while a capture runs and an
+  assistant is let in. **Disconnect** deletes every file they share except the
+  one that says that nobody may read.
 - `../app/assistant_apps.py` knows where each assistant keeps its settings, how
   to add and remove our entry, and the address that opens it with a question
   typed. To add another one, write its class there and its line in `_ABOUT`.
@@ -1211,8 +1218,9 @@ A new owner of worker threads must not allocate Qt objects on them.
   a stored driving line.
   The colour legend sits outside the view box. The map never searches
   the game installation for files.
-- The data folder holds saved views in `workbooks` and track-picture
-  calibration in `track_overlays.json`.
+- The data folder holds saved views in `workbooks`, track-picture
+  calibration in `track_overlays.json` and what Studio shares with the user's
+  assistant in `assistant`.
 
 ## 8. Texts and languages
 

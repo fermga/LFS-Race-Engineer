@@ -1,9 +1,10 @@
 # Localization guide for LFS Race Engineer
 
 The Windows installer, Studio, the overlay, Observer, the F1 channel
-guide and the Shift+F1 manual support nine languages: the eight of 0.7.3
-and Turkish, added after it. The two root READMEs cover English and
-Spanish and link to all nine manuals.
+guide, the Shift+F1 manual and [the website](CONTRIBUTING.md#the-website)
+support nine languages: the eight of 0.7.3 and Turkish, added after it.
+The two root READMEs cover English and Spanish and link to all nine
+manuals.
 
 ## Languages and catalogues
 
@@ -104,7 +105,9 @@ their country or add usage reporting to the application.
    gaps, sectors and flags. Add the language to the three tables of
    `tests/test_docs.py` that have a row for each one (the name of the
    **Configure LFS…** entry, the names of the keys and the numbers written
-   out in words): they fail for a language they do not list.
+   out in words): they fail for a language they do not list. The website
+   needs its row in `LANGUAGES` of `tools/build_site.py`, its words in
+   `tools/site/texts` and its captures in `docs/assets/img`.
 3. Check missing and unused entries, formatting placeholders, accelerators
    and line wrapping. Check font coverage for accented Latin characters,
    the Turkish letters, Cyrillic and Simplified Chinese. Include Russian
@@ -124,4 +127,5 @@ Observer scripts. Without Node.js, pytest skips those browser checks.
 python -m pytest tests/studio/test_i18n_complete.py tests/telemetry/test_channel_locales.py
 python -m pytest tests/studio/test_help_menu.py tests/studio/test_help_dialog.py tests/test_docs.py
 python -m pytest tests/test_observer_pairing.py tests/test_observer_pits.py
+python -m pytest tests/test_site.py
 ```

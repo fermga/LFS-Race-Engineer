@@ -70,6 +70,11 @@ each, or pair two signals on an XY plot. *Solo chart* enlarges one plot.
 A preset applies to the selected chart. Save the view to reuse all its
 tabs and charts with other laps.
 
+**Ask your engineer**, the round button at the bottom right, connects the
+assistant you already use, such as ChatGPT or Claude. It reads your laps,
+your races and the session under way and goes over them with you in its own
+window. See [Your own assistant](src/lfs_telemetry/data/docs/MANUAL.en.md#20-your-own-assistant).
+
 ### Nine analysis topics
 
 | Topic | What to look for |
@@ -104,8 +109,9 @@ The installer is unsigned and Windows may display a warning. Check the
 source and compare the SHA-256 value with the one in the matching file
 using `Get-FileHash` in PowerShell.
 
-Close Studio before an update. Run the installer for the current user or
-for everyone. The desktop shortcut and CSV file association are optional.
+Close Studio before an update. An assistant connected to it can stay
+open. Run the installer for the current user or for everyone. The desktop
+shortcut and CSV file association are optional.
 Start **LFS Race Engineer** from the Start menu. The shortcuts in the
 same group open the English and Spanish README files. For the manual in
 your selected language, press **Shift+F1** in Studio.
@@ -150,6 +156,9 @@ python -m lfs_telemetry capture --help
 `lfs-race-engineer` accepts a workspace folder or a single capture file.
 With no argument Studio opens the last workspace. First use defaults to
 the folder chosen in the installer, or to `Documents\LFS Race Engineer`.
+With `--mcp` it opens no window: that is how
+[an assistant](src/lfs_telemetry/data/docs/MANUAL.en.md#20-your-own-assistant)
+starts it to read your laps.
 
 ## Set up LFS
 
@@ -447,8 +456,10 @@ first use or when you add files.
   smx\*.smx
   knw\
   crew-chief\
+  assistant\
   logs\studio.log
   logs\studio-crash.log
+  logs\assistant.log
 ```
 
 | File or directory | Purpose |
@@ -463,7 +474,8 @@ first use or when you add files.
 | `racing_lines`, `tracks` | Optional track tables and pictures. A local file takes precedence over the bundled one. Pictures can be PNG, JPEG, TIFF or WebP. |
 | `smx`, `knw` | In Analysis a matching local path in `smx`, such as `BL1.pth` for Blackwood GP, takes priority over the bundled track edges. A local `.smx` mesh can add terrain. The theoretical line uses the edges of the bundled tables. Legacy `knw` files are optional and unused by the map. |
 | `crew-chief` | The last five versions of each Crew Chief profile that Studio changed. |
-| `logs` | Studio messages, error reports and crash diagnostics. |
+| `assistant` | What Studio shares with the assistant you connect, the last nine sessions included. *Disconnect* deletes them. |
+| `logs` | Messages of Studio and of the assistant's connection, error reports and crash diagnostics. |
 
 On Linux the usual data folder is `~/.local/share/lfs-race-engineer`.
 On macOS it is `~/Library/Application Support/LFS Race Engineer`.

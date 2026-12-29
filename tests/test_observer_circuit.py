@@ -80,7 +80,7 @@ def test_only_the_current_mapped_environment_can_be_requested(server, monkeypatc
         {"track": "RO1"},
         {"track": "RO1", "edges": []},
         {"track": "RO/../BL", "edges": [[1, 2, 3, 4]]},
-        {"track": "LA1", "edges": [[1, 2, 3, 4]], "image": {"path": "hidden"}},
+        {"track": "ZZ1", "edges": [[1, 2, 3, 4]], "image": {"path": "hidden"}},
     ):
         server.set_track(outline)
         assert "image" not in json.loads(local.ask(server, "/track.json")[2])
@@ -104,13 +104,18 @@ def test_an_open_configuration_gets_the_picture_of_its_environment_and_no_road(s
     }
     assert "image" not in venue and received == venue and "xy" not in received
     _assert_image(local.ask(server, "/circuit.webp"), "BL")
+    # Layout Square is open ground, with nothing to say of where the map opens.
+    server.set_track(venue_outline("LA1X"))
+    received = json.loads(local.ask(server, "/track.json")[2])
+    assert received["image"]["environment"] == "LA" and "bounds" not in received
+    _assert_image(local.ask(server, "/circuit.webp"), "LA")
     # The picture is the one of the track, whatever the document calls its venue,
     # and there is none of a place without one or with a name that is no track.
     server.set_track({"track": "RO1X", "venue": "BL", "bounds": [0, 0, 1, 1]})
     assert json.loads(local.ask(server, "/track.json")[2])["image"]["environment"] == "RO"
     _assert_image(local.ask(server, "/circuit.webp"), "RO")
     for outline in (
-        {"track": "LA1X", "venue": "LA", "bounds": [0, 0, 1, 1]},
+        {"track": "ZZ1X", "venue": "ZZ", "bounds": [0, 0, 1, 1]},
         {"track": "BL/../RO", "venue": "BL", "bounds": [0, 0, 1, 1]},
         {"track": "BL1X", "venue": "", "bounds": [0, 0, 1, 1]},
         {"track": "BL1X", "bounds": [0, 0, 1, 1]},

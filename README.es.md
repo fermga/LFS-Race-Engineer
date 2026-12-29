@@ -75,6 +75,11 @@ de hasta ocho canales cada una o cruzar dos señales en una gráfica XY.
 activa. Guarda la vista para reutilizar todas sus pestañas y gráficas
 con otras vueltas.
 
+**Preguntar a tu ingeniero**, el botón redondo de abajo a la derecha,
+conecta el asistente que ya usas, como ChatGPT o Claude. Lee tus vueltas,
+tus carreras y la sesión en curso y las repasa contigo en su propia
+ventana. Lo explica [Tu propio asistente](src/lfs_telemetry/data/docs/MANUAL.es.md#20-tu-propio-asistente).
+
 ### Nueve pestañas de análisis
 
 | Pestaña | Qué puedes ver |
@@ -109,9 +114,10 @@ El instalador carece de firma digital y Windows puede mostrar un aviso.
 Comprueba el origen del archivo y usa `Get-FileHash` en PowerShell para
 comparar su SHA-256 con el del archivo correspondiente.
 
-Antes de actualizar, cierra Studio. Ejecuta el instalador para tu usuario
-o para todos. El acceso directo del escritorio y la asociación de archivos
-CSV son opcionales. Abre **LFS Race Engineer** desde el menú Inicio.
+Antes de actualizar, cierra Studio. Un asistente conectado puede quedarse
+abierto. Ejecuta el instalador para tu usuario o para todos. El acceso
+directo del escritorio y la asociación de archivos CSV son opcionales.
+Abre **LFS Race Engineer** desde el menú Inicio.
 Los accesos directos del mismo grupo abren los archivos README en inglés y español.
 Para leer el manual en el idioma seleccionado, pulsa **Mayús+F1** en Studio.
 
@@ -156,7 +162,9 @@ python -m lfs_telemetry capture --help
 `lfs-race-engineer` acepta la ruta de una carpeta de trabajo o de un
 archivo de captura. Sin argumentos, Studio abre la última carpeta que
 usaste. Al principio utiliza la que elegiste en el instalador o, si no,
-`Documents\LFS Race Engineer`.
+`Documents\LFS Race Engineer`. Con `--mcp` no abre ninguna ventana: así lo
+arranca [un asistente](src/lfs_telemetry/data/docs/MANUAL.es.md#20-tu-propio-asistente)
+para leer tus vueltas.
 
 ## Configurar LFS
 
@@ -469,8 +477,10 @@ aparecen cuando usas la función correspondiente o añades archivos.
   smx\*.smx
   knw\
   crew-chief\
+  assistant\
   logs\studio.log
   logs\studio-crash.log
+  logs\assistant.log
 ```
 
 | Archivo o carpeta | Contenido |
@@ -485,7 +495,8 @@ aparecen cuando usas la función correspondiente o añades archivos.
 | `racing_lines`, `tracks` | Tablas de circuitos e imágenes opcionales. Un archivo local tiene prioridad sobre el incluido en la aplicación. Se admiten imágenes PNG, JPEG, TIFF y WebP. |
 | `smx`, `knw` | En Análisis, un archivo del trazado en `smx`, como `BL1.pth` para Blackwood GP, tiene prioridad sobre los bordes incluidos. Una malla `.smx` local puede añadir el terreno. La trazada teórica usa los bordes de las tablas incluidas. Los archivos antiguos de `knw` están en desuso en el mapa. |
 | `crew-chief` | Las cinco últimas versiones de cada perfil de Crew Chief que Studio ha cambiado. |
-| `logs` | Mensajes de Studio, informes de errores y diagnósticos de cierres inesperados. |
+| `assistant` | Lo que Studio comparte con el asistente que conectes, incluidas las nueve últimas sesiones. *Desconectar* las borra. |
+| `logs` | Mensajes de Studio y de la conexión del asistente, informes de errores y diagnósticos de cierres inesperados. |
 
 En Linux, la ubicación habitual de los datos es
 `~/.local/share/lfs-race-engineer`. En macOS es

@@ -30,12 +30,13 @@ Il faut Windows 10 64 bits (version 1809) ou une version plus récente.
 Pour recevoir les données en direct, utilisez LFS 0.8B ou une version plus
 récente. Vous pouvez analyser des tours enregistrés même si LFS est fermé.
 
-1. Pour une version publiée, téléchargez `lfs-race-engineer-setup-x.y.z.exe` et
-   son fichier `.sha256` depuis les
-   [versions du projet](https://github.com/fermga/LFS-Race-Engineer/releases). Le
-   nom d’une compilation locale peut contenir un identifiant de commit abrégé.
-   Consultez **Aide → À propos** pour comparer deux compilations portant le même
-   numéro de version.
+1. Téléchargez la dernière version avec le bouton du
+   [site web](https://fermga.github.io/LFS-Race-Engineer/fr/). Vous pouvez aussi
+   prendre `lfs-race-engineer-setup-x.y.z.exe` et son fichier `.sha256` dans les
+   [versions du projet](https://github.com/fermga/LFS-Race-Engineer/releases), où
+   se trouvent les précédentes. Le nom d’une compilation locale peut contenir un
+   identifiant de commit abrégé. Consultez **Aide → À propos** pour comparer
+   deux compilations portant le même numéro de version.
 2. Le programme d’installation n’est pas signé. Vérifiez sa provenance avant de
    l’ouvrir. Dans PowerShell, exécutez `Get-FileHash .\file.exe -Algorithm SHA256`
    en indiquant le nom réel du fichier. Comparez le résultat à la somme de
@@ -188,6 +189,10 @@ l’un à l’autre au bas du panneau. Faites glisser un panneau par son titre p
 l’ancrer ailleurs ou le rendre flottant. Dans **Affichage**, rouvrez les panneaux
 fermés, y compris le **Journal de capture**.
 **Affichage → Réinitialiser la disposition** rétablit les positions par défaut.
+
+Le bouton rond de l’ingénieur, en bas à droite, donne accès à
+[votre propre assistant](#20-votre-propre-assistant), qui peut revoir vos tours
+avec vous.
 
 La barre d’état indique la progression du chargement, la position du curseur
 en mètres ou en secondes et, à droite, votre espace de travail. Cliquez
@@ -460,7 +465,8 @@ Dans **Moteur**, ouvrez **Changements de rapport** pour suivre la vitesse, le
 régime et le rapport. Le curseur identifie le point mort (0) par N et la marche
 arrière (−1) par R. Passer par le point mort entre deux rapports compte pour un
 seul changement. **Carburant consommé** mesure la baisse du niveau entre le
-début et la fin du tour, en pourcentage de la capacité du réservoir.
+début et la fin du tour, en pourcentage de la capacité du réservoir. Un tour
+avec ravitaillement affiche un tiret.
 
 **Pédales relâchées** indique le pourcentage du temps où l’accélérateur et
 le frein sont tous deux à 2 % ou moins. Le canal de télémétrie `coasting`
@@ -615,16 +621,16 @@ retirer. Si vous fermez le panneau, rouvrez-le avec **Affichage → Canaux** dan
 | Groupe | Contenu |
 | --- | --- |
 | **Pilote** | accélérateur, frein, embrayage, frein à main, direction, couple de direction |
-| **Moteur** | régime, rapport, carburant, turbo |
 | **Véhicule** | vitesse au compteur et vitesse réelle au sol |
+| **Moteur** | régime, rapport, carburant, turbo |
 | **Châssis** | accélération, vitesse, rotation et assiette de la voiture |
 | **Suspension** | débattement, charge, vitesse d’amortisseur, angle de braquage |
 | **Pneus** | glissement, forces, température, contact avec le sol |
 | **Canaux calculés** | sous-virage, transfert de charge, utilisation de l’adhérence et autres grandeurs |
-| **Aides** | voyants du tableau de bord pour l’antipatinage, l’ABS, le limiteur de stands et les clignotants |
-| **Contexte** | voiture, circuit, météo, temps au tour et intermédiaires |
-| **Tour** | temps et position sur le tour |
 | **Circuit** | courbure, pente, largeur, distance à la trajectoire de référence |
+| **Aides** | voyants du tableau de bord pour l’antipatinage, l’ABS, le limiteur de stands et les clignotants |
+| **Tour** | temps et position sur le tour |
+| **Contexte** | voiture, circuit, météo, temps au tour et intermédiaires |
 
 Recherchez un nom, un groupe, un identifiant CSV ou une unité. La recherche
 accepte plusieurs mots et ignore les accents. Les noms anglais fonctionnent dans
@@ -1920,20 +1926,20 @@ doigt appuyé dessus.
   commande n’apparaît que dans un navigateur
   [autorisé à piloter la réalisation](#partager-les-commandes-de-caméra).
 
-La carte s’ouvre sur le circuit entier. Quand elle est disponible, la vue
-aérienne calibrée apparaît avec une opacité de 35 %. Le suivi d’une voiture
-porte cette valeur à 68 % pour rendre la chaussée plus visible aux
-intersections. Aucune image n’est fournie pour LA. La couverture de KY8 et
-KY8R est partielle. Vous pouvez suivre les voitures même sans image.
-L’Observateur fournit uniquement l’image livrée avec Studio pour
-l’environnement en cours. Vos propres images de circuits restent sur votre
-PC.
+La carte s’ouvre sur le circuit entier. Dessous, avec une opacité de 35 %,
+se trouve la vue aérienne calibrée que Studio inclut pour chaque
+environnement de LFS. Le suivi d’une voiture porte cette valeur à 68 % pour
+rendre la chaussée plus visible aux intersections. L’Observateur fournit
+uniquement l’image livrée avec Studio pour l’environnement en cours. Vos
+propres images de circuits restent sur votre PC.
 
 Une configuration ouverte, comme BL1X, n’a pas de tracé propre. La carte
 s’ouvre alors sur les routes de son environnement et affiche la vue
 aérienne sous les voitures avec une opacité de 68 %, sans bords de piste,
 secteurs ni numéros de virage. Une voiture qui quitte ces routes reste sur
-la carte. La carte de **Tours** affiche la même image sous les tours.
+la carte. Layout Square (LA) n’a pas de routes : la carte s’y ouvre sur les
+voitures et sur les endroits où elles ont roulé. La carte de **Tours**
+affiche la même image sous les tours.
 
 Sur une piste sans tracé propre, la carte apprend par où passent les
 voitures. Une bande claire apparaît là où elles ont roulé et se complète
@@ -2224,8 +2230,8 @@ Le premier bloc porte sur le relais en cours.
 - La liste place le tour le plus récent en haut, avec son temps, ses
   secteurs et le carburant consommé, en part du réservoir. Le vert signale
   le meilleur tour et le meilleur secteur de chaque type. **Départ** et
-  **Stands** signalent un départ depuis la grille et un tour terminé aux
-  stands. Dès qu’il y a deux relais, chacun a son titre.
+  **Stands** signalent un départ depuis la grille et un tour avec un arrêt
+  aux stands. Dès qu’il y a deux relais, chacun a son titre.
 - **Rythme** trace les temps du relais, avec un point vert sur le meilleur
   tour et des points gris sur ceux qui ne comptent pas. À côté du titre
   figurent la tendance en secondes par tour et **Régularité**, la
@@ -2982,9 +2988,9 @@ tout en restant en retard sur le delta cumulé.
 grisées. Studio recherche les fichiers facultatifs dans le dossier de données de
 l’application (section 16).
 
-- **Image aérienne** affiche l’image calibrée sous vos tours lorsqu’elle est
-  disponible, avec une opacité par défaut de 35 %. LA n’a pas d’image intégrée et
-  KY8 et KY8R ont une couverture partielle. Réglez l’intensité avec **Opacité**.
+- **Image aérienne** affiche l’image calibrée sous vos tours, avec une opacité
+  par défaut de 35 %. Studio en inclut une pour chaque environnement de LFS.
+  Réglez l’intensité avec **Opacité**.
   Si l’image est mal alignée, ouvrez **Calibrer la carte…**. Vous pouvez déplacer
   l’image en mètres, changer l’échelle et cocher
   **Retourner l’image verticalement**. L’aperçu s’actualise au fil des réglages.
@@ -3219,8 +3225,10 @@ l’Explorateur de fichiers pour retrouver vos paramètres.
 | ancien dossier de données, inutilisé par la carte | `knw` |
 | placement des images de circuit | `track_overlays.json` |
 | cache des tours (peut être supprimé sans risque) | `cache` |
+| ce que Studio partage avec [votre assistant](#203-à-garder-à-lesprit), dernières sessions comprises | `assistant` |
 | journal | `logs\studio.log` |
 | diagnostics des fermetures inattendues, si disponibles | `logs\studio-crash.log` |
+| journal de la connexion de votre assistant | `logs\assistant.log` |
 | images de circuit et tables de trajectoires personnalisées facultatives | `tracks` et `racing_lines` |
 
 Pour transférer votre travail, arrêtez l’enregistrement, fermez Studio et copiez à
@@ -3302,7 +3310,7 @@ personnels ou des adresses réseau.
 | L’overlay affiche **AUCUNE DONNÉE** | La capture est arrêtée ou les échantillons n’arrivent plus | Vérifiez le [voyant de connexion](#92-voyant-de-connexion) et le journal. Si la capture est arrêtée, appuyez sur **● CAPTURE**. |
 | Le calque de carte ou de trafic affiche **Référence du circuit indisponible** | Studio ne reconnaît pas cette configuration du circuit | Vérifiez le code du circuit. La [carte en direct](#108-carte-en-direct-et-couleurs) et le calque de trafic ont tous deux besoin d’une référence pour ce tracé. |
 | **Position en piste indisponible** s’affiche | Le circuit est connu mais il manque des positions valides | Vérifiez InSim et assurez-vous que le pilote est en piste. Dans le trafic, **Données partielles** indique que certaines positions manquent ou sont approximatives. |
-| La carte d’analyse n’a pas d’image ou de trajectoire théorique | Les données intégrées de ce circuit peuvent manquer | Les tours restent tracés. Vous pouvez ajouter votre propre image (section 16). |
+| La carte d’analyse n’a pas d’image ou de trajectoire théorique | Le calque est désactivé ou le circuit n’a pas ces données : une configuration ouverte, comme BL1X, n’a pas de trajectoire théorique | Ouvrez **Calques** et cochez-le. Les tours restent tracés. |
 | Le dénivelé indique que le terrain est désactivé | Le maillage manque ou est illisible | Vérifiez le fichier `.smx` dans votre dossier de données (section 13.2). Le profil d’altitude fonctionne toujours. |
 | Le transfert de charge ou l’utilisation de l’adhérence semblent incorrects pour un mod | L’application ne connaît pas la voiture | Voir la section 15. |
 | Studio se ferme au démarrage après une mise à jour | La disposition enregistrée des panneaux est peut-être incompatible | Vérifiez la version et les [journaux](#16-fichiers-et-sauvegardes). Conservez `settings.ini` et vos enregistrements. |
@@ -3342,8 +3350,9 @@ personnels ou des adresses réseau.
 - La trajectoire théorique prend les courbes les plus douces qui tiennent sur la
   piste avec toute la voiture. Elle ne tient pas compte des pneus, des
   caractéristiques de la voiture ni du trafic.
-- Les images des circuits proviennent de la carte de LFS et sont incluses dans
-  l’attente de l’autorisation de ses développeurs.
+- Les images des circuits sont celles que les développeurs de LFS publient sur
+  leur forum. Elles leur appartiennent et ne relèvent pas de la licence de cette
+  application.
 
 [Retour au sommaire](#sommaire)
 
@@ -3418,6 +3427,10 @@ plus être interrogé.
 - Ce qu’il lit parvient à l’entreprise de cet assistant, comme le reste de
   votre conversation avec lui. Dans une session avec d’autres pilotes, cela
   comprend leurs noms. Avec un modèle qui tourne sur votre PC, tout y reste.
+- Tant qu’un assistant est connecté, Studio garde sur ce PC ce qui se passe dans
+  les sessions que vous capturez, avec les noms de leurs pilotes, pour que vous
+  puissiez l’interroger ensuite à leur sujet. Il conserve les neuf dernières et
+  **Déconnecter** les supprime.
 - Il peut se tromper. Demandez-lui les chiffres sur lesquels il s’appuie et
   vérifiez-les dans les graphiques avant de changer votre pilotage ou vos
   réglages.

@@ -28,10 +28,13 @@ The installer includes the application and its dependencies. It requires
 64-bit Windows 10 version 1809 or later. You can analyse saved laps with
 LFS closed. For live telemetry, use LFS 0.8B or later.
 
-1. For a published build, get `lfs-race-engineer-setup-x.y.z.exe` and
-   its `.sha256` file from the [project releases](https://github.com/fermga/LFS-Race-Engineer/releases).
-   A local build may include a short commit ID in its name. Check
-   **Help → About** when comparing two builds with the same version.
+1. Download the latest version with the button of the
+   [website](https://fermga.github.io/LFS-Race-Engineer/). You can also get
+   `lfs-race-engineer-setup-x.y.z.exe` and its `.sha256` file from the
+   [project releases](https://github.com/fermga/LFS-Race-Engineer/releases),
+   where the earlier versions are. A local build may include a short commit
+   ID in its name. Check **Help → About** when comparing two builds with the
+   same version.
 2. The installer is unsigned. Check its source before opening it. In
    PowerShell, run `Get-FileHash .\file.exe -Algorithm SHA256` using the
    actual file name. Compare the result with the checksum supplied for
@@ -166,6 +169,10 @@ the workspace you select on the bar.
 them at its bottom edge. Drag a panel by its title to dock it elsewhere
 or float it. Use **View** to show closed panels, including **Capture log**.
 **View → Reset Layout** returns the panels to their default positions.
+
+The round button with the engineer, at the bottom right, is the way in to
+[your own assistant](#20-your-own-assistant), which can go over your laps
+with you.
 
 The status bar shows loading progress, the cursor position in metres or
 seconds and, on the right, your workspace. Click it to see
@@ -416,7 +423,8 @@ you the temperature of the brakes.
 In **Engine**, open **Gear shifts** to follow speed, revs and gear.
 The cursor shows N for neutral (0) and R for reverse (−1). Passing through
 neutral between gears counts as one change. **Fuel used** measures the
-drop in fuel level over the lap as a percentage of the tank.
+drop in fuel level over the lap as a percentage of the tank. A lap with a
+refuel shows a dash.
 
 **On neither pedal** measures the share of time with both throttle and
 brake at 2% or less, at any speed. The `coasting` channel uses a different
@@ -561,16 +569,16 @@ it. If you close the panel, reopen it with **View → Channels** while in
 | Group | What is in it |
 | --- | --- |
 | **Driver** | throttle, brake, clutch, handbrake, steering, steering torque |
-| **Engine** | revs, gear, fuel, turbo |
 | **Vehicle** | the speed on the speedometer and the true speed over the ground |
+| **Engine** | revs, gear, fuel, turbo |
 | **Chassis** | acceleration, velocity, rotation and attitude of the car |
 | **Suspension** | travel, load, damper speed, steering angle |
 | **Tyre** | slip, forces, temperature, contact with the ground |
 | **Derived** | understeer, load transfer, friction use and more |
-| **Aids** | dashboard lights for traction control, ABS, pit limiter, indicators |
-| **Context** | car, track, weather, lap and split times |
-| **Lap** | time and position on the lap |
 | **Track** | curvature, slope, width, distance to the reference line |
+| **Aids** | dashboard lights for traction control, ABS, pit limiter, indicators |
+| **Lap** | time and position on the lap |
+| **Context** | car, track, weather, lap and split times |
 
 Search by name, group, CSV identifier or unit. Search accepts several
 words and ignores accents. English names work in all nine languages.
@@ -1750,19 +1758,18 @@ driver's menu. On a touchscreen, hold your finger on it.
 - **Focus in LFS** puts that driver on camera and keeps the view. It appears
   only in a browser [with permission to direct](#sharing-camera-control).
 
-The map opens on the full circuit. When available, the calibrated
-aerial picture appears at 35% opacity. Following a car raises it to 68%
-so you can see nearby pavement at junctions.
-LA has no bundled picture. KY8 and KY8R have partial coverage. You can still
-follow the cars without a picture. Observer serves only the picture
-included with Studio for the current environment. Your own circuit
-pictures stay on your PC.
+The map opens on the full circuit. Under it, at 35% opacity, lies the
+calibrated aerial picture that Studio includes of every LFS environment.
+Following a car raises it to 68% so you can see nearby pavement at
+junctions. Observer serves only the picture included with Studio for the
+current environment. Your own circuit pictures stay on your PC.
 
 An open configuration, such as BL1X, has no road of its own. The map
 then opens on the roads of its environment and shows the aerial picture
 under the cars at 68% opacity, without track edges, sector lines or corner
-numbers. A car that leaves those roads stays on the map. The map of
-**Laps** shows the same picture under the laps.
+numbers. A car that leaves those roads stays on the map. Layout Square
+(LA) has no roads: there the map opens on the cars and on where they have
+driven. The map of **Laps** shows the same picture under the laps.
 
 On a track without a road of its own, the map learns where the cars
 drive. A light band appears where they have been and fills in over the
@@ -2023,7 +2030,7 @@ The first block is about the stint under way.
 - The list has the newest lap first, with its time, its sectors and the
   fuel it used as a share of the tank. Green marks the best lap and the
   best sector of each kind. **Start** and **Pits** mark a launch from the
-  grid and a lap that ended in the pits. Each stint has a heading of its
+  grid and a lap with a stop in the pits. Each stint has a heading of its
   own once there are two.
 - **Pace** draws the lap times of the stint, with a green dot on the best
   one and grey dots on the laps that do not count. Beside the title are
@@ -2683,10 +2690,9 @@ are greyed out. Studio looks for optional files in the application's
 data folder (section 16).
 
 - **Aerial picture** shows the calibrated image under your laps by
-  default at 35% opacity where available. LA has no bundled image
-  and KY8 and KY8R have partial coverage. Adjust the strength with **Opacity**.
-  If the picture is out of alignment, open
-  **Calibrate map…**. You can move the picture in metres, change the
+  default at 35% opacity. Studio includes one of every LFS environment.
+  Adjust the strength with **Opacity**. If the picture is out of alignment,
+  open **Calibrate map…**. You can move the picture in metres, change the
   scale and tick **Flip image vertically**. The preview updates as
   you edit. Saving applies the calibration to that environment. The
   recorded lap coordinates stay intact.
@@ -2907,8 +2913,10 @@ Explorer address bar to find your settings.
 | legacy data folder, unused by the map | `knw` |
 | the place you gave a track picture | `track_overlays.json` |
 | the lap cache (safe to delete) | `cache` |
+| what Studio shares with [your assistant](#203-what-to-keep-in-mind), the last sessions included | `assistant` |
 | the log | `logs\studio.log` |
 | diagnostics for unexpected exits, when available | `logs\studio-crash.log` |
+| the log of your assistant's connection | `logs\assistant.log` |
 | optional custom track images and racing line tables | `tracks` and `racing_lines` |
 
 To move your work, stop recording, close Studio and copy both the
@@ -2982,7 +2990,7 @@ addresses.
 | The overlay shows **NO DATA** | Capture has stopped or samples have stopped arriving | Check the [connection light](#92-connection-light) and the log. If capture is stopped, press **● CAPTURE**. |
 | The map or traffic layer shows **Track reference unavailable** | Studio does not recognise this circuit configuration | Check the circuit code. The [live map](#108-live-map-and-colours) and traffic layer both need a reference for that layout. |
 | **Track position unavailable** appears | The track is known but valid positions are missing | Check InSim and make sure the driver is on track. **Partial data** in traffic means some positions are missing or approximate. |
-| The analysis map has no picture or no theoretical line | The track may lack bundled data | The laps are still drawn. You can add your own picture (section 16). |
+| The analysis map has no picture or no theoretical line | The layer is off, or the circuit lacks the data: an open configuration, such as BL1X, has no theoretical line | Open **Layers** and tick it. The laps are drawn all the same. |
 | The elevation says the terrain is off | The mesh is missing or unreadable | Check the `.smx` file in your data folder (section 13.2). The height profile still works. |
 | Load transfer or friction use look wrong for a mod | The application does not know the car | See section 15. |
 | Studio closes at startup after an update | The saved panel layout may be incompatible | Check the version and [logs](#16-files-and-backups). Keep `settings.ini` and your recordings. |
@@ -3023,8 +3031,9 @@ addresses.
   road with the whole car inside. Compare it with the solid recorded
   lines. The best line for a given car also depends on tyres, traffic and
   the next corner.
-- The track pictures come from LFS's own map and are included pending
-  the permission of its developers.
+- The track pictures are the ones the developers of LFS publish on its
+  forum. They belong to them and are outside the licence of this
+  application.
 
 [Back to contents](#contents)
 
@@ -3093,6 +3102,10 @@ again.
 - What it reads goes to the company of that assistant, like the rest of your
   conversation with it. In a session with more drivers that includes their
   names. With a model that runs on your PC it stays there.
+- While an assistant is connected, Studio keeps on this PC what happens in
+  the sessions you capture, with the names of their drivers, so that you can
+  ask about them later. It holds the last nine, and **Disconnect** deletes
+  them.
 - It can be wrong. Ask it for the figures behind an answer and check them in
   the charts before you change your driving or your setup.
 - **Disconnect** takes its permission away at once and removes Studio from

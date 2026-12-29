@@ -206,7 +206,8 @@ repository root.
   `full_lap_plots.py` saves images and `full_lap_report.py` writes
   channel statistics. `synth_stint_v2.py` creates synthetic laps.
 - For circuit data, `track_view.py` and `racing_line_view.py` work on
-  copies of track files. `convert_track_images.py` creates WebP images.
+  copies of track files. `convert_track_images.py` turns the aerial pictures
+  that LFS publishes into the WebP ones of the maps.
 - For colours that share a map or a chart, `colour_palette.py` measures
   how alike they look and tunes them apart.
 - For [the website](#the-website), `build_site.py` writes the pages and
@@ -257,10 +258,12 @@ the application. GitHub Pages serves the `docs` folder of `main` as it is.
   needs no change here.
 - `COUNTER` in `tools/build_site.py` is the name of the site in
   [GoatCounter](https://www.goatcounter.com/), which counts visits and clicks
-  on a download without cookies. While it is empty nothing is counted. To
-  leave your own visits out, open the site once with `#toggle-goatcounter` at
-  the end of its address. Downloads are counted by GitHub:
-  `python tools/site_stats.py` lists them.
+  on a download without cookies. It counts only on the published site, and
+  not for browsers that ask not to be tracked. Whoever has the account sees
+  the figures at <https://lfs-race-engineer.goatcounter.com>. With an empty
+  name nothing is counted. To leave your own visits out, open the site once
+  with `#toggle-goatcounter` at the end of its address. Downloads are counted
+  by GitHub: `python tools/site_stats.py` lists them.
 
 ## The plugin for assistants
 
@@ -338,10 +341,11 @@ _internal\
 ```
 
 The installer script `installer/lfs-race-engineer.iss` supports all nine Studio
-languages. It asks you to close Studio before replacing files. Choose
-an empty folder for a new installation or the existing installation for
-an update. Uninstalling preserves your recordings, profile, saved views
-and calibrations.
+languages. It asks you to close Studio before replacing files. A copy of
+the program that an assistant has started has no window to close, so Setup
+ends it. Choose an empty folder for a new installation or the existing
+installation for an update. Uninstalling preserves your recordings, profile,
+saved views and calibrations.
 
 ## Releases
 

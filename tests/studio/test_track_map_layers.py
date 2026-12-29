@@ -359,12 +359,12 @@ def test_picture_of_the_environment_is_placed_by_its_calibration(scene):
     assert (rect.top(), rect.bottom()) == pytest.approx((-1280.0, 1280.0))
     assert dock.layer_problem(LAYER_PICTURE) == ""
     # An environment without a picture: nothing drawn, and the menu says why.
-    deliver(bus, loader, [make_lap(track, "la.csv", track_name="LA1")])
+    deliver(bus, loader, [make_lap(track, "zz.csv", track_name="ZZ1")])
     assert dock._overlay_item is None
     assert _greyed_with(
         dock,
         LAYER_PICTURE,
-        tr("No track image is bundled for environment '{env}'.").format(env="LA"),
+        tr("No track image is bundled for environment '{env}'.").format(env="ZZ"),
     )
 
 

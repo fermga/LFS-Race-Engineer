@@ -2789,7 +2789,7 @@ function fixedMapBase(canvas,profile,X,Y,k,box,ratio,cx,cy) {
 // it as it is driven: a band where the cars have been, which goes with the layer of the
 // edges. This page alone keeps it, for the track and the session on screen.
 let roadless = false;  // Studio has said that this track has no road
-let driven = null;     // {track, epoch, cells, path, last, count}
+let driven = null;     // {track, epoch, cells, path, last, count, bounds}
 function learnRoad(state) {
   const session = state.session;
   if (!roadless || track || typeof Path2D === "undefined") { driven = null; return; }
@@ -2812,6 +2812,9 @@ function learnRoad(state) {
     driven.path.moveTo(before[0],before[1]);
     driven.path.lineTo(car.x,car.y);
     driven.count++;
+    const [x0,y0,x1,y1] = driven.bounds ?? [...before,...before];
+    driven.bounds = [Math.min(x0,before[0],car.x),Math.min(y0,before[1],car.y),
+      Math.max(x1,before[0],car.x),Math.max(y1,before[1],car.y)];
   }
   // A car that is gone and comes back did not drive from where it was last seen.
   driven.last = here;
@@ -2880,6 +2883,9 @@ function drawMap(state) {
   if (!track) mapBase = null;
   if (!b && cars.length) {
     const xs = cars.map((c) => c.x), ys = cars.map((c) => c.y);
+    // With where they have driven, the map keeps still once they have been round.
+    const been = driven?.bounds;
+    if (been) { xs.push(been[0],been[2]); ys.push(been[1],been[3]); }
     b = [Math.min(...xs) - 50, Math.min(...ys) - 50, Math.max(...xs) + 50, Math.max(...ys) + 50];
   }
   if (!b) {
@@ -3506,7 +3512,8 @@ async function updateTrack(name) {
   if (!outline.xy) {
     retryTrackAt = Infinity;  // A successful empty response means no bundled layout.
     roadless = true;
-    if (outline.venue && outline.image && outline.bounds?.length === 4) {
+    // One without bounds is open ground: its map opens on the cars.
+    if (outline.venue && outline.image && (!outline.bounds || outline.bounds.length === 4)) {
       venue = outline;
       void syncCircuitImage?.();
       refreshMap(currentState());

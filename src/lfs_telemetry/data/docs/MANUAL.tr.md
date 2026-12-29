@@ -32,10 +32,11 @@ Kurulum programı, uygulamayı ve bağımlılıklarını içerir. 64 bit Windows
 sürüm 1809 veya sonrasını gerektirir. Kayıtlı turları LFS kapalıyken analiz
 edebilirsiniz. Canlı telemetri için LFS 0.8B veya sonraki bir sürümü kullanın.
 
-1. Yayımlanmış bir derleme için `lfs-race-engineer-setup-x.y.z.exe` dosyasını
-   ve ona ait `.sha256` dosyasını
+1. En son sürümü [web sitesindeki](https://fermga.github.io/LFS-Race-Engineer/tr/)
+   düğmeyle indirin. `lfs-race-engineer-setup-x.y.z.exe` dosyası ve ona ait
+   `.sha256` dosyası, önceki sürümlerle birlikte
    [proje sürümleri](https://github.com/fermga/LFS-Race-Engineer/releases)
-   sayfasından indirin. Yerel bir derlemenin adında kısa bir commit kimliği
+   sayfasında da bulunur. Yerel bir derlemenin adında kısa bir commit kimliği
    bulunabilir. Aynı sürüm numarasını taşıyan iki derlemeyi karşılaştırırken
    **Yardım → Hakkında** bölümüne bakın.
 2. Kurulum programı imzasızdır. Açmadan önce kaynağını kontrol edin.
@@ -189,6 +190,9 @@ kenarından ikisi arasında geçiş yapın. Bir paneli başka bir yere yerleşti
 veya yüzen pencereye dönüştürmek için başlığından sürükleyin. **Kayıt günlüğü**
 dahil kapalı panelleri göstermek için **Görünüm** menüsünü kullanın.
 **Görünüm → Düzeni sıfırla** komutu panelleri varsayılan konumlarına döndürür.
+
+Sağ alttaki yuvarlak mühendis düğmesi, turlarınızı sizinle birlikte
+inceleyebilen [kendi asistanınıza](#20-kendi-asistanınız) ulaşmanızı sağlar.
 
 Durum çubuğunda yükleme ilerlemesi, imlecin metre veya saniye cinsinden
 konumu ve sağda çalışma alanınız görünür.
@@ -448,7 +452,8 @@ sıcaklığını söyleyemez.
 **Motor** sekmesinde hızı, devri ve vitesi izlemek için **Vites değişimleri**
 grubunu açın. İmleç boş vites (0) için N, geri vites (−1) için R gösterir. İki
 vites arasında boş vitesten geçmek tek bir değişim sayılır. **Harcanan yakıt**,
-tur boyunca yakıt seviyesindeki düşüşü deponun yüzdesi olarak ölçer.
+tur boyunca yakıt seviyesindeki düşüşü deponun yüzdesi olarak ölçer. Yakıt
+alınan bir turda tire görünür.
 
 **Pedallara basılmadan**, hız ne olursa olsun gazın ve frenin her ikisinin de
 %2 veya altında olduğu sürenin payını ölçer. `coasting` kanalı farklı bir kural
@@ -603,16 +608,16 @@ sekmesindeyken **Görünüm → Kanallar** komutuyla yeniden açın.
 | Grup | Neler içerir |
 | --- | --- |
 | **Pilot** | gaz, fren, debriyaj, el freni, direksiyon, direksiyon torku |
-| **Motor** | devir, vites, yakıt, turbo |
 | **Araç** | hız göstergesindeki hız ve yere göre gerçek hız |
+| **Motor** | devir, vites, yakıt, turbo |
 | **Şasi** | aracın ivmesi, hızı, dönüşü ve gövde açıları |
 | **Süspansiyon** | süspansiyon hareketi, yük, amortisör hızı, direksiyon açısı |
 | **Lastikler** | kayma, kuvvetler, sıcaklık, yerle temas |
 | **Türetilmiş** | önden kayma, yük transferi, sürtünme kullanımı ve daha fazlası |
-| **Sürüş yardımcıları** | çekiş kontrolü, ABS, pit hız sınırlayıcı ve sinyaller için gösterge ışıkları |
-| **Bağlam** | araç, pist, hava durumu, tur zamanları ve ara zamanlar |
-| **Tur** | turdaki zaman ve konum |
 | **Pist** | eğrilik, eğim, genişlik, referans çizgisine uzaklık |
+| **Sürüş yardımcıları** | çekiş kontrolü, ABS, pit hız sınırlayıcı ve sinyaller için gösterge ışıkları |
+| **Tur** | turdaki zaman ve konum |
+| **Bağlam** | araç, pist, hava durumu, tur zamanları ve ara zamanlar |
 
 Ada, gruba, CSV tanımlayıcısına veya birime göre arama yapın. Arama birden çok
 sözcüğü kabul eder ve aksan işaretlerini yok sayar. İngilizce adlar dokuz dilin
@@ -1852,19 +1857,20 @@ bir karta sağ tıklayın. Dokunmatik ekranda parmağınızı üzerinde basılı
 - **LFS’de göster** komutu o pilotu kameraya alır ve görünümü korur. Yalnızca
   [reji izni olan](#kamera-kontrolünü-paylaşma) bir tarayıcıda görünür.
 
-Harita, pistin tamamını göstererek açılır. Varsa kalibre edilmiş havadan
-görüntü %35 opaklıkla görünür. Bir aracı takip ettiğinizde, kavşaklarda
-yakındaki asfaltı görebilmeniz için opaklık %68’e çıkar.
-LA için uygulamayla birlikte gelen bir görüntü yoktur. KY8 ve KY8R için
-görüntü pistin yalnızca bir kısmını kapsar. Görüntü olmadan da araçları takip
-edebilirsiniz. Gözlemci yalnızca geçerli ortam için Studio ile birlikte gelen
-görüntüyü sunar. Kendi pist görüntüleriniz bilgisayarınızda kalır.
+Harita, pistin tamamını göstererek açılır. Altında, %35 opaklıkla,
+Studio’nun her LFS ortamı için içerdiği kalibre edilmiş havadan görüntü yer
+alır. Bir aracı takip ettiğinizde, kavşaklarda yakındaki asfaltı
+görebilmeniz için opaklık %68’e çıkar. Gözlemci yalnızca geçerli ortam için
+Studio ile birlikte gelen görüntüyü sunar. Kendi pist görüntüleriniz
+bilgisayarınızda kalır.
 
 BL1X gibi açık bir düzenin kendine ait bir pist çizgisi yoktur. Harita bu
 durumda ortamındaki yolları gösterecek şekilde açılır ve havadan görüntüyü
 araçların altında %68 opaklıkla gösterir; pist kenarları, sektörler ve
 viraj numaraları çizilmez. Bu yolların dışına çıkan bir araç haritada
-kalır. **Turlar** haritası aynı görüntüyü turların altında gösterir.
+kalır. Layout Square’de (LA) yol yoktur: orada harita, araçları ve
+geçtikleri yerleri gösterecek şekilde açılır. **Turlar** haritası aynı
+görüntüyü turların altında gösterir.
 
 Kendine ait bir pist çizgisi olmayan bir pistte harita, araçların
 nereden geçtiğini öğrenir. Geçtikleri yerde açık renkli bir bant belirir
@@ -2134,8 +2140,8 @@ kutusunu işaretli tuttuğunuz sürece görür.
   Ortalama; duran startı, pite giriş turunu ve çıkış turunu saymaz.
 - Listede en yeni tur en üsttedir; zamanı, sektörleri ve deponun yüzdesi
   olarak harcadığı yakıt görünür. Yeşil, en iyi turu ve her sektörün en
-  iyisini belirtir. **Start** ve **Pit** etiketleri, duran startı ve pitte
-  biten turu işaretler. Birden fazla stint olduğunda her birinin kendi
+  iyisini belirtir. **Start** ve **Pit** etiketleri, duran startı ve pit stop
+  yapılan turu işaretler. Birden fazla stint olduğunda her birinin kendi
   başlığı vardır.
 - **Tempo**, stintin tur zamanlarını çizer; en iyi turda yeşil, sayılmayan
   turlarda gri bir nokta bulunur. Başlığın yanında tur başına saniye
@@ -2853,10 +2859,9 @@ Studio, **Katmanlar** altında haritaya eklemek istediğiniz öğeleri hatırlar
 Kullanılamayan seçenekler gri görünür. Studio, isteğe bağlı dosyaları
 uygulamanın veri klasöründe arar (bölüm 16).
 
-- **Havadan görüntü** seçeneği, mevcut olduğu pistlerde kalibre edilmiş
-  görüntüyü turlarınızın altında, varsayılan olarak %35 opaklıkla gösterir.
-  LA için uygulamayla birlikte gelen bir görüntü yoktur; KY8 ve KY8R ise
-  yalnızca kısmen kapsanır. Görüntünün belirginliğini **Opaklık** ayarıyla
+- **Havadan görüntü** seçeneği, kalibre edilmiş görüntüyü turlarınızın
+  altında, varsayılan olarak %35 opaklıkla gösterir. Studio her LFS ortamı
+  için bir görüntü içerir. Görüntünün belirginliğini **Opaklık** ayarıyla
   değiştirin. Görüntü hizalı değilse **Haritayı kalibre et…** penceresini
   açın. Görüntüyü metre cinsinden kaydırabilir, ölçeği değiştirebilir ve
   **Görüntüyü dikey çevir** kutusunu işaretleyebilirsiniz. Siz düzenledikçe
@@ -3089,8 +3094,10 @@ Windows’ta ayarlarınızı bulmak için Dosya Gezgini’nin adres çubuğuna
 | eski veri klasörü, harita tarafından kullanılmaz | `knw` |
 | bir pist görüntüsü için ayarladığınız konum | `track_overlays.json` |
 | tur önbelleği (güvenle silinebilir) | `cache` |
+| Studio’nun [asistanınızla](#203-akılda-tutulması-gerekenler) paylaştıkları, son seanslar dahil | `assistant` |
 | günlük | `logs\studio.log` |
 | varsa, beklenmeyen kapanmalara ilişkin tanılama bilgileri | `logs\studio-crash.log` |
+| asistanınızın bağlantısının günlüğü | `logs\assistant.log` |
 | isteğe bağlı özel pist görüntüleri ve yarış çizgisi tabloları | `tracks` ve `racing_lines` |
 
 Çalışmalarınızı taşımak için kaydı durdurun, Studio’yu kapatın ve hem çalışma
@@ -3172,7 +3179,7 @@ olmadığını kontrol edin.
 | Overlay **VERİ YOK** yazısını gösteriyor | Kayıt durdu veya örnekler artık gelmiyor | [Bağlantı ışığını](#92-bağlantı-ışığı) ve günlüğü kontrol edin. Kayıt durmuşsa **● KAYIT** düğmesine basın. |
 | Harita veya trafik katmanı **Pist referansı kullanılamıyor** mesajını gösteriyor | Studio bu pist düzenini tanımıyor | Pist kodunu kontrol edin. Hem [canlı harita](#108-canlı-harita-ve-renkler) hem de trafik katmanı o pist düzeni için bir referansa ihtiyaç duyar. |
 | **Pist konumu kullanılamıyor** mesajı görünüyor | Pist tanınıyor ancak geçerli konumlar eksik | InSim’i kontrol edin ve pilotun pistte olduğundan emin olun. Trafikteki **Kısmi veri** ifadesi, bazı konumların eksik veya yaklaşık olduğu anlamına gelir. |
-| Analiz haritasında görüntü veya teorik çizgi yok | Pist için uygulamayla birlikte gelen veri olmayabilir | Turlar yine de çizilir. Kendi görüntünüzü ekleyebilirsiniz (bölüm 16). |
+| Analiz haritasında görüntü veya teorik çizgi yok | Katman kapalıdır veya pistte bu veriler yoktur: BL1X gibi açık bir düzenin teorik çizgisi yoktur | **Katmanlar** menüsünü açıp işaretleyin. Turlar yine de çizilir. |
 | Yükselti paneli arazinin kapalı olduğunu bildiriyor | Model eksik veya okunamıyor | Veri klasörünüzdeki `.smx` dosyasını kontrol edin (bölüm 13.2). Yükseklik profili yine de çalışır. |
 | Bir modda yük transferi veya sürtünme kullanımı yanlış görünüyor | Uygulama aracı tanımıyor | Bölüm 15’e bakın. |
 | Studio bir güncellemeden sonra açılışta kapanıyor | Kaydedilmiş panel düzeni uyumsuz olabilir | Sürümü ve [günlükleri](#16-dosyalar-ve-yedekler) kontrol edin. `settings.ini` dosyasını ve kayıtlarınızı saklayın. |
@@ -3213,8 +3220,8 @@ olmadığını kontrol edin.
 - Kesikli teorik çizgi, aracın tamamı yolun içinde kalacak biçimde en yumuşak
   yayları izler. Onu kesintisiz kayıt çizgileriyle karşılaştırın. Belirli bir
   araç için en iyi çizgi lastiklere, trafiğe ve bir sonraki viraja da bağlıdır.
-- Pist görüntüleri LFS’nin kendi haritasından alınmıştır ve geliştiricilerinin
-  izni beklenirken uygulamaya dahil edilmiştir.
+- Pist görüntüleri, LFS geliştiricilerinin kendi forumlarında yayımladığı
+  görüntülerdir. Onlara aittir ve bu uygulamanın lisansı dışındadır.
 
 [Bölümlere dön](#bölümler)
 
@@ -3285,6 +3292,9 @@ konuşacaksanız orada bir daha sorulmamasını seçin.
 - Okudukları, onunla yaptığınız konuşmanın geri kalanı gibi o asistanın
   şirketine gider. Başka pilotların da olduğu bir seansta buna adları da
   dahildir. Bilgisayarınızda çalışan bir modelle her şey orada kalır.
+- Bir asistan bağlıyken Studio, kaydettiğiniz seanslarda olanları pilotlarının
+  adlarıyla birlikte bu bilgisayarda tutar; böylece sonradan onlar hakkında soru
+  sorabilirsiniz. Son dokuz seansı saklar ve **Bağlantıyı kes** bunları siler.
 - Yanılabilir. Bir yanıtın dayandığı sayıları isteyin ve sürüşünüzü veya araç
   ayarınızı değiştirmeden önce bunları grafiklerde kontrol edin.
 - **Bağlantıyı kes** iznini hemen geri alır ve Studio’yu ayarlarından siler.

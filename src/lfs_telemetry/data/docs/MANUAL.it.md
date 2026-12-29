@@ -30,12 +30,13 @@ Serve Windows 10 a 64 bit (versione 1809) o successiva. Puoi analizzare i
 giri salvati anche con LFS chiuso. Per la telemetria in tempo reale serve
 LFS 0.8B o successivo.
 
-1. Per una versione pubblicata scarica `lfs-race-engineer-setup-x.y.z.exe` e il
-   relativo file `.sha256` dalla
-   [pagina delle versioni del progetto](https://github.com/fermga/LFS-Race-Engineer/releases).
-   Il nome di una build locale può includere l’ID abbreviato del commit. Per
-   confrontare due build con lo stesso numero di versione, controlla
-   **Aiuto → Informazioni**.
+1. Scarica l’ultima versione con il pulsante del
+   [sito](https://fermga.github.io/LFS-Race-Engineer/it/). Trovi
+   `lfs-race-engineer-setup-x.y.z.exe` e il relativo file `.sha256` anche nella
+   [pagina delle versioni del progetto](https://github.com/fermga/LFS-Race-Engineer/releases),
+   insieme alle versioni precedenti. Il nome di una build locale può includere
+   l’ID abbreviato del commit. Per confrontare due build con lo stesso numero di
+   versione, controlla **Aiuto → Informazioni**.
 2. Il programma di installazione non è firmato. Prima di aprirlo verificane la
    provenienza. In PowerShell esegui `Get-FileHash .\file.exe -Algorithm SHA256`
    con il nome effettivo del file. Confronta il risultato con il checksum
@@ -186,6 +187,9 @@ agganciarlo altrove o renderlo mobile. Usa **Visualizza** per riaprire i
 pannelli chiusi, incluso **Registro di acquisizione**.
 **Visualizza → Ripristina disposizione** riporta i pannelli nelle posizioni
 predefinite.
+
+Il pulsante rotondo con l’ingegnere, in basso a destra, dà accesso al
+[tuo assistente](#20-il-tuo-assistente), che può ripercorrere i giri con te.
 
 La barra di stato indica l’avanzamento del caricamento, la posizione del
 cursore in metri o secondi e, a destra, la tua area di lavoro. Fai clic su di
@@ -449,7 +453,8 @@ In **Motore** apri **Cambi marcia** per seguire velocità, regime e marcia.
 Il cursore indica la folle (0) con N e la retromarcia (−1) con R. Il
 passaggio per la folle fra due marce conta come una sola cambiata.
 **Carburante consumato** misura il calo del livello dall’inizio alla fine
-del giro in percentuale del serbatoio.
+del giro in percentuale del serbatoio. In un giro con rifornimento compare
+un trattino.
 
 **Pedali rilasciati** indica la percentuale di tempo con acceleratore e
 freno entrambi al 2 % o meno, a qualsiasi velocità. Il canale `coasting` usa
@@ -600,16 +605,16 @@ mentre sei in **Canali di telemetria**.
 | Gruppo | Contenuto |
 | --- | --- |
 | **Pilota** | acceleratore, freno, frizione, freno a mano, sterzo e coppia allo sterzo |
-| **Motore** | regime, marcia, carburante e turbo |
 | **Veicolo** | velocità indicata dal tachimetro e velocità reale al suolo |
+| **Motore** | regime, marcia, carburante e turbo |
 | **Telaio** | accelerazione, velocità, rotazione e assetto dell’auto |
 | **Sospensioni** | escursione, carico, velocità dell’ammortizzatore e angolo di sterzata |
 | **Gomme** | slittamento, forze, temperatura e contatto a terra |
 | **Canali calcolati** | sottosterzo, trasferimento di carico, utilizzo dell’attrito e altro |
-| **Ausili** | spie di controllo trazione, ABS, limitatore box e indicatori di direzione |
-| **Contesto** | auto, circuito, meteo, tempi sul giro e intertempi |
-| **Giro** | tempo e posizione sul giro |
 | **Circuito** | curvatura, pendenza, larghezza e distanza dalla linea di riferimento |
+| **Ausili** | spie di controllo trazione, ABS, limitatore box e indicatori di direzione |
+| **Giro** | tempo e posizione sul giro |
+| **Contesto** | auto, circuito, meteo, tempi sul giro e intertempi |
 
 Cerca per nome, gruppo, identificativo CSV o unità. La ricerca accetta più
 parole e ignora gli accenti. I nomi inglesi funzionano in tutte le lingue. Ad
@@ -1842,18 +1847,19 @@ scheda per aprire il menu del pilota. Su un touchscreen tieni il dito premuto.
   visuale. Appare solo in un browser
   [autorizzato alla regia](#condividere-il-controllo-della-telecamera).
 
-La mappa si apre sull’intero circuito. Se disponibile, l’immagine aerea
-calibrata appare con opacità del 35 %. Seguendo un’auto l’opacità sale al 68 %
-per distinguere meglio la sede stradale agli incroci. LA non ha un’immagine
-inclusa. KY8 e KY8R hanno una copertura parziale. Puoi seguire le auto anche
-senza immagine. L’Osservatore fornisce solo l’immagine inclusa in Studio per
-l’ambiente attuale. Le tue immagini dei circuiti restano sul tuo PC.
+La mappa si apre sull’intero circuito. Sotto, con opacità del 35 %, c’è
+l’immagine aerea calibrata che Studio include per ogni ambiente di LFS.
+Seguendo un’auto l’opacità sale al 68 % per distinguere meglio la sede
+stradale agli incroci. L’Osservatore fornisce solo l’immagine inclusa in
+Studio per l’ambiente attuale. Le tue immagini dei circuiti restano sul tuo
+PC.
 
 Una configurazione aperta, come BL1X, non ha un tracciato proprio. La mappa
 si apre allora sulle strade del suo ambiente e mostra l’immagine aerea sotto
 le auto con opacità del 68 %, senza bordi della pista, settori né numeri
-delle curve. Un’auto che esce da quelle strade resta sulla mappa. La mappa
-di **Giri** mostra la stessa immagine sotto i giri.
+delle curve. Un’auto che esce da quelle strade resta sulla mappa. Layout
+Square (LA) non ha strade: lì la mappa si apre sulle auto e sui punti dove
+hanno girato. La mappa di **Giri** mostra la stessa immagine sotto i giri.
 
 Su una pista senza un tracciato proprio, la mappa impara dove passano le
 auto. Dove hanno girato compare una fascia chiara, che si completa nei
@@ -2121,8 +2127,8 @@ Il primo blocco riguarda lo stint in corso.
 - L’elenco ha il giro più recente in alto, con il tempo, i settori e il
   carburante consumato, come quota del serbatoio. Il verde indica il
   miglior giro e il miglior settore di ogni tipo. **Partenza** e **Box**
-  segnalano una partenza dalla griglia e un giro finito ai box. Quando gli
-  stint sono più di uno, ognuno ha il suo titolo.
+  segnalano una partenza dalla griglia e un giro con una sosta ai box.
+  Quando gli stint sono più di uno, ognuno ha il suo titolo.
 - **Passo** disegna i tempi dello stint, con un punto verde sul giro
   migliore e punti grigi su quelli che non contano. Accanto al titolo ci
   sono l’andamento in secondi al giro e **Costanza**, la dispersione dei
@@ -2832,9 +2838,9 @@ sul delta cumulato.
 sono in grigio. Studio cerca i file facoltativi nella cartella dati
 dell’applicazione (sezione 16).
 
-- **Immagine aerea** mostra l’immagine calibrata sotto i giri, quando
-  disponibile, con opacità predefinita del 35 %. LA non ha un’immagine inclusa e
-  KY8 e KY8R hanno una copertura parziale. Regola l’intensità con **Opacità**.
+- **Immagine aerea** mostra l’immagine calibrata sotto i giri, con opacità
+  predefinita del 35 %. Studio ne include una per ogni ambiente di LFS.
+  Regola l’intensità con **Opacità**.
   Se l’immagine non è allineata, apri **Calibra mappa…**. Puoi spostarla in
   metri, cambiare la scala e spuntare **Capovolgi immagine in verticale**.
   L’anteprima si aggiorna durante le modifiche. Il salvataggio applica la
@@ -3062,8 +3068,10 @@ indirizzi di Esplora file per trovare le impostazioni.
 | Cartella dati precedente, non usata dalla mappa | `knw` |
 | Posizionamento delle immagini dei circuiti | `track_overlays.json` |
 | Cache dei giri (eliminabile senza rischi) | `cache` |
+| Ciò che Studio condivide con [il tuo assistente](#203-che-cosa-tenere-presente), comprese le ultime sessioni | `assistant` |
 | Registro | `logs\studio.log` |
 | Diagnostica delle chiusure impreviste, quando disponibile | `logs\studio-crash.log` |
+| Registro della connessione del tuo assistente | `logs\assistant.log` |
 | Immagini personalizzate facoltative dei circuiti e tabelle delle traiettorie | `tracks` e `racing_lines` |
 
 Per trasferire il tuo lavoro, ferma la registrazione, chiudi Studio e copia sia
@@ -3142,7 +3150,7 @@ personali o indirizzi di rete.
 | L’overlay mostra **NESSUN DATO** | La registrazione è ferma o non arrivano più campioni | Controlla la [spia di connessione](#92-spia-di-connessione) e il registro. Se la registrazione è ferma premi **● REGISTRA**. |
 | La mappa o il livello del traffico mostra **Riferimento del circuito non disponibile** | Studio non riconosce questa configurazione del circuito | Controlla il codice del circuito. La [mappa in diretta](#108-mappa-in-diretta-e-colori) e il livello del traffico richiedono un riferimento per quel tracciato. |
 | Compare **Posizione in pista non disponibile** | Il circuito è noto ma mancano posizioni valide | Controlla InSim e assicurati che il pilota sia in pista. Nel traffico **Dati parziali** indica che alcune posizioni mancano o sono approssimative. |
-| Sulla mappa di analisi manca l’immagine o la traiettoria teorica | Potrebbero mancare i dati integrati per il circuito | I giri restano visibili. Puoi aggiungere un’immagine personale (sezione 16). |
+| Sulla mappa di analisi manca l’immagine o la traiettoria teorica | Il livello è disattivato o al circuito mancano i dati: una configurazione aperta, come BL1X, non ha una traiettoria teorica | Apri **Livelli** e selezionalo. I giri restano visibili. |
 | L’altimetria indica che il terreno è disattivato | Il modello manca o è illeggibile | Controlla il file `.smx` nella cartella dati (sezione 13.2). Il profilo altimetrico funziona comunque. |
 | Il trasferimento di carico o l’uso dell’attrito sembrano errati per una mod | L’applicazione non conosce l’auto | Vedi la sezione 15. |
 | Studio si chiude all’avvio dopo un aggiornamento | La disposizione dei pannelli salvata potrebbe essere incompatibile | Verifica la versione e i [registri](#16-file-e-backup). Conserva `settings.ini` e le registrazioni. |
@@ -3183,8 +3191,9 @@ personali o indirizzi di rete.
   pista con tutta l’auto dentro. Confrontala con le linee continue dei giri
   registrati. La traiettoria migliore per una determinata auto dipende anche
   dalle gomme, dal traffico e dalla curva successiva.
-- Le immagini dei circuiti provengono dalla mappa di LFS e sono incluse in
-  attesa dell’autorizzazione dei suoi sviluppatori.
+- Le immagini dei circuiti sono quelle che gli sviluppatori di LFS pubblicano
+  nel loro forum. Appartengono a loro e sono escluse dalla licenza di questa
+  applicazione.
 
 [Torna all’indice](#indice)
 
@@ -3256,6 +3265,9 @@ vuoi parlargli mentre guidi, scegli lì di non ricevere più la richiesta.
 - Ciò che legge arriva all’azienda di quell’assistente, come il resto della
   tua conversazione. In una sessione con altri piloti questo comprende i loro
   nomi. Con un modello che gira sul tuo PC, resta lì.
+- Finché un assistente è collegato, Studio conserva su questo PC ciò che accade
+  nelle sessioni che registri, con i nomi dei loro piloti, così puoi chiedergliene
+  in seguito. Tiene le ultime nove e **Disconnetti** le cancella.
 - Può sbagliare. Chiedigli i numeri su cui si basa e controllali nei grafici
   prima di cambiare la tua guida o il tuo assetto.
 - **Disconnetti** gli toglie subito il permesso e cancella Studio dalle sue

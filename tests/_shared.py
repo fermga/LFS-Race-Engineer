@@ -12,6 +12,19 @@ from types import ModuleType
 
 REPO = Path(__file__).resolve().parents[1]
 
+#: The bundled picture of each environment: its side in pixels, which are metres of ground.
+TRACK_PICTURES = {
+    "AS": 2560,
+    "AU": 2560,
+    "BL": 2560,
+    "FE": 2048,
+    "KY": 3584,
+    "LA": 4096,
+    "RO": 1536,
+    "SO": 3584,
+    "WE": 3072,
+}
+
 
 def free_ports(count: int, kind: int = socket.SOCK_DGRAM) -> list[int]:
     """Different ports of *kind* (UDP or TCP) that nobody listens on right now, on this machine.

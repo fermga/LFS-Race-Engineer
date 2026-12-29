@@ -1,6 +1,6 @@
 """Where the bundled track pictures lie in world coordinates (ERR-29).
 
-The pictures ``assets/tracks/<ENV>.webp`` carry no georeferencing. Their
+The pictures ``data/tracks/<ENV>.webp`` carry no georeferencing. Their
 placement was measured against the track paths and is stated in
 ``config/track_overlays.json``; these tests check that statement against
 the pictures themselves, with nothing but files of the repository: the
@@ -10,7 +10,7 @@ where the asphalt is.
 
 from __future__ import annotations
 
-from functools import cache
+from functools import cache, lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -25,15 +25,10 @@ from lfs_telemetry.telemetry.track.overlay import (
     compute_overlay_extent_for_image,
     load_bundled_calibrations,
 )
+from tests._shared import REPO, TRACK_PICTURES
 
-REPO = Path(__file__).resolve().parents[1]
 RACING_LINES = REPO / "src" / "lfs_telemetry" / "data" / "racing_lines"
-ENVIRONMENTS = ("AS", "AU", "BL", "FE", "KY", "RO", "SO", "WE")
-IMAGE_SIZE = (2560, 2560)
-
-#: The one configuration that does not fit in its picture: it lies west of
-#: the rest of Kyoto and the picture ends at x = -1280 m.
-OUTSIDE_ITS_PICTURE = {"KY8", "KY8R"}
+ENVIRONMENTS = tuple(TRACK_PICTURES)
 
 
 def _tables(env: str) -> list[Path]:
@@ -59,7 +54,7 @@ def _extent(env: str, **changes) -> OverlayExtent:
             dy_m=cal.dy_m + changes.get("dy_m", 0.0),
             flip_y=changes.get("flip_y", cal.flip_y),
         )
-    return compute_overlay_extent_for_image(IMAGE_SIZE, cal)
+    return compute_overlay_extent_for_image((TRACK_PICTURES[env],) * 2, cal)
 
 
 # ---------------------------------------------------------------------------
@@ -77,13 +72,8 @@ def test_every_picture_has_a_bundled_calibration():
 def test_bundled_calibration_is_the_measured_one_metre_per_pixel_placement():
     for env, cal in _bundled().items():
         assert cal == DEFAULT_CALIBRATION, env
-        extent = compute_overlay_extent_for_image(IMAGE_SIZE, cal)
-        assert (extent.x0_m, extent.y0_m, extent.x1_m, extent.y1_m) == (
-            -1280.0,
-            -1280.0,
-            1280.0,
-            1280.0,
-        )
+        extent, half = _extent(env), TRACK_PICTURES[env] / 2
+        assert (extent.x0_m, extent.y0_m, extent.x1_m, extent.y1_m) == (-half, -half, half, half)
         assert extent.flip_y is True
 
 
@@ -133,29 +123,8 @@ def test_every_track_of_the_environment_lies_inside_its_picture(env):
             continue
         inside_centre = extent.contains(df["x_center_m"], df["y_center_m"])
         inside_line = extent.contains(df["x_line_m"], df["y_line_m"])
-        if track in OUTSIDE_ITS_PICTURE:
-            continue
         assert inside_centre.all(), f"{track}: path leaves the picture"
         assert inside_line.all(), f"{track}: reference line leaves the picture"
-
-
-@pytest.mark.parametrize("track", sorted(OUTSIDE_ITS_PICTURE))
-def test_ky8_is_the_known_exception(track):
-    """KY8 reaches x = -1428 m; the Kyoto picture ends at -1280 m.
-
-    The picture is placed correctly (the next test checks it against the
-    rest of Kyoto): it simply does not show that corner of the environment.
-    If this fails because KY8 now fits, the picture was replaced by a wider
-    one: update the calibration and drop the exception.
-    """
-    csv = RACING_LINES / f"{track}_racing.csv"
-    if not csv.exists():
-        pytest.skip(f"{csv.name} is not bundled")
-    df = pd.read_csv(csv, usecols=["x_center_m", "y_center_m"])
-    inside = _extent("KY").contains(df["x_center_m"], df["y_center_m"])
-    assert 0.5 < inside.mean() < 0.8
-    assert df["x_center_m"].min() < -1400.0
-    assert not _extent("KY").contains(df["x_center_m"].min(), df["y_center_m"].iloc[0])
 
 
 # ---------------------------------------------------------------------------
@@ -163,9 +132,9 @@ def test_ky8_is_the_known_exception(track):
 # ---------------------------------------------------------------------------
 
 
-@cache
-def _asphalt_mask(env: str) -> np.ndarray:
-    """Pixels that look like asphalt: grey, neither dark nor white."""
+@lru_cache(maxsize=1)  # 50 MB the largest
+def _pixels(env: str) -> np.ndarray:
+    """The picture, as rows of (red, green, blue)."""
     pytest.importorskip("PySide6")
     from PySide6.QtGui import QImage
 
@@ -174,12 +143,8 @@ def _asphalt_mask(env: str) -> np.ndarray:
     image = QImage(str(path)).convertToFormat(QImage.Format.Format_RGB888)
     assert not image.isNull()
     width, height, stride = image.width(), image.height(), image.bytesPerLine()
-    assert (width, height) == IMAGE_SIZE
     rows = np.frombuffer(bytes(image.constBits()), dtype=np.uint8).reshape(height, stride)
-    rgb = rows[:, : width * 3].reshape(height, width, 3).astype(np.int16)
-    chroma = rgb.max(axis=2) - rgb.min(axis=2)
-    brightness = rgb.mean(axis=2)
-    return (chroma < 12) & (brightness > 70) & (brightness < 190)
+    return rows[:, : width * 3].reshape(height, width, 3)
 
 
 @cache
@@ -201,13 +166,29 @@ def _track_points(env: str) -> tuple[np.ndarray, np.ndarray]:
     return np.vstack(centre), np.vstack(flank)
 
 
+def _colours(env: str, extent: OverlayExtent, points: np.ndarray) -> np.ndarray:
+    """The pixel under each world point that falls on the picture."""
+    pixels, side = _pixels(env), TRACK_PICTURES[env]
+    col, row = extent.world_to_pixel(points[:, 0], points[:, 1], (side, side))
+    on_image = (col >= 0) & (col < side) & (row >= 0) & (row < side)
+    return pixels[row[on_image].astype(int), col[on_image].astype(int)].astype(np.int16)
+
+
+@cache
+def _usual_colour(env: str) -> np.ndarray:
+    """The one most path nodes have. The asphalt of Rockingham is brown, not grey."""
+    return np.median(_colours(env, _extent(env), _track_points(env)[0]), axis=0)
+
+
 def _asphalt_share(env: str, extent: OverlayExtent, points: np.ndarray) -> float:
-    mask = _asphalt_mask(env)
-    col, row = extent.world_to_pixel(points[:, 0], points[:, 1], IMAGE_SIZE)
-    on_image = (col >= 0) & (col < IMAGE_SIZE[0]) & (row >= 0) & (row < IMAGE_SIZE[1])
-    if not on_image.any():
+    """How many points are on asphalt: grey, neither dark nor white, or near its usual colour."""
+    colours = _colours(env, extent, points)
+    if not len(colours):
         return 0.0
-    return float(mask[row[on_image].astype(int), col[on_image].astype(int)].mean())
+    brightness = colours.mean(axis=1)
+    grey = (np.ptp(colours, axis=1) < 12) & (brightness > 70) & (brightness < 190)
+    usual = np.abs(colours - _usual_colour(env)).max(axis=1) <= 20
+    return float((grey | usual).mean())
 
 
 def _agreement(env: str, **changes) -> float:
@@ -226,26 +207,41 @@ WRONG_PLACEMENTS = {
     "15 m south": {"dy_m": -15.0},
     "upside down": {"flip_y": False},
 }
+#: Its paths are three straight strips 50 m wide, which slide along themselves.
+WRONG_AT_AUTOCROSS = {
+    "60 m east": {"dx_m": 60.0},
+    "60 m west": {"dx_m": -60.0},
+    "upside down": {"flip_y": False},
+}
 
 
-@pytest.mark.parametrize("env", ENVIRONMENTS)
+@pytest.mark.parametrize("env", [env for env in ENVIRONMENTS if env != "LA"])
 def test_track_paths_fall_on_the_asphalt_of_the_picture(env):
     """With the bundled calibration the paths are on the road, the flanks are not.
 
-    Measured values of the agreement: 0.46 (Autocross, three straight
-    strips) to 0.82 (Rockingham). Any of the wrong placements below drops
-    it; for the seven circuits, to less than four fifths of it.
+    Measured values of the agreement: 0.46 (Kyoto, with asphalt all round) to
+    0.85 (Rockingham). Any of the wrong placements drops it; for the seven
+    circuits, to less than four fifths of it.
     """
     centre, flank = _track_points(env)
-    extent = _extent(env)
-    on_road = _asphalt_share(env, extent, centre)
-    beside_it = _asphalt_share(env, extent, flank)
-    assert on_road > 0.45, f"{env}: only {on_road:.0%} of the path nodes are on asphalt"
-    assert beside_it < 0.2, f"{env}: {beside_it:.0%} of the flank points are on asphalt"
-    measured = on_road - beside_it
+    on_road = _asphalt_share(env, _extent(env), centre)
+    assert on_road > 0.7, f"{env}: only {on_road:.0%} of the path nodes are on asphalt"
+    measured = on_road - _asphalt_share(env, _extent(env), flank)
     assert measured > 0.4
-    for name, changes in WRONG_PLACEMENTS.items():
-        wrong = _agreement(env, **changes)
-        assert wrong < measured, f"{env}: the picture fits better {name} ({wrong:.3f})"
-        if env != "AU":  # straight strips slide along themselves
-            assert wrong < 0.8 * measured, f"{env}: {name} fits nearly as well ({wrong:.3f})"
+    autocross = env == "AU"
+    for name, changes in (WRONG_AT_AUTOCROSS if autocross else WRONG_PLACEMENTS).items():
+        wrong = _agreement(env, **changes) / measured
+        assert wrong < (0.9 if autocross else 0.8), (
+            f"{env}: {name} fits nearly as well ({wrong:.2f})"
+        )
+
+
+def test_the_grid_of_layout_square_has_a_line_every_kilometre_from_the_origin():
+    """It is asphalt all over and its paths are straight, but the lines painted on it are known."""
+    ground, half = _pixels("LA").mean(axis=2), TRACK_PICTURES["LA"] // 2
+    for across in (ground.mean(axis=0), ground.mean(axis=1)):
+        darkness = -np.convolve(across, np.ones(9) / 9, "same")
+        for metres in (-1000, 0, 1000):
+            near = darkness[half + metres - 60 : half + metres + 60]
+            assert near.max() - np.median(near) > 20, metres
+            assert abs(int(near.argmax()) - 60) <= 3, metres

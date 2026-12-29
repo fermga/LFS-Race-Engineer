@@ -17,11 +17,13 @@ labels: bug
 - Live for Speed version, car and track if relevant
 - Operating system and interface language
 - For Observer, include the mode, browser and connection type (local PC, LAN or Internet)
+- For your assistant, include its name and version and how you connected it (from Studio, with the plugin or by hand)
 
 **Optional evidence**
 
 For a Studio error, paste the relevant lines from
-`%LOCALAPPDATA%\LFS Race Engineer\logs\studio.log` on Windows.
+`%LOCALAPPDATA%\LFS Race Engineer\logs\studio.log` on Windows. Those of
+the connection of an assistant are in `assistant.log`, in the same folder.
 For a chart issue, include the channel, units and a small sample you
 can share. For a translation issue, include the exact wording and where
 it appears.
