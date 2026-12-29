@@ -29,6 +29,7 @@ from ..app.assistant_apps import ASSISTANTS, ConnectError, survey
 from ..app.assistant_book import SessionBook
 from ..app.capture_runner import CaptureRunner
 from ..lfs_paths import settings, settings_bool
+from ..telemetry.catalog import CaptureInfo
 from .i18n import current_language
 from .signals import AXIS_DISTANCE, SignalBus
 from .widgets._background import BackgroundJobs
@@ -42,6 +43,8 @@ _LOG = logging.getLogger(__name__)
 
 _ALLOWED = "assistant/allowed"
 _CHOSEN = "assistant/chosen"
+#: What is chosen when the user put the program in the settings of another assistant.
+BY_HAND = "by-hand"
 
 #: How often it is looked at what is open and what has been asked for (ms).
 _LOOK_MS = 250
@@ -176,7 +179,7 @@ class AssistantBridge(QObject):
 
     @property
     def chosen(self) -> str:
-        """The key of the assistant that the questions go to (:data:`ASSISTANTS`)."""
+        """Who the questions go to: a key of :data:`ASSISTANTS`, or :data:`BY_HAND`."""
         return self._chosen if self._allowed else ""
 
     @property
@@ -193,6 +196,20 @@ class AssistantBridge(QObject):
     def working(self) -> str:
         """The assistant that is being connected or disconnected at the moment."""
         return self._working
+
+    @property
+    def recording(self) -> bool:
+        """Whether a capture runs, and so there is a session to be read."""
+        return self._runner.running
+
+    def on_screen(self) -> tuple[CaptureInfo | None, int | None]:
+        """What the list knows of the lap that is being looked at, and the corner."""
+        path = self._center.pages["summary"].study_path()
+        page = self._center.currentWidget()
+        return (
+            self._captures.capture(path) if path is not None else None,
+            page.corner_number() if isinstance(page, QuestionPage) else None,
+        )
 
     def look_for_assistants(self) -> None:
         """See which ones there are on this PC. ``changed`` tells when it is known."""
@@ -216,6 +233,11 @@ class AssistantBridge(QObject):
 
         self._run_errand(key, work, lambda: self._allow(key))
 
+    def connected_by_hand(self) -> None:
+        """The user has put the program in the settings of an assistant. Let it read."""
+        self._allow(BY_HAND)
+        self.changed.emit()
+
     def disconnect_all(self) -> None:
         """No assistant may read any more, from now. The program leaves their settings."""
         key = self.chosen
@@ -228,9 +250,17 @@ class AssistantBridge(QObject):
         self._turns.submit("end", lambda: self._files.end(book), self._on_ended)
 
         def work() -> dict[str, str]:
-            for assistant in ASSISTANTS.values():
-                if assistant.installed() and assistant.state():
-                    assistant.disconnect()
+            trouble: ConnectError | None = None
+            for name, assistant in ASSISTANTS.items():
+                try:
+                    if assistant.installed() and assistant.state():
+                        assistant.disconnect()
+                except ConnectError as exc:
+                    # The rest are disconnected all the same.
+                    exc.key = name
+                    trouble = trouble or exc
+            if trouble is not None:
+                raise trouble
             return survey()
 
         self._run_errand(key, work, lambda: None)
@@ -248,8 +278,8 @@ class AssistantBridge(QObject):
                 self._found = found
                 well()
             elif isinstance(error, ConnectError):
-                _LOG.warning("%s: %s", key, error)
-                self.failed.emit(key, error.kind, str(error))
+                _LOG.warning("%s: %s", error.key or key, error)
+                self.failed.emit(error.key or key, error.kind, str(error))
             else:
                 _LOG.error("%s could not be connected or disconnected", key, exc_info=error)
                 self.failed.emit(key, "command", str(error))

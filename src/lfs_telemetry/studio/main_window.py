@@ -65,6 +65,7 @@ from .widgets import (
     TrackElevationDock,
     TrackMapDock,
 )
+from .widgets.assistant_bubble import RaceEngineer
 from .widgets.capture_settings_dialog import CaptureSettings
 from .widgets.lap_drawer import LapDrawer
 from .widgets.personalization import PersonalizationMenu
@@ -228,6 +229,7 @@ class MainWindow(QMainWindow):
             self._capture.runner,
             self,
         )
+        self._engineer = RaceEngineer(self, self._assistant)
 
         # The race dashboard (``widgets/race_dashboard_dock.py``) is not
         # in the window for now, by decision of the owner: the overlay
@@ -278,6 +280,9 @@ class MainWindow(QMainWindow):
         self._folders_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self._folders_button.clicked.connect(self._action_lap_folders)
         self._status.addPermanentWidget(self._folders_button)
+        # The corner is for the engineer's button. The window is resized by its frame.
+        self._status.setSizeGripEnabled(False)
+        self._status.addPermanentWidget(self._engineer.room)
         self._show_workspace()
         self._signals.cursor_moved.connect(self._on_cursor_moved)
         self._signals.cursor_left.connect(lambda: self._cursor_label.setText(""))
@@ -472,6 +477,7 @@ class MainWindow(QMainWindow):
         view_menu.addAction(self._track_dock.toggleViewAction())
         view_menu.addAction(self._elev_dock.toggleViewAction())
         view_menu.addAction(self._log_dock.toggleViewAction())
+        view_menu.addAction(self._engineer.show_action)
         view_menu.addSeparator()
         reset_act = QAction(tr("Reset Layout"), self)
         reset_act.triggered.connect(self._action_reset_layout)
@@ -501,6 +507,8 @@ class MainWindow(QMainWindow):
         menubar.addAction(configure_lfs_act)
 
         help_menu = menubar.addMenu(tr("&Help"))
+        help_menu.addAction(self._engineer.ask_action)
+        help_menu.addSeparator()
         guide_act = QAction(tr("Channel guide\u2026"), self)
         guide_act.setShortcut("F1")
         guide_act.setStatusTip(

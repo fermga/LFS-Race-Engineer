@@ -7,6 +7,7 @@ import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -14,6 +15,7 @@ pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
 from PySide6.QtCore import QCoreApplication
+from PySide6.QtWidgets import QMenu
 
 from lfs_telemetry.app import assistant_link as link
 from lfs_telemetry.app.assistant_apps import ConnectError
@@ -21,7 +23,9 @@ from lfs_telemetry.app.assistant_protocol import ToolError
 from lfs_telemetry.app.capture_runner import CaptureRunner
 from lfs_telemetry.lfs_paths import settings
 from lfs_telemetry.studio import assistant
+from lfs_telemetry.studio.i18n import tr
 from lfs_telemetry.studio.main_window import MainWindow
+from lfs_telemetry.studio.widgets import assistant_bubble
 from lfs_telemetry.studio.widgets.live_data_source import shared_live_source
 from tests._assistant import allow, ask, rows
 from tests.studio._live_fixtures import real_snapshot
@@ -35,6 +39,8 @@ LAP1, LAP2, LAP3 = (f"synthetic_BL1_FBM_lap{number:02d}" for number in (1, 2, 3)
 
 class OnThisPC:
     """An assistant that keeps its settings here, and not in the profile of anybody."""
+
+    left = "reopen"
 
     def __init__(self, name: str) -> None:
         self.name, self.entry, self.trouble = name, "", None
@@ -51,13 +57,19 @@ class OnThisPC:
         self.entry = "here"
 
     def disconnect(self) -> None:
+        if self.trouble is not None:
+            raise self.trouble
         self.entry = ""
+
+    def address(self, question: str) -> str:
+        return f"{self.name.lower()}://new?q={question}"
 
 
 @pytest.fixture
 def there(monkeypatch) -> dict[str, OnThisPC]:
-    found = {"claude": OnThisPC("Claude"), "codex": OnThisPC("Codex")}
+    found = {"claude": OnThisPC("Claude"), "chatgpt": OnThisPC("ChatGPT")}
     monkeypatch.setattr(assistant, "ASSISTANTS", found)
+    monkeypatch.setattr(assistant_bubble, "ASSISTANTS", found)
     monkeypatch.setattr(assistant, "survey", lambda: {key: a.state() for key, a in found.items()})
     monkeypatch.setattr(assistant, "_LOOK_MS", 20)
     return found
@@ -145,8 +157,8 @@ def test_connecting_one_lets_it_read_from_then_on(window, there, workspace):
     bridge.connect_to("claude")
     assert bridge.working == "claude" and not bridge.allowed
     pump(lambda: bridge.allowed)
-    assert there["claude"].entry == "here" and there["codex"].entry == ""
-    assert bridge.found == {"claude": "here", "codex": ""}
+    assert there["claude"].entry == "here" and there["chatgpt"].entry == ""
+    assert bridge.found == {"claude": "here", "chatgpt": ""}
     assert heard[0] == ("", "claude") and heard[-1] == ("claude", "")
     pump(lambda: _said().get("allowed"))
     assert _said()["workspace"] == str(workspace)
@@ -166,15 +178,23 @@ def test_one_that_cannot_be_connected_may_not_read(window, there):
     bridge, heard = window._assistant, []
     bridge.failed.connect(lambda *what: heard.append(what))
     bridge.start()
-    there["codex"].trouble = ConnectError("settings", "config.toml: line 3")
-    bridge.connect_to("codex")
+    there["chatgpt"].trouble = ConnectError("settings", "config.toml: line 3")
+    bridge.connect_to("chatgpt")
     pump(lambda: heard)
-    assert heard == [("codex", "settings", "config.toml: line 3")]
+    assert heard == [("chatgpt", "settings", "config.toml: line 3")]
     assert not bridge.allowed and bridge.working == "" and not _said().get("allowed")
 
 
+def test_one_connected_by_hand_may_read(window):
+    window._assistant.start()
+    window._assistant.connected_by_hand()
+    assert window._assistant.allowed and window._assistant.chosen == assistant.BY_HAND
+    pump(lambda: _said().get("allowed"))
+    assert asked("list_laps")["found"] == 2
+
+
 def test_disconnecting_takes_leave_away_and_everything_written_down(connected, there):
-    there["codex"].entry = "other"  # an older copy of the program put it there
+    there["chatgpt"].entry = "other"  # an older copy of the program put it there
     for name in (link.SEEN, link.NOW, link.BOOK):
         link.write(name, {"names": ["of other players"]})
     connected._assistant.disconnect_all()
@@ -182,17 +202,30 @@ def test_disconnecting_takes_leave_away_and_everything_written_down(connected, t
     pump(lambda: not connected._assistant.working)
     pump(lambda: [file.name for file in link.folder().iterdir()] == [link.STATE])
     assert _said() == {"allowed": False}
-    assert there["claude"].entry == there["codex"].entry == ""
+    assert there["claude"].entry == there["chatgpt"].entry == ""
     go_on()
     assert _said() == {"allowed": False}
     with pytest.raises(ToolError, match="disconnected"):
         asked("list_laps")
 
 
+def test_one_that_cannot_be_disconnected_does_not_keep_the_others(connected, there):
+    bridge, heard = connected._assistant, []
+    bridge.failed.connect(lambda *what: heard.append(what))
+    there["claude"].trouble = ConnectError("write", "it is read only")
+    there["chatgpt"].entry = "here"
+    bridge.disconnect_all()
+    pump(lambda: heard)
+    assert heard == [("claude", "write", "it is read only")]
+    assert there["chatgpt"].entry == ""
+    assert not bridge.allowed
+    pump(lambda: _said() == {"allowed": False}, what="the door to be closed")
+
+
 def test_connecting_again_opens_the_door_at_once(connected):
     connected._assistant.disconnect_all()
-    connected._assistant.connect_to("codex")
-    pump(lambda: connected._assistant.chosen == "codex")
+    connected._assistant.connect_to("chatgpt")
+    pump(lambda: connected._assistant.chosen == "chatgpt")
     pump(lambda: _said().get("allowed"), timeout_s=link.HEARTBEAT_S / 2)
 
 
@@ -219,6 +252,32 @@ def test_who_asked_last_is_known(connected):
     pump(lambda: connected._assistant.seen.get("tool") == "lap_report")
 
 
+def test_from_the_button_in_the_corner_to_the_first_question(window, monkeypatch):
+    opened = []
+    links = SimpleNamespace(openUrl=lambda url: opened.append(url.toString()) or True)
+    monkeypatch.setattr(assistant_bubble, "QDesktopServices", links)
+    bridge, engineer = window._assistant, window._engineer
+    bridge.start()
+    engineer.bubble.click()
+    pump(lambda: bridge.found)
+    _row, button = engineer.card._rows["claude"]
+    button.click()
+    pump(lambda: engineer.card._text.isVisible())
+    assert bridge.chosen == "claude"
+    engineer.card._text.setText("why?")
+    engineer.card._ask.click()
+    assert opened == ["claude://new?q=why?"]
+    link.write(link.SEEN, {"client": "claude-ai", "met": 1.0})
+    pump(lambda: not engineer.card._step.isVisible())
+
+
+def test_the_engineer_is_in_the_menus(window):
+    for name, action in (("&Help", "ask_action"), ("&View", "show_action")):
+        entry = getattr(window._engineer, action)
+        (menu,) = (each for each in entry.associatedObjects() if isinstance(each, QMenu))
+        assert menu.title() == tr(name)
+
+
 # ----- What is open ---------------------------------------------------
 
 
@@ -242,6 +301,18 @@ def test_what_is_open_is_told(connected):
 
     connected._center.setCurrentWidget(connected._center.stint)
     pump(_told(page="stint", corner=None))
+
+
+def test_the_card_knows_the_lap_and_the_corner_that_are_on_screen(connected):
+    bridge = connected._assistant
+    assert bridge.on_screen() == (None, None) and not bridge.recording
+    _open(connected, LAP1, LAP2)
+    lap, corner = bridge.on_screen()
+    assert (lap.path.stem, lap.car, lap.track, corner) == (LAP2, "FBM", "BL1", None)
+    assert connected._center.currentWidget().open_corner(2)
+    assert bridge.on_screen() == (lap, 2)
+    connected._center.setCurrentWidget(connected._center.stint)
+    assert bridge.on_screen() == (lap, None)
 
 
 def test_the_place_pointed_at_counts_when_the_pointer_stops(connected, monkeypatch):

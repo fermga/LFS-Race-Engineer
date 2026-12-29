@@ -406,6 +406,10 @@ class CapturesDock(QWidget):
         """Every capture in the workspace, whatever the filter shows."""
         return self._model.captures()
 
+    def capture(self, path: Path) -> CaptureInfo | None:
+        """What the list knows of one of them, whatever the filter shows."""
+        return self._model.capture_at(self._model.row_of(path))
+
     def show_folder(self, folder: Path) -> None:
         """Leave in the list what is in ``folder``: its path goes in the filter."""
         self._search.setText(self._model.folder_text(folder))
