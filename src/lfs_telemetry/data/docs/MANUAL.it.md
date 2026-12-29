@@ -1842,18 +1842,19 @@ scheda per aprire il menu del pilota. Su un touchscreen tieni il dito premuto.
   visuale. Appare solo in un browser
   [autorizzato alla regia](#condividere-il-controllo-della-telecamera).
 
-La mappa si apre sull’intero circuito. Se disponibile, l’immagine aerea
-calibrata appare con opacità del 35 %. Seguendo un’auto l’opacità sale al 68 %
-per distinguere meglio la sede stradale agli incroci. LA non ha un’immagine
-inclusa. KY8 e KY8R hanno una copertura parziale. Puoi seguire le auto anche
-senza immagine. L’Osservatore fornisce solo l’immagine inclusa in Studio per
-l’ambiente attuale. Le tue immagini dei circuiti restano sul tuo PC.
+La mappa si apre sull’intero circuito. Sotto, con opacità del 35 %, c’è
+l’immagine aerea calibrata che Studio include per ogni ambiente di LFS.
+Seguendo un’auto l’opacità sale al 68 % per distinguere meglio la sede
+stradale agli incroci. L’Osservatore fornisce solo l’immagine inclusa in
+Studio per l’ambiente attuale. Le tue immagini dei circuiti restano sul tuo
+PC.
 
 Una configurazione aperta, come BL1X, non ha un tracciato proprio. La mappa
 si apre allora sulle strade del suo ambiente e mostra l’immagine aerea sotto
 le auto con opacità del 68 %, senza bordi della pista, settori né numeri
-delle curve. Un’auto che esce da quelle strade resta sulla mappa. La mappa
-di **Giri** mostra la stessa immagine sotto i giri.
+delle curve. Un’auto che esce da quelle strade resta sulla mappa. Layout
+Square (LA) non ha strade: lì la mappa si apre sulle auto e sui punti dove
+hanno girato. La mappa di **Giri** mostra la stessa immagine sotto i giri.
 
 Su una pista senza un tracciato proprio, la mappa impara dove passano le
 auto. Dove hanno girato compare una fascia chiara, che si completa nei
@@ -2832,9 +2833,9 @@ sul delta cumulato.
 sono in grigio. Studio cerca i file facoltativi nella cartella dati
 dell’applicazione (sezione 16).
 
-- **Immagine aerea** mostra l’immagine calibrata sotto i giri, quando
-  disponibile, con opacità predefinita del 35 %. LA non ha un’immagine inclusa e
-  KY8 e KY8R hanno una copertura parziale. Regola l’intensità con **Opacità**.
+- **Immagine aerea** mostra l’immagine calibrata sotto i giri, con opacità
+  predefinita del 35 %. Studio ne include una per ogni ambiente di LFS.
+  Regola l’intensità con **Opacità**.
   Se l’immagine non è allineata, apri **Calibra mappa…**. Puoi spostarla in
   metri, cambiare la scala e spuntare **Capovolgi immagine in verticale**.
   L’anteprima si aggiorna durante le modifiche. Il salvataggio applica la

@@ -1852,19 +1852,20 @@ bir karta sağ tıklayın. Dokunmatik ekranda parmağınızı üzerinde basılı
 - **LFS’de göster** komutu o pilotu kameraya alır ve görünümü korur. Yalnızca
   [reji izni olan](#kamera-kontrolünü-paylaşma) bir tarayıcıda görünür.
 
-Harita, pistin tamamını göstererek açılır. Varsa kalibre edilmiş havadan
-görüntü %35 opaklıkla görünür. Bir aracı takip ettiğinizde, kavşaklarda
-yakındaki asfaltı görebilmeniz için opaklık %68’e çıkar.
-LA için uygulamayla birlikte gelen bir görüntü yoktur. KY8 ve KY8R için
-görüntü pistin yalnızca bir kısmını kapsar. Görüntü olmadan da araçları takip
-edebilirsiniz. Gözlemci yalnızca geçerli ortam için Studio ile birlikte gelen
-görüntüyü sunar. Kendi pist görüntüleriniz bilgisayarınızda kalır.
+Harita, pistin tamamını göstererek açılır. Altında, %35 opaklıkla,
+Studio’nun her LFS ortamı için içerdiği kalibre edilmiş havadan görüntü yer
+alır. Bir aracı takip ettiğinizde, kavşaklarda yakındaki asfaltı
+görebilmeniz için opaklık %68’e çıkar. Gözlemci yalnızca geçerli ortam için
+Studio ile birlikte gelen görüntüyü sunar. Kendi pist görüntüleriniz
+bilgisayarınızda kalır.
 
 BL1X gibi açık bir düzenin kendine ait bir pist çizgisi yoktur. Harita bu
 durumda ortamındaki yolları gösterecek şekilde açılır ve havadan görüntüyü
 araçların altında %68 opaklıkla gösterir; pist kenarları, sektörler ve
 viraj numaraları çizilmez. Bu yolların dışına çıkan bir araç haritada
-kalır. **Turlar** haritası aynı görüntüyü turların altında gösterir.
+kalır. Layout Square’de (LA) yol yoktur: orada harita, araçları ve
+geçtikleri yerleri gösterecek şekilde açılır. **Turlar** haritası aynı
+görüntüyü turların altında gösterir.
 
 Kendine ait bir pist çizgisi olmayan bir pistte harita, araçların
 nereden geçtiğini öğrenir. Geçtikleri yerde açık renkli bir bant belirir
@@ -2853,10 +2854,9 @@ Studio, **Katmanlar** altında haritaya eklemek istediğiniz öğeleri hatırlar
 Kullanılamayan seçenekler gri görünür. Studio, isteğe bağlı dosyaları
 uygulamanın veri klasöründe arar (bölüm 16).
 
-- **Havadan görüntü** seçeneği, mevcut olduğu pistlerde kalibre edilmiş
-  görüntüyü turlarınızın altında, varsayılan olarak %35 opaklıkla gösterir.
-  LA için uygulamayla birlikte gelen bir görüntü yoktur; KY8 ve KY8R ise
-  yalnızca kısmen kapsanır. Görüntünün belirginliğini **Opaklık** ayarıyla
+- **Havadan görüntü** seçeneği, kalibre edilmiş görüntüyü turlarınızın
+  altında, varsayılan olarak %35 opaklıkla gösterir. Studio her LFS ortamı
+  için bir görüntü içerir. Görüntünün belirginliğini **Opaklık** ayarıyla
   değiştirin. Görüntü hizalı değilse **Haritayı kalibre et…** penceresini
   açın. Görüntüyü metre cinsinden kaydırabilir, ölçeği değiştirebilir ve
   **Görüntüyü dikey çevir** kutusunu işaretleyebilirsiniz. Siz düzenledikçe

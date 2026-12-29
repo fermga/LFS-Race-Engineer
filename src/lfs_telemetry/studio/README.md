@@ -739,7 +739,9 @@ The Observer tab connects the following components that run without Qt.
   (`telemetry.observer_feed.venue_outline`): `venue`, the bounds of the
   roads of the environment and the same image placement. The page keeps
   it apart from a circuit (`venue`) and draws the picture alone under
-  the cars and under the laps.
+  the cars and under the laps. Layout Square has no roads, it is a square
+  4 km across: its answer has no bounds, and the map opens on the cars
+  and on where they have driven.
 - On a track that Studio has no road of (an answer to `track.json`
   without `xy`), the page learns one from where the cars drive
   (`learnRoad`, with every `state.json`): one stretch for each square of
@@ -1033,7 +1035,8 @@ The road surface follows both edges, including changes in width and
 asymmetry about the reference path. The edges are visual guides. Exact
 kerbs and collision boundaries are outside the scope of the map.
 Both views enable the calibrated aerial picture at 35% opacity by
-default when available. LA lacks a picture. KY8 and KY8R have partial coverage.
+default. There is one of each of the nine environments of LFS, and every
+layout lies inside its own.
 The **Layers** menu of the map switches the picture on and off, and its
 row retries a failed download. The map stays usable without the picture.
 

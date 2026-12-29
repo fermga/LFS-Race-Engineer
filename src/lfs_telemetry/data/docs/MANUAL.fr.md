@@ -1920,20 +1920,20 @@ doigt appuyé dessus.
   commande n’apparaît que dans un navigateur
   [autorisé à piloter la réalisation](#partager-les-commandes-de-caméra).
 
-La carte s’ouvre sur le circuit entier. Quand elle est disponible, la vue
-aérienne calibrée apparaît avec une opacité de 35 %. Le suivi d’une voiture
-porte cette valeur à 68 % pour rendre la chaussée plus visible aux
-intersections. Aucune image n’est fournie pour LA. La couverture de KY8 et
-KY8R est partielle. Vous pouvez suivre les voitures même sans image.
-L’Observateur fournit uniquement l’image livrée avec Studio pour
-l’environnement en cours. Vos propres images de circuits restent sur votre
-PC.
+La carte s’ouvre sur le circuit entier. Dessous, avec une opacité de 35 %,
+se trouve la vue aérienne calibrée que Studio inclut pour chaque
+environnement de LFS. Le suivi d’une voiture porte cette valeur à 68 % pour
+rendre la chaussée plus visible aux intersections. L’Observateur fournit
+uniquement l’image livrée avec Studio pour l’environnement en cours. Vos
+propres images de circuits restent sur votre PC.
 
 Une configuration ouverte, comme BL1X, n’a pas de tracé propre. La carte
 s’ouvre alors sur les routes de son environnement et affiche la vue
 aérienne sous les voitures avec une opacité de 68 %, sans bords de piste,
 secteurs ni numéros de virage. Une voiture qui quitte ces routes reste sur
-la carte. La carte de **Tours** affiche la même image sous les tours.
+la carte. Layout Square (LA) n’a pas de routes : la carte s’y ouvre sur les
+voitures et sur les endroits où elles ont roulé. La carte de **Tours**
+affiche la même image sous les tours.
 
 Sur une piste sans tracé propre, la carte apprend par où passent les
 voitures. Une bande claire apparaît là où elles ont roulé et se complète
@@ -2982,9 +2982,9 @@ tout en restant en retard sur le delta cumulé.
 grisées. Studio recherche les fichiers facultatifs dans le dossier de données de
 l’application (section 16).
 
-- **Image aérienne** affiche l’image calibrée sous vos tours lorsqu’elle est
-  disponible, avec une opacité par défaut de 35 %. LA n’a pas d’image intégrée et
-  KY8 et KY8R ont une couverture partielle. Réglez l’intensité avec **Opacité**.
+- **Image aérienne** affiche l’image calibrée sous vos tours, avec une opacité
+  par défaut de 35 %. Studio en inclut une pour chaque environnement de LFS.
+  Réglez l’intensité avec **Opacité**.
   Si l’image est mal alignée, ouvrez **Calibrer la carte…**. Vous pouvez déplacer
   l’image en mètres, changer l’échelle et cocher
   **Retourner l’image verticalement**. L’aperçu s’actualise au fil des réglages.

@@ -1841,19 +1841,20 @@ premido.
 - **Focar no LFS** põe esse piloto na imagem e mantém a vista. Só aparece num
   navegador [com autorização para realizar](#partilhar-o-controlo-da-câmara).
 
-Ao abrir o mapa, vê todo o circuito. Quando existe uma imagem aérea calibrada,
-esta aparece com 35 % de opacidade. Ao seguir um carro, a opacidade sobe para 68
-% para que se distinga melhor o asfalto nos cruzamentos e nos acessos. Não há
-imagem para LA. Em KY8 e KY8R, a imagem cobre apenas parte do traçado. Pode
-seguir os carros mesmo sem imagem. O Observador só partilha a imagem incluída
-no Studio para o local da sessão. As suas próprias imagens de circuitos ficam
-no seu PC.
+Ao abrir o mapa, vê todo o circuito. Por baixo, com 35 % de opacidade, está a
+imagem aérea calibrada que o Studio inclui de cada local do LFS. Ao seguir um
+carro, a opacidade sobe para 68 % para que se distinga melhor o asfalto nos
+cruzamentos e nos acessos. O Observador só partilha a imagem incluída no
+Studio para o local da sessão. As suas próprias imagens de circuitos ficam no
+seu PC.
 
 Uma configuração aberta, como BL1X, não tem traçado próprio. O mapa abre
 então com as estradas do seu local e mostra a imagem aérea por baixo dos
 carros com 68 % de opacidade, sem limites da pista, setores nem números das
-curvas. Um carro que saia dessas estradas continua no mapa. O mapa de
-**Voltas** mostra a mesma imagem por baixo das voltas.
+curvas. Um carro que saia dessas estradas continua no mapa. O Layout
+Square (LA) não tem estradas: aí o mapa abre com os carros e com os sítios
+por onde rodaram. O mapa de **Voltas** mostra a mesma imagem por baixo das
+voltas.
 
 Numa pista sem traçado próprio, o mapa aprende por onde passam os carros.
 Aparece uma faixa clara por onde rodaram, que se completa nas primeiras
@@ -2823,9 +2824,8 @@ aparecem esbatidas. O Studio procura os ficheiros opcionais na pasta de
 dados da aplicação (secção 16).
 
 - **Imagem aérea** mostra a imagem calibrada por baixo das trajetórias,
-  com 35 % de opacidade por predefinição, quando está disponível. Não há
-  imagem para LA. Em KY8 e KY8R, a imagem cobre apenas parte do
-  traçado. Regule a intensidade em **Opacidade**. Se a imagem estiver
+  com 35 % de opacidade por predefinição. O Studio inclui uma de cada local
+  do LFS. Regule a intensidade em **Opacidade**. Se a imagem estiver
   desalinhada, abra **Calibrar mapa…**. Pode deslocá-la em metros,
   alterar a escala e ativar **Inverter imagem na vertical**. A
   pré-visualização acompanha os ajustes. Ao guardar, aplica a calibração

@@ -73,7 +73,7 @@ _LOG = logging.getLogger(__name__)
 DEFAULT_PORT = 8765
 _JSON = "application/json; charset=utf-8"
 _HTML = "text/html; charset=utf-8"
-_CIRCUITS = {"AS", "AU", "BL", "FE", "KY", "RO", "SO", "WE"}
+_CIRCUITS = {"AS", "AU", "BL", "FE", "KY", "LA", "RO", "SO", "WE"}
 #: The bundled typefaces the page may ask for.
 TYPEFACES = ("/Oxanium.ttf", "/RaceEngineerDisplay.ttf", "/RaceEngineerClock.ttf")
 _LOCAL = object()

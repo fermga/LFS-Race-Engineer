@@ -48,10 +48,11 @@ Every item of the plot is created once and then updated:
 * the view is fitted when the track changes, not at every lap, so a zoom
   survives selecting another lap. A double click fits it again.
 
-The picture of an environment (26 MB once decoded) is decoded on a worker
-thread and kept for the last :attr:`TrackMapDock.PICTURE_CACHE_SIZE`
-environments. :attr:`TrackMapDock.stats` counts every rebuild, for the
-tests and the benchmark.
+The picture of an environment (from 9 to 67 MB once decoded, 26 at
+Blackwood) is decoded on a worker thread and kept for the last
+:attr:`TrackMapDock.PICTURE_CACHE_SIZE` environments.
+:attr:`TrackMapDock.stats` counts every rebuild, for the tests and the
+benchmark.
 
 The wheel and buttons share the same zoom range. Pyqtgraph handles panning.
 """

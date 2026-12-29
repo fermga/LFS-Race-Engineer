@@ -1866,19 +1866,19 @@ encima.
   aparece en un navegador
   [con permiso para dirigir](#compartir-el-control-de-la-cámara).
 
-El mapa se abre con el circuito completo. Cuando hay imagen aérea
-calibrada, se muestra al 35 % de opacidad. Al seguir un coche sube al 68 %
-para distinguir el asfalto en los cruces y accesos. LA carece de imagen y
-en KY8 y KY8R solo cubre parte del trazado. Puedes seguir a los coches
-aunque falte la imagen. Observador solo comparte la imagen incluida con
-Studio para el entorno actual. Tus propias imágenes de circuitos se quedan
-en tu PC.
+El mapa se abre con el circuito completo. Debajo, al 35 % de opacidad,
+está la imagen aérea calibrada que Studio incluye de cada entorno de LFS.
+Al seguir un coche sube al 68 % para distinguir el asfalto en los cruces y
+accesos. Observador solo comparte la imagen incluida con Studio para el
+entorno actual. Tus propias imágenes de circuitos se quedan en tu PC.
 
 Una configuración abierta, como BL1X, no tiene trazado propio. El mapa se
 abre entonces con las carreteras de su entorno y muestra la imagen aérea
 bajo los coches al 68 % de opacidad, sin bordes de pista, sectores ni
 números de curva. Un coche que se sale de esas carreteras sigue en el
-mapa. El mapa de **Vueltas** muestra la misma imagen bajo las vueltas.
+mapa. Layout Square (LA) no tiene carreteras: allí el mapa se abre con los
+coches y con los sitios por donde han rodado. El mapa de **Vueltas**
+muestra la misma imagen bajo las vueltas.
 
 En una pista sin trazado propio, el mapa aprende por dónde pasan los
 coches. Aparece una banda clara por donde han rodado, que se completa en
@@ -2881,10 +2881,9 @@ aparecen atenuadas. Los archivos opcionales se buscan en la carpeta de
 datos de la aplicación (sección 16).
 
 - **Imagen aérea** muestra por defecto la imagen calibrada bajo las
-  vueltas al 35 % de opacidad cuando está disponible. LA carece de
-  imagen y en KY8 y KY8R solo cubre parte del trazado. Ajusta su intensidad
-  con **Opacidad**. Si está desplazada, abre **Calibrar
-  mapa…**. Puedes moverla en metros, cambiar la escala y activar
+  vueltas al 35 % de opacidad. Studio incluye una de cada entorno de LFS.
+  Ajusta su intensidad con **Opacidad**. Si está desplazada, abre
+  **Calibrar mapa…**. Puedes moverla en metros, cambiar la escala y activar
   **Voltear la imagen verticalmente**. La vista previa se actualiza al
   editar. Al guardar se aplica la calibración a ese entorno. Las
   coordenadas de las vueltas se conservan.

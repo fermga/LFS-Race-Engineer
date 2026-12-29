@@ -1,17 +1,19 @@
 """Convert track map images to the format the application ships (WebP).
 
 The per-environment top-down images under ``src/lfs_telemetry/data/tracks/`` are large
-rasters (2560 x 2560). As TIFF they took 66 MB; as WebP at quality 85 they
-take about a tenth of that and Qt decodes them with a plugin that ships
-with PySide6. Pixel dimensions are preserved, so the track-map calibration
-(1 m per pixel, centred) does not change.
+rasters, from 1536 to 4096 pixels a side. As PNG the nine take 124 MB; as WebP
+at quality 75 they take 7 MB, and the heaviest, which a guest of Observer
+over the Internet downloads, less than 2 MB. Qt decodes them with a plugin that
+ships with PySide6. Pixel dimensions are preserved, so the track-map
+calibration (1 m per pixel, centred) does not change.
 
 Usage::
 
     python scripts/convert_track_images.py SOURCE [SOURCE ...] [--out DIR] [--quality N]
 
-Each SOURCE is an image Qt can read (TIFF, PNG, JPEG...). The result is
-written as ``<stem>.webp`` in ``--out`` (default: ``src/lfs_telemetry/data/tracks``).
+Each SOURCE is an image Qt can read (TIFF, PNG, JPEG...) with the name of its
+environment, alone or with its size: ``KY.png`` and ``KY_3584.png`` are both
+written as ``KY.webp`` in ``--out`` (default: ``src/lfs_telemetry/data/tracks``).
 """
 
 from __future__ import annotations
@@ -30,7 +32,7 @@ def convert(source: Path, out_dir: Path, quality: int) -> Path:
     image = QImage(str(source))
     if image.isNull():
         raise ValueError(f"cannot read {source}")
-    target = out_dir / f"{source.stem.upper()}.webp"
+    target = out_dir / f"{source.stem.split('_')[0].upper()}.webp"
     if not image.save(str(target), "WEBP", quality):
         raise OSError(f"cannot write {target}")
     check = QImage(str(target))
@@ -45,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--out", type=Path, default=ROOT / "src" / "lfs_telemetry" / "data" / "tracks"
     )
-    parser.add_argument("--quality", type=int, default=85)
+    parser.add_argument("--quality", type=int, default=75)
     args = parser.parse_args(argv)
 
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")

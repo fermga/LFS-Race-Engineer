@@ -12,6 +12,7 @@ from lfs_telemetry.telemetry import observer_feed as feed
 from lfs_telemetry.telemetry.lap_pace import lap_pace
 from lfs_telemetry.telemetry.map_markers import map_splits
 from lfs_telemetry.telemetry.observer_feed import (
+    OPEN_GROUND_M,
     GapWatch,
     PlaceWatch,
     TyreWatch,
@@ -1532,6 +1533,21 @@ def test_an_open_configuration_is_shown_on_the_roads_of_its_environment():
     assert json.loads(json.dumps(venue, allow_nan=False)) == venue
     # The reversed open configuration is of the same environment.
     assert venue_outline("bl1y") == {**venue, "track": "bl1y"}
+
+
+def test_layout_square_is_open_ground_and_says_no_roads_to_open_on():
+    """A layout takes up a corner of its 4 km: a map of them all would show the cars as a dot."""
+    assert venue_outline("LA1X") == {"track": "LA1X", "venue": "LA"}
+    assert venue_outline("LA2Y") == {"track": "LA2Y", "venue": "LA"}
+    # The widest of the others, the car park of Autocross, is still a place in its environment.
+    widths = {
+        environment: max(track_outline(name)["width"] for name in tabled_tracks(environment))
+        for environment in ("AS", "AU", "BL", "FE", "KY", "LA", "RO", "SO", "WE")
+    }
+    assert widths.pop("LA") > 2 * OPEN_GROUND_M
+    assert max(widths.values()) < OPEN_GROUND_M / 2
+    for environment in widths:
+        assert len(venue_outline(f"{environment}1X")["bounds"]) == 4
 
 
 @pytest.mark.parametrize("track", [None, "", "BL1", "AU1", "ZZ9", "ZZ1X", "B", "1X"])

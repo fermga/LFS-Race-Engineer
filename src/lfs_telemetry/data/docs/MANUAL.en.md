@@ -1750,19 +1750,18 @@ driver's menu. On a touchscreen, hold your finger on it.
 - **Focus in LFS** puts that driver on camera and keeps the view. It appears
   only in a browser [with permission to direct](#sharing-camera-control).
 
-The map opens on the full circuit. When available, the calibrated
-aerial picture appears at 35% opacity. Following a car raises it to 68%
-so you can see nearby pavement at junctions.
-LA has no bundled picture. KY8 and KY8R have partial coverage. You can still
-follow the cars without a picture. Observer serves only the picture
-included with Studio for the current environment. Your own circuit
-pictures stay on your PC.
+The map opens on the full circuit. Under it, at 35% opacity, lies the
+calibrated aerial picture that Studio includes of every LFS environment.
+Following a car raises it to 68% so you can see nearby pavement at
+junctions. Observer serves only the picture included with Studio for the
+current environment. Your own circuit pictures stay on your PC.
 
 An open configuration, such as BL1X, has no road of its own. The map
 then opens on the roads of its environment and shows the aerial picture
 under the cars at 68% opacity, without track edges, sector lines or corner
-numbers. A car that leaves those roads stays on the map. The map of
-**Laps** shows the same picture under the laps.
+numbers. A car that leaves those roads stays on the map. Layout Square
+(LA) has no roads: there the map opens on the cars and on where they have
+driven. The map of **Laps** shows the same picture under the laps.
 
 On a track without a road of its own, the map learns where the cars
 drive. A light band appears where they have been and fills in over the
@@ -2683,10 +2682,9 @@ are greyed out. Studio looks for optional files in the application's
 data folder (section 16).
 
 - **Aerial picture** shows the calibrated image under your laps by
-  default at 35% opacity where available. LA has no bundled image
-  and KY8 and KY8R have partial coverage. Adjust the strength with **Opacity**.
-  If the picture is out of alignment, open
-  **Calibrate map…**. You can move the picture in metres, change the
+  default at 35% opacity. Studio includes one of every LFS environment.
+  Adjust the strength with **Opacity**. If the picture is out of alignment,
+  open **Calibrate map…**. You can move the picture in metres, change the
   scale and tick **Flip image vertically**. The preview updates as
   you edit. Saving applies the calibration to that environment. The
   recorded lap coordinates stay intact.

@@ -552,6 +552,12 @@ versioning; dates are UTC.
   nothing until you press **Allow** in Studio.
 - You can update or uninstall with an assistant open. Setup ends its connection
   to replace the files, and it comes back when you open the assistant again.
+- The aerial pictures of the maps are new and show LFS as it is now. Kyoto and
+  South City are no longer drawn with black gaps round the road, all of KY8 lies
+  on its picture, and Layout Square has one for the first time.
+- On a layout in Layout Square, the map of Observer takes in the cars and all of
+  the course they have driven, so it keeps still after the first lap. It used to
+  go by the cars alone.
 
 ## [0.7.3] — 2026-12-24
 

@@ -106,8 +106,8 @@ The Windows installer also includes the full text in `THIRD_PARTY_NOTICES.txt`.
   are not redistributed. The accompanying `_manifest.json` records how
   each table was generated. Studio reads the tables without opening
   files in the game installation.
-* `src/lfs_telemetry/data/tracks/*` are top-down images of the LFS environments taken
-  from the game's own map view. They are **© the Live for Speed
+* `src/lfs_telemetry/data/tracks/*` are top-down images of the nine LFS
+  environments, one pixel per metre. They are **© the Live for Speed
   developers**, are included only as a background for the track map,
   and are **not covered by this project's MIT licence**. They will be
   removed at the developers' request.

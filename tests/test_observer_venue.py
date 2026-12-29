@@ -96,6 +96,36 @@ assert.deepEqual(screen.photos,[]);
     )
 
 
+def test_open_ground_opens_on_the_cars_and_on_where_they_have_driven():
+    _run_page_script(
+        _LEARNT
+        + r"""
+venue = {track:"LA1X",venue:"LA",image:{...place.image,environment:"LA"}};
+circuitImage = photo;
+at(60,40);
+drawMap(state);
+// The picture lies under the map, which is as large as if nothing were known of the track.
+assert.deepEqual(screen.photos,[photo]);
+assert.deepEqual(mapView.bounds,[10,-10,110,90]);
+// Where they have been stays on it: once round, the map no longer moves with them.
+const laps = [];
+for (let lap = 0; lap < 2; lap++) for (const [x,y] of [[90,40],[90,70],[60,70],[60,40]]) {
+  at(x,y);
+  drawMap(state);
+  laps.push(mapView.bounds);
+}
+assert.deepEqual(driven.bounds,[60,40,90,70]);
+assert.deepEqual(laps.slice(0,2),[[10,-10,140,90],[10,-10,140,120]]);
+for (const seen of laps.slice(1)) assert.deepEqual(seen,laps[1]);
+// Another session starts again from its cars.
+state.session.epoch = 5;
+at(300,300);
+drawMap(state);
+assert.deepEqual(mapView.bounds,[250,250,350,350]);
+"""
+    )
+
+
 def test_the_layers_of_a_venue_are_its_picture_alone():
     _run_page_script(
         r"""
@@ -146,10 +176,10 @@ const place = name => ({track:name,venue:name.slice(0,2),bounds:[0,0,100,100],
   await moved;
   assert.equal(venue,null);
   assert.ok(Number.isFinite(retryTrackAt) && retryTrackAt > 0);
-  // Without a picture, without what to open on, or when the server does not call it a
-  // venue, there is nothing to draw: as before.
-  for (const [name,document] of [["LA1X",{track:"LA1X",venue:"LA",bounds:[0,0,1,1]}],
-      ["KY1X",{track:"KY1X",venue:"KY",image:{environment:"KY"}}],["ZZ1X",{}],
+  // Without a picture, with half of what to open on, or when the server does not call it
+  // a venue, there is nothing to draw: as before.
+  for (const [name,document] of [["ZZ2X",{track:"ZZ2X",venue:"ZZ",bounds:[0,0,1,1]}],
+      ["KY1X",{track:"KY1X",venue:"KY",bounds:[0,0],image:{environment:"KY"}}],["ZZ1X",{}],
       ["AS1X",{track:"AS1X",bounds:[0,0,1,1],image:{environment:"AS"}}]]) {
     const asked = updateTrack(name);
     requests.at(-1).resolve(document);
@@ -159,6 +189,12 @@ const place = name => ({track:name,venue:name.slice(0,2),bounds:[0,0,100,100],
     assert.equal(retryTrackAt,Infinity,name);
   }
   assert.equal(draws.length,1);
+  // Open ground does not say what to open on.
+  const ground = updateTrack("LA1X");
+  requests.at(-1).resolve({track:"LA1X",venue:"LA",image:{environment:"LA"}});
+  await ground;
+  assert.equal(venue.track,"LA1X");
+  assert.deepEqual(draws.at(-1),[null,"LA1X"]);
   // A circuit with its road takes the place of a venue.
   const open = updateTrack("BL1Y");
   requests.at(-1).resolve(place("BL1Y"));

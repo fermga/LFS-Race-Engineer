@@ -35,6 +35,7 @@ from lfs_telemetry.studio.widgets.track_map_dock import (  # noqa: E402
 )
 from lfs_telemetry.telemetry.track.loader import load_track_geometry  # noqa: E402
 from lfs_telemetry.telemetry.track.overlay import OverlayCalibration  # noqa: E402
+from tests._shared import TRACK_PICTURES  # noqa: E402
 from tests.studio._dock_fixtures import (  # noqa: E402
     StubLoader,
     deliver,
@@ -191,17 +192,20 @@ def test_map_keeps_the_pictures_of_two_environments_only(map_scene):
 
 
 def test_real_picture_cache_stays_within_two_environments(qapp, tmp_path, monkeypatch):
-    """With the bundled 2560 x 2560 pictures: 26 MB each, 52 MB at most."""
+    """With the bundled pictures: the one on screen and the one before, 103 MB for the two largest circuits."""
     track = make_track(tmp_path, "XX1", radius=RADIUS, n_nodes=120, finish_node=30)
     bus, loader = SignalBus(), StubLoader()
     dock = TrackMapDock(loader, bus)
     try:
-        for name in ("BL1", "FE2", "SO4", "WE1"):
+        before = 0
+        for name in ("BL1", "FE2", "KY3", "SO4"):
             deliver(bus, loader, [make_lap(track, f"{name}.csv", track_name=name)])
             assert dock.wait_until_idle()
             assert dock._overlay_item is not None, f"no picture for {name}"
-            assert dock.picture_cache_bytes() <= 2 * 2560 * 2560 * 4
-        assert dock.picture_cache_bytes() == 2 * 2560 * 2560 * 4
+            this = TRACK_PICTURES[name[:2]] ** 2 * 4
+            assert dock.picture_cache_bytes() == before + this
+            before = this
+        assert dock.picture_cache_bytes() == 2 * 3584 * 3584 * 4
     finally:
         dispose(dock)
 

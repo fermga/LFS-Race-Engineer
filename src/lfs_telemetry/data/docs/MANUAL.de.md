@@ -1882,19 +1882,20 @@ darauf gedrückt.
   bei. Der Eintrag erscheint nur in einem Browser
   [mit Regieberechtigung](#kamerasteuerung-freigeben).
 
-Die Karte zeigt anfangs den gesamten Kurs. Das kalibrierte Luftbild
-erscheint, sofern vorhanden, mit 35 % Deckkraft. Beim Verfolgen eines
-Fahrzeugs steigt sie auf 68 %, damit du an Abzweigen den umliegenden
-Asphalt erkennst. Für LA fehlt ein mitgeliefertes Bild. KY8 und KY8R sind
-teilweise abgedeckt. Du kannst den Fahrzeugen auch ohne Bild folgen. Der
-Beobachter liefert nur das mit Studio gelieferte Bild der aktuellen
-Umgebung. Eigene Streckenbilder bleiben auf deinem PC.
+Die Karte zeigt anfangs den gesamten Kurs. Darunter liegt mit 35 %
+Deckkraft das kalibrierte Luftbild, das Studio für jede LFS-Umgebung
+mitbringt. Beim Verfolgen eines Fahrzeugs steigt die Deckkraft auf 68 %,
+damit du an Abzweigen den umliegenden Asphalt erkennst. Der Beobachter
+liefert nur das mit Studio gelieferte Bild der aktuellen Umgebung. Eigene
+Streckenbilder bleiben auf deinem PC.
 
 Eine offene Konfiguration wie BL1X hat keinen eigenen Streckenverlauf. Die
 Karte zeigt dann die Straßen ihrer Umgebung und das Luftbild unter den
 Fahrzeugen mit 68 % Deckkraft, ohne Streckenränder, Sektoren oder
 Kurvennummern. Ein Fahrzeug, das diese Straßen verlässt, bleibt auf der
-Karte. Die Karte von **Runden** zeigt dasselbe Bild unter den Runden.
+Karte. Layout Square (LA) hat keine Straßen: Dort zeigt die Karte anfangs
+die Fahrzeuge und die Stellen, an denen sie gefahren sind. Die Karte von
+**Runden** zeigt dasselbe Bild unter den Runden.
 
 Auf einer Strecke ohne eigenen Streckenverlauf lernt die Karte, wo die
 Fahrzeuge fahren. Wo sie gefahren sind, erscheint ein helles Band, das
@@ -2893,14 +2894,14 @@ noch zurückliegst.
 Optionen erscheinen grau. Studio sucht im Datenordner der Anwendung
 nach optionalen Dateien (Abschnitt 16).
 
-- **Luftbild** zeigt, wo verfügbar, das kalibrierte Bild standardmäßig
-  mit 35 % Deckkraft unter deinen Runden. Für LA wird kein Bild mitgeliefert.
-  KY8 und KY8R sind teilweise abgedeckt. Passe die Stärke mit **Deckkraft**
-  an. Öffne bei fehlerhafter Ausrichtung **Karte kalibrieren…**. Du kannst
-  das Bild in Metern verschieben, den Maßstab ändern und **Bild vertikal spiegeln**
-  aktivieren. Die Vorschau folgt deinen Änderungen. Speichern übernimmt die
-  Kalibrierung für diese Umgebung. Die aufgezeichneten Rundenkoordinaten
-  bleiben unverändert.
+- **Luftbild** zeigt das kalibrierte Bild standardmäßig mit 35 %
+  Deckkraft unter deinen Runden. Studio bringt für jede LFS-Umgebung eines
+  mit. Passe die Stärke mit **Deckkraft** an. Öffne bei fehlerhafter
+  Ausrichtung **Karte kalibrieren…**. Du kannst das Bild in Metern
+  verschieben, den Maßstab ändern und **Bild vertikal spiegeln** aktivieren.
+  Die Vorschau folgt deinen Änderungen. Speichern übernimmt die Kalibrierung
+  für diese Umgebung. Die aufgezeichneten Rundenkoordinaten bleiben
+  unverändert.
 - **Streckenränder** zeigt beide Fahrbahnränder und vorhandene Boxengassen.
   Analyse, Beobachter und Overlay teilen sich die Fahrbahngeometrie für
   95 Streckenvarianten. Die Breite kann sich entlang der Runde ändern.

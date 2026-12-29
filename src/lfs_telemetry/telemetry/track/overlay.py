@@ -1,31 +1,33 @@
 """Top-down picture of an LFS environment for the Studio track-map dock.
 
 Each LFS *environment* (BL, AS, KY ...) has one square picture,
-``assets/tracks/<ENV>.webp``: a top view of the whole environment, shared
+``data/tracks/<ENV>.webp``: a top view of the whole environment, shared
 by every configuration of it (BL1, BL2R, AS3 ...). The pictures carry no
 georeferencing, so where they lie in LFS world coordinates had to be
 measured.
 
 Placement of the bundled pictures (measured)
 --------------------------------------------
-For each of the eight pictures, the paths of every configuration of the
-environment (the PTH files of an LFS 0.8 install) were registered against
-the picture: scale and offset were left free and chosen to put the path
-nodes on asphalt-coloured pixels and the points just outside the track
-limits on anything else. All eight converge on the same placement:
+The paths of every configuration of an environment (the PTH files of an
+LFS 0.8 install) were registered against its picture: scale and offset were
+left free and chosen to put the path nodes on asphalt-coloured pixels and
+the points just outside the track limits on anything else. The seven
+circuits converge on the same placement:
 
-* 1 pixel per metre (0.995 to 1.004 across the eight);
+* 1 pixel per metre (1.000 to 1.003 across the seven);
 * the world origin at the centre of the picture (within 1.5 pixels);
 * north (+Y) up, so the first row of the picture is the northern edge.
 
-A 2560 x 2560 picture therefore covers ``x`` and ``y`` from -1280 m to
-+1280 m. That is :data:`DEFAULT_CALIBRATION`, and what the bundled
-``data/config/track_overlays.json`` states for each environment.
+The straight paths of the other two leave part of that open, and their
+pictures agree with it: the path of the drag strip of Autocross runs along
+the middle of the strip (within 2 m), and the grid of Layout Square has a
+line every 1000 m from the world origin.
 
-Every configuration of the eight environments lies inside its picture
-except **KY8** and **KY8R**, which sit west of the rest of Kyoto and reach
-``x = -1428 m``: about a third of it is beyond the edge of the picture and
-is drawn on the plain background. Layout Square (LA) has no picture.
+A picture 2560 pixels wide therefore covers ``x`` and ``y`` from -1280 m to
++1280 m, and one of 4096 from -2048 m to +2048 m. That is
+:data:`DEFAULT_CALIBRATION`, and what the bundled
+``data/config/track_overlays.json`` states for each environment. Every
+configuration of the nine environments lies inside its picture.
 
 Calibration
 -----------
