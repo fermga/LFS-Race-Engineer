@@ -11,9 +11,10 @@
 # What it checks
 #   1. Fresh install: the files are there, the installed program passes its
 #      self-test and reports the expected version, the command line answers.
-#      Then again over it with an assistant connected to the program, which
-#      has to leave for its files to be replaced.
-#   2. Uninstall: the program is gone.
+#      The plugin for assistants finds it. Then again over it with an assistant
+#      connected to the program, which has to leave for its files to be
+#      replaced.
+#   2. Uninstall: the program is gone, and what told the plugin where it was.
 #   3. With -PreviousInstaller: the previous release is installed first,
 #      a few files a user could have left in the install folder are added,
 #      and the new setup is run over it. Nothing the old version installed
@@ -39,6 +40,9 @@ if ($PreviousInstaller) { $PreviousInstaller = (Resolve-Path $PreviousInstaller)
 if (-not $WorkDir) { $WorkDir = Join-Path ([System.IO.Path]::GetTempPath()) ("lfsre-installer-test-" + [guid]::NewGuid().ToString("N").Substring(0, 8)) }
 New-Item -ItemType Directory -Force $WorkDir | Out-Null
 $ExeName = "lfs-race-engineer.exe"
+# Where Setup writes where the program is, for the plugin.
+$AppPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\App Paths\$ExeName"
+$PluginStarter = Join-Path $PSScriptRoot "..\plugin\start.cmd" -Resolve
 
 # Settings, cache and logs of the test runs go here, not to the profile.
 $env:LFS_RACE_ENGINEER_HOME = Join-Path $WorkDir "home"
@@ -82,8 +86,10 @@ function Invoke-SelfTest([string]$Dir, [string]$Label) {
 }
 
 # The server that an assistant starts and talks to over a pipe. It has no window.
-function Start-Assistant([string]$Dir, [string]$Label) {
+# With a plugin it is the plugin that finds the program and starts it.
+function Start-Assistant([string]$Dir, [string]$Label, [string]$Plugin = "") {
     $start = New-Object System.Diagnostics.ProcessStartInfo((Join-Path $Dir $ExeName), "--mcp")
+    if ($Plugin) { $start = New-Object System.Diagnostics.ProcessStartInfo($Plugin) }
     $start.UseShellExecute = $false
     $start.CreateNoWindow = $true
     $start.RedirectStandardInput = $true
@@ -190,6 +196,10 @@ Write-Host "==> Fresh install into $fresh"
 Invoke-Setup $Installer $fresh (Join-Path $WorkDir "fresh_install.log")
 Assert-Layout $fresh "fresh install"
 Invoke-SelfTest $fresh "fresh install"
+if (-not (Test-Path $AppPath)) { throw "Setup did not write where the program is" }
+$assistant = Start-Assistant $fresh "plugin" $PluginStarter
+$assistant.StandardInput.Close()
+Assert-Left $assistant "plugin"
 # Reinstall over the new layout. No top-level wildcard cleanup is allowed.
 $note = Join-Path $fresh "docs\keep.txt"
 New-Item -ItemType Directory -Path (Split-Path $note -Parent) | Out-Null
@@ -202,6 +212,7 @@ Invoke-SelfTest $fresh "reinstall"
 $assistant = Start-Assistant $fresh "uninstall"
 Invoke-Uninstall $fresh "fresh install"
 Assert-Left $assistant "uninstall"
+if (Test-Path $AppPath) { throw "Uninstall left written where the program was" }
 if ([System.IO.File]::ReadAllText($note) -ne "keep") { throw "Uninstall changed a user file" }
 
 # --- 3: update over the previous release -----------------------------------

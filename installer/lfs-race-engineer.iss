@@ -249,6 +249,12 @@ Name: "{autodesktop}\{#MyAppName}";             Filename: "{app}\{#MyAppExeName}
 
 ; === REGISTRY ===
 [Registry]
+; Where the program is: Windows opens it by its name, and the plugin for
+; assistants (plugin\start.cmd) looks for it here. Versions before 0.8.0 did
+; not write it, and they have nothing to say to an assistant.
+Root: HKA; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\{#MyAppExeName}"; ValueType: string; ValueData: "{app}\{#MyAppExeName}"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\{#MyAppExeName}"; ValueType: string; ValueName: "Path"; ValueData: "{app}"; Flags: uninsdeletekey
+
 ; File association for .csv (telemetry replays) — if task selected
 Root: HKA; Subkey: "Software\Classes\.csv\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppShortName}.Replay"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc_lfs_csv
 Root: HKA; Subkey: "Software\Classes\{#MyAppShortName}.Replay"; ValueType: string; ValueData: "{#MyAppName} Telemetry Replay"; Flags: uninsdeletekey; Tasks: assoc_lfs_csv
