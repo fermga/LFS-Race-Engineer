@@ -241,6 +241,8 @@ class SessionBook:
             self._turn_over(at)
             self._which = which
         self._now |= {"at": at, "picture": _picture(state, snapshot)}
+        if (me := state["me"]) and snapshot.get("view_local_driver") is True:
+            self._now["user"] = state["rows"][me["row"]]["name"]
         self._note(state, self._events.update(state, clock))
         if self._written is None or clock - self._written >= _WRITE_S:
             self._written = clock
@@ -251,7 +253,8 @@ class SessionBook:
         if (self._now.get("picture") or {}).get("fastest"):
             self._earlier = [self._now, *self._earlier][:_KEPT]
             link.write(link.BOOK, {"sessions": self._earlier})
-        self._now = {"began": at, "log": [], "cars": {}}
+        # The user is the driver at the wheel on this PC, and nobody while they only watch.
+        self._now = {"began": at, "user": None, "log": [], "cars": {}}
         self._newest = self._written = None
 
     def _car(self, plid: int, name: str) -> dict[str, Any]:

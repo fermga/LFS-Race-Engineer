@@ -91,6 +91,7 @@ class RaceDesk:
             "lap": facts["leader_lap"] or None,
             "laps_in_all": facts["laps_total"],
             "cars": facts["cars"],
+            "the_user_drives_as": session["user"],
         }
 
     # ----- Answers --------------------------------------------------

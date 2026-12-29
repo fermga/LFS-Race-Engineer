@@ -230,6 +230,24 @@ def test_the_session_of_the_moment_is_the_one_of_the_observer(race, monkeypatch)
     assert "standings" not in ask("live_session", standings=False)
 
 
+def test_the_user_is_told_apart_from_a_driver_they_watch(race):
+    """Which one they are is still known when the race is over and they look at another one."""
+    assert ask("live_session")["the_user_drives_as"] is None
+    race.snap["view_local_driver"] = True
+    race.tick()
+    race.snap["view_local_driver"] = race[ME]["view"] = False
+    race["AI 6"]["view"] = True
+    race.tick()
+    said = ask("live_session")
+    assert (said["the_user_drives_as"], said["car_on_screen"]["driver"]) == (ME, "AI 6")
+    assert ask("session_history")["the_user_drives_as"] == ME
+    assert ask("driver_report")["the_user_drives_as"] == ME
+    race.snap["session_generation"] = 2
+    race.tick()
+    assert ask("live_session")["the_user_drives_as"] is None
+    assert ask("session_history", session=2)["the_user_drives_as"] == ME
+
+
 def test_when_nothing_arrives_the_last_picture_is_told_with_its_time(race):
     said = ask("live_session")
     assert said["live"] is False and len(said["standings"]["rows"]) == 11
