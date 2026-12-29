@@ -6,7 +6,9 @@ away counts at once, and laps can be read with Studio closed. ``seen.json`` is
 the server's: which assistant came last (``client``, ``version``, ``met``) and
 what was asked last (``tool``, ``at``), for Studio to show it. ``show.json`` is
 what the user asked the assistant to open in Studio, and ``shown.json`` what
-Studio did about it. ``session.json`` and ``sessions.json`` are what Studio has
+Studio did about it. ``asks.json`` is of an assistant that nobody has let in,
+because it was not Studio that connected it: it has the plugin, or an entry
+written by hand. ``session.json`` and ``sessions.json`` are what Studio has
 written down of the session of LFS under way and of those before it
 (:mod:`.assistant_book`).
 
@@ -36,6 +38,7 @@ NAME = "lfs-race-engineer"
 
 STATE = "state.json"
 SEEN = "seen.json"
+ASKS = "asks.json"
 SHOW = "show.json"
 SHOWN = "shown.json"
 NOW = "session.json"
@@ -136,6 +139,7 @@ def ask_to_show(request: Mapping[str, Any]) -> str:
 
 
 __all__ = [
+    "ASKS",
     "BOOK",
     "HEARTBEAT_S",
     "NAME",

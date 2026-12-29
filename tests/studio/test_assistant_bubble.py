@@ -12,7 +12,17 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import QCoreApplication, QDateTime, QLocale, QObject, QPoint, Qt, QUrl, Signal
+from PySide6.QtCore import (
+    QCoreApplication,
+    QDateTime,
+    QEvent,
+    QLocale,
+    QObject,
+    QPoint,
+    Qt,
+    QUrl,
+    Signal,
+)
 from PySide6.QtGui import QColor
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QDockWidget, QLabel, QMainWindow, QPushButton, QWidget
@@ -41,9 +51,11 @@ class Bridge(QObject):
         self.chosen = self.working = ""
         self.found: dict[str, str] | None = None
         self.seen: dict[str, object] = {}
-        self.recording = False
+        self.asking = ""
+        self.lost = self.recording = False
         self.screen: tuple[object, int | None] = (None, None)
         self.told: list[str] = []
+        self.looked_who = 0
 
     def now(self, **how: object) -> None:
         """Be like this from now on, and say that something has changed."""
@@ -60,6 +72,17 @@ class Bridge(QObject):
     def connect_to(self, key: str) -> None:
         self.told.append(f"connect {key}")
         self.now(working=key)
+
+    def look_who_asks(self) -> None:
+        self.looked_who += 1
+
+    def let_in(self) -> None:
+        self.told.append("let in")
+        self.now(chosen="claude", asking="", seen={"client": "claude-ai"})
+
+    def turn_away(self) -> None:
+        self.told.append("turn away")
+        self.now(asking="")
 
     def connected_by_hand(self) -> None:
         self.told.append("by hand")
@@ -282,6 +305,34 @@ def test_one_that_cannot_be_connected_says_why(engineer, kind, detail, said):
     assert not card._result.isVisible(), "it is being tried again"
 
 
+def test_one_that_comes_by_itself_asks_for_leave(engineer):
+    bridge, bubble = engineer._bridge, engineer.bubble
+    said = tr("{name} is asking to read your laps.").format(name="Claude")
+    bridge.now(asking="Claude", found={"claude": ""})
+    assert (bubble._light, bubble.toolTip()) == ("warn", said)
+    card = _open(engineer)
+    assert said in _read(card)
+    _press(card, tr("Not now"))
+    assert bridge.told[-1] == "turn away" and bubble._light == ""
+    assert said not in _read(card) and card._intro.isVisible()
+    bridge.now(asking="Claude")
+    _press(card, tr("Allow"))
+    assert bridge.told[-1] == "let in" and bubble._light == "good"
+    assert card._text.isVisible() and not card._step.isVisible()
+
+
+def test_it_is_looked_who_asks_when_the_window_is_gone_to(engineer):
+    bridge, card = engineer._bridge, _open(engineer)
+    before = bridge.looked_who
+    QCoreApplication.sendEvent(engineer._main, QEvent(QEvent.Type.WindowActivate))
+    assert bridge.looked_who == before + 1
+    card._clock.timeout.emit()
+    assert bridge.looked_who == before + 2, "it can come while the card is open"
+    bridge.now(chosen="claude")
+    card._clock.timeout.emit()
+    assert bridge.looked_who == before + 2
+
+
 def test_another_assistant_is_connected_by_hand(engineer, outside):
     card, bridge = _open(engineer, found={}), engineer._bridge
     _press(card, f"{tr('Another assistant')}: {tr('See how')}")
@@ -290,6 +341,8 @@ def test_another_assistant_is_connected_by_hand(engineer, outside):
     assert card._entry.verticalScrollBar().maximum() == 0, "it can be read whole"
     _press(card, tr("Copy"))
     assert outside.copied == [entry_to_copy()] and card._result.text() == tr("Copied")
+    _press(card, tr("Or install the plugin"))
+    assert outside.opened == [assistant_bubble._PLUGIN]
     _press(card, tr("Back"))
     assert card._intro.isVisible() and not card._result.isVisible()
     _press(card, f"{tr('Another assistant')}: {tr('See how')}")
@@ -348,12 +401,12 @@ def test_the_step_that_is_left_is_told_until_the_assistant_comes(engineer, key, 
 
 
 def test_a_connection_that_is_gone_from_the_settings_can_be_put_back(engineer):
-    card, bridge = _open(engineer, chosen="claude", found={"claude": "other"}), engineer._bridge
+    card, bridge = _open(engineer, chosen="claude", lost=True), engineer._bridge
     told = tr("{name} no longer has the connection in its settings.").format(name="Claude")
     assert card._step.isVisible() and card._step_text.text() == told
     _press(card, tr("Connect again"))
     assert bridge.told == ["look", "connect claude"] and not card._again.isEnabled()
-    bridge.now(working="", found={"claude": "here"})
+    bridge.now(working="", lost=False)
     assert not card._again.isVisible() and card._text.isVisible()
 
 

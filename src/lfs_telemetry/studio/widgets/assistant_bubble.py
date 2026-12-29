@@ -62,6 +62,8 @@ from ..assistant import BY_HAND, AssistantBridge
 from ..i18n import tr, tr_noop
 
 _SHOWN = "assistant/bubble"
+#: How to install the plugin in each assistant that takes them.
+_PLUGIN = "https://github.com/fermga/LFS-Race-Engineer/tree/main/plugin"
 
 #: The button, its distance to the edges of the window, and the card.
 _SIDE = 46
@@ -404,7 +406,7 @@ class _Card(QFrame):
         whole.addWidget(self._result)
         self._clock = QTimer(self)
         self._clock.setInterval(_LOOK_MS)
-        self._clock.timeout.connect(self._show_context)
+        self._clock.timeout.connect(self._look)
         bridge.changed.connect(self.refresh)
         bridge.failed.connect(self._show_trouble)
         theme.on_skin_change(self.refresh)
@@ -418,8 +420,27 @@ class _Card(QFrame):
         box.setSpacing(9)
         return page, box
 
+    def _make_step(self, page: QWidget) -> tuple[QFrame, QLabel, QHBoxLayout]:
+        """A frame that stands out: what it says, and the line for its buttons."""
+        frame = QFrame(page)
+        frame.setObjectName("engineerStep")
+        box = QVBoxLayout(frame)
+        box.setContentsMargins(12, 9, 12, 10)
+        text = _label(frame, "color:@ink;")
+        box.addWidget(text)
+        line = QHBoxLayout()
+        line.setSpacing(14)
+        box.addLayout(line)
+        return frame, text, line
+
     def _make_choose(self) -> QWidget:
         page, box = self._make_page()
+        self._request, self._request_text, line = self._make_step(page)
+        bridge = self._bridge
+        line.addWidget(_button(self._request, "engineerMain", tr("Allow"), bridge.let_in))
+        line.addWidget(_button(self._request, "engineerLink", tr("Not now"), bridge.turn_away))
+        line.addStretch(1)
+        box.addWidget(self._request)
         self._intro = _label(page, "color:@soft;")
         box.addWidget(self._intro)
         for key, assistant in ASSISTANTS.items():
@@ -480,8 +501,12 @@ class _Card(QFrame):
     def _show_choose(self) -> None:
         bridge = self._bridge
         found = bridge.found
+        self._request.setVisible(bool(bridge.asking))
+        self._request_text.setText(
+            tr("{name} is asking to read your laps.").format(name=bridge.asking)
+        )
         for key, (row, button) in self._rows.items():
-            in_use = (found or {}).get(key) == "here" and key == bridge.chosen
+            in_use = key == bridge.chosen and not bridge.lost
             if key == BY_HAND:
                 button.setText(tr("See how"))
             elif key == self._connecting:
@@ -541,6 +566,13 @@ class _Card(QFrame):
             " font-family:Consolas; font-size:9pt;}",
         )
         box.addWidget(self._entry)
+        plugin = _button(
+            page,
+            "engineerLink",
+            tr("Or install the plugin"),
+            lambda: QDesktopServices.openUrl(QUrl(_PLUGIN)),
+        )
+        box.addWidget(plugin, 0, Qt.AlignmentFlag.AlignLeft)
         line = QHBoxLayout()
         line.addWidget(_button(page, "engineerLink", tr("Back"), lambda: self._go("choose")))
         line.addStretch(1)
@@ -570,14 +602,10 @@ class _Card(QFrame):
         sees.addWidget(self._context)
         sees.addWidget(self._looking)
         box.addLayout(sees)
-        self._step = QFrame(page)
-        self._step.setObjectName("engineerStep")
-        step = QVBoxLayout(self._step)
-        step.setContentsMargins(12, 9, 12, 10)
-        self._step_text = _label(self._step, "color:@ink;")
-        step.addWidget(self._step_text)
+        self._step, self._step_text, again = self._make_step(page)
         self._again = _button(self._step, "engineerMain", tr("Connect again"), self._connect_again)
-        step.addWidget(self._again, 0, Qt.AlignmentFlag.AlignLeft)
+        again.addWidget(self._again)
+        again.addStretch(1)
         box.addWidget(self._step)
         self._shortcuts = _Shortcuts(page, self._open)
         box.addWidget(self._shortcuts)
@@ -631,6 +659,13 @@ class _Card(QFrame):
                 said = tr("Your question is copied. Paste it in your assistant.")
         self._say(said.format(name=assistant.name if assistant is not None else ""))
 
+    def _look(self) -> None:
+        """See what has changed while the card is on show."""
+        if self._bridge.chosen:
+            self._show_context()
+        else:
+            self._bridge.look_who_asks()
+
     def _show_context(self) -> None:
         """What it can read now, and the shortcuts that go with it."""
         lap, corner = self._bridge.on_screen()
@@ -660,10 +695,9 @@ class _Card(QFrame):
 
     def _show_ask(self) -> None:
         bridge = self._bridge
-        found = bridge.found
         assistant = ASSISTANTS.get(bridge.chosen)
         name = assistant.name if assistant is not None else ""
-        lost = bool(name) and found is not None and found.get(bridge.chosen) != "here"
+        lost = bridge.lost
         left = "" if lost else _step_left(bridge)
         self._step.setVisible(lost or bool(left))
         self._again.setVisible(lost)
@@ -857,6 +891,9 @@ class RaceEngineer(QObject):
         light, says = "", tr("Ask your engineer")
         if bridge.chosen:
             light = "warn" if _step_left(bridge) else "good"
+        elif bridge.asking:
+            light = "warn"
+            says = tr("{name} is asking to read your laps.").format(name=bridge.asking)
         self.bubble.set_light(light)
         self.bubble.setToolTip(says)
         self.bubble.setAccessibleName(says)
@@ -875,6 +912,8 @@ class RaceEngineer(QObject):
         # A panel that is moved or opened goes over its siblings.
         if event.type() in (QEvent.Type.Resize, QEvent.Type.Show, QEvent.Type.LayoutRequest):
             self.place()
+        elif event.type() == QEvent.Type.WindowActivate:
+            self._bridge.look_who_asks()
         return False
 
 

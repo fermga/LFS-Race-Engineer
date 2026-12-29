@@ -661,6 +661,30 @@ ASSISTANTS: dict[str, Assistant] = {
 }
 
 
+#: How each one introduces itself to a server, from the most particular name on.
+_INTRODUCTIONS = (
+    ("claude code", "claude-code"),
+    ("claude", "claude"),
+    ("local agent mode", "claude"),  # Cowork, in its app
+    ("codex", "chatgpt"),
+    ("chatgpt", "chatgpt"),
+    ("antigravity", "antigravity"),
+    ("cursor", "grok-build"),
+    ("grok", "grok-build"),
+    ("copilot", "copilot"),
+    ("visual studio code", "copilot"),
+    ("bionic", "bionic"),
+    ("lmstudio", "lm-studio"),
+    ("lm studio", "lm-studio"),
+)
+
+
+def who(client: str) -> str:
+    """The key of the assistant that introduces itself as *client*, or ``""`` for others."""
+    said = " ".join(re.findall("[a-z]+", client.lower()))
+    return next((key for name, key in _INTRODUCTIONS if name in said), "")
+
+
 def survey() -> dict[str, str]:
     """The assistants of this PC and how each one stands (:meth:`Assistant.state`)."""
     return {key: each.state() for key, each in ASSISTANTS.items() if each.installed()}
@@ -682,4 +706,5 @@ __all__ = [
     "server_command",
     "server_entry",
     "survey",
+    "who",
 ]

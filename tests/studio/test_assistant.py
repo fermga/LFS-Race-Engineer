@@ -146,7 +146,8 @@ def _told(**expected) -> Callable[[], bool]:
 def test_without_an_assistant_nothing_is_written(window):
     window._assistant.start()
     go_on()
-    assert not window._assistant.allowed and not link.folder().exists()
+    # Only the place where one that comes by itself can leave a note.
+    assert not window._assistant.allowed and list(link.folder().iterdir()) == []
 
 
 def test_connecting_one_lets_it_read_from_then_on(window, there, workspace):
@@ -193,9 +194,69 @@ def test_one_connected_by_hand_may_read(window):
     assert asked("list_laps")["found"] == 2
 
 
+def _comes(client: str, ago_s: float = 0.0) -> None:
+    """An assistant that Studio did not connect wants to read."""
+    link.write(link.ASKS, {"client": client, "version": "1", "met": time.time() - ago_s})
+
+
+def test_one_that_comes_by_itself_reads_once_it_is_let_in(window, there, workspace):
+    bridge = window._assistant
+    bridge.start()
+    _comes("claude-code", ago_s=13 * 3600)
+    bridge.look_who_asks()
+    go_on()
+    assert bridge.asking == "", "it was another day"
+    _comes("Claude")
+    bridge.look_who_asks()
+    pump(lambda: bridge.asking)
+    assert bridge.asking == "Claude" and not bridge.allowed
+    with pytest.raises(ToolError, match="has not let"):
+        asked("list_laps")
+    bridge.let_in()
+    assert (bridge.chosen, bridge.asking, bridge.seen["client"]) == ("claude", "", "Claude")
+    pump(lambda: _said().get("allowed"))
+    assert asked("list_laps")["found"] == 2
+    pump(lambda: not (link.folder() / link.ASKS).exists())
+    # Its settings say nothing of the program, and nothing is missing in them.
+    bridge.look_for_assistants()
+    pump(lambda: bridge.found)
+    assert there["claude"].entry == "" and not bridge.lost
+    assert window.close()
+    again = MainWindow(workspace)
+    try:
+        assert again._assistant.chosen == "claude" and not again._assistant.lost
+    finally:
+        dispose(again)
+
+
+def test_one_that_is_turned_away_waits_to_be_asked_something(window):
+    bridge = window._assistant
+    bridge.start()
+    _comes("Some other assistant")
+    bridge.look_who_asks()
+    pump(lambda: bridge.asking)
+    assert bridge.asking == "Some other assistant"
+    bridge.turn_away()
+    assert bridge.asking == "" and not bridge.allowed
+    pump(lambda: _said() == {"allowed": False})
+    pump(lambda: not (link.folder() / link.ASKS).exists())
+    _comes("Some other assistant")
+    bridge.look_who_asks()
+    pump(lambda: bridge.asking)
+    bridge.let_in()
+    assert bridge.chosen == assistant.BY_HAND
+
+
+def test_a_connection_taken_out_of_its_settings_is_noticed(connected, there):
+    assert not connected._assistant.lost
+    there["claude"].entry = "other"
+    connected._assistant.look_for_assistants()
+    pump(lambda: connected._assistant.lost)
+
+
 def test_disconnecting_takes_leave_away_and_everything_written_down(connected, there):
     there["chatgpt"].entry = "other"  # an older copy of the program put it there
-    for name in (link.SEEN, link.NOW, link.BOOK):
+    for name in (link.SEEN, link.ASKS, link.NOW, link.BOOK):
         link.write(name, {"names": ["of other players"]})
     connected._assistant.disconnect_all()
     assert not connected._assistant.allowed and connected._assistant.chosen == ""
@@ -205,7 +266,7 @@ def test_disconnecting_takes_leave_away_and_everything_written_down(connected, t
     assert there["claude"].entry == there["chatgpt"].entry == ""
     go_on()
     assert _said() == {"allowed": False}
-    with pytest.raises(ToolError, match="disconnected"):
+    with pytest.raises(ToolError, match="no longer does"):
         asked("list_laps")
 
 

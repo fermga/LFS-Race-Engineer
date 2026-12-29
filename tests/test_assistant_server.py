@@ -143,6 +143,30 @@ def test_the_first_questions_can_arrive_together(assistant, tmp_path):
     assert [a["result"]["content"][0]["text"] for a in answers if "isError" in a["result"]] == []
 
 
+def test_one_that_was_not_let_in_leaves_a_note(assistant):
+    """It has the plugin, or an entry that the user wrote: Studio knows nothing of it."""
+    asked = link.folder() / link.ASKS
+    link.folder().mkdir(parents=True)
+    assistant().open()
+    note = link.read(link.ASKS)
+    assert (note["client"], note["version"]) == ("Test client", "1.2")
+    assert abs(time.time() - note["met"]) < 120
+    asked.unlink()
+    # The user said no. It does not insist, but they can ask it something.
+    link.write(link.STATE, {"allowed": False})
+    client = assistant()
+    client.open()
+    assert not asked.exists()
+    refused = client.ask("tools/call", name="list_laps", arguments={})
+    assert refused["isError"] is True
+    assert "round button" in refused["content"][0]["text"]
+    assert link.read(link.ASKS)["client"] == "Test client"
+    asked.unlink()
+    link.write(link.STATE, {"allowed": True})
+    assistant().open()
+    assert not asked.exists()
+
+
 def test_it_answers_before_loading_anything_heavy(assistant):
     """A client gives up on a server that takes long to say hello."""
     code = (

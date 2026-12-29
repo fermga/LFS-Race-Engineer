@@ -56,7 +56,7 @@ def test_nothing_is_read_until_the_user_gives_leave(workspace, state):
     if state is not None:
         link.write(link.STATE, {**state, "workspace": str(workspace)})
     for tool in tools(Reader()):
-        with pytest.raises(ToolError, match="has not connected"):
+        with pytest.raises(ToolError, match="has not let"):
             tool.run({"channels": ["speed_ms"]})
 
 
@@ -65,7 +65,7 @@ def test_leave_taken_away_counts_from_the_next_question(workspace):
     reader = Reader()
     assert ask("list_laps", reader)["found"] == 2
     link.write(link.STATE, {"allowed": False, "workspace": str(workspace)})
-    with pytest.raises(ToolError, match="disconnected"):
+    with pytest.raises(ToolError, match="no longer does"):
         ask("list_laps", reader)
 
 

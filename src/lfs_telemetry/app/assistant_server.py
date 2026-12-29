@@ -103,11 +103,18 @@ def make_server(sink: IO[bytes]) -> Server:
         sink.flush()
 
     def seen(tool: str) -> None:
-        if link.read(link.STATE).get("allowed") is not True:
-            return
+        state = link.read(link.STATE)
         name, version = server.client
         now = time.time()
-        note = {**link.read(link.SEEN), "client": name, "version": version, "met": now}
+        me = {"client": name, "version": version, "met": now}
+        if state.get("allowed") is not True:
+            # Studio asks the user whether to let it in. Once they have said no, only
+            # when they ask it something. In a folder made from here, an app that
+            # Windows keeps apart would be leaving the note for itself.
+            if (tool or "allowed" not in state) and link.folder().is_dir():
+                link.write(link.ASKS, me)
+            return
+        note = {**link.read(link.SEEN), **me}
         if tool:
             note |= {"tool": tool, "at": now}
         link.write(link.SEEN, note)

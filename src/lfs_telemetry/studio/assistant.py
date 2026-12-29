@@ -11,10 +11,15 @@ A few times a second it is looked at what has changed. The files are read and
 written on a thread of their own, because the overlay is painted by this
 process and cannot wait for a disk. Without an assistant nothing runs and
 nothing is written.
+
+An assistant can also come without Studio having connected it, by a plugin or by
+an entry that the user wrote. It leaves a note, which is looked for when the
+window is gone to, and it reads nothing until the user lets it in.
 """
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import time
 from collections.abc import Callable, Mapping
@@ -25,7 +30,7 @@ from typing import Any
 from PySide6.QtCore import QObject, QTimer, Signal
 
 from ..app import assistant_link as link
-from ..app.assistant_apps import ASSISTANTS, ConnectError, survey
+from ..app.assistant_apps import ASSISTANTS, ConnectError, survey, who
 from ..app.assistant_book import SessionBook
 from ..app.capture_runner import CaptureRunner
 from ..lfs_paths import settings, settings_bool
@@ -43,6 +48,7 @@ _LOG = logging.getLogger(__name__)
 
 _ALLOWED = "assistant/allowed"
 _CHOSEN = "assistant/chosen"
+_OURS = "assistant/ours"
 #: What is chosen when the user put the program in the settings of another assistant.
 BY_HAND = "by-hand"
 
@@ -52,6 +58,8 @@ _LOOK_MS = 250
 #: often they are looked at (ms). The server gives up a little later.
 _LOADING_S = link.SHOW_WAIT_S - 1.0
 _LOADING_MS = 50
+#: An assistant that came longer ago than this and was not let in asks no more (s).
+_ASKED_S = 12 * 3600.0
 
 
 class _Files:
@@ -62,16 +70,32 @@ class _Files:
         self._said_at = 0.0
         self._seen: tuple[int, int] | None = None
 
-    def begin(self, *, allowed: bool) -> None:
+    def begin(self, *, allowed: bool) -> dict[str, Any]:
         """Studio opens. What was asked while it was closed is not opened now.
 
         What the window says of who may read is what counts, also when the
-        settings of the program were lost.
+        settings of the program were lost. Returns who is asking for leave.
         """
         if allowed:
             link.forget(link.SHOW)
-        elif link.read(link.STATE).get("allowed"):
+            return {}
+        if link.read(link.STATE).get("allowed"):
             self.end(None)
+        # For whoever comes with the plugin to leave its note (see ``link.folder``).
+        with contextlib.suppress(OSError):
+            link.folder().mkdir(parents=True, exist_ok=True)
+        return self.who_asks()
+
+    def who_asks(self) -> dict[str, Any]:
+        """The assistant that came lately without anybody having let it in, if there is one."""
+        asks = link.read(link.ASKS)
+        met = asks.get("met")
+        recent = isinstance(met, (int, float)) and abs(time.time() - met) < _ASKED_S
+        return asks if recent else {}
+
+    def let_in(self, asks: Mapping[str, Any]) -> None:
+        link.write(link.SEEN, asks)
+        link.forget(link.ASKS)
 
     def turn(self, state: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
         """Say how things are. Returns who has asked and what is to be opened, if it is new."""
@@ -108,7 +132,7 @@ class _Files:
         link.write(link.STATE, {"allowed": False})
         if book is not None:
             book.close()
-        for name in (link.SEEN, link.SHOW, link.SHOWN, link.NOW, link.BOOK):
+        for name in (link.SEEN, link.ASKS, link.SHOW, link.SHOWN, link.NOW, link.BOOK):
             link.forget(name)
 
 
@@ -149,8 +173,10 @@ class AssistantBridge(QObject):
         self._runner = runner
         self._allowed = settings_bool(settings().value(_ALLOWED), False)
         self._chosen = str(settings().value(_CHOSEN) or "")
+        self._ours = settings_bool(settings().value(_OURS), True)
         self._found: dict[str, str] | None = None
         self._seen: dict[str, Any] = {}
+        self._asks: dict[str, Any] = {}
         self._working = ""
         self._started = self._ending = False
         self._book: SessionBook | None = None
@@ -181,6 +207,25 @@ class AssistantBridge(QObject):
     def chosen(self) -> str:
         """Who the questions go to: a key of :data:`ASSISTANTS`, or :data:`BY_HAND`."""
         return self._chosen if self._allowed else ""
+
+    @property
+    def lost(self) -> bool:
+        """The chosen one no longer has the entry that Studio put in its settings."""
+        return (
+            self.chosen in ASSISTANTS
+            and self._ours
+            and self._found is not None
+            and self._found.get(self._chosen) != "here"
+        )
+
+    @property
+    def asking(self) -> str:
+        """The assistant that wants to read and has not been let in, by its name."""
+        if self._allowed or not self._asks:
+            return ""
+        client = str(self._asks.get("client") or "?")
+        known = ASSISTANTS.get(who(client))
+        return known.name if known is not None else client
 
     @property
     def found(self) -> dict[str, str] | None:
@@ -238,10 +283,38 @@ class AssistantBridge(QObject):
         self._allow(BY_HAND)
         self.changed.emit()
 
+    def look_who_asks(self) -> None:
+        """See whether one that Studio did not connect wants to read. ``changed`` tells."""
+        if self._started and not self._allowed and not self._ending:
+            self._turns.submit("asks", self._files.who_asks, self._on_asks)
+
+    def _on_asks(self, asks: dict[str, Any] | None, error: BaseException | None) -> None:
+        if error is not None:
+            self._on_turn_over(None, error)
+        elif not self._allowed and asks != self._asks:
+            self._asks = asks or {}
+            self.changed.emit()
+
+    def let_in(self) -> None:
+        """The user says yes to the one that is asking, which is already there."""
+        asks = self._asks
+        if self._allowed or not asks:
+            return
+        self._turns.submit("leave", lambda: self._files.let_in(asks), self._on_turn_over)
+        self._allow(who(str(asks.get("client"))) or BY_HAND, ours=False)
+        self._seen = asks
+        self.changed.emit()
+
+    def turn_away(self) -> None:
+        """The user says no. It asks again only when they ask it something."""
+        self._asks = {}
+        self._turns.submit("end", lambda: self._files.end(None), self._on_turn_over)
+        self.changed.emit()
+
     def disconnect_all(self) -> None:
         """No assistant may read any more, from now. The program leaves their settings."""
         key = self.chosen
-        self._allowed, self._chosen, self._seen = False, "", {}
+        self._allowed, self._chosen, self._seen, self._asks = False, "", {}, {}
         self._remember()
         self._timer.stop()
         self._request = None
@@ -289,14 +362,16 @@ class AssistantBridge(QObject):
         self._errands.submit(("errand", key), work, done)
         self.changed.emit()
 
-    def _allow(self, key: str) -> None:
-        self._allowed, self._chosen, self._seen = True, key, {}
+    def _allow(self, key: str, *, ours: bool = True) -> None:
+        self._allowed, self._chosen, self._ours = True, key, ours
+        self._seen, self._asks = {}, {}
         self._remember()
         self._go()
 
     def _remember(self) -> None:
         settings().setValue(_ALLOWED, self._allowed)
         settings().setValue(_CHOSEN, self._chosen)
+        settings().setValue(_OURS, self._ours)
 
     # ----- While Studio is open ----------------------------------------
 
@@ -304,7 +379,7 @@ class AssistantBridge(QObject):
         """The window is on screen: from now on, what it shows is told."""
         self._started = True
         allowed = self._allowed
-        self._turns.submit("begin", lambda: self._files.begin(allowed=allowed), self._on_turn_over)
+        self._turns.submit("begin", lambda: self._files.begin(allowed=allowed), self._on_asks)
         self._go()
 
     def _go(self) -> None:

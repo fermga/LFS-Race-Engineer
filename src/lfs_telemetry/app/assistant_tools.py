@@ -38,8 +38,9 @@ CONVENTIONS = (
 )
 
 _NOT_ALLOWED = (
-    "The user has not connected an assistant, or has disconnected it. It is done in LFS Race "
-    "Engineer, in the bubble of the race engineer at the bottom right of Studio."
+    "The user has not let this assistant read yet, or no longer does. They do it in LFS Race "
+    "Engineer, which they may have to open: the round button with an engineer, at the bottom "
+    "right of its window, asks them. Then the question can be asked again."
 )
 _MOST_LAPS = 200
 _MOST_POINTS = 400

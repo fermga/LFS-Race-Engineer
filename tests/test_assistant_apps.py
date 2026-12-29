@@ -684,3 +684,23 @@ def test_no_address_when_windows_would_not_open_it(home, monkeypatch):
 def test_the_addresses_that_windows_opens_are_asked_to_windows():
     assert not apps._registered("lfs-race-engineer-nobody-has-this")
     assert not apps._registered("txtfile")  # a type of file, not of address
+
+
+@pytest.mark.parametrize(
+    ("client", "key"),
+    [
+        ("claude-ai", "claude"),
+        ("local-agent-mode-lfs-race-engineer", "claude"),
+        ("Claude Code", "claude-code"),
+        ("claude-code", "claude-code"),
+        ("codex-mcp-client", "chatgpt"),
+        ("Visual Studio Code - Insiders", "copilot"),
+        ("cursor-vscode", "grok-build"),
+        ("lmstudio-mcp-server-session", "lm-studio"),
+        ("Zed", ""),
+        ("", ""),
+    ],
+)
+def test_an_assistant_is_known_by_how_it_introduces_itself(client, key):
+    assert apps.who(client) == key
+    assert key == "" or key in apps.ASSISTANTS
