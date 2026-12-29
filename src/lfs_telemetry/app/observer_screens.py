@@ -85,7 +85,7 @@ SCREENS_STYLE = """
   .pace-plot .far { left:auto; right:-4px; }
   .pace-plot .under { transform:translateY(5%); }
   .pace-lap { grid-column:1; position:relative; height:1.1em; margin:0 4px; color:#80828e; font-size:.86em; }
-  .pace-lap i { position:absolute; font-style:normal; transform:translateX(-50%); }
+  .pace-lap i { position:absolute; font-style:normal; transform:translateX(-50%); white-space:nowrap; }
   .pace-cars { grid-row:2/4; grid-column:2; display:flex; flex-direction:column; justify-content:space-evenly;
     text-align:right; }
   /* Over the numbers of the laps, where there is room for it. */
