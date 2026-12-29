@@ -49,6 +49,8 @@ DEFAULT = "en"
 COUNTER_SCRIPT = ""
 COUNTER_ID = ""
 _UI = re.compile(r"\[\[(.+?)\]\]")
+#: The space that French writes between these signs and their words.
+_JOINT = re.compile(r"(?<=«) | (?=[:;?!»])")
 _FIELD = re.compile(r"\{\{([a-z_]+)(?::([^}]*))?\}\}")
 
 
@@ -76,7 +78,8 @@ def rich(text: str) -> str:
     """A text for the page: escaped, with its marks as HTML."""
     text = html.escape(text, quote=False)
     text = _UI.sub(r'<b class="ui">\1</b>', text)
-    return text.replace("{em}", "<em>").replace("{/em}", "</em>")
+    text = text.replace("{em}", "<em>").replace("{/em}", "</em>")
+    return _JOINT.sub("&nbsp;", text)
 
 
 def webp_size(path: Path) -> tuple[int, int]:
