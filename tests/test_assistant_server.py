@@ -164,9 +164,10 @@ def test_it_answers_before_loading_anything_heavy(assistant):
 
 def test_what_a_library_prints_stays_out_of_the_conversation(assistant):
     code = (
-        "import os\n"
+        "import os, warnings\n"
         "from lfs_telemetry.app import assistant_server, assistant_tools\n"
         "def noisy(reader, which, args):\n"
+        "    warnings.warn('worth knowing by who wrote it')\n"
         "    print('noise of a library', flush=True)\n"
         "    os.write(1, b'noise of its C code')\n"
         "    return '{}'\n"
@@ -179,6 +180,7 @@ def test_what_a_library_prints_stays_out_of_the_conversation(assistant):
     assert client.lines.empty()
     _code, complained = client.leave()
     assert b"noise of a library" in complained and b"noise of its C code" in complained
+    assert b"worth knowing" not in complained
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the installer is for Windows")

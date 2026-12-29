@@ -15,6 +15,7 @@ import os
 import sys
 import threading
 import time
+import warnings
 from typing import IO
 
 from . import assistant_link as link
@@ -128,6 +129,9 @@ def main() -> int:
     if pipes is None:
         return 2
     source, sink = pipes
+    # What a library warns of is for whoever writes the program. An assistant shows
+    # it as errors, and one that does not read it leaves the server waiting.
+    warnings.simplefilter("ignore")
     from ..logging_setup import configure_logging
 
     with contextlib.suppress(OSError):
