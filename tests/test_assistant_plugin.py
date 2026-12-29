@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -70,38 +71,49 @@ def test_setup_writes_where_the_starter_looks():
 
 # With the registry and the program replaced: the ones of this PC are never asked or started.
 
+#: Answers as reg.exe does: in the code page of the console, with a mark for what it lacks.
+_REGISTRY = r"""
+import ctypes, json, sys
+from pathlib import Path
 
-def _start(folder: Path, written: dict[str, Path]) -> subprocess.CompletedProcess:
-    registry = folder / "registry.cmd"
-    asked = f'%2=="%%r\\{PLACE}\\lfs-race-engineer.exe" if "%3 %4"=="/v Path"'
-    registry.write_text(
-        "@echo off\n"
-        f'for %%r in (HKCU HKLM) do if {asked} if exist "%~dp0%%r.txt" (\n'
-        '  type "%~dp0%%r.txt"\n'
-        "  exit /b 0\n"
-        ")\n"
-        "echo ERROR: not there 1>&2\n"
-        "exit /b 1\n",
-        encoding="ascii",
-        newline="\r\n",
-    )
-    for root in ("HKCU", "HKLM"):
-        answer = folder / f"{root}.txt"
-        answer.unlink(missing_ok=True)
-        if root in written:
-            said = f"\n{root}\\{PLACE}\\lfs-race-engineer.exe\n    Path    REG_SZ    {written[root]}\n\n"
-            answer.write_text(said, encoding="oem", newline="\r\n")
+query, place, option, name = sys.argv[1:]
+root, _, key = place.partition("\\")
+written = json.loads(Path(__file__).with_name("written.json").read_text(encoding="utf-8"))
+if (query, key, option, name) != ("query", written["place"], "/v", "Path") or root not in written:
+    sys.exit("ERROR: not there")
+said = f"\r\n{root}\\{key}\r\n    Path    REG_SZ    {written[root]}\r\n\r\n"
+page = ctypes.windll.kernel32.GetConsoleOutputCP()
+sys.stdout.buffer.write(said.encode(f"cp{page}", "replace"))
+"""
+
+
+def _start(
+    folder: Path, written: dict[str, Path], page: int = 437, after: str = ""
+) -> subprocess.CompletedProcess:
+    """Run the starter in a console of its own that has that code page."""
+    registry = folder / "registry.py"
+    registry.write_text(_REGISTRY, encoding="utf-8")
+    told = {root: str(path) for root, path in written.items()}
+    told["place"] = f"{PLACE}\\lfs-race-engineer.exe"
+    (folder / "written.json").write_text(json.dumps(told), encoding="utf-8")
     text = STARTER.read_bytes().decode("ascii")
     for real, stand_in in (
-        ("%SystemRoot%\\System32\\reg.exe query", f'call "{registry}" query'),
-        ('if exist "%%b\\lfs-race-engineer.exe"', 'if exist "%%b\\program.cmd"'),
+        ("%SYSTEM%\\reg.exe query", 'call "%PYTHON%" -I "%REGISTRY%" query'),
+        ('if exist "%%c\\lfs-race-engineer.exe"', 'if exist "%%c\\program.cmd"'),
         ('"%FOLDER%\\lfs-race-engineer.exe" --mcp', '"%FOLDER%\\program.cmd" --mcp'),
     ):
         assert text.count(real) == 1
         text = text.replace(real, stand_in)
     starter = folder / "start.cmd"
-    starter.write_bytes(text.encode("oem"))
-    return subprocess.run([starter], input=b"a question\r\n", capture_output=True, timeout=30)
+    starter.write_bytes(text.encode("ascii"))
+    return subprocess.run(
+        f'cmd.exe /d /c "chcp {page} >nul & call "{starter}"{after}"',
+        input=b"a question\r\n",
+        env={**os.environ, "PYTHON": sys.executable, "REGISTRY": str(registry)},
+        capture_output=True,
+        timeout=30,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
 
 
 def _program(folder: Path) -> Path:
@@ -126,6 +138,17 @@ def test_the_starter_finds_the_program_wherever_it_was_installed(tmp_path):
         done = _start(tmp_path, written)
         assert (done.returncode, done.stderr) == (5, b"")
         assert done.stdout.split(b"\r\n")[:2] == [b"program.cmd --mcp", b"a question"]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the program only installs on Windows")
+@pytest.mark.parametrize("page", [437, 1252, 65001])
+def test_the_starter_reads_a_folder_that_the_console_has_no_letters_for(tmp_path, page):
+    """And leaves the console as it was: a terminal shares its own with the starter."""
+    folder = _program(tmp_path / "Программы" / "lfs-race-engineer")
+    done = _start(tmp_path, {"HKCU": folder}, page, " & chcp")
+    called, question, *_, left = done.stdout.split(b"\r\n")[:-1]
+    assert (called, question, done.stderr) == (b"program.cmd --mcp", b"a question", b"")
+    assert left.rstrip(b".").endswith(b" %d" % page)
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the program only installs on Windows")
