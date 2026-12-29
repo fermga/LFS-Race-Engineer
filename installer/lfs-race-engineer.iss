@@ -268,11 +268,41 @@ Type: dirifempty;  Name: "{app}"
 
 ; === CODE ===
 [Code]
+function CreateEvent(Security: THandle; ManualReset, Signalled: BOOL; Name: String): THandle;
+  external 'CreateEventW@kernel32.dll stdcall';
+function SetEvent(Event: THandle): BOOL;
+  external 'SetEvent@kernel32.dll stdcall';
+function ResetEvent(Event: THandle): BOOL;
+  external 'ResetEvent@kernel32.dll stdcall';
+
 var
   FlatInstall, BundledInstall: Boolean;
   SavedCars: String;
   LapsPage: TInputDirWizardPage;
   OfferedFolder: String;
+  StopEvent: THandle;
+
+// An assistant that the user has connected keeps the program running while
+// it is open, without a window that could be closed, and that holds the
+// files. This event asks every one to leave (STOP_EVENT in
+// app\assistant_server.py). It stays set while the files change, for those
+// that are started in the meantime.
+procedure StopAssistants;
+begin
+  if StopEvent <> 0 then Exit;
+  StopEvent := CreateEvent(0, True, True, 'Local\LFSRaceEngineer_StopAssistant');
+  // 183: it was there already, so there is somebody waiting for it.
+  if (StopEvent <> 0) and (DLLGetLastError = 183) then
+  begin
+    SetEvent(StopEvent);
+    Sleep(1000);
+  end;
+end;
+
+procedure LetAssistantsIn;
+begin
+  if StopEvent <> 0 then ResetEvent(StopEvent);
+end;
 
 // The folder Studio saves laps in now, if there is one. Qt keeps it in
 // settings.ini with every backslash doubled and, for some characters,
@@ -393,7 +423,11 @@ end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
-  if CurUninstallStep = usUninstall then ProtectCars;
+  if CurUninstallStep = usUninstall then
+  begin
+    ProtectCars;
+    StopAssistants;
+  end;
   if CurUninstallStep = usPostUninstall then RestoreCars;
 end;
 
@@ -401,6 +435,12 @@ procedure DeinitializeUninstall;
 begin
   // Restore on early exit too, if the normal post-uninstall step was skipped.
   RestoreCars;
+  LetAssistantsIn;
+end;
+
+procedure DeinitializeSetup;
+begin
+  LetAssistantsIn;
 end;
 
 function HasFlatRuntime: Boolean;
@@ -439,6 +479,7 @@ end;
 
 // Check once, before InstallDelete runs. A new install never triggers
 // runtime cleanup, and a modern update never sweeps top-level libraries.
+// Setup looks for files in use right after this.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Root: String;
@@ -452,5 +493,7 @@ begin
   Result := '';
   if FileExists(Root + 'LFS.exe') or
      (DirExists(Root) and not (BundledInstall or FlatInstall) and not OnlyUserFolders(Root)) then
-    Result := CustomMessage('ChooseAppFolder');
+    Result := CustomMessage('ChooseAppFolder')
+  else if Existing then
+    StopAssistants;
 end;

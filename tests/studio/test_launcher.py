@@ -252,6 +252,13 @@ def test_installer_and_application_agree_on_the_mutex_name():
     assert f"AppMutex={APP_MUTEX_NAME}" in text
 
 
+def test_installer_and_application_agree_on_the_event_that_stops_the_assistants():
+    from lfs_telemetry.app.assistant_server import STOP_EVENT
+
+    iss = Path(__file__).resolve().parents[2] / "installer" / "lfs-race-engineer.iss"
+    assert f"True, '{STOP_EVENT}')" in iss.read_text(encoding="utf-8-sig")
+
+
 def test_installer_and_application_agree_on_the_note_with_the_folder():
     iss = Path(__file__).resolve().parents[2] / "installer" / "lfs-race-engineer.iss"
     text = iss.read_text(encoding="utf-8-sig")
