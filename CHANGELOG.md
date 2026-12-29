@@ -3,7 +3,9 @@
 Notable changes to LFS Race Engineer. This project follows semantic
 versioning; dates are UTC.
 
-## [Unreleased]
+## [0.8.0] — 2026-12-29
+
+**[Download the Windows 64-bit installer](https://github.com/fermga/LFS-Race-Engineer/releases/download/v0.8.0/lfs-race-engineer-setup-0.8.0.exe)**
 
 - **Ask your engineer.** Connect the assistant you already use, such as
   ChatGPT or Claude, with one press. It reads your laps, your races and the
@@ -30,6 +32,8 @@ versioning; dates are UTC.
 Close Studio before updating. The unsigned installer includes Python. The
 [website](https://fermga.github.io/LFS-Race-Engineer/) shows the application in
 pictures, in nine languages.
+[SHA-256 checksum](https://github.com/fermga/LFS-Race-Engineer/releases/download/v0.8.0/lfs-race-engineer-setup-0.8.0.exe.sha256)
+· [Full changelog](https://github.com/fermga/LFS-Race-Engineer/blob/v0.8.0/CHANGELOG.md)
 
 ### Detailed changes
 
