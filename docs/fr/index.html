@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LFS Race Engineer — télémétrie, overlay en direct et mur des stands pour Live for Speed</title>
-<meta name="description" content="Application gratuite et open source pour Live for Speed. Enregistrez votre télémétrie, voyez où vous perdez du temps virage par virage, pilotez avec un overlay en direct et laissez votre ingénieur de course vous suivre depuis un navigateur.">
+<meta name="description" content="Application gratuite et open source pour Live for Speed. Pilotez avec un overlay en direct, étudiez vos tours virage par virage, accompagnez un autre pilote comme ingénieur de course ou suivez n’importe quelle course et n’importe quel replay avec votre propre réalisation.">
 <link rel="canonical" href="https://fermga.github.io/LFS-Race-Engineer/fr/">
 <link rel="alternate" hreflang="en" href="https://fermga.github.io/LFS-Race-Engineer/">
 <link rel="alternate" hreflang="es" href="https://fermga.github.io/LFS-Race-Engineer/es/">
@@ -18,7 +18,7 @@
 <link rel="alternate" hreflang="x-default" href="https://fermga.github.io/LFS-Race-Engineer/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="LFS Race Engineer — télémétrie, overlay en direct et mur des stands pour Live for Speed">
-<meta property="og:description" content="Application gratuite et open source pour Live for Speed. Enregistrez votre télémétrie, voyez où vous perdez du temps virage par virage, pilotez avec un overlay en direct et laissez votre ingénieur de course vous suivre depuis un navigateur.">
+<meta property="og:description" content="Application gratuite et open source pour Live for Speed. Pilotez avec un overlay en direct, étudiez vos tours virage par virage, accompagnez un autre pilote comme ingénieur de course ou suivez n’importe quelle course et n’importe quel replay avec votre propre réalisation.">
 <meta property="og:url" content="https://fermga.github.io/LFS-Race-Engineer/fr/">
 <meta property="og:image" content="https://fermga.github.io/LFS-Race-Engineer/assets/img/social.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -33,8 +33,10 @@
   <header class="top">
     <a class="brand" href="../"><img src="../assets/img/logo.png" alt="" width="36" height="36">LFS Race Engineer</a>
     <nav aria-label="Rubriques">
-      <a href="#drivers">Pilotes</a>
-      <a href="#engineers">Ingénieurs</a>
+      <a href="#drive">Pilote</a>
+      <a href="#study">Analyse</a>
+      <a href="#wall">Ingénieur</a>
+      <a href="#watch">Spectateur</a>
       <a href="#start">Pour commencer</a>
       <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/src/lfs_telemetry/data/docs/MANUAL.fr.md">Manuel</a>
       <a href="https://github.com/fermga/LFS-Race-Engineer">GitHub</a>
@@ -62,7 +64,7 @@
     <div>
       <div class="eyebrow"><span>Pour Live for Speed</span><span>Gratuit</span><span>Open source</span></div>
       <h1>Votre <em>ingénieur de course</em> pour Live for Speed</h1>
-      <p class="lead">Enregistrez votre télémétrie, trouvez le virage où vous perdez du temps et suivez la course en direct, depuis la voiture ou depuis le mur des stands.</p>
+      <p class="lead">Enregistrez votre télémétrie, trouvez le virage où vous perdez du temps et vivez la course en direct depuis la voiture, depuis le mur des stands ou depuis la tribune.</p>
       <div class="cta">
         <a class="button" href="https://github.com/fermga/LFS-Race-Engineer/releases/latest" data-release="installer"><span>Télécharger pour Windows</span><small data-release="facts" data-version="Version {version}">Dernière version · 64 bits</small></a>
         <a class="ghost" href="https://github.com/fermga/LFS-Race-Engineer">Voir sur GitHub</a>
@@ -76,63 +78,97 @@
   </section>
 
   <div class="title">
-    <h2>D’où vivez-vous la course&nbsp;?</h2>
-    <p>Une seule application pour celui qui pilote et pour celui qui l’accompagne. Choisissez votre place.</p>
+    <h2>Quatre façons de l’utiliser</h2>
+    <p>La même application pour piloter, pour étudier vos tours, pour aider un autre pilote et pour regarder des courses. Choisissez votre place.</p>
   </div>
-  <section class="doors" aria-label="D’où vivez-vous la course ?">
-    <a class="card door d" href="#drivers">
-      <div class="pic"><img src="../assets/img/fr/summary.webp" alt="" width="1600" height="960" loading="lazy" decoding="async"></div>
+  <section class="doors" aria-label="Quatre façons de l’utiliser">
+    <a class="card door drive" href="#drive">
+      <div class="pic"><img src="../assets/img/fr/layers.webp" alt="" width="1600" height="931" loading="lazy" decoding="async"></div>
       <div class="in">
-        <span class="tag drive">Si vous pilotez</span>
-        <h3>Sachez où vous perdez du temps, et pourquoi</h3>
+        <span class="tag">Pilote</span>
+        <h3>Pilotez avec les données sous les yeux</h3>
         <ul class="ticks">
-          <li>Comparez deux tours virage par virage&nbsp;: freinage, vitesse minimale, sortie.</li>
-          <li>26 calques par-dessus le jeu pendant que vous pilotez&nbsp;: delta, carte, radar, carburant.</li>
-          <li>Chaque tour s’enregistre tout seul, avec les temps officiels de LFS.</li>
+          <li>26 calques par-dessus le jeu&nbsp;: delta, carte, radar, carburant, adhérence…</li>
+          <li>Sur l’écran ou en réalité virtuelle, chacun où vous le voulez.</li>
         </ul>
-        <div class="more">Tout ce qu’elle fait pour le pilote ↓</div>
+        <p class="need"><strong>Ce qu’il faut</strong> Appuyez sur <b class="ui">CAPTURE</b> avant de prendre la piste.</p>
       </div>
     </a>
-    <a class="card door" href="#engineers">
+    <a class="card door study" href="#study">
+      <div class="pic"><img src="../assets/img/fr/summary.webp" alt="" width="1600" height="960" loading="lazy" decoding="async"></div>
+      <div class="in">
+        <span class="tag"><b class="ui">Analyse</b></span>
+        <h3>Sachez où vous perdez du temps, et pourquoi</h3>
+        <ul class="ticks">
+          <li>Deux tours côte à côte, virage par virage&nbsp;: freinage, vitesse minimale, sortie.</li>
+          <li>Rythme du relais, pneus, freins, amortisseurs et équilibre.</li>
+        </ul>
+        <p class="need"><strong>Ce qu’il faut</strong> Des tours enregistrés avec l’application ou importés d’un replay.</p>
+      </div>
+    </a>
+    <a class="card door wall" href="#wall">
+      <div class="pic"><img src="../assets/img/fr/pilot.webp" alt="" width="1600" height="900" loading="lazy" decoding="async"></div>
+      <div class="in">
+        <span class="tag"><b class="ui">Ingénieur de course</b></span>
+        <h3>Accompagnez votre pilote depuis le mur des stands</h3>
+        <ul class="ticks">
+          <li>Son habitacle et les instruments de sa voiture, en direct dans votre navigateur.</li>
+          <li>Chaque tour comparé virage par virage, et le prochain arrêt préparé avec son autorisation.</li>
+        </ul>
+        <p class="need"><strong>Ce qu’il faut</strong> Le pilote lance la capture sur son PC. Vous n’avez qu’un lien à ouvrir.</p>
+      </div>
+    </a>
+    <a class="card door watch" href="#watch">
       <div class="pic"><img src="../assets/img/fr/monitor.webp" alt="" width="1600" height="833" loading="lazy" decoding="async"></div>
       <div class="in">
-        <span class="tag wall">Si vous êtes au mur</span>
-        <h3>Suivez votre pilote depuis un navigateur</h3>
+        <span class="tag"><b class="ui">Spectateur</b></span>
+        <h3>Regardez n’importe quelle course, la caméra entre vos mains</h3>
         <ul class="ticks">
-          <li>Chronos, carte et duels en direct, sans rien installer.</li>
-          <li>La télémétrie de votre pilote tour après tour, et son prochain arrêt.</li>
-          <li>L’image du jeu avec un habillage de retransmission et des caméras à elle.</li>
+          <li>Courses en ligne en temps réel et replays, avec toutes les informations de la session.</li>
+          <li>Nouvelles caméras, réalisation automatique et habillage de retransmission sportive.</li>
         </ul>
-        <div class="more">Tout ce qu’elle fait pour l’ingénieur ↓</div>
+        <p class="need"><strong>Ce qu’il faut</strong> Rien à capturer&nbsp;: LFS ouvert en spectateur ou avec un replay.</p>
       </div>
     </a>
   </section>
 </div>
 
-<section class="side drive-side" id="drivers">
+<section class="side drive" id="drive">
 <div class="wrap">
   <header>
-    <div class="kicker">Pour les pilotes</div>
-    <h2>Plus vite, tour après tour</h2>
-    <p class="lead">Studio, l’application de bureau, enregistre ce que fait la voiture, vous le montre pendant que vous pilotez et vous l’explique une fois à l’arrêt.</p>
+    <span class="tag">Pilote</span>
+    <h2>En piste&nbsp;: ce que vous devez savoir, sans quitter la route des yeux</h2>
+    <p class="lead"><b class="ui">Overlay</b> dessine par-dessus le jeu ce que font votre voiture et la course à cet instant précis.</p>
+    <p class="need"><strong>Ce qu’il faut</strong> Appuyez sur <b class="ui">CAPTURE</b> et roulez. Si seuls les calques vous intéressent, vous pouvez les utiliser sans enregistrer le moindre tour.</p>
   </header>
   <div class="row">
     <figure><div class="shot"><a href="../assets/img/fr/layers.webp"><img src="../assets/img/fr/layers.webp" alt="L’habitacle en bout de ligne droite avec d’autres calques : classement de la course, cadran de delta, tendances du rythme et de l’adhérence, cercle de course, compte-tours, pédales et volant, et compteur de vitesse." width="1600" height="931" loading="lazy" decoding="async"></a></div><figcaption>Une XR GTR à Blackwood, dans une course de douze voitures pilotées par l’IA, avec les calques tels que l’application les dessine à partir des données de cet instant précis.</figcaption></figure>
     <div class="words">
-      <h3>En piste&nbsp;: les données utiles, sans quitter la route des yeux</h3>
-      <p><b class="ui">Overlay</b> vous donne 26 calques indépendants. Placez chacun où vous voulez sur le jeu, à la taille et à l’opacité de votre choix, ou reproduisez-les dans SteamVR.</p>
+      <h3>Chaque calque à la place que vous choisissez</h3>
+      <p>Choisissez parmi 26 calques indépendants et placez chacun sur le jeu, à la taille et à l’opacité que vous préférez. Vous pouvez aussi les emporter en réalité virtuelle avec SteamVR.</p>
       <ul class="ticks"><li>Delta avec votre meilleur tour, en temps et en vitesse.</li><li>Une carte avec tout le trafic et un radar des voitures autour de vous.</li><li>Autonomie en tours, adhérence de chaque pneu, écarts devant et derrière, drapeaux.</li></ul>
     </div>
   </div>
-  <div class="row flip">
+</div>
+</section>
+
+<section class="side study" id="study">
+<div class="wrap">
+  <header>
+    <span class="tag"><b class="ui">Analyse</b></span>
+    <h2>Au stand&nbsp;: soyez l’ingénieur de vos propres tours</h2>
+    <p class="lead">Studio, l’application de bureau, enregistre chacun de vos tours et vous montre dans quel virage part le temps, et pourquoi.</p>
+    <p class="need"><strong>Ce qu’il faut</strong> Des tours enregistrés avec <b class="ui">CAPTURE</b>, les vôtres ou ceux d’un autre pilote. Ceux que vous exportez d’un replay de LFS conviennent aussi.</p>
+  </header>
+  <div class="row">
     <figure><div class="shot"><a href="../assets/img/fr/summary.webp"><img src="../assets/img/fr/summary.webp" alt="La page Résumé de Studio : temps au tour et chiffres clés, delta avec le tour de référence, tableau des sept virages de Blackwood avec freinage, vitesse minimale et sortie, courbe de vitesse et carte du circuit colorée selon le temps gagné ou perdu." width="1600" height="960" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Résumé</b>&nbsp;: deux tours d’un même relais, à un tiers de seconde d’écart. Presque tout s’est joué dans le premier virage.</figcaption></figure>
     <div class="words">
-      <h3>De retour au stand&nbsp;: où part le temps</h3>
+      <h3>Où part le temps</h3>
       <p><b class="ui">Analyse</b> répond à neuf questions sur vos tours. La première est celle qui compte&nbsp;: où vous perdez du temps par rapport à votre tour de référence, virage par virage, et pourquoi.</p>
       <ul class="ticks"><li>Point de freinage, vitesse minimale et sortie de chaque virage, à côté de ceux de la référence.</li><li>La trajectoire sur la carte, colorée selon le temps gagné ou perdu, la vitesse, les pédales ou l’état des pneus.</li><li>Secteurs et meilleur tour théorique, rythme du relais, pneus, freins, amortisseurs et équilibre.</li></ul>
     </div>
   </div>
-  <div class="row">
+  <div class="row flip">
     <figure><div class="shot"><a href="../assets/img/fr/stint.webp"><img src="../assets/img/fr/stint.webp" alt="La page Relais de Studio : meilleur tour et tour moyen, régularité, meilleur tour théorique, consommation par tour et autonomie restante, avec les graphiques des temps et du carburant tour après tour." width="1600" height="960" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Relais</b>&nbsp;: quatre tours d’une course, celui du départ arrêté étant exclu des moyennes.</figcaption></figure>
     <div class="words">
       <h3>Elle enregistre pour vous</h3>
@@ -140,7 +176,7 @@
       <ul class="ticks"><li>Rythme, consommation par tour et nombre de tours restants dans le réservoir.</li><li>Des fichiers CSV ouverts, lisibles aussi depuis Python ou la ligne de commande.</li><li>Vous pouvez aussi importer des tours exportés d’un replay de LFS.</li></ul>
     </div>
   </div>
-  <div class="row flip">
+  <div class="row">
     <figure><div class="shot"><a href="../assets/img/fr/assistant.webp"><img src="../assets/img/fr/assistant.webp" alt="Le coin de Studio avec la fiche « Interrogez votre ingénieur » : le tour et le virage à l’écran, trois questions rapides et « Gagnerais-je à freiner plus tard ici ? » déjà écrite. Derrière, la carte du circuit avec le premier virage de Blackwood en rouge, là où le temps se perd." width="1600" height="1104" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Interrogez votre ingénieur</b>&nbsp;: le tour et le virage à l’écran, et une question à leur sujet. Votre assistant s’ouvre avec la question écrite, et c’est vous qui l’envoyez.</figcaption></figure>
     <div class="words">
       <h3>Interrogez l’assistant que vous utilisez déjà</h3>
@@ -152,35 +188,55 @@
 </div>
 </section>
 
-<section class="side" id="engineers">
+<section class="side wall" id="wall">
 <div class="wrap">
   <header>
-    <div class="kicker">Pour les ingénieurs de course</div>
-    <h2>Le mur des stands, dans un onglet du navigateur</h2>
-    <p class="lead"><b class="ui">Observateur</b> sert une page depuis le PC qui fait tourner LFS. Ouvrez-la sur un second écran, une tablette ou un téléphone&nbsp;: il n’y a rien à installer.</p>
+    <span class="tag"><b class="ui">Ingénieur de course</b></span>
+    <h2>Au mur des stands&nbsp;: vous voyez ce que voit votre pilote</h2>
+    <p class="lead">Dans <b class="ui">Observateur</b>, le mode <b class="ui">Ingénieur de course</b> apporte dans votre navigateur l’écran du pilote, s’il le partage, et les données que seul son PC connaît. Cela fonctionne sur le même réseau, ou par Internet avec un lien privé que le pilote autorise.</p>
+    <p class="need"><strong>Ce qu’il faut</strong> Le pilote a l’application et garde la capture en marche pendant qu’il roule. Vous ouvrez son lien sur un PC, une tablette ou un téléphone, sans rien installer.</p>
   </header>
   <div class="row">
-    <figure><div class="shot"><a href="../assets/img/fr/spectator.webp"><img src="../assets/img/fr/spectator.webp" alt="La page de l’Observateur en mode spectateur : classement de douze voitures avec écarts, intervalles, dernier tour par secteurs et meilleur tour, à côté de la carte du circuit avec la position de chaque voiture." width="1600" height="800" loading="lazy" decoding="async"></a></div><figcaption>Le classement et la carte d’une course de douze voitures, tels que les voit n’importe quel navigateur.</figcaption></figure>
+    <figure><div class="shot"><a href="../assets/img/fr/pilot.webp"><img src="../assets/img/fr/pilot.webp" alt="La page Pilote de l’ingénieur de course. À gauche, les instruments de la voiture : delta, compteur de vitesse, rapport, pédales, compte-tours, adhérence des pneus, trafic, radar, rythme et carburant. À droite, l’habitacle du pilote en plein virage, avec trois voitures devant, et la carte du circuit." width="1600" height="900" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Pilote</b>&nbsp;: les instruments de la voiture et ce que l’on voit de son siège au même instant.</figcaption></figure>
     <div class="words">
-      <h3>Suivez n’importe quelle session en direct</h3>
-      <p>En mode <b class="ui">Spectateur</b>, la page affiche les chronos d’essais, d’une qualification ou d’une course, en direct ou depuis un replay multijoueur, avec toutes les voitures sur la carte.</p>
-      <ul class="ticks"><li>Écarts, intervalles et secteurs, aux couleurs d’un écran de chronométrage.</li><li>Sur votre réseau, ou par Internet avec un lien privé que l’hôte autorise.</li><li>Tous les navigateurs commencent en lecture seule.</li></ul>
+      <h3>L’habitacle et les données, ensemble</h3>
+      <p>Vous voyez la fenêtre du jeu du pilote avec la caméra qu’il utilise&nbsp;: pendant qu’il roule, son habitacle. À côté, les instruments de sa voiture.</p>
+      <ul class="ticks"><li>Vitesse, rapport, pédales, volant et adhérence de chaque pneu.</li><li>Carburant jusqu’à l’arrivée, températures et voitures qui l’entourent.</li><li>Le prochain arrêt préparé depuis la page, avec l’autorisation du pilote.</li></ul>
     </div>
   </div>
   <div class="row flip">
     <figure><div class="shot"><a href="../assets/img/fr/laps.webp"><img src="../assets/img/fr/laps.webp" alt="La page Tours de l’ingénieur de course : tableau des tours avec secteurs et carburant, rythme et vitesse de pointe tour après tour, carte du circuit colorée selon le temps gagné ou perdu, tableau virage par virage et courbes de vitesse, d’accélérateur, de frein, de direction et de rapport engagé." width="1600" height="1000" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Tours</b>&nbsp;: le dernier face au meilleur du relais, deux dixièmes plus lent, et où.</figcaption></figure>
     <div class="words">
-      <h3>La voiture de votre pilote, sur votre écran</h3>
-      <p>En mode <b class="ui">Ingénieur de course</b>, la page ajoute ce que seul le PC du pilote connaît&nbsp;: carburant, pneus, pédales et tous les tours de la session, comparés virage par virage pendant que la voiture est encore en piste.</p>
-      <ul class="ticks"><li>Rythme, secteurs et consommation de chaque tour dès qu’il se termine.</li><li>Où le dernier tour a gagné ou perdu face à la référence, sur la carte et sur les courbes.</li><li>Le prochain arrêt préparé depuis la page, avec l’autorisation du pilote.</li></ul>
+      <h3>Chaque tour, dès qu’il se termine</h3>
+      <p>Les tours de la session sont comparés virage par virage pendant que la voiture est encore en piste, comme dans <b class="ui">Analyse</b>.</p>
+      <ul class="ticks"><li>Rythme, secteurs et consommation de chacun.</li><li>Où le dernier tour a gagné ou perdu face à la référence, sur la carte et sur les courbes.</li><li>Également face au meilleur tour d’une autre voiture de la session.</li></ul>
     </div>
   </div>
+</div>
+</section>
+
+<section class="side watch" id="watch">
+<div class="wrap">
+  <header>
+    <span class="tag"><b class="ui">Spectateur</b></span>
+    <h2>En tribune&nbsp;: toute la course, et la réalisation entre vos mains</h2>
+    <p class="lead">Dans <b class="ui">Observateur</b>, le mode <b class="ui">Spectateur</b> suit en temps réel une course en ligne à laquelle vous ne participez pas, ou un replay multijoueur, comme une retransmission sportive.</p>
+    <p class="need"><strong>Ce qu’il faut</strong> Il n’y a rien à capturer, et les pilotes n’ont pas besoin de l’application. Il suffit d’avoir LFS sur votre PC, dans la session en spectateur ou avec le replay ouvert.</p>
+  </header>
   <div class="row">
+    <figure><div class="shot"><a href="../assets/img/fr/spectator.webp"><img src="../assets/img/fr/spectator.webp" alt="La page de l’Observateur en mode spectateur : classement de douze voitures avec écarts, intervalles, dernier tour par secteurs et meilleur tour, à côté de la carte du circuit avec la position de chaque voiture." width="1600" height="800" loading="lazy" decoding="async"></a></div><figcaption>Le classement et la carte d’une course de douze voitures, tels que les voit n’importe quel navigateur.</figcaption></figure>
+    <div class="words">
+      <h3>Toute la session, sur une page</h3>
+      <p>Les chronos, la carte et les duels de toutes les voitures en temps réel, pendant des essais, une qualification ou une course.</p>
+      <ul class="ticks"><li>Écarts, intervalles et secteurs, aux couleurs d’un écran de chronométrage.</li><li>Arrêts, drapeaux, incidents et meilleurs tours dès qu’ils se produisent.</li><li>Qui le souhaite peut regarder avec vous depuis son navigateur, sur votre réseau ou par Internet avec un lien privé.</li></ul>
+    </div>
+  </div>
+  <div class="row flip">
     <figure><div class="shot"><a href="../assets/img/fr/monitor.webp"><img src="../assets/img/fr/monitor.webp" alt="Le moniteur de retransmission de l’Observateur : un groupe de GTR à Blackwood vu d’une caméra en bord de piste, avec une tour de classement, un bandeau pour le pilote à l’écran et un autre pour le duel pour la septième place." width="1600" height="833" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Moniteur</b> avec l’<b class="ui">Habillage</b> activé&nbsp;: la tour, le pilote à l’écran et le duel dans lequel il est engagé.</figcaption></figure>
     <div class="words">
       <h3>Mettez la course à l’antenne</h3>
       <p>Partagez l’image du jeu et la page devient un moniteur de retransmission. <b class="ui">Réalisation</b> choisit la voiture et la caméra que tout le monde voit, et <b class="ui">Habillage</b> ajoute les graphismes sur l’image.</p>
-      <ul class="ticks"><li>Une réalisation automatique qui va chercher les duels.</li><li>Des caméras à elle&nbsp;: des plans qui suivent une voiture et des caméras en bord de piste.</li><li>Tour de classement, bandeau du pilote et bandeau du duel.</li></ul>
+      <ul class="ticks"><li>Une réalisation automatique qui cherche les duels, change de plan tant qu’ils durent et dit pourquoi.</li><li>De nouvelles caméras, en plus de celles du jeu&nbsp;: des plans qui suivent une voiture et des caméras en bord de piste.</li><li>Tour de classement, bandeau du pilote et bandeau du duel.</li></ul>
     </div>
   </div>
 </div>
@@ -195,7 +251,7 @@
   <div class="steps">
     <div class="card step"><h3>Installez</h3><p>Téléchargez l’installateur pour Windows 64 bits et lancez-le. Pour mettre à jour, installez la nouvelle version par-dessus&nbsp;: vos tours et vos réglages sont conservés.</p></div>
     <div class="card step"><h3>Connectez LFS</h3><p>Ouvrez <b class="ui">Configurer LFS…</b> et Studio prépare le jeu pour vous. Vous pouvez aussi copier les réglages à la main.</p></div>
-    <div class="card step"><h3>Pilotez</h3><p>Choisissez vos calques dans <b class="ui">Overlay</b>, appuyez sur <b class="ui">CAPTURE</b> et prenez la piste. Vos tours vous attendent dans <b class="ui">Analyse</b>.</p></div>
+    <div class="card step"><h3>Pilotez, ou regardez</h3><p>Pour piloter, choisissez vos calques dans <b class="ui">Overlay</b>, appuyez sur <b class="ui">CAPTURE</b> et prenez la piste. Pour regarder une course ou un replay, ouvrez <b class="ui">Observateur</b> et choisissez <b class="ui">Spectateur</b>.</p></div>
   </div>
   <h3>Ce qu’il vous faut</h3>
   <ul class="needs">

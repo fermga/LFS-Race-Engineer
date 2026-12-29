@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LFS Race Engineer — telemetry, live overlay and pit wall for Live for Speed</title>
-<meta name="description" content="A free, open-source application for Live for Speed. Record your telemetry, see where you lose time corner by corner, drive with a live overlay and let your race engineer follow you from a browser.">
+<meta name="description" content="A free, open-source application for Live for Speed. Drive with a live overlay, study your laps corner by corner, stand by another driver as their race engineer, or watch any race and any replay with your own direction.">
 <link rel="canonical" href="https://fermga.github.io/LFS-Race-Engineer/">
 <link rel="alternate" hreflang="en" href="https://fermga.github.io/LFS-Race-Engineer/">
 <link rel="alternate" hreflang="es" href="https://fermga.github.io/LFS-Race-Engineer/es/">
@@ -18,7 +18,7 @@
 <link rel="alternate" hreflang="x-default" href="https://fermga.github.io/LFS-Race-Engineer/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="LFS Race Engineer — telemetry, live overlay and pit wall for Live for Speed">
-<meta property="og:description" content="A free, open-source application for Live for Speed. Record your telemetry, see where you lose time corner by corner, drive with a live overlay and let your race engineer follow you from a browser.">
+<meta property="og:description" content="A free, open-source application for Live for Speed. Drive with a live overlay, study your laps corner by corner, stand by another driver as their race engineer, or watch any race and any replay with your own direction.">
 <meta property="og:url" content="https://fermga.github.io/LFS-Race-Engineer/">
 <meta property="og:image" content="https://fermga.github.io/LFS-Race-Engineer/assets/img/social.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -33,8 +33,10 @@
   <header class="top">
     <a class="brand" href="./"><img src="assets/img/logo.png" alt="" width="36" height="36">LFS Race Engineer</a>
     <nav aria-label="Sections">
-      <a href="#drivers">Drivers</a>
-      <a href="#engineers">Engineers</a>
+      <a href="#drive">Driver</a>
+      <a href="#study">Analysis</a>
+      <a href="#wall">Engineer</a>
+      <a href="#watch">Spectator</a>
       <a href="#start">Get started</a>
       <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/src/lfs_telemetry/data/docs/MANUAL.en.md">Manual</a>
       <a href="https://github.com/fermga/LFS-Race-Engineer">GitHub</a>
@@ -62,7 +64,7 @@
     <div>
       <div class="eyebrow"><span>For Live for Speed</span><span>Free</span><span>Open source</span></div>
       <h1>Your <em>race engineer</em> for Live for Speed</h1>
-      <p class="lead">Record your telemetry, find the corner where you lose time and follow the race live, from the car or from the pit wall.</p>
+      <p class="lead">Record your telemetry, find the corner where you lose time and live the race as it happens from the car, from the pit wall or from the stands.</p>
       <div class="cta">
         <a class="button" href="https://github.com/fermga/LFS-Race-Engineer/releases/latest" data-release="installer"><span>Download for Windows</span><small data-release="facts" data-version="Version {version}">Latest version · 64-bit</small></a>
         <a class="ghost" href="https://github.com/fermga/LFS-Race-Engineer">View on GitHub</a>
@@ -76,63 +78,97 @@
   </section>
 
   <div class="title">
-    <h2>Where do you live the race from?</h2>
-    <p>One application for whoever drives and for whoever stands beside them. Pick your seat.</p>
+    <h2>Four ways to use it</h2>
+    <p>One application to drive, to study your laps, to help another driver and to watch races. Pick your seat.</p>
   </div>
-  <section class="doors" aria-label="Where do you live the race from?">
-    <a class="card door d" href="#drivers">
-      <div class="pic"><img src="assets/img/en/summary.webp" alt="" width="1600" height="960" loading="lazy" decoding="async"></div>
+  <section class="doors" aria-label="Four ways to use it">
+    <a class="card door drive" href="#drive">
+      <div class="pic"><img src="assets/img/en/layers.webp" alt="" width="1600" height="931" loading="lazy" decoding="async"></div>
       <div class="in">
-        <span class="tag drive">If you drive</span>
-        <h3>Know where you lose time, and why</h3>
+        <span class="tag">Driver</span>
+        <h3>Drive with the data in sight</h3>
         <ul class="ticks">
-          <li>Compare two laps corner by corner: braking, minimum speed, exit.</li>
-          <li>26 layers over the game while you drive: delta, map, radar, fuel.</li>
-          <li>Every lap is saved on its own, with the official times of LFS.</li>
+          <li>26 layers over the game: delta, map, radar, fuel, grip…</li>
+          <li>On the monitor or in virtual reality, each one where you want it.</li>
         </ul>
-        <div class="more">Everything it does for the driver ↓</div>
+        <p class="need"><strong>What it takes</strong> Press <b class="ui">CAPTURE</b> before you go out.</p>
       </div>
     </a>
-    <a class="card door" href="#engineers">
+    <a class="card door study" href="#study">
+      <div class="pic"><img src="assets/img/en/summary.webp" alt="" width="1600" height="960" loading="lazy" decoding="async"></div>
+      <div class="in">
+        <span class="tag"><b class="ui">Analysis</b></span>
+        <h3>Know where you lose time, and why</h3>
+        <ul class="ticks">
+          <li>Two laps side by side, corner by corner: braking, minimum speed, exit.</li>
+          <li>Stint pace, tyres, brakes, dampers and balance.</li>
+        </ul>
+        <p class="need"><strong>What it takes</strong> Laps recorded with the application or imported from a replay.</p>
+      </div>
+    </a>
+    <a class="card door wall" href="#wall">
+      <div class="pic"><img src="assets/img/en/pilot.webp" alt="" width="1600" height="900" loading="lazy" decoding="async"></div>
+      <div class="in">
+        <span class="tag"><b class="ui">Race engineer</b></span>
+        <h3>Stand by your driver from the pit wall</h3>
+        <ul class="ticks">
+          <li>Their cockpit and the instruments of their car, live in your browser.</li>
+          <li>Every lap compared corner by corner, and the next pit stop ready with their permission.</li>
+        </ul>
+        <p class="need"><strong>What it takes</strong> The driver captures on their PC. You only open a link.</p>
+      </div>
+    </a>
+    <a class="card door watch" href="#watch">
       <div class="pic"><img src="assets/img/en/monitor.webp" alt="" width="1600" height="833" loading="lazy" decoding="async"></div>
       <div class="in">
-        <span class="tag wall">If you are on the pit wall</span>
-        <h3>Follow your driver from a browser</h3>
+        <span class="tag"><b class="ui">Spectator</b></span>
+        <h3>Watch any race with the camera in your hands</h3>
         <ul class="ticks">
-          <li>Live timing, map and battles, with nothing to install.</li>
-          <li>Your driver's telemetry lap by lap, and the next pit stop.</li>
-          <li>The picture of the game with broadcast captions and cameras of its own.</li>
+          <li>Online races in real time and replays, with all the information of the session.</li>
+          <li>New cameras, an automatic director and captions like those of a sports broadcast.</li>
         </ul>
-        <div class="more">Everything it does for the engineer ↓</div>
+        <p class="need"><strong>What it takes</strong> Nothing to capture: LFS open as a spectator or with a replay.</p>
       </div>
     </a>
   </section>
 </div>
 
-<section class="side drive-side" id="drivers">
+<section class="side drive" id="drive">
 <div class="wrap">
   <header>
-    <div class="kicker">For drivers</div>
-    <h2>Faster, lap after lap</h2>
-    <p class="lead">Studio, the desktop application, records what the car does, shows it while you drive and explains it when you stop.</p>
+    <span class="tag">Driver</span>
+    <h2>On track: what you need to know, without looking away</h2>
+    <p class="lead"><b class="ui">Overlay</b> draws over the game itself what your car and the race are doing at that very moment.</p>
+    <p class="need"><strong>What it takes</strong> Press <b class="ui">CAPTURE</b> and drive. If the layers are all you want, you can use them without saving a single lap.</p>
   </header>
   <div class="row">
     <figure><div class="shot"><a href="assets/img/en/layers.webp"><img src="assets/img/en/layers.webp" alt="The cockpit at the end of the straight with other layers: race standings, delta dial, pace and grip trends, race circle, rev counter, pedals and steering, and speedometer." width="1600" height="931" loading="lazy" decoding="async"></a></div><figcaption>An XR GTR at Blackwood, in a race of twelve AI cars, with the layers as the application draws them from the data of that very instant.</figcaption></figure>
     <div class="words">
-      <h3>On track: the data you need, without looking away</h3>
-      <p><b class="ui">Overlay</b> gives you 26 independent layers. Put each one where you want it over the game, at the size and opacity you like, or mirror them in SteamVR.</p>
+      <h3>Each layer where you say</h3>
+      <p>Choose among 26 independent layers and put each one over the game, at the size and opacity you like. You can take them to virtual reality with SteamVR too.</p>
       <ul class="ticks"><li>Delta to your best lap, in time and in speed.</li><li>A map with all the traffic and a radar for the cars around you.</li><li>Laps of fuel left, grip at each tyre, gaps ahead and behind, flags.</li></ul>
     </div>
   </div>
-  <div class="row flip">
+</div>
+</section>
+
+<section class="side study" id="study">
+<div class="wrap">
+  <header>
+    <span class="tag"><b class="ui">Analysis</b></span>
+    <h2>In the pits: be the engineer of your own laps</h2>
+    <p class="lead">Studio, the desktop application, saves every lap you drive and shows you in which corner the time goes, and why.</p>
+    <p class="need"><strong>What it takes</strong> Laps recorded with <b class="ui">CAPTURE</b>, your own or another driver's. Those you export from an LFS replay will do as well.</p>
+  </header>
+  <div class="row">
     <figure><div class="shot"><a href="assets/img/en/summary.webp"><img src="assets/img/en/summary.webp" alt="The Summary page of Studio: lap time and key figures, the delta to the reference lap, a table of the seven corners of Blackwood with braking, minimum speed and exit, the speed trace and the track map painted by time gained or lost." width="1600" height="960" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Summary</b>: two laps of a stint, a third of a second apart. Nearly all of it went in the first corner.</figcaption></figure>
     <div class="words">
-      <h3>Back in the pits: where the time goes</h3>
+      <h3>Where the time goes</h3>
       <p><b class="ui">Analysis</b> answers nine questions about your laps. The first is the one that matters: where you lose time against your reference lap, corner by corner, and why.</p>
       <ul class="ticks"><li>Braking point, minimum speed and exit of every corner, beside those of the reference.</li><li>The line on the map painted by time gained or lost, speed, pedals or tyre state.</li><li>Sectors and theoretical best, stint pace, tyres, brakes, dampers and balance.</li></ul>
     </div>
   </div>
-  <div class="row">
+  <div class="row flip">
     <figure><div class="shot"><a href="assets/img/en/stint.webp"><img src="assets/img/en/stint.webp" alt="The Stint page of Studio: best and mean lap, consistency, theoretical best, fuel per lap and laps of fuel left, with the charts of lap times and fuel lap by lap." width="1600" height="960" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Stint</b>: four laps of a race, with the standing start left out of the averages.</figcaption></figure>
     <div class="words">
       <h3>It records for you</h3>
@@ -140,7 +176,7 @@
       <ul class="ticks"><li>Pace, fuel per lap and how many laps are left in the tank.</li><li>Open CSV files, which you can also read from Python or the command line.</li><li>Laps exported from an LFS replay can be imported too.</li></ul>
     </div>
   </div>
-  <div class="row flip">
+  <div class="row">
     <figure><div class="shot"><a href="assets/img/en/assistant.webp"><img src="assets/img/en/assistant.webp" alt="The corner of Studio with the card “Ask your engineer”: the lap and the corner on screen, three quick questions, and “Would braking later here gain me time?” already typed. Behind it, the track map with the first corner of Blackwood in red, where time is lost." width="1600" height="1104" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Ask your engineer</b>: the lap and the corner on screen, and a question about them. Your assistant opens with the question typed, and you send it.</figcaption></figure>
     <div class="words">
       <h3>Ask the assistant you already use</h3>
@@ -152,35 +188,55 @@
 </div>
 </section>
 
-<section class="side" id="engineers">
+<section class="side wall" id="wall">
 <div class="wrap">
   <header>
-    <div class="kicker">For race engineers</div>
-    <h2>The pit wall, in a browser tab</h2>
-    <p class="lead"><b class="ui">Observer</b> serves a page from the PC that runs LFS. Open it on a second screen, a tablet or a phone: there is nothing to install.</p>
+    <span class="tag"><b class="ui">Race engineer</b></span>
+    <h2>On the pit wall: you see what your driver sees</h2>
+    <p class="lead">In <b class="ui">Observer</b>, the <b class="ui">Race engineer</b> mode brings to your browser the driver's screen, if they share it, and the data that only their PC knows. It works on the same network, or over the Internet with a private link that the driver authorises.</p>
+    <p class="need"><strong>What it takes</strong> The driver has the application and captures while driving. You open their link on a PC, a tablet or a phone, with nothing to install.</p>
   </header>
   <div class="row">
-    <figure><div class="shot"><a href="assets/img/en/spectator.webp"><img src="assets/img/en/spectator.webp" alt="The Observer page in spectator mode: classification of twelve cars with gaps, intervals, last lap by sectors and best lap, beside the track map with the position of every car." width="1600" height="800" loading="lazy" decoding="async"></a></div><figcaption>The classification and the map of a race of twelve cars, as any browser sees them.</figcaption></figure>
+    <figure><div class="shot"><a href="assets/img/en/pilot.webp"><img src="assets/img/en/pilot.webp" alt="The Driver page of the race engineer. On the left, the instruments of the car: delta, speedometer, gear, pedals, rev counter, grip of the tyres, traffic, radar, pace and fuel. On the right, the cockpit of the driver in the middle of a corner, with three cars ahead, and the track map." width="1600" height="900" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Driver</b>: the instruments of the car and what is seen from its seat at that same moment.</figcaption></figure>
     <div class="words">
-      <h3>Follow any session, live</h3>
-      <p>In <b class="ui">Spectator</b> mode the page shows the timing of a practice, a qualifying or a race, live or from a multiplayer replay, with every car on the map.</p>
-      <ul class="ticks"><li>Gaps, intervals and sectors, coloured as on a timing screen.</li><li>On your own network, or over the Internet with a private link that the host authorises.</li><li>Every browser starts read-only.</li></ul>
+      <h3>The cockpit and the data, together</h3>
+      <p>You see the window of the driver's game with whatever camera is on: while driving, their cockpit. Beside it, the instruments of their car.</p>
+      <ul class="ticks"><li>Speed, gear, pedals, steering and the grip of each tyre.</li><li>Fuel to the finish, temperatures and the cars around them.</li><li>The next pit stop prepared from the page, with the driver's permission.</li></ul>
     </div>
   </div>
   <div class="row flip">
     <figure><div class="shot"><a href="assets/img/en/laps.webp"><img src="assets/img/en/laps.webp" alt="The Laps page of the race engineer: table of laps with sectors and fuel, pace and top speed lap by lap, track map painted by time gained or lost, corner-by-corner table and traces of speed, throttle, brake, steering and gear." width="1600" height="1000" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Laps</b>: the last lap against the best of the stint, two tenths slower, and where.</figcaption></figure>
     <div class="words">
-      <h3>Your driver's car, on your screen</h3>
-      <p>In <b class="ui">Race engineer</b> mode the page adds what only the driver's PC knows: fuel, tyres, pedals and every lap of the session, compared corner by corner while the car is still on track.</p>
-      <ul class="ticks"><li>Pace, sectors and fuel of each lap as soon as it ends.</li><li>Where the last lap gained or lost against the reference, on the map and in the traces.</li><li>The next pit stop prepared from the page, with the driver's permission.</li></ul>
+      <h3>Every lap, as soon as it ends</h3>
+      <p>The laps of the session are compared corner by corner while the car is still on track, just as in <b class="ui">Analysis</b>.</p>
+      <ul class="ticks"><li>Pace, sectors and fuel of each one.</li><li>Where the last lap gained or lost against the reference, on the map and in the traces.</li><li>Also against the best lap of another car in the session.</li></ul>
     </div>
   </div>
+</div>
+</section>
+
+<section class="side watch" id="watch">
+<div class="wrap">
+  <header>
+    <span class="tag"><b class="ui">Spectator</b></span>
+    <h2>In the stands: the whole race, with the direction in your hands</h2>
+    <p class="lead">In <b class="ui">Observer</b>, the <b class="ui">Spectator</b> mode follows in real time an online race that you are not driving in, or a multiplayer replay, as a sports broadcast would.</p>
+    <p class="need"><strong>What it takes</strong> There is nothing to capture, and the drivers do not need the application. All it takes is LFS on your PC, in the session as a spectator or with the replay open.</p>
+  </header>
   <div class="row">
+    <figure><div class="shot"><a href="assets/img/en/spectator.webp"><img src="assets/img/en/spectator.webp" alt="The Observer page in spectator mode: classification of twelve cars with gaps, intervals, last lap by sectors and best lap, beside the track map with the position of every car." width="1600" height="800" loading="lazy" decoding="async"></a></div><figcaption>The classification and the map of a race of twelve cars, as any browser sees them.</figcaption></figure>
+    <div class="words">
+      <h3>The whole session, on one page</h3>
+      <p>The timing, the map and the battles of every car, as they happen, in a practice, a qualifying or a race.</p>
+      <ul class="ticks"><li>Gaps, intervals and sectors, coloured as on a timing screen.</li><li>Pit stops, flags, incidents and best laps as they come.</li><li>Anyone can watch with you from their own browser, on your network or over the Internet with a private link.</li></ul>
+    </div>
+  </div>
+  <div class="row flip">
     <figure><div class="shot"><a href="assets/img/en/monitor.webp"><img src="assets/img/en/monitor.webp" alt="The broadcast monitor of Observer: a group of GTR cars at Blackwood seen from a trackside camera, with a standings tower, a caption for the driver on screen and another for the battle for seventh place." width="1600" height="833" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Monitor</b> with <b class="ui">Captions</b> on: the tower, the driver on screen and the battle that driver is in.</figcaption></figure>
     <div class="words">
       <h3>Put the race on air</h3>
       <p>Share the picture of the game and the page becomes a broadcast monitor. <b class="ui">Director</b> chooses the car and the camera that everyone sees, and <b class="ui">Captions</b> puts the graphics over the picture.</p>
-      <ul class="ticks"><li>Automatic direction that goes looking for the battles.</li><li>Cameras of its own: shots that follow a car and trackside cameras.</li><li>Standings tower, driver caption and battle caption.</li></ul>
+      <ul class="ticks"><li>An automatic director that looks for the battles, changes shot while they last and says why.</li><li>New cameras besides those of the game: shots that travel with a car and cameras beside the track.</li><li>Standings tower, driver caption and battle caption.</li></ul>
     </div>
   </div>
 </div>
@@ -195,7 +251,7 @@
   <div class="steps">
     <div class="card step"><h3>Install it</h3><p>Download the installer for 64-bit Windows and run it. To update, run the newer installer over the old one: your laps and settings stay.</p></div>
     <div class="card step"><h3>Connect LFS</h3><p>Open <b class="ui">Configure LFS…</b> and Studio sets the game up for you. You can also copy the settings by hand.</p></div>
-    <div class="card step"><h3>Drive</h3><p>Choose your layers in <b class="ui">Overlay</b>, press <b class="ui">CAPTURE</b> and go out. Your laps will be waiting in <b class="ui">Analysis</b>.</p></div>
+    <div class="card step"><h3>Drive, or watch</h3><p>To drive, choose your layers in <b class="ui">Overlay</b>, press <b class="ui">CAPTURE</b> and go out. To watch a race or a replay, open <b class="ui">Observer</b> and choose <b class="ui">Spectator</b>.</p></div>
   </div>
   <h3>What you need</h3>
   <ul class="needs">

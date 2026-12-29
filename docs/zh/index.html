@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LFS Race Engineer — 适用于 Live for Speed 的遥测、实时叠加层与维修墙</title>
-<meta name="description" content="适用于 Live for Speed 的免费开源应用。采集遥测数据，逐弯查看时间丢在哪里，带着实时叠加层驾驶，并让你的比赛工程师在浏览器中跟随你。">
+<meta name="description" content="适用于 Live for Speed 的免费开源应用。带着实时叠加层驾驶，逐弯研究自己的圈，作为比赛工程师协助其他车手，或者亲自导播，观看任何比赛和任何回放。">
 <link rel="canonical" href="https://fermga.github.io/LFS-Race-Engineer/zh/">
 <link rel="alternate" hreflang="en" href="https://fermga.github.io/LFS-Race-Engineer/">
 <link rel="alternate" hreflang="es" href="https://fermga.github.io/LFS-Race-Engineer/es/">
@@ -18,7 +18,7 @@
 <link rel="alternate" hreflang="x-default" href="https://fermga.github.io/LFS-Race-Engineer/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="LFS Race Engineer — 适用于 Live for Speed 的遥测、实时叠加层与维修墙">
-<meta property="og:description" content="适用于 Live for Speed 的免费开源应用。采集遥测数据，逐弯查看时间丢在哪里，带着实时叠加层驾驶，并让你的比赛工程师在浏览器中跟随你。">
+<meta property="og:description" content="适用于 Live for Speed 的免费开源应用。带着实时叠加层驾驶，逐弯研究自己的圈，作为比赛工程师协助其他车手，或者亲自导播，观看任何比赛和任何回放。">
 <meta property="og:url" content="https://fermga.github.io/LFS-Race-Engineer/zh/">
 <meta property="og:image" content="https://fermga.github.io/LFS-Race-Engineer/assets/img/social.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -33,8 +33,10 @@
   <header class="top">
     <a class="brand" href="../"><img src="../assets/img/logo.png" alt="" width="36" height="36">LFS Race Engineer</a>
     <nav aria-label="栏目">
-      <a href="#drivers">车手</a>
-      <a href="#engineers">工程师</a>
+      <a href="#drive">车手</a>
+      <a href="#study">分析</a>
+      <a href="#wall">工程师</a>
+      <a href="#watch">观众</a>
       <a href="#start">快速开始</a>
       <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/src/lfs_telemetry/data/docs/MANUAL.zh.md">手册</a>
       <a href="https://github.com/fermga/LFS-Race-Engineer">GitHub</a>
@@ -62,7 +64,7 @@
     <div>
       <div class="eyebrow"><span>适用于 Live for Speed</span><span>免费</span><span>开源</span></div>
       <h1>你的 Live for Speed <em>比赛工程师</em></h1>
-      <p class="lead">采集遥测数据，找出丢时间的弯道，并实时关注比赛——无论你在车里还是在维修墙上。</p>
+      <p class="lead">采集遥测数据，找出丢时间的弯道，并在车里、维修墙上或看台上实时感受比赛。</p>
       <div class="cta">
         <a class="button" href="https://github.com/fermga/LFS-Race-Engineer/releases/latest" data-release="installer"><span>下载 Windows 版</span><small data-release="facts" data-version="版本 {version}">最新版本 · 64 位</small></a>
         <a class="ghost" href="https://github.com/fermga/LFS-Race-Engineer">在 GitHub 上查看</a>
@@ -76,63 +78,97 @@
   </section>
 
   <div class="title">
-    <h2>你在哪里参与比赛？</h2>
-    <p>同一个应用，既服务于车手，也服务于在一旁协助的人。选择你的位置。</p>
+    <h2>四种使用方式</h2>
+    <p>同一个应用，可以用来驾驶、研究自己的圈、帮助其他车手，也可以用来观看比赛。选择你的位置。</p>
   </div>
-  <section class="doors" aria-label="你在哪里参与比赛？">
-    <a class="card door d" href="#drivers">
-      <div class="pic"><img src="../assets/img/zh/summary.webp" alt="" width="1600" height="960" loading="lazy" decoding="async"></div>
+  <section class="doors" aria-label="四种使用方式">
+    <a class="card door drive" href="#drive">
+      <div class="pic"><img src="../assets/img/zh/layers.webp" alt="" width="1600" height="931" loading="lazy" decoding="async"></div>
       <div class="in">
-        <span class="tag drive">如果你开车</span>
-        <h3>知道时间丢在哪里，以及为什么</h3>
+        <span class="tag">车手</span>
+        <h3>驾驶时，数据就在眼前</h3>
         <ul class="ticks">
-          <li>逐弯对比两圈：制动、最低速度、出弯。</li>
-          <li>驾驶时在游戏画面上显示 26 个图层：时间差、地图、雷达、燃油。</li>
-          <li>每一圈都会自动保存，并带有 LFS 的官方时间。</li>
+          <li>游戏画面上的 26 个图层：时间差、地图、雷达、燃油、抓地力……</li>
+          <li>在显示器上或虚拟现实中，每个图层都放在你想要的位置。</li>
         </ul>
-        <div class="more">为车手提供的全部功能 ↓</div>
+        <p class="need"><strong>需要什么</strong> 上赛道前按下<b class="ui">采集</b>。</p>
       </div>
     </a>
-    <a class="card door" href="#engineers">
+    <a class="card door study" href="#study">
+      <div class="pic"><img src="../assets/img/zh/summary.webp" alt="" width="1600" height="960" loading="lazy" decoding="async"></div>
+      <div class="in">
+        <span class="tag"><b class="ui">分析</b></span>
+        <h3>知道时间丢在哪里，以及为什么</h3>
+        <ul class="ticks">
+          <li>两圈并排，逐弯对比：制动、最低速度、出弯。</li>
+          <li>连续圈节奏、轮胎、刹车、减振器和操控平衡。</li>
+        </ul>
+        <p class="need"><strong>需要什么</strong> 用本应用采集的圈，或从回放导入的圈。</p>
+      </div>
+    </a>
+    <a class="card door wall" href="#wall">
+      <div class="pic"><img src="../assets/img/zh/pilot.webp" alt="" width="1600" height="900" loading="lazy" decoding="async"></div>
+      <div class="in">
+        <span class="tag"><b class="ui">比赛工程师</b></span>
+        <h3>在维修墙上协助你的车手</h3>
+        <ul class="ticks">
+          <li>车手的驾驶舱和赛车仪表，实时显示在你的浏览器中。</li>
+          <li>每一圈逐弯对比；经车手授权，还能准备好下一次进站。</li>
+        </ul>
+        <p class="need"><strong>需要什么</strong> 车手在自己的电脑上采集。你只需打开一个链接。</p>
+      </div>
+    </a>
+    <a class="card door watch" href="#watch">
       <div class="pic"><img src="../assets/img/zh/monitor.webp" alt="" width="1600" height="833" loading="lazy" decoding="async"></div>
       <div class="in">
-        <span class="tag wall">如果你在维修墙</span>
-        <h3>在浏览器中跟随你的车手</h3>
+        <span class="tag"><b class="ui">观众</b></span>
+        <h3>观看任何比赛，镜头由你掌控</h3>
         <ul class="ticks">
-          <li>实时计时、地图和缠斗，无需安装任何东西。</li>
-          <li>车手每一圈的遥测数据，以及下一次进站。</li>
-          <li>带转播图文和专属镜头的游戏画面。</li>
+          <li>实时线上比赛和回放，附带场次的全部信息。</li>
+          <li>全新镜头、自动导播，以及体育转播般的图文。</li>
         </ul>
-        <div class="more">为工程师提供的全部功能 ↓</div>
+        <p class="need"><strong>需要什么</strong> 无需采集：以观众身份打开 LFS，或打开一个回放。</p>
       </div>
     </a>
   </section>
 </div>
 
-<section class="side drive-side" id="drivers">
+<section class="side drive" id="drive">
 <div class="wrap">
   <header>
-    <div class="kicker">面向车手</div>
-    <h2>一圈比一圈快</h2>
-    <p class="lead">桌面应用 Studio 记录赛车的一举一动，在你驾驶时显示出来，并在你停下后为你解释。</p>
+    <span class="tag">车手</span>
+    <h2>赛道上：需要知道的一切，无需移开视线</h2>
+    <p class="lead"><b class="ui">叠加层</b>直接在游戏画面上显示你的赛车和比赛此时此刻的情况。</p>
+    <p class="need"><strong>需要什么</strong> 按下<b class="ui">采集</b>，然后驾驶。如果只需要图层，不保存任何一圈也可以使用。</p>
   </header>
   <div class="row">
     <figure><div class="shot"><a href="../assets/img/zh/layers.webp"><img src="../assets/img/zh/layers.webp" alt="直道尽头的车内视角，显示另一组图层：比赛排名、时间差表盘、节奏和抓地力趋势、比赛圆环、转速表、踏板与方向盘以及车速表。" width="1600" height="931" loading="lazy" decoding="async"></a></div><figcaption>Blackwood 赛道上的 XR GTR，比赛中有十二辆 AI 赛车。图层由应用根据同一瞬间的数据绘制。</figcaption></figure>
     <div class="words">
-      <h3>赛道上：需要的数据就在眼前</h3>
-      <p><b class="ui">叠加层</b>提供 26 个相互独立的图层。你可以把每个图层放在游戏画面的任意位置，调整大小和不透明度，也可以把它们映射到 SteamVR。</p>
+      <h3>每个图层，放在你想要的位置</h3>
+      <p>从 26 个相互独立的图层中选择，把每个放在游戏画面上，大小和不透明度随你喜好。也可以通过 SteamVR 把它们带入虚拟现实。</p>
       <ul class="ticks"><li>与最佳圈的时间差和速度差。</li><li>显示所有赛车的地图，以及周围赛车的雷达。</li><li>燃油续航圈数、各轮胎抓地力、前后车差距和旗语。</li></ul>
     </div>
   </div>
-  <div class="row flip">
+</div>
+</section>
+
+<section class="side study" id="study">
+<div class="wrap">
+  <header>
+    <span class="tag"><b class="ui">分析</b></span>
+    <h2>维修区里：做自己每一圈的工程师</h2>
+    <p class="lead">桌面应用 Studio 保存你跑的每一圈，并告诉你时间丢在哪个弯，以及为什么。</p>
+    <p class="need"><strong>需要什么</strong> 用<b class="ui">采集</b>记录的圈，可以是你自己的，也可以是其他车手的。从 LFS 回放中导出的圈同样可用。</p>
+  </header>
+  <div class="row">
     <figure><div class="shot"><a href="../assets/img/zh/summary.webp"><img src="../assets/img/zh/summary.webp" alt="Studio 的“总结”页面：圈速和主要数据、与参考圈的时间差、Blackwood 七个弯道的制动点、最低速度和出弯速度表格、速度曲线，以及按时间得失着色的赛道地图。" width="1600" height="960" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">总结</b>：同一段连续圈中的两圈，相差三分之一秒，几乎全部丢在第一个弯道。</figcaption></figure>
     <div class="words">
-      <h3>回到维修区：时间去了哪里</h3>
+      <h3>时间去了哪里</h3>
       <p><b class="ui">分析</b>回答关于你每一圈的九个问题。第一个最重要：与参考圈相比，你在哪个弯道丢了时间，为什么。</p>
       <ul class="ticks"><li>每个弯道的制动点、最低速度和出弯速度，与参考圈并列显示。</li><li>地图上的行车线可按时间得失、速度、踏板或轮胎状态着色。</li><li>计时段与理论最佳圈、连续圈节奏、轮胎、刹车、减振器和操控平衡。</li></ul>
     </div>
   </div>
-  <div class="row">
+  <div class="row flip">
     <figure><div class="shot"><a href="../assets/img/zh/stint.webp"><img src="../assets/img/zh/stint.webp" alt="Studio 的“连续圈”页面：最佳圈和平均圈、稳定性、理论最佳圈、单圈油耗和剩余续航圈数，以及逐圈的圈速和燃油图表。" width="1600" height="960" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">连续圈</b>：一场比赛中的四圈，静止起步的那一圈不计入平均值。</figcaption></figure>
     <div class="words">
       <h3>自动为你记录</h3>
@@ -140,7 +176,7 @@
       <ul class="ticks"><li>节奏、单圈油耗，以及油箱还能跑多少圈。</li><li>开放的 CSV 文件，也可以用 Python 或命令行读取。</li><li>还可以导入从 LFS 回放中导出的圈。</li></ul>
     </div>
   </div>
-  <div class="row flip">
+  <div class="row">
     <figure><div class="shot"><a href="../assets/img/zh/assistant.webp"><img src="../assets/img/zh/assistant.webp" alt="Studio 的一角和“问问你的工程师”卡片：屏幕上的圈次和弯道、三个快捷问题，以及已经写好的“这里晚一点刹车会更快吗？”。后面是赛道地图，Blackwood 的第一个弯道标成红色，时间就丢在那里。" width="1600" height="1104" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">问问你的工程师</b>：屏幕上的圈次和弯道，以及一个相关的问题。助手打开时会填好问题，由你来发送。</figcaption></figure>
     <div class="words">
       <h3>问问你已经在用的助手</h3>
@@ -152,35 +188,55 @@
 </div>
 </section>
 
-<section class="side" id="engineers">
+<section class="side wall" id="wall">
 <div class="wrap">
   <header>
-    <div class="kicker">面向比赛工程师</div>
-    <h2>浏览器标签页里的维修墙</h2>
-    <p class="lead"><b class="ui">观察台</b>由运行 LFS 的电脑提供一个网页。你可以在第二块屏幕、平板或手机上打开，无需安装任何东西。</p>
+    <span class="tag"><b class="ui">比赛工程师</b></span>
+    <h2>维修墙上：车手看到什么，你就看到什么</h2>
+    <p class="lead">在<b class="ui">观察台</b>中，<b class="ui">比赛工程师</b>模式把车手的屏幕（如果车手共享）和只有车手电脑才知道的数据带到你的浏览器。可在同一网络内使用，也可通过车手授权的私密链接经互联网访问。</p>
+    <p class="need"><strong>需要什么</strong> 车手安装本应用，并在驾驶时进行采集。你在电脑、平板或手机上打开车手的链接，无需安装任何东西。</p>
   </header>
   <div class="row">
-    <figure><div class="shot"><a href="../assets/img/zh/spectator.webp"><img src="../assets/img/zh/spectator.webp" alt="观众模式下的观察台页面：十二辆赛车的排名，包括差距、间隔、上一圈各计时段和最佳圈，旁边是显示每辆赛车位置的赛道地图。" width="1600" height="800" loading="lazy" decoding="async"></a></div><figcaption>一场十二辆赛车的比赛的排名和地图，任何浏览器看到的都是这样。</figcaption></figure>
+    <figure><div class="shot"><a href="../assets/img/zh/pilot.webp"><img src="../assets/img/zh/pilot.webp" alt="比赛工程师的“车手”页面。左侧是赛车仪表：时间差、速度表、挡位、踏板、转速表、轮胎抓地力、车流、雷达、节奏和燃油。右侧是车手在弯中的驾驶舱画面，前方有三辆赛车，还有赛道地图。" width="1600" height="900" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">车手</b>：赛车的仪表，以及同一时刻从车手座位上看到的画面。</figcaption></figure>
     <div class="words">
-      <h3>实时关注任何场次</h3>
-      <p>在<b class="ui">观众</b>模式下，页面显示练习、排位赛或正赛的计时，可以是实时场次，也可以来自多人回放，所有赛车都在地图上。</p>
-      <ul class="ticks"><li>差距、间隔和计时段，采用计时屏幕的配色。</li><li>可在你的网络内使用，也可通过主机用户授权的私密链接经互联网访问。</li><li>每个浏览器最初都只有查看权限。</li></ul>
+      <h3>驾驶舱和数据，同时呈现</h3>
+      <p>你看到的是车手的游戏窗口，用的就是车手当前的镜头：驾驶时即为驾驶舱。旁边是赛车的仪表。</p>
+      <ul class="ticks"><li>速度、挡位、踏板、方向盘和每条轮胎的抓地力。</li><li>到终点的燃油、温度，以及周围的赛车。</li><li>经车手授权后，可在页面上准备下一次进站。</li></ul>
     </div>
   </div>
   <div class="row flip">
     <figure><div class="shot"><a href="../assets/img/zh/laps.webp"><img src="../assets/img/zh/laps.webp" alt="比赛工程师的“圈数”页面：带计时段和燃油的圈列表、逐圈的节奏和最高速度、按时间得失着色的赛道地图、逐弯表格，以及速度、油门、制动、转向和挡位曲线。" width="1600" height="1000" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">圈数</b>：上一圈与本段最佳圈对比，慢了十分之二秒，以及慢在哪里。</figcaption></figure>
     <div class="words">
-      <h3>你的车手的赛车，就在你的屏幕上</h3>
-      <p>在<b class="ui">比赛工程师</b>模式下，页面还会显示只有车手电脑才知道的内容：燃油、轮胎、踏板和本场次的每一圈，并在赛车仍在赛道上时逐弯对比。</p>
-      <ul class="ticks"><li>每一圈结束后立即显示节奏、计时段和油耗。</li><li>上一圈相对参考圈在哪里快了或慢了，在地图和曲线上一目了然。</li><li>经车手授权后，可在页面上准备下一次进站。</li></ul>
+      <h3>每一圈，结束即可查看</h3>
+      <p>赛车仍在赛道上时，本场次的各圈就会逐弯对比，与<b class="ui">分析</b>中一样。</p>
+      <ul class="ticks"><li>每一圈的节奏、计时段和油耗。</li><li>上一圈相对参考圈在哪里快了或慢了，在地图和曲线上一目了然。</li><li>还可以与本场次另一辆赛车的最佳圈对比。</li></ul>
     </div>
   </div>
+</div>
+</section>
+
+<section class="side watch" id="watch">
+<div class="wrap">
+  <header>
+    <span class="tag"><b class="ui">观众</b></span>
+    <h2>看台上：整场比赛，由你来导播</h2>
+    <p class="lead">在<b class="ui">观察台</b>中，<b class="ui">观众</b>模式像体育转播一样，实时跟进你没有参赛的线上比赛，或者一个多人回放。</p>
+    <p class="need"><strong>需要什么</strong> 无需采集任何数据，车手们也不需要本应用。只要你的电脑上有 LFS，以观众身份进入场次或打开回放即可。</p>
+  </header>
   <div class="row">
+    <figure><div class="shot"><a href="../assets/img/zh/spectator.webp"><img src="../assets/img/zh/spectator.webp" alt="观众模式下的观察台页面：十二辆赛车的排名，包括差距、间隔、上一圈各计时段和最佳圈，旁边是显示每辆赛车位置的赛道地图。" width="1600" height="800" loading="lazy" decoding="async"></a></div><figcaption>一场十二辆赛车的比赛的排名和地图，任何浏览器看到的都是这样。</figcaption></figure>
+    <div class="words">
+      <h3>整个场次，尽在一个页面</h3>
+      <p>所有赛车的计时、地图和缠斗即时呈现，无论是练习、排位赛还是正赛。</p>
+      <ul class="ticks"><li>差距、间隔和计时段，采用计时屏幕的配色。</li><li>进站、旗帜、事故和最佳圈，发生时立即显示。</li><li>任何人都可以用自己的浏览器和你一起观看：在你的网络内，或通过私密链接经互联网访问。</li></ul>
+    </div>
+  </div>
+  <div class="row flip">
     <figure><div class="shot"><a href="../assets/img/zh/monitor.webp"><img src="../assets/img/zh/monitor.webp" alt="观察台的转播监看器：赛道旁机位拍摄的 Blackwood 赛道 GTR 车群，画面上有排名塔、当前车手的字幕条和第七名争夺战的字幕条。" width="1600" height="833" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">视频监看</b>并开启<b class="ui">图文</b>：排名塔、画面中的车手以及他正在参与的缠斗。</figcaption></figure>
     <div class="words">
       <h3>让比赛登上直播</h3>
       <p>共享游戏画面，页面就会变成转播监看器。<b class="ui">导播</b>选择所有人看到的赛车和镜头，<b class="ui">图文</b>把转播图文叠加在画面上。</p>
-      <ul class="ticks"><li>自动导播会主动寻找缠斗。</li><li>专属镜头：跟随赛车的镜头和赛道旁的机位。</li><li>排名塔、车手字幕条和缠斗字幕条。</li></ul>
+      <ul class="ticks"><li>自动导播会寻找缠斗，在缠斗期间切换镜头，并说明原因。</li><li>除游戏自带镜头外的全新镜头：跟随赛车的镜头和赛道旁的机位。</li><li>排名塔、车手字幕条和缠斗字幕条。</li></ul>
     </div>
   </div>
 </div>
@@ -195,7 +251,7 @@
   <div class="steps">
     <div class="card step"><h3>安装</h3><p>下载适用于 64 位 Windows 的安装程序并运行。更新时直接在旧版本上安装新版本即可：你的圈和设置都会保留。</p></div>
     <div class="card step"><h3>连接 LFS</h3><p>打开<b class="ui">配置 LFS…</b>，Studio 会为你设置好游戏。你也可以手动复制设置。</p></div>
-    <div class="card step"><h3>驾驶</h3><p>在<b class="ui">叠加层</b>中选择图层，按下<b class="ui">采集</b>，然后上赛道。你的圈会在<b class="ui">分析</b>中等你。</p></div>
+    <div class="card step"><h3>驾驶，或者观看</h3><p>要驾驶，请在<b class="ui">叠加层</b>中选择图层，按下<b class="ui">采集</b>，然后上赛道。要观看比赛或回放，请打开<b class="ui">观察台</b>并选择<b class="ui">观众</b>。</p></div>
   </div>
   <h3>所需条件</h3>
   <ul class="needs">

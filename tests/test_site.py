@@ -112,9 +112,20 @@ def test_the_figures_on_the_page_are_those_of_the_application(site, texts):
     from lfs_telemetry.studio.widgets.live_tab import _MODULES
 
     for language, own in texts.items():
-        for key in ("door_driver_2", "d1_text"):
+        for key in ("u1_1", "d1_text"):
             assert re.search(rf"(?<!\d){len(_MODULES)}(?!\d)", own[key]), (language, key)
         assert own["hero_fine"].startswith(str(len(site.LANGUAGES))), language
+
+
+def test_the_four_uses_are_in_the_menu_in_the_cards_and_in_a_part_of_the_page(site, pages):
+    """Whoever arrives has to tell a spectator, who captures nothing, from a race engineer."""
+    uses = ["#drive", "#study", "#wall", "#watch"]
+    for language, page in pages.items():
+        assert [link for link in page.links if link in uses] == uses * 2, language
+        assert {use[1:] for use in uses} <= page.ids, language
+        # What each one takes, in its card and in its part.
+        source = site.target(language).read_text(encoding="utf-8")
+        assert source.count('<p class="need"><strong>') == 2 * len(uses), language
 
 
 def test_no_line_begins_with_a_sign_in_french(pages):
@@ -149,12 +160,12 @@ def test_every_link_leads_somewhere(site, pages):
 def test_each_language_shows_its_own_captures_and_describes_them(pages):
     for language, page in pages.items():
         captures = [p for p in page.pictures if str(p["src"]).endswith(".webp")]
-        assert len(captures) == 11, language
+        assert len(captures) == 14, language
         for picture in captures:
             assert f"/img/{language}/" in f"/{picture['src']}", (language, picture["src"])
             assert int(picture["width"]) == 1600 and int(picture["height"]) > 700
-        # The two of the doors repeat others: they are decoration and say nothing.
-        assert sum(not p["alt"] for p in captures) == 2, language
+        # The four of the doors repeat others: they are decoration and say nothing.
+        assert sum(not p["alt"] for p in captures) == 4, language
 
 
 def test_the_manual_and_the_readme_lead_to_the_page_in_their_language(site):

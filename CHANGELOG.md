@@ -3,6 +3,13 @@
 Notable changes to LFS Race Engineer. This project follows semantic
 versioning; dates are UTC.
 
+## [Unreleased]
+
+- The [website](https://fermga.github.io/LFS-Race-Engineer/) tells the four uses
+  of the application apart, each with what it takes: driving with the overlay,
+  going over your laps, helping a driver as a race engineer, and watching races
+  and replays as a spectator, with nothing to capture.
+
 ## [0.8.0] — 2026-12-29
 
 **[Download the Windows 64-bit installer](https://github.com/fermga/LFS-Race-Engineer/releases/download/v0.8.0/lfs-race-engineer-setup-0.8.0.exe)**

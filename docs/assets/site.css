@@ -19,6 +19,7 @@
   --trim: #51b8ff;
   --green: #3fd873;
   --yellow: #ffdc3c;
+  --violet: #cda9ff;
   --display: "Oxanium", "Segoe UI", system-ui, sans-serif;
   --text: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
   color-scheme: dark;
@@ -98,7 +99,11 @@ b.ui { color: var(--ink); font-weight: 600; }
 .stage .inset { position: absolute; width: 46%; left: -4%; bottom: -9%; border-radius: 12px; border: 1px solid #35536f; overflow: hidden; box-shadow: 0 22px 60px rgba(0, 0, 0, 0.7); }
 @media (max-width: 999px) { .stage .inset { left: auto; right: 3%; bottom: -7%; } }
 
-/* the two doors */
+/* the four uses: each has its colour, in its door and in its side of the page */
+.drive { --use: var(--green); }
+.study { --use: var(--accent); }
+.wall { --use: var(--yellow); }
+.watch { --use: var(--violet); }
 .title { text-align: center; padding: 10px 0 28px; }
 .title p { margin-inline: auto; max-width: 40em; }
 .doors { display: grid; gap: 26px; padding-bottom: 80px; }
@@ -109,23 +114,25 @@ b.ui { color: var(--ink); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .door { transition: none; } .door:hover { transform: none; } }
 .door .pic { aspect-ratio: 16 / 7; overflow: hidden; border-bottom: 1px solid var(--line); }
 .door .pic img { width: 100%; height: 100%; object-fit: cover; object-position: top left; }
-.door .in { padding: 24px 28px 24px; }
+.door .in { padding: 24px 28px 26px; flex: 1; display: flex; flex-direction: column; align-items: flex-start; }
+.door ul.ticks { margin-bottom: 14px; }
+.door .need { width: 100%; margin-top: auto; }
 .door h3 { margin-top: 12px; font-size: clamp(23px, 2.3vw, 30px); color: var(--ink); }
 .tag { display: inline-block; font: 700 12px var(--display); letter-spacing: 0.12em; text-transform: uppercase; padding: 5px 11px; border-radius: 999px; }
-.tag.drive { color: #062214; background: var(--green); }
-.tag.wall { color: #04121d; background: var(--accent); }
+.tag { color: #06131f; background: var(--use); }
+.tag b.ui { color: inherit; font-weight: inherit; }
 ul.ticks { list-style: none; padding: 0; margin: 14px 0 0; }
 ul.ticks li { position: relative; padding: 0 0 10px 28px; color: #c7d6e3; }
-ul.ticks li::before { content: ""; position: absolute; left: 4px; top: 0.55em; width: 12px; height: 7px; border-left: 2.5px solid var(--accent); border-bottom: 2.5px solid var(--accent); transform: rotate(-45deg); }
-.drive-side ul.ticks li::before, .door.d ul.ticks li::before { border-color: var(--green); }
-.more { font: 600 15.5px var(--display); color: var(--accent); margin-top: 4px; }
-.door.d .more { color: var(--green); }
+ul.ticks li::before { content: ""; position: absolute; left: 4px; top: 0.55em; width: 12px; height: 7px; border-left: 2.5px solid var(--use, var(--accent)); border-bottom: 2.5px solid var(--use, var(--accent)); transform: rotate(-45deg); }
+.need { margin: 16px 0 0; padding: 12px 16px; border-left: 3px solid var(--use); border-radius: 0 10px 10px 0; background: rgba(26, 44, 63, 0.65); color: #c7d6e3; font-size: 15.5px; }
+.need strong { display: block; font: 600 13px var(--display); letter-spacing: 0.06em; color: var(--use); }
 
-/* a side of the page: drivers, engineers */
+/* a side of the page: one for each use */
 .side { padding: 70px 0 30px; border-top: 1px solid rgba(36, 58, 82, 0.7); }
 .side > .wrap > header { max-width: 46em; margin-bottom: 44px; }
+.side > .wrap > header .tag { margin-bottom: 14px; }
+.side > .wrap > header .need { margin-top: 20px; }
 .kicker { font: 700 13px var(--display); letter-spacing: 0.16em; text-transform: uppercase; margin-bottom: 12px; color: var(--accent); }
-.drive-side .kicker { color: var(--green); }
 .row { display: grid; gap: 28px; align-items: center; margin-bottom: 76px; }
 @media (min-width: 960px) {
   .row { grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr); gap: 50px; }

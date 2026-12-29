@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LFS Race Engineer — telemetría, overlay en directo y muro de boxes para Live for Speed</title>
-<meta name="description" content="Aplicación gratuita y de código abierto para Live for Speed. Graba tu telemetría, ve dónde pierdes tiempo curva a curva, conduce con un overlay en directo y deja que tu ingeniero de carrera te siga desde un navegador.">
+<meta name="description" content="Aplicación gratuita y de código abierto para Live for Speed. Conduce con un overlay en directo, analiza tus vueltas curva a curva, acompaña a otro piloto como ingeniero de carrera o sigue cualquier carrera y cualquier repetición con tu propia realización.">
 <link rel="canonical" href="https://fermga.github.io/LFS-Race-Engineer/es/">
 <link rel="alternate" hreflang="en" href="https://fermga.github.io/LFS-Race-Engineer/">
 <link rel="alternate" hreflang="es" href="https://fermga.github.io/LFS-Race-Engineer/es/">
@@ -18,7 +18,7 @@
 <link rel="alternate" hreflang="x-default" href="https://fermga.github.io/LFS-Race-Engineer/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="LFS Race Engineer — telemetría, overlay en directo y muro de boxes para Live for Speed">
-<meta property="og:description" content="Aplicación gratuita y de código abierto para Live for Speed. Graba tu telemetría, ve dónde pierdes tiempo curva a curva, conduce con un overlay en directo y deja que tu ingeniero de carrera te siga desde un navegador.">
+<meta property="og:description" content="Aplicación gratuita y de código abierto para Live for Speed. Conduce con un overlay en directo, analiza tus vueltas curva a curva, acompaña a otro piloto como ingeniero de carrera o sigue cualquier carrera y cualquier repetición con tu propia realización.">
 <meta property="og:url" content="https://fermga.github.io/LFS-Race-Engineer/es/">
 <meta property="og:image" content="https://fermga.github.io/LFS-Race-Engineer/assets/img/social.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -33,8 +33,10 @@
   <header class="top">
     <a class="brand" href="../"><img src="../assets/img/logo.png" alt="" width="36" height="36">LFS Race Engineer</a>
     <nav aria-label="Secciones">
-      <a href="#drivers">Pilotos</a>
-      <a href="#engineers">Ingenieros</a>
+      <a href="#drive">Piloto</a>
+      <a href="#study">Análisis</a>
+      <a href="#wall">Ingeniero</a>
+      <a href="#watch">Espectador</a>
       <a href="#start">Cómo empezar</a>
       <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/src/lfs_telemetry/data/docs/MANUAL.es.md">Manual</a>
       <a href="https://github.com/fermga/LFS-Race-Engineer">GitHub</a>
@@ -62,7 +64,7 @@
     <div>
       <div class="eyebrow"><span>Para Live for Speed</span><span>Gratis</span><span>Código abierto</span></div>
       <h1>Tu <em>ingeniero de carrera</em> para Live for Speed</h1>
-      <p class="lead">Graba tu telemetría, encuentra la curva en la que pierdes tiempo y sigue la carrera en directo, desde el coche o desde el muro.</p>
+      <p class="lead">Graba tu telemetría, encuentra la curva en la que pierdes tiempo y vive la carrera en directo desde el coche, desde el muro o desde la grada.</p>
       <div class="cta">
         <a class="button" href="https://github.com/fermga/LFS-Race-Engineer/releases/latest" data-release="installer"><span>Descargar para Windows</span><small data-release="facts" data-version="Versión {version}">Última versión · 64 bits</small></a>
         <a class="ghost" href="https://github.com/fermga/LFS-Race-Engineer">Ver en GitHub</a>
@@ -76,63 +78,97 @@
   </section>
 
   <div class="title">
-    <h2>¿Desde dónde vives la carrera?</h2>
-    <p>Una sola aplicación para quien conduce y para quien le acompaña. Elige tu sitio.</p>
+    <h2>Cuatro maneras de usarla</h2>
+    <p>La misma aplicación sirve para conducir, para estudiar tus vueltas, para ayudar a otro piloto y para ver carreras. Elige tu sitio.</p>
   </div>
-  <section class="doors" aria-label="¿Desde dónde vives la carrera?">
-    <a class="card door d" href="#drivers">
-      <div class="pic"><img src="../assets/img/es/summary.webp" alt="" width="1600" height="960" loading="lazy" decoding="async"></div>
+  <section class="doors" aria-label="Cuatro maneras de usarla">
+    <a class="card door drive" href="#drive">
+      <div class="pic"><img src="../assets/img/es/layers.webp" alt="" width="1600" height="931" loading="lazy" decoding="async"></div>
       <div class="in">
-        <span class="tag drive">Si conduces</span>
-        <h3>Descubre dónde pierdes tiempo, y por qué</h3>
+        <span class="tag">Piloto</span>
+        <h3>Conduce con los datos a la vista</h3>
         <ul class="ticks">
-          <li>Compara dos vueltas curva a curva: frenada, velocidad mínima y salida.</li>
-          <li>26 capas sobre el juego mientras conduces: delta, mapa, radar, combustible.</li>
-          <li>Cada vuelta se guarda sola, con los tiempos oficiales de LFS.</li>
+          <li>26 capas sobre el juego: delta, mapa, radar, combustible, agarre…</li>
+          <li>En el monitor o en realidad virtual, cada una donde tú quieras.</li>
         </ul>
-        <div class="more">Todo lo que hace por el piloto ↓</div>
+        <p class="need"><strong>Qué hace falta</strong> Pulsa <b class="ui">CAPTURAR</b> antes de salir a pista.</p>
       </div>
     </a>
-    <a class="card door" href="#engineers">
+    <a class="card door study" href="#study">
+      <div class="pic"><img src="../assets/img/es/summary.webp" alt="" width="1600" height="960" loading="lazy" decoding="async"></div>
+      <div class="in">
+        <span class="tag"><b class="ui">Análisis</b></span>
+        <h3>Descubre dónde pierdes tiempo, y por qué</h3>
+        <ul class="ticks">
+          <li>Dos vueltas frente a frente, curva a curva: frenada, velocidad mínima y salida.</li>
+          <li>Ritmo de la tanda, neumáticos, frenos, amortiguadores y balance.</li>
+        </ul>
+        <p class="need"><strong>Qué hace falta</strong> Vueltas grabadas con la aplicación o importadas de una repetición.</p>
+      </div>
+    </a>
+    <a class="card door wall" href="#wall">
+      <div class="pic"><img src="../assets/img/es/pilot.webp" alt="" width="1600" height="900" loading="lazy" decoding="async"></div>
+      <div class="in">
+        <span class="tag"><b class="ui">Ingeniero de carrera</b></span>
+        <h3>Acompaña a tu piloto desde el muro</h3>
+        <ul class="ticks">
+          <li>Su cabina y los instrumentos de su coche, en directo en tu navegador.</li>
+          <li>Cada vuelta comparada curva a curva y la próxima parada, lista con su permiso.</li>
+        </ul>
+        <p class="need"><strong>Qué hace falta</strong> El piloto captura en su PC. Tú solo abres un enlace.</p>
+      </div>
+    </a>
+    <a class="card door watch" href="#watch">
       <div class="pic"><img src="../assets/img/es/monitor.webp" alt="" width="1600" height="833" loading="lazy" decoding="async"></div>
       <div class="in">
-        <span class="tag wall">Si estás en el muro</span>
-        <h3>Sigue a tu piloto desde un navegador</h3>
+        <span class="tag"><b class="ui">Espectador</b></span>
+        <h3>Mira cualquier carrera con la cámara en tus manos</h3>
         <ul class="ticks">
-          <li>Tiempos, mapa y duelos en directo, sin instalar nada.</li>
-          <li>La telemetría de tu piloto vuelta a vuelta, y su próxima parada.</li>
-          <li>La imagen del juego con rótulos de retransmisión y cámaras propias.</li>
+          <li>Carreras online en tiempo real y repeticiones, con toda la información de la sesión.</li>
+          <li>Cámaras nuevas, director automático y rótulos de retransmisión deportiva.</li>
         </ul>
-        <div class="more">Todo lo que hace por el ingeniero ↓</div>
+        <p class="need"><strong>Qué hace falta</strong> Nada que capturar: LFS abierto como espectador o con una repetición.</p>
       </div>
     </a>
   </section>
 </div>
 
-<section class="side drive-side" id="drivers">
+<section class="side drive" id="drive">
 <div class="wrap">
   <header>
-    <div class="kicker">Para pilotos</div>
-    <h2>Más rápido, vuelta tras vuelta</h2>
-    <p class="lead">Studio, la aplicación de escritorio, graba lo que hace el coche, te lo enseña mientras conduces y te lo explica cuando te bajas.</p>
+    <span class="tag">Piloto</span>
+    <h2>En pista: lo que necesitas saber, sin apartar la vista</h2>
+    <p class="lead"><b class="ui">Overlay</b> dibuja sobre el propio juego lo que hacen tu coche y la carrera en ese mismo instante.</p>
+    <p class="need"><strong>Qué hace falta</strong> Pulsa <b class="ui">CAPTURAR</b> y conduce. Si solo quieres las capas, puedes usarlas sin guardar ninguna vuelta.</p>
   </header>
   <div class="row">
     <figure><div class="shot"><a href="../assets/img/es/layers.webp"><img src="../assets/img/es/layers.webp" alt="La cabina al final de la recta con otras capas: clasificación de la carrera, esfera de delta, tendencias de ritmo y de agarre, círculo de carrera, cuentarrevoluciones, pedales y volante, y velocímetro." width="1600" height="931" loading="lazy" decoding="async"></a></div><figcaption>Un XR GTR en Blackwood, en una carrera de doce coches de IA, con las capas tal como las dibuja la aplicación con los datos de ese mismo instante.</figcaption></figure>
     <div class="words">
-      <h3>En pista: los datos que necesitas, sin apartar la vista</h3>
-      <p><b class="ui">Overlay</b> te da 26 capas independientes. Pon cada una donde quieras sobre el juego, con el tamaño y la opacidad que prefieras, o llévalas a la realidad virtual con SteamVR.</p>
+      <h3>Cada capa, donde tú digas</h3>
+      <p>Elige entre 26 capas independientes y coloca cada una sobre el juego, con el tamaño y la opacidad que prefieras. También puedes llevarlas a la realidad virtual con SteamVR.</p>
       <ul class="ticks"><li>Delta con tu mejor vuelta, en tiempo y en velocidad.</li><li>Un mapa con todo el tráfico y un radar de los coches que tienes cerca.</li><li>Vueltas de combustible, agarre de cada neumático, distancia con los rivales y banderas.</li></ul>
     </div>
   </div>
-  <div class="row flip">
+</div>
+</section>
+
+<section class="side study" id="study">
+<div class="wrap">
+  <header>
+    <span class="tag"><b class="ui">Análisis</b></span>
+    <h2>En boxes: sé el ingeniero de tus propias vueltas</h2>
+    <p class="lead">Studio, la aplicación de escritorio, guarda cada vuelta que das y te enseña en qué curva se va el tiempo, y por qué.</p>
+    <p class="need"><strong>Qué hace falta</strong> Vueltas grabadas con <b class="ui">CAPTURAR</b>, tuyas o de otro piloto. También sirven las que exportes de una repetición de LFS.</p>
+  </header>
+  <div class="row">
     <figure><div class="shot"><a href="../assets/img/es/summary.webp"><img src="../assets/img/es/summary.webp" alt="La página Resumen de Studio: tiempo de vuelta y cifras principales, delta con la vuelta de referencia, una tabla con las siete curvas de Blackwood (frenada, velocidad mínima y salida), la gráfica de velocidad y el mapa del circuito pintado por tiempo ganado o perdido." width="1600" height="960" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Resumen</b>: dos vueltas de una tanda separadas por un tercio de segundo. Casi todo se fue en la primera curva.</figcaption></figure>
     <div class="words">
-      <h3>De vuelta en boxes: adónde se va el tiempo</h3>
+      <h3>Adónde se va el tiempo</h3>
       <p><b class="ui">Análisis</b> responde a nueve preguntas sobre tus vueltas. La primera es la que importa: dónde pierdes tiempo frente a tu vuelta de referencia, curva a curva, y por qué.</p>
       <ul class="ticks"><li>Punto de frenada, velocidad mínima y salida de cada curva, junto a los de la referencia.</li><li>La trazada del mapa, pintada por tiempo ganado o perdido, velocidad, pedales o estado del neumático.</li><li>Sectores y mejor vuelta teórica, ritmo de la tanda, neumáticos, frenos, amortiguadores y balance.</li></ul>
     </div>
   </div>
-  <div class="row">
+  <div class="row flip">
     <figure><div class="shot"><a href="../assets/img/es/stint.webp"><img src="../assets/img/es/stint.webp" alt="La página Tanda de Studio: mejor vuelta y vuelta media, regularidad, mejor vuelta teórica, consumo por vuelta y vueltas que quedan de combustible, con las gráficas de tiempos y de combustible vuelta a vuelta." width="1600" height="960" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Tanda</b>: cuatro vueltas de una carrera, con la de salida fuera de las medias.</figcaption></figure>
     <div class="words">
       <h3>Graba por ti</h3>
@@ -140,7 +176,7 @@
       <ul class="ticks"><li>Ritmo, consumo por vuelta y cuántas vueltas quedan en el depósito.</li><li>Archivos CSV abiertos, que también puedes leer desde Python o la línea de comandos.</li><li>También puedes importar vueltas exportadas de una repetición de LFS.</li></ul>
     </div>
   </div>
-  <div class="row flip">
+  <div class="row">
     <figure><div class="shot"><a href="../assets/img/es/assistant.webp"><img src="../assets/img/es/assistant.webp" alt="La esquina de Studio con la tarjeta «Pregunta a tu ingeniero»: la vuelta y la curva en pantalla, tres preguntas rápidas y «¿Ganaría tiempo frenando más tarde aquí?» ya escrita. Detrás, el mapa con la primera curva de Blackwood en rojo, donde se pierde tiempo." width="1600" height="1104" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Pregunta a tu ingeniero</b>: la vuelta y la curva en pantalla, y una pregunta sobre ellas. Tu asistente se abre con la pregunta escrita, y la envías tú.</figcaption></figure>
     <div class="words">
       <h3>Pregunta al asistente que ya usas</h3>
@@ -152,35 +188,55 @@
 </div>
 </section>
 
-<section class="side" id="engineers">
+<section class="side wall" id="wall">
 <div class="wrap">
   <header>
-    <div class="kicker">Para ingenieros de carrera</div>
-    <h2>El muro de boxes, en una pestaña del navegador</h2>
-    <p class="lead"><b class="ui">Observador</b> sirve una página desde el PC que tiene LFS. Ábrela en una segunda pantalla, una tableta o un móvil: no hay nada que instalar.</p>
+    <span class="tag"><b class="ui">Ingeniero de carrera</b></span>
+    <h2>En el muro: ves lo que ve tu piloto</h2>
+    <p class="lead">En <b class="ui">Observador</b>, el modo <b class="ui">Ingeniero de carrera</b> lleva a tu navegador la pantalla del piloto, si la comparte, y los datos que solo sabe su PC. Funciona en la misma red, o por Internet con un enlace privado que autoriza el piloto.</p>
+    <p class="need"><strong>Qué hace falta</strong> El piloto tiene la aplicación y captura mientras conduce. Tú abres su enlace en un PC, una tableta o un móvil, sin instalar nada.</p>
   </header>
   <div class="row">
-    <figure><div class="shot"><a href="../assets/img/es/spectator.webp"><img src="../assets/img/es/spectator.webp" alt="La página del Observador en modo espectador: clasificación de doce coches con diferencias, intervalos, última vuelta por sectores y mejor vuelta, junto al mapa del circuito con la posición de cada coche." width="1600" height="800" loading="lazy" decoding="async"></a></div><figcaption>La clasificación y el mapa de una carrera de doce coches, tal como los ve cualquier navegador.</figcaption></figure>
+    <figure><div class="shot"><a href="../assets/img/es/pilot.webp"><img src="../assets/img/es/pilot.webp" alt="La página Piloto del ingeniero de carrera. A la izquierda, los instrumentos del coche: delta, velocímetro, marcha, pedales, cuentarrevoluciones, agarre de los neumáticos, tráfico, radar, ritmo y combustible. A la derecha, la cabina del piloto en plena curva, con tres coches delante, y el mapa del circuito." width="1600" height="900" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Piloto</b>: los instrumentos del coche y lo que se ve desde su asiento en ese mismo instante.</figcaption></figure>
     <div class="words">
-      <h3>Sigue cualquier sesión en directo</h3>
-      <p>En modo <b class="ui">Espectador</b>, la página enseña los tiempos de unos entrenamientos, una clasificación o una carrera, en directo o desde una repetición multijugador, con todos los coches en el mapa.</p>
-      <ul class="ticks"><li>Diferencias, intervalos y sectores, con los colores de una pantalla de cronometraje.</li><li>En tu red, o por Internet con un enlace privado que autoriza el anfitrión.</li><li>Todos los navegadores empiezan en modo de solo lectura.</li></ul>
+      <h3>La cabina y los datos, a la vez</h3>
+      <p>Ves la ventana del juego del piloto con la cámara que tenga puesta: mientras conduce, su cabina. Al lado, los instrumentos de su coche.</p>
+      <ul class="ticks"><li>Velocidad, marcha, pedales, volante y agarre de cada neumático.</li><li>Combustible hasta la meta, temperaturas y los coches que tiene cerca.</li><li>La próxima parada en boxes, preparada desde la página con permiso del piloto.</li></ul>
     </div>
   </div>
   <div class="row flip">
     <figure><div class="shot"><a href="../assets/img/es/laps.webp"><img src="../assets/img/es/laps.webp" alt="La página Vueltas del ingeniero de carrera: tabla de vueltas con sectores y consumo, ritmo y velocidad punta vuelta a vuelta, mapa del circuito pintado por tiempo ganado o perdido, tabla curva a curva y gráficas de velocidad, acelerador, freno, dirección y marcha." width="1600" height="1000" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Vueltas</b>: la última frente a la mejor de la tanda, dos décimas más lenta, y dónde.</figcaption></figure>
     <div class="words">
-      <h3>El coche de tu piloto, en tu pantalla</h3>
-      <p>En modo <b class="ui">Ingeniero de carrera</b>, la página añade lo que solo sabe el PC del piloto: combustible, neumáticos, pedales y todas las vueltas de la sesión, comparadas curva a curva mientras el coche sigue en pista.</p>
-      <ul class="ticks"><li>Ritmo, sectores y consumo de cada vuelta en cuanto termina.</li><li>Dónde ganó o perdió la última vuelta frente a la referencia, en el mapa y en las gráficas.</li><li>La próxima parada en boxes, preparada desde la página con permiso del piloto.</li></ul>
+      <h3>Cada vuelta, en cuanto termina</h3>
+      <p>Las vueltas de la sesión se comparan curva a curva mientras el coche sigue en pista, igual que en <b class="ui">Análisis</b>.</p>
+      <ul class="ticks"><li>Ritmo, sectores y consumo de cada una.</li><li>Dónde ganó o perdió la última vuelta frente a la referencia, en el mapa y en las gráficas.</li><li>También frente a la mejor vuelta de otro coche de la sesión.</li></ul>
     </div>
   </div>
+</div>
+</section>
+
+<section class="side watch" id="watch">
+<div class="wrap">
+  <header>
+    <span class="tag"><b class="ui">Espectador</b></span>
+    <h2>En la grada: la carrera entera, con la realización en tus manos</h2>
+    <p class="lead">En <b class="ui">Observador</b>, el modo <b class="ui">Espectador</b> sigue en tiempo real una carrera online en la que no corres, o una repetición multijugador, como en una retransmisión deportiva.</p>
+    <p class="need"><strong>Qué hace falta</strong> No hay que capturar nada, y los pilotos no necesitan la aplicación. Basta con tener LFS en tu PC, dentro de la sesión como espectador o con la repetición abierta.</p>
+  </header>
   <div class="row">
+    <figure><div class="shot"><a href="../assets/img/es/spectator.webp"><img src="../assets/img/es/spectator.webp" alt="La página del Observador en modo espectador: clasificación de doce coches con diferencias, intervalos, última vuelta por sectores y mejor vuelta, junto al mapa del circuito con la posición de cada coche." width="1600" height="800" loading="lazy" decoding="async"></a></div><figcaption>La clasificación y el mapa de una carrera de doce coches, tal como los ve cualquier navegador.</figcaption></figure>
+    <div class="words">
+      <h3>Toda la sesión, en una página</h3>
+      <p>Los tiempos, el mapa y los duelos de todos los coches, al momento, en unos entrenamientos, una clasificación o una carrera.</p>
+      <ul class="ticks"><li>Diferencias, intervalos y sectores, con los colores de una pantalla de cronometraje.</li><li>Paradas, banderas, incidentes y mejores vueltas, según ocurren.</li><li>Quien quiera puede mirar contigo desde su navegador, en tu red o por Internet con un enlace privado.</li></ul>
+    </div>
+  </div>
+  <div class="row flip">
     <figure><div class="shot"><a href="../assets/img/es/monitor.webp"><img src="../assets/img/es/monitor.webp" alt="El monitor de retransmisión del Observador: un grupo de coches GTR en Blackwood visto desde una cámara de pista, con la torre de clasificación, un rótulo del piloto en pantalla y otro del duelo por la séptima plaza." width="1600" height="833" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Monitor</b> con los <b class="ui">Rótulos</b> puestos: la torre, el piloto en pantalla y el duelo en el que está metido.</figcaption></figure>
     <div class="words">
       <h3>Pon la carrera en antena</h3>
       <p>Comparte la imagen del juego y la página se convierte en un monitor de retransmisión. <b class="ui">Realización</b> elige el coche y la cámara que ven todos, y <b class="ui">Rótulos</b> pone los grafismos sobre la imagen.</p>
-      <ul class="ticks"><li>Realización automática que va a buscar los duelos.</li><li>Cámaras propias: planos que siguen a un coche y cámaras a pie de pista.</li><li>Torre de clasificación, rótulo del piloto y rótulo del duelo.</li></ul>
+      <ul class="ticks"><li>Un director automático que busca los duelos, cambia de plano mientras duran y dice por qué.</li><li>Cámaras nuevas, además de las del juego: planos que viajan con un coche y cámaras a pie de pista.</li><li>Torre de clasificación, rótulo del piloto y rótulo del duelo.</li></ul>
     </div>
   </div>
 </div>
@@ -195,7 +251,7 @@
   <div class="steps">
     <div class="card step"><h3>Instálalo</h3><p>Descarga el instalador para Windows de 64 bits y ábrelo. Para actualizar, instala la versión nueva encima: tus vueltas y tus ajustes se conservan.</p></div>
     <div class="card step"><h3>Conecta LFS</h3><p>Abre <b class="ui">Configurar LFS…</b> y Studio prepara el juego por ti. También puedes copiar los ajustes a mano.</p></div>
-    <div class="card step"><h3>Conduce</h3><p>Elige tus capas en <b class="ui">Overlay</b>, pulsa <b class="ui">CAPTURAR</b> y sal a pista. Tus vueltas te esperan en <b class="ui">Análisis</b>.</p></div>
+    <div class="card step"><h3>Conduce, o mira</h3><p>Para conducir, elige tus capas en <b class="ui">Overlay</b>, pulsa <b class="ui">CAPTURAR</b> y sal a pista. Para ver una carrera o una repetición, abre <b class="ui">Observador</b> y elige <b class="ui">Espectador</b>.</p></div>
   </div>
   <h3>Qué necesitas</h3>
   <ul class="needs">

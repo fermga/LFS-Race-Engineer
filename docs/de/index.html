@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LFS Race Engineer — Telemetrie, Live-Overlay und Boxenmauer für Live for Speed</title>
-<meta name="description" content="Kostenlose Open-Source-Anwendung für Live for Speed. Zeichne deine Telemetrie auf, sieh Kurve für Kurve, wo du Zeit verlierst, fahre mit einem Live-Overlay und lass dich von deinem Renningenieur im Browser begleiten.">
+<meta name="description" content="Kostenlose Open-Source-Anwendung für Live for Speed. Fahre mit einem Live-Overlay, untersuche deine Runden Kurve für Kurve, begleite einen anderen Fahrer als Renningenieur oder verfolge jedes Rennen und jede Wiederholung mit deiner eigenen Regie.">
 <link rel="canonical" href="https://fermga.github.io/LFS-Race-Engineer/de/">
 <link rel="alternate" hreflang="en" href="https://fermga.github.io/LFS-Race-Engineer/">
 <link rel="alternate" hreflang="es" href="https://fermga.github.io/LFS-Race-Engineer/es/">
@@ -18,7 +18,7 @@
 <link rel="alternate" hreflang="x-default" href="https://fermga.github.io/LFS-Race-Engineer/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="LFS Race Engineer — Telemetrie, Live-Overlay und Boxenmauer für Live for Speed">
-<meta property="og:description" content="Kostenlose Open-Source-Anwendung für Live for Speed. Zeichne deine Telemetrie auf, sieh Kurve für Kurve, wo du Zeit verlierst, fahre mit einem Live-Overlay und lass dich von deinem Renningenieur im Browser begleiten.">
+<meta property="og:description" content="Kostenlose Open-Source-Anwendung für Live for Speed. Fahre mit einem Live-Overlay, untersuche deine Runden Kurve für Kurve, begleite einen anderen Fahrer als Renningenieur oder verfolge jedes Rennen und jede Wiederholung mit deiner eigenen Regie.">
 <meta property="og:url" content="https://fermga.github.io/LFS-Race-Engineer/de/">
 <meta property="og:image" content="https://fermga.github.io/LFS-Race-Engineer/assets/img/social.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -33,8 +33,10 @@
   <header class="top">
     <a class="brand" href="../"><img src="../assets/img/logo.png" alt="" width="36" height="36">LFS Race Engineer</a>
     <nav aria-label="Bereiche">
-      <a href="#drivers">Fahrer</a>
-      <a href="#engineers">Ingenieure</a>
+      <a href="#drive">Fahrer</a>
+      <a href="#study">Analyse</a>
+      <a href="#wall">Ingenieur</a>
+      <a href="#watch">Zuschauer</a>
       <a href="#start">Erste Schritte</a>
       <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/src/lfs_telemetry/data/docs/MANUAL.de.md">Handbuch</a>
       <a href="https://github.com/fermga/LFS-Race-Engineer">GitHub</a>
@@ -62,7 +64,7 @@
     <div>
       <div class="eyebrow"><span>Für Live for Speed</span><span>Kostenlos</span><span>Open Source</span></div>
       <h1>Dein <em>Renningenieur</em> für Live for Speed</h1>
-      <p class="lead">Zeichne deine Telemetrie auf, finde die Kurve, in der du Zeit verlierst, und verfolge das Rennen live, aus dem Auto oder von der Boxenmauer.</p>
+      <p class="lead">Zeichne deine Telemetrie auf, finde die Kurve, in der du Zeit verlierst, und erlebe das Rennen live aus dem Auto, von der Boxenmauer oder von der Tribüne.</p>
       <div class="cta">
         <a class="button" href="https://github.com/fermga/LFS-Race-Engineer/releases/latest" data-release="installer"><span>Für Windows herunterladen</span><small data-release="facts" data-version="Version {version}">Neueste Version · 64 Bit</small></a>
         <a class="ghost" href="https://github.com/fermga/LFS-Race-Engineer">Auf GitHub ansehen</a>
@@ -76,71 +78,105 @@
   </section>
 
   <div class="title">
-    <h2>Von wo aus erlebst du das Rennen?</h2>
-    <p>Eine Anwendung für alle, die fahren, und für alle, die sie begleiten. Such dir deinen Platz aus.</p>
+    <h2>Vier Arten, die Anwendung zu nutzen</h2>
+    <p>Dieselbe Anwendung, um zu fahren, deine Runden zu untersuchen, einem anderen Fahrer zu helfen und Rennen anzusehen. Such dir deinen Platz aus.</p>
   </div>
-  <section class="doors" aria-label="Von wo aus erlebst du das Rennen?">
-    <a class="card door d" href="#drivers">
-      <div class="pic"><img src="../assets/img/de/summary.webp" alt="" width="1600" height="960" loading="lazy" decoding="async"></div>
+  <section class="doors" aria-label="Vier Arten, die Anwendung zu nutzen">
+    <a class="card door drive" href="#drive">
+      <div class="pic"><img src="../assets/img/de/layers.webp" alt="" width="1600" height="931" loading="lazy" decoding="async"></div>
       <div class="in">
-        <span class="tag drive">Wenn du fährst</span>
-        <h3>Wisse, wo du Zeit verlierst, und warum</h3>
+        <span class="tag">Fahrer</span>
+        <h3>Fahre mit den Daten im Blick</h3>
         <ul class="ticks">
-          <li>Vergleiche zwei Runden Kurve für Kurve: Bremsen, Mindesttempo, Ausgang.</li>
-          <li>26 Ebenen über dem Spiel, während du fährst: Delta, Karte, Radar, Kraftstoff.</li>
-          <li>Jede Runde wird von selbst gespeichert, mit den offiziellen Zeiten von LFS.</li>
+          <li>26 Ebenen über dem Spiel: Delta, Karte, Radar, Kraftstoff, Grip …</li>
+          <li>Auf dem Monitor oder in der virtuellen Realität, jede dort, wo du sie haben willst.</li>
         </ul>
-        <div class="more">Alles, was sie für Fahrer tut ↓</div>
+        <p class="need"><strong>Das brauchst du</strong> Drücke <b class="ui">AUFNEHMEN</b>, bevor du rausfährst.</p>
       </div>
     </a>
-    <a class="card door" href="#engineers">
+    <a class="card door study" href="#study">
+      <div class="pic"><img src="../assets/img/de/summary.webp" alt="" width="1600" height="960" loading="lazy" decoding="async"></div>
+      <div class="in">
+        <span class="tag"><b class="ui">Analyse</b></span>
+        <h3>Wisse, wo du Zeit verlierst, und warum</h3>
+        <ul class="ticks">
+          <li>Zwei Runden nebeneinander, Kurve für Kurve: Bremsen, Mindesttempo, Ausgang.</li>
+          <li>Stint-Tempo, Reifen, Bremsen, Dämpfer und Balance.</li>
+        </ul>
+        <p class="need"><strong>Das brauchst du</strong> Runden, die du mit der Anwendung aufgenommen oder aus einer Wiederholung importiert hast.</p>
+      </div>
+    </a>
+    <a class="card door wall" href="#wall">
+      <div class="pic"><img src="../assets/img/de/pilot.webp" alt="" width="1600" height="900" loading="lazy" decoding="async"></div>
+      <div class="in">
+        <span class="tag"><b class="ui">Renningenieur</b></span>
+        <h3>Begleite deinen Fahrer von der Boxenmauer</h3>
+        <ul class="ticks">
+          <li>Sein Cockpit und die Instrumente seines Autos, live in deinem Browser.</li>
+          <li>Jede Runde Kurve für Kurve verglichen und der nächste Stopp vorbereitet, mit seiner Erlaubnis.</li>
+        </ul>
+        <p class="need"><strong>Das brauchst du</strong> Der Fahrer startet die Aufnahme auf seinem PC. Du öffnest nur einen Link.</p>
+      </div>
+    </a>
+    <a class="card door watch" href="#watch">
       <div class="pic"><img src="../assets/img/de/monitor.webp" alt="" width="1600" height="833" loading="lazy" decoding="async"></div>
       <div class="in">
-        <span class="tag wall">Wenn du an der Boxenmauer stehst</span>
-        <h3>Begleite deinen Fahrer im Browser</h3>
+        <span class="tag"><b class="ui">Zuschauer</b></span>
+        <h3>Sieh dir jedes Rennen an, mit der Kamera in deiner Hand</h3>
         <ul class="ticks">
-          <li>Zeiten, Karte und Zweikämpfe live, ohne etwas zu installieren.</li>
-          <li>Die Telemetrie deines Fahrers Runde für Runde und sein nächster Stopp.</li>
-          <li>Das Bild des Spiels mit Einblendungen und eigenen Kameras.</li>
+          <li>Online-Rennen in Echtzeit und Wiederholungen, mit allen Informationen der Sitzung.</li>
+          <li>Neue Kameras, automatische Regie und Einblendungen wie in einer Sportübertragung.</li>
         </ul>
-        <div class="more">Alles, was sie für Ingenieure tut ↓</div>
+        <p class="need"><strong>Das brauchst du</strong> Keine Aufnahme nötig: LFS ist als Zuschauer oder mit einer Wiederholung geöffnet.</p>
       </div>
     </a>
   </section>
 </div>
 
-<section class="side drive-side" id="drivers">
+<section class="side drive" id="drive">
 <div class="wrap">
   <header>
-    <div class="kicker">Für Fahrer</div>
-    <h2>Schneller, Runde für Runde</h2>
-    <p class="lead">Studio, die Desktop-Anwendung, zeichnet auf, was das Auto macht, zeigt es dir beim Fahren und erklärt es dir, wenn du stehst.</p>
+    <span class="tag">Fahrer</span>
+    <h2>Auf der Strecke: was du wissen musst, ohne wegzusehen</h2>
+    <p class="lead"><b class="ui">Overlay</b> zeichnet direkt über das Spiel, was dein Auto und das Rennen in genau diesem Moment tun.</p>
+    <p class="need"><strong>Das brauchst du</strong> Drücke <b class="ui">AUFNEHMEN</b> und fahre los. Wenn du nur die Ebenen willst, kannst du sie nutzen, ohne eine einzige Runde zu speichern.</p>
   </header>
   <div class="row">
     <figure><div class="shot"><a href="../assets/img/de/layers.webp"><img src="../assets/img/de/layers.webp" alt="Das Cockpit am Ende der Geraden mit anderen Ebenen: Klassement, Delta-Anzeige, Verlauf von Tempo und Grip, Rennkreis, Drehzahlmesser, Pedale und Lenkrad sowie Tacho." width="1600" height="931" loading="lazy" decoding="async"></a></div><figcaption>Ein XR GTR in Blackwood in einem Rennen mit zwölf KI-Autos, mit den Ebenen so, wie die Anwendung sie aus den Daten genau dieses Augenblicks zeichnet.</figcaption></figure>
     <div class="words">
-      <h3>Auf der Strecke: die Daten, die du brauchst, ohne wegzusehen</h3>
-      <p><b class="ui">Overlay</b> bietet dir 26 unabhängige Ebenen. Setze jede dorthin, wo du sie im Spiel haben willst, in Größe und Deckkraft nach Wunsch, oder spiegle sie in SteamVR.</p>
+      <h3>Jede Ebene dort, wo du sie willst</h3>
+      <p>Wähle aus 26 unabhängigen Ebenen und setze jede über das Spiel, in Größe und Deckkraft nach Wunsch. Mit SteamVR kannst du sie auch in die virtuelle Realität mitnehmen.</p>
       <ul class="ticks"><li>Delta zu deiner besten Runde, in Zeit und Geschwindigkeit.</li><li>Eine Karte mit dem ganzen Verkehr und ein Radar für die Autos um dich herum.</li><li>Reichweite in Runden, Grip jedes Reifens, Abstände nach vorn und hinten, Flaggen.</li></ul>
     </div>
   </div>
-  <div class="row flip">
+</div>
+</section>
+
+<section class="side study" id="study">
+<div class="wrap">
+  <header>
+    <span class="tag"><b class="ui">Analyse</b></span>
+    <h2>An der Box: sei der Ingenieur deiner eigenen Runden</h2>
+    <p class="lead">Studio, die Desktop-Anwendung, speichert jede Runde, die du fährst, und zeigt dir, in welcher Kurve die Zeit bleibt, und warum.</p>
+    <p class="need"><strong>Das brauchst du</strong> Mit <b class="ui">AUFNEHMEN</b> aufgezeichnete Runden, deine eigenen oder die eines anderen Fahrers. Auch Runden, die du aus einer LFS-Wiederholung exportierst, eignen sich.</p>
+  </header>
+  <div class="row">
     <figure><div class="shot"><a href="../assets/img/de/summary.webp"><img src="../assets/img/de/summary.webp" alt="Die Seite Übersicht von Studio: Rundenzeit und Kennzahlen, das Delta zur Referenzrunde, eine Tabelle der sieben Kurven von Blackwood mit Bremspunkt, Mindesttempo und Ausgang, der Geschwindigkeitsverlauf und die Streckenkarte, eingefärbt nach gewonnener oder verlorener Zeit." width="1600" height="960" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Übersicht</b>: zwei Runden eines Stints, eine Drittelsekunde auseinander. Fast alles ging in der ersten Kurve verloren.</figcaption></figure>
     <div class="words">
-      <h3>Zurück an der Box: wohin die Zeit geht</h3>
+      <h3>Wohin die Zeit geht</h3>
       <p><b class="ui">Analyse</b> beantwortet neun Fragen zu deinen Runden. Die erste ist die wichtigste: wo du gegenüber deiner Referenzrunde Zeit verlierst, Kurve für Kurve, und warum.</p>
       <ul class="ticks"><li>Bremspunkt, Mindesttempo und Ausgang jeder Kurve neben denen der Referenz.</li><li>Die Linie auf der Karte, eingefärbt nach gewonnener oder verlorener Zeit, Tempo, Pedalen oder Reifenzustand.</li><li>Sektoren und theoretische Bestzeit, Stint-Tempo, Reifen, Bremsen, Dämpfer und Balance.</li></ul>
     </div>
   </div>
-  <div class="row">
+  <div class="row flip">
     <figure><div class="shot"><a href="../assets/img/de/stint.webp"><img src="../assets/img/de/stint.webp" alt="Die Seite Stint von Studio: beste und mittlere Runde, Konstanz, theoretische Bestzeit, Verbrauch pro Runde und verbleibende Reichweite, mit den Diagrammen der Rundenzeiten und des Kraftstoffs Runde für Runde." width="1600" height="960" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Stint</b>: vier Runden eines Rennens, die Runde mit stehendem Start zählt nicht zum Mittel.</figcaption></figure>
     <div class="words">
       <h3>Sie zeichnet für dich auf</h3>
       <p>Drücke <b class="ui">AUFNEHMEN</b> und fahr los. Jede Runde wird eine eigene Datei mit den Zeiten von LFS, und das Aufgezeichnete bleibt auf der Festplatte, falls die Sitzung abbricht.</p>
-      <ul class="ticks"><li>Tempo, Verbrauch pro Runde und wie viele Runden noch im Tank sind.</li><li>Offene CSV-Dateien, die du auch mit Python oder über die Kommandozeile lesen kannst.</li><li>Auch aus einem LFS-Replay exportierte Runden lassen sich importieren.</li></ul>
+      <ul class="ticks"><li>Tempo, Verbrauch pro Runde und wie viele Runden noch im Tank sind.</li><li>Offene CSV-Dateien, die du auch mit Python oder über die Kommandozeile lesen kannst.</li><li>Auch aus einer LFS-Wiederholung exportierte Runden lassen sich importieren.</li></ul>
     </div>
   </div>
-  <div class="row flip">
+  <div class="row">
     <figure><div class="shot"><a href="../assets/img/de/assistant.webp"><img src="../assets/img/de/assistant.webp" alt="Die Ecke von Studio mit der Sprechblase „Frag deinen Ingenieur“: Runde und Kurve auf dem Bildschirm, drei Schnellfragen und „Würde späteres Bremsen hier Zeit bringen?“, schon geschrieben. Dahinter die Streckenkarte mit der ersten Kurve von Blackwood in Rot, wo die Zeit verloren geht." width="1600" height="1104" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Frag deinen Ingenieur</b>: Runde und Kurve auf dem Bildschirm und eine Frage dazu. Dein Assistent öffnet sich mit der fertigen Frage, und du schickst sie ab.</figcaption></figure>
     <div class="words">
       <h3>Frag den Assistenten, den du schon benutzt</h3>
@@ -152,35 +188,55 @@
 </div>
 </section>
 
-<section class="side" id="engineers">
+<section class="side wall" id="wall">
 <div class="wrap">
   <header>
-    <div class="kicker">Für Renningenieure</div>
-    <h2>Die Boxenmauer in einem Browser-Tab</h2>
-    <p class="lead"><b class="ui">Beobachter</b> stellt eine Seite von dem PC bereit, auf dem LFS läuft. Öffne sie auf einem zweiten Bildschirm, einem Tablet oder einem Handy: Zu installieren gibt es nichts.</p>
+    <span class="tag"><b class="ui">Renningenieur</b></span>
+    <h2>An der Boxenmauer: du siehst, was dein Fahrer sieht</h2>
+    <p class="lead">Im <b class="ui">Beobachter</b> bringt der Modus <b class="ui">Renningenieur</b> den Bildschirm des Fahrers in deinen Browser, wenn er ihn teilt, und die Daten, die nur sein PC kennt. Das funktioniert im selben Netzwerk oder über das Internet mit einem privaten Link, den der Fahrer freigibt.</p>
+    <p class="need"><strong>Das brauchst du</strong> Der Fahrer hat die Anwendung und nimmt auf, während er fährt. Du öffnest seinen Link auf einem PC, einem Tablet oder einem Handy, ohne etwas zu installieren.</p>
   </header>
   <div class="row">
-    <figure><div class="shot"><a href="../assets/img/de/spectator.webp"><img src="../assets/img/de/spectator.webp" alt="Die Seite des Beobachters im Zuschauermodus: Klassement von zwölf Autos mit Abständen, Intervallen, letzter Runde nach Sektoren und bester Runde, daneben die Streckenkarte mit der Position jedes Autos." width="1600" height="800" loading="lazy" decoding="async"></a></div><figcaption>Klassement und Karte eines Rennens mit zwölf Autos, so wie jeder Browser sie sieht.</figcaption></figure>
+    <figure><div class="shot"><a href="../assets/img/de/pilot.webp"><img src="../assets/img/de/pilot.webp" alt="Die Seite Fahrer des Renningenieurs. Links die Instrumente des Autos: Delta, Tachometer, Gang, Pedale, Drehzahlmesser, Grip der Reifen, Verkehr, Radar, Rundentempo und Kraftstoff. Rechts das Cockpit des Fahrers mitten in einer Kurve, mit drei Autos davor, und die Streckenkarte." width="1600" height="900" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Fahrer</b>: die Instrumente des Autos und der Blick von seinem Sitz im selben Moment.</figcaption></figure>
     <div class="words">
-      <h3>Verfolge jede Sitzung live</h3>
-      <p>Im Modus <b class="ui">Zuschauer</b> zeigt die Seite die Zeiten eines Trainings, eines Qualifyings oder eines Rennens, live oder aus einem Mehrspieler-Replay, mit allen Autos auf der Karte.</p>
-      <ul class="ticks"><li>Abstände, Intervalle und Sektoren in den Farben eines Zeitenmonitors.</li><li>In deinem Netzwerk oder über das Internet mit einem privaten Link, den der Gastgeber freigibt.</li><li>Jeder Browser beginnt nur mit Leserechten.</li></ul>
+      <h3>Cockpit und Daten zugleich</h3>
+      <p>Du siehst das Spielfenster des Fahrers mit der Kamera, die er gerade benutzt: beim Fahren sein Cockpit. Daneben die Instrumente seines Autos.</p>
+      <ul class="ticks"><li>Geschwindigkeit, Gang, Pedale, Lenkung und Grip jedes Reifens.</li><li>Kraftstoff bis ins Ziel, Temperaturen und die Autos um ihn herum.</li><li>Der nächste Boxenstopp, auf der Seite vorbereitet, mit Erlaubnis des Fahrers.</li></ul>
     </div>
   </div>
   <div class="row flip">
     <figure><div class="shot"><a href="../assets/img/de/laps.webp"><img src="../assets/img/de/laps.webp" alt="Die Seite Runden des Renningenieurs: Rundentabelle mit Sektoren und Kraftstoff, Tempo und Höchstgeschwindigkeit Runde für Runde, Streckenkarte nach gewonnener oder verlorener Zeit, Tabelle Kurve für Kurve sowie Verläufe von Geschwindigkeit, Gas, Bremse, Lenkung und Gang." width="1600" height="1000" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Runden</b>: die letzte gegen die beste des Stints, zwei Zehntel langsamer, und wo.</figcaption></figure>
     <div class="words">
-      <h3>Das Auto deines Fahrers auf deinem Bildschirm</h3>
-      <p>Im Modus <b class="ui">Renningenieur</b> zeigt die Seite zusätzlich, was nur der PC des Fahrers weiß: Kraftstoff, Reifen, Pedale und jede Runde der Sitzung, Kurve für Kurve verglichen, während das Auto noch fährt.</p>
-      <ul class="ticks"><li>Tempo, Sektoren und Verbrauch jeder Runde, sobald sie endet.</li><li>Wo die letzte Runde gegenüber der Referenz gewonnen oder verloren hat, auf der Karte und in den Kurven.</li><li>Der nächste Boxenstopp, auf der Seite vorbereitet, mit Erlaubnis des Fahrers.</li></ul>
+      <h3>Jede Runde, sobald sie endet</h3>
+      <p>Die Runden der Sitzung werden Kurve für Kurve verglichen, während das Auto noch fährt, genau wie unter <b class="ui">Analyse</b>.</p>
+      <ul class="ticks"><li>Tempo, Sektoren und Verbrauch jeder Runde.</li><li>Wo die letzte Runde gegenüber der Referenz gewonnen oder verloren hat, auf der Karte und in den Kurven.</li><li>Auch gegen die beste Runde eines anderen Autos der Sitzung.</li></ul>
     </div>
   </div>
+</div>
+</section>
+
+<section class="side watch" id="watch">
+<div class="wrap">
+  <header>
+    <span class="tag"><b class="ui">Zuschauer</b></span>
+    <h2>Auf der Tribüne: das ganze Rennen, und du führst Regie</h2>
+    <p class="lead">Im <b class="ui">Beobachter</b> verfolgt der Modus <b class="ui">Zuschauer</b> in Echtzeit ein Online-Rennen, in dem du nicht mitfährst, oder eine Mehrspieler-Wiederholung, wie in einer Sportübertragung.</p>
+    <p class="need"><strong>Das brauchst du</strong> Du musst nichts aufnehmen, und die Fahrer brauchen die Anwendung nicht. Es genügt LFS auf deinem PC, als Zuschauer in der Sitzung oder mit geöffneter Wiederholung.</p>
+  </header>
   <div class="row">
+    <figure><div class="shot"><a href="../assets/img/de/spectator.webp"><img src="../assets/img/de/spectator.webp" alt="Die Seite des Beobachters im Zuschauermodus: Klassement von zwölf Autos mit Abständen, Intervallen, letzter Runde nach Sektoren und bester Runde, daneben die Streckenkarte mit der Position jedes Autos." width="1600" height="800" loading="lazy" decoding="async"></a></div><figcaption>Klassement und Karte eines Rennens mit zwölf Autos, so wie jeder Browser sie sieht.</figcaption></figure>
+    <div class="words">
+      <h3>Die ganze Sitzung auf einer Seite</h3>
+      <p>Zeiten, Karte und Zweikämpfe aller Autos in Echtzeit, im Training, im Qualifying oder im Rennen.</p>
+      <ul class="ticks"><li>Abstände, Intervalle und Sektoren in den Farben eines Zeitenmonitors.</li><li>Stopps, Flaggen, Vorfälle und beste Runden, sobald sie passieren.</li><li>Wer will, schaut im eigenen Browser mit, in deinem Netzwerk oder über das Internet mit einem privaten Link.</li></ul>
+    </div>
+  </div>
+  <div class="row flip">
     <figure><div class="shot"><a href="../assets/img/de/monitor.webp"><img src="../assets/img/de/monitor.webp" alt="Der Übertragungsmonitor des Beobachters: eine Gruppe von GTR-Autos in Blackwood, gesehen von einer Kamera an der Strecke, mit Klassement-Turm, einer Einblendung für den Fahrer im Bild und einer für den Kampf um Platz sieben." width="1600" height="833" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">Monitor</b> mit <b class="ui">Einblendungen</b>: der Turm, der Fahrer im Bild und der Zweikampf, in dem er steckt.</figcaption></figure>
     <div class="words">
       <h3>Bring das Rennen auf Sendung</h3>
       <p>Teile das Bild des Spiels, und die Seite wird zum Übertragungsmonitor. <b class="ui">Regie</b> wählt das Auto und die Kamera, die alle sehen, und <b class="ui">Einblendungen</b> legt die Grafiken über das Bild.</p>
-      <ul class="ticks"><li>Eine automatische Regie, die sich die Zweikämpfe sucht.</li><li>Eigene Kameras: Einstellungen, die einem Auto folgen, und Kameras an der Strecke.</li><li>Klassement-Turm, Fahrereinblendung und Zweikampf-Einblendung.</li></ul>
+      <ul class="ticks"><li>Eine automatische Regie, die sich die Zweikämpfe sucht, dabei die Einstellung wechselt und sagt, warum.</li><li>Neue Kameras neben denen des Spiels: Fahrten, die ein Auto begleiten, und Kameras an der Strecke.</li><li>Klassement-Turm, Fahrereinblendung und Zweikampf-Einblendung.</li></ul>
     </div>
   </div>
 </div>
@@ -195,7 +251,7 @@
   <div class="steps">
     <div class="card step"><h3>Installieren</h3><p>Lade das Installationsprogramm für 64-Bit-Windows herunter und starte es. Zum Aktualisieren installierst du die neue Version einfach darüber: Runden und Einstellungen bleiben erhalten.</p></div>
     <div class="card step"><h3>LFS verbinden</h3><p>Öffne <b class="ui">LFS konfigurieren…</b>, und Studio richtet das Spiel für dich ein. Du kannst die Einstellungen auch von Hand kopieren.</p></div>
-    <div class="card step"><h3>Fahren</h3><p>Wähle deine Ebenen unter <b class="ui">Overlay</b>, drücke <b class="ui">AUFNEHMEN</b> und fahr raus. Deine Runden warten unter <b class="ui">Analyse</b>.</p></div>
+    <div class="card step"><h3>Fahren oder zuschauen</h3><p>Zum Fahren wählst du deine Ebenen unter <b class="ui">Overlay</b>, drückst <b class="ui">AUFNEHMEN</b> und fährst raus. Für ein Rennen oder eine Wiederholung öffnest du <b class="ui">Beobachter</b> und wählst <b class="ui">Zuschauer</b>.</p></div>
   </div>
   <h3>Was du brauchst</h3>
   <ul class="needs">

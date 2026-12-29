@@ -24,8 +24,10 @@
   <header class="top">
     <a class="brand" href="{{home}}"><img src="{{root}}assets/img/logo.png" alt="" width="36" height="36">LFS Race Engineer</a>
     <nav aria-label="{{t:nav_label}}">
-      <a href="#drivers">{{t:nav_drivers}}</a>
-      <a href="#engineers">{{t:nav_engineers}}</a>
+      <a href="#drive">{{t:nav_drive}}</a>
+      <a href="#study">{{t:nav_study}}</a>
+      <a href="#wall">{{t:nav_wall}}</a>
+      <a href="#watch">{{t:nav_watch}}</a>
       <a href="#start">{{t:nav_start}}</a>
       <a href="{{manual}}">{{t:nav_manual}}</a>
       <a href="{{repo}}">GitHub</a>
@@ -63,41 +65,64 @@
     <p>{{t:doors_lead}}</p>
   </div>
   <section class="doors" aria-label="{{t:doors_title}}">
-    <a class="card door d" href="#drivers">
-      <div class="pic">{{img:summary||lazy}}</div>
+    <a class="card door drive" href="#drive">
+      <div class="pic">{{img:layers||lazy}}</div>
       <div class="in">
-        <span class="tag drive">{{t:door_driver_tag}}</span>
-        <h3>{{t:door_driver_title}}</h3>
+        <span class="tag">{{t:u1_tag}}</span>
+        <h3>{{t:u1_title}}</h3>
         <ul class="ticks">
-          <li>{{t:door_driver_1}}</li>
-          <li>{{t:door_driver_2}}</li>
-          <li>{{t:door_driver_3}}</li>
+          <li>{{t:u1_1}}</li>
+          <li>{{t:u1_2}}</li>
         </ul>
-        <div class="more">{{t:door_driver_more}} ↓</div>
+        <p class="need"><strong>{{t:need}}</strong> {{t:u1_need}}</p>
       </div>
     </a>
-    <a class="card door" href="#engineers">
+    <a class="card door study" href="#study">
+      <div class="pic">{{img:summary||lazy}}</div>
+      <div class="in">
+        <span class="tag">{{t:u2_tag}}</span>
+        <h3>{{t:u2_title}}</h3>
+        <ul class="ticks">
+          <li>{{t:u2_1}}</li>
+          <li>{{t:u2_2}}</li>
+        </ul>
+        <p class="need"><strong>{{t:need}}</strong> {{t:u2_need}}</p>
+      </div>
+    </a>
+    <a class="card door wall" href="#wall">
+      <div class="pic">{{img:pilot||lazy}}</div>
+      <div class="in">
+        <span class="tag">{{t:u3_tag}}</span>
+        <h3>{{t:u3_title}}</h3>
+        <ul class="ticks">
+          <li>{{t:u3_1}}</li>
+          <li>{{t:u3_2}}</li>
+        </ul>
+        <p class="need"><strong>{{t:need}}</strong> {{t:u3_need}}</p>
+      </div>
+    </a>
+    <a class="card door watch" href="#watch">
       <div class="pic">{{img:monitor||lazy}}</div>
       <div class="in">
-        <span class="tag wall">{{t:door_wall_tag}}</span>
-        <h3>{{t:door_wall_title}}</h3>
+        <span class="tag">{{t:u4_tag}}</span>
+        <h3>{{t:u4_title}}</h3>
         <ul class="ticks">
-          <li>{{t:door_wall_1}}</li>
-          <li>{{t:door_wall_2}}</li>
-          <li>{{t:door_wall_3}}</li>
+          <li>{{t:u4_1}}</li>
+          <li>{{t:u4_2}}</li>
         </ul>
-        <div class="more">{{t:door_wall_more}} ↓</div>
+        <p class="need"><strong>{{t:need}}</strong> {{t:u4_need}}</p>
       </div>
     </a>
   </section>
 </div>
 
-<section class="side drive-side" id="drivers">
+<section class="side drive" id="drive">
 <div class="wrap">
   <header>
-    <div class="kicker">{{t:drivers_kicker}}</div>
-    <h2>{{t:drivers_title}}</h2>
-    <p class="lead">{{t:drivers_lead}}</p>
+    <span class="tag">{{t:u1_tag}}</span>
+    <h2>{{t:u1_head}}</h2>
+    <p class="lead">{{t:u1_lead}}</p>
+    <p class="need"><strong>{{t:need}}</strong> {{t:u1_how}}</p>
   </header>
   <div class="row">
     <figure><div class="shot">{{img:layers|d1_alt|lazy|zoom}}</div><figcaption>{{t:d1_caption}}</figcaption></figure>
@@ -107,7 +132,18 @@
       <ul class="ticks"><li>{{t:d1_a}}</li><li>{{t:d1_b}}</li><li>{{t:d1_c}}</li></ul>
     </div>
   </div>
-  <div class="row flip">
+</div>
+</section>
+
+<section class="side study" id="study">
+<div class="wrap">
+  <header>
+    <span class="tag">{{t:u2_tag}}</span>
+    <h2>{{t:u2_head}}</h2>
+    <p class="lead">{{t:u2_lead}}</p>
+    <p class="need"><strong>{{t:need}}</strong> {{t:u2_how}}</p>
+  </header>
+  <div class="row">
     <figure><div class="shot">{{img:summary|d2_alt|lazy|zoom}}</div><figcaption>{{t:d2_caption}}</figcaption></figure>
     <div class="words">
       <h3>{{t:d2_title}}</h3>
@@ -115,7 +151,7 @@
       <ul class="ticks"><li>{{t:d2_a}}</li><li>{{t:d2_b}}</li><li>{{t:d2_c}}</li></ul>
     </div>
   </div>
-  <div class="row">
+  <div class="row flip">
     <figure><div class="shot">{{img:stint|d3_alt|lazy|zoom}}</div><figcaption>{{t:d3_caption}}</figcaption></figure>
     <div class="words">
       <h3>{{t:d3_title}}</h3>
@@ -123,7 +159,7 @@
       <ul class="ticks"><li>{{t:d3_a}}</li><li>{{t:d3_b}}</li><li>{{t:d3_c}}</li></ul>
     </div>
   </div>
-  <div class="row flip">
+  <div class="row">
     <figure><div class="shot">{{img:assistant|d4_alt|lazy|zoom}}</div><figcaption>{{t:d4_caption}}</figcaption></figure>
     <div class="words">
       <h3>{{t:d4_title}}</h3>
@@ -135,12 +171,40 @@
 </div>
 </section>
 
-<section class="side" id="engineers">
+<section class="side wall" id="wall">
 <div class="wrap">
   <header>
-    <div class="kicker">{{t:eng_kicker}}</div>
-    <h2>{{t:eng_title}}</h2>
-    <p class="lead">{{t:eng_lead}}</p>
+    <span class="tag">{{t:u3_tag}}</span>
+    <h2>{{t:u3_head}}</h2>
+    <p class="lead">{{t:u3_lead}}</p>
+    <p class="need"><strong>{{t:need}}</strong> {{t:u3_how}}</p>
+  </header>
+  <div class="row">
+    <figure><div class="shot">{{img:pilot|e2_alt|lazy|zoom}}</div><figcaption>{{t:e2_caption}}</figcaption></figure>
+    <div class="words">
+      <h3>{{t:e2_title}}</h3>
+      <p>{{t:e2_text}}</p>
+      <ul class="ticks"><li>{{t:e2_a}}</li><li>{{t:e2_b}}</li><li>{{t:e2_c}}</li></ul>
+    </div>
+  </div>
+  <div class="row flip">
+    <figure><div class="shot">{{img:laps|e4_alt|lazy|zoom}}</div><figcaption>{{t:e4_caption}}</figcaption></figure>
+    <div class="words">
+      <h3>{{t:e4_title}}</h3>
+      <p>{{t:e4_text}}</p>
+      <ul class="ticks"><li>{{t:e4_a}}</li><li>{{t:e4_b}}</li><li>{{t:e4_c}}</li></ul>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="side watch" id="watch">
+<div class="wrap">
+  <header>
+    <span class="tag">{{t:u4_tag}}</span>
+    <h2>{{t:u4_head}}</h2>
+    <p class="lead">{{t:u4_lead}}</p>
+    <p class="need"><strong>{{t:need}}</strong> {{t:u4_how}}</p>
   </header>
   <div class="row">
     <figure><div class="shot">{{img:spectator|e1_alt|lazy|zoom}}</div><figcaption>{{t:e1_caption}}</figcaption></figure>
@@ -151,14 +215,6 @@
     </div>
   </div>
   <div class="row flip">
-    <figure><div class="shot">{{img:laps|e2_alt|lazy|zoom}}</div><figcaption>{{t:e2_caption}}</figcaption></figure>
-    <div class="words">
-      <h3>{{t:e2_title}}</h3>
-      <p>{{t:e2_text}}</p>
-      <ul class="ticks"><li>{{t:e2_a}}</li><li>{{t:e2_b}}</li><li>{{t:e2_c}}</li></ul>
-    </div>
-  </div>
-  <div class="row">
     <figure><div class="shot">{{img:monitor|e3_alt|lazy|zoom}}</div><figcaption>{{t:e3_caption}}</figcaption></figure>
     <div class="words">
       <h3>{{t:e3_title}}</h3>
