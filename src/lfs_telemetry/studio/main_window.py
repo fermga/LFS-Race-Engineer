@@ -45,6 +45,7 @@ from ..lfs_paths import settings as app_settings
 from ..telemetry.lap_folders import raf_folder
 from ..user_dirs import APP_NAME as APP
 from . import i18n, theme
+from .assistant import AssistantBridge
 from .i18n import (
     LANGUAGE_NAMES,
     current_language,
@@ -64,6 +65,7 @@ from .widgets import (
     TrackElevationDock,
     TrackMapDock,
 )
+from .widgets.assistant_bubble import RaceEngineer
 from .widgets.capture_settings_dialog import CaptureSettings
 from .widgets.lap_drawer import LapDrawer
 from .widgets.personalization import PersonalizationMenu
@@ -217,6 +219,20 @@ class MainWindow(QMainWindow):
         self._charts.attach_channels(self._channels)
         self.setCentralWidget(self._center)
 
+        # What the user's own assistant is told of the window. It says
+        # nothing until ``start_lfs_link``, nor without one connected.
+        self._assistant = AssistantBridge(
+            self._workspace,
+            self._signals,
+            self._captures,
+            self._center,
+            self._capture.runner,
+            self,
+        )
+        self._engineer = RaceEngineer(self, self._assistant)
+        # Its button lies over the corner of the log: the lines end before it.
+        self._capture_log.setViewportMargins(0, 0, self._engineer.room.width(), 0)
+
         # The race dashboard (``widgets/race_dashboard_dock.py``) is not
         # in the window for now, by decision of the owner: the overlay
         # shows the same data over the game. The widget and its tests stay.
@@ -266,6 +282,9 @@ class MainWindow(QMainWindow):
         self._folders_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self._folders_button.clicked.connect(self._action_lap_folders)
         self._status.addPermanentWidget(self._folders_button)
+        # The corner is for the engineer's button. The window is resized by its frame.
+        self._status.setSizeGripEnabled(False)
+        self._status.addPermanentWidget(self._engineer.room)
         self._show_workspace()
         self._signals.cursor_moved.connect(self._on_cursor_moved)
         self._signals.cursor_left.connect(lambda: self._cursor_label.setText(""))
@@ -318,13 +337,14 @@ class MainWindow(QMainWindow):
         super().keyPressEvent(event)
 
     def start_lfs_link(self) -> None:
-        """Start looking for LFS (the light of the capture bar).
+        """Start looking for LFS (the light of the capture bar) and telling the assistant.
 
         Not part of building the window: the launcher calls it once the
         window is on screen. A window built by a test, or by the
         self-test of the build, opens no connection to anything.
         """
         self._lfs_link.start()
+        self._assistant.start()
         settings = self._capture.settings
         self._center.observer.set_insim_target(settings.insim_host, settings.insim_port)
 
@@ -369,6 +389,7 @@ class MainWindow(QMainWindow):
             if self._capture.runner.running:
                 self._capture.runner.stop()
         self._capture.shutdown()
+        self._assistant.stop()
         # The connection to LFS of the capture bar's light, and its thread.
         self._lfs_link.stop()
         # The captures dock reads old captures on a worker thread.
@@ -458,6 +479,7 @@ class MainWindow(QMainWindow):
         view_menu.addAction(self._track_dock.toggleViewAction())
         view_menu.addAction(self._elev_dock.toggleViewAction())
         view_menu.addAction(self._log_dock.toggleViewAction())
+        view_menu.addAction(self._engineer.show_action)
         view_menu.addSeparator()
         reset_act = QAction(tr("Reset Layout"), self)
         reset_act.triggered.connect(self._action_reset_layout)
@@ -487,6 +509,8 @@ class MainWindow(QMainWindow):
         menubar.addAction(configure_lfs_act)
 
         help_menu = menubar.addMenu(tr("&Help"))
+        help_menu.addAction(self._engineer.ask_action)
+        help_menu.addSeparator()
         guide_act = QAction(tr("Channel guide\u2026"), self)
         guide_act.setShortcut("F1")
         guide_act.setStatusTip(

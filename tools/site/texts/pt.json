@@ -59,6 +59,14 @@
   "d3_c": "Também pode importar voltas exportadas de uma repetição do LFS.",
   "d3_alt": "A página Série de voltas do Studio: melhor volta e volta média, regularidade, melhor volta teórica, consumo por volta e autonomia restante, com os gráficos dos tempos e do combustível volta a volta.",
   "d3_caption": "[[Série de voltas]]: quatro voltas de uma corrida, com a da partida fora das médias.",
+  "d4_title": "Pergunte ao assistente que já usa",
+  "d4_text": "Ligue o ChatGPT, o Claude, o Copilot ou outro com um clique e pergunte-lhe pelas suas voltas na janela dele, por escrito ou por voz, como de costume. Lê a sua telemetria e responde como um engenheiro de pista, com os seus próprios números.",
+  "d4_a": "Onde perde tempo, o que o carro faz aí e o que experimentar a seguir.",
+  "d4_b": "Todas as voltas que gravou, e a corrida em curso: distâncias, combustível, pneus e paragens.",
+  "d4_c": "Só lê, só quando lhe pergunta, e pode desligá-lo quando quiser.",
+  "d4_plugin": "Há também um plugin para os assistentes que os aceitam",
+  "d4_alt": "O canto do Studio com o cartão «Pergunte ao seu engenheiro»: a volta e a curva no ecrã, três perguntas rápidas e «Ganharia tempo se travasse mais tarde aqui?» já escrita. Por trás, o mapa do circuito com a primeira curva de Blackwood a vermelho, onde se perde tempo.",
+  "d4_caption": "[[Pergunte ao seu engenheiro]]: a volta e a curva no ecrã, e uma pergunta sobre elas. O seu assistente abre com a pergunta já escrita, e só falta enviá-la.",
   "eng_kicker": "Para engenheiros de pista",
   "eng_title": "O muro das boxes, num separador do navegador",
   "eng_lead": "[[Observador]] disponibiliza uma página a partir do PC que tem o LFS. Abra-a num segundo ecrã, num tablet ou num telemóvel: não há nada para instalar.",
@@ -113,5 +121,5 @@
   "footer_licence": "Licença MIT",
   "footer_disclaimer": "O LFS Race Engineer é um projeto independente, sem ligação ao Live for Speed. O Live for Speed, o seu logótipo e as imagens do jogo pertencem aos seus autores, Scawen Roberts, Eric Bailey e Victor van Vlaardingen.",
   "footer_privacy": "Esta página não usa cookies nem guarda nada no seu dispositivo. Só pergunta ao GitHub qual é a última versão.",
-  "footer_privacy_counted": "Esta página não usa cookies. Pergunta ao GitHub qual é a última versão e conta as visitas com o Umami: a página, o país e o tipo de dispositivo, sem guardar o seu endereço IP nem qualquer dado pessoal."
+  "footer_privacy_counted": "Esta página não usa cookies. Pergunta ao GitHub qual é a última versão e conta as visitas e as transferências com o GoatCounter: a página, o site de onde vem, o país ou a região, o navegador, o sistema e o tamanho do ecrã, sem guardar o seu endereço IP nem qualquer dado pessoal."
 }

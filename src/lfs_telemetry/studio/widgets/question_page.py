@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...telemetry import LapTelemetry
+from ...telemetry.corner_report import corner_values
 from ...telemetry.corners import Corner, corners_of
 from ...telemetry.lap_kpis import Kpi
 from .. import theme
@@ -51,7 +52,7 @@ from ..signals import SignalBus
 from ..theme import trace_color
 from ._analysis_values import LapReading, comparison, reading_sample
 from ._chart_export import add_chart_exports, add_table_exports
-from ._corner_metrics import corner_change, corner_labels, corner_values
+from ._corner_metrics import corner_change, corner_labels
 from ._delta_strip import DeltaStrip
 from ._format import signed
 from ._info_button import InfoButton
@@ -344,6 +345,12 @@ class QuestionPage(QWidget):
             if (lap.source_path or index) == self._study:
                 return lap
         return self._laps[1] if len(self._laps) > 1 else self._laps[0]
+
+    def study_path(self) -> Path | None:
+        """The file of :meth:`study_lap`, also before the page is shown or its laps are read."""
+        paths = [path for path in self._lap_set.paths if path not in self._lap_set.failed]
+        chosen = [path for path in paths if path == self._study]
+        return next(iter(chosen or paths[1:] or paths), None)
 
     def reset_zoom(self) -> None:
         """Show the whole lap on every graph of the page."""
@@ -769,6 +776,21 @@ class QuestionPage(QWidget):
         self._corner_pick.blockSignals(False)
         self._previous.setEnabled(index > 1)
         self._next.setEnabled(index < len(self._corners))
+
+    def corner_number(self) -> int | None:
+        """The corner of the track the page is zoomed on, if it is on one."""
+        if not self._built or self._focused_corner is None:
+            return None
+        index = self._corner_pick.currentIndex() - 1
+        return self._corners[index].number if 0 <= index < len(self._corners) else None
+
+    def open_corner(self, number: int) -> bool:
+        """Zoom on a corner by its number, as a click on it does. ``False`` if it is not there."""
+        for index, corner in enumerate(self._corners, 1):
+            if corner.number == number:
+                self._pick_corner(index)
+                return self.corner_number() == number
+        return False
 
     def _pick_corner(self, index: int) -> None:
         if index == 0:

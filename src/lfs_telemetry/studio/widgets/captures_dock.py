@@ -406,6 +406,10 @@ class CapturesDock(QWidget):
         """Every capture in the workspace, whatever the filter shows."""
         return self._model.captures()
 
+    def capture(self, path: Path) -> CaptureInfo | None:
+        """What the list knows of one of them, whatever the filter shows."""
+        return self._model.capture_at(self._model.row_of(path))
+
     def show_folder(self, folder: Path) -> None:
         """Leave in the list what is in ``folder``: its path goes in the filter."""
         self._search.setText(self._model.folder_text(folder))
@@ -492,6 +496,21 @@ class CapturesDock(QWidget):
             self._view.scrollTo(first)
         self.flush_selection()
         return len(ordered)
+
+    def open_laps(self, paths: list[Path]) -> list[Path]:
+        """Select *paths* wherever they are in the list. Return those that there are.
+
+        One that was recorded a moment ago may not be listed yet, and the
+        filter may hide it. With none of them, the selection stays as it was.
+        """
+        if any(self._model.row_of(path) < 0 for path in paths):
+            self.refresh()
+        listed = [path for path in paths if self._model.row_of(path) >= 0]
+        if listed:
+            if not all(self._on_show(path) for path in listed):
+                self._search.clear()
+            self.select_paths(listed)
+        return listed
 
     def flush_selection(self) -> None:
         """Announce the current selection now, without waiting for it to settle.

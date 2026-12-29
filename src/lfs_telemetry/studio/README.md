@@ -32,6 +32,8 @@ import Qt; the capture itself runs in another process.
    `python -m`, so this is how Studio starts its own capture process.
    `--self-test [report.json]` builds the window off-screen, checks the
    bundled data and writes a report; the build script uses it.
+   `--mcp` is how the user's assistant starts the program: without a
+   window, to read from it (see [The user's assistant](#the-users-assistant)).
 2. `logging_setup.configure_logging`: a rotating log file in the user
    data folder, which also gets the errors nobody catches.
 3. `user_dirs.migrate_legacy_files` and
@@ -1119,6 +1121,46 @@ lap (`trend_s`). The sections use the fields described in the
 Each snapshot field consumed by `observer_state` or the watches
 belongs in the contract test's `READERS` table under `observer`.
 
+### The user's assistant
+
+The user connects the assistant they already have, asks it in its own
+window, and it answers with what it reads here. The conversation is theirs:
+Studio never starts one and never sees it.
+
+```text
+assistant  --starts-->  lfs-race-engineer --mcp  --reads-->  laps, manual
+                                 ^    |
+                    state, session    who came, what to show
+                                 |    v
+                                Studio
+```
+
+- `../app/assistant_server.py` is a process of its own, one per conversation,
+  that speaks the Model Context Protocol over its input and output
+  (`../app/assistant_protocol.py`, both generations of it). It says hello before
+  loading anything heavy, and it leaves when the assistant does or when
+  Setup has to replace its files.
+- `../app/assistant_tools.py` lists what can be asked, with the words the
+  assistant reads. `../app/assistant_desk.py` answers about laps, stints, cars
+  and the manual, and `../app/assistant_race.py` about a session and its drivers.
+  They use the same functions as the pages of Studio, so both give one figure.
+- Studio and the server share small files in the user's data folder
+  (`../app/assistant_link.py` names them), written whole each time. There is no
+  port. Everything is read again with each question, which is why leave taken
+  away counts at once.
+- `assistant.AssistantBridge` is Studio's end: who is connected, what is on
+  screen, the session under way (`../app/assistant_book.py`), and what the
+  assistant was asked to show. Its files are touched on a thread of its own
+  and without an assistant it does nothing.
+- `../app/assistant_apps.py` knows where each assistant keeps its settings, how
+  to add and remove our entry, and the address that opens it with a question
+  typed. To add another one, write its class there and its line in `_ABOUT`.
+- `widgets/assistant_bubble.py` is the round button and its card.
+
+One that comes with the [plugin](../../../plugin/README.md), or by settings
+that the user copied, has not been let in by Studio. It leaves a note and the
+card asks the user.
+
 ## 6. Threads
 
 Everything that touches a widget runs on the GUI thread. The observer
@@ -1155,6 +1197,7 @@ A new owner of worker threads must not allocate Qt objects on them.
   skin, light or dark mode and menu bar image choice,
   the capture settings (`capture/…`), Observer page and LAN settings,
   the selected spectator path and checked driver folder with matching UDP ports on Windows,
+  the assistant that was let in and whether its button is on show,
   and the overlay modules with their place, size, opacity and settings.
   Engineer access and camera permissions do not persist across Studio restarts.
 - If the user chooses a custom image, Studio stores a thumbnail as

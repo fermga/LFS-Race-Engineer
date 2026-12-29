@@ -738,6 +738,13 @@ served = {"laps.json":LIST, "laps/1.json":A, "laps/2.json":B};
     assert '$("h-laps-top").textContent = say("laps_top");' in PAGE
 
 
+@pytest.mark.parametrize("label", ["#laps-metres u", ".laps-figure u", ".pace-lap i"])
+def test_the_name_under_a_point_of_a_chart_stays_in_one_line(label):
+    """At the right end there is no room left: «第8圈» was written one character to a line."""
+    (rule,) = re.findall(re.escape(label) + r" \{([^}]*translateX\(-50%\)[^}]*)\}", PAGE)
+    assert re.search(r"white-space:\s*nowrap", rule)
+
+
 def test_what_a_lap_says_never_becomes_markup(sample):
     """The names of the track and the car come from the game and from mods."""
     hostile = '<img src=x onerror="globalThis.PWNED=1">'

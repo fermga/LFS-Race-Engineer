@@ -350,7 +350,7 @@ LAPS_STYLE = """
   .laps-figure i { position: absolute; left: -46px; width: 42px; transform: translateY(-50%); color: var(--dim);
     font: 600 10.5px var(--figures); font-style: normal; text-align: right; }
   .laps-figure u { position: absolute; top: calc(100% + 5px); transform: translateX(-50%); color: var(--dim);
-    font: 600 10.5px var(--figures); text-decoration: none; }
+    font: 600 10.5px var(--figures); text-decoration: none; white-space: nowrap; }
   html[data-touch-scroll] :is(#laps-map,#laps-charts,#laps-charts *) { touch-action: none; }
   /* The corner table has the nine columns of Studio: on a screen that is not wide it takes
      room from the map and writes a little smaller. */

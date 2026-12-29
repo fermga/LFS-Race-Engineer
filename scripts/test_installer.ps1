@@ -11,7 +11,10 @@
 # What it checks
 #   1. Fresh install: the files are there, the installed program passes its
 #      self-test and reports the expected version, the command line answers.
-#   2. Uninstall: the program is gone.
+#      The plugin for assistants finds it. Then again over it with an assistant
+#      connected to the program, which has to leave for its files to be
+#      replaced.
+#   2. Uninstall: the program is gone, and what told the plugin where it was.
 #   3. With -PreviousInstaller: the previous release is installed first,
 #      a few files a user could have left in the install folder are added,
 #      and the new setup is run over it. Nothing the old version installed
@@ -37,6 +40,9 @@ if ($PreviousInstaller) { $PreviousInstaller = (Resolve-Path $PreviousInstaller)
 if (-not $WorkDir) { $WorkDir = Join-Path ([System.IO.Path]::GetTempPath()) ("lfsre-installer-test-" + [guid]::NewGuid().ToString("N").Substring(0, 8)) }
 New-Item -ItemType Directory -Force $WorkDir | Out-Null
 $ExeName = "lfs-race-engineer.exe"
+# Where Setup writes where the program is, for the plugin.
+$AppPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\App Paths\$ExeName"
+$PluginStarter = Join-Path $PSScriptRoot "..\plugin\start.cmd" -Resolve
 
 # Settings, cache and logs of the test runs go here, not to the profile.
 $env:LFS_RACE_ENGINEER_HOME = Join-Path $WorkDir "home"
@@ -77,6 +83,39 @@ function Invoke-SelfTest([string]$Dir, [string]$Label) {
     $chief = Start-Process -FilePath $exe -ArgumentList @("--open-crew-chief", "--help") -WorkingDirectory $WorkDir -Wait -PassThru -WindowStyle Hidden
     if ($chief.ExitCode -ne 0) { throw "${Label}: '--open-crew-chief --help' exited with code $($chief.ExitCode)" }
     Write-Host "${Label}: self-test OK (version $($result.version), commit $($result.commit))"
+}
+
+# The server that an assistant starts and talks to over a pipe. It has no window.
+# With a plugin it is the plugin that finds the program and starts it.
+function Start-Assistant([string]$Dir, [string]$Label, [string]$Plugin = "") {
+    $start = New-Object System.Diagnostics.ProcessStartInfo((Join-Path $Dir $ExeName), "--mcp")
+    if ($Plugin) { $start = New-Object System.Diagnostics.ProcessStartInfo($Plugin) }
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.RedirectStandardInput = $true
+    $start.RedirectStandardOutput = $true
+    $proc = [System.Diagnostics.Process]::Start($start)
+    $hello = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"installer-test","version":"1"}}}' + "`n"
+    $bytes = [System.Text.Encoding]::ASCII.GetBytes($hello)
+    $proc.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
+    $proc.StandardInput.BaseStream.Flush()
+    $answer = $proc.StandardOutput.ReadLineAsync()
+    if (-not $answer.Wait(60000) -or -not $answer.Result) {
+        if (-not $proc.HasExited) { $proc.Kill() }
+        throw "${Label}: the server of the assistant did not answer"
+    }
+    $server = ($answer.Result | ConvertFrom-Json).result.serverInfo
+    if ($server.name -ne "lfs-race-engineer") { throw "${Label}: unexpected answer to the assistant: $($answer.Result)" }
+    Write-Host "${Label}: an assistant is connected (version $($server.version))"
+    return $proc
+}
+
+function Assert-Left([System.Diagnostics.Process]$Assistant, [string]$Label) {
+    if (-not $Assistant.WaitForExit(5000)) {
+        $Assistant.Kill()
+        throw "${Label}: the server of the assistant was still running"
+    }
+    if ($Assistant.ExitCode -ne 0) { throw "${Label}: the server of the assistant ended with code $($Assistant.ExitCode)" }
 }
 
 function Assert-Layout([string]$Dir, [string]$Label) {
@@ -157,14 +196,23 @@ Write-Host "==> Fresh install into $fresh"
 Invoke-Setup $Installer $fresh (Join-Path $WorkDir "fresh_install.log")
 Assert-Layout $fresh "fresh install"
 Invoke-SelfTest $fresh "fresh install"
+if (-not (Test-Path $AppPath)) { throw "Setup did not write where the program is" }
+$assistant = Start-Assistant $fresh "plugin" $PluginStarter
+$assistant.StandardInput.Close()
+Assert-Left $assistant "plugin"
 # Reinstall over the new layout. No top-level wildcard cleanup is allowed.
 $note = Join-Path $fresh "docs\keep.txt"
 New-Item -ItemType Directory -Path (Split-Path $note -Parent) | Out-Null
 [System.IO.File]::WriteAllText($note, "keep")
+$assistant = Start-Assistant $fresh "reinstall"
 Invoke-Setup $Installer $fresh (Join-Path $WorkDir "reinstall.log")
+Assert-Left $assistant "reinstall"
 if ([System.IO.File]::ReadAllText($note) -ne "keep") { throw "Reinstall changed a user file" }
 Invoke-SelfTest $fresh "reinstall"
+$assistant = Start-Assistant $fresh "uninstall"
 Invoke-Uninstall $fresh "fresh install"
+Assert-Left $assistant "uninstall"
+if (Test-Path $AppPath) { throw "Uninstall left written where the program was" }
 if ([System.IO.File]::ReadAllText($note) -ne "keep") { throw "Uninstall changed a user file" }
 
 # --- 3: update over the previous release -----------------------------------

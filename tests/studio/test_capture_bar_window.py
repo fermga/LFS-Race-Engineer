@@ -19,7 +19,7 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
-from PySide6.QtCore import QCoreApplication, QPoint, Qt
+from PySide6.QtCore import QCoreApplication, QPoint, QRect, Qt
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QDialog,
@@ -270,7 +270,8 @@ def test_nothing_is_drawn_across_the_open_log_panel(qapp, window):
 
     It is a child of the window like the panels, still on show; the status
     bar used to hide it. Whatever lies over the log panel must be under it
-    in the stacking order.
+    in the stacking order, except the engineer's button: the lines of the log
+    and its scroll bar leave that one its corner.
     """
     window.show()
     window._log_dock.show()
@@ -290,7 +291,10 @@ def test_nothing_is_drawn_across_the_open_log_panel(qapp, window):
         and child.geometry().intersects(dock.geometry())
     ]
     above = [child for child in across if stacking.index(child) > stacking.index(dock)]
-    assert above == [], f"drawn over the log panel: {above}"
+    button = window._engineer.bubble
+    assert above == [button], f"drawn over the log panel: {above}"
+    lines = dock.widget().viewport()
+    assert not QRect(lines.mapTo(window, QPoint(0, 0)), lines.size()).intersects(button.geometry())
 
 
 def test_reset_layout_puts_the_log_away_and_keeps_the_bar(qapp, window):

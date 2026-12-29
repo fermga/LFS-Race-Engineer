@@ -23,6 +23,7 @@ edindiği deneyimden ilham alarak LFS Race Engineer uygulamasını geliştirdi.
 | Pistte | [Trafik ve radar](#107-rakipleri-trafikten-ayırt-etme) · [Canlı harita ve renkler](#108-canlı-harita-ve-renkler) · [Pilot paneli](#123-gözlemlenen-pilot-paneli) · [Sektörleri karşılaştırma](#124-sektörleri-canlı-karşılaştırma) · [Seansın turları](#126-seansın-turları) |
 | Başvuru | [13. Harita ve yükselti](#13-pist-haritası-ve-yükselti) · [14. Menüler ve RAF](#14-menüler-ve-tekrarları-içe-aktarma) · [15. Araç verileri](#15-araç-verileri) · [16. Dosyalar ve yedekler](#16-dosyalar-ve-yedekler) |
 | Paylaşım | [Sayfayı paylaşma](#sayfayı-paylaşma) · [Canlı videoyu paylaşma](#canlı-video-paylaşma) · [İnternet üzerinden paylaşma](#sayfayı-internet-üzerinden-paylaşma) · [Kamera kontrolünü paylaşma](#kamera-kontrolünü-paylaşma) · [Sonraki pit stop (F12)](#sonraki-pit-stop-f12) · [Monitör, Reji ve grafikler](#1210-monitör-reji-ve-grafikler) · [Reji](#109-reji) |
+| Asistan | [20. Kendi asistanınız](#20-kendi-asistanınız) |
 | Yardım | [17. Örnekler](#17-üç-pratik-iş-akışı) · [18. Sorun giderme](#18-sorun-giderme) · [19. Sınırlar](#19-sonuçları-yorumlama) |
 
 ## 1. Kurulum ve güncellemeler
@@ -2954,12 +2955,13 @@ anlamına gelmez.
 
 ### 14.2. Görünüm
 
-**Tam ekran** (<kbd>F11</kbd>) Studio’nun tüm ekranı kaplamasını sağlar;
-aynı tuş pencereyi geri getirir. **Tur seç**, üst çubuktaki düğme gibi tur
-listesini açar. Panelleri tek tek göstermek veya gizlemek için menüdeki
-panel girişlerini kullanın. **Düzeni sıfırla** komutu orijinal yerleşimi
-geri yükler. **Dil** menüsü dili değiştirir; değişiklik yeniden başlatmada
-geçerli olur.
+**Tam ekran** (<kbd>F11</kbd>) Studio’nun tüm ekranı kaplamasını sağlar; aynı
+tuş pencereyi geri getirir. **Tur seç**, üst çubuktaki düğme gibi tur
+listesini açar. Panelleri tek tek göstermek veya gizlemek için menüdeki panel
+girişlerini kullanın. **Düzeni sıfırla** komutu orijinal yerleşimi geri
+yükler. **Dil** menüsü dili değiştirir; değişiklik yeniden başlatmada geçerli
+olur. **Mühendis düğmesi**, [kendi asistanınıza](#20-kendi-asistanınız) giden
+düğmeyi gösterir veya gizler.
 
 ### 14.3. Kişiselleştirme
 
@@ -3020,6 +3022,8 @@ için **Seyirci** seçeneğini belirleyin.
 - **Kanal rehberi…** (<kbd>F1</kbd>), sinyalleri, birimlerini ve nasıl
   yorumlanacaklarını açıklar.
 - **Kullanım kılavuzu…** (<kbd>Shift</kbd>+<kbd>F1</kbd>), bu kılavuzu açar.
+- **Mühendisinize sorun…**, [kendi asistanınızın](#20-kendi-asistanınız)
+  kartını açar.
 - **Hakkında** öğesi, sürümü ve varsa derleme ayrıntılarını, ayrıca projeyi
   desteklemek için Bitcoin ve Ethereum adreslerini gösterir.
 
@@ -3188,6 +3192,7 @@ olmadığını kontrol edin.
 | **Pist kenarı** bir duvar, tel örgü veya ağaç gösteriyor | Studio bu kameraları pistin çizgisine göre yerleştirir ve pistin kenarında ne olduğunu bilemez | O kamera yayındayken **Bu kamerayı atla** düğmesine basın. Bölümünü komşuları kapatır; **Tümünü geri al** onu geri getirir. |
 | **Pist kenarı** soluk görünüyor | Pistin çizgi tablosu yok: açık konfigürasyon veya çok kısa tur | Pist çizgisine ihtiyaç duymayan **Önden**, **Yandan** veya **Alçak** çekimlerini kullanın. |
 | **Monitör** içinde **Grafikler** düğmesi yok | Grafikler videonun üzerine çizilir ve mühendis sayfasında bulunmaz | Videoyu izleyici modunda başlatın; düğme görüntüyle birlikte görünür. |
+| Asistanınız turlarınızı görmüyor | Ayarlarını yeniden okumamış veya izin almamış | Onu tamamen kapatın, yeniden açın ve yeni bir konuşma başlatın. [Mühendis kartı](#201-bağlama) neyin eksik olduğunu söyler. |
 
 [Bölümlere dön](#bölümler)
 
@@ -3210,5 +3215,83 @@ olmadığını kontrol edin.
   araç için en iyi çizgi lastiklere, trafiğe ve bir sonraki viraja da bağlıdır.
 - Pist görüntüleri LFS’nin kendi haritasından alınmıştır ve geliştiricilerinin
   izni beklenirken uygulamaya dahil edilmiştir.
+
+[Bölümlere dön](#bölümler)
+
+## 20. Kendi asistanınız
+
+Bu bilgisayarda ChatGPT veya Claude gibi bir asistan kullanıyorsanız
+turlarınızı ve yarışlarınızı okuyabilir, onları bir pist mühendisi gibi
+sizinle birlikte gözden geçirebilir. Soruyu onun kendi penceresinde yazarak
+veya sesle sorarsınız; yanıtı da orada, sizin verilerinizle verir. Yalnızca
+siz bir şey sorduğunuzda okur.
+
+### 20.1. Bağlama
+
+1. Pencerenin sağ altındaki yuvarlak mühendis düğmesine basın veya **Yardım →
+   Mühendisinize sorun…** seçeneğini kullanın.
+2. Kart, bu bilgisayardaki asistanları listeler. Sizinkinin yanındaki
+   **Bağlan** düğmesine basın. Studio kendini o asistanın ayarlarına ekler,
+   öncekilerin bir kopyasını yanına bırakır ve başka hiçbir şeyi değiştirmez.
+3. Kartın hâlâ istediği adımı yapın. Asistanların çoğu ayarlarını yalnızca
+   açılırken okur: sizinkini tamamen kapatın, saatin yanında simgesi varsa
+   ona da sağ tıklayıp çıkın ve yeniden açın.
+
+Studio şunları bağlar: ChatGPT, Claude, Claude Code, Antigravity, GitHub
+Copilot, Grok Build, LM Studio Bionic ve LM Studio. Son ikisi,
+bilgisayarınızda çalışan modellerle yanıt verir.
+
+Yerel MCP sunucularını kullanabilen diğer asistanlar için **Başka bir
+asistan** satırındaki **Nasıl yapılır** düğmesine basın ve ayarları oradan
+kopyalayın. Bazıları aynı işi yapan
+[eklentiyi](https://github.com/fermga/LFS-Race-Engineer/tree/main/plugin) de
+kabul eder. Bu iki yoldan biriyle gelen bir asistan önce sizden izin istemek
+zorundadır. Düğme turuncu yanar ve kart kimin istediğini söyler: **İzin ver**
+veya **Şimdi değil** düğmesine basın.
+
+Tarayıcıda açtığınız bir asistan bilgisayarınızdakileri okuyamaz. Yerel
+sunucu kabul etmeyen Windows uygulamaları da okuyamaz; Gemini ve Microsoft
+Copilot uygulamaları bunlardandır.
+
+### 20.2. Soru sorma
+
+Kart, asistanın o anda neyi okuyabildiğini söyler: ekrandaki tur ve viraj,
+süren seans veya kaydettiğiniz her şey. O an için üç yaygın soru sunar; kendi
+sorunuzu yazıp **Sor** düğmesine de basabilirsiniz. Asistan soru yazılmış
+olarak açılır, siz gönderirsiniz. Bu şekilde açılamıyorsa soru, yapıştırmanız
+için kopyalanır.
+
+Kart yalnızca bir kısayoldur. Asistana gidip doğrudan da sorabilirsiniz;
+Studio kapalıyken de olur. Sürerken, varsa uygulamasının sesli özelliğini
+kullanın.
+
+| Ne sorabilirsiniz | Neyi okur |
+| --- | --- |
+| Bir tur | Başka bir tura göre nerede zaman kazanıp kaybettiği, her viraj, lastikler, frenler, amortisörler, denge ve istediğiniz kanal |
+| Bir stint | Tempo ve ne kadar istikrarlı olduğu, yakıt, lastikler ve sürekli zaman kaybettiğiniz virajlar |
+| Bütün sürüşünüz | Açık olsun olmasın, tur klasörünüzdeki her şey: pistler, araçlar, en iyi turlar ve ilerlemeniz |
+| Süren seans | Studio açık ve LFS’ye bağlıyken sıralama, farklar, yakıt, lastikler, pit stoplar ve her pilotun başına gelenler |
+| Önceki seanslar | Son seansların sıralaması, turları ve olanlar |
+| Studio | Bir şeyin nasıl yapıldığı, bu kılavuza göre. Size bir turu veya virajı göstermesini isteyin; onu Studio’da açar |
+
+İlk okuyuşlarında asistan sizden izin isteyebilir. Sürerken onunla
+konuşacaksanız orada bir daha sorulmamasını seçin.
+
+### 20.3. Akılda tutulması gerekenler
+
+- Okur ve değiştirebileceği tek şey Studio’nun ekranda gösterdikleridir. Bir
+  araç ayarına, tura veya uygulama ayarına dokunamaz, pit stop isteyemez,
+  araç süremez.
+- Okudukları, onunla yaptığınız konuşmanın geri kalanı gibi o asistanın
+  şirketine gider. Başka pilotların da olduğu bir seansta buna adları da
+  dahildir. Bilgisayarınızda çalışan bir modelle her şey orada kalır.
+- Yanılabilir. Bir yanıtın dayandığı sayıları isteyin ve sürüşünüzü veya araç
+  ayarınızı değiştirmeden önce bunları grafiklerde kontrol edin.
+- **Bağlantıyı kes** iznini hemen geri alır ve Studio’yu ayarlarından siler.
+  **Asistanı değiştir** başka birine geçer.
+- LFS Race Engineer’ı güncellerken kurulum programı, dosyaları değiştirmek
+  için bağlantıyı keser. Ardından asistanı yeniden açın.
+- Düğmeyi ekranda istemiyorsanız **Görünüm → Mühendis düğmesi** seçeneğinin
+  işaretini kaldırın. **Yardım → Mühendisinize sorun…** kartı yine açar.
 
 [Bölümlere dön](#bölümler)

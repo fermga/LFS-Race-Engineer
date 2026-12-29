@@ -59,6 +59,14 @@
   "d3_c": "Laps exported from an LFS replay can be imported too.",
   "d3_alt": "The Stint page of Studio: best and mean lap, consistency, theoretical best, fuel per lap and laps of fuel left, with the charts of lap times and fuel lap by lap.",
   "d3_caption": "[[Stint]]: four laps of a race, with the standing start left out of the averages.",
+  "d4_title": "Ask the assistant you already use",
+  "d4_text": "Connect ChatGPT, Claude, Copilot or another one with a click, and ask it about your laps in its own window, by text or by voice, as you usually do. It reads your telemetry and answers like a race engineer, with your own figures.",
+  "d4_a": "Where you lose time, what the car is doing there and what to try next.",
+  "d4_b": "Every lap you have recorded, and the race under way: gaps, fuel, tyres and stops.",
+  "d4_c": "It only reads, only when you ask, and you can disconnect it at any time.",
+  "d4_plugin": "There is also a plugin for the assistants that take them",
+  "d4_alt": "The corner of Studio with the card “Ask your engineer”: the lap and the corner on screen, three quick questions, and “Would braking later here gain me time?” already typed. Behind it, the track map with the first corner of Blackwood in red, where time is lost.",
+  "d4_caption": "[[Ask your engineer]]: the lap and the corner on screen, and a question about them. Your assistant opens with the question typed, and you send it.",
   "eng_kicker": "For race engineers",
   "eng_title": "The pit wall, in a browser tab",
   "eng_lead": "[[Observer]] serves a page from the PC that runs LFS. Open it on a second screen, a tablet or a phone: there is nothing to install.",
@@ -113,5 +121,5 @@
   "footer_licence": "MIT licence",
   "footer_disclaimer": "LFS Race Engineer is an independent project and is not affiliated with Live for Speed. Live for Speed, its logo and the pictures of the game belong to its authors, Scawen Roberts, Eric Bailey and Victor van Vlaardingen.",
   "footer_privacy": "This page sets no cookies and keeps nothing on your device. It only asks GitHub for the latest version.",
-  "footer_privacy_counted": "This page sets no cookies. It asks GitHub for the latest version, and counts visits with Umami: the page, the country and the kind of device, without keeping your IP address or any personal data."
+  "footer_privacy_counted": "This page sets no cookies. It asks GitHub for the latest version, and counts visits and downloads with GoatCounter: the page, the site you come from, the country or region, the browser, the system and the screen size, without storing your IP address or any personal data."
 }

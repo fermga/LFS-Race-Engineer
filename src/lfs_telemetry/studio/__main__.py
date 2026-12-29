@@ -540,6 +540,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         _hold_app_mutex()
         return tunnel_main(raw[1:])
 
+    # The user's assistant starts the program with this one and talks to it
+    # over its standard input and output, where nothing else may write. The
+    # installer closes it by itself: see ``STOP_EVENT`` there.
+    if raw and raw[0] == "--mcp":
+        from lfs_telemetry.app.assistant_server import main as serve_assistant
+
+        return serve_assistant()
+
     _ensure_output_streams()
     if raw and raw[0] == "--replay-launch":
         from lfs_telemetry.app.replay_launch import main as launch

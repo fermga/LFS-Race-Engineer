@@ -59,6 +59,14 @@
   "d3_c": "Vous pouvez aussi importer des tours exportés d’un replay de LFS.",
   "d3_alt": "La page Relais de Studio : meilleur tour et tour moyen, régularité, meilleur tour théorique, consommation par tour et autonomie restante, avec les graphiques des temps et du carburant tour après tour.",
   "d3_caption": "[[Relais]] : quatre tours d’une course, celui du départ arrêté étant exclu des moyennes.",
+  "d4_title": "Interrogez l’assistant que vous utilisez déjà",
+  "d4_text": "Connectez ChatGPT, Claude, Copilot ou un autre d’un clic, puis interrogez-le sur vos tours dans sa propre fenêtre, par écrit ou à la voix, comme d’habitude. Il lit votre télémétrie et répond comme un ingénieur de piste, avec vos propres chiffres.",
+  "d4_a": "Où vous perdez du temps, ce que la voiture y fait et quoi essayer ensuite.",
+  "d4_b": "Tous les tours que vous avez enregistrés, et la course en cours : écarts, carburant, pneus et arrêts.",
+  "d4_c": "Il ne fait que lire, seulement quand vous l’interrogez, et vous le déconnectez quand vous voulez.",
+  "d4_plugin": "Il existe aussi un plugin pour les assistants qui les acceptent",
+  "d4_alt": "Le coin de Studio avec la fiche « Interrogez votre ingénieur » : le tour et le virage à l’écran, trois questions rapides et « Gagnerais-je à freiner plus tard ici ? » déjà écrite. Derrière, la carte du circuit avec le premier virage de Blackwood en rouge, là où le temps se perd.",
+  "d4_caption": "[[Interrogez votre ingénieur]] : le tour et le virage à l’écran, et une question à leur sujet. Votre assistant s’ouvre avec la question écrite, et c’est vous qui l’envoyez.",
   "eng_kicker": "Pour les ingénieurs de course",
   "eng_title": "Le mur des stands, dans un onglet du navigateur",
   "eng_lead": "[[Observateur]] sert une page depuis le PC qui fait tourner LFS. Ouvrez-la sur un second écran, une tablette ou un téléphone : il n’y a rien à installer.",
@@ -113,5 +121,5 @@
   "footer_licence": "Licence MIT",
   "footer_disclaimer": "LFS Race Engineer est un projet indépendant, sans lien avec Live for Speed. Live for Speed, son logo et les images du jeu appartiennent à leurs auteurs, Scawen Roberts, Eric Bailey et Victor van Vlaardingen.",
   "footer_privacy": "Cette page n’utilise pas de cookies et ne conserve rien sur votre appareil. Elle demande seulement à GitHub quelle est la dernière version.",
-  "footer_privacy_counted": "Cette page n’utilise pas de cookies. Elle demande à GitHub quelle est la dernière version et compte les visites avec Umami : la page, le pays et le type d’appareil, sans conserver votre adresse IP ni aucune donnée personnelle."
+  "footer_privacy_counted": "Cette page n’utilise pas de cookies. Elle demande à GitHub quelle est la dernière version et compte les visites et les téléchargements avec GoatCounter : la page, le site d’où vous venez, le pays ou la région, le navigateur, le système et la taille de l’écran, sans enregistrer votre adresse IP ni aucune donnée personnelle."
 }

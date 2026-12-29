@@ -19,6 +19,7 @@ F. Martinez Gamo (wuu no LFS, naiqun na CESAV) criou o LFS Race Engineer inspira
 | Na pista | [Tráfego e radar](#107-distinguir-adversários-e-tráfego) · [Mapa em direto e cores](#108-mapa-em-direto-e-cores) · [Painel do piloto](#123-painel-do-piloto-observado) · [Comparar setores](#124-comparar-setores-em-direto) · [Voltas da sessão](#126-voltas-da-sessão) |
 | Consulta | [13. Mapa e altimetria](#13-mapa-e-altimetria) · [14. Menus e RAF](#14-menus-e-importação-de-repetições) · [15. Dados do carro](#15-dados-do-carro) · [16. Ficheiros e cópias](#16-ficheiros-e-cópias-de-segurança) |
 | Partilhar | [Partilhar a página](#partilhar-a-página) · [Partilhar vídeo em direto](#partilhar-vídeo-em-direto) · [Partilhar pela Internet](#partilhar-pela-internet) · [Partilhar o controlo da câmara](#partilhar-o-controlo-da-câmara) · [Próxima paragem (F12)](#próxima-paragem-f12) · [Monitor, Realização e grafismos](#1210-monitor-realização-e-grafismos) · [Realização](#109-realização) |
+| Assistente | [20. O seu próprio assistente](#20-o-seu-próprio-assistente) |
 | Ajuda | [17. Exemplos](#17-três-formas-de-trabalhar) · [18. Resolver problemas](#18-resolução-de-problemas) · [19. Limites](#19-como-interpretar-os-resultados) |
 
 ## 1. Instalação e atualizações
@@ -2931,7 +2932,9 @@ de dados deve-se ao formato do ficheiro. Uma lacuna não equivale a zero.
 tecla repõe a janela. **Escolher voltas** abre a lista de voltas, tal como o
 botão da barra superior. Use a opção de cada painel para o mostrar ou
 ocultar. **Repor disposição** recupera a organização inicial dos painéis.
-**Idioma** muda a língua da interface ao reiniciar o Studio.
+**Idioma** muda a língua da interface ao reiniciar o Studio. **Botão do
+engenheiro** mostra ou oculta o acesso ao [seu próprio
+assistente](#20-o-seu-próprio-assistente).
 
 ### 14.3. Personalização
 
@@ -2987,6 +2990,8 @@ os tempos. Consulte [Ligação ao LFS](#2-ligação-ao-lfs).
 - **Guia de canais…** (<kbd>F1</kbd>) descreve os sinais, as unidades
   e a forma de interpretar os valores.
 - **Manual do utilizador…** (<kbd>Shift</kbd>+<kbd>F1</kbd>) abre este manual.
+- **Perguntar ao seu engenheiro…** abre o cartão do [seu próprio
+  assistente](#20-o-seu-próprio-assistente).
 - **Acerca de** apresenta a versão, os dados de compilação disponíveis e os
   endereços de Bitcoin e Ethereum para apoiar o projeto.
 
@@ -3160,6 +3165,7 @@ nomes, caminhos pessoais ou endereços de rede.
 | **Pista** mostra um muro, uma rede ou uma árvore | O Studio coloca essas câmaras a partir do traçado e não pode saber o que há junto à pista | Enquanto essa câmara está no ar, prima **Retirar esta câmara**. As vizinhas cobrem o seu troço, e **Recuperar todas** devolve-a. |
 | **Pista** aparece esbatido | O circuito não tem tabela de traçado: configuração aberta ou volta muito curta | Use **Frontal**, **Lateral** ou **Rasante**, que não precisam do traçado. |
 | Não há botão **Grafismos** em **Monitor** | Os grafismos ficam sobre o vídeo, e a página do engenheiro não os tem | Inicie o vídeo em modo espectador; o botão aparece com a imagem. |
+| O seu assistente não vê as suas voltas | Não voltou a ler as suas definições ou não tem autorização | Feche-o por completo, volte a abri-lo e comece uma conversa nova. O [cartão do engenheiro](#201-como-ligá-lo) diz o que falta. |
 
 [Voltar ao índice](#índice)
 
@@ -3184,5 +3190,83 @@ nomes, caminhos pessoais ou endereços de rede.
   do tráfego em pista e da curva seguinte.
 - As imagens dos circuitos provêm do mapa do próprio LFS e estão incluídas
   enquanto se aguarda a autorização dos seus criadores.
+
+[Voltar ao índice](#índice)
+
+## 20. O seu próprio assistente
+
+Se usa neste PC um assistente como o ChatGPT ou o Claude, ele pode ler as
+suas voltas e corridas e revê-las consigo como faria um engenheiro de pista.
+Pergunta-lhe na janela dele, por escrito ou por voz, e é aí que ele responde
+com os seus números. Só lê quando lhe pergunta alguma coisa.
+
+### 20.1. Como ligá-lo
+
+1. Prima o botão redondo do engenheiro, em baixo à direita na janela, ou
+   escolha **Ajuda → Perguntar ao seu engenheiro…**.
+2. O cartão mostra os assistentes deste PC. Prima **Ligar** junto ao seu. O
+   Studio acrescenta-se às definições desse assistente, deixa ao lado uma
+   cópia das anteriores e não muda mais nada.
+3. Faça o passo que o cartão ainda lhe pedir. Quase todos os assistentes só
+   leem as definições ao abrir: feche o seu por completo, também com o botão
+   direito no ícone junto ao relógio, e volte a abri-lo.
+
+O Studio liga ChatGPT, Claude, Claude Code, Antigravity, GitHub Copilot, Grok
+Build, LM Studio Bionic e LM Studio. Os dois últimos respondem com modelos
+que correm no seu PC.
+
+Para qualquer outro que aceite servidores MCP locais, prima **Ver como**
+junto a **Outro assistente** e copie daí as definições. Alguns aceitam também
+o [plugin](https://github.com/fermga/LFS-Race-Engineer/tree/main/plugin), que
+faz o mesmo. Um assistente que chega de uma destas duas formas tem primeiro
+de lhe pedir autorização. O botão acende em âmbar e o cartão diz quem a pede:
+prima **Permitir** ou **Agora não**.
+
+Um assistente aberto no navegador não consegue ler o que está no seu PC. O
+mesmo acontece com as aplicações do Windows que não aceitam servidores
+locais, como as do Gemini e do Microsoft Copilot.
+
+### 20.2. Como perguntar-lhe
+
+O cartão diz o que o assistente pode ler nesse momento: a volta e a curva que
+estão no ecrã, a sessão em curso ou tudo o que gravou. Propõe três perguntas
+habituais para esse momento, e também pode escrever a sua e premir
+**Perguntar**. O assistente abre com a pergunta já escrita, e só falta
+enviá-la. Se não for possível abri-lo assim, a pergunta é copiada para a
+colar.
+
+O cartão é apenas um atalho. Pode ir ao assistente e perguntar-lhe
+diretamente, mesmo com o Studio fechado. Enquanto conduz, use a voz da
+aplicação dele, se a tiver.
+
+| Pergunte-lhe por | O que lê |
+| --- | --- |
+| Uma volta | Onde ganha e perde tempo face a outra, cada curva, os pneus, os travões, os amortecedores, o equilíbrio e qualquer canal |
+| Uma série de voltas | O ritmo e a sua regularidade, o combustível, os pneus e as curvas onde perde tempo repetidamente |
+| Tudo o que rodou | Tudo o que há na pasta das suas voltas, aberto ou não: circuitos, carros, melhores voltas e o seu progresso |
+| A sessão em curso | Classificação, diferenças, combustível, pneus, paragens e o que aconteceu a cada piloto, com o Studio aberto e ligado ao LFS |
+| Sessões anteriores | A classificação das últimas, as suas voltas e o que nelas aconteceu |
+| O Studio | Como se faz alguma coisa, segundo este manual. Peça-lhe que mostre uma volta ou uma curva e ele abre-a no Studio |
+
+Nas primeiras vezes que lê alguma coisa, o assistente pode pedir-lhe
+autorização. Se vai falar com ele enquanto conduz, escolha aí que não volte a
+perguntar.
+
+### 20.3. O que convém ter em conta
+
+- Lê, e a única coisa que pode mudar é o que o Studio tem no ecrã. Não pode
+  mexer numa afinação, numa volta ou numa definição, nem pedir uma paragem,
+  nem conduzir.
+- O que lê chega à empresa desse assistente, como o resto da sua conversa com
+  ele. Numa sessão com mais pilotos, isso inclui os nomes deles. Com um
+  modelo que corre no seu PC, fica aí.
+- Pode enganar-se. Peça-lhe os números em que se baseia e confirme-os nos
+  gráficos antes de mudar a sua condução ou a sua afinação.
+- **Desligar** retira-lhe a autorização de imediato e apaga o Studio das
+  definições dele. **Mudar de assistente** passa para outro.
+- Ao atualizar o LFS Race Engineer, o instalador corta a ligação para
+  substituir os ficheiros. Depois, volte a abrir o assistente.
+- Se não quiser o botão no ecrã, desmarque **Ver → Botão do engenheiro**.
+  **Ajuda → Perguntar ao seu engenheiro…** continua a abrir o cartão.
 
 [Voltar ao índice](#índice)

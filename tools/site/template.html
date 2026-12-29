@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#09121d">
 <link rel="icon" href="{{root}}assets/img/favicon.png" type="image/png">
-<link rel="stylesheet" href="{{root}}assets/site.css">{{counter}}
+<link rel="stylesheet" href="{{root}}assets/site.css">
 </head>
 <body>
 <a class="skip" href="#main">{{t:skip}}</a>
@@ -123,6 +123,15 @@
       <ul class="ticks"><li>{{t:d3_a}}</li><li>{{t:d3_b}}</li><li>{{t:d3_c}}</li></ul>
     </div>
   </div>
+  <div class="row flip">
+    <figure><div class="shot">{{img:assistant|d4_alt|lazy|zoom}}</div><figcaption>{{t:d4_caption}}</figcaption></figure>
+    <div class="words">
+      <h3>{{t:d4_title}}</h3>
+      <p>{{t:d4_text}}</p>
+      <ul class="ticks"><li>{{t:d4_a}}</li><li>{{t:d4_b}}</li><li>{{t:d4_c}}</li></ul>
+      <p class="also"><a href="https://github.com/fermga/LFS-Race-Engineer/tree/main/plugin">{{t:d4_plugin}}</a></p>
+    </div>
+  </div>
 </div>
 </section>
 
@@ -133,7 +142,7 @@
     <h2>{{t:eng_title}}</h2>
     <p class="lead">{{t:eng_lead}}</p>
   </header>
-  <div class="row flip">
+  <div class="row">
     <figure><div class="shot">{{img:spectator|e1_alt|lazy|zoom}}</div><figcaption>{{t:e1_caption}}</figcaption></figure>
     <div class="words">
       <h3>{{t:e1_title}}</h3>
@@ -141,7 +150,7 @@
       <ul class="ticks"><li>{{t:e1_a}}</li><li>{{t:e1_b}}</li><li>{{t:e1_c}}</li></ul>
     </div>
   </div>
-  <div class="row">
+  <div class="row flip">
     <figure><div class="shot">{{img:laps|e2_alt|lazy|zoom}}</div><figcaption>{{t:e2_caption}}</figcaption></figure>
     <div class="words">
       <h3>{{t:e2_title}}</h3>
@@ -149,7 +158,7 @@
       <ul class="ticks"><li>{{t:e2_a}}</li><li>{{t:e2_b}}</li><li>{{t:e2_c}}</li></ul>
     </div>
   </div>
-  <div class="row flip">
+  <div class="row">
     <figure><div class="shot">{{img:monitor|e3_alt|lazy|zoom}}</div><figcaption>{{t:e3_caption}}</figcaption></figure>
     <div class="words">
       <h3>{{t:e3_title}}</h3>
@@ -220,6 +229,6 @@
   <p>{{privacy}}</p>
 </div>
 </footer>
-<script src="{{root}}assets/site.js" defer></script>
+<script src="{{root}}assets/site.js" defer></script>{{counter}}
 </body>
 </html>

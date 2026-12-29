@@ -536,6 +536,22 @@ versioning; dates are UTC.
 - The project has a [website](https://fermga.github.io/LFS-Race-Engineer/) in the
   nine languages. It shows what the application does for drivers and for race
   engineers, and its button always leads to the latest version.
+- **Ask your engineer** is new: a round button at the bottom right of Studio,
+  and in **Help**, that connects the assistant you already use. ChatGPT, Claude,
+  Claude Code, Antigravity, GitHub Copilot, Grok Build, LM Studio Bionic and
+  LM Studio take one press, and any other that uses local MCP servers can be
+  added by hand. You ask in its own window, typing or by voice, and it reads your
+  laps, your stints, all you have recorded and the session under way with every
+  driver in it, to go over them with you as a track engineer would. The button
+  offers three questions for what is on screen and opens the assistant with
+  yours typed. It cannot change a setup, a lap or a setting, it can open a lap
+  or a corner in Studio when you ask to see it, and **Disconnect** takes its
+  permission away at once. Until you connect one, nothing is read or written.
+- The project has a [plugin](plugin/README.md) for the assistants that take
+  them, which starts the installed application. One that comes that way reads
+  nothing until you press **Allow** in Studio.
+- You can update or uninstall with an assistant open. Setup ends its connection
+  to replace the files, and it comes back when you open the assistant again.
 
 ## [0.7.3] — 2026-12-24
 

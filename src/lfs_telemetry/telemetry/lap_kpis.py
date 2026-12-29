@@ -241,11 +241,11 @@ def flag_seconds(lap: LapTelemetry, pattern: str, wheels: Sequence[str] = WHEEL_
     return Kpi(float(_seconds(frame)[on].sum()), "s", 1)
 
 
-def at_the_limit_share(lap: LapTelemetry) -> Kpi:
-    """Share of lap time with any tyre at or above the slip fraction threshold."""
+def at_the_limit_share(lap: LapTelemetry, wheels: Sequence[str] = WHEEL_ORDER_CANON) -> Kpi:
+    """Share of lap time with any of *wheels* at or above the slip fraction threshold."""
     frame = _body(lap)
-    wheels = [_column(frame, f"wheel_{wheel}_slip_fraction") for wheel in WHEEL_ORDER_CANON]
-    present = [values for values in wheels if values is not None]
+    found = [_column(frame, f"wheel_{wheel}_slip_fraction") for wheel in wheels]
+    present = [values for values in found if values is not None]
     if not present:
         return _NONE
     worst = np.nanmax(np.vstack(present), axis=0)

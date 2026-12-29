@@ -456,7 +456,7 @@ def _recolour(tone: str, old: str, new: str) -> str:
     return _hex(value * 255 for value in colorsys.hls_to_rgb(hue, lightness, strength))
 
 
-def _legible(colour: str, grounds: Sequence[str], ratio: float = 4.5) -> str:
+def legible(colour: str, grounds: Sequence[str], ratio: float = 4.5) -> str:
     """Keep the hue of a colour that carries a meaning. Only its lightness adapts."""
 
     def worst(candidate: str) -> float:
@@ -525,11 +525,11 @@ def custom_skin(base: str, colours: Mapping[str, str], fonts: Sequence[str]) -> 
         active=active,
         hit=hit,
         trim=_recolour(ref.trim, ref.accent, c["accent"]),
-        good=_legible(ref.good, surfaces),
-        bad=_legible(ref.bad, surfaces),
-        warn=_legible(ref.warn, (c["panel"],)),
-        blue=_legible(ref.blue, (paper,)),
-        lap=_legible(ref.lap, (paper,)),
+        good=legible(ref.good, surfaces),
+        bad=legible(ref.bad, surfaces),
+        warn=legible(ref.warn, (c["panel"],)),
+        blue=legible(ref.blue, (paper,)),
+        lap=legible(ref.lap, (paper,)),
         base=tone["base"],
         capture=ref.capture,
         fonts=(fonts[0], fonts[1], fonts[2]),

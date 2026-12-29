@@ -59,6 +59,14 @@
   "d3_c": "Bir LFS tekrarından dışa aktarılan turları da içe aktarabilirsiniz.",
   "d3_alt": "Studio’nun Stint sayfası: en iyi ve ortalama tur, istikrar, teorik en iyi tur, tur başına yakıt ve kalan tur sayısı; tur sürelerinin ve yakıtın tur tur grafikleriyle.",
   "d3_caption": "[[Stint]]: bir yarışın dört turu; duran kalkış turu ortalamalara katılmaz.",
+  "d4_title": "Zaten kullandığınız asistana sorun",
+  "d4_text": "ChatGPT, Claude, Copilot ya da bir başkasını tek tıkla bağlayın ve turlarınızı, her zamanki gibi yazarak ya da konuşarak, kendi penceresinde ona sorun. Telemetrinizi okur ve bir pist mühendisi gibi, sizin verilerinizle yanıt verir.",
+  "d4_a": "Nerede zaman kaybettiğiniz, aracın orada ne yaptığı ve bundan sonra ne deneyebileceğiniz.",
+  "d4_b": "Kaydettiğiniz bütün turlar ve süren yarış: farklar, yakıt, lastikler ve pit stoplar.",
+  "d4_c": "Yalnızca okur, yalnızca siz sorduğunuzda; bağlantısını istediğiniz an kesebilirsiniz.",
+  "d4_plugin": "Eklenti kabul eden asistanlar için bir eklenti de var",
+  "d4_alt": "Studio’nun köşesi ve “Mühendisinize sorun” kartı: ekrandaki tur ve viraj, üç hızlı soru ve yazılmış hâlde “Burada daha geç frenlesem kazanır mıyım?”. Arkasında, Blackwood’un zaman kaybedilen ilk virajının kırmızı olduğu pist haritası.",
+  "d4_caption": "[[Mühendisinize sorun]]: ekrandaki tur ve viraj ile onlar hakkında bir soru. Asistanınız soru yazılmış olarak açılır, siz gönderirsiniz.",
   "eng_kicker": "Yarış mühendisleri için",
   "eng_title": "Pit duvarı, bir tarayıcı sekmesinde",
   "eng_lead": "[[Gözlemci]], LFS’nin çalıştığı bilgisayardan bir sayfa sunar. İkinci ekranda, tablette veya telefonda açın: kurulacak bir şey yok.",
@@ -113,5 +121,5 @@
   "footer_licence": "MIT lisansı",
   "footer_disclaimer": "LFS Race Engineer bağımsız bir projedir ve Live for Speed ile bağlantısı yoktur. Live for Speed, logosu ve oyunun görüntüleri geliştiricileri Scawen Roberts, Eric Bailey ve Victor van Vlaardingen’e aittir.",
   "footer_privacy": "Bu sayfa çerez kullanmaz ve cihazınızda hiçbir şey saklamaz. Yalnızca GitHub’a en son sürümü sorar.",
-  "footer_privacy_counted": "Bu sayfa çerez kullanmaz. GitHub’a en son sürümü sorar ve ziyaretleri Umami ile sayar: sayfa, ülke ve cihaz türü. IP adresinizi veya herhangi bir kişisel veriyi saklamaz."
+  "footer_privacy_counted": "Bu sayfa çerez kullanmaz. GitHub’a en son sürümü sorar, ziyaretleri ve indirmeleri GoatCounter ile sayar: sayfa, geldiğiniz site, ülke veya bölge, tarayıcı, sistem ve ekran boyutu. IP adresinizi veya herhangi bir kişisel veriyi saklamaz."
 }

@@ -20,6 +20,7 @@ F. Martinez Gamo (wuu in LFS, naiqun bei CESAV) entwickelte LFS Race Engineer. D
 | Auf der Strecke | [Verkehr und Radar](#107-direkte-gegner-und-verkehr-unterscheiden) · [Live-Karte und Farben](#108-live-karte-und-farben) · [Fahreranzeige](#123-bereich-des-beobachteten-fahrers) · [Sektoren vergleichen](#124-sektoren-live-vergleichen) · [Runden der Sitzung](#126-runden-der-sitzung) |
 | Nachschlagen | [13. Karte und Höhenprofil](#13-streckenkarte-und-höhenprofil) · [14. Menüs und RAF](#14-menüs-und-import-aus-wiederholungen) · [15. Fahrzeugdaten](#15-fahrzeugdaten) · [16. Dateien und Sicherungen](#16-dateien-und-sicherungen) |
 | Freigabe | [Die Seite teilen](#die-seite-teilen) · [Live-Video teilen](#live-video-teilen) · [Freigabe über das Internet](#freigabe-über-das-internet) · [Kamerasteuerung freigeben](#kamerasteuerung-freigeben) · [Nächster Stopp (F12)](#nächster-stopp-f12) · [Monitor, Regie und Einblendungen](#1210-monitor-regie-und-einblendungen) · [Regie](#109-regie) |
+| Assistent | [20. Dein eigener Assistent](#20-dein-eigener-assistent) |
 | Hilfe | [17. Beispiele](#17-drei-praxisbeispiele) · [18. Fehlerbehebung](#18-fehlerbehebung) · [19. Grenzen](#19-ergebnisse-einordnen) |
 
 ## 1. Installation und Updates
@@ -2997,9 +2998,11 @@ bedeutet, dass die Datei keinen Messwert liefert. Sie steht nicht für null.
 **Vollbild** (<kbd>F11</kbd>) lässt Studio den ganzen Bildschirm füllen,
 dieselbe Taste stellt das Fenster wieder her. **Runden wählen** öffnet die
 Rundenliste wie die Schaltfläche in der oberen Leiste. Blende einzelne
-Fensterbereiche über die entsprechenden Einträge ein oder aus.
-**Anordnung zurücksetzen** stellt die ursprüngliche Anordnung wieder her.
-**Sprache** wechselt die Sprache beim Neustart.
+Fensterbereiche über die entsprechenden Einträge ein oder aus. **Anordnung
+zurücksetzen** stellt die ursprüngliche Anordnung wieder her. **Sprache**
+wechselt die Sprache beim Neustart. **Ingenieur-Schaltfläche** blendet den
+Zugang zu [deinem eigenen Assistenten](#20-dein-eigener-assistent) ein oder
+aus.
 
 ### 14.3. Personalisierung
 
@@ -3059,6 +3062,8 @@ Siehe [LFS verbinden](#2-lfs-verbinden).
 - **Kanalübersicht…** (<kbd>F1</kbd>) beschreibt Signale, Einheiten und
   Auswertung.
 - **Benutzerhandbuch…** (<kbd>Shift</kbd>+<kbd>F1</kbd>) öffnet dieses Handbuch.
+- **Deinen Ingenieur fragen…** öffnet die Sprechblase [deines eigenen
+  Assistenten](#20-dein-eigener-assistent).
 - **Über** zeigt die Version und verfügbare Build-Details an, außerdem die
   Bitcoin- und Ethereum-Adressen, um das Projekt zu unterstützen.
 
@@ -3229,6 +3234,7 @@ Netzwerkadressen.
 | **Strecke** zeigt eine Mauer, einen Zaun oder einen Baum | Studio platziert diese Kameras anhand des Streckenverlaufs und kann nicht wissen, was neben der Strecke steht | Drücke **Diese Kamera auslassen**, solange diese Kamera auf Sendung ist. Ihre Nachbarn decken ihren Abschnitt ab, und **Alle wieder nutzen** holt sie zurück. |
 | **Strecke** ist ausgegraut | Die Strecke hat keine Streckentabelle: offene Konfiguration oder sehr kurze Runde | Nutze **Front**, **Seite** oder **Bodennah**, die keinen Streckenverlauf brauchen. |
 | Im **Monitor** fehlt die Schaltfläche **Einblendungen** | Einblendungen liegen über dem Video, und die Seite des Ingenieurs hat keine | Starte das Video im Zuschauermodus; die Schaltfläche erscheint mit dem Bild. |
+| Dein Assistent sieht deine Runden nicht | Er hat seine Einstellungen nicht neu gelesen oder keine Erlaubnis | Beende ihn ganz, öffne ihn wieder und beginne eine neue Unterhaltung. Die [Sprechblase des Ingenieurs](#201-verbinden) sagt, was noch fehlt. |
 
 [Zurück zum Inhalt](#inhalt)
 
@@ -3252,5 +3258,88 @@ Netzwerkadressen.
   den Reifen, dem Verkehr und der nächsten Kurve ab.
 - Die Streckenbilder stammen aus der LFS-eigenen Karte. Die Genehmigung
   der Entwickler für die Einbindung steht noch aus.
+
+[Zurück zum Inhalt](#inhalt)
+
+## 20. Dein eigener Assistent
+
+Wenn du auf diesem PC einen Assistenten wie ChatGPT oder Claude benutzt, kann
+er deine Runden und Rennen lesen und sie mit dir durchgehen, wie es ein
+Renningenieur tun würde. Du fragst ihn in seinem eigenen Fenster, schriftlich
+oder per Sprache, und dort antwortet er mit deinen Zahlen. Er liest nur, wenn
+du ihn etwas fragst.
+
+### 20.1. Verbinden
+
+1. Klicke unten rechts im Fenster auf die runde Schaltfläche mit dem
+   Ingenieur oder wähle **Hilfe → Deinen Ingenieur fragen…**.
+2. Die Sprechblase zeigt die Assistenten dieses PCs. Klicke neben deinem auf
+   **Verbinden**. Studio trägt sich in die Einstellungen dieses Assistenten
+   ein, legt eine Kopie der bisherigen daneben und ändert sonst nichts.
+3. Erledige den Schritt, den die Sprechblase noch verlangt. Die meisten
+   Assistenten lesen ihre Einstellungen nur beim Öffnen: Beende deinen ganz,
+   auch per Rechtsklick auf das Symbol neben der Uhr, und öffne ihn wieder.
+
+Studio verbindet ChatGPT, Claude, Claude Code, Antigravity, GitHub Copilot,
+Grok Build, LM Studio Bionic und LM Studio. Die letzten beiden antworten mit
+Modellen, die auf deinem PC laufen.
+
+Für jeden anderen, der lokale MCP-Server nutzen kann, klicke neben **Ein
+anderer Assistent** auf **So geht es** und kopiere dort die Einstellungen.
+Manche nehmen auch das
+[Plugin](https://github.com/fermga/LFS-Race-Engineer/tree/main/plugin) an,
+das dasselbe tut. Ein Assistent, der auf einem dieser beiden Wege kommt, muss
+dich erst um Erlaubnis bitten. Die Schaltfläche leuchtet gelborange und die
+Sprechblase sagt, wer fragt: Klicke auf **Erlauben** oder **Nicht jetzt**.
+
+Ein Assistent, den du im Browser öffnest, kann nicht lesen, was auf deinem PC
+liegt. Dasselbe gilt für Windows-Apps, die keine lokalen Server annehmen,
+etwa die von Gemini und Microsoft Copilot.
+
+### 20.2. Fragen
+
+Die Sprechblase sagt, was der Assistent gerade lesen kann: die Runde und die
+Kurve auf dem Bildschirm, die laufende Sitzung oder alles, was du
+aufgezeichnet hast. Sie bietet dafür drei häufige Fragen an, und du kannst
+auch eine eigene schreiben und auf **Fragen** klicken. Der Assistent öffnet
+sich mit der fertigen Frage, und du schickst sie ab. Lässt er sich so nicht
+öffnen, wird die Frage zum Einfügen kopiert.
+
+Die Sprechblase ist nur eine Abkürzung. Du kannst auch direkt im Assistenten
+fragen, selbst wenn Studio geschlossen ist. Nutze beim Fahren die
+Spracheingabe seiner App, wenn sie eine hat.
+
+| Frag ihn nach | Was er liest |
+| --- | --- |
+| Einer Runde | Wo sie gegenüber einer anderen Zeit gewinnt und verliert, jede Kurve, Reifen, Bremsen, Dämpfer, Balance und jeden Kanal |
+| Einem Stint | Tempo und Konstanz, Kraftstoff, Reifen und die Kurven, in denen du immer wieder Zeit verlierst |
+| Allem, was du gefahren bist | Alles im Ordner deiner Runden, ob geöffnet oder nicht: Strecken, Autos, beste Runden und deine Fortschritte |
+| Der laufenden Sitzung | Wertung, Abstände, Kraftstoff, Reifen, Stopps und was jedem Fahrer passiert ist, wenn Studio geöffnet und mit LFS verbunden ist |
+| Früheren Sitzungen | Die Wertung der letzten, ihre Runden und was in ihnen passiert ist |
+| Studio | Wie etwas geht, anhand dieses Handbuchs. Bitte ihn, dir eine Runde oder Kurve zu zeigen, und er öffnet sie in Studio |
+
+Die ersten Male, wenn er etwas liest, fragt dich der Assistent vielleicht um
+Erlaubnis. Willst du beim Fahren mit ihm sprechen, wähle dort, dass er nicht
+mehr nachfragt.
+
+### 20.3. Gut zu wissen
+
+- Er liest, und ändern kann er nur, was Studio gerade anzeigt. Ein Setup,
+  eine Runde oder eine Einstellung kann er nicht anfassen, und er kann auch
+  keinen Stopp bestellen und nicht fahren.
+- Was er liest, geht an den Anbieter dieses Assistenten, wie der Rest deiner
+  Unterhaltung mit ihm. In einer Sitzung mit weiteren Fahrern gehören deren
+  Namen dazu. Bei einem Modell, das auf deinem PC läuft, bleibt alles dort.
+- Er kann sich irren. Lass dir die Zahlen hinter einer Antwort nennen und
+  prüfe sie in den Diagrammen, bevor du deine Fahrweise oder dein Setup
+  änderst.
+- **Trennen** entzieht ihm sofort die Erlaubnis und entfernt Studio aus
+  seinen Einstellungen. Mit **Assistent wechseln** gehst du zu einem anderen.
+- Beim Aktualisieren von LFS Race Engineer beendet das Installationsprogramm
+  die Verbindung, um die Dateien zu ersetzen. Öffne den Assistenten danach
+  neu.
+- Willst du die Schaltfläche nicht sehen, entferne das Häkchen bei **Ansicht
+  → Ingenieur-Schaltfläche**. **Hilfe → Deinen Ingenieur fragen…** öffnet die
+  Sprechblase weiterhin.
 
 [Zurück zum Inhalt](#inhalt)

@@ -52,6 +52,10 @@ _MARKING = {"tr_noop"}
 
 #: ``tr(variable)`` calls: where each one's texts are marked.
 _DYNAMIC_TR = {
+    ("widgets/assistant_bubble.py", "tr(_ABOUT[key])"): "_ABOUT, tr_noop",
+    ("widgets/assistant_bubble.py", "tr(_TROUBLE[kind])"): "_TROUBLE, tr_noop",
+    ("widgets/assistant_bubble.py", "tr(says)"): "_QUESTIONS, tr_noop",
+    ("widgets/assistant_bubble.py", "tr(asks)"): "_QUESTIONS, tr_noop",
     ("widgets/observer_tab.py", "tr(BACKGROUND_SOUND)"): "BACKGROUND_SOUND, tr_noop",
     ("widgets/custom_skin_dialog.py", "tr(name)"): "SKIN_NAMES in skins.py, tr_noop",
     ("widgets/live_tab.py", "tr(labels[mid])"): "_MODULES, tr_noop",
@@ -223,8 +227,11 @@ _NOT_TRANSLATED = {
     ),
 }
 
-#: Functions whose strings are parts of exception texts (not translated).
+#: Functions whose strings are not interface text, with the reason.
 _NOT_TEXT_FUNCTIONS = {
+    ("assistant.py", "_show"): "what was opened, told to the assistant: it reads English",
+    ("assistant.py", "_go_on_showing"): "what was opened, told to the assistant",
+    ("assistant.py", "_show_corner"): "what was opened, told to the assistant",
     ("workbooks.py", "_kind"): "names of JSON types for WorkbookError messages",
 }
 

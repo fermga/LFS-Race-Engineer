@@ -22,6 +22,7 @@ convertir y analizar archivos desde la línea de comandos o con Python.
 | Localizar coches en pista | Activa [el mapa y el tráfico](src/lfs_telemetry/data/docs/MANUAL.es.md#108-mapa-en-directo-y-colores) para ver el circuito completo y los coches más próximos. |
 | Seguir una sesión en directo o una repetición multijugador | Abre el [Observador](src/lfs_telemetry/data/docs/MANUAL.es.md#12-la-pestaña-observador) en modo *Espectador* para ver los tiempos públicos, el mapa y la [comparación de sectores](src/lfs_telemetry/data/docs/MANUAL.es.md#124-comparar-sectores-en-directo). |
 | Compartir tu telemetría con un ingeniero | Inicia la captura y elige [Ingeniero de carrera](src/lfs_telemetry/data/docs/MANUAL.es.md#ingeniero-de-carrera). Comparte en la red local o [invita a alguien por Internet](src/lfs_telemetry/data/docs/MANUAL.es.md#compartir-por-internet). |
+| Preguntar por tus vueltas a tu propio asistente | [Conecta ChatGPT, Claude, Copilot u otro](src/lfs_telemetry/data/docs/MANUAL.es.md#20-tu-propio-asistente) con el botón redondo de Studio, o instala el [plugin](plugin/README.md). |
 
 Consulta *Ayuda → Acerca de* para identificar tu compilación y
 [CHANGELOG.md](CHANGELOG.md) para ver los cambios de cada versión.

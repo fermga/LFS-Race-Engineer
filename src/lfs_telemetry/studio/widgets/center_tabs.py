@@ -113,6 +113,17 @@ class CenterTabs(QTabWidget):
         self.addTab(self.live, tr("Overlay"))
         self.addTab(self.observer, tr("Observer"))
         self.addTab(self.crew_chief, tr("Crew Chief"))
+        #: Every page by a name that does not change with the language.
+        self.by_name: dict[str, QWidget] = {
+            **self.pages,
+            "sectors": self.sectors,
+            "stint": self.stint,
+            "dampers": self.dampers,
+            "channels": self.charts,
+            "overlay": self.live,
+            "observer": self.observer,
+            "crew_chief": self.crew_chief,
+        }
         self.setDocumentMode(True)
         self.setMovable(False)
         self._last_topic = self.currentIndex()
@@ -166,6 +177,11 @@ class CenterTabs(QTabWidget):
         self.currentChanged.connect(self._sync_mode)
         self._sync_mode(self.currentIndex())
         theme.on_skin_change(self._refresh_icons)
+
+    def page_name(self) -> str:
+        """The name in :attr:`by_name` of the page on screen."""
+        shown = self.currentWidget()
+        return next((name for name, page in self.by_name.items() if page is shown), "")
 
     def link_crew_chief(self, exe: Path | None) -> None:
         """Offer the tab of this Crew Chief. Without one, take it away and leave it if open."""
