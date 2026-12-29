@@ -204,7 +204,8 @@ def test_one_that_comes_by_itself_reads_once_it_is_let_in(window, there, workspa
     bridge.start()
     _comes("claude-code", ago_s=13 * 3600)
     bridge.look_who_asks()
-    go_on()
+    # Until that look is over, another one would only wait for what it had already read.
+    pump(lambda: not bridge._turns.pending, "the look")
     assert bridge.asking == "", "it was another day"
     _comes("Claude")
     bridge.look_who_asks()
