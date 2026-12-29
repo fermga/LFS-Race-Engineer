@@ -1,7 +1,7 @@
 {
   "name": "lfs-race-engineer",
   "version": "1.0.0",
-  "description": "Your Live for Speed laps, stints, setups and races, recorded and live, for your assistant to read and to help you go faster. It needs LFS Race Engineer 0.8.0 or later on this PC (Windows).",
+  "description": "Your Live for Speed laps, stints and races, recorded and live, for your assistant to read and to help you go faster. It needs LFS Race Engineer 0.8.0 or later on this PC (Windows).",
   "author": {
     "name": "LFS Race Engineer contributors",
     "url": "https://github.com/fermga/LFS-Race-Engineer"

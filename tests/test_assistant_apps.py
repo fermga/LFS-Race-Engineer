@@ -612,6 +612,9 @@ def test_a_script_of_npm_is_not_given_a_path_its_interpreter_would_read(home, mo
     assert apps.ClaudeCode()._program() == folder / "claude.cmd"
     monkeypatch.setattr(sys, "executable", r"C:\Tools & more\lfs.exe")
     assert apps.ClaudeCode()._program() is None
+    monkeypatch.setattr(sys, "executable", r"C:\Programs\lfs.exe")
+    monkeypatch.setenv(user_dirs.ENV_HOME, r"C:\Laps & more")
+    assert apps.ClaudeCode()._program() is None
 
 
 # ----------------------------------------------------------------------

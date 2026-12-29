@@ -3264,8 +3264,7 @@ modelos que funcionan en tu PC.
 
 Para cualquier otro que admita servidores MCP locales, pulsa **Ver cómo**
 junto a **Otro asistente** y copia de ahí los ajustes. Algunos admiten
-también el
-[complemento](https://github.com/fermga/LFS-Race-Engineer/tree/main/plugin),
+también el [plugin](https://github.com/fermga/LFS-Race-Engineer/tree/main/plugin),
 que hace lo mismo. Un asistente que llega de una de estas dos formas tiene
 que pedirte permiso. El botón se enciende en ámbar y la tarjeta dice quién lo
 pide: pulsa **Permitir** o **Ahora no**.

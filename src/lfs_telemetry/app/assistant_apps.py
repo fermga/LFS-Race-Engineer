@@ -383,8 +383,8 @@ class Bionic(Assistant):
     left = ""
     #: It shows its model this and the name, and the tools only when they are asked for.
     _ABOUT = (
-        "Live for Speed: the user's laps, stints, setups and races, recorded and live. "
-        "For any question about their driving, their car or their race."
+        "Live for Speed: the user's laps, stints and races, recorded and live. For any "
+        "question about their driving, their car and its setup, or their race."
     )
 
     def _settings(self) -> Path | None:
@@ -471,7 +471,9 @@ class ClaudeCode(Assistant):
             candidates += self._extensions(editor)
         # Installed with npm, it is a script that Windows runs in its command
         # interpreter, which gives some characters a meaning of their own.
-        if not re.search(r'[&|<>^%!"]', sys.executable):
+        entry = server_entry()
+        told = [entry["command"], *entry["args"], *entry.get("env", {}).values()]
+        if not re.search(r'[&|<>^%!"]', "".join(told)):
             candidates += [folder / "claude.cmd" for folder in folders if folder.is_absolute()]
         return next((path for path in candidates if path.is_file()), None)
 

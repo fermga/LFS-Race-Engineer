@@ -1202,7 +1202,7 @@ _ES: dict[str, str] = {
     "{name} is asking to read your laps.": "{name} pide permiso para leer tus vueltas.",
     "Allow": "Permitir",
     "Not now": "Ahora no",
-    "Or install the plugin": "O instala el complemento",
+    "Or install the plugin": "O instala el plugin",
     "Looking for the assistants on this PC…": "Buscando los asistentes de este PC…",
     "Your own assistant answers, with your laps in front of it. Which one do you use?": "Contesta tu propio asistente, con tus vueltas delante. ¿Cuál usas?",
     "Your own assistant answers, with your laps in front of it. None of these is on this PC yet: {names}. The web page of an assistant cannot read your laps.": "Contesta tu propio asistente, con tus vueltas delante. En este PC no está todavía ninguno de estos: {names}. La página web de un asistente no puede leer tus vueltas.",

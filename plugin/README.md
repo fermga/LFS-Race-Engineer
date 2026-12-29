@@ -1,8 +1,8 @@
 # LFS Race Engineer for your assistant
 
-This plugin lets the assistant that you already use read your laps, stints, setups and
-races in [Live for Speed](https://www.lfs.net/), both what you have recorded and the
-session of this moment. You ask in the assistant's own window, in your language, and it
+This plugin lets the assistant that you already use read your laps, stints and races in
+[Live for Speed](https://www.lfs.net/), both what you have recorded and the session of
+this moment. You ask in the assistant's own window, in your language, and it
 answers with your figures.
 
 ## What you need
