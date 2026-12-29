@@ -107,8 +107,10 @@ The Windows installer also includes the full text in `THIRD_PARTY_NOTICES.txt`.
   each table was generated. Studio reads the tables without opening
   files in the game installation.
 * `src/lfs_telemetry/data/tracks/*` are top-down images of the nine LFS
-  environments, one pixel per metre, from
+  environments, one pixel per metre. Scawen Roberts, one of the developers
+  of LFS, published them on 16 December 2026 in
   [this post on the LFS forum](https://www.lfs.net/forum/post/2186720).
+  Here they are converted to WebP.
   They are **© the Live for Speed developers**, are included only as a
   background for the track map, and are **not covered by this project's
   MIT licence**. They will be removed at the developers' request.
@@ -120,6 +122,14 @@ pandas, SciPy, pyqtgraph, OpenVR, windows-capture, aiortc and PyAV.
 The build collects dependency notices in `THIRD_PARTY_NOTICES.txt`
 using [the notices script](scripts/third_party_notices.py).
 The installer also includes this file as `CREDITS.txt`.
+
+## The website
+
+The pages in `docs` are part of this project. Their captures show Live for
+Speed and the circuit images described above, which belong to its
+developers. [GoatCounter](https://www.goatcounter.com/) counts the visits.
+Its script (ISC licence) is loaded from its own server and is not part of
+this repository.
 
 ## Notes on history
 

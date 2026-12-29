@@ -30,10 +30,13 @@ Komponenten. Du brauchst ein 64-Bit-Windows ab Windows 10, Version 1809,
 und für Live-Daten LFS 0.8B oder neuer. Gespeicherte Runden kannst du auch bei geschlossenem
 LFS analysieren.
 
-1. Lade für eine veröffentlichte Version `lfs-race-engineer-setup-x.y.z.exe`
-   und die zugehörige Datei `.sha256` von der [Downloadseite des Projekts](https://github.com/fermga/LFS-Race-Engineer/releases)
-   herunter. Bei lokalen Builds kann der Dateiname eine kurze Commit-ID enthalten.
-   Unter **Hilfe → Über** kannst du Builds mit gleicher Versionsnummer unterscheiden.
+1. Lade die neueste Version über die Schaltfläche der
+   [Website](https://fermga.github.io/LFS-Race-Engineer/de/) herunter. Du
+   findest `lfs-race-engineer-setup-x.y.z.exe` und die zugehörige Datei
+   `.sha256` auch auf der [Downloadseite des Projekts](https://github.com/fermga/LFS-Race-Engineer/releases),
+   zusammen mit den früheren Versionen. Bei lokalen Builds kann der Dateiname
+   eine kurze Commit-ID enthalten. Unter **Hilfe → Über** kannst du Builds mit
+   gleicher Versionsnummer unterscheiden.
 2. Das Installationsprogramm ist nicht signiert. Prüfe vor dem Öffnen die Quelle.
    Führe in PowerShell `Get-FileHash .\file.exe -Algorithm SHA256` mit dem
    tatsächlichen Dateinamen aus. Vergleiche das Ergebnis mit der Prüfsumme
@@ -179,6 +182,10 @@ unteren Rand wechselst du zwischen beiden. Ziehe ein Fenster am Titel,
 um es anderswo anzudocken oder frei zu platzieren. Unter **Ansicht** öffnest
 du geschlossene Fenster wie das **Aufnahmeprotokoll** erneut.
 **Ansicht → Anordnung zurücksetzen** stellt die Standardpositionen wieder her.
+
+Über die runde Schaltfläche mit dem Ingenieur unten rechts erreichst du
+[deinen eigenen Assistenten](#20-dein-eigener-assistent), der deine Runden
+mit dir durchgehen kann.
 
 Die Statusleiste zeigt den Ladefortschritt, die Cursorposition in Metern
 oder Sekunden und rechts deinen Arbeitsbereich. Klicke darauf, um
@@ -446,7 +453,8 @@ und wie lange sie anhalten.
 und Gang zu verfolgen. Der Cursor kennzeichnet den Leerlauf (0) als N und
 den Rückwärtsgang (−1) als R. Beim Schalten über den Leerlauf zählt nur
 ein Wechsel. **Verbrauch** misst die Abnahme des Tankfüllstands von
-Rundenbeginn bis Rundenende in Prozent des Tankvolumens.
+Rundenbeginn bis Rundenende in Prozent des Tankvolumens. Bei einer Runde
+mit Nachtanken steht ein Strich.
 
 **Beide Pedale frei** zeigt den Zeitanteil, in dem Gas und Bremse jeweils
 höchstens 2 % betragen. Der Telemetriekanal `coasting` verwendet andere
@@ -599,16 +607,16 @@ hinzuzufügen oder daraus zu entfernen. Die geschlossene Seitenleiste
 | Gruppe | Inhalt |
 | --- | --- |
 | **Fahrer** | Gas, Bremse, Kupplung, Handbremse, Lenkung, Lenkmoment |
-| **Motor** | Drehzahl, Gang, Kraftstoff, Turbo |
 | **Fahrzeug** | Tachoanzeige und tatsächliche Geschwindigkeit über Grund |
+| **Motor** | Drehzahl, Gang, Kraftstoff, Turbo |
 | **Chassis** | Beschleunigung, Geschwindigkeit, Drehung und Lage des Fahrzeugs |
 | **Federung** | Federweg, Last, Dämpfergeschwindigkeit, Lenkwinkel |
 | **Reifen** | Schlupf, Kräfte, Temperatur, Bodenkontakt |
 | **Berechnete Kanäle** | Untersteuern, Lastverlagerung, Reibwertausnutzung und weitere Größen |
-| **Fahrhilfen** | Kontrollleuchten für Traktionskontrolle, ABS, Boxenlimiter und Blinker |
-| **Kontext** | Fahrzeug, Strecke, Wetter, Runden- und Zwischenzeiten |
-| **Runde** | Zeit und Position auf der Runde |
 | **Strecke** | Krümmung, Steigung, Breite, Abstand zur Referenzlinie |
+| **Fahrhilfen** | Kontrollleuchten für Traktionskontrolle, ABS, Boxenlimiter und Blinker |
+| **Runde** | Zeit und Position auf der Runde |
+| **Kontext** | Fahrzeug, Strecke, Wetter, Runden- und Zwischenzeiten |
 
 Suche nach Name, Gruppe, CSV-Kennung oder Einheit. Die Suche akzeptiert
 mehrere Wörter und ignoriert Akzente. Englische Namen funktionieren in
@@ -2175,8 +2183,8 @@ Der erste Block gilt dem laufenden Stint.
 - Die Liste zeigt die neueste Runde zuerst, mit Zeit, Sektoren und dem
   verbrauchten Kraftstoff als Anteil des Tanks. Grün markiert die beste
   Runde und den besten Sektor jeder Art. **Start** und **Box** kennzeichnen
-  einen Start aus der Startaufstellung und eine Runde, die in der Box
-  endete. Ab zwei Stints hat jeder seine eigene Überschrift.
+  einen Start aus der Startaufstellung und eine Runde mit Boxenstopp. Ab
+  zwei Stints hat jeder seine eigene Überschrift.
 - **Rundentempo** zeichnet die Rundenzeiten des Stints, mit einem grünen
   Punkt auf der besten Runde und grauen Punkten auf den nicht gewerteten.
   Neben dem Titel stehen der Trend in Sekunden pro Runde und **Konstanz**,
@@ -3134,8 +3142,10 @@ des Datei-Explorers ein, um deine Einstellungen zu finden.
 | Alter Datenordner, von der Karte nicht mehr verwendet | `knw` |
 | Positionierung eines Streckenbildes | `track_overlays.json` |
 | Rundencache (kann gefahrlos gelöscht werden) | `cache` |
+| Was Studio mit [deinem Assistenten](#203-gut-zu-wissen) teilt, einschließlich der letzten Sitzungen | `assistant` |
 | Protokoll | `logs\studio.log` |
 | Diagnose unerwarteter Programmabbrüche, sofern verfügbar | `logs\studio-crash.log` |
+| Protokoll der Verbindung deines Assistenten | `logs\assistant.log` |
 | Optionale eigene Streckenbilder und Tabellen für Ideallinien | `tracks` und `racing_lines` |
 
 Stoppe vor einem Umzug die Aufnahme, schließe Studio und kopiere den
@@ -3215,7 +3225,7 @@ Netzwerkadressen.
 | Das Overlay zeigt **KEINE DATEN** | Die Aufnahme ist gestoppt oder es kommen keine Messwerte mehr an | Prüfe die [Verbindungsanzeige](#92-verbindungsanzeige) und das Protokoll. Drücke bei gestoppter Aufnahme **● AUFNEHMEN**. |
 | Karten- oder Verkehrsebene zeigt **Streckenreferenz nicht verfügbar** | Studio erkennt diese Streckenvariante nicht | Prüfe den Streckencode. [Live-Karte](#108-live-karte-und-farben) und Verkehrsebene brauchen eine Referenz für diese Variante. |
 | **Streckenposition nicht verfügbar** erscheint | Die Strecke ist bekannt, aber gültige Positionen fehlen | Prüfe InSim und stelle sicher, dass der Fahrer auf der Strecke ist. **Daten unvollständig** im Verkehr bedeutet, dass Positionen fehlen oder geschätzt sind. |
-| Der Analysekarte fehlt das Bild oder die theoretische Linie | Möglicherweise fehlen mitgelieferte Daten für die Strecke | Die gefahrenen Runden werden weiter gezeichnet. Du kannst dein eigenes Bild ergänzen (Abschnitt 16). |
+| Der Analysekarte fehlt das Bild oder die theoretische Linie | Die Ebene ist ausgeschaltet oder der Strecke fehlen die Daten: Eine offene Konfiguration wie BL1X hat keine theoretische Linie | Öffne **Ebenen** und setze das Häkchen. Die gefahrenen Runden werden weiter gezeichnet. |
 | Das Höhenprofil meldet ausgeschaltetes Gelände | Das Netz fehlt oder ist unlesbar | Prüfe die `.smx`-Datei im Datenordner (Abschnitt 13.2). Das Höhenprofil funktioniert weiter. |
 | Lastverlagerung oder Reibwertausnutzung wirken bei einem Mod falsch | Die Anwendung kennt das Fahrzeug nicht | Siehe Abschnitt 15. |
 | Studio schließt sich nach einem Update beim Start | Die gespeicherte Fensteranordnung ist möglicherweise inkompatibel | Prüfe Version und [Protokolle](#16-dateien-und-sicherungen). Behalte `settings.ini` und deine Aufnahmen. |
@@ -3257,8 +3267,9 @@ Netzwerkadressen.
   ganzen Auto auf die Fahrbahn passen. Vergleiche sie mit den durchgezogenen
   Linien deiner Aufnahmen. Die beste Linie für dein Fahrzeug hängt auch von
   den Reifen, dem Verkehr und der nächsten Kurve ab.
-- Die Streckenbilder stammen aus der LFS-eigenen Karte. Die Genehmigung
-  der Entwickler für die Einbindung steht noch aus.
+- Die Streckenbilder sind die, die die Entwickler von LFS in ihrem Forum
+  veröffentlichen. Sie gehören ihnen und fallen nicht unter die Lizenz dieser
+  Anwendung.
 
 [Zurück zum Inhalt](#inhalt)
 
@@ -3331,6 +3342,10 @@ mehr nachfragt.
 - Was er liest, geht an den Anbieter dieses Assistenten, wie der Rest deiner
   Unterhaltung mit ihm. In einer Sitzung mit weiteren Fahrern gehören deren
   Namen dazu. Bei einem Modell, das auf deinem PC läuft, bleibt alles dort.
+- Solange ein Assistent verbunden ist, hält Studio auf diesem PC fest, was in
+  den Sitzungen geschieht, die du aufnimmst, mit den Namen ihrer Fahrer, damit
+  du später danach fragen kannst. Es bewahrt die letzten neun auf, und
+  **Trennen** löscht sie.
 - Er kann sich irren. Lass dir die Zahlen hinter einer Antwort nennen und
   prüfe sie in den Diagrammen, bevor du deine Fahrweise oder dein Setup
   änderst.

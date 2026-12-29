@@ -75,7 +75,8 @@ scripts = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/fermga/LFS-Race-Engineer"
+Homepage = "https://fermga.github.io/LFS-Race-Engineer/"
+Source = "https://github.com/fermga/LFS-Race-Engineer"
 Changelog = "https://github.com/fermga/LFS-Race-Engineer/blob/main/CHANGELOG.md"
 Issues = "https://github.com/fermga/LFS-Race-Engineer/issues"
 

@@ -29,11 +29,13 @@ El instalador incluye la aplicación y sus dependencias. Necesitas Windows 10
 de 64 bits (versión 1809) o posterior. Puedes analizar vueltas guardadas con
 LFS cerrado. Para recibir telemetría en directo, usa LFS 0.8B o posterior.
 
-1. Para usar una versión publicada, descarga `lfs-race-engineer-setup-x.y.z.exe`
-   y su archivo `.sha256` de la [página de versiones](https://github.com/fermga/LFS-Race-Engineer/releases).
-   Una compilación local puede incluir el identificador corto del commit
-   en el nombre. Si dos compilaciones tienen la misma versión, consulta
-   **Ayuda → Acerca de** para distinguirlas.
+1. Descarga la última versión con el botón de la
+   [página web](https://fermga.github.io/LFS-Race-Engineer/es/). También
+   puedes bajar `lfs-race-engineer-setup-x.y.z.exe` y su archivo `.sha256`
+   de la [página de versiones](https://github.com/fermga/LFS-Race-Engineer/releases),
+   donde están las anteriores. Una compilación local puede incluir el
+   identificador corto del commit en el nombre. Si dos compilaciones tienen
+   la misma versión, consulta **Ayuda → Acerca de** para distinguirlas.
 2. El instalador carece de firma digital. Comprueba su procedencia antes
    de abrirlo. En PowerShell, ejecuta `Get-FileHash .\archivo.exe -Algorithm SHA256`
    con el nombre real del archivo. Compara el resultado con la huella
@@ -181,6 +183,10 @@ Cambia entre ellos en la parte inferior del panel. Arrastra la cabecera
 de un panel para acoplarlo a otro lado o dejarlo flotante. En **Ver**
 puedes recuperar paneles cerrados y mostrar el **Registro de captura**.
 **Ver → Restablecer disposición** devuelve los paneles a su sitio.
+
+El botón redondo del ingeniero, abajo a la derecha, es la entrada a
+[tu propio asistente](#20-tu-propio-asistente), que puede repasar tus
+vueltas contigo.
 
 En la barra de estado verás el progreso de carga, la posición del cursor en
 metros o segundos y, a la derecha, tu espacio de trabajo. Haz clic en él
@@ -448,7 +454,8 @@ En **Motor**, abre **Cambios de marcha** para seguir la velocidad, el
 régimen y la marcha. El cursor muestra N para el punto muerto (0) y R
 para la marcha atrás (−1). Pasar por punto muerto entre dos marchas
 cuenta como un solo cambio. **Combustible gastado** expresa la diferencia
-entre el nivel inicial y el final como porcentaje del depósito.
+entre el nivel inicial y el final como porcentaje del depósito. En una
+vuelta con repostaje aparece un guion.
 
 **Sin usar pedales** mide el porcentaje de tiempo con acelerador y freno
 al 2 % o menos, a cualquier velocidad. El canal `coasting` usa otro
@@ -599,16 +606,16 @@ mientras estás en **Canales de telemetría**.
 | Grupo | Qué contiene |
 | --- | --- |
 | **Piloto** | acelerador, freno, embrague, freno de mano, dirección y par en el volante |
-| **Motor** | revoluciones, marcha, combustible, turbo |
 | **Vehículo** | la velocidad que marca el velocímetro y la velocidad real sobre el suelo |
+| **Motor** | revoluciones, marcha, combustible, turbo |
 | **Chasis** | aceleración, velocidad, giro e inclinación del coche |
 | **Suspensión** | recorrido, carga, velocidad del amortiguador, ángulo de dirección |
 | **Neumáticos** | deslizamiento, fuerzas, temperatura, contacto con el suelo |
 | **Derivados** | subviraje, transferencia de carga, uso de fricción y otros |
-| **Ayudas** | testigos de control de tracción, ABS, limitador de boxes, intermitentes |
-| **Contexto** | coche, circuito, meteorología, tiempos de vuelta y parciales |
-| **Vuelta** | tiempo y posición en la vuelta |
 | **Circuito** | curvatura, pendiente, anchura, distancia a la línea de referencia |
+| **Ayudas** | testigos de control de tracción, ABS, limitador de boxes, intermitentes |
+| **Vuelta** | tiempo y posición en la vuelta |
+| **Contexto** | coche, circuito, meteorología, tiempos de vuelta y parciales |
 
 Busca por nombre, grupo, identificador del CSV o unidad. Puedes combinar
 palabras sin tildes y buscar también el nombre inglés. Por ejemplo,
@@ -2156,7 +2163,7 @@ El primer bloque trata de la tanda en curso.
 - La lista tiene la vuelta más reciente arriba, con su tiempo, sus sectores
   y el combustible que gastó, como parte del depósito. El verde marca la
   mejor vuelta y el mejor sector de cada tipo. **Salida** y **Boxes**
-  señalan una salida desde la parrilla y una vuelta que acabó en boxes.
+  señalan una salida desde la parrilla y una vuelta con parada en boxes.
   Cuando hay más de una tanda, cada una lleva su título.
 - **Ritmo** dibuja los tiempos de la tanda, con un punto verde en la mejor
   vuelta y puntos grises en las que no cuentan. Junto al título están la
@@ -3113,8 +3120,10 @@ en la barra de direcciones del Explorador de archivos.
 | carpeta antigua que el mapa ya no usa | `knw` |
 | la colocación que diste a la imagen de un circuito | `track_overlays.json` |
 | la caché de vueltas (se puede borrar sin riesgo) | `cache` |
+| lo que Studio comparte con [tu asistente](#203-qué-conviene-tener-en-cuenta), incluidas las últimas sesiones | `assistant` |
 | el registro | `logs\studio.log` |
 | diagnóstico de cierres inesperados, si está disponible | `logs\studio-crash.log` |
+| el registro de la conexión de tu asistente | `logs\assistant.log` |
 | imágenes de circuito y tablas de trazadas propias, opcionales | `tracks` y `racing_lines` |
 
 Para trasladar tu trabajo, detén la captura, cierra Studio y copia
@@ -3192,7 +3201,7 @@ personales o direcciones de red.
 | El overlay muestra **SIN DATOS** | La captura está detenida o han dejado de llegar muestras | Comprueba la [luz de conexión](#92-luz-de-conexión) y el registro. Si la captura está detenida, pulsa **● CAPTURAR**. |
 | El mapa o el tráfico indican **Sin referencia del trazado** | La aplicación no reconoce esa configuración del circuito | Comprueba el código del circuito. El [mapa en directo](#108-mapa-en-directo-y-colores) y el tráfico necesitan una referencia para ese trazado. |
 | Aparece **Sin posición en pista** | Hay una referencia del circuito, pero faltan posiciones válidas | Comprueba InSim y que el piloto esté en pista. **Datos parciales** en el tráfico indica que faltan posiciones o que alguna es aproximada. |
-| El mapa de análisis no tiene imagen o no tiene trazada teórica | Pueden faltar datos de ese circuito | Las vueltas se dibujan igualmente. Puedes añadir tu propia imagen (sección 16). |
+| El mapa de análisis no tiene imagen o no tiene trazada teórica | La capa está apagada o al circuito le faltan los datos: una configuración abierta, como BL1X, no tiene trazada teórica | Abre **Capas** y márcala. Las vueltas se dibujan igualmente. |
 | La altimetría dice que el terreno está desactivado | Falta la malla o no se puede leer | Comprueba el archivo `.smx` en tu carpeta de datos (sección 13.2). El perfil de altura sigue disponible. |
 | La transferencia de carga o el uso de fricción no cuadran en un mod | La aplicación no conoce el coche | Consulta la sección 15. |
 | Studio se cierra al abrirlo tras una actualización | La distribución de paneles guardada puede ser incompatible | Comprueba la versión y los [registros](#16-archivos-y-copias-de-seguridad). Conserva `settings.ini` y tus grabaciones. |
@@ -3234,8 +3243,9 @@ personales o direcciones de red.
   pista con el coche entero dentro. Compárala con las líneas continuas de tus
   vueltas. La mejor trazada también depende del coche, las gomas, el tráfico y
   la curva siguiente.
-- Las imágenes de los circuitos proceden del mapa del propio LFS y se
-  incluyen a la espera del permiso de sus desarrolladores.
+- Las imágenes de los circuitos son las que los desarrolladores de LFS
+  publican en su foro. Les pertenecen y quedan fuera de la licencia de esta
+  aplicación.
 
 [Volver al índice](#índice)
 
@@ -3305,6 +3315,10 @@ hablar con él mientras pilotas, elige allí que no te vuelva a preguntar.
 - Lo que lee llega a la empresa de ese asistente, como el resto de tu
   conversación con él. En una sesión con más pilotos eso incluye sus nombres.
   Con un modelo que funciona en tu PC, se queda ahí.
+- Mientras hay un asistente conectado, Studio guarda en este PC lo que ocurre
+  en las sesiones que capturas, con los nombres de sus pilotos, para que
+  puedas preguntar por ellas después. Conserva las nueve últimas y
+  **Desconectar** las borra.
 - Puede equivocarse. Pídele las cifras en las que se basa y compruébalas en
   las gráficas antes de cambiar tu pilotaje o tu reglaje.
 - **Desconectar** le quita el permiso en el acto y borra Studio de sus

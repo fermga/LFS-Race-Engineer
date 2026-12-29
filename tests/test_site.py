@@ -157,6 +157,13 @@ def test_each_language_shows_its_own_captures_and_describes_them(pages):
         assert sum(not p["alt"] for p in captures) == 2, language
 
 
+def test_the_manual_and_the_readme_lead_to_the_page_in_their_language(site):
+    documents = [(MANUALS / f"MANUAL.{language}.md", language) for language in site.LANGUAGES]
+    for path, language in [*documents, (REPO / "README.md", "en"), (REPO / "README.es.md", "es")]:
+        link = f"]({site.address(language, site.SITE_URL)})"
+        assert link in path.read_text(encoding="utf-8"), f"{path.name} has no {link}"
+
+
 def test_the_addresses_to_support_the_project_are_those_of_about(site, pages):
     pytest.importorskip("PySide6")
     from lfs_telemetry.studio.widgets.about_dialog import DONATIONS

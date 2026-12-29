@@ -29,11 +29,13 @@ O instalador inclui a aplicação e as respetivas dependências. Precisa do Wind
 necessário o LFS 0.8B ou posterior. Pode analisar voltas guardadas com o LFS
 fechado.
 
-1. Na [página de versões](https://github.com/fermga/LFS-Race-Engineer/releases),
-   descarregue `lfs-race-engineer-setup-x.y.z.exe` e o ficheiro `.sha256`
-   correspondente. O nome de uma compilação local pode incluir o identificador
-   curto do commit. Para distinguir compilações da mesma versão, consulte
-   **Ajuda → Acerca de**.
+1. Descarregue a versão mais recente com o botão do
+   [site](https://fermga.github.io/LFS-Race-Engineer/pt/). Também encontra
+   `lfs-race-engineer-setup-x.y.z.exe` e o ficheiro `.sha256` correspondente na
+   [página de versões](https://github.com/fermga/LFS-Race-Engineer/releases),
+   onde estão as anteriores. O nome de uma compilação local pode incluir o
+   identificador curto do commit. Para distinguir compilações da mesma versão,
+   consulte **Ajuda → Acerca de**.
 2. O instalador não tem assinatura digital. Confirme a origem antes de o abrir.
    Execute `Get-FileHash .\ficheiro.exe -Algorithm SHA256` no PowerShell com o
    nome real do ficheiro. Compare o resultado com a soma de verificação publicada
@@ -179,6 +181,10 @@ ambos na parte inferior. Arraste o cabeçalho de um painel para o colocar noutro
 lado ou o deixar flutuante. Em **Ver**, pode recuperar painéis fechados e mostrar
 o **Registo da captura**. Use **Ver → Repor disposição** para voltar à posição
 inicial.
+
+O botão redondo do engenheiro, em baixo à direita, é a entrada para
+[o seu próprio assistente](#20-o-seu-próprio-assistente), que pode rever as
+voltas consigo.
 
 A barra de estado indica o progresso do carregamento, a posição do cursor em
 metros ou segundos e, à direita, o seu espaço de trabalho. Clique nele para ver
@@ -438,7 +444,8 @@ Em **Motor**, abra **Passagens de caixa** para acompanhar a velocidade, o
 regime do motor e a mudança engrenada. No cursor, N indica o ponto morto (0)
 e R a marcha-atrás (−1). A passagem pelo ponto morto entre duas mudanças
 conta como uma só passagem de caixa. **Combustível usado** indica a
-diferença entre os níveis inicial e final em percentagem do depósito.
+diferença entre os níveis inicial e final em percentagem do depósito. Numa
+volta com reabastecimento aparece um travessão.
 
 **Sem usar os pedais** mede a percentagem de tempo com o acelerador e o
 travão a 2 % ou menos, independentemente da velocidade. O canal `coasting`
@@ -587,16 +594,16 @@ estiver em **Canais de telemetria**.
 | Grupo | Conteúdo |
 | --- | --- |
 | **Piloto** | Acelerador, travão, embraiagem, travão de mão, direção e binário no volante |
-| **Motor** | Regime do motor, mudança engrenada, combustível e turbo |
 | **Veículo** | Velocidade indicada no velocímetro e velocidade real em relação ao solo |
+| **Motor** | Regime do motor, mudança engrenada, combustível e turbo |
 | **Chassis** | Aceleração, velocidade, rotação e inclinação do carro |
 | **Suspensão** | Curso, carga, velocidade do amortecedor e ângulo de direção |
 | **Pneus** | Deslizamento, forças, temperatura e contacto com o solo |
 | **Calculados** | Subviragem, transferência de carga, utilização do atrito e outros dados |
-| **Ajudas** | Indicadores do controlo de tração, ABS, limitador das boxes e piscas |
-| **Contexto** | Carro, circuito, condições meteorológicas, tempos de volta e parciais |
-| **Volta** | Tempo e posição na volta |
 | **Circuito** | Curvatura, inclinação, largura e distância à trajetória de referência |
+| **Ajudas** | Indicadores do controlo de tração, ABS, limitador das boxes e piscas |
+| **Volta** | Tempo e posição na volta |
+| **Contexto** | Carro, circuito, condições meteorológicas, tempos de volta e parciais |
 
 Pesquise por nome, grupo, identificador no CSV ou unidade. Pode combinar
 palavras sem acentos e pesquisar também pelo nome em inglês. Por exemplo,
@@ -2125,7 +2132,7 @@ O primeiro bloco trata da série em curso.
 - A lista tem a volta mais recente em cima, com o tempo, os setores e o
   combustível gasto, em parte do depósito. O verde assinala a melhor volta
   e o melhor setor de cada tipo. **Partida** e **Boxes** assinalam uma
-  partida da grelha e uma volta que terminou nas boxes. Quando há mais de
+  partida da grelha e uma volta com paragem nas boxes. Quando há mais de
   uma série, cada uma tem o seu título.
 - **Ritmo** desenha os tempos da série, com um ponto verde na melhor volta
   e pontos cinzentos nas que não contam. Junto ao título estão a tendência
@@ -3062,8 +3069,10 @@ na barra de endereços do Explorador de Ficheiros.
 | Pasta antiga que o mapa já não utiliza | `knw` |
 | Posição atribuída à imagem de cada circuito | `track_overlays.json` |
 | Cache de voltas (pode eliminá-la em segurança) | `cache` |
+| O que o Studio partilha com [o seu assistente](#203-o-que-convém-ter-em-conta), incluindo as últimas sessões | `assistant` |
 | Registo da aplicação | `logs\studio.log` |
 | Diagnóstico de encerramentos inesperados, quando disponível | `logs\studio-crash.log` |
+| Registo da ligação do seu assistente | `logs\assistant.log` |
 | Imagens de circuitos e tabelas de trajetórias personalizadas, opcionais | `tracks` e `racing_lines` |
 
 Para transferir o trabalho, pare a captura, feche o Studio e copie o
@@ -3145,7 +3154,7 @@ nomes, caminhos pessoais ou endereços de rede.
 | O overlay mostra **SEM DADOS** | A captura parou ou deixaram de chegar amostras | Verifique o [indicador de ligação](#92-indicador-de-ligação) e o registo. Se a captura estiver parada, prima **● CAPTURAR**. |
 | O mapa ou a camada de tráfego mostram **Referência de pista indisponível** | O Studio não reconhece esta configuração do circuito | Verifique o código do circuito. Tanto o [mapa em direto](#108-mapa-em-direto-e-cores) como a camada de tráfego precisam de uma referência para esse traçado. |
 | Aparece **Posição em pista indisponível** | Existe uma referência do circuito, mas faltam posições válidas | Verifique a ligação ao InSim e confirme que o piloto está em pista. Na camada de tráfego, **Dados parciais** indica que faltam posições ou que algumas são aproximadas. |
-| Falta a imagem ou a trajetória teórica no mapa de análise | Podem faltar dados desse circuito | As trajetórias gravadas continuam visíveis. Pode acrescentar uma imagem sua (secção 16). |
+| Falta a imagem ou a trajetória teórica no mapa de análise | A camada está desligada ou faltam dados do circuito: uma configuração aberta, como BL1X, não tem trajetória teórica | Abra **Camadas** e assinale-a. As trajetórias gravadas continuam visíveis. |
 | A altimetria indica que o terreno está desativado | A malha está em falta ou não pode ser lida | Verifique o ficheiro `.smx` na pasta de dados (secção 13.2). O perfil de altitude continua disponível. |
 | A transferência de carga ou a utilização do atrito parecem incorretas num mod | A aplicação não reconhece o carro | Consulte a secção 15. |
 | O Studio fecha-se ao iniciar após uma atualização | A disposição guardada dos painéis pode ser incompatível | Verifique a versão e os [registos](#16-ficheiros-e-cópias-de-segurança). Conserve `settings.ini` e as suas gravações. |
@@ -3188,8 +3197,8 @@ nomes, caminhos pessoais ou endereços de rede.
   pista com o carro inteiro lá dentro. Compare-a com as linhas contínuas das
   voltas que gravou. A melhor trajetória depende também do carro, dos pneus,
   do tráfego em pista e da curva seguinte.
-- As imagens dos circuitos provêm do mapa do próprio LFS e estão incluídas
-  enquanto se aguarda a autorização dos seus criadores.
+- As imagens dos circuitos são as que os criadores do LFS publicam no seu
+  fórum. Pertencem-lhes e ficam fora da licença desta aplicação.
 
 [Voltar ao índice](#índice)
 
@@ -3260,6 +3269,9 @@ perguntar.
 - O que lê chega à empresa desse assistente, como o resto da sua conversa com
   ele. Numa sessão com mais pilotos, isso inclui os nomes deles. Com um
   modelo que corre no seu PC, fica aí.
+- Enquanto houver um assistente ligado, o Studio guarda neste PC o que acontece
+  nas sessões que captura, com os nomes dos pilotos, para poder perguntar por
+  elas mais tarde. Conserva as últimas nove e **Desligar** apaga-as.
 - Pode enganar-se. Peça-lhe os números em que se baseia e confirme-os nos
   gráficos antes de mudar a sua condução ou a sua afinação.
 - **Desligar** retira-lhe a autorização de imediato e apaga o Studio das

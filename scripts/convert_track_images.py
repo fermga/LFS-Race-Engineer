@@ -7,6 +7,11 @@ over the Internet downloads, less than 2 MB. Qt decodes them with a plugin that
 ships with PySide6. Pixel dimensions are preserved, so the track-map
 calibration (1 m per pixel, centred) does not change.
 
+LFS publishes them at ``https://www.lfs.net/track_maps/``, with the side in
+pixels in the name: ``AS_2560.png``, ``AU_2560.png``, ``BL_2560.png``,
+``FE_2048.png``, ``KY_3584.png``, ``LA_4096.png``, ``RO_1536.png``,
+``SO_3584.png`` and ``WE_3072.png``.
+
 Usage::
 
     python scripts/convert_track_images.py SOURCE [SOURCE ...] [--out DIR] [--quality N]

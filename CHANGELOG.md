@@ -5,6 +5,34 @@ versioning; dates are UTC.
 
 ## [Unreleased]
 
+- **Ask your engineer.** Connect the assistant you already use, such as
+  ChatGPT or Claude, with one press. It reads your laps, your races and the
+  session under way and goes over them with you in its own window, typing or
+  by voice. It cannot change a setup, a lap or a setting.
+- **Your laps in order.** Each lap is saved as soon as it ends, in the folder
+  of its circuit, its car and its stint, and a recording takes half the disk
+  space. **Organise captures…** arranges the ones you already had.
+- **Overlay.** New layers show the theoretical line, your pace, the cars round
+  the lap and how the grip of each tyre holds up, with dials for revs, speed
+  and deltas. Everything moves with every picture of the screen.
+- **Observer.** The race engineer has the dashboard of the car and the laps of
+  the session, compared corner by corner, also with the best lap of another
+  car. Gaps are live, to a tenth of a second.
+- **Director.** New cameras travel with the car or stand beside the track. The
+  automatic one changes view while a battle goes on and says why it shows each
+  car. **Monitor** can add the captions of a sports broadcast.
+- **Less to set up.** Studio changes the settings of LFS for you, starts the
+  game ready to record and shares the telemetry with Crew Chief once you tick
+  a box.
+- **A new look.** The pictures of the circuits show LFS as it is now. Choose
+  among thirteen skins or compose your own. Turkish is the ninth language.
+
+Close Studio before updating. The unsigned installer includes Python. The
+[website](https://fermga.github.io/LFS-Race-Engineer/) shows the application in
+pictures, in nine languages.
+
+### Detailed changes
+
 - Live gaps in seconds are now the time since the car in front was at the same
   place, as at a timing line. They used to be a distance over the speed of the
   moment, so a steady gap grew in every slow corner and shrank on the
@@ -387,8 +415,8 @@ versioning; dates are UTC.
 - Choose from thirteen Studio skins, including **CESAV**, in **Personalization**.
   Switch between light and dark modes, hide the Live for Speed logo on the
   menu bar or replace it with your own image. Studio remembers these choices.
-  Open Observer pages follow skin and mode changes automatically. The image
-  stays in Studio, and maps and video remain unfiltered.
+  Open Observer pages follow skin and mode changes automatically. Maps and
+  video remain unfiltered.
 - Studio's Observer tab groups local access, video and private invitations.
   Spectator mode shows when camera control is available. Each invited
   device has its own camera or pit stop permission.
