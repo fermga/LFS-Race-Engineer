@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LFS Race Engineer — 适用于 Live for Speed 的遥测、实时叠加层与维修墙</title>
+<meta name="description" content="适用于 Live for Speed 的免费开源应用。采集遥测数据，逐弯查看时间丢在哪里，带着实时叠加层驾驶，并让你的比赛工程师在浏览器中跟随你。">
+<link rel="canonical" href="https://fermga.github.io/LFS-Race-Engineer/zh/">
+<link rel="alternate" hreflang="en" href="https://fermga.github.io/LFS-Race-Engineer/">
+<link rel="alternate" hreflang="es" href="https://fermga.github.io/LFS-Race-Engineer/es/">
+<link rel="alternate" hreflang="fr" href="https://fermga.github.io/LFS-Race-Engineer/fr/">
+<link rel="alternate" hreflang="de" href="https://fermga.github.io/LFS-Race-Engineer/de/">
+<link rel="alternate" hreflang="it" href="https://fermga.github.io/LFS-Race-Engineer/it/">
+<link rel="alternate" hreflang="pt" href="https://fermga.github.io/LFS-Race-Engineer/pt/">
+<link rel="alternate" hreflang="ru" href="https://fermga.github.io/LFS-Race-Engineer/ru/">
+<link rel="alternate" hreflang="zh-Hans" href="https://fermga.github.io/LFS-Race-Engineer/zh/">
+<link rel="alternate" hreflang="tr" href="https://fermga.github.io/LFS-Race-Engineer/tr/">
+<link rel="alternate" hreflang="x-default" href="https://fermga.github.io/LFS-Race-Engineer/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="LFS Race Engineer — 适用于 Live for Speed 的遥测、实时叠加层与维修墙">
+<meta property="og:description" content="适用于 Live for Speed 的免费开源应用。采集遥测数据，逐弯查看时间丢在哪里，带着实时叠加层驾驶，并让你的比赛工程师在浏览器中跟随你。">
+<meta property="og:url" content="https://fermga.github.io/LFS-Race-Engineer/zh/">
+<meta property="og:image" content="https://fermga.github.io/LFS-Race-Engineer/assets/img/social.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#09121d">
+<link rel="icon" href="../assets/img/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<p class="suggest" hidden></p>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="../"><img src="../assets/img/logo.png" alt="" width="36" height="36">LFS Race Engineer</a>
+    <nav aria-label="栏目">
+      <a href="#drivers">车手</a>
+      <a href="#engineers">工程师</a>
+      <a href="#start">快速开始</a>
+      <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/src/lfs_telemetry/data/docs/MANUAL.zh.md">手册</a>
+      <a href="https://github.com/fermga/LFS-Race-Engineer">GitHub</a>
+    </nav>
+    <details class="lang">
+      <summary aria-label="语言">简体中文</summary>
+      <ul>
+        <li><a href="../" lang="en" hreflang="en">English</a></li>
+        <li><a href="../es/" lang="es" hreflang="es">Español</a></li>
+        <li><a href="../fr/" lang="fr" hreflang="fr">Français</a></li>
+        <li><a href="../de/" lang="de" hreflang="de">Deutsch</a></li>
+        <li><a href="../it/" lang="it" hreflang="it">Italiano</a></li>
+        <li><a href="../pt/" lang="pt" hreflang="pt">Português</a></li>
+        <li><a href="../ru/" lang="ru" hreflang="ru">Русский</a></li>
+        <li><a href="../zh/" lang="zh-Hans" hreflang="zh-Hans" aria-current="page">简体中文</a></li>
+        <li><a href="../tr/" lang="tr" hreflang="tr">Türkçe</a></li>
+      </ul>
+    </details>
+  </header>
+</div>
+
+<main id="main">
+<div class="wrap">
+  <section class="hero">
+    <div>
+      <div class="eyebrow"><span>适用于 Live for Speed</span><span>免费</span><span>开源</span></div>
+      <h1>你的 Live for Speed <em>比赛工程师</em></h1>
+      <p class="lead">采集遥测数据，找出丢时间的弯道，并实时关注比赛——无论你在车里还是在维修墙上。</p>
+      <div class="cta">
+        <a class="button" href="https://github.com/fermga/LFS-Race-Engineer/releases/latest" data-release="installer"><span>下载 Windows 版</span><small data-release="facts" data-version="版本 {version}">最新版本 · 64 位</small></a>
+        <a class="ghost" href="https://github.com/fermga/LFS-Race-Engineer">在 GitHub 上查看</a>
+      </div>
+      <p class="fine">9 种语言 · MIT 许可证 · 无需账号或注册 · LFS 0.8B 或更高版本</p>
+    </div>
+    <div class="stage">
+      <figure class="shot"><img src="../assets/img/zh/overlay.webp" alt="Live for Speed 的车内视角，上面显示 LFS Race Engineer 的叠加层：燃油续航圈数、与最佳圈的时间差、前后车差距、赛道地图、各轮胎抓地力和雷达。" width="1600" height="931" loading="eager" decoding="async"></figure>
+      <div class="inset"><img src="../assets/img/zh/monitor.webp" alt="浏览器中的观察台页面：带转播图文的比赛画面、赛道地图和排名。" width="1600" height="833" loading="eager" decoding="async"></div>
+    </div>
+  </section>
+
+  <div class="title">
+    <h2>你在哪里参与比赛？</h2>
+    <p>同一个应用，既服务于车手，也服务于在一旁协助的人。选择你的位置。</p>
+  </div>
+  <section class="doors" aria-label="你在哪里参与比赛？">
+    <a class="card door d" href="#drivers">
+      <div class="pic"><img src="../assets/img/zh/summary.webp" alt="" width="1600" height="929" loading="lazy" decoding="async"></div>
+      <div class="in">
+        <span class="tag drive">如果你开车</span>
+        <h3>知道时间丢在哪里，以及为什么</h3>
+        <ul class="ticks">
+          <li>逐弯对比两圈：制动、最低速度、出弯。</li>
+          <li>驾驶时在游戏画面上显示 26 个图层：时间差、地图、雷达、燃油。</li>
+          <li>每一圈都会自动保存，并带有 LFS 的官方时间。</li>
+        </ul>
+        <div class="more">为车手提供的全部功能 ↓</div>
+      </div>
+    </a>
+    <a class="card door" href="#engineers">
+      <div class="pic"><img src="../assets/img/zh/monitor.webp" alt="" width="1600" height="833" loading="lazy" decoding="async"></div>
+      <div class="in">
+        <span class="tag wall">如果你在维修墙</span>
+        <h3>在浏览器中跟随你的车手</h3>
+        <ul class="ticks">
+          <li>实时计时、地图和缠斗，无需安装任何东西。</li>
+          <li>车手每一圈的遥测数据，以及下一次进站。</li>
+          <li>带转播图文和专属镜头的游戏画面。</li>
+        </ul>
+        <div class="more">为工程师提供的全部功能 ↓</div>
+      </div>
+    </a>
+  </section>
+</div>
+
+<section class="side drive-side" id="drivers">
+<div class="wrap">
+  <header>
+    <div class="kicker">面向车手</div>
+    <h2>一圈比一圈快</h2>
+    <p class="lead">桌面应用 Studio 记录赛车的一举一动，在你驾驶时显示出来，并在你停下后为你解释。</p>
+  </header>
+  <div class="row">
+    <figure><div class="shot"><a href="../assets/img/zh/layers.webp"><img src="../assets/img/zh/layers.webp" alt="直道尽头的车内视角，显示另一组图层：比赛排名、时间差表盘、节奏和抓地力趋势、比赛圆环、转速表、踏板与方向盘以及车速表。" width="1600" height="931" loading="lazy" decoding="async"></a></div><figcaption>Blackwood 赛道上的 XR GTR，比赛中有十二辆 AI 赛车。图层由应用根据同一瞬间的数据绘制。</figcaption></figure>
+    <div class="words">
+      <h3>赛道上：需要的数据就在眼前</h3>
+      <p><b class="ui">叠加层</b>提供 26 个相互独立的图层。你可以把每个图层放在游戏画面的任意位置，调整大小和不透明度，也可以把它们映射到 SteamVR。</p>
+      <ul class="ticks"><li>与最佳圈的时间差和速度差。</li><li>显示所有赛车的地图，以及周围赛车的雷达。</li><li>燃油续航圈数、各轮胎抓地力、前后车差距和旗语。</li></ul>
+    </div>
+  </div>
+  <div class="row flip">
+    <figure><div class="shot"><a href="../assets/img/zh/summary.webp"><img src="../assets/img/zh/summary.webp" alt="Studio 的“总结”页面：圈速和主要数据、与参考圈的时间差、Blackwood 七个弯道的制动点、最低速度和出弯速度表格、速度曲线，以及按时间得失着色的赛道地图。" width="1600" height="929" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">总结</b>：同一段连续圈中的两圈，相差三分之一秒，几乎全部丢在第一个弯道。</figcaption></figure>
+    <div class="words">
+      <h3>回到维修区：时间去了哪里</h3>
+      <p><b class="ui">分析</b>回答关于你每一圈的九个问题。第一个最重要：与参考圈相比，你在哪个弯道丢了时间，为什么。</p>
+      <ul class="ticks"><li>每个弯道的制动点、最低速度和出弯速度，与参考圈并列显示。</li><li>地图上的行车线可按时间得失、速度、踏板或轮胎状态着色。</li><li>计时段与理论最佳圈、连续圈节奏、轮胎、刹车、减振器和操控平衡。</li></ul>
+    </div>
+  </div>
+  <div class="row">
+    <figure><div class="shot"><a href="../assets/img/zh/stint.webp"><img src="../assets/img/zh/stint.webp" alt="Studio 的“连续圈”页面：最佳圈和平均圈、稳定性、理论最佳圈、单圈油耗和剩余续航圈数，以及逐圈的圈速和燃油图表。" width="1600" height="929" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">连续圈</b>：一场比赛中的四圈，静止起步的那一圈不计入平均值。</figcaption></figure>
+    <div class="words">
+      <h3>自动为你记录</h3>
+      <p>按下<b class="ui">采集</b>然后驾驶。每一圈都会保存为单独的文件，并带有 LFS 给出的时间；即使场次中断，已记录的内容也会留在磁盘上。</p>
+      <ul class="ticks"><li>节奏、单圈油耗，以及油箱还能跑多少圈。</li><li>开放的 CSV 文件，也可以用 Python 或命令行读取。</li><li>还可以导入从 LFS 回放中导出的圈。</li></ul>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="side" id="engineers">
+<div class="wrap">
+  <header>
+    <div class="kicker">面向比赛工程师</div>
+    <h2>浏览器标签页里的维修墙</h2>
+    <p class="lead"><b class="ui">观察台</b>由运行 LFS 的电脑提供一个网页。你可以在第二块屏幕、平板或手机上打开，无需安装任何东西。</p>
+  </header>
+  <div class="row flip">
+    <figure><div class="shot"><a href="../assets/img/zh/spectator.webp"><img src="../assets/img/zh/spectator.webp" alt="观众模式下的观察台页面：十二辆赛车的排名，包括差距、间隔、上一圈各计时段和最佳圈，旁边是显示每辆赛车位置的赛道地图。" width="1600" height="800" loading="lazy" decoding="async"></a></div><figcaption>一场十二辆赛车的比赛的排名和地图，任何浏览器看到的都是这样。</figcaption></figure>
+    <div class="words">
+      <h3>实时关注任何场次</h3>
+      <p>在<b class="ui">观众</b>模式下，页面显示练习、排位赛或正赛的计时，可以是实时场次，也可以来自多人回放，所有赛车都在地图上。</p>
+      <ul class="ticks"><li>差距、间隔和计时段，采用计时屏幕的配色。</li><li>可在你的网络内使用，也可通过主机用户授权的私密链接经互联网访问。</li><li>每个浏览器最初都只有查看权限。</li></ul>
+    </div>
+  </div>
+  <div class="row">
+    <figure><div class="shot"><a href="../assets/img/zh/laps.webp"><img src="../assets/img/zh/laps.webp" alt="比赛工程师的“圈数”页面：带计时段和燃油的圈列表、逐圈的节奏和最高速度、按时间得失着色的赛道地图、逐弯表格，以及速度、油门、制动、转向和挡位曲线。" width="1600" height="1000" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">圈数</b>：上一圈与本段最佳圈对比，慢了十分之二秒，以及慢在哪里。</figcaption></figure>
+    <div class="words">
+      <h3>你的车手的赛车，就在你的屏幕上</h3>
+      <p>在<b class="ui">比赛工程师</b>模式下，页面还会显示只有车手电脑才知道的内容：燃油、轮胎、踏板和本场次的每一圈，并在赛车仍在赛道上时逐弯对比。</p>
+      <ul class="ticks"><li>每一圈结束后立即显示节奏、计时段和油耗。</li><li>上一圈相对参考圈在哪里快了或慢了，在地图和曲线上一目了然。</li><li>经车手授权后，可在页面上准备下一次进站。</li></ul>
+    </div>
+  </div>
+  <div class="row flip">
+    <figure><div class="shot"><a href="../assets/img/zh/monitor.webp"><img src="../assets/img/zh/monitor.webp" alt="观察台的转播监看器：赛道旁机位拍摄的 Blackwood 赛道 GTR 车群，画面上有排名塔、当前车手的字幕条和第七名争夺战的字幕条。" width="1600" height="833" loading="lazy" decoding="async"></a></div><figcaption><b class="ui">视频监看</b>并开启<b class="ui">图文</b>：排名塔、画面中的车手以及他正在参与的缠斗。</figcaption></figure>
+    <div class="words">
+      <h3>让比赛登上直播</h3>
+      <p>共享游戏画面，页面就会变成转播监看器。<b class="ui">导播</b>选择所有人看到的赛车和镜头，<b class="ui">图文</b>把转播图文叠加在画面上。</p>
+      <ul class="ticks"><li>自动导播会主动寻找缠斗。</li><li>专属镜头：跟随赛车的镜头和赛道旁的机位。</li><li>排名塔、车手字幕条和缠斗字幕条。</li></ul>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="side" id="start">
+<div class="wrap">
+  <header>
+    <div class="kicker">快速开始</div>
+    <h2>三步上赛道</h2>
+  </header>
+  <div class="steps">
+    <div class="card step"><h3>安装</h3><p>下载适用于 64 位 Windows 的安装程序并运行。更新时直接在旧版本上安装新版本即可：你的圈和设置都会保留。</p></div>
+    <div class="card step"><h3>连接 LFS</h3><p>打开<b class="ui">配置 LFS…</b>，Studio 会为你设置好游戏。你也可以手动复制设置。</p></div>
+    <div class="card step"><h3>驾驶</h3><p>在<b class="ui">叠加层</b>中选择图层，按下<b class="ui">采集</b>，然后上赛道。你的圈会在<b class="ui">分析</b>中等你。</p></div>
+  </div>
+  <h3>所需条件</h3>
+  <ul class="needs">
+    <li>Windows 10（版本 1809）或更高版本，64 位</li>
+    <li>Live for Speed 0.8B 或更高版本，用于实时数据</li>
+    <li>SteamVR，仅用于虚拟现实</li>
+    <li>任何设备上的任何现代浏览器，用于观察台页面</li>
+  </ul>
+
+  <section class="card get" id="download">
+    <h2>下载 LFS Race Engineer</h2>
+    <p>免费、开源、没有广告。安装程序与其 SHA-256 校验和一同发布在 GitHub 上。</p>
+    <div class="cta">
+      <a class="button" href="https://github.com/fermga/LFS-Race-Engineer/releases/latest" data-release="installer"><span>下载 Windows 版</span><small data-release="facts" data-version="版本 {version}">最新版本 · 64 位</small></a>
+    </div>
+    <div class="links">
+      <a href="https://github.com/fermga/LFS-Race-Engineer/releases/latest" data-release="checksum">SHA-256 校验和</a>
+      <a href="https://github.com/fermga/LFS-Race-Engineer/releases">所有版本及更新内容</a>
+      <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/src/lfs_telemetry/data/docs/MANUAL.zh.md">用户手册</a>
+    </div>
+    <p class="fine" style="margin-top:18px">安装程序没有数字签名，因此 Windows 可能会要求你确认。如果想确定自己运行的是什么，请核对校验和。</p>
+    <p class="tongues">提供九种语言: English · Español · Français · Deutsch · Italiano · Português · Русский · 简体中文 · Türkçe</p>
+  </section>
+
+  <section class="support" id="support">
+    <div>
+      <h2>支持本项目</h2>
+      <p>LFS Race Engineer 是免费的。如果它对你的比赛有帮助，而你也想有所回馈，以下是作者的地址。</p>
+    </div>
+    <dl class="coins">
+      <div class="coin"><dt>Bitcoin (BTC)</dt><dd><span>bc1qf2qahz6xcq9eaa77n96uzdjcxtdv7qvyy0ws5n</span><button type="button" data-copy="bc1qf2qahz6xcq9eaa77n96uzdjcxtdv7qvyy0ws5n" data-done="已复制">复制</button></dd></div>
+      <div class="coin"><dt>Ethereum (ETH)</dt><dd><span>0x9219a9B07CE6DbAa459E5fCD7f2235C9E0919E2A</span><button type="button" data-copy="0x9219a9B07CE6DbAa459E5fCD7f2235C9E0919E2A" data-done="已复制">复制</button></dd></div>
+    </dl>
+  </section>
+</div>
+</section>
+</main>
+
+<footer>
+<div class="wrap">
+  <div class="links">
+    <a href="https://github.com/fermga/LFS-Race-Engineer">源代码</a>
+    <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/src/lfs_telemetry/data/docs/MANUAL.zh.md">用户手册</a>
+    <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/CHANGELOG.md">更新日志</a>
+    <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/CREDITS.md">致谢</a>
+    <a href="https://github.com/fermga/LFS-Race-Engineer/blob/main/LICENSE">MIT 许可证</a>
+  </div>
+  <p>LFS Race Engineer 是独立项目，与 Live for Speed 没有关联。Live for Speed、其标志以及游戏画面归其作者 Scawen Roberts、Eric Bailey 和 Victor van Vlaardingen 所有。</p>
+  <p>本页不使用 Cookie，也不在你的设备上保存任何内容，只会向 GitHub 查询最新版本。</p>
+</div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

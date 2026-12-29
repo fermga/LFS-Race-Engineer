@@ -533,6 +533,9 @@ versioning; dates are UTC.
   the plus.
 - **Help → About** has a Bitcoin and an Ethereum address, each with a button to
   copy it, for whoever wants to support the project.
+- The project has a [website](https://fermga.github.io/LFS-Race-Engineer/) in the
+  nine languages. It shows what the application does for drivers and for race
+  engineers, and its button always leads to the latest version.
 
 ## [0.7.3] — 2026-12-24
 
