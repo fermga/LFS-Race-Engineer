@@ -40,8 +40,12 @@ their respective licences.
   that follow a car and its cameras beside the track, which place the free
   view of LFS with camera packets as that project does for its broadcasts.
   All were written anew in Python
-  from those ideas and the InSim documentation. No code from that project
-  ships with this one.
+  from those ideas and the InSim documentation. Its LfsUI Studio (GPL-3.0),
+  which gives an AI agent the studio itself to work with, also gave the idea
+  of letting the user's own assistant read the laps and the races of this
+  application. That connection was written from the public specification of
+  the [Model Context Protocol](https://modelcontextprotocol.io/). No code
+  from that project ships with this one.
 - [Automobilista-2-Auto-Director](https://github.com/RangeyRover/Automobilista-2-Auto-Director)
   by RangeyRover (CC0) and
   [iRacingReplayDirector](https://github.com/vipoo/iRacingReplayOverlay.net)

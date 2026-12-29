@@ -20,6 +20,7 @@ F. Martinez Gamo (wuu sur LFS, naiqun sur CESAV) a créé LFS Race Engineer en s
 | En piste | [Trafic et radar](#107-distinguer-les-rivaux-du-trafic) · [Carte en direct et couleurs](#108-carte-en-direct-et-couleurs) · [Panneau du pilote](#123-panneau-du-pilote-observé) · [Comparaison des secteurs](#124-comparer-les-secteurs-en-direct) · [Tours de la session](#126-tours-de-la-session) |
 | Référence | [13. Carte et dénivelé](#13-carte-du-circuit-et-dénivelé) · [14. Menus et RAF](#14-menus-et-importation-de-replays) · [15. Données des voitures](#15-données-des-voitures) · [16. Fichiers et sauvegardes](#16-fichiers-et-sauvegardes) |
 | Partage | [Partager la page](#partager-la-page) · [Partager la vidéo en direct](#partager-la-vidéo-en-direct) · [Partager sur Internet](#partager-sur-internet) · [Partager les commandes de caméra](#partager-les-commandes-de-caméra) · [Prochain arrêt (F12)](#prochain-arrêt-f12) · [Moniteur, Réalisation et habillage](#1210-moniteur-réalisation-et-habillage) · [Réalisation](#109-réalisation) |
+| Assistant | [20. Votre propre assistant](#20-votre-propre-assistant) |
 | Aide | [17. Exemples](#17-trois-exemples-pratiques) · [18. Dépannage](#18-dépannage) · [19. Limites](#19-interpréter-les-résultats) |
 
 ## 1. Installation et mises à jour
@@ -3085,9 +3086,10 @@ comme une limite du fichier. Une absence de mesure ne signifie pas zéro.
 **Plein écran** (<kbd>F11</kbd>) fait occuper tout l’écran à Studio, et la
 même touche rétablit la fenêtre. **Choisir les tours** ouvre la liste des
 tours, comme le bouton de la barre supérieure. Utilisez les entrées des
-panneaux pour les afficher ou les masquer individuellement.
-**Réinitialiser la disposition** rétablit l’agencement d’origine. **Langue**
-change la langue au redémarrage.
+panneaux pour les afficher ou les masquer individuellement. **Réinitialiser
+la disposition** rétablit l’agencement d’origine. **Langue** change la langue
+au redémarrage. **Bouton de l’ingénieur** affiche ou masque l’accès à [votre
+propre assistant](#20-votre-propre-assistant).
 
 ### 14.3. Personnalisation
 
@@ -3147,6 +3149,8 @@ le chronométrage seul. Voir [Connexion à LFS](#2-connexion-à-lfs).
 - **Guide des canaux…** (<kbd>F1</kbd>) décrit les signaux, leurs unités et leur
   interprétation.
 - **Manuel d’utilisation…** (<kbd>Maj</kbd>+<kbd>F1</kbd>) ouvre ce manuel.
+- **Interroger votre ingénieur…** ouvre la fiche de [votre propre
+  assistant](#20-votre-propre-assistant).
 - **À propos** affiche la version et les détails de compilation disponibles,
   ainsi que les adresses Bitcoin et Ethereum pour soutenir le projet.
 
@@ -3318,6 +3322,7 @@ personnels ou des adresses réseau.
 | **Bord de piste** montre un mur, un grillage ou un arbre | Studio place ces caméras d’après le tracé et ne peut pas savoir ce qui borde la piste | Tant que cette caméra est à l’antenne, appuyez sur **Écarter cette caméra**. Ses voisines couvrent son tronçon, et **Tout rétablir** la ramène. |
 | **Bord de piste** est grisé | Le circuit n’a pas de table de tracé : configuration ouverte ou tour très court | Utilisez **Avant**, **Côté** ou **Ras du sol**, qui n’ont pas besoin du tracé. |
 | Pas de bouton **Habillage** dans **Moniteur** | L’habillage se pose sur la vidéo, et la page de l’ingénieur n’en a pas | Lancez la vidéo en mode spectateur ; le bouton apparaît avec l’image. |
+| Votre assistant ne voit pas vos tours | Il n’a pas relu ses réglages ou n’a pas l’autorisation | Quittez-le complètement, rouvrez-le et commencez une nouvelle conversation. La [fiche de l’ingénieur](#201-le-connecter) indique ce qui manque. |
 
 [Retour au sommaire](#sommaire)
 
@@ -3339,5 +3344,89 @@ personnels ou des adresses réseau.
   caractéristiques de la voiture ni du trafic.
 - Les images des circuits proviennent de la carte de LFS et sont incluses dans
   l’attente de l’autorisation de ses développeurs.
+
+[Retour au sommaire](#sommaire)
+
+## 20. Votre propre assistant
+
+Si vous utilisez sur ce PC un assistant comme ChatGPT ou Claude, il peut lire
+vos tours et vos courses et les passer en revue avec vous comme le ferait un
+ingénieur de piste. Vous l’interrogez dans sa propre fenêtre, par écrit ou à
+la voix, et il y répond avec vos chiffres. Il ne lit que lorsque vous lui
+demandez quelque chose.
+
+### 20.1. Le connecter
+
+1. Cliquez sur le bouton rond de l’ingénieur, en bas à droite de la fenêtre,
+   ou choisissez **Aide → Interroger votre ingénieur…**.
+2. La fiche présente les assistants de ce PC. Cliquez sur **Connexion** à
+   côté du vôtre. Studio s’ajoute aux réglages de cet assistant, laisse à
+   côté une copie des précédents et ne change rien d’autre.
+3. Effectuez l’étape que la fiche vous demande encore. La plupart des
+   assistants ne lisent leurs réglages qu’à l’ouverture : quittez
+   complètement le vôtre, y compris par un clic droit sur son icône près de
+   l’horloge, puis rouvrez-le.
+
+Studio connecte ChatGPT, Claude, Claude Code, Antigravity, GitHub Copilot,
+Grok Build, LM Studio Bionic et LM Studio. Les deux derniers répondent avec
+des modèles qui tournent sur votre PC.
+
+Pour tout autre assistant qui accepte des serveurs MCP locaux, cliquez sur
+**Voir comment** à côté de **Un autre assistant** et copiez-y les réglages.
+Certains acceptent aussi le
+[plugin](https://github.com/fermga/LFS-Race-Engineer/tree/main/plugin), qui
+fait la même chose. Un assistant arrivé de l’une de ces deux façons doit
+d’abord vous demander l’autorisation. Le bouton s’allume en orange et la
+fiche indique qui la demande : cliquez sur **Autoriser** ou **Pas
+maintenant**.
+
+Un assistant ouvert dans un navigateur ne peut pas lire ce qui se trouve sur
+votre PC. C’est aussi le cas des applications Windows qui n’acceptent pas de
+serveurs locaux, comme celles de Gemini et de Microsoft Copilot.
+
+### 20.2. L’interroger
+
+La fiche indique ce que l’assistant peut lire à cet instant : le tour et le
+virage affichés, la session en cours ou tout ce que vous avez enregistré.
+Elle propose trois questions courantes pour ce moment, et vous pouvez aussi
+écrire la vôtre et cliquer sur **Demander**. L’assistant s’ouvre avec la
+question déjà écrite, et c’est vous qui l’envoyez. S’il ne peut pas s’ouvrir
+ainsi, la question est copiée pour que vous la colliez.
+
+La fiche n’est qu’un raccourci. Vous pouvez aller dans l’assistant et
+l’interroger directement, même avec Studio fermé. Pendant que vous pilotez,
+utilisez la voix de son application si elle en a une.
+
+| Interrogez-le sur | Ce qu’il lit |
+| --- | --- |
+| Un tour | Où il gagne et perd du temps face à un autre, chaque virage, les pneus, les freins, les amortisseurs, l’équilibre et n’importe quel canal |
+| Un relais | Le rythme et sa régularité, le carburant, les pneus et les virages où vous perdez du temps à chaque fois |
+| Tout votre roulage | Tout ce que contient le dossier de vos tours, ouvert ou non : circuits, voitures, meilleurs tours et vos progrès |
+| La session en cours | Classement, écarts, carburant, pneus, arrêts et ce qui est arrivé à chaque pilote, avec Studio ouvert et connecté à LFS |
+| Les sessions précédentes | Le classement des dernières, leurs tours et ce qui s’y est passé |
+| Studio | Comment faire quelque chose, d’après ce manuel. Demandez-lui de vous montrer un tour ou un virage et il l’ouvre dans Studio |
+
+Les premières fois qu’il lit quelque chose, l’assistant peut vous demander
+l’autorisation. Si vous comptez lui parler en pilotant, choisissez-y de ne
+plus être interrogé.
+
+### 20.3. À garder à l’esprit
+
+- Il lit, et la seule chose qu’il peut changer est ce que Studio affiche. Il
+  ne peut toucher ni à un réglage de la voiture, ni à un tour, ni à une
+  option, ni demander un arrêt, ni piloter.
+- Ce qu’il lit parvient à l’entreprise de cet assistant, comme le reste de
+  votre conversation avec lui. Dans une session avec d’autres pilotes, cela
+  comprend leurs noms. Avec un modèle qui tourne sur votre PC, tout y reste.
+- Il peut se tromper. Demandez-lui les chiffres sur lesquels il s’appuie et
+  vérifiez-les dans les graphiques avant de changer votre pilotage ou vos
+  réglages.
+- **Déconnecter** lui retire aussitôt l’autorisation et efface Studio de ses
+  réglages. **Changer d’assistant** passe à un autre.
+- Lors d’une mise à jour de LFS Race Engineer, l’installateur coupe la
+  connexion pour remplacer les fichiers. Rouvrez ensuite l’assistant.
+- Si vous ne voulez pas du bouton à l’écran, décochez **Affichage → Bouton de
+  l’ingénieur**. **Aide → Interroger votre ingénieur…** ouvre toujours la
+  fiche.
 
 [Retour au sommaire](#sommaire)

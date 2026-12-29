@@ -20,6 +20,7 @@ F. Martinez Gamo (wuu su LFS, naiqun su CESAV) ha creato LFS Race Engineer ispir
 | In pista | [Traffico e radar](#107-distinguere-gli-avversari-dal-traffico) · [Mappa in diretta e colori](#108-mappa-in-diretta-e-colori) · [Pannello del pilota](#123-pannello-del-pilota-osservato) · [Confronto dei settori](#124-confrontare-i-settori-in-diretta) · [Giri della sessione](#126-giri-della-sessione) |
 | Consultazione | [13. Mappa e altimetria](#13-mappa-del-circuito-e-altimetria) · [14. Menu e RAF](#14-menu-e-importazione-di-replay) · [15. Dati delle auto](#15-dati-delle-auto) · [16. File e backup](#16-file-e-backup) |
 | Condivisione | [Condividere la pagina](#condividere-la-pagina) · [Condividere il video in diretta](#condividere-il-video-in-diretta) · [Condividere via Internet](#condividere-via-internet) · [Condividere il controllo della telecamera](#condividere-il-controllo-della-telecamera) · [Prossima sosta (F12)](#prossima-sosta-f12) · [Monitor, Regia e grafiche](#1210-monitor-regia-e-grafiche) · [Regia](#109-regia) |
+| Assistente | [20. Il tuo assistente](#20-il-tuo-assistente) |
 | Aiuto | [17. Esempi](#17-tre-esempi-pratici) · [18. Risoluzione dei problemi](#18-risoluzione-dei-problemi) · [19. Limiti](#19-interpretare-i-risultati) |
 
 ## 1. Installazione e aggiornamenti
@@ -2933,9 +2934,10 @@ zero.
 **Schermo intero** (<kbd>F11</kbd>) fa occupare a Studio tutto lo schermo, e
 lo stesso tasto ripristina la finestra. **Scegli giri** apre l’elenco dei
 giri, come il pulsante della barra superiore. Usa le voci dei pannelli per
-mostrarli o nasconderli singolarmente. **Ripristina disposizione**
-ripristina la disposizione originale. **Lingua** cambia la lingua al
-riavvio.
+mostrarli o nasconderli singolarmente. **Ripristina disposizione** ripristina
+la disposizione originale. **Lingua** cambia la lingua al riavvio. **Pulsante
+dell’ingegnere** mostra o nasconde l’accesso al [tuo
+assistente](#20-il-tuo-assistente).
 
 ### 14.3. Personalizzazione
 
@@ -2993,6 +2995,8 @@ se ti interessano solo i tempi. Vedi [Collegamento a LFS](#2-collegamento-a-lfs)
 - **Guida ai canali…** (<kbd>F1</kbd>) descrive i segnali, le unità e come
   interpretarli.
 - **Manuale utente…** (<kbd>Maiusc</kbd>+<kbd>F1</kbd>) apre questo manuale.
+- **Chiedi al tuo ingegnere…** apre il riquadro del [tuo
+  assistente](#20-il-tuo-assistente).
 - **Informazioni** mostra la versione, le informazioni disponibili sulla build
   e gli indirizzi Bitcoin ed Ethereum per sostenere il progetto.
 
@@ -3158,6 +3162,7 @@ personali o indirizzi di rete.
 | **Bordo pista** mostra un muro, una rete o un albero | Studio colloca queste telecamere in base al tracciato e non può sapere che cosa c’è accanto alla pista | Mentre quella telecamera è in onda, premi **Escludi questa telecamera**. Le vicine coprono il suo tratto, e **Ripristina tutte** la riporta. |
 | **Bordo pista** è disattivato | Il circuito non ha la tabella del tracciato: configurazione aperta o giro molto corto | Usa **Frontale**, **Laterale** o **Radente**, che non richiedono il tracciato. |
 | In **Monitor** manca il pulsante **Grafiche** | Le grafiche stanno sopra il video, e la pagina dell’ingegnere non le ha | Avvia il video in modalità spettatore; il pulsante compare con l’immagine. |
+| Il tuo assistente non vede i tuoi giri | Non ha riletto le sue impostazioni o non ha il permesso | Chiudilo del tutto, riaprilo e inizia una nuova conversazione. Il [riquadro dell’ingegnere](#201-come-collegarlo) dice che cosa manca. |
 
 [Torna all’indice](#indice)
 
@@ -3180,5 +3185,85 @@ personali o indirizzi di rete.
   dalle gomme, dal traffico e dalla curva successiva.
 - Le immagini dei circuiti provengono dalla mappa di LFS e sono incluse in
   attesa dell’autorizzazione dei suoi sviluppatori.
+
+[Torna all’indice](#indice)
+
+## 20. Il tuo assistente
+
+Se su questo PC usi un assistente come ChatGPT o Claude, può leggere i tuoi
+giri e le tue gare e ripassarli con te come farebbe un ingegnere di pista.
+Gli chiedi nella sua finestra, scrivendo o a voce, e lì ti risponde con i
+tuoi numeri. Legge solo quando gli chiedi qualcosa.
+
+### 20.1. Come collegarlo
+
+1. Premi il pulsante rotondo con l’ingegnere, in basso a destra nella
+   finestra, oppure scegli **Aiuto → Chiedi al tuo ingegnere…**.
+2. Il riquadro mostra gli assistenti di questo PC. Premi **Connetti** accanto
+   al tuo. Studio si aggiunge alle impostazioni di quell’assistente, lascia
+   accanto una copia di quelle precedenti e non cambia altro.
+3. Completa il passaggio che il riquadro ti chiede ancora. Quasi tutti gli
+   assistenti leggono le impostazioni solo quando si aprono: chiudi il tuo
+   del tutto, anche con un clic destro sulla sua icona accanto all’orologio,
+   e riaprilo.
+
+Studio collega ChatGPT, Claude, Claude Code, Antigravity, GitHub Copilot,
+Grok Build, LM Studio Bionic e LM Studio. Gli ultimi due rispondono con
+modelli che girano sul tuo PC.
+
+Per qualsiasi altro che accetti server MCP locali, premi **Come si fa**
+accanto a **Un altro assistente** e copia da lì le impostazioni. Alcuni
+accettano anche il
+[plugin](https://github.com/fermga/LFS-Race-Engineer/tree/main/plugin), che
+fa la stessa cosa. Un assistente che arriva in uno di questi due modi deve
+prima chiederti il permesso. Il pulsante diventa arancione e il riquadro dice
+chi lo chiede: premi **Consenti** o **Non ora**.
+
+Un assistente che apri nel browser non può leggere ciò che c’è sul tuo PC.
+Non possono farlo nemmeno le app per Windows che non accettano server locali,
+come quelle di Gemini e Microsoft Copilot.
+
+### 20.2. Come interrogarlo
+
+Il riquadro dice che cosa può leggere l’assistente in quel momento: il giro e
+la curva sullo schermo, la sessione in corso o tutto quello che hai
+registrato. Ti propone tre domande comuni per quel momento, e puoi anche
+scrivere la tua e premere **Chiedi**. L’assistente si apre con la domanda già
+scritta, e sei tu a inviarla. Se non si può aprire così, la domanda viene
+copiata perché tu la incolli.
+
+Il riquadro è solo una scorciatoia. Puoi andare dall’assistente e chiedergli
+direttamente, anche con Studio chiuso. Mentre guidi, usa la voce della sua
+app, se ce l’ha.
+
+| Chiedigli di | Che cosa legge |
+| --- | --- |
+| Un giro | Dove guadagna e perde tempo rispetto a un altro, ogni curva, le gomme, i freni, gli ammortizzatori, il bilanciamento e qualsiasi canale |
+| Uno stint | Il passo e la sua costanza, il carburante, le gomme e le curve in cui continui a perdere tempo |
+| Tutto quello che hai guidato | Tutto ciò che c’è nella cartella dei tuoi giri, aperto o no: circuiti, auto, giri migliori e i tuoi progressi |
+| La sessione in corso | Classifica, distacchi, carburante, gomme, soste e che cosa è successo a ogni pilota, con Studio aperto e collegato a LFS |
+| Sessioni precedenti | La classifica delle ultime, i loro giri e che cosa è successo |
+| Studio | Come si fa qualcosa, secondo questo manuale. Chiedigli di mostrarti un giro o una curva e li apre in Studio |
+
+Le prime volte che legge qualcosa, l’assistente può chiederti il permesso. Se
+vuoi parlargli mentre guidi, scegli lì di non ricevere più la richiesta.
+
+### 20.3. Che cosa tenere presente
+
+- Legge, e l’unica cosa che può cambiare è ciò che Studio mostra sullo
+  schermo. Non può toccare un assetto, un giro o un’impostazione, né chiedere
+  una sosta, né guidare.
+- Ciò che legge arriva all’azienda di quell’assistente, come il resto della
+  tua conversazione. In una sessione con altri piloti questo comprende i loro
+  nomi. Con un modello che gira sul tuo PC, resta lì.
+- Può sbagliare. Chiedigli i numeri su cui si basa e controllali nei grafici
+  prima di cambiare la tua guida o il tuo assetto.
+- **Disconnetti** gli toglie subito il permesso e cancella Studio dalle sue
+  impostazioni. **Cambia assistente** passa a un altro.
+- Quando aggiorni LFS Race Engineer, il programma di installazione chiude la
+  connessione per sostituire i file. Dopo, riapri l’assistente.
+- Se non vuoi il pulsante sullo schermo, deseleziona **Visualizza → Pulsante
+  dell’ingegnere**. **Aiuto → Chiedi al tuo ingegnere…** continua ad aprire
+  il riquadro.
 
 [Torna all’indice](#indice)

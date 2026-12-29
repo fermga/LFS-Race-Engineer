@@ -21,6 +21,7 @@ analyse files from the command line or Python.
 | Locate cars on track | Enable [the map and traffic layers](src/lfs_telemetry/data/docs/MANUAL.en.md#108-live-map-and-colours) to see the whole field and the closest cars. |
 | Follow a live session or multiplayer replay | Open [Observer](src/lfs_telemetry/data/docs/MANUAL.en.md#12-the-observer-tab) in *Spectator* mode for public timing, the track map and [sector comparisons](src/lfs_telemetry/data/docs/MANUAL.en.md#124-comparing-sectors-live). |
 | Share your telemetry with an engineer | Start capture and choose [Race engineer](src/lfs_telemetry/data/docs/MANUAL.en.md#race-engineer). Share on your local network or [invite a guest over the Internet](src/lfs_telemetry/data/docs/MANUAL.en.md#sharing-over-the-internet). |
+| Ask your own assistant about your laps | [Connect ChatGPT, Claude, Copilot or another one](src/lfs_telemetry/data/docs/MANUAL.en.md#20-your-own-assistant) with the round button of Studio, or install the [plugin](plugin/README.md). |
 
 Check *Help → About* for your build and [CHANGELOG.md](CHANGELOG.md)
 for changes in each release.

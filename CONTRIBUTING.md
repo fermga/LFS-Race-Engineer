@@ -99,6 +99,15 @@ lower bound in `pyproject.toml`, change it in that file too.
 - **The header image goes to everyone who opens the page.** Serve only the
   small copy that the menu bar shows, as a PNG with none of the metadata of
   the file the user chose, and say in the manuals that guests see it.
+- **An assistant reads, and only what the user asks it.** The server of
+  `app/assistant_server.py` answers once the user has given leave in
+  Studio, which counts at once when it is taken away. Its tools read, and
+  the only one that changes something opens a lap, a page or a corner in
+  the window. Never add one that writes a setup, a lap, a setting or an
+  order to LFS, nor send the assistant a question of the application: it
+  hears the user alone. In the settings of another program touch our entry
+  and nothing else, and stop when they are not written as expected. The
+  tests use a folder that stands for the user's, never the real programs.
 - **A fix comes with a test that fails without it.** Build the bytes or
   frame in the test so it runs without LFS or a real capture.
 - **Real files are optional and stay out of the repository.** A few tests
@@ -163,6 +172,7 @@ scripts/
 tools/
 assets/
 docs/
+plugin/
 installer/
 requirements/
 ```
@@ -172,7 +182,7 @@ requirements/
 | `cli`, `capture` | Commands, lap tracking, CSV writing and live snapshots. |
 | `telemetry` | Packet formats and InSim client in `protocol`, track geometry in `track`, lap and stint analysis, comparison, sectors and channels. |
 | `studio` | PySide6 interface. Widgets include analysis pages, dialogs and overlay modules. Charts use pyqtgraph. Models handle indexing, selection and loading. The VR mirror uses SteamVR. |
-| `app` | Shared capture runner, loaded laps and observer server and web page. |
+| `app` | Shared capture runner, loaded laps, observer server and web page, and the server that the user's assistant reads from. |
 | `data` | Bundled track tables and manifest, pictures, configuration examples, user manuals in all nine languages and the typefaces. |
 | `lfs_config.py`, `lfs_paths.py` | Manual connection instructions and application settings. |
 | `user_dirs.py`, `app_paths.py` | User profile and package resources respectively. |
@@ -180,6 +190,7 @@ requirements/
 | `tests`, `assets` | Automated tests, two synthetic laps and the icon. |
 | `scripts`, `tools` | Build and diagnostics, reporting and sample generation. |
 | `docs` | The website, as GitHub Pages serves it. `tools/build_site.py` writes its pages. |
+| `plugin`, `.claude-plugin` | [The plugin](plugin/README.md) for assistants, and the list from which they install it. |
 | `installer`, `requirements` | Inno Setup script, locked build dependencies and minimum supported versions. |
 
 ## Scripts and tools
@@ -248,6 +259,17 @@ the application. GitHub Pages serves the `docs` folder of `main` as it is.
   tracking code of [Umami](https://umami.is/), which counts visits and clicks
   on a download without cookies. While they are empty nothing is counted.
   Downloads are counted by GitHub: `python tools/site_stats.py` lists them.
+
+## The plugin for assistants
+
+Assistants install [the plugin](plugin/README.md) from `main`, so a merge
+publishes it. It has a version of its own, the same in `plugin/plugin.json`
+and in `plugin/.claude-plugin/plugin.json`: raise it whenever anything in the
+folder changes, or the assistants that have it keep the copy they made.
+
+It brings no program. `start.cmd` starts the installed one, which Setup
+leaves written under *App Paths* in the registry. `scripts/test_installer.ps1`
+tries it with the real thing.
 
 ## Tests that need LFS
 

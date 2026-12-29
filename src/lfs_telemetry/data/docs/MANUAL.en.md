@@ -19,6 +19,7 @@ F. Martinez Gamo (wuu in LFS, naiqun in CESAV) created LFS Race Engineer, inspir
 | On track | [Traffic and radar](#107-distinguishing-rivals-from-traffic) · [Live map and colours](#108-live-map-and-colours) · [Driver panel](#123-observed-driver-panel) · [Compare sectors](#124-comparing-sectors-live) · [Laps of the session](#126-laps-of-the-session) |
 | Reference | [13. Map and elevation](#13-track-map-and-elevation) · [14. Menus and RAF](#14-menus-and-replay-import) · [15. Car data](#15-car-data) · [16. Files and backups](#16-files-and-backups) |
 | Sharing | [Sharing the page](#sharing-the-page) · [Sharing live video](#sharing-live-video) · [Sharing over the Internet](#sharing-over-the-internet) · [Sharing camera control](#sharing-camera-control) · [Next stop (F12)](#next-stop-f12) · [Monitor, Director and captions](#1210-monitor-director-and-captions) · [Director](#109-director) |
+| Assistant | [20. Your own assistant](#20-your-own-assistant) |
 | Help | [17. Examples](#17-three-practical-workflows) · [18. Troubleshooting](#18-troubleshooting) · [19. Limits](#19-interpreting-the-results) |
 
 ## 1. Installation and updates
@@ -2784,7 +2785,8 @@ missing reading as a limitation of the file. A gap does not mean zero.
 key brings the window back. **Choose laps** opens the list of laps, as the
 button of the top bar does. Use the panel entries to show or hide individual
 panels. **Reset Layout** restores the original arrangement. **Language**
-changes the language on restart.
+changes the language on restart. **Engineer's button** shows or hides the way
+in to [your own assistant](#20-your-own-assistant).
 
 ### 14.3. Personalization
 
@@ -2838,6 +2840,8 @@ See [Connecting to LFS](#2-connecting-to-lfs).
 - **Channel guide…** (<kbd>F1</kbd>) describes the signals, their
   units and how to interpret them.
 - **User manual…** (<kbd>Shift</kbd>+<kbd>F1</kbd>) opens this manual.
+- **Ask your engineer…** opens the card of [your own
+  assistant](#20-your-own-assistant).
 - **About** shows the version and available build details, and the Bitcoin
   and Ethereum addresses for supporting the project.
 
@@ -2998,6 +3002,7 @@ addresses.
 | **Trackside** shows a wall, a fence or a tree | Studio places those cameras from the road of the circuit and cannot know what stands beside it | While that camera is on air, press **Skip this camera**. Its neighbours cover its stretch, and **Use all again** brings it back. |
 | **Trackside** is greyed | The circuit has no road table: an open configuration or a very short lap | Use **Front**, **Side** or **Low**, which need no road. |
 | There is no **Captions** button in **Monitor** | Captions go over the video, and the engineer's page has none | Start the video in spectator mode; the button appears with the picture. |
+| Your assistant does not see your laps | It has not read its settings again, or it has no permission | Quit it completely, open it again and start a new conversation. The [engineer's card](#201-connecting-it) says what is missing. |
 
 [Back to contents](#contents)
 
@@ -3020,5 +3025,81 @@ addresses.
   the next corner.
 - The track pictures come from LFS's own map and are included pending
   the permission of its developers.
+
+[Back to contents](#contents)
+
+## 20. Your own assistant
+
+If you use an assistant such as ChatGPT or Claude on this PC, it can read
+your laps and your races and go over them with you as a track engineer would.
+You ask in its own window, typing or by voice, and it answers there with your
+figures. It reads only when you ask it something.
+
+### 20.1. Connecting it
+
+1. Press the round button with the engineer, at the bottom right of the
+   window, or choose **Help → Ask your engineer…**.
+2. The card lists the assistants of this PC. Press **Connect** beside yours.
+   Studio adds itself to the settings of that assistant, leaves a copy of the
+   previous ones beside them and changes nothing else.
+3. Do the step that the card still asks for. Most assistants read their
+   settings only when they open: quit yours completely, also with a right
+   click on its icon next to the clock, and open it again.
+
+Studio connects ChatGPT, Claude, Claude Code, Antigravity, GitHub Copilot,
+Grok Build, LM Studio Bionic and LM Studio. The last two answer with models
+that run on your PC.
+
+For any other that can use local MCP servers, press **See how** beside
+**Another assistant** and copy the settings from there. Some also take the
+[plugin](https://github.com/fermga/LFS-Race-Engineer/tree/main/plugin), which
+does the same. An assistant that comes in either of these two ways has to ask
+you first. The button lights up in amber and the card says who is asking:
+press **Allow** or **Not now**.
+
+An assistant that you open in a web browser cannot read what is on your PC.
+Neither can the Windows apps that take no local servers, such as those of
+Gemini and Microsoft Copilot.
+
+### 20.2. Asking it
+
+The card says what the assistant can read at that moment: the lap and the
+corner on screen, the session under way or everything you have recorded. It
+offers three common questions for that moment, and you can write your own and
+press **Ask**. The assistant opens with the question typed, and you send it.
+If it cannot be opened that way, the question is copied for you to paste it.
+
+The card is only a shortcut. You can go to the assistant and ask it directly,
+also with Studio closed. While you drive, use the voice of its app if it has
+one.
+
+| Ask it about | What it reads |
+| --- | --- |
+| A lap | Where it wins and loses time against another, every corner, the tyres, the brakes, the dampers, the balance and any channel |
+| A stint | The pace and how steady it is, the fuel, the tyres and the corners where you keep losing time |
+| All your driving | Everything in the folder of your laps, open or not: tracks, cars, best laps and your progress |
+| The session under way | Standings, gaps, fuel, tyres, stops and what has happened to each driver, with Studio open and connected to LFS |
+| Earlier sessions | The standings of the last ones, their laps and what happened in them |
+| Studio | How something is done, from this manual. Ask it to show you a lap or a corner and it opens it in Studio |
+
+The first times it reads something, the assistant may ask you for permission.
+If you are going to talk to it while you drive, choose there not to be asked
+again.
+
+### 20.3. What to keep in mind
+
+- It reads, and the only thing it can change is what Studio has on screen. It
+  cannot touch a setup, a lap or a setting, order a stop or drive.
+- What it reads goes to the company of that assistant, like the rest of your
+  conversation with it. In a session with more drivers that includes their
+  names. With a model that runs on your PC it stays there.
+- It can be wrong. Ask it for the figures behind an answer and check them in
+  the charts before you change your driving or your setup.
+- **Disconnect** takes its permission away at once and removes Studio from
+  its settings. **Change assistant** moves to another one.
+- When you update LFS Race Engineer, the installer ends the connection to
+  replace the files. Open the assistant again afterwards.
+- If you do not want the button on screen, clear **View → Engineer's
+  button**. **Help → Ask your engineer…** still opens the card.
 
 [Back to contents](#contents)
