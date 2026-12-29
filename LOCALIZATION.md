@@ -2,7 +2,7 @@
 
 The Windows installer, Studio, the overlay, Observer, the F1 channel
 guide, the Shift+F1 manual and [the website](CONTRIBUTING.md#the-website)
-support nine languages: the eight of 0.7.3 and Turkish, added after it.
+support nine languages: the eight of 0.7.3 and Turkish, added in 0.8.0.
 The two root READMEs cover English and Spanish and link to all nine
 manuals.
 
