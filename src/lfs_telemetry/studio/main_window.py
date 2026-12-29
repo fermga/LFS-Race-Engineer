@@ -230,6 +230,8 @@ class MainWindow(QMainWindow):
             self,
         )
         self._engineer = RaceEngineer(self, self._assistant)
+        # Its button lies over the corner of the log: the lines end before it.
+        self._capture_log.setViewportMargins(0, 0, self._engineer.room.width(), 0)
 
         # The race dashboard (``widgets/race_dashboard_dock.py``) is not
         # in the window for now, by decision of the owner: the overlay

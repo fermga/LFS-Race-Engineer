@@ -99,15 +99,23 @@ class _Files:
 
     def turn(self, state: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
         """Say how things are. Returns who has asked and what is to be opened, if it is new."""
+        self._tell(state)
+        request = link.read(link.SHOW)
+        if request:
+            link.forget(link.SHOW)
+        return self._who_asked(), request
+
+    def _tell(self, state: Mapping[str, Any]) -> None:
         now = time.time()
         if state != self._said or abs(now - self._said_at) >= link.HEARTBEAT_S:
             studio = {**state["studio"], "at": now}
             if link.write(link.STATE, {**state, "studio": studio}):
                 self._said, self._said_at = dict(state), now
-        request = link.read(link.SHOW)
-        if request:
-            link.forget(link.SHOW)
-        return self._who_asked(), request
+
+    def answer(self, state: Mapping[str, Any], answer: Mapping[str, Any]) -> None:
+        """Say what came of opening something. By then, what is open now has to be known."""
+        self._tell(state)
+        link.write(link.SHOWN, answer)
 
     def _who_asked(self) -> dict[str, Any]:
         try:
@@ -531,13 +539,12 @@ class AssistantBridge(QObject):
         self._request = None
         if self._center.window().isMinimized():
             request.said.append("its window is minimized")
-        answer = {"id": request.ident, "text": "; ".join(request.said)}
+        state, answer = self._state(), {"id": request.ident, "text": "; ".join(request.said)}
         self._turns.submit(
             ("answer", request.ident),
-            lambda: link.write(link.SHOWN, answer),
+            lambda: self._files.answer(state, answer),
             self._on_turn_over,
         )
-        self._look()
 
     def _show_corner(self, number: int) -> str:
         page = self._center.currentWidget()

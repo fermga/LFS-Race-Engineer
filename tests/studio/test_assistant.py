@@ -427,6 +427,20 @@ def test_laps_a_page_and_a_corner_are_opened_together(connected):
     assert asked("studio_context")["corner"] == 3, "the next question already knows"
 
 
+def test_what_is_open_is_told_before_the_answer(connected, monkeypatch):
+    """The assistant can ask again as soon as it has the answer."""
+    known, write = [], link.write
+
+    def watched(name: str, what: dict) -> object:
+        if name == link.SHOWN:
+            known.append((_said()["studio"]["page"], _said()["studio"]["corner"]))
+        return write(name, what)
+
+    monkeypatch.setattr(link, "write", watched)
+    asked("show_in_studio", laps=[LAP1], page="brakes", corner=3)
+    assert known == [("brakes", 3)]
+
+
 def test_a_corner_alone_goes_to_a_page_that_has_them(connected):
     _open(connected, LAP1)
     connected._center.setCurrentWidget(connected._center.observer)
