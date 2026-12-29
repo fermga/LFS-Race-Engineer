@@ -255,10 +255,12 @@ the application. GitHub Pages serves the `docs` folder of `main` as it is.
   ones.
 - The download buttons ask GitHub for the latest release, so a new version
   needs no change here.
-- `COUNTER_SCRIPT` and `COUNTER_ID` in `tools/build_site.py` are those of the
-  tracking code of [Umami](https://umami.is/), which counts visits and clicks
-  on a download without cookies. While they are empty nothing is counted.
-  Downloads are counted by GitHub: `python tools/site_stats.py` lists them.
+- `COUNTER` in `tools/build_site.py` is the name of the site in
+  [GoatCounter](https://www.goatcounter.com/), which counts visits and clicks
+  on a download without cookies. While it is empty nothing is counted. To
+  leave your own visits out, open the site once with `#toggle-goatcounter` at
+  the end of its address. Downloads are counted by GitHub:
+  `python tools/site_stats.py` lists them.
 
 ## The plugin for assistants
 

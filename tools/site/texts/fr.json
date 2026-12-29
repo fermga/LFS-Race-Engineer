@@ -121,5 +121,5 @@
   "footer_licence": "Licence MIT",
   "footer_disclaimer": "LFS Race Engineer est un projet indépendant, sans lien avec Live for Speed. Live for Speed, son logo et les images du jeu appartiennent à leurs auteurs, Scawen Roberts, Eric Bailey et Victor van Vlaardingen.",
   "footer_privacy": "Cette page n’utilise pas de cookies et ne conserve rien sur votre appareil. Elle demande seulement à GitHub quelle est la dernière version.",
-  "footer_privacy_counted": "Cette page n’utilise pas de cookies. Elle demande à GitHub quelle est la dernière version et compte les visites avec Umami : la page, le pays et le type d’appareil, sans conserver votre adresse IP ni aucune donnée personnelle."
+  "footer_privacy_counted": "Cette page n’utilise pas de cookies. Elle demande à GitHub quelle est la dernière version et compte les visites et les téléchargements avec GoatCounter : la page, le site d’où vous venez, le pays ou la région, le navigateur, le système et la taille de l’écran, sans enregistrer votre adresse IP ni aucune donnée personnelle."
 }

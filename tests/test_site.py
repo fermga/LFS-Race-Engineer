@@ -125,13 +125,16 @@ def test_no_line_begins_with_a_sign_in_french(pages):
 
 
 def test_every_link_leads_somewhere(site, pages):
+    hosts = {"github.com", "fermga.github.io"}
+    if site.COUNTER:
+        hosts.add(urlsplit(site.COUNTER_SCRIPT).netloc)
     for language, page in pages.items():
         folder = site.target(language).parent
         for link in page.links:
             parts = urlsplit(link)
             if parts.scheme:
                 assert parts.scheme == "https", link
-                assert parts.netloc in ("github.com", "fermga.github.io"), link
+                assert parts.netloc in hosts, link
             elif link.startswith("#"):
                 assert link[1:] in page.ids, (language, link)
             else:
@@ -164,23 +167,23 @@ def test_the_addresses_to_support_the_project_are_those_of_about(site, pages):
         assert all(address in page.words for address in DONATIONS.values()), language
 
 
-def test_a_page_counts_visits_only_with_a_tracking_code_and_then_says_so(site, monkeypatch):
+def test_a_page_counts_visits_only_with_a_name_in_the_counter_and_then_says_so(site, monkeypatch):
     counted, plain = "footer_privacy_counted", "footer_privacy"
-    script, ident = "https://umami.example/script.js", "0f0f0f0f-1111-4222-8333-444444444444"
-    for has_code, on_page, not_there in ((False, plain, counted), (True, counted, plain)):
-        monkeypatch.setattr(site, "COUNTER_SCRIPT", script if has_code else "")
-        monkeypatch.setattr(site, "COUNTER_ID", ident if has_code else "")
+    for name, on_page, not_there in (("", plain, counted), ("some-name", counted, plain)):
+        monkeypatch.setattr(site, "COUNTER", name)
         for language in site.LANGUAGES:
             page, own = site.page(language), site.texts(language)
             assert site.rich(own[on_page]) in page and site.rich(own[not_there]) not in page
-            assert ("Umami" in page) == has_code, language
-            tags = re.findall(r"<script [^>]*data-website-id[^>]*>", page)
-            assert len(tags) == has_code
-            for tag in tags:
-                assert f'src="{script}"' in tag and f'data-website-id="{ident}"' in tag
-                # Not a preview on this computer, nor whoever asks not to be tracked.
-                assert 'data-domains="fermga.github.io"' in tag
-                assert 'data-do-not-track="true"' in tag
+            assert ("GoatCounter" in page) == bool(name), language
+            scripts = re.findall(r"<script [^>]*>", page)
+            assert len(scripts) == 1 + bool(name)
+            for tag in scripts[1:]:
+                assert 'data-goatcounter="https://some-name.goatcounter.com/count"' in tag
+                # Of a script from elsewhere, only the version that was read, whatever its server gives.
+                assert re.search(r'src="https://gc\.zgo\.at/count\.v\d+\.js"', tag)
+                assert re.search(r'integrity="sha384-[\w+/]{64}" crossorigin="anonymous"', tag)
+                # Deferred scripts run in the order of the page: the own one says first when not to count.
+                assert "assets/site.js" in scripts[0] and all(" defer" in s for s in scripts)
 
 
 # ---- The script of the page, in Node.js with the little of a browser that it uses ----
@@ -189,7 +192,7 @@ _BROWSER = r"""
 const assert = require("node:assert");
 const asked = [], clicks = [];
 const facts = {textContent: "Última versión · 64 bits", dataset: {version: "Versión {version}"}};
-const link = {href: "latest", querySelector: () => facts, addEventListener: (_n, f) => clicks.push(f)};
+const link = {href: "latest", dataset: {}, querySelector: () => facts, addEventListener: (_n, f) => clicks.push(f)};
 const checksum = {href: "latest"};
 const suggest = {hidden: true, append(a) { this.offer = a; }};
 const languages = ["es", "fr"].map((l) => ({href: l + "/", lang: l, hreflang: l, dataset: {suggest: "in " + l}}));
@@ -201,7 +204,7 @@ const document = {
   createElement: () => ({}), addEventListener() {},
 };
 Object.defineProperty(globalThis, "navigator", {value: NAVIGATOR, configurable: true});
-Object.assign(globalThis, {document, window: {}});
+Object.assign(globalThis, {document, window: {}, location: {hostname: HOST}});
 globalThis.fetch = async (url, how) => { asked.push([String(url), how]); return {ok: RELEASE !== null, json: async () => RELEASE}; };
 """
 _FILES = "https://github.com/fermga/LFS-Race-Engineer/releases/download/v1.2.3/"
@@ -222,12 +225,13 @@ _RELEASE = {
 }
 
 
-def _run(checks: str, *, release=_RELEASE, lang="es", nav=None):
+def _run(checks: str, *, release=_RELEASE, lang="es", nav=None, host="fermga.github.io"):
     node = shutil.which("node")
     if not node:
         pytest.skip("Node.js is optional for testing the script of the website")
     given = {
         "LANG": lang,
+        "HOST": host,
         "NAVIGATOR": nav or {"languages": ["es-ES", "en"]},
         "RELEASE": release,
     }
@@ -267,15 +271,33 @@ def test_without_an_installer_the_button_stays_on_the_page_of_the_release(releas
     )
 
 
-@pytest.mark.parametrize("umami", ["works", "fails", "is not there"])
-def test_a_download_is_counted_and_never_waits_for_the_counter(umami):
+def test_a_download_is_counted_by_language_and_never_waits_for_the_counter():
+    """The script of GoatCounter counts the clicks on what has these two marks."""
     _run(
-        "const told = [];"
-        f"if ({json.dumps(umami)} === 'works') window.umami = {{track: (...what) => told.push(what)}};"
-        f"if ({json.dumps(umami)} === 'fails') window.umami = {{track: () => {{ throw Error('down'); }}}};"
-        "assert.strictEqual(clicks[0]({preventDefault: () => assert.fail('held back')}), undefined);"
-        f"assert.deepStrictEqual(told, {json.dumps([['download', {'language': 'es'}]] if umami == 'works' else [])});"
+        "assert.deepStrictEqual(link.dataset,"
+        " {goatcounterClick: 'download-es', goatcounterTitle: 'Download (es)'});"
+        "assert.strictEqual(clicks.length, 0);"
         "assert.ok(asked.every(([url]) => url.startsWith('https://api.github.com/')));"
+    )
+
+
+@pytest.mark.parametrize(
+    ("host", "do_not_track", "counted"),
+    [
+        ("", None, True),
+        ("", "1", False),
+        ("somebody-else.github.io", None, False),
+        ("127.0.0.1", None, False),
+    ],
+    ids=["published", "asks not to be tracked", "a copy of the site", "a preview"],
+)
+def test_only_the_published_site_counts_and_not_whoever_asks_it_not_to(
+    site, host, do_not_track, counted
+):
+    _run(
+        f"assert.deepStrictEqual(window.goatcounter, {{no_onload: {json.dumps(not counted)}}});",
+        host=host or urlsplit(site.SITE_URL).netloc,
+        nav={"languages": ["es"], "doNotTrack": do_not_track},
     )
 
 

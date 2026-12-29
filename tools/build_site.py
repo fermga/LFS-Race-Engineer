@@ -44,10 +44,14 @@ LANGUAGES: dict[str, tuple[str, str]] = {
     "tr": ("tr", "Türkçe"),
 }
 DEFAULT = "en"
-#: What counts the visits of the site: the address of the script and the id of the website, as Umami gives
-#: them in its tracking code. Both are public. Empty, nothing is counted and the pages do not mention it.
-COUNTER_SCRIPT = ""
-COUNTER_ID = ""
+#: The name of the site in GoatCounter, which counts its visits: NAME in https://NAME.goatcounter.com. It is
+#: public. Empty, nothing is counted and the pages do not mention it.
+COUNTER = ""
+#: The script of GoatCounter, in a version that never changes, and the signature that the browser demands of
+#: it: the page offers a program and addresses to send money to, and no script from elsewhere may alter them.
+#: Both are in https://www.goatcounter.com/help/countjs-versions.
+COUNTER_SCRIPT = "https://gc.zgo.at/count.v5.js"
+COUNTER_HASH = "sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ"
 _UI = re.compile(r"\[\[(.+?)\]\]")
 #: The space that French writes between these signs and their words.
 _JOINT = re.compile(r"(?<=«) | (?=[:;?!»])")
@@ -129,14 +133,12 @@ def suggestion(language: str) -> str:
 
 
 def counter() -> str:
-    """The script that counts a visit: on the published site only, and not for whoever asks not to be tracked."""
-    if not COUNTER_ID:
+    """The script that counts a visit. It goes after site.js, which says what it counts and when."""
+    if not COUNTER:
         return ""
     return (
-        f'\n<script defer src="{html.escape(COUNTER_SCRIPT, quote=True)}" '
-        f'data-website-id="{html.escape(COUNTER_ID, quote=True)}" '
-        f'data-domains="{SITE_URL.split("/")[2]}" data-do-not-track="true" '
-        'data-exclude-search="true" data-exclude-hash="true"></script>'
+        f'\n<script src="{COUNTER_SCRIPT}" data-goatcounter="https://{COUNTER}.goatcounter.com/count" '
+        f'integrity="{COUNTER_HASH}" crossorigin="anonymous" defer></script>'
     )
 
 
@@ -175,7 +177,7 @@ def page(language: str) -> str:
         "alternates": alternates,
         "coins": coins,
         "counter": counter(),
-        "privacy": rich(words["footer_privacy_counted" if COUNTER_ID else "footer_privacy"]),
+        "privacy": rich(words["footer_privacy_counted" if COUNTER else "footer_privacy"]),
     }
     attribute = re.compile(r'="[^"<>]*$')
 

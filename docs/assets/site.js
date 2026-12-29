@@ -41,15 +41,16 @@
     .then((release) => release && show(release))
     .catch(() => {});
 
-  // ---- Clicks on a download ----
-  // Umami, when the page has its script (tools/build_site.py), is told of them. It is not
-  // waited for: the download starts whatever happens there.
+  // ---- Visits and downloads ----
+  // GoatCounter counts them when the page has its script (tools/build_site.py), which runs after
+  // this one and reads this: only on the published site, and not for whoever asks not to be
+  // tracked. A download never waits for it.
+  window.goatcounter = {
+    no_onload: location.hostname !== "fermga.github.io" || navigator.doNotTrack === "1",
+  };
   for (const link of installers) {
-    link.addEventListener("click", () => {
-      try {
-        window.umami?.track("download", { language });
-      } catch {}
-    });
+    link.dataset.goatcounterClick = `download-${language}`;
+    link.dataset.goatcounterTitle = `Download (${language})`;
   }
 
   // ---- The language of the browser ----

@@ -6,8 +6,8 @@ GitHub counts the downloads of each file of a release, and anybody can read them
 visits to the pages of the repository in the last 14 days, for those who can write to it: that part
 uses the GitHub command line (gh), if it is installed and signed in, and is left out otherwise.
 
-GitHub does not count the visits to the website. Umami does, when tools/build_site.py has its
-tracking code: they are in its own panel.
+GitHub does not count the visits to the website. GoatCounter does, when tools/build_site.py has the
+name of the site in it: they are in its own panel.
 """
 
 from __future__ import annotations
