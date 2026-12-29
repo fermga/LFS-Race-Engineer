@@ -208,16 +208,24 @@ def test_what_a_library_prints_stays_out_of_the_conversation(assistant):
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the installer is for Windows")
-def test_the_installer_can_ask_every_server_to_leave(assistant):
+def test_the_installer_can_ask_every_server_to_leave(assistant, tmp_path):
     import ctypes
 
-    clients = [assistant(), assistant()]
+    # By a name of their own: the real one would also close the server of the assistant that
+    # whoever runs the tests has connected.
+    name = f"{STOP_EVENT}_{tmp_path.name}_{os.getpid()}"
+    code = (
+        "from lfs_telemetry.app import assistant_server\n"
+        f"assistant_server.STOP_EVENT = {name!r}\n"
+        "assistant_server.main()\n"
+    )
+    clients = [assistant("-c", code), assistant("-c", code)]
     for client in clients:
         client.open()
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel.OpenEventW.restype = ctypes.c_void_p
     kernel.SetEvent.argtypes = kernel.CloseHandle.argtypes = [ctypes.c_void_p]
-    event = kernel.OpenEventW(0x0002, False, STOP_EVENT)  # EVENT_MODIFY_STATE
+    event = kernel.OpenEventW(0x0002, False, name)  # EVENT_MODIFY_STATE
     assert event
     try:
         assert kernel.SetEvent(event)
