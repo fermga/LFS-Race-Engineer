@@ -46,7 +46,7 @@ LANGUAGES: dict[str, tuple[str, str]] = {
 DEFAULT = "en"
 #: The name of the site in GoatCounter, which counts its visits: NAME in https://NAME.goatcounter.com. It is
 #: public. Empty, nothing is counted and the pages do not mention it.
-COUNTER = ""
+COUNTER = "lfs-race-engineer"
 #: The script of GoatCounter, in a version that never changes, and the signature that the browser demands of
 #: it: the page offers a program and addresses to send money to, and no script from elsewhere may alter them.
 #: Both are in https://www.goatcounter.com/help/countjs-versions.
