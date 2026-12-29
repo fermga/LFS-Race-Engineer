@@ -9,6 +9,7 @@ import sys
 import tomllib
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
+from uuid import UUID
 
 import pytest
 
@@ -27,7 +28,7 @@ def home(tmp_path, monkeypatch) -> Path:
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
     monkeypatch.setenv("APPDATA", str(tmp_path / "roaming"))
     monkeypatch.setenv("PATH", str(tmp_path / "nothing"))
-    for name in ("CODEX_HOME", "CLAUDE_CONFIG_DIR"):
+    for name in ("CODEX_HOME", "CLAUDE_CONFIG_DIR", "COPILOT_HOME"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(apps, "_registered", lambda scheme: True)
     return tmp_path
@@ -60,8 +61,17 @@ def test_the_entry_to_copy_is_the_one_that_is_written(program):
 
 
 # ----------------------------------------------------------------------
-# The Claude app
+# Those that keep their servers in a JSON file
 # ----------------------------------------------------------------------
+
+#: Their file, and what their entries say besides the command.
+IN_JSON = {
+    "claude": ("roaming/Claude/claude_desktop_config.json", {}),
+    "antigravity": (".gemini/config/mcp_config.json", {}),
+    "copilot": (".copilot/mcp-config.json", {"type": "stdio", "tools": ["*"]}),
+    "grok-build": (".cursor/mcp.json", {"type": "stdio"}),
+    "lm-studio": (".lmstudio/mcp.json", {}),
+}
 
 SETTINGS = """{
   "preferences": {
@@ -84,62 +94,107 @@ SETTINGS = """{
 }"""
 
 
-def _claude(folder: Path, text: str | None = SETTINGS) -> Path:
-    folder.mkdir(parents=True)
-    path = folder / "claude_desktop_config.json"
+def _settings(path: Path, text: str | None = SETTINGS) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
     if text is not None:
         path.write_bytes(text.encode("utf-8"))
     return path
 
 
-def test_connecting_claude_leaves_the_rest_of_its_settings_alone(home, program):
-    path = _claude(home / "roaming" / "Claude")
-    claude = apps.ClaudeApp()
-    assert claude.installed()
-    assert claude.state() == ""
+def _of_lm_studio(home: Path, folder: str) -> Path:
+    """What each of its programs leaves in its *folder* the first time it is opened."""
+    program = home / "Programs" / f"{folder.count('/')}.exe"
+    note = home / folder / ".internal" / "app-install-location.json"
+    for each in (program, note):
+        each.parent.mkdir(parents=True, exist_ok=True)
+    program.touch()
+    note.write_text(json.dumps({"path": str(program), "argv": [str(program)]}), encoding="utf-8")
+    return note
 
-    claude.connect()
+
+def _installed(home: Path, key: str, text: str | None = SETTINGS) -> Path:
+    """The settings of the assistant *key*, on a PC that has it."""
+    if key == "lm-studio":
+        _of_lm_studio(home, ".lmstudio")
+    return _settings(home / IN_JSON[key][0], text)
+
+
+@pytest.mark.parametrize("key", IN_JSON)
+def test_connecting_leaves_the_rest_of_the_settings_alone(home, program, key):
+    _file, more = IN_JSON[key]
+    path = _installed(home, key)
+    assistant = apps.ASSISTANTS[key]
+    assert assistant.installed()
+    assert assistant.state() == ""
+
+    assistant.connect()
 
     after = json.loads(path.read_text(encoding="utf-8"))
-    assert after["mcpServers"].pop(NAME) == apps.server_entry()
+    assert after["mcpServers"].pop(NAME) == {**more, **apps.server_entry()}
     assert after == json.loads(SETTINGS)
-    assert claude.state() == "here"
+    assert assistant.state() == "here"
     # As it was before, and nothing of the way it is written.
     copy = path.with_name(f"{path.name}.before-{NAME}")
     assert copy.read_bytes() == SETTINGS.encode("utf-8")
-    assert sorted(path.parent.iterdir()) == [path, copy]
+    assert sorted(path.parent.glob("*.*json*")) == [path, copy]
 
-    claude.disconnect()
+    assistant.disconnect()
     assert path.read_bytes() == SETTINGS.encode("utf-8")
-    assert claude.state() == ""
+    assert assistant.state() == ""
 
 
-def test_claude_without_settings_yet_gets_them(home, program):
-    path = _claude(home / "roaming" / "Claude", None)
-    claude = apps.ClaudeApp()
+@pytest.mark.parametrize("key", IN_JSON)
+@pytest.mark.parametrize("empty", [None, ""])
+def test_one_without_settings_yet_gets_them(home, program, key, empty):
+    _file, more = IN_JSON[key]
+    path = _installed(home, key, empty)
+    assistant = apps.ASSISTANTS[key]
 
-    claude.connect()
+    assistant.connect()
     assert json.loads(path.read_text(encoding="utf-8")) == {
-        "mcpServers": {NAME: apps.server_entry()}
+        "mcpServers": {NAME: {**more, **apps.server_entry()}}
     }
 
-    claude.disconnect()
-    assert json.loads(path.read_text(encoding="utf-8")) == {}
+    # Never without the list: LM Studio takes that for a broken file, and changes nothing.
+    assistant.disconnect()
+    assert json.loads(path.read_text(encoding="utf-8")) == {"mcpServers": {}}
 
 
-@pytest.mark.parametrize("text", ["{ not json", "[]", '{"mcpServers": []}', '{"a": "\udcff"}'])
-def test_settings_of_claude_that_are_not_understood_are_not_touched(home, program, text):
-    path = _claude(home / "roaming" / "Claude", None)
+@pytest.mark.parametrize("key", IN_JSON)
+@pytest.mark.parametrize(
+    "text",
+    ["{ not json", "[]", '{"mcpServers": []}', '{"a": "\udcff"}', '{"a": 1} // a comment'],
+)
+def test_settings_that_are_not_understood_are_not_touched(home, program, key, text):
+    path = _installed(home, key, None)
     path.write_bytes(text.encode("utf-8", "surrogateescape"))
     before = path.read_bytes()
+    assistant = apps.ASSISTANTS[key]
 
     with pytest.raises(apps.ConnectError) as failed:
-        apps.ClaudeApp().connect()
+        assistant.connect()
 
     assert failed.value.kind == "settings"
     assert path.read_bytes() == before
-    assert [entry.name for entry in path.parent.iterdir()] == [path.name]
-    assert apps.ClaudeApp().state() == ""
+    assert [entry.name for entry in path.parent.glob("*.*json*")] == [path.name]
+    assert assistant.state() == ""
+
+
+@pytest.mark.parametrize("key", IN_JSON)
+def test_a_server_switched_off_in_the_settings_is_not_connected(home, program, key):
+    path = _installed(home, key)
+    assistant = apps.ASSISTANTS[key]
+    assistant.connect()
+    after = json.loads(path.read_text(encoding="utf-8"))
+    after["mcpServers"][NAME]["disabled"] = True
+    path.write_text(json.dumps(after), encoding="utf-8")
+    assert assistant.state() == ""
+    assistant.connect()
+    assert assistant.state() == "here"
+
+
+def _claude(folder: Path) -> Path:
+    return _settings(folder / "claude_desktop_config.json")
 
 
 def test_the_packaged_claude_reads_its_own_folder_and_not_the_one_its_button_opens(home, program):
@@ -161,10 +216,158 @@ def test_the_packaged_claude_reads_its_own_folder_and_not_the_one_its_button_ope
     assert NAME not in private.read_text(encoding="utf-8")
 
 
-def test_a_folder_left_by_a_claude_that_is_gone_is_not_an_assistant(home, monkeypatch):
-    _claude(home / "roaming" / "Claude")
+@pytest.mark.parametrize("key", ["claude", "grok-build"])
+def test_a_folder_left_by_an_app_that_is_gone_is_not_an_assistant(home, monkeypatch, key):
+    _settings(home / IN_JSON[key][0])
     monkeypatch.setattr(apps, "_registered", lambda scheme: False)
-    assert not apps.ClaudeApp().installed()
+    assert not apps.ASSISTANTS[key].installed()
+
+
+def test_the_older_gemini_command_is_not_antigravity(home, program):
+    gemini = home / ".gemini"
+    gemini.mkdir()
+    (gemini / "settings.json").write_text("{}")
+    antigravity = apps.Antigravity()
+    assert not antigravity.installed()
+
+    # Opened once, it has a folder of its own. The one for the servers comes later.
+    (gemini / "antigravity-cli").mkdir()
+    assert antigravity.installed()
+    antigravity.connect()
+    assert antigravity.state() == "here"
+    assert (gemini / "config" / "mcp_config.json").is_file()
+
+
+def test_copilot_kept_in_another_folder_is_connected_there(home, program, monkeypatch):
+    monkeypatch.setenv("COPILOT_HOME", str(home / "elsewhere"))
+    copilot = apps.Copilot()
+    assert not copilot.installed()
+    path = _settings(home / "elsewhere" / "mcp-config.json")
+    copilot.connect()
+    assert NAME in json.loads(path.read_text(encoding="utf-8"))["mcpServers"]
+
+
+def test_lm_studio_is_looked_for_where_it_looks_itself(home):
+    studio = apps.LMStudio()
+    assert not studio.installed()
+    notes = {name: _of_lm_studio(home, name) for name in (".lmstudio", ".cache/lm-studio", "mine")}
+    assert studio._folder() == home / ".cache" / "lm-studio"
+    notes[".cache/lm-studio"].unlink()
+    assert studio._folder() == home / ".lmstudio"
+    pointer = home / ".lmstudio-home-pointer"
+    pointer.write_text(f"{home / 'mine'}\n", encoding="utf-8")
+    assert studio._folder() == home / "mine"
+    notes["mine"].unlink()
+    assert not studio.installed()
+
+
+# ----------------------------------------------------------------------
+# LM Studio Bionic
+# ----------------------------------------------------------------------
+
+BIONIC = ".lmstudio/apps/bionic"
+
+#: As it writes it: a list, and in each entry all of these parts.
+ITS_LIST = """{
+  "servers": [
+    {
+      "id": "5e11a93c-9f4c-4f85-b291-e1d34519d295",
+      "name": "files",
+      "enabled": true,
+      "connection": {
+        "type": "stdio",
+        "command": "npx",
+        "args": [
+          "-y"
+        ],
+        "env": {}
+      }
+    }
+  ]
+}"""
+
+
+@pytest.fixture
+def bionic(home) -> Path:
+    """The list of the servers of Bionic, on a PC that has it. There is none at first."""
+    return _of_lm_studio(home, BIONIC).with_name("ng-mcp.json")
+
+
+def test_the_two_programs_of_lm_studio_are_told_apart(home):
+    """They share a home, and neither reads the servers of the other."""
+    first, second = apps.LMStudio(), apps.Bionic()
+    note = _of_lm_studio(home, BIONIC)
+    assert (first.installed(), second.installed()) == (False, True)
+    _of_lm_studio(home, ".lmstudio")
+    assert (first.installed(), second.installed()) == (True, True)
+    note.write_text(json.dumps({"path": str(home / "gone.exe")}), encoding="utf-8")
+    assert (first.installed(), second.installed()) == (True, False)
+
+
+def test_connecting_bionic_adds_an_entry_to_its_list(program, bionic, monkeypatch):
+    monkeypatch.delenv(user_dirs.ENV_HOME, raising=False)
+    bionic.write_text(ITS_LIST, encoding="utf-8")
+    assistant = apps.Bionic()
+    assert assistant.state() == ""
+
+    assistant.connect()
+    assistant.connect()  # never twice in the list
+
+    first, ours = json.loads(bionic.read_text(encoding="utf-8"))["servers"]
+    assert first == json.loads(ITS_LIST)["servers"][0]
+    # It takes none of the list when an entry lacks one of these.
+    assert str(UUID(ours.pop("id"))) != first["id"]
+    assert ours.pop("description")
+    assert ours == {
+        "name": NAME,
+        "enabled": True,
+        "connection": {"type": "stdio", "command": program, "args": ["--mcp"], "env": {}},
+    }
+    assert assistant.state() == "here"
+
+    assistant.disconnect()
+    assert bionic.read_text(encoding="utf-8") == ITS_LIST
+    assert assistant.state() == ""
+
+
+def test_bionic_without_a_list_yet_gets_one(program, bionic):
+    assistant = apps.Bionic()
+    assistant.disconnect()
+    assert not bionic.exists()
+
+    assistant.connect()
+    assert assistant.state() == "here"
+
+    assistant.disconnect()
+    assert json.loads(bionic.read_text(encoding="utf-8")) == {"servers": []}
+
+
+def test_a_profile_kept_elsewhere_is_told_to_bionic_too(program, bionic, monkeypatch):
+    monkeypatch.setenv(user_dirs.ENV_HOME, "D:/portable")
+    apps.Bionic().connect()
+    [ours] = json.loads(bionic.read_text(encoding="utf-8"))["servers"]
+    assert ours["connection"]["env"] == apps.server_entry()["env"]
+
+
+@pytest.mark.parametrize("text", ["{ not json", "[]", '{"servers": {}}', '{"servers": ["files"]}'])
+def test_a_list_of_bionic_that_is_not_understood_is_not_touched(program, bionic, text):
+    bionic.write_text(text, encoding="utf-8")
+    with pytest.raises(apps.ConnectError) as failed:
+        apps.Bionic().connect()
+    assert failed.value.kind == "settings"
+    assert bionic.read_text(encoding="utf-8") == text
+    assert apps.Bionic().state() == ""
+
+
+def test_a_server_switched_off_in_bionic_is_not_connected(program, bionic):
+    assistant = apps.Bionic()
+    assistant.connect()
+    after = json.loads(bionic.read_text(encoding="utf-8"))
+    after["servers"][0]["enabled"] = False
+    bionic.write_text(json.dumps(after), encoding="utf-8")
+    assert assistant.state() == ""
+    assistant.connect()
+    assert assistant.state() == "here"
 
 
 def test_settings_that_cannot_be_written_are_said_so(home, program, monkeypatch):
@@ -181,7 +384,7 @@ def test_settings_that_cannot_be_written_are_said_so(home, program, monkeypatch)
 
 
 # ----------------------------------------------------------------------
-# Codex
+# ChatGPT, and Codex with it
 # ----------------------------------------------------------------------
 
 TOML = """# my settings
@@ -213,10 +416,10 @@ def _codex(home: Path, text: str | None = TOML) -> Path:
 
 
 @pytest.mark.parametrize("end", ["\n", "\r\n"])
-def test_connecting_codex_adds_its_table_at_the_end_and_nothing_else(home, program, end):
+def test_connecting_chatgpt_adds_its_table_at_the_end_and_nothing_else(home, program, end):
     text = TOML.replace("\n", end)
     path = _codex(home, text)
-    codex = apps.Codex()
+    codex = apps.ChatGPT()
     assert codex.installed()
     assert codex.state() == ""
 
@@ -236,10 +439,10 @@ def test_connecting_codex_adds_its_table_at_the_end_and_nothing_else(home, progr
     assert codex.state() == ""
 
 
-def test_connecting_codex_again_leaves_one_table(home, program, monkeypatch):
+def test_connecting_chatgpt_again_leaves_one_table(home, program, monkeypatch):
     monkeypatch.setenv(user_dirs.ENV_HOME, "D:/portable")
     path = _codex(home)
-    codex = apps.Codex()
+    codex = apps.ChatGPT()
     codex.connect()
     once = path.read_bytes()
     codex.connect()
@@ -253,9 +456,9 @@ def test_connecting_codex_again_leaves_one_table(home, program, monkeypatch):
     assert path.read_text(encoding="utf-8") == TOML + "\n[after]\nx = 1\n"
 
 
-def test_codex_without_settings_yet_gets_them(home, program):
+def test_chatgpt_without_settings_yet_gets_them(home, program):
     path = _codex(home, None)
-    codex = apps.Codex()
+    codex = apps.ChatGPT()
     codex.disconnect()
     assert not path.exists()
 
@@ -273,17 +476,17 @@ def test_codex_without_settings_yet_gets_them(home, program):
         f'[mcp_servers]\n"{NAME}" = {{ command = "other" }}\n',
     ],
 )
-def test_settings_of_codex_that_are_not_understood_are_not_touched(home, program, text):
+def test_settings_of_chatgpt_that_are_not_understood_are_not_touched(home, program, text):
     path = _codex(home, text)
     with pytest.raises(apps.ConnectError) as failed:
-        apps.Codex().connect()
+        apps.ChatGPT().connect()
     assert failed.value.kind == "settings"
     assert path.read_bytes() == text.encode("utf-8")
 
 
-def test_a_server_switched_off_in_codex_is_not_connected(home, program):
+def test_a_server_switched_off_in_chatgpt_is_not_connected(home, program):
     path = _codex(home)
-    codex = apps.Codex()
+    codex = apps.ChatGPT()
     codex.connect()
     text = path.read_text(encoding="utf-8")
     wait = "startup_timeout_sec = 30\n"
@@ -417,21 +620,24 @@ def test_a_script_of_npm_is_not_given_a_path_its_interpreter_would_read(home, mo
 
 
 def test_another_copy_of_the_program_is_told_apart(home, program, command, monkeypatch):
-    _claude(home / "roaming" / "Claude")
+    for key in IN_JSON:
+        _installed(home, key)
+    _of_lm_studio(home, BIONIC)
     _codex(home)
     _extension(home, "2.1.358")
     for assistant in apps.ASSISTANTS.values():
         assistant.connect()
-    assert apps.survey() == {"claude": "here", "claude-code": "here", "codex": "here"}
+    assert apps.survey() == dict.fromkeys(apps.ASSISTANTS, "here")
 
     monkeypatch.setattr(sys, "executable", program.replace("LFS Race Engineer", "Beta"))
-    assert apps.survey() == {"claude": "other", "claude-code": "other", "codex": "other"}
+    assert apps.survey() == dict.fromkeys(apps.ASSISTANTS, "other")
     for assistant in apps.ASSISTANTS.values():
         assistant.connect()
-    assert apps.survey() == {"claude": "here", "claude-code": "here", "codex": "here"}
+    assert apps.survey() == dict.fromkeys(apps.ASSISTANTS, "here")
 
 
-def test_a_pc_without_assistants_has_none(home, command):
+def test_a_pc_without_assistants_has_none(home, command, monkeypatch):
+    monkeypatch.setattr(apps, "_registered", lambda scheme: False)
     assert apps.survey() == {}
     assert command.asked == []
 
@@ -439,12 +645,21 @@ def test_a_pc_without_assistants_has_none(home, command):
 def test_each_one_opens_with_the_question_as_it_was_typed(home, monkeypatch):
     _extension(home, "2.1.358")
     found = {key: each.address(QUESTION) for key, each in apps.ASSISTANTS.items()}
-    assert {key: address.partition("?")[0] for key, address in found.items()} == {
+    # These have no address for it: the question is copied, to be pasted there.
+    assert [key for key, address in found.items() if address is None] == [
+        "antigravity",
+        "bionic",
+        "lm-studio",
+    ]
+    addresses = {key: address for key, address in found.items() if address is not None}
+    assert {key: address.partition("?")[0] for key, address in addresses.items()} == {
+        "chatgpt": "codex://threads/new",
         "claude": "claude://claude.ai/new",
         "claude-code": "vscode://anthropic.claude-code/open",
-        "codex": "codex://threads/new",
+        "copilot": "vscode://agents/new",
+        "grok-build": "cursor://anysphere.cursor-deeplink/prompt",
     }
-    for address in found.values():
+    for address in addresses.values():
         assert address.isascii()
         [value] = parse_qs(urlsplit(address).query).values()
         assert value == [QUESTION]
