@@ -9,5 +9,5 @@ scipy==1.11.*
 PySide6-Essentials==6.7.*
 pyqtgraph==0.13.*
 openvr==2.12.*
-aiortc==1.17.1
+aiortc==1.18.0
 windows-capture==2.0.1
